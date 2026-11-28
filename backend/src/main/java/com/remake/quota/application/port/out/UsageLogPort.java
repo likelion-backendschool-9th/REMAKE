@@ -14,8 +14,9 @@ public interface UsageLogPort {
 	int countBaseSince(Long userId, UsageType type, LocalDateTime from);
 
 	/**
-	 * from(포함) 이후 RECIPE 로그를 날짜별로 세어, 하루 한도({@code dailyLimit})를 넘는 횟수의 합.
-	 * 환불 자격 판정(#343)용.
+	 * from(포함) 이후 기본 한도 RECIPE 로그({@code grant_id IS NULL})를 날짜별로 세어,
+	 * 하루 한도({@code dailyLimit})를 넘는 횟수의 합. 환불 자격 판정(#343)용.
+	 * 보상 횟수({@code grant_id} 있음)는 BASIC도 쓸 수 있어 세지 않는다.
 	 */
 	int countRecipeUsageAboveDailyLimit(Long userId, LocalDateTime from, int dailyLimit);
 

@@ -14,6 +14,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -303,6 +305,35 @@ class SubscriptionApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.details.reason").value("BENEFIT_USED"));
 
 		verify(tossPaymentsAdapter, never()).cancelPayment(anyString(), anyString(), anyLong());
+	}
+
+	@Test
+	void 보상_횟수만_더_써도_환불할_수_있다() throws Exception {
+		// 보상(grant_id)은 BASIC도 쓰므로 프리미엄 혜택이 아니다(#354 리뷰).
+		Long userId = createUser();
+		startSubscription(userId, "auth-refund-bonus", "cust-refund-bonus");
+		jdbcTemplate.update("""
+				INSERT INTO generation_quota_grants
+				(user_id, shared_recipe_id, week_start, rank_no, amount, remaining, expires_at, created_at)
+				VALUES (?, NULL, ?, 3, 3, 2, ?, ?)
+				""", userId, LocalDate.of(2026, 2, 23), LocalDateTime.of(2026, 3, 31, 0, 0),
+				LocalDateTime.of(2026, 3, 4, 10, 0));
+		Long grantId = jdbcTemplate.queryForObject(
+				"SELECT id FROM generation_quota_grants WHERE user_id = ?", Long.class, userId);
+		LocalDateTime afterPay = LocalDateTime.of(2026, 3, 4, 10, 1);
+		jdbcTemplate.update("""
+				INSERT INTO usage_logs (user_id, type, grant_id, created_at) VALUES
+				(?, 'RECIPE', NULL, ?),
+				(?, 'RECIPE', NULL, ?),
+				(?, 'RECIPE', ?, ?),
+				(?, 'RECIPE', ?, ?)
+				""", userId, afterPay, userId, afterPay, userId, grantId, afterPay, userId, grantId, afterPay);
+
+		mockMvc.perform(asUser(userId, post("/api/v1/user/subscription/refund")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("NONE"));
+
+		verify(tossPaymentsAdapter).cancelPayment(eq("pay-cust-refund-bonus"), anyString(), eq(9900L));
 	}
 
 	@Test

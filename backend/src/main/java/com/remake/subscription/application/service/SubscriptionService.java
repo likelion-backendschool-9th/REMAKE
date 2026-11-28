@@ -215,6 +215,7 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 		}
 
 		LocalDateTime now = LocalDateTime.now(clock);
+		// 혜택 미사용은 "결제 시각 이후"만 센다(#228). 결제 당일 자정부터가 아니다.
 		LocalDateTime paidAt = payment.approvedAt() != null ? payment.approvedAt() : payment.createdAt();
 		if (paidAt == null || ChronoUnit.DAYS.between(paidAt.toLocalDate(), now.toLocalDate()) >= REFUND_WINDOW_DAYS) {
 			throw new BusinessException(ErrorCode.REFUND_NOT_ELIGIBLE, ErrorCode.REFUND_NOT_ELIGIBLE.getMessage(),
