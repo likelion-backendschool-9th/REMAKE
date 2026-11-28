@@ -116,8 +116,7 @@
 
 ## 지금 코드와 다른 점
 
-- `users.status`(ACTIVE/SUSPENDED)는 없어요. 새 마이그레이션으로 지우고, `ACCOUNT_SUSPENDED`는 코드에 두되 반환하지 않아요(보류).
-- `refresh_tokens.revoked_at`은 없어요. 로그아웃하면 행을 지워요.
+- `users.status`·`refresh_tokens.revoked_at`은 V32(#171)로 맞춤. 로그아웃은 리프레시 행을 지우고, `ACCOUNT_SUSPENDED`는 코드에만 남기고 반환하지 않아요(앱 차단은 추가될 페이지 15 보류).
 - 이전 가이드의 `/user/settings`, `/user/account/withdrawal/start`·`verify`, `catalogIds`는 API 5·6, 9·10, `allergenCodes`로 바뀌었어요.
 - 구독은 UI만 있는 기능에서 토스페이먼츠 결제 연동으로 바뀌었어요. 현재 시연·배포에서는 토스 테스트 API·테스트 키를 사용하므로 실제 카드 대금은 청구되지 않아요. 로컬 HTTP mock과는 구분해요(#170).
 

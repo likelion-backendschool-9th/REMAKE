@@ -125,31 +125,6 @@ class AuthApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 정지_계정은_ACCOUNT_SUSPENDED다() throws Exception {
-		when(socialOAuthAdapter.exchange(any(), any(), any(), any()))
-				.thenReturn(new SocialProfile(AuthProvider.KAKAO, "suspended-1", null));
-
-		LocalDateTime now = LocalDateTime.now(clock);
-		jdbcTemplate.update("""
-				INSERT INTO users (provider, provider_user_id, email, role, status, plan, onboarding_completed,
-				                   recipe_supplement_enabled, notification_enabled, created_at, updated_at)
-				VALUES ('KAKAO', 'suspended-1', NULL, 'USER', 'SUSPENDED', 'BASIC', false, false, true, ?, ?)
-				""", now, now);
-
-		mockMvc.perform(post("/api/v1/public/auth/oauth/kakao")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{ "code": "c", "redirectUri": "http://localhost:3000/cb" }
-								"""))
-				.andExpect(status().isForbidden())
-				.andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
-
-		awaitEventWrites();
-		assertThat(jdbcTemplate.queryForObject(
-				"SELECT COUNT(*) FROM events WHERE event_name = 'login_failed'", Integer.class)).isEqualTo(1);
-	}
-
-	@Test
 	void 리프레시로_액세스를_다시_받고_로그아웃하면_리프레시가_막힌다() throws Exception {
 		when(socialOAuthAdapter.exchange(any(), any(), any(), any()))
 				.thenReturn(new SocialProfile(AuthProvider.GOOGLE, "google-1", null));
@@ -181,8 +156,7 @@ class AuthApiTest extends IntegrationTestSupport {
 						.cookie(refresh))
 				.andExpect(status().isNoContent());
 
-		assertThat(jdbcTemplate.queryForObject(
-				"SELECT COUNT(*) FROM refresh_tokens WHERE revoked_at IS NOT NULL", Integer.class)).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM refresh_tokens", Integer.class)).isEqualTo(0);
 
 		mockMvc.perform(post("/api/v1/public/auth/refresh").cookie(refresh))
 				.andExpect(status().isUnauthorized())
@@ -235,30 +209,6 @@ class AuthApiTest extends IntegrationTestSupport {
 		mockMvc.perform(post("/api/v1/public/auth/refresh").cookie(refresh))
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.code").value("REFRESH_TOKEN_INVALID"));
-	}
-
-	@Test
-	void 정지_계정의_리프레시는_ACCOUNT_SUSPENDED다() throws Exception {
-		when(socialOAuthAdapter.exchange(any(), any(), any(), any()))
-				.thenReturn(new SocialProfile(AuthProvider.KAKAO, "suspend-refresh", null));
-
-		MockHttpServletResponse loginResponse = mockMvc.perform(post("/api/v1/public/auth/oauth/kakao")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{ "code": "s-code", "redirectUri": "http://localhost:3000/cb" }
-								"""))
-				.andExpect(status().isOk())
-				.andReturn()
-				.getResponse();
-
-		Cookie refresh = loginResponse.getCookie("REFRESH_TOKEN");
-		assertThat(refresh).isNotNull();
-
-		jdbcTemplate.update("UPDATE users SET status = 'SUSPENDED'");
-
-		mockMvc.perform(post("/api/v1/public/auth/refresh").cookie(refresh))
-				.andExpect(status().isForbidden())
-				.andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
 	}
 
 	@Test

@@ -154,9 +154,9 @@ public abstract class IntegrationTestSupport {
 	protected Long createUser(AuthProvider provider, String providerUserId) {
 		LocalDateTime now = LocalDateTime.now(clock);
 		return jdbcTemplate.queryForObject("""
-				INSERT INTO users (provider, provider_user_id, email, role, status, plan, onboarding_completed,
+				INSERT INTO users (provider, provider_user_id, email, role, plan, onboarding_completed,
 				                   recipe_supplement_enabled, notification_enabled, created_at, updated_at)
-				VALUES (?, ?, NULL, 'USER', 'ACTIVE', 'BASIC', false, false, true, ?, ?)
+				VALUES (?, ?, NULL, 'USER', 'BASIC', false, false, true, ?, ?)
 				RETURNING id
 				""", Long.class, provider.name(), providerUserId, now, now);
 	}
