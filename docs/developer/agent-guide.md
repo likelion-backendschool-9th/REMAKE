@@ -186,5 +186,6 @@ PR에서 CI가 무엇을 검사하고 결과를 어떻게 보는지는 [`docs/de
 | `docs/agent/privacy-policy.md` | `docs/developer/privacy-policy.md` |
 | `docs/agent/payment-terms.md` | `docs/developer/payment-terms.md` |
 | `docs/agent/issue-coverage-audit.md` | `docs/developer/issue-coverage-audit.md` |
+| `docs/agent/metrics-sql.md` | `docs/developer/metrics-sql.md` |
 
 새 짝을 추가하면 이 표와 `AGENTS.md`의 표에 모두 한 줄씩 추가합니다.
