@@ -31,6 +31,11 @@ class UsageLogPersistenceAdapter implements UsageLogPort, DeleteUsageLogsForUser
 	}
 
 	@Override
+	public int countBaseSince(Long userId, UsageType type, LocalDateTime from) {
+		return repository.countByUserIdAndTypeAndGrantIdIsNullAndCreatedAtGreaterThanEqual(userId, type, from);
+	}
+
+	@Override
 	public int countRecipeUsageAboveDailyLimit(Long userId, LocalDateTime from, int dailyLimit) {
 		Number result = (Number) entityManager.createNativeQuery("""
 				SELECT COALESCE(SUM(day_count - :dailyLimit), 0)
