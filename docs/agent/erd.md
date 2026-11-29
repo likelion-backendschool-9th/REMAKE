@@ -986,8 +986,7 @@ Tables already in `dev` Flyway V1-V4 and in open PR #140 (V5). Never edit merged
 
 | Table | Current code | To match this ERD |
 | --- | --- | --- |
-| `users` | Has `status` (ACTIVE/SUSPENDED); `AuthService` login and token refresh return `ACCOUNT_SUSPENDED` for SUSPENDED | Drop `status` and those checks with a new migration (#171). No API sets SUSPENDED, so this changes no current behavior. Blocking `ACCOUNT_BAN` members (`user_sanctions`) in the app is on hold as "added page 15"; until then account bans are recorded but not enforced in the app |
-| `refresh_tokens` | Has `revoked_at` (logout = mark revoked) | Drop `revoked_at`. Logout deletes the row |
+| `users` / `refresh_tokens` | Matched in #171 (V32): no `users.status`, no `refresh_tokens.revoked_at`; logout deletes the refresh row. `ACCOUNT_SUSPENDED` stays in `ErrorCode` but is not returned. Blocking `ACCOUNT_BAN` members (`user_sanctions`) in the app is still on hold as "added page 15" | Nothing left for these two columns |
 | `ingredient_catalog` | PR #140 (V5): no `unit`, has autocomplete API `GET /user/ingredient-catalog` | Add `unit`, remove the autocomplete API |
 | `events` | Same | Nothing to change |
 | `user_sanctions` | Not in code | Create the table with `UK(user_id + level)` and its FKs in a new migration |

@@ -986,8 +986,7 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 
 | 테이블 | 지금 코드 | 이 ERD에 맞추려면 |
 | --- | --- | --- |
-| `users` | `status`(ACTIVE/SUSPENDED) 있음. `AuthService` 로그인·토큰 갱신이 SUSPENDED면 `ACCOUNT_SUSPENDED` 반환 | 새 마이그레이션으로 `status`와 그 검사를 지움(#171). SUSPENDED로 바꾸는 API가 없어 지금 동작은 바뀌지 않음. `ACCOUNT_BAN`(user_sanctions) 회원을 앱에서 막는 규칙은 추가될 페이지 15로 보류라, 그전까지 계정 정지는 기록만 되고 앱에서는 막지 않음 |
-| `refresh_tokens` | `revoked_at` 있음(로그아웃 = 취소 표시) | `revoked_at` 삭제. 로그아웃하면 행 삭제 |
+| `users` / `refresh_tokens` | #171(V32)로 맞춤: `users.status`·`refresh_tokens.revoked_at` 없음, 로그아웃은 리프레시 행 삭제. `ACCOUNT_SUSPENDED`는 `ErrorCode`에만 남기고 반환하지 않음. `ACCOUNT_BAN`(user_sanctions) 앱 차단은 추가될 페이지 15로 보류 | 이 두 컬럼은 남은 작업 없음 |
 | `ingredient_catalog` | PR #140(V5): `unit` 없음, 자동완성 API `GET /user/ingredient-catalog` 있음 | `unit` 추가, 자동완성 API는 빼기 |
 | `events` | 같음 | 바꿀 것 없음 |
 | `user_sanctions` | 코드에 없음 | 새 마이그레이션으로 테이블 생성(UK(user_id+level)·FK 포함) |
