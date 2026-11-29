@@ -7,7 +7,6 @@ import com.remake.user.domain.AuthProvider;
 import com.remake.user.domain.User;
 import com.remake.user.domain.UserPlan;
 import com.remake.user.domain.UserRole;
-import com.remake.user.domain.UserStatus;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -47,10 +46,6 @@ class UserJpaEntity extends BaseTimeEntity {
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
-	private UserStatus status;
-
-	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, length = 20)
 	private UserPlan plan;
 
 	@Column(name = "household_size")
@@ -83,7 +78,6 @@ class UserJpaEntity extends BaseTimeEntity {
 		this.providerUserId = user.providerUserId();
 		this.email = user.email();
 		this.role = user.role();
-		this.status = user.status();
 		this.plan = user.plan();
 		this.householdSize = user.householdSize();
 		this.onboardingCompleted = user.onboardingCompleted();
@@ -94,7 +88,7 @@ class UserJpaEntity extends BaseTimeEntity {
 	}
 
 	User toDomain() {
-		return new User(id, provider, providerUserId, email, role, status, plan, householdSize, onboardingCompleted,
+		return new User(id, provider, providerUserId, email, role, plan, householdSize, onboardingCompleted,
 				recipeSupplementEnabled, notificationEnabled, lastMealPurpose, deletedAt, getCreatedAt());
 	}
 }

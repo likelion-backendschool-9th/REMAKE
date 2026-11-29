@@ -99,6 +99,8 @@
 
 `users`, `user_excluded_ingredients`, `refresh_tokens`, `account_deletion_requests`, `subscriptions`, `subscription_payments`. 컬럼은 [`../erd.md`](../erd.md)를 보세요.
 
+백엔드 패키지(#150 A, #344): `auth`(로그인·토큰), `user`(회원·설정·온보딩·탈퇴), `subscription`(구독·토스·해지·환불·자동결제 Job). API 경로의 `/user/subscription`은 그대로입니다.
+
 ## 구현 메모
 
 - JWT([#42](https://github.com/likelion-backendschool-9th/REMAKE/issues/42) A안): 액세스(30분)·리프레시(14일) 모두 HttpOnly 쿠키(`Secure; SameSite=Lax`). 응답 본문에 토큰을 넣지 않고 프론트는 `Authorization` 헤더를 쓰지 않아요. 리프레시는 DB에 해시로만 저장하고, 로그아웃하면 행을 지워요.
@@ -116,8 +118,7 @@
 
 ## 지금 코드와 다른 점
 
-- `users.status`(ACTIVE/SUSPENDED)는 없어요. 새 마이그레이션으로 지우고, `ACCOUNT_SUSPENDED`는 코드에 두되 반환하지 않아요(보류).
-- `refresh_tokens.revoked_at`은 없어요. 로그아웃하면 행을 지워요.
+- `users.status`·`refresh_tokens.revoked_at`은 V32(#171)로 맞춤. 로그아웃은 리프레시 행을 지우고, `ACCOUNT_SUSPENDED`는 코드에만 남기고 반환하지 않아요(앱 차단은 추가될 페이지 15 보류).
 - 이전 가이드의 `/user/settings`, `/user/account/withdrawal/start`·`verify`, `catalogIds`는 API 5·6, 9·10, `allergenCodes`로 바뀌었어요.
 - 구독은 UI만 있는 기능에서 토스페이먼츠 결제 연동으로 바뀌었어요. 현재 시연·배포에서는 토스 테스트 API·테스트 키를 사용하므로 실제 카드 대금은 청구되지 않아요. 로컬 HTTP mock과는 구분해요(#170).
 
