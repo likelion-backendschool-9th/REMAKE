@@ -236,7 +236,8 @@ WITH params AS (
 	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
 ),
 sent AS (
-	SELECT DISTINCT e.user_id, (e.occurred_at AT TIME ZONE 'Asia/Seoul')::date AS day
+	-- occurred_at은 KST 로컬 timestamp(without time zone). AT TIME ZONE을 쓰면 세션 TZ에 날짜가 밀린다.
+	SELECT DISTINCT e.user_id, e.occurred_at::date AS day
 	FROM events e, params p
 	WHERE e.is_seed = false
 	  AND e.event_name = 'notification_sent'
@@ -245,7 +246,7 @@ sent AS (
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
 ),
 viewed AS (
-	SELECT DISTINCT e.user_id, (e.occurred_at AT TIME ZONE 'Asia/Seoul')::date AS day
+	SELECT DISTINCT e.user_id, e.occurred_at::date AS day
 	FROM events e, params p
 	WHERE e.is_seed = false
 	  AND e.event_name IN ('notification_banner_clicked', 'notification_list_viewed')
@@ -321,7 +322,7 @@ SELECT
 
 -- =============================================================================
 -- M09 AI generation success rate (recipe / meal_plan / slot_replace)
--- Count NO_INGREDIENTS failures separately
+-- Count ingredient-shortage failures separately (NO_INGREDIENTS / MEAL_PLAN_NO_INGREDIENTS)
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
@@ -357,7 +358,9 @@ SELECT
 	            'recipe_generated', 'meal_plan_generated', 'meal_slot_replaced'))::numeric
 	        / COUNT(*)
 	END AS success_rate,
-	COUNT(*) FILTER (WHERE error_code = 'NO_INGREDIENTS') AS fail_no_ingredients
+	COUNT(*) FILTER (
+		WHERE error_code IN ('NO_INGREDIENTS', 'MEAL_PLAN_NO_INGREDIENTS')
+	) AS fail_no_ingredients
 FROM rows
 GROUP BY kind
 ORDER BY kind;
@@ -543,7 +546,8 @@ WITH params AS (
 	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
 ),
 signups AS (
-	SELECT e.user_id, MIN((e.occurred_at AT TIME ZONE 'Asia/Seoul')::date) AS signup_day
+	-- occurred_at은 KST 로컬 timestamp. AT TIME ZONE 없이 ::date만 쓴다.
+	SELECT e.user_id, MIN(e.occurred_at::date) AS signup_day
 	FROM events e, params p
 	WHERE e.is_seed = false
 	  AND e.event_name = 'signup_completed'
@@ -552,7 +556,7 @@ signups AS (
 	GROUP BY e.user_id
 ),
 opens AS (
-	SELECT e.user_id, (e.occurred_at AT TIME ZONE 'Asia/Seoul')::date AS open_day
+	SELECT e.user_id, e.occurred_at::date AS open_day
 	FROM events e
 	WHERE e.is_seed = false
 	  AND e.event_name = 'app_opened'
@@ -729,17 +733,21 @@ SELECT
 
 -- =============================================================================
 -- M20 Error exposure rate by error_code and screen_name
+-- Denominator = screen_viewed for the same screen_name (not all screens).
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
 	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
 ),
 views AS (
-	SELECT COUNT(*) AS n
+	SELECT
+		e.properties->>'screen_name' AS screen_name,
+		COUNT(*) AS n
 	FROM events e, params p
 	WHERE e.is_seed = false
 	  AND e.event_name = 'screen_viewed'
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	GROUP BY 1
 ),
 errors AS (
 	SELECT
@@ -756,9 +764,10 @@ SELECT
 	er.error_code,
 	er.screen_name,
 	er.error_count,
-	(SELECT n FROM views) AS screen_viewed_total,
-	CASE WHEN (SELECT n FROM views) = 0 THEN NULL
-	     ELSE er.error_count::numeric / (SELECT n FROM views)
+	COALESCE(v.n, 0) AS screen_viewed,
+	CASE WHEN COALESCE(v.n, 0) = 0 THEN NULL
+	     ELSE er.error_count::numeric / v.n
 	END AS exposure_rate
 FROM errors er
+LEFT JOIN views v ON v.screen_name IS NOT DISTINCT FROM er.screen_name
 ORDER BY er.error_count DESC, er.error_code, er.screen_name;

@@ -53,10 +53,10 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 | M03 | OCR 성공률 | E30, E31 | 업무 거절 코드는 별도 집계 |
 | M04 | OCR 품목 수정률 | E34, E76 | `(edited+deleted)/ocr_item_count` |
 | M05 | 영수증 vs 수동 등록 시간 | E22, E34 | 중앙값·비율 |
-| M06 | 임박 알림 → 확인 | E66–E68 | 같은 캘린더일(`Asia/Seoul`) |
+| M06 | 임박 알림 → 확인 | E66–E68 | 같은 캘린더일(`occurred_at::date`, KST 로컬 `timestamp`) |
 | M07 | 임박 재료 소진율 | E25–E27 | `danger`/`soon` (+ expired 전부) |
 | M08 | 레시피 생성 → 요리 | E40, E49 | `recipe_id` 기준 |
-| M09 | AI 성공률(종류별) | E40/41, E53/54, E80/81 | `NO_INGREDIENTS` 별도 |
+| M09 | AI 성공률(종류별) | E40/41, E53/54, E80/81 | 재료 부족: `NO_INGREDIENTS` + `MEAL_PLAN_NO_INGREDIENTS` |
 | M10 | 응답 시간 p50/p95 | M09 + OCR | `duration_ms` |
 | M11 | 식단표 → 칸 열람 | E53, E58 | 생성 후 7일 이내 |
 | M12 | 장바구니 → 냉장고 | E34, E62, E65, E82 | 사용자 삭제는 보조 |
@@ -67,7 +67,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 | M17 | 핵심·영수증 퍼널 | E09, E11, E13, E22, E40, E49, E28, E34 | 고유 사용자 |
 | M18 | 버린 식재료 금액 | E26 | `has_price=true` 합 |
 | M19 | 소비 패턴 이용률 | E35, E38 | |
-| M20 | 오류 노출률 | E02, E03 | `error_code` × `screen_name` |
+| M20 | 오류 노출률 | E02, E03 | `error_code` × `screen_name`; 분모는 해당 `screen_name`의 `screen_viewed` |
 
 ## 검증 예시
 

@@ -53,10 +53,10 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 | M03 | OCR success rate | E30, E31 | Business fails counted separately |
 | M04 | OCR edit rate | E34, E76 | `(edited+deleted)/ocr_item_count` |
 | M05 | Receipt vs manual time | E22, E34 | Medians; ratio `NULL` if no manual samples |
-| M06 | Expiry notification view | E66–E68 | Same calendar day (`Asia/Seoul`) |
+| M06 | Expiry notification view | E66–E68 | Same calendar day via `occurred_at::date` (KST local `timestamp`) |
 | M07 | Expiring-ingredient use | E25–E27 | `danger`/`soon` (+ all expired) |
 | M08 | Generate → cook | E40, E49 | Distinct `recipe_id` |
-| M09 | AI success by kind | E40/41, E53/54, E80/81 | `NO_INGREDIENTS` separate |
+| M09 | AI success by kind | E40/41, E53/54, E80/81 | Shortage codes: `NO_INGREDIENTS` + `MEAL_PLAN_NO_INGREDIENTS` |
 | M10 | Duration p50/p95 | same as M09 + OCR | `duration_ms` |
 | M11 | Meal plan → slot open | E53, E58 | Within 7 days |
 | M12 | Cart → fridge | E34, E62, E65, E82 | User deletes secondary |
@@ -67,7 +67,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 | M17 | Core + receipt funnel | E09, E11, E13, E22, E40, E49, E28, E34 | Unique users |
 | M18 | Discarded cost | E26 | `has_price=true` sum |
 | M19 | Pattern usage | E35, E38 | |
-| M20 | Error exposure | E02, E03 | By `error_code` × `screen_name` |
+| M20 | Error exposure | E02, E03 | By `error_code` × `screen_name`; rate = errors / `screen_viewed` for that `screen_name` |
 
 ## Verification examples
 

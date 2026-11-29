@@ -297,7 +297,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | M06 | Expiry notification to view rate | users with `notification_banner_clicked` or `notification_list_viewed` / users with `notification_sent(expiry_soon)` (same day) | E66, E67, E68 | >= 25% |
 | M07 | Expiring ingredient use rate | `ingredient_used` with `expiry_status` danger or soon / (used + discarded + `ingredient_expired` in the same states) | E19, E25, E26, E27 | >= 70% |
 | M08 | Recipe generation to cook rate | `cook_completed(recipe_id)` / `recipe_generated`. Middle steps `recipe_detail_viewed`, `cook_deduct_viewed` | E39, E40, E43, E48, E49 | >= 30% |
-| M09 | AI generation success rate | success / (success + failure), separately for recipes (E40/E41), meal plans (E53/E54), slot replace (E80/E81). Count `NO_INGREDIENTS` separately from AI quality | E39, E40, E41, E42, E52, E53, E54, E80, E81 | >= 95% |
+| M09 | AI generation success rate | success / (success + failure), separately for recipes (E40/E41), meal plans (E53/E54), slot replace (E80/E81). Count ingredient-shortage failures (`NO_INGREDIENTS`, `MEAL_PLAN_NO_INGREDIENTS`) separately from AI quality | E39, E40, E41, E42, E52, E53, E54, E80, E81 | >= 95% |
 | M10 | AI and OCR response time | p50 and p95 of `duration_ms` (recipe, meal plan, slot replace, OCR separately) | E30, E31, E40, E41, E53, E54, E80, E81 | meal plan within 30 s (PRD; E53/E54 job duration from acceptance to job completion, when the notification is sent); recipe server limit 60 s |
 | M11 | Meal plan to slot open rate | users with `meal_slot_opened` / users with `meal_plan_generated` (within 7 days). Delete and replace are secondary | E43, E52, E53, E56, E58, E78, E79, E49 | >= 60% |
 | M12 | Cart to fridge conversion | (sum of `cart_moved_to_fridge.moved_count` + sum of `receipt_saved.cart_removed_count`) / sum of `cart_item_added.item_count` (same period). User-deleted share (`cart_items_deleted.deleted_count`) is secondary | E34, E62, E65, E82 | trend only |
@@ -308,7 +308,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | M17 | Core flow funnel | `login_succeeded` → `signup_completed` → `onboarding_completed` → `ingredient_added` → `recipe_generated` → `cook_completed` (receipt path: `receipt_scan_started` → `receipt_saved` → `ingredient_added`) | E08, E09, E10, E11, E13, E22, E34, E40, E44, E49, E53 | finish the core flow |
 | M18 | Discarded food cost this month | monthly sum of `ingredient_discarded.cost_amount` (`has_price=true` only; count unpriced ones separately) | E26 | falling trend |
 | M19 | Spending pattern usage | users with `consumption_pattern_viewed` / users with `receipt_list_viewed` | E35, E38 | usage check |
-| M20 | Error exposure rate | `error_shown` / `screen_viewed`, by `error_code` and `screen_name` | E02, E03, E10, E31, E41, E54, E81 | lower is better |
+| M20 | Error exposure rate | `error_shown` / `screen_viewed` for the same `screen_name`, by `error_code` and `screen_name` | E02, E03, E10, E31, E41, E54, E81 | lower is better |
 
 ## Screen codes
 
