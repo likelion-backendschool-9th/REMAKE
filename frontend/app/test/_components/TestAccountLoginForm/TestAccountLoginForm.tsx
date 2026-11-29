@@ -10,7 +10,6 @@ import { Button } from "@/components/Button/Button";
 import { TextField } from "@/components/TextField/TextField";
 import { api, isApiError, unwrap } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/error-messages";
-import { getQueryClient } from "@/lib/query-client";
 
 import styles from "./TestAccountLoginForm.module.css";
 
@@ -60,8 +59,7 @@ export function TestAccountLoginForm({ onLoggedIn }: TestAccountLoginFormProps) 
     setFailure(null);
     try {
       unwrap(await api.POST("/api/v1/public/auth/test-account", { body: values }));
-      // 이전 계정의 조회 결과가 남지 않게 비운다
-      getQueryClient().clear();
+      // 이전 계정의 조회 결과 정리와 다시 불러오기는 부른 쪽(onLoggedIn)이 한다
       onLoggedIn(values.loginId);
     } catch (error) {
       setFailure(failureMessage(error));

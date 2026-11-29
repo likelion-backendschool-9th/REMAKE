@@ -40,17 +40,25 @@ export function TestHomeContainer() {
   });
   const loggedIn = profile.isSuccess && profile.data.provider === "TEST" && session !== null;
 
+  /**
+   * 계정이 바뀌었을 때(로그인·로그아웃). 이전 계정의 조회 결과는 지우고, 이 화면의 프로필 조회는 처음 상태로 되돌려 다시 부른다.
+   * clear()로 통째로 비우면 이 화면이 보고 있는 프로필 조회도 사라져 다시 불리지 않으므로, 프로필만 resetQueries로 다시 부른다.
+   */
+  const refreshAccount = () => {
+    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== PROFILE_KEY[0] });
+    void queryClient.resetQueries({ queryKey: PROFILE_KEY });
+  };
+
   const handleLoggedIn = (loginId: string) => {
     startTestSession(loginId);
-    void queryClient.invalidateQueries({ queryKey: PROFILE_KEY });
+    refreshAccount();
   };
 
   const handleSwitchAccount = async () => {
     // 로그아웃 전에 쌓인 이벤트를 보낸다(blueprint §11). 실패해도 계정 바꾸기는 진행한다
     await flushEvents("logout").catch(() => undefined);
     await api.POST("/api/v1/user/auth/logout").catch(() => undefined);
-    queryClient.clear();
-    void queryClient.invalidateQueries({ queryKey: PROFILE_KEY });
+    refreshAccount();
   };
 
   const doneCount = session
