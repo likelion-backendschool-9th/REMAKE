@@ -11,6 +11,7 @@ import { IconButton } from "@/components/IconButton/IconButton";
 import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
+import { useScreen } from "@/hooks/useScreen";
 
 import { RecipeBody } from "../../../../_components/RecipeBody/RecipeBody";
 import {
@@ -40,6 +41,8 @@ export function SharedRecipeDetailContainer({
   initialReportOpen = false,
 }: SharedRecipeDetailContainerProps) {
   const [isReportOpen, setIsReportOpen] = useState(initialReportOpen);
+  // 신고 시트는 주소가 없는 화면이라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
+  useScreen("shared_report", isReportOpen);
   // TODO: API 53(저장)·54(저장 취소)를 붙이면 응답의 saveCount·saved로 바꾼다. 저장하면 cartAddedCount 토스트(디자인 대기)
   const [savedOverride, setSavedOverride] = useState<boolean | null>(null);
 

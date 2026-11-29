@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 import { AdminForbidden } from "../../../admin/_components/AdminForbidden/AdminForbidden";
 import { AdminLayout } from "../../../admin/_components/AdminLayout/AdminLayout";
-import { ADMIN_PATHS, type AdminMenuKey } from "../../../admin/_lib/admin-menu";
+import { ADMIN_PATHS, type AdminMenuKey, type MetricsTab } from "../../../admin/_lib/admin-menu";
 import { DashboardContainer } from "../../../admin/monitoring/dashboard/_components/DashboardContainer/DashboardContainer";
 import {
   EMPTY_DASHBOARD,
@@ -17,6 +17,9 @@ import { EventLogContainer } from "../../../admin/monitoring/events/_components/
 import { SAMPLE_EVENT_LOGS } from "../../../admin/monitoring/events/_lib/event-log";
 import { FunnelContainer } from "../../../admin/monitoring/funnels/_components/FunnelContainer/FunnelContainer";
 import { SAMPLE_FUNNEL } from "../../../admin/monitoring/funnels/_lib/funnel";
+import { MetricsContainer } from "../../../admin/monitoring/metrics/_components/MetricsContainer/MetricsContainer";
+import { METRICS_TABS } from "../../../admin/monitoring/metrics/_lib/metrics";
+import { SAMPLE_METRICS } from "../../../admin/monitoring/metrics/_lib/samples";
 import { ReportListContainer } from "../../../admin/operation/reports/_components/ReportListContainer/ReportListContainer";
 import {
   SAMPLE_FOURTH_WARNING_DETAIL,
@@ -27,7 +30,10 @@ import {
   SAMPLE_REPORT_DETAIL,
 } from "../../../admin/operation/reports/_lib/reports";
 import { ReportDetailContainer } from "../../../admin/operation/reports/[sharedRecipeId]/_components/ReportDetailContainer/ReportDetailContainer";
+import { UserManagementContainer } from "../../../admin/operation/users/_components/UserManagementContainer/UserManagementContainer";
+import { WeeklyRewardsContainer } from "../../../admin/operation/weekly-rewards/_components/WeeklyRewardsContainer/WeeklyRewardsContainer";
 import type { PreviewState } from "../../_lib/preview";
+import { EMPTY_REWARDS, FEWER_REWARDS, SAMPLE_REWARDS, SAMPLE_USERS } from "./operation-samples";
 
 /** 미리보기 주소(/dev/admin/...)로는 지금 메뉴를 알 수 없어 넘긴다. 피그마처럼 "신고 관리" 옆에 처리 대기 건수를 보이고, 0건이면 배지를 보이지 않는다 */
 function withLayout(
@@ -36,11 +42,32 @@ function withLayout(
   pendingReportCount: number = SAMPLE_DASHBOARD.pendingReportCount,
 ) {
   return (
-    <AdminLayout activeMenu={activeMenu} pendingReportCount={pendingReportCount}>
+    <AdminLayout
+      activeMenu={activeMenu}
+      pendingReportCount={pendingReportCount}
+      menuHrefs={{
+        dashboard: "/dev/admin/a1-dashboard",
+        funnel: "/dev/admin/a2-funnel",
+        "event-logs": "/dev/admin/a6-event-logs",
+        users: "/dev/admin/a5-users",
+        rankings: "/dev/admin/a7-rewards",
+        "feature-metrics": "/dev/admin/a3-metrics-ai",
+        reports: "/dev/admin/a4-reports",
+      }}
+    >
       {content}
     </AdminLayout>
   );
 }
+
+/** a3 기능별 지표 탭 8개 상태. 피그마 프레임 이름이 탭마다 다르다(a3-기능별 지표는 AI 탭) */
+const METRICS_STATES: PreviewState[] = METRICS_TABS.map(({ tab, label }) => ({
+  slug: `a3-metrics-${tab}`,
+  label: tab === "ai" ? "a3-기능별 지표" : `a3-기능별 지표-${label}`,
+  route: ADMIN_PATHS.metrics(tab as MetricsTab),
+  render: () =>
+    withLayout("feature-metrics", <MetricsContainer tab={tab} metrics={SAMPLE_METRICS[tab]} />),
+}));
 
 export const ADMIN_STATES: PreviewState[] = [
   {
@@ -210,5 +237,127 @@ export const ADMIN_STATES: PreviewState[] = [
     route: `${ADMIN_PATHS.reports}/101`,
     render: () =>
       withLayout("reports", <ReportDetailContainer report={SAMPLE_FOURTH_WARNING_DETAIL} />),
+  },
+  {
+    slug: "a5-users",
+    label: "a5-사용자 관리",
+    route: ADMIN_PATHS.users,
+    render: () => withLayout("users", <UserManagementContainer users={SAMPLE_USERS} />),
+  },
+  {
+    slug: "a5-users-adjust",
+    label: "a5-사용자 관리-생성 횟수 조정",
+    route: ADMIN_PATHS.users,
+    render: () =>
+      withLayout(
+        "users",
+        <UserManagementContainer
+          users={SAMPLE_USERS}
+          initialModal="adjust"
+          initialReason="금주의 레시피 보상 누락 보정"
+        />,
+      ),
+  },
+  {
+    slug: "a5-users-reason-empty",
+    label: "a5-사용자 관리-생성 횟수 조정-사유 비움",
+    route: ADMIN_PATHS.users,
+    render: () =>
+      withLayout(
+        "users",
+        <UserManagementContainer users={SAMPLE_USERS} initialModal="reason-empty" />,
+      ),
+  },
+  {
+    slug: "a5-users-empty",
+    label: "a5-사용자 관리-검색 결과 없음",
+    route: ADMIN_PATHS.users,
+    render: () =>
+      withLayout("users", <UserManagementContainer users={SAMPLE_USERS} initialSearch="#99999" />),
+  },
+  {
+    slug: "a5-users-sanctioned",
+    label: "a5-사용자 관리-제재 중",
+    route: ADMIN_PATHS.users,
+    render: () =>
+      withLayout(
+        "users",
+        <UserManagementContainer users={SAMPLE_USERS} initialFilter="SANCTIONED" />,
+      ),
+  },
+  {
+    slug: "a5-users-no-sanctions",
+    label: "a5-사용자 관리-제재 없는 사용자",
+    route: ADMIN_PATHS.users,
+    render: () =>
+      withLayout(
+        "users",
+        <UserManagementContainer users={SAMPLE_USERS} initialSelectedId={10233} />,
+      ),
+  },
+  {
+    slug: "a5-users-permanent",
+    label: "a5-사용자 관리-영구 정지",
+    route: ADMIN_PATHS.users,
+    render: () =>
+      withLayout(
+        "users",
+        <UserManagementContainer users={SAMPLE_USERS} initialSelectedId={10501} />,
+      ),
+  },
+  {
+    slug: "a5-users-withdrawn",
+    label: "a5-사용자 관리-탈퇴한 사용자",
+    route: ADMIN_PATHS.users,
+    render: () =>
+      withLayout("users", <UserManagementContainer users={SAMPLE_USERS} initialSearch="#10044" />),
+  },
+  {
+    slug: "a5-users-adjusted",
+    label: "a5-사용자 관리-조정 완료 토스트",
+    route: ADMIN_PATHS.users,
+    render: () =>
+      withLayout(
+        "users",
+        <UserManagementContainer
+          users={SAMPLE_USERS.map((user) =>
+            user.userId === 10087
+              ? { ...user, quota: { ...user.quota, rewardRemaining: 8 } }
+              : user,
+          )}
+          initialToast="생성 횟수를 2회 늘렸어요"
+        />,
+      ),
+  },
+  {
+    slug: "a7-rewards",
+    label: "a7-랭킹·보상",
+    route: ADMIN_PATHS.weeklyRewards,
+    render: () => withLayout("rankings", <WeeklyRewardsContainer data={SAMPLE_REWARDS} />),
+  },
+  {
+    slug: "a7-rewards-empty",
+    label: "a7-랭킹·보상-보상 없음",
+    route: ADMIN_PATHS.weeklyRewards,
+    render: () => withLayout("rankings", <WeeklyRewardsContainer data={EMPTY_REWARDS} />),
+  },
+  {
+    slug: "a7-rewards-fewer",
+    label: "a7-랭킹·보상-3개 미만",
+    route: ADMIN_PATHS.weeklyRewards,
+    render: () => withLayout("rankings", <WeeklyRewardsContainer data={FEWER_REWARDS} />),
+  },
+  ...METRICS_STATES,
+  {
+    slug: "a3-metrics-loading",
+    label: "a3-기능별 지표 로딩 (실제 라우트 처음 상태)",
+    route: ADMIN_PATHS.metrics("registration"),
+    render: () => withLayout("feature-metrics", <MetricsContainer tab="registration" />),
+  },
+  {
+    slug: "a3-metrics-load-error",
+    label: "a3-기능별 지표 불러오기 실패",
+    route: ADMIN_PATHS.metrics("registration"),
+    render: () => withLayout("feature-metrics", <MetricsContainer tab="registration" hasError />),
   },
 ];

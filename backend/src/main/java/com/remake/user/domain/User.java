@@ -11,7 +11,6 @@ public record User(
 		String providerUserId,
 		String email,
 		UserRole role,
-		UserStatus status,
 		UserPlan plan,
 		Integer householdSize,
 		boolean onboardingCompleted,
@@ -25,20 +24,17 @@ public record User(
 	public static final int MAX_HOUSEHOLD_SIZE = 50;
 
 	public static User signUp(AuthProvider provider, String providerUserId, String email) {
-		return new User(null, provider, providerUserId, email, UserRole.USER, UserStatus.ACTIVE, UserPlan.BASIC,
+		return new User(null, provider, providerUserId, email, UserRole.USER, UserPlan.BASIC,
 				null, false, false, true, null, null, null);
 	}
 
+	/** 탈퇴하지 않은 회원이다. */
 	public boolean isActive() {
-		return status == UserStatus.ACTIVE && deletedAt == null;
-	}
-
-	public boolean isSuspended() {
-		return status == UserStatus.SUSPENDED;
+		return deletedAt == null;
 	}
 
 	public User withId(Long id) {
-		return new User(id, provider, providerUserId, email, role, status, plan, householdSize, onboardingCompleted,
+		return new User(id, provider, providerUserId, email, role, plan, householdSize, onboardingCompleted,
 				recipeSupplementEnabled, notificationEnabled, lastMealPurpose, deletedAt, createdAt);
 	}
 
@@ -50,7 +46,7 @@ public record User(
 			throw new IllegalStateException("이미 온보딩을 마쳤습니다.");
 		}
 		validateHouseholdSize(householdSize);
-		return new User(id, provider, providerUserId, email, role, status, plan, householdSize, true,
+		return new User(id, provider, providerUserId, email, role, plan, householdSize, true,
 				recipeSupplementEnabled, notificationEnabled, lastMealPurpose, deletedAt, createdAt);
 	}
 
@@ -63,7 +59,7 @@ public record User(
 			validateHouseholdSize(householdSize);
 			nextHousehold = householdSize;
 		}
-		return new User(id, provider, providerUserId, email, role, status, plan, nextHousehold, onboardingCompleted,
+		return new User(id, provider, providerUserId, email, role, plan, nextHousehold, onboardingCompleted,
 				recipeSupplementEnabled != null ? recipeSupplementEnabled : this.recipeSupplementEnabled,
 				notificationEnabled != null ? notificationEnabled : this.notificationEnabled,
 				lastMealPurpose, deletedAt, createdAt);
@@ -80,7 +76,7 @@ public record User(
 		if (this.deletedAt != null) {
 			throw new IllegalStateException("이미 탈퇴한 회원입니다.");
 		}
-		return new User(id, provider, null, null, role, status, UserPlan.BASIC, householdSize, onboardingCompleted,
+		return new User(id, provider, null, null, role, UserPlan.BASIC, householdSize, onboardingCompleted,
 				recipeSupplementEnabled, notificationEnabled, lastMealPurpose, deletedAt, createdAt);
 	}
 
@@ -89,7 +85,7 @@ public record User(
 		if (mealPurpose == null || mealPurpose.isBlank()) {
 			throw new IllegalArgumentException("식단 목적이 필요합니다.");
 		}
-		return new User(id, provider, providerUserId, email, role, status, plan, householdSize, onboardingCompleted,
+		return new User(id, provider, providerUserId, email, role, plan, householdSize, onboardingCompleted,
 				recipeSupplementEnabled, notificationEnabled, mealPurpose, deletedAt, createdAt);
 	}
 
@@ -98,7 +94,7 @@ public record User(
 		if (plan == null) {
 			throw new IllegalArgumentException("요금제가 필요합니다.");
 		}
-		return new User(id, provider, providerUserId, email, role, status, plan, householdSize, onboardingCompleted,
+		return new User(id, provider, providerUserId, email, role, plan, householdSize, onboardingCompleted,
 				recipeSupplementEnabled, notificationEnabled, lastMealPurpose, deletedAt, createdAt);
 	}
 

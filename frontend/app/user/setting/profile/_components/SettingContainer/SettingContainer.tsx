@@ -12,6 +12,7 @@ import { SettingRow } from "@/components/SettingRow/SettingRow";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { Switch } from "@/components/Switch/Switch";
+import { useScreen } from "@/hooks/useScreen";
 
 import { type Profile, PROVIDER_LABEL } from "../../_lib/profile";
 
@@ -38,11 +39,15 @@ export function SettingContainer({ profile, initialModal = null }: SettingContai
     profile?.recipeSupplementEnabled ?? false,
   );
   const [notification, setNotification] = useState(profile?.notificationEnabled ?? false);
+  // 모달은 주소가 없는 화면이라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
+  useScreen("logout_modal", modal === "logout");
+  useScreen("account_delete_modal", modal === "delete");
 
   const closeModal = () => setModal(null);
 
   const handleLogout = () => {
-    // TODO: API 3 로그아웃(E16 logout_confirmed) 뒤 로그인 화면으로. 이동하기 전에 먼저 닫는다
+    // TODO: API 3 로그아웃 순서: track("logout_confirmed")(E16) → await flushEvents("logout")(남은 이벤트를 로그인 쿠키가 있을 때 보냄)
+    //       → API 3 → 로그인 화면. 이동하기 전에 먼저 닫는다
     closeModal();
   };
 

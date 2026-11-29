@@ -15,19 +15,25 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 
+import com.remake.auth.application.port.out.JwtTokenPort;
 import com.remake.auth.domain.SocialProfile;
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.global.web.LoginUserIdArgumentResolver;
 import com.remake.support.IntegrationTestSupport;
 import com.remake.user.domain.AuthProvider;
+import com.remake.user.domain.UserRole;
 
 import jakarta.servlet.http.Cookie;
 
 class AuthApiTest extends IntegrationTestSupport {
+
+	@Autowired
+	private JwtTokenPort jwtTokens;
 
 	@Test
 	void 소셜_로그인_성공_시_쿠키를_심고_온보딩_여부를_돌려준다() throws Exception {
@@ -119,31 +125,6 @@ class AuthApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 정지_계정은_ACCOUNT_SUSPENDED다() throws Exception {
-		when(socialOAuthAdapter.exchange(any(), any(), any(), any()))
-				.thenReturn(new SocialProfile(AuthProvider.KAKAO, "suspended-1", null));
-
-		LocalDateTime now = LocalDateTime.now(clock);
-		jdbcTemplate.update("""
-				INSERT INTO users (provider, provider_user_id, email, role, status, plan, onboarding_completed,
-				                   recipe_supplement_enabled, notification_enabled, created_at, updated_at)
-				VALUES ('KAKAO', 'suspended-1', NULL, 'USER', 'SUSPENDED', 'BASIC', false, false, true, ?, ?)
-				""", now, now);
-
-		mockMvc.perform(post("/api/v1/public/auth/oauth/kakao")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{ "code": "c", "redirectUri": "http://localhost:3000/cb" }
-								"""))
-				.andExpect(status().isForbidden())
-				.andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
-
-		awaitEventWrites();
-		assertThat(jdbcTemplate.queryForObject(
-				"SELECT COUNT(*) FROM events WHERE event_name = 'login_failed'", Integer.class)).isEqualTo(1);
-	}
-
-	@Test
 	void 리프레시로_액세스를_다시_받고_로그아웃하면_리프레시가_막힌다() throws Exception {
 		when(socialOAuthAdapter.exchange(any(), any(), any(), any()))
 				.thenReturn(new SocialProfile(AuthProvider.GOOGLE, "google-1", null));
@@ -175,8 +156,7 @@ class AuthApiTest extends IntegrationTestSupport {
 						.cookie(refresh))
 				.andExpect(status().isNoContent());
 
-		assertThat(jdbcTemplate.queryForObject(
-				"SELECT COUNT(*) FROM refresh_tokens WHERE revoked_at IS NOT NULL", Integer.class)).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM refresh_tokens", Integer.class)).isEqualTo(0);
 
 		mockMvc.perform(post("/api/v1/public/auth/refresh").cookie(refresh))
 				.andExpect(status().isUnauthorized())
@@ -232,27 +212,16 @@ class AuthApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 정지_계정의_리프레시는_ACCOUNT_SUSPENDED다() throws Exception {
-		when(socialOAuthAdapter.exchange(any(), any(), any(), any()))
-				.thenReturn(new SocialProfile(AuthProvider.KAKAO, "suspend-refresh", null));
+	void 일반_USER_권한으로_admin_API를_부르면_403과_에러_응답_형식이다() throws Exception {
+		Long userId = createUser();
+		Cookie access = new Cookie("ACCESS_TOKEN", jwtTokens.issueAccessToken(userId, UserRole.USER));
 
-		MockHttpServletResponse loginResponse = mockMvc.perform(post("/api/v1/public/auth/oauth/kakao")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{ "code": "s-code", "redirectUri": "http://localhost:3000/cb" }
-								"""))
-				.andExpect(status().isOk())
-				.andReturn()
-				.getResponse();
-
-		Cookie refresh = loginResponse.getCookie("REFRESH_TOKEN");
-		assertThat(refresh).isNotNull();
-
-		jdbcTemplate.update("UPDATE users SET status = 'SUSPENDED'");
-
-		mockMvc.perform(post("/api/v1/public/auth/refresh").cookie(refresh))
+		mockMvc.perform(get("/api/v1/admin/dashboard").cookie(access))
 				.andExpect(status().isForbidden())
-				.andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
+				.andExpect(jsonPath("$.code").value("FORBIDDEN"))
+				.andExpect(jsonPath("$.status").value(403))
+				.andExpect(jsonPath("$.message").isString())
+				.andExpect(jsonPath("$.traceId").isString());
 	}
 
 	@Test
