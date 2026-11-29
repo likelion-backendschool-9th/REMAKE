@@ -45,6 +45,6 @@ class ReceiptCreateRequestTest {
 
 	private ReceiptCreateRequest.Item item(String amount) {
 		return new ReceiptCreateRequest.Item("양파", IngredientCategoryCode.VEGETABLE, new BigDecimal(amount),
-			null, StorageLocation.PANTRY, null, null, null);
+			null, StorageLocation.PANTRY, null, null, null, null, null, null);
 	}
 }

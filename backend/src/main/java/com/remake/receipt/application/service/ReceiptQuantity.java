@@ -8,6 +8,7 @@ import com.remake.receipt.application.port.in.RegisterReceiptUseCase.Item;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase.ItemRequest;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase.Volume;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase.VolumeScope;
+import com.remake.receipt.domain.ReceiptPackaging;
 
 final class ReceiptQuantity {
 
@@ -23,46 +24,52 @@ final class ReceiptQuantity {
 		if (volume != null && volumeGroup == 0) {
 			throw new InvalidFieldException("items[" + itemIndex + "].volume.unit", "용량에는 무게 또는 부피 단위를 사용해 주세요.");
 		}
-		if (amount == null) {
-			var calculated = calculate(unit, purchaseQuantity, volume);
-			amount = calculated.amount();
-			unit = calculated.unit();
+		String field = "items[" + itemIndex + "].";
+		if (request.packageUnit() != null && request.packageUnit() != IngredientUnit.PACK) {
+			throw new InvalidFieldException(field + "packageUnit", "포장 단위를 확인해 주세요.");
+		}
+		boolean packaged = request.packageUnit() != null || request.unitsPerPackage() != null
+				|| !ReceiptPackaging.baseName(request.name().strip()).equals(request.name().strip());
+		if (amount != null && packaged && request.confirmedUnit() == null) {
+			throw new InvalidFieldException(field + "confirmedUnit", "입력한 전체 수량의 단위를 확인해 주세요.");
+		}
+		if (request.confirmedUnit() != null && request.confirmedUnit() != unit) {
+			throw new InvalidFieldException(field + "confirmedUnit", "등록 단위가 변경되었습니다. 수량을 다시 확인해 주세요.");
 		}
 		if (amount == null) {
-			throw new InvalidFieldException("items[" + itemIndex + "].purchaseQuantity", "구매 수량을 확인해 주세요.");
+			amount = calculate(unit, purchaseQuantity, volume, packaged, request.unitsPerPackage());
+		}
+		if (amount == null) {
+			throw new InvalidFieldException(field + "amount", "구매한 전체 수량을 확인해 주세요.");
 		}
 		if (!isValid(amount)) {
-			throw new InvalidFieldException("items[" + itemIndex + "].amount", "등록할 품목 수량을 확인해 주세요.");
+			throw new InvalidFieldException(field + "amount", "등록할 품목 수량을 확인해 주세요.");
 		}
 		return new Item(request.name().strip(), request.categoryCode(), amount, unit, request.price(), request.storage(),
 				request.expirationDate());
 	}
 
-	static Calculated calculate(IngredientUnit unit, BigDecimal purchaseQuantity, Volume volume) {
+	static BigDecimal calculate(IngredientUnit unit, BigDecimal purchaseQuantity, Volume volume,
+			boolean packaged, BigDecimal unitsPerPackage) {
 		int group = measurementGroup(unit);
 		if (group == 0) {
-			return new Calculated(purchaseQuantity, unit);
+			if (unit == IngredientUnit.PACK || !packaged) {
+				return purchaseQuantity;
+			}
+			return unit == IngredientUnit.EA && unitsPerPackage != null && purchaseQuantity != null
+					? unitsPerPackage.multiply(purchaseQuantity) : null;
 		}
-		if (volume == null || group != measurementGroup(volume.unit())) {
-			return purchaseQuantity == null ? new Calculated(null, unit)
-					: new Calculated(purchaseQuantity, IngredientUnit.PACK);
-		}
-		if (volume.scope() == VolumeScope.PER_PACK && purchaseQuantity == null) {
-			return new Calculated(null, unit);
+		if (volume == null || group != measurementGroup(volume.unit())
+				|| (volume.scope() == VolumeScope.PER_PACK && purchaseQuantity == null)) {
+			return null;
 		}
 		BigDecimal amount = volume.amount().scaleByPowerOfTen(unitScale(volume.unit()) - unitScale(unit));
-		if (volume.scope() == VolumeScope.PER_PACK) {
-			amount = amount.multiply(purchaseQuantity);
-		}
-		return new Calculated(amount, unit);
+		return volume.scope() == VolumeScope.PER_PACK ? amount.multiply(purchaseQuantity) : amount;
 	}
 
 	static boolean isValid(BigDecimal amount) {
 		return amount != null && amount.signum() > 0 && amount.stripTrailingZeros().scale() <= 3
 				&& amount.compareTo(new BigDecimal("10000000")) < 0;
-	}
-
-	record Calculated(BigDecimal amount, IngredientUnit unit) {
 	}
 
 	private static int measurementGroup(IngredientUnit unit) {
