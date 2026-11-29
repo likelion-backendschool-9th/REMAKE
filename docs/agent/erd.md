@@ -408,7 +408,7 @@ Social login members and settings screen values. Owner 이준호 (1 login/settin
 | Column | Type | Key | Ref | Null | Default | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | no |  | ID |
-| `provider` | varchar |  |  | no |  | KAKAO/NAVER/GOOGLE |
+| `provider` | varchar |  |  | no |  | KAKAO/NAVER/GOOGLE, TEST (QA test accounts, API T1) |
 | `provider_user_id` | varchar | UK |  | yes |  | Social ID. UK(provider + this). Cleared on withdrawal |
 | `email` | varchar |  |  | yes |  | Address for the Kakao/Google withdrawal code (Kakao requires email consent at login, Google always provides it). May be empty for Naver. Cleared on withdrawal |
 | `role` | varchar |  |  | no | USER | USER/ADMIN. Only ADMIN may use `/api/v1/admin/**` |
@@ -1087,7 +1087,7 @@ In the p1.2 chip order.
 
 | Column | Values |
 | --- | --- |
-| users.provider | KAKAO / NAVER / GOOGLE |
+| users.provider | KAKAO / NAVER / GOOGLE / TEST QA test account (`tester01`–`tester24`, API T1; `provider_user_id` = login ID) |
 | users.plan | BASIC / PREMIUM |
 | subscriptions.status | ACTIVE subscribed / CANCELED cancel scheduled / ENDED |
 | subscription_payments.status | DONE / FAILED |
