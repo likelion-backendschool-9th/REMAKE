@@ -59,6 +59,14 @@
   border-radius: var(--radius-xs);
 }
 
+/* 불러오기 실패: 빈 목록 문구 아래에 다시 시도 */
+.error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
 /* 스켈레톤: 피그마 줄 자리 2개(높이 36, 간격 12), 제목과 간격 13 */
 .skeletons {
   display: flex;
