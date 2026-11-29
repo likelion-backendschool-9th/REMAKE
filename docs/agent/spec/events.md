@@ -287,7 +287,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | `is_renewal` | boolean | true(monthly auto-payment) / false(first payment) | E85 |
 | `renewal_count` | number | >= 1 | E86 |
 | `subscribed_days` | number | >= 0 | E87, E88, E89 |
-| `end_reason` | string | canceled(period ended after cancel) / account_deleted(withdrawal) / auto-payment failure value added once decided. Not used for cooling-off refunds (use E89) | E88 |
+| `end_reason` | string | canceled(period ended after cancel or auto-payment failure) / account_deleted(withdrawal). Not used for cooling-off refunds (use E89) | E88 |
 | `refund_amount` | number | KRW refunded (full refund = same as `payment_amount`, currently 9900) | E89 |
 
 ## Metrics

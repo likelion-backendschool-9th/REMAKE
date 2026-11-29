@@ -5,4 +5,8 @@ import com.remake.subscription.domain.SubscriptionPayment;
 public interface SaveSubscriptionPaymentPort {
 
 	SubscriptionPayment save(SubscriptionPayment payment);
+
+	boolean existsByOrderId(String orderId);
+
+	long countDoneBySubscriptionId(Long subscriptionId);
 }

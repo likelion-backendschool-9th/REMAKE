@@ -26,6 +26,7 @@ import com.remake.subscription.application.port.in.EndSubscriptionForWithdrawalU
 import com.remake.subscription.application.port.in.GetSubscriptionUseCase;
 import com.remake.subscription.application.port.in.PrepareBillingAuthUseCase;
 import com.remake.subscription.application.port.in.RefundSubscriptionUseCase;
+import com.remake.subscription.application.port.in.RunSubscriptionAutoPaymentUseCase;
 import com.remake.subscription.application.port.in.StartSubscriptionUseCase;
 import com.remake.subscription.application.port.out.BillingKeyCipherPort;
 import com.remake.subscription.application.port.out.LoadSubscriptionPaymentPort;
@@ -46,10 +47,12 @@ import com.remake.user.domain.UserPlan;
  */
 @Service
 public class SubscriptionService implements GetSubscriptionUseCase, PrepareBillingAuthUseCase, StartSubscriptionUseCase,
-		CancelSubscriptionUseCase, EndSubscriptionForWithdrawalUseCase, RefundSubscriptionUseCase {
+		CancelSubscriptionUseCase, EndSubscriptionForWithdrawalUseCase, RefundSubscriptionUseCase,
+		RunSubscriptionAutoPaymentUseCase {
 
 	/** 결제일(승인일)부터 전액 환불 가능한 달력 일수(#228). 결제 당일 포함 7일. */
 	static final int REFUND_WINDOW_DAYS = 7;
+	static final String AUTO_PAYMENT_END_REASON = "canceled";
 
 	private final GetUserUseCase getUserUseCase;
 	private final ChangeUserPlanUseCase changeUserPlanUseCase;
@@ -248,6 +251,84 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 			eventTracker.track(EventName.SUBSCRIPTION_REFUNDED, null, props, EventTrackCommand.ofUser(userId));
 			return noneView();
 		});
+	}
+
+	@Override
+	public int runDueSubscriptions() {
+		LocalDate today = LocalDate.now(clock);
+		int processed = 0;
+		for (Long subscriptionId : loadSubscriptionPort.findDueSubscriptionIds(today)) {
+			processed += transactionTemplate.execute(status -> processDueSubscription(subscriptionId, today)) ? 1 : 0;
+		}
+		return processed;
+	}
+
+	private boolean processDueSubscription(Long subscriptionId, LocalDate billingDate) {
+		Subscription subscription = loadSubscriptionPort.findByIdForUpdate(subscriptionId).orElse(null);
+		if (subscription == null || !subscription.isUnfinished() || !billingDate.equals(subscription.nextBillingDate())) {
+			return false;
+		}
+		if (subscription.status() == com.remake.subscription.domain.SubscriptionStatus.CANCELED) {
+			endSubscription(subscription, LocalDateTime.now(clock), AUTO_PAYMENT_END_REASON);
+			return true;
+		}
+		renewActiveSubscription(subscription, billingDate, LocalDateTime.now(clock));
+		return true;
+	}
+
+	private void renewActiveSubscription(Subscription subscription, LocalDate billingDate, LocalDateTime now) {
+		String orderId = renewalOrderId(subscription.id(), billingDate);
+		if (saveSubscriptionPaymentPort.existsByOrderId(orderId)) {
+			return;
+		}
+		TossBillingPort.ChargedPayment charged;
+		try {
+			String billingKey = billingKeyCipherPort.decrypt(subscription.billingKeyEncrypted());
+			charged = tossBillingPort.charge(billingKey, subscription.customerKey(), orderId, Subscription.ORDER_NAME,
+					subscription.price());
+		} catch (BusinessException ex) {
+			recordRenewalFailure(subscription, orderId, billingDate, now, ex.getErrorCode().name());
+			return;
+		} catch (RuntimeException ex) {
+			recordRenewalFailure(subscription, orderId, billingDate, now, ErrorCode.PAYMENT_UPSTREAM_ERROR.name());
+			return;
+		}
+
+		Subscription renewed = saveSubscriptionPort.save(subscription.renew(billingDate));
+		saveSubscriptionPaymentPort.save(SubscriptionPayment.done(renewed.id(), renewed.userId(), orderId,
+				charged.paymentKey(), renewed.price(), billingDate, renewed.nextBillingDate(), now));
+		changeUserPlanUseCase.changePlan(renewed.userId(), UserPlan.PREMIUM);
+		long renewalCount = Math.max(1L, saveSubscriptionPaymentPort.countDoneBySubscriptionId(renewed.id()) - 1L);
+		eventTracker.track(EventName.SUBSCRIPTION_RENEWED, null,
+				Map.of("payment_amount", renewed.price(), "renewal_count", renewalCount),
+				EventTrackCommand.ofUser(renewed.userId()));
+	}
+
+	private void recordRenewalFailure(Subscription subscription, String orderId, LocalDate billingDate, LocalDateTime now,
+			String errorCode) {
+		if (!saveSubscriptionPaymentPort.existsByOrderId(orderId)) {
+			saveSubscriptionPaymentPort.save(SubscriptionPayment.failed(subscription.id(), subscription.userId(), orderId,
+					subscription.price(), errorCode, billingDate, subscription.nextBillingDate(), now));
+		}
+		endSubscription(subscription, now, AUTO_PAYMENT_END_REASON);
+		eventTracker.track(EventName.SUBSCRIPTION_PAYMENT_FAILED, null,
+				Map.of("is_renewal", true, "error_code", errorCode),
+				EventTrackCommand.ofUser(subscription.userId()));
+	}
+
+	private void endSubscription(Subscription subscription, LocalDateTime now, String endReason) {
+		int updated = saveSubscriptionPort.endUnfinished(subscription.id(), now);
+		if (updated == 0) {
+			return;
+		}
+		changeUserPlanUseCase.changePlan(subscription.userId(), UserPlan.BASIC);
+		eventTracker.track(EventName.SUBSCRIPTION_ENDED, null,
+				Map.of("end_reason", endReason, "subscribed_days", subscription.subscribedDays(now)),
+				EventTrackCommand.ofUser(subscription.userId()));
+	}
+
+	private static String renewalOrderId(Long subscriptionId, LocalDate billingDate) {
+		return "sub_renew_" + subscriptionId + "_" + billingDate.toString().replace("-", "");
 	}
 
 	private void trackPaymentFailed(Long userId, String errorCode) {

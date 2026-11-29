@@ -73,6 +73,17 @@ public record Subscription(
 				currentPeriodStart, nextBillingDate, canceledAt, endedAt, createdAt);
 	}
 
+	public Subscription renew(LocalDate periodStart) {
+		if (status != SubscriptionStatus.ACTIVE) {
+			throw new IllegalStateException("ACTIVE 구독만 자동 연장할 수 있습니다.");
+		}
+		if (periodStart == null) {
+			throw new IllegalArgumentException("다음 기간 시작일이 필요합니다.");
+		}
+		return new Subscription(id, userId, SubscriptionStatus.ACTIVE, customerKey, billingKeyEncrypted, price,
+				periodStart, nextBillingDate(periodStart), canceledAt, endedAt, createdAt);
+	}
+
 	public Subscription end(LocalDateTime endedAt) {
 		if (status == SubscriptionStatus.ENDED) {
 			return this;

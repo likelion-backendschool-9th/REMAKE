@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -33,6 +34,7 @@ import com.remake.quota.application.port.in.ConsumeRecipeQuotaUseCase;
 import com.remake.support.IntegrationTestSupport;
 import com.remake.support.MutableClock;
 import com.remake.subscription.application.port.in.EndSubscriptionForWithdrawalUseCase;
+import com.remake.subscription.application.port.in.RunSubscriptionAutoPaymentUseCase;
 import com.remake.subscription.application.port.out.TossBillingPort;
 import com.remake.subscription.domain.Subscription;
 import com.remake.user.domain.AuthProvider;
@@ -49,6 +51,9 @@ class SubscriptionApiTest extends IntegrationTestSupport {
 
 	@Autowired
 	private ConsumeMealPlanQuotaUseCase consumeMealPlanQuotaUseCase;
+
+	@Autowired
+	private RunSubscriptionAutoPaymentUseCase runSubscriptionAutoPaymentUseCase;
 
 	private MockHttpServletRequestBuilder asUser(Long userId, MockHttpServletRequestBuilder builder) {
 		return builder.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, userId);
@@ -180,6 +185,104 @@ class SubscriptionApiTest extends IntegrationTestSupport {
 
 		assertThat(jdbcTemplate.queryForObject("SELECT plan FROM users WHERE id = ?", String.class, userId))
 				.isEqualTo("PREMIUM");
+	}
+
+	@Test
+	void 자동_결제가_성공하면_한달_연장되고_E86을_남긴다() throws Exception {
+		Long userId = createUser();
+		startSubscription(userId, "auth-renew-ok", "cust-renew-ok");
+		clock.setNow(ZonedDateTime.of(2026, 4, 4, 3, 10, 0, 0, MutableClock.ZONE));
+		when(tossPaymentsAdapter.charge(eq("billing-cust-renew-ok"), eq("cust-renew-ok"), anyString(), anyString(),
+				eq(9900L))).thenReturn(new TossBillingPort.ChargedPayment("pay-renew-1", 9900L));
+
+		assertThat(runSubscriptionAutoPaymentUseCase.runDueSubscriptions()).isEqualTo(1);
+
+		assertThat(jdbcTemplate.queryForObject("SELECT status FROM subscriptions WHERE user_id = ?", String.class, userId))
+				.isEqualTo("ACTIVE");
+		assertThat(jdbcTemplate.queryForObject("SELECT current_period_start FROM subscriptions WHERE user_id = ?",
+				LocalDate.class, userId)).isEqualTo(LocalDate.of(2026, 4, 4));
+		assertThat(jdbcTemplate.queryForObject("SELECT next_billing_date FROM subscriptions WHERE user_id = ?",
+				LocalDate.class, userId)).isEqualTo(LocalDate.of(2026, 5, 4));
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM subscription_payments WHERE user_id = ? AND status = 'DONE'", Integer.class, userId))
+				.isEqualTo(2);
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'subscription_renewed' AND user_id = ?", Integer.class,
+				userId)).isEqualTo(1);
+		String props = jdbcTemplate.queryForObject(
+				"SELECT properties::text FROM events WHERE event_name = 'subscription_renewed' AND user_id = ?",
+				String.class, userId);
+		assertThat(props).contains("\"payment_amount\": 9900").contains("\"renewal_count\": 1");
+	}
+
+	@Test
+	void 해지_예약된_구독은_청구일에_결제없이_종료된다() throws Exception {
+		Long userId = createUser();
+		startSubscription(userId, "auth-renew-cancel", "cust-renew-cancel");
+		mockMvc.perform(asUser(userId, post("/api/v1/user/subscription/cancel")))
+				.andExpect(status().isOk());
+		clearInvocations(tossPaymentsAdapter);
+		clock.setNow(ZonedDateTime.of(2026, 4, 4, 3, 10, 0, 0, MutableClock.ZONE));
+
+		assertThat(runSubscriptionAutoPaymentUseCase.runDueSubscriptions()).isEqualTo(1);
+
+		verify(tossPaymentsAdapter, never()).charge(eq("billing-cust-renew-cancel"), eq("cust-renew-cancel"), anyString(),
+				anyString(), anyLong());
+		assertThat(jdbcTemplate.queryForObject("SELECT status FROM subscriptions WHERE user_id = ?", String.class, userId))
+				.isEqualTo("ENDED");
+		assertThat(jdbcTemplate.queryForObject("SELECT billing_key FROM subscriptions WHERE user_id = ?", String.class,
+				userId)).isNull();
+		assertThat(jdbcTemplate.queryForObject("SELECT plan FROM users WHERE id = ?", String.class, userId))
+				.isEqualTo("BASIC");
+		awaitEventWrites();
+		String props = jdbcTemplate.queryForObject(
+				"SELECT properties::text FROM events WHERE event_name = 'subscription_ended' AND user_id = ? ORDER BY id DESC LIMIT 1",
+				String.class, userId);
+		assertThat(props).contains("\"end_reason\": \"canceled\"");
+	}
+
+	@Test
+	void 자동_결제가_실패하면_FAILED_기록을_남기고_즉시_종료한다() throws Exception {
+		Long userId = createUser();
+		startSubscription(userId, "auth-renew-fail", "cust-renew-fail");
+		clock.setNow(ZonedDateTime.of(2026, 4, 4, 3, 10, 0, 0, MutableClock.ZONE));
+		when(tossPaymentsAdapter.charge(eq("billing-cust-renew-fail"), eq("cust-renew-fail"), anyString(), anyString(),
+				eq(9900L))).thenThrow(new BusinessException(ErrorCode.PAYMENT_FAILED));
+
+		assertThat(runSubscriptionAutoPaymentUseCase.runDueSubscriptions()).isEqualTo(1);
+
+		assertThat(jdbcTemplate.queryForObject("SELECT status FROM subscriptions WHERE user_id = ?", String.class, userId))
+				.isEqualTo("ENDED");
+		assertThat(jdbcTemplate.queryForObject("SELECT plan FROM users WHERE id = ?", String.class, userId))
+				.isEqualTo("BASIC");
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM subscription_payments WHERE user_id = ? AND status = 'FAILED'", Integer.class, userId))
+				.isEqualTo(1);
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'subscription_payment_failed' AND user_id = ?",
+				Integer.class, userId)).isEqualTo(1);
+		String endedProps = jdbcTemplate.queryForObject(
+				"SELECT properties::text FROM events WHERE event_name = 'subscription_ended' AND user_id = ? ORDER BY id DESC LIMIT 1",
+				String.class, userId);
+		assertThat(endedProps).contains("\"end_reason\": \"canceled\"");
+	}
+
+	@Test
+	void 같은_청구일에_다시_실행해도_중복_결제하지_않는다() throws Exception {
+		Long userId = createUser();
+		startSubscription(userId, "auth-renew-once", "cust-renew-once");
+		clock.setNow(ZonedDateTime.of(2026, 4, 4, 3, 10, 0, 0, MutableClock.ZONE));
+		when(tossPaymentsAdapter.charge(eq("billing-cust-renew-once"), eq("cust-renew-once"), anyString(), anyString(),
+				eq(9900L))).thenReturn(new TossBillingPort.ChargedPayment("pay-renew-once", 9900L));
+
+		assertThat(runSubscriptionAutoPaymentUseCase.runDueSubscriptions()).isEqualTo(1);
+		assertThat(runSubscriptionAutoPaymentUseCase.runDueSubscriptions()).isZero();
+
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM subscription_payments WHERE user_id = ? AND status = 'DONE'", Integer.class, userId))
+				.isEqualTo(2);
 	}
 
 	@Test
