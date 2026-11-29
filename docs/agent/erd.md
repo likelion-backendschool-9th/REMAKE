@@ -811,18 +811,18 @@ Internal reference data that maps an ingredient name to a unit, category and she
 
 ### 27. `manual_ingredient_expenses` (Manual ingredient expenses)
 
-Direct registration and cart-to-fridge moves record the original values in the same transaction, even without a price. Only priced records contribute to expenses. The record survives inventory deletion and the receipt module removes it on withdrawal. Existing rows are not imported.
+Direct registration and cart-to-fridge moves record the original values in the same transaction, even without a price. When the ingredient's name, category, storage, amount, unit or price is edited, the same transaction replaces only the changed columns (the registration time stays, #358); the amount column then holds the edited initial amount. Only priced records contribute to expenses. The record survives inventory deletion and the receipt module removes it on withdrawal. Existing rows are not imported.
 
 | Column | Type | Key | Ref | Null | Default | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | `ingredient_id` | bigint | PK | - | no | - | Original ingredient ID, retained after inventory deletion |
 | `user_id` | bigint | FK | users | no | - | Member |
-| `category_id` | bigint | FK | ingredient_categories | no | - | Category at registration |
-| `name` | varchar(50) | | | no | - | Name at registration |
-| `storage` | varchar(10) | | | no | - | Storage at registration |
-| `amount` | numeric(10,3) | | | no | - | Quantity at registration |
-| `unit` | varchar(10) | | | no | - | Unit at registration |
-| `price` | bigint | | | yes | - | Price (KRW), if supplied. Updated when the price is edited on the ingredient while the ingredient exists (#278); the other columns stay as at registration |
+| `category_id` | bigint | FK | ingredient_categories | no | - | Category at registration (replaced by the edited value while the ingredient exists, #358) |
+| `name` | varchar(50) | | | no | - | Name at registration (replaced by the edited value while the ingredient exists, #358) |
+| `storage` | varchar(10) | | | no | - | Storage at registration (replaced by the edited value while the ingredient exists, #358) |
+| `amount` | numeric(10,3) | | | no | - | Quantity at registration (replaced by the edited value while the ingredient exists, #358) |
+| `unit` | varchar(10) | | | no | - | Unit at registration (replaced by the edited value while the ingredient exists, #358) |
+| `price` | bigint | | | yes | - | Price (KRW), if supplied. Updated when the price is edited on the ingredient while the ingredient exists (#278, #358) |
 | `created_at` | timestamp | | | no | - | Registration time (KST) |
 
 An index on `(user_id, created_at)` supports period queries.

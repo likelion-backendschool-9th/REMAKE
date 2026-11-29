@@ -8,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.remake.ingredient.domain.Ingredient;
 import com.remake.receipt.application.port.in.RecordManualIngredientExpenseUseCase;
-import com.remake.receipt.application.port.in.UpdateManualIngredientExpensePriceUseCase;
 import com.remake.receipt.application.port.in.UpdateManualIngredientExpenseUseCase;
 import com.remake.receipt.application.port.out.ManualIngredientExpensePort;
 
@@ -17,8 +16,7 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 class ManualIngredientExpenseService
-		implements RecordManualIngredientExpenseUseCase, UpdateManualIngredientExpensePriceUseCase,
-		UpdateManualIngredientExpenseUseCase {
+		implements RecordManualIngredientExpenseUseCase, UpdateManualIngredientExpenseUseCase {
 
 	private final ManualIngredientExpensePort expenses;
 
@@ -26,12 +24,6 @@ class ManualIngredientExpenseService
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void record(Ingredient ingredient, LocalDateTime registeredAt) {
 		expenses.save(ingredient, registeredAt);
-	}
-
-	@Override
-	@Transactional(propagation = Propagation.MANDATORY)
-	public void updatePrice(Long ingredientId, Long price) {
-		update(new Command(ingredientId, null, null, null, null, null, true, price));
 	}
 
 	@Override
