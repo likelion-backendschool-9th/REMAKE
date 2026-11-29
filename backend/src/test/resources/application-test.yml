@@ -60,5 +60,13 @@ remake:
     secret-key: test-toss-secret
     billing-key-secret: test-only-billing-key-secret-32bytes!!
     base-url: http://localhost:1
+  mail:
+    # 셸에 SMTP_HOST가 있어도 테스트는 mock 어댑터(LoggingDeletionCodeMailAdapter)를 쓴다.
+    host: ""
+    port: 587
+    username: ""
+    password: ""
+    from: ""
+    start-tls: true
 # 외부 서비스 키·주소는 연동이 생길 때 여기에 가짜 값으로 추가한다. 주소는 접속되지 않는 주소(http://localhost:1)로 둔다.
 # 빠뜨리면 셸이나 IDE에 설정된 환경 변수의 진짜 키가 쓰일 수 있다.

@@ -44,6 +44,13 @@ x-backend: &backend
     # 토스 자동결제(#167). 비어 있으면 구독 결제가 PAYMENT_UPSTREAM_ERROR로 실패한다. billingKey 암호화 비밀도 배포 담당자가 채운다.
     TOSS_SECRET_KEY: ${TOSS_SECRET_KEY:-}
     TOSS_BILLING_KEY_SECRET: ${TOSS_BILLING_KEY_SECRET:-}
+    # 계정 삭제 인증번호 SMTP(#260). SMTP_HOST가 비면 mock 어댑터. 배포 담당자가 서버 .env에 채운다.
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_USERNAME: ${SMTP_USERNAME:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    SMTP_FROM: ${SMTP_FROM:-}
+    SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
     TZ: Asia/Seoul
     # 자바 힙을 컨테이너 메모리 상한의 75%까지 쓰게 한다. (기본 25%로는 상한 2g 에서 힙이 512MB 뿐이다)
     JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
