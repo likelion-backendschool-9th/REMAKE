@@ -8,5 +8,7 @@ interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenJpaEntity,
 
 	Optional<RefreshTokenJpaEntity> findByTokenHash(String tokenHash);
 
+	void deleteByTokenHash(String tokenHash);
+
 	void deleteByUserId(Long userId);
 }

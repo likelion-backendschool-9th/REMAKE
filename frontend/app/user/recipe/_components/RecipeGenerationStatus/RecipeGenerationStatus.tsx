@@ -1,9 +1,12 @@
+"use client";
+
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/Button/Button";
 import { ResultState } from "@/components/ResultState/ResultState";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { TextButton } from "@/components/TextButton/TextButton";
+import { useScreen } from "@/hooks/useScreen";
 import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { SETTINGS_HREF } from "@/lib/navigation";
@@ -36,6 +39,10 @@ export function RecipeGenerationStatus({
   onBack,
   backLabel = "돌아가기",
 }: RecipeGenerationStatusProps) {
+  // 로딩·실패·횟수 소진은 주소가 없는 화면 안 상태라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
+  useScreen("recipe_loading", status === "loading");
+  useScreen("recipe_generate_error", status === "error");
+
   return (
     <>
       <SubHeader title={headerTitle} onBack={onBack} />

@@ -15,8 +15,7 @@ import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
-import { SCREENS } from "@/lib/events/screens";
-import { trackRecipeRegenerated } from "@/lib/events/tracker";
+import { track, trackErrorShown } from "@/lib/events";
 import {
   getRecipeMode,
   useRecipeDetailQuery,
@@ -106,11 +105,11 @@ export function RecipeResultContainer({
     setHasLeft(false);
     setRegenerateError(null);
 
-    trackRecipeRegenerated(SCREENS.recipeResult, {
+    track("recipe_regenerated", {
       recipe_mode: getRecipeMode(targetId) ?? "quick",
     });
     regenerateMutation.mutate(
-      { recipeId: targetId, screen: SCREENS.recipeResult },
+      { recipeId: targetId },
       {
         onSuccess: (data) => {
           if (!mountedRef.current || attemptRef.current !== attempt) return;
@@ -120,6 +119,7 @@ export function RecipeResultContainer({
           // 실패한 생성은 횟수를 차감하지 않으므로 횟수 캐시는 건드리지 않는다
           if (!mountedRef.current || attemptRef.current !== attempt) return;
           setRegenerateError(error);
+          trackErrorShown(error);
           toast.show(getErrorMessage(error));
         },
       },

@@ -6,27 +6,22 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, createApiFetch, TIMEOUT_MS, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { type ScreenCode, SCREENS } from "@/lib/events/screens";
-import type { RecipeModeProperty } from "@/lib/events/tracker";
+import type { ClientEventProperties } from "@/lib/events";
 
 import { usageQuotaKeys } from "./usage-quotas";
 
 export type RecipeDetailData = components["schemas"]["RecipeDetailResponse"];
 export type GenerateRecipeRequestBody = components["schemas"]["GenerateRecipeRequest"];
 /** E39·E42 `recipe_mode` 계약(소문자) */
-export type RecipeGenerationMode = RecipeModeProperty;
+export type RecipeGenerationMode = ClientEventProperties["recipe_generate_started"]["recipe_mode"];
 
 export type GenerateRecipeVariables = {
   /** 레시피 화면에서는 QUICK·CUSTOM만 쓴다(MEAL_PLAN은 식단표 전용) */
   body: Omit<GenerateRecipeRequestBody, "mode"> & { mode: "QUICK" | "CUSTOM" };
-  /** SERVER 이벤트(E40·E41·E07)의 화면 코드로 X-Screen 헤더에 실린다 */
-  screen?: ScreenCode;
 };
 
 export type RegenerateRecipeVariables = {
   recipeId: number;
-  /** 기본값 recipe_result */
-  screen?: ScreenCode;
 };
 
 export const recipeKeys = {
@@ -126,7 +121,6 @@ export function useGenerateRecipeMutation() {
       unwrap(
         await api.POST("/api/v1/user/recipes/generate", {
           body: variables.body,
-          params: { header: variables.screen ? { "X-Screen": variables.screen } : undefined },
           fetch: aiFetch,
         }),
       ),
@@ -144,10 +138,7 @@ export function useRegenerateRecipeMutation() {
     mutationFn: async (variables: RegenerateRecipeVariables): Promise<RecipeDetailData> =>
       unwrap(
         await api.POST("/api/v1/user/recipes/{id}/regenerate", {
-          params: {
-            path: { id: variables.recipeId },
-            header: { "X-Screen": variables.screen ?? SCREENS.recipeResult },
-          },
+          params: { path: { id: variables.recipeId } },
           fetch: aiFetch,
         }),
       ),

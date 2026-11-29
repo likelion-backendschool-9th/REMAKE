@@ -84,7 +84,7 @@ Same shape as [`../backend-convention.md`](../backend-convention.md) §Responses
 | 24 | login/settings (이준호) | `PAYMENT_FAILED` | 402 | 59 | Toss declined the first payment (balance/limit, suspended card). `details.reason` = Toss reason (only user-safe text) | 결제에 실패했어요. 다른 카드로 다시 시도해 주세요 | Back to the before-subscribe screen with the common toast | No subscription or `subscription_payments` row; record E85 `subscription_payment_failed` only (`is_renewal` = false) (#340, #351) |
 | 25 | login/settings (이준호) | `PAYMENT_UPSTREAM_ERROR` | 502 | 59 | Toss server error or no response (timeout included) | 결제 서비스에 문제가 있어요. 잠시 후 다시 시도해 주세요 | Common toast. Never auto-retry the payment (no double charge). If the result is unknown, the server checks the payment with Toss by order id before deciding | No subscription until the result is confirmed |
 | 26 | fridge (김재연) | `INGREDIENT_NOT_FOUND` | 404 | 13, 16, 17, 18, 28 (custom `ingredientIds`) | Missing or not owned, including ingredients deleted at 0 | 재료를 찾을 수 없어요 | Back to the fridge list (p2) and reload | - |
-| 27 | fridge (김재연) | `INSUFFICIENT_QUANTITY` | 400 | 18, 21, 32 | Taking out more than owned (use, discard, cook, receipt-selected cart deduction; #57). `details.remaining` | 가지고 있는 양보다 많아요 | Show the remaining amount. The steppers stop at the remaining amount (proposal) | No change |
+| 27 | fridge (김재연) | `INSUFFICIENT_QUANTITY` | 400 | 18, 32 | Taking out more than owned (use, discard, cook). Automatic receipt cart deduction (#314/#315) caps at the remaining quantity and does not raise this error; the legacy selected-deduction path remains until #315. `details.remaining` | 가지고 있는 양보다 많아요 | Show the remaining amount. The steppers stop at the remaining amount (proposal) | No change |
 | 28 | fridge (김재연) | `INGREDIENT_CATEGORY_NOT_FOUND` | 404 | 15, 16, 21 | `categoryCode` not one of the 12 (including "all") | 선택할 수 없는 카테고리예요 | Does not happen in the normal flow; reload API 19 | Not saved |
 | 29 | receipts (이동준) | `RECEIPT_NOT_RECOGNIZED` | 422 | 20 | Not a receipt, or items unreadable | 영수증을 인식하지 못했어요. 다시 찍어 주세요 | OCR failure screen, retake | No limit (scans are unlimited) |
 | 30 | receipts (이동준) | `OCR_UPSTREAM_ERROR` | 502 | 20 | OCR service error | 영수증을 분석하지 못했어요. 잠시 후 다시 시도해 주세요 | OCR failure screen | No limit |
@@ -94,7 +94,7 @@ Same shape as [`../backend-convention.md`](../backend-convention.md) §Responses
 | 34 | receipts (이동준) | `RECEIPT_DUPLICATE` | 409 | 20, 21 | Already registered (same store (branch name), receipt number, and purchase time; if the number is unreadable compare store, purchase date, and food names; if the time is unreadable compare by purchase date). Blocked at scan, checked again at registration | 이미 등록한 영수증이에요 | OCR failure screen, different text | Not saved |
 | 35 | receipts (이동준) | `RECEIPT_NOT_FOUND` | 404 | 23, 24 | Missing or not owned, or removed by the 6-month cleanup | 영수증을 찾을 수 없어요 | Back to the receipt list (p3) and reload | - |
 | 36 | receipts / sharing | `FILE_TOO_LARGE` | 413 | 20, 21, 51 | Receipt over 10 MB; cooking photo over 5 MiB (#64) | 영수증: 파일이 너무 커요 (최대 10MB) / 공유: 파일이 너무 커요 (최대 5MiB) | Pick another photo. The frontend checks before upload. Common toast | No OCR call |
-| 37 | receipts / sharing | `UNSUPPORTED_FILE_TYPE` | 415 | 20, 21, 51 | Receipt: not jpg/png/heic; cooking photo: not JPEG/PNG/WebP, or MIME/header mismatch (#64) | 지원하지 않는 파일 형식이에요 | Same as above | No OCR call |
+| 37 | receipts / sharing | `UNSUPPORTED_FILE_TYPE` | 415 | 20, 21, 51 | Receipt: not jpg/png/heic; cooking photo: not JPEG/PNG/WebP, or MIME/header mismatch (#64/#174). Raw HEIC is rejected; FE converts it before upload (#329/#112) | 지원하지 않는 파일 형식이에요 | Same as above | No OCR call |
 | 38 | receipts (이동준) | `CAMERA_UNAVAILABLE` | (client) | - | Camera permission denied or camera unavailable on p3.1 (no server request). p3.1 opens the device camera app (11/25), so this is a rare fallback | 카메라를 쓸 수 없어요. 갤러리에서 골라 주세요 | Suggest the gallery. Common toast | No OCR call |
 | 39 | AI recipes (김종수) | `GENERATION_LIMIT_EXCEEDED` | 429 | 28, 29, 42 | Daily recipe count used up (basic 2, premium 4, + rewards). Regenerate and meal-slot replace use the same count. `details.remaining` = 0 | 오늘의 레시피 생성 횟수를 모두 사용했어요 | Quota exhausted screen | Not charged |
 | 40 | AI recipes (김종수) | `NO_INGREDIENTS` | 422 | 28 | Recipe supplement off and too few fridge (or chosen) ingredients, including an empty fridge | 냉장고 재료가 부족해서 레시피를 만들지 못했어요. 설정에서 레시피 재료 보충을 켜 보세요 | Generation failure screen | Not charged |
@@ -109,7 +109,7 @@ Same shape as [`../backend-convention.md`](../backend-convention.md) §Responses
 | 49 | meal plan (한윤수) | `MEAL_PLAN_OVERLAP` | 409 | 38 | Without `overwrite`, the period overlaps an existing plan. `details.overlappingDates` | 이미 식단이 있는 날짜가 있어요. 덮어쓸까요? | Warning modal; on "overwrite" resend with `overwrite: true` | Not saved or charged |
 | 50 | meal plan (한윤수) | `PAST_DATE_NOT_ALLOWED` | 400 | 38, 41, 42 | Start date before today, or deleting/replacing a past slot | 지난 날짜는 바꿀 수 없어요 | The start-date sheet blocks past dates. Past meals keep the ⋮ menu; delete/replace shows this text. Common toast | No change |
 | 51 | meal plan (한윤수) | `SLOT_NOT_FOUND` | 404 | 41, 42 | Missing or not owned slot (including slots removed by overwrite) | 식단을 찾을 수 없어요 | Reload the calendar (p5) | - |
-| 52 | sharing/cart (최유리) | `CART_ITEM_NOT_FOUND` | 404 | 21, 46, 47, 48 | Missing or not owned cart item. If any of several ids is missing, process none | 이미 삭제된 항목이에요 | Reload the cart (p7) | No change |
+| 52 | sharing/cart (최유리) | `CART_ITEM_NOT_FOUND` | 404 | 46, 47, 48 | Missing or not owned cart item. Automatic receipt deduction does not use client IDs; API 21 retains this only on the legacy path until #315. If any of several ids is missing, process none | 이미 삭제된 항목이에요 | Reload the cart (p7) | No change |
 | 53 | sharing/cart (최유리) | `RECIPE_NOT_SHAREABLE` | 400 | 51 | Not my generated recipe (including others' recipes saved from the shared space) | 공유할 수 없는 레시피예요 | Does not happen in the normal flow | - |
 | 54 | sharing/cart (최유리) | `ALREADY_SHARED` | 409 | 51 | Same recipe already shared this week (week starts Monday) | 이번 주에 이미 공유한 레시피예요 | "Share" is disabled first; if it happens close the share screen | - |
 | 55 | sharing/cart (최유리) | `PHOTO_REQUIRED` | 400 | 51 | Share without a cooking photo | 실제로 요리한 사진을 올려 주세요 | Rare (button enabled only with title and photo) | - |
@@ -149,7 +149,7 @@ Every `user` and `admin` API can also return the common codes (`UNAUTHORIZED`, `
 | 18 | `POST /user/ingredients/{id}/consume` | INVALID_INPUT, INGREDIENT_NOT_FOUND, INSUFFICIENT_QUANTITY |
 | 19 | `GET /user/ingredient-categories` | common only |
 | 20 | `POST /user/receipts/scan` | INVALID_INPUT, RECEIPT_NOT_RECOGNIZED, OCR_UPSTREAM_ERROR, OCR_TIMEOUT, RECEIPT_NO_FOOD_ITEMS, RECEIPT_TOO_OLD, RECEIPT_DUPLICATE, FILE_TOO_LARGE, UNSUPPORTED_FILE_TYPE |
-| 21 | `POST /user/receipts` | INVALID_INPUT, CART_ITEM_NOT_FOUND, INSUFFICIENT_QUANTITY, INGREDIENT_CATEGORY_NOT_FOUND, RECEIPT_TOO_OLD, RECEIPT_DUPLICATE, FILE_TOO_LARGE, UNSUPPORTED_FILE_TYPE |
+| 21 | `POST /user/receipts` | INVALID_INPUT, INGREDIENT_CATEGORY_NOT_FOUND, RECEIPT_TOO_OLD, RECEIPT_DUPLICATE, FILE_TOO_LARGE, UNSUPPORTED_FILE_TYPE (legacy selected path until #315 also has CART_ITEM_NOT_FOUND, INSUFFICIENT_QUANTITY) |
 | 22 | `GET /user/receipts` | INVALID_INPUT |
 | 23 | `GET /user/receipts/{id}` | RECEIPT_NOT_FOUND |
 | 24 | `DELETE /user/receipts/{id}` | RECEIPT_NOT_FOUND |
@@ -253,6 +253,7 @@ No data returns 200 with empty values; the screen draws its empty state.
 | Validation failure | AI output with missing fields or unusable units: ask once more, then 502 | Same |
 | Repeated failures | Failure-rate monitoring is the admin dashboard anomaly (API 61: the OCR failure rate in the last hour is at least twice the average of the same hour over the past 7 days) | After 3 failures in a row show "잠시 후 다시 시도해 주세요" (do not block the feature) |
 
+- Shared-photo preprocessing (#174): conversion failure or an output still above 5 MiB blocks upload and asks the user to choose another photo. This is a client-side failure, not a new server error code. Verify this behavior in #329 and API error handling in #112.
 - The server checks receipt photos (20, 21: 10 MB, jpg/png/heic) and cooking photos (51: 5 MiB, JPEG/PNG/WebP, #64) first and returns 413/415 on invalid size/type without calling OCR.
 - The frontend runs the same checks before upload (the server check is final).
 - No share photo -> `PHOTO_REQUIRED` (400).

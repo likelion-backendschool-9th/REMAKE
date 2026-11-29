@@ -16,8 +16,7 @@ import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { type AllergenCode, ALLERGENS } from "@/lib/allergens";
 import { getErrorMessage } from "@/lib/error-messages";
-import { SCREENS } from "@/lib/events/screens";
-import { trackRecipeGenerateStarted } from "@/lib/events/tracker";
+import { track, trackErrorShown } from "@/lib/events";
 import { formatDDay } from "@/lib/format";
 import { useIngredientsQuery } from "@/lib/queries/ingredients";
 import { useProfileQuery } from "@/lib/queries/profile";
@@ -215,14 +214,14 @@ function CustomRecipeForm({
     setHasLeft(false);
     setGenerationError(null);
 
-    trackRecipeGenerateStarted(SCREENS.recipeCustom, {
+    track("recipe_generate_started", {
       recipe_mode: "custom",
       servings: request.servings,
       option_count: request.optionCount,
       supplement_enabled: supplementEnabled,
     });
     generateMutation.mutate(
-      { body: request.body, screen: SCREENS.recipeCustom },
+      { body: request.body },
       {
         onSuccess: (data) => {
           if (!mountedRef.current || attemptRef.current !== attempt) return;
@@ -231,6 +230,7 @@ function CustomRecipeForm({
         onError: (error) => {
           if (!mountedRef.current || attemptRef.current !== attempt) return;
           setGenerationError(error);
+          trackErrorShown(error);
           toast.show(getErrorMessage(error));
         },
       },

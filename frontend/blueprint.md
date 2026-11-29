@@ -358,13 +358,17 @@ Source: [`docs/agent/spec/domain-rules.md`](../docs/agent/spec/domain-rules.md).
 
 Contract: [`docs/agent/spec/events.md`](../docs/agent/spec/events.md). Backend side: `docs/agent/backend-convention.md` §Event publishing.
 
-- Use one shared tracker (planned at `lib/events/`). Components never call `POST /api/v1/user/events` directly.
-- API: `track(eventName, properties?)`. The tracker adds `screen`, `sessionId` (a new session after 30 minutes idle), and `occurredAt`; batches up to 50 events; and flushes on an interval, on `visibilitychange`/`pagehide` (with `navigator.sendBeacon`), and on logout.
+- Use the one shared tracker in `lib/events/` (import from `@/lib/events`). Components never call `POST /api/v1/user/events` directly.
+- API: `track(eventName, properties)`. `lib/events/catalog.ts` types the 45 CLIENT events and their allowed properties, so a wrong name or key fails `pnpm typecheck`. The tracker adds `screen`, `sessionId` (a new session after 30 minutes without events, `lib/events/session.ts`), and `occurredAt` (KST ISO 8601, `+09:00`).
+- Queue: events wait in a tab queue (`sessionStorage`, at most 500, oldest dropped first) so pre-login events survive the social-login redirect. The tracker sends at most 50 per batch every 30 seconds, when the queue reaches 50, on `visibilitychange`/`pagehide` (`keepalive`), and on logout (`await flushEvents("logout")` before calling API 3; it sends the whole queue).
+- Sending goes through an `EventTransport` set with `setEventTransport` (the real API adapter is #332). `isReady()` false keeps the queue (for example before login). `send` returns `sent`, `drop`, or `keep`; a thrown error counts as `keep`. Use `fetch` with `keepalive`, not `navigator.sendBeacon`, because the common headers below must be sent. Until #332, the dev server uses `createMockTransport` (console output; `localStorage.setItem("remake.events.mockFail", "1")` makes it fail) and production only queues.
 - Send only events whose source is CLIENT in the event sheet. The backend emits SERVER events; never record the same action from both sides.
-- Swallow tracking failures silently: no toast, at most a small bounded retry.
-- No personal data or free text in properties. Send codes, counts, and booleans (`category_code`, `item_count`). Properties are flat, at most 25 keys.
-- Screen codes (`fridge_list`, `receipt_result`, `recipe_detail`, `meal_plan_calendar`, ...) come from the event sheet's screen-code tab. Keep them as constants in `lib/events/screens.ts`.
-- Send `screen_viewed` from one shared layout hook, not by hand on each page.
+- Swallow tracking failures silently: no toast, at most a small bounded retry (the transport decides).
+- No personal data or free text in properties. Send codes, counts, and booleans (`category_code`, `item_count`). Properties are flat, at most 25 keys. Before queueing, the tracker drops unknown event names and keys, null values, and strings that are not code-like (`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`).
+- Screen codes: the 41 codes from the event sheet's screen-code tab are constants in `lib/events/screens.ts`, which also maps the 29 routes to their codes.
+- `screen_viewed` and `app_opened`: `providers/event-tracking.tsx` (rendered by `AppProviders` before the page) sends `app_opened` once per tab and `screen_viewed` when the route changes. Screens without a route (modals, sheets, and in-screen states such as `logout_modal`, `shared_report`, `receipt_loading`) call `useScreen(code, isOpen)` from `hooks/useScreen.ts`; it sends `screen_viewed` when opened and makes that code the current screen while open. Never call `trackScreenView` by hand in a page.
+- `error_shown`: call `trackErrorShown(error)` when a screen shows an error (toast or error screen). It takes an `ApiError` or an error code string.
+- Common headers: `lib/api/fetch.ts` adds `X-Client-Platform` (`TWA`/`PWA`/`WEB`), `X-App-Version` (`package.json` version, set at build time by `next.config.ts`), and `X-Screen` (the current screen code) to every API request.
 
 ## 12. Performance
 

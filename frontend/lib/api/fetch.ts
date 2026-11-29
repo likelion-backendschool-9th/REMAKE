@@ -1,7 +1,8 @@
-// API 요청용 fetch: 타임아웃, 네트워크 오류 변환, 401 TOKEN_EXPIRED 처리(refresh 1회 후 원래 요청 1회 재전송).
+// API 요청용 fetch: 공통 헤더, 타임아웃, 네트워크 오류 변환, 401 TOKEN_EXPIRED 처리(refresh 1회 후 원래 요청 1회 재전송).
 // blueprint §5, docs/agent/spec/errors.md "Auth flow".
 
 import { env } from "@/lib/env";
+import { getClientHeaders } from "@/lib/events/context";
 
 import { ApiError, CLIENT_ERROR_CODES } from "./errors";
 
@@ -47,10 +48,19 @@ function anySignal(signals: AbortSignal[]): AbortSignal {
   return controller.signal;
 }
 
+/** 모든 요청에 붙이는 공통 헤더(api-summary "Client headers"): X-Client-Platform·X-App-Version·X-Screen */
+function withClientHeaders(headers: Headers): Headers {
+  const next = new Headers(headers);
+  for (const [name, value] of Object.entries(getClientHeaders())) next.set(name, value);
+  return next;
+}
+
 async function send(request: Request, timeoutMs: number): Promise<Response> {
   try {
     const signal = anySignal([request.signal, AbortSignal.timeout(timeoutMs)]);
-    return await fetch(new Request(request, { signal }));
+    return await fetch(
+      new Request(request, { signal, headers: withClientHeaders(request.headers) }),
+    );
   } catch (error) {
     if (error instanceof DOMException && error.name === "TimeoutError") {
       throw new ApiError({ code: CLIENT_ERROR_CODES.clientTimeout, status: null });

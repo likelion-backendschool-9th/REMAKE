@@ -9,10 +9,10 @@ import { ArrowRightIcon } from "@solar-icons/react/linear";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
 import { Toast } from "@/components/Toast/Toast";
+import { useScreen } from "@/hooks/useScreen";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
-import { SCREENS } from "@/lib/events/screens";
-import { trackRecipeGenerateStarted } from "@/lib/events/tracker";
+import { track, trackErrorShown } from "@/lib/events";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
 import { useProfileQuery } from "@/lib/queries/profile";
 import { useGenerateRecipeMutation } from "@/lib/queries/recipes";
@@ -52,6 +52,8 @@ export function RecipesContainer({
 }: RecipesContainerProps) {
   const router = useRouter();
   const [isQuickModalOpen, setIsQuickModalOpen] = useState(initialQuickModalOpen);
+  // 빠른 레시피 모달은 주소가 없는 화면이라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
+  useScreen("recipe_create", isQuickModalOpen);
   const [generationError, setGenerationError] = useState<unknown>(null);
   /** 생성 중에 뒤로 가기로 빠져나왔는지. 이때는 응답이 와도 결과 화면으로 보내지 않는다 */
   const [hasLeft, setHasLeft] = useState(false);
@@ -78,14 +80,14 @@ export function RecipesContainer({
     setHasLeft(false);
     setGenerationError(null);
 
-    trackRecipeGenerateStarted(SCREENS.recipeCreate, {
+    track("recipe_generate_started", {
       recipe_mode: "quick",
       servings: profile?.householdSize ?? 1,
       option_count: 0,
       supplement_enabled: profile?.recipeSupplementEnabled ?? false,
     });
     generateMutation.mutate(
-      { body: { mode: "QUICK" }, screen: SCREENS.recipeCreate },
+      { body: { mode: "QUICK" } },
       {
         onSuccess: (data) => {
           if (!mountedRef.current || attemptRef.current !== attempt) return;
@@ -94,6 +96,7 @@ export function RecipesContainer({
         onError: (error) => {
           if (!mountedRef.current || attemptRef.current !== attempt) return;
           setGenerationError(error);
+          trackErrorShown(error);
           toast.show(getErrorMessage(error));
         },
       },
