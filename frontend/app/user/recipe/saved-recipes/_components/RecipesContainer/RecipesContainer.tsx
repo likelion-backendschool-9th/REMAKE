@@ -1,16 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { ArrowRightIcon } from "@solar-icons/react/linear";
 
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
+import { Toast } from "@/components/Toast/Toast";
 import { useScreen } from "@/hooks/useScreen";
+import { useTimedToast } from "@/hooks/useTimedToast";
+import { getErrorMessage } from "@/lib/error-messages";
+import { track, trackErrorShown } from "@/lib/events";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
+import { useProfileQuery } from "@/lib/queries/profile";
+import { useGenerateRecipeMutation } from "@/lib/queries/recipes";
 
-import { CUSTOM_RECIPE_PATH, RECIPE_HOME_PATH } from "../../../_lib/recipe";
+import { RecipeGenerationStatus } from "../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
+import { CUSTOM_RECIPE_PATH, RECIPE_HOME_PATH, recipeResultPath } from "../../../_lib/recipe";
 import type { SavedRecipeList, WeeklyTopItem } from "../../_lib/saved-recipes";
 import { SavedRecipeSection } from "../SavedRecipeSection/SavedRecipeSection";
 import { WeeklyTopSection } from "../WeeklyTopSection/WeeklyTopSection";
@@ -26,6 +34,8 @@ type RecipesContainerProps = {
   notice?: { message: string; unreadCount: number };
   /** 빠른 레시피 생성 모달을 처음부터 연다. 미리보기용 */
   initialQuickModalOpen?: boolean;
+  /** true면 빠른 생성(API 28)과 프로필(API 5)을 실제로 부른다. 미리보기(app/dev)는 false라 요청을 보내지 않는다 */
+  live?: boolean;
 };
 
 /**
@@ -38,10 +48,106 @@ export function RecipesContainer({
   savedRecipes,
   notice,
   initialQuickModalOpen = false,
+  live = false,
 }: RecipesContainerProps) {
+  const router = useRouter();
   const [isQuickModalOpen, setIsQuickModalOpen] = useState(initialQuickModalOpen);
   // 빠른 레시피 모달은 주소가 없는 화면이라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
   useScreen("recipe_create", isQuickModalOpen);
+  const [generationError, setGenerationError] = useState<unknown>(null);
+  /** 현재 화면에서 기다리고 있는 생성 요청이 있는지(이탈하면 바로 false로 풀어 즉시 재시도 가능) */
+  const [isGenerating, setIsGenerating] = useState(false);
+  const toast = useTimedToast<string>();
+  const mountedRef = useRef(false);
+  /** 같은 렌더 틱 중복 클릭 방지용 활성 요청 플래그 */
+  const activeRef = useRef(false);
+  /** 생성 요청 번호. 뒤로 가기·재시도로 번호가 바뀐 옛 요청의 응답은 무시한다 */
+  const attemptRef = useRef(0);
+  /** 진행 중인 AI 요청 취소용 컨트롤러 */
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      attemptRef.current += 1;
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      activeRef.current = false;
+    };
+  }, []);
+
+  // E39에 필요한 가구원 수·재료 보충 설정(API 5). 아직 못 불렀으면 1·false
+  const { data: profile } = useProfileQuery({ enabled: live });
+  const generateMutation = useGenerateRecipeMutation();
+
+  const startQuickGeneration = () => {
+    if (!live || activeRef.current) return;
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    attemptRef.current += 1;
+    const attempt = attemptRef.current;
+    activeRef.current = true;
+    setIsGenerating(true);
+    setGenerationError(null);
+
+    track("recipe_generate_started", {
+      recipe_mode: "quick",
+      servings: profile?.householdSize ?? 1,
+      option_count: 0,
+      supplement_enabled: profile?.recipeSupplementEnabled ?? false,
+    });
+    generateMutation.mutate(
+      { body: { mode: "QUICK" }, signal: controller.signal },
+      {
+        onSuccess: (data) => {
+          if (!mountedRef.current || attemptRef.current !== attempt) return;
+          abortControllerRef.current = null;
+          activeRef.current = false;
+          setIsGenerating(false);
+          router.push(recipeResultPath(data.id));
+        },
+        onError: (error) => {
+          if (!mountedRef.current || attemptRef.current !== attempt) return;
+          abortControllerRef.current = null;
+          activeRef.current = false;
+          setIsGenerating(false);
+          setGenerationError(error);
+          trackErrorShown(error);
+          toast.show(getErrorMessage(error));
+        },
+      },
+    );
+  };
+
+  /** 생성 화면에서 빠져나와 레시피 홈으로 돌아온다. 진행 중인 요청은 취소하고 바로 다시 시도할 수 있게 둔다 */
+  const leaveGeneration = () => {
+    attemptRef.current += 1;
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    activeRef.current = false;
+    generateMutation.reset();
+    setIsGenerating(false);
+    setGenerationError(null);
+  };
+
+  const isGeneratingActive = live && isGenerating;
+  const hasGenerationError = live && generationError !== null;
+
+  if (isGeneratingActive || hasGenerationError) {
+    return (
+      <>
+        <RecipeGenerationStatus
+          status={hasGenerationError ? "error" : "loading"}
+          error={generationError}
+          onRetry={startQuickGeneration}
+          onBack={leaveGeneration}
+        />
+        <ToastArea message={toast.value} isLeaving={toast.isLeaving} onLeft={toast.remove} />
+      </>
+    );
+  }
 
   return (
     <>
@@ -94,14 +200,44 @@ export function RecipesContainer({
         isOpen={isQuickModalOpen}
         onClose={() => setIsQuickModalOpen(false)}
         onConfirm={() => {
-          // TODO: API 28({ mode: "QUICK" })을 보내고 생성 결과(p4.1.3)로 이동. 기다리는 동안·실패·횟수 소진은 그 화면 상태
+          if (!live) {
+            setIsQuickModalOpen(false);
+            return;
+          }
+          // 중복 클릭 방지
+          if (activeRef.current) return;
+          // 모달을 먼저 닫고 요청을 보낸다(blueprint §7.1)
           setIsQuickModalOpen(false);
+          startQuickGeneration();
         }}
         title="빠른 레시피 생성"
         message="가구원 수와 냉장고의 재료에 맞게 레시피를 생성합니다. 레시피를 생성하면 하루 생성 횟수를 차감합니다. 생성하시겠습니까?"
         confirmLabel="생성하기"
       />
+
+      <ToastArea message={toast.value} isLeaving={toast.isLeaving} onLeft={toast.remove} />
     </>
+  );
+}
+
+/** 문구를 바꿔 끼우면 읽히도록 항상 그려 두는 영역(blueprint §6.3) */
+function ToastArea({
+  message,
+  isLeaving,
+  onLeft,
+}: {
+  message: string | null;
+  isLeaving: boolean;
+  onLeft: () => void;
+}) {
+  return (
+    <div className={styles.toastArea} aria-live="polite">
+      {message && (
+        <Toast variant="error" isLeaving={isLeaving} onLeft={onLeft}>
+          {message}
+        </Toast>
+      )}
+    </div>
   );
 }
 
