@@ -1,6 +1,11 @@
 "use client";
 
+import { useEffect } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
+
+import { api, unwrap } from "@/lib/api/client";
+import { HOME_PATH, LOGIN_PATH, ONBOARDING_PATH } from "@/lib/auth/login-redirect";
 
 import styles from "./SplashContainer.module.css";
 
@@ -10,16 +15,49 @@ export type SplashPhase = "start" | "end";
 type SplashContainerProps = {
   /** 애니메이션 없이 이 장면에 멈춘다. 미리보기용 */
   stillPhase?: SplashPhase;
+  /** true면 애니메이션 뒤 로그인 여부를 확인해 다음 화면으로 간다. 실제 라우트(/)만 켜고, 미리보기는 머문다 */
+  live?: boolean;
 };
+
+/** 원이 화면을 다 덮는 1.8초 뒤 잠깐 머물렀다가 넘어간다. 움직임 줄이기 설정이면 처음부터 end 장면이라 짧게 머문다 */
+const SPLASH_MS = 2000;
+const SPLASH_REDUCED_MS = 600;
+
+/** 로그인 여부(API 5 프로필)로 다음 화면을 정한다. 로그인 쿠키는 HttpOnly라 화면에서 읽지 못한다 */
+async function nextPath(): Promise<string> {
+  try {
+    const profile = unwrap(await api.GET("/api/v1/user/profile"));
+    return profile.onboardingCompleted ? HOME_PATH : ONBOARDING_PATH;
+  } catch {
+    // 로그인 없음·만료(refresh 실패)·네트워크 오류 모두 로그인 화면에서 다시 시작한다
+    return LOGIN_PATH;
+  }
+}
 
 /**
  * 스플래시(/). 피그마 스플래쉬 start(5782-4629) → end(5782-4666)를 이어 움직인다.
  * 파란 바탕 가운데 흰 원 안에 로고 그림 → 흰 원이 커져 화면을 덮고, 아래 "리메이크"·슬로건이 흰 글자에서 진한 글자로
  * 바뀐다(0.8초 뒤 시작해 1.8초에 원이 다 덮음). 슬로건 끝 "!"는 피그마 start에는 없지만 처음부터 보인다(사용자 결정). 움직임 줄이기 설정이면 처음부터 end 장면.
- * TODO(#95): 애니메이션이 끝나면 로그인 여부를 확인해 로그인(/public/auth/login)·온보딩·냉장고(/user/fridge/ingredients)로
- * 이동한다. 로그인 쿠키는 HttpOnly라 화면에서 읽지 못하므로 API로 확인한다.
+ * live면 애니메이션이 끝난 뒤 로그인 여부를 확인해 로그인(/public/auth/login)·온보딩·냉장고(/user/fridge/ingredients)로 이동한다.
  */
-export function SplashContainer({ stillPhase }: SplashContainerProps) {
+export function SplashContainer({ stillPhase, live = false }: SplashContainerProps) {
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!live || stillPhase) return;
+    let cancelled = false;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const wait = new Promise((resolve) =>
+      setTimeout(resolve, reduced ? SPLASH_REDUCED_MS : SPLASH_MS),
+    );
+    void Promise.all([nextPath(), wait]).then(([path]) => {
+      if (!cancelled) router.replace(path);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [live, stillPhase, router]);
+
   return (
     <main className={styles.splash} data-phase={stillPhase ?? "play"}>
       <div className={styles.circle} aria-hidden="true" />
