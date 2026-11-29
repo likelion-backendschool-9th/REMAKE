@@ -18,10 +18,14 @@ export type RecipeGenerationMode = ClientEventProperties["recipe_generate_starte
 export type GenerateRecipeVariables = {
   /** 레시피 화면에서는 QUICK·CUSTOM만 쓴다(MEAL_PLAN은 식단표 전용) */
   body: Omit<GenerateRecipeRequestBody, "mode"> & { mode: "QUICK" | "CUSTOM" };
+  /** 화면 이탈 시 진행 중인 AI 요청을 끊기 위한 취소 신호 */
+  signal?: AbortSignal;
 };
 
 export type RegenerateRecipeVariables = {
   recipeId: number;
+  /** 화면 이탈 시 진행 중인 AI 요청을 끊기 위한 취소 신호 */
+  signal?: AbortSignal;
 };
 
 export const recipeKeys = {
@@ -122,6 +126,7 @@ export function useGenerateRecipeMutation() {
         await api.POST("/api/v1/user/recipes/generate", {
           body: variables.body,
           fetch: aiFetch,
+          signal: variables.signal,
         }),
       ),
     onSuccess: (data, variables) => {
@@ -140,6 +145,7 @@ export function useRegenerateRecipeMutation() {
         await api.POST("/api/v1/user/recipes/{id}/regenerate", {
           params: { path: { id: variables.recipeId } },
           fetch: aiFetch,
+          signal: variables.signal,
         }),
       ),
     onSuccess: (data, variables) => {

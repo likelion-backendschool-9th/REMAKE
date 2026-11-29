@@ -61,11 +61,15 @@ export function RecipeResultContainer({
   const router = useRouter();
   const toast = useTimedToast<string>();
   const mountedRef = useRef(false);
+  /** 같은 렌더 틱 중복 클릭 방지용 활성 요청 플래그 */
+  const activeRef = useRef(false);
   /** 다시 받기 요청 번호. 이탈·재시도로 번호가 바뀐 옛 요청의 응답은 무시한다 */
   const attemptRef = useRef(0);
+  /** 진행 중인 AI 다시 받기 요청 취소용 컨트롤러 */
+  const abortControllerRef = useRef<AbortController | null>(null);
   const [regenerateError, setRegenerateError] = useState<unknown>(null);
-  /** 다시 받는 중에 "기존 레시피로 돌아가기"로 빠져나왔는지. 이때는 응답이 와도 이동하지 않는다 */
-  const [hasLeft, setHasLeft] = useState(false);
+  /** 현재 화면에서 기다리고 있는 다시 받기 요청이 있는지(이탈하면 바로 false로 풀어 즉시 재시도 가능) */
+  const [isRegenerating, setIsRegenerating] = useState(false);
   // TODO: API 34(저장)·35(저장 취소)를 붙이면 응답으로 바꾼다(#106). 저장하면 cartAddedCount 토스트(디자인 대기)
   const [savedOverride, setSavedOverride] = useState<boolean | null>(null);
 
@@ -73,6 +77,10 @@ export function RecipeResultContainer({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      attemptRef.current += 1;
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      activeRef.current = false;
     };
   }, []);
 
@@ -98,26 +106,36 @@ export function RecipeResultContainer({
       : `레시피 다시 받기 ${effectiveRemainingCount}회`;
 
   const startRegenerate = () => {
-    if (!live || !effectiveRecipe || regenerateMutation.isPending) return;
+    if (!live || !effectiveRecipe || activeRef.current) return;
     const targetId = effectiveRecipe.id;
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     attemptRef.current += 1;
     const attempt = attemptRef.current;
-    setHasLeft(false);
+    activeRef.current = true;
+    setIsRegenerating(true);
     setRegenerateError(null);
 
     track("recipe_regenerated", {
       recipe_mode: getRecipeMode(targetId) ?? "quick",
     });
     regenerateMutation.mutate(
-      { recipeId: targetId },
+      { recipeId: targetId, signal: controller.signal },
       {
         onSuccess: (data) => {
           if (!mountedRef.current || attemptRef.current !== attempt) return;
+          abortControllerRef.current = null;
+          activeRef.current = false;
+          setIsRegenerating(false);
           router.replace(recipeResultPath(data.id));
         },
         onError: (error) => {
           // 실패한 생성은 횟수를 차감하지 않으므로 횟수 캐시는 건드리지 않는다
           if (!mountedRef.current || attemptRef.current !== attempt) return;
+          abortControllerRef.current = null;
+          activeRef.current = false;
+          setIsRegenerating(false);
           setRegenerateError(error);
           trackErrorShown(error);
           toast.show(getErrorMessage(error));
@@ -126,14 +144,18 @@ export function RecipeResultContainer({
     );
   };
 
-  /** 다시 받기 화면에서 빠져나와 기존 레시피로 돌아온다. 아직 오는 중인 응답은 무시한다 */
+  /** 다시 받기 화면에서 빠져나와 기존 레시피로 돌아온다. 진행 중인 요청은 취소하고 바로 다시 시도할 수 있게 둔다 */
   const leaveRegenerate = () => {
     attemptRef.current += 1;
-    setHasLeft(true);
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    activeRef.current = false;
+    regenerateMutation.reset();
+    setIsRegenerating(false);
     setRegenerateError(null);
   };
 
-  const isRegeneratingActive = live && regenerateMutation.isPending && !hasLeft;
+  const isRegeneratingActive = live && isRegenerating;
   const hasRegenerateError = live && regenerateError !== null;
 
   if (isRegeneratingActive || hasRegenerateError) {
@@ -216,7 +238,7 @@ export function RecipeResultContainer({
             {/* 다시 받기: 횟수가 0이어도 누를 수 있고 흐리게만 보인다(domain-rules 4). 소진은 서버 429로 알린다 */}
             <Button
               className={styles.regenerate}
-              disabled={!effectiveRecipe || regenerateMutation.isPending}
+              disabled={!effectiveRecipe || isRegeneratingActive}
               onClick={startRegenerate}
             >
               {regenerateLabel}

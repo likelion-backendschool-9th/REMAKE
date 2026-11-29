@@ -177,17 +177,25 @@ function CustomRecipeForm({
   const generateMutation = useGenerateRecipeMutation();
   const toast = useTimedToast<string>();
   const [generationError, setGenerationError] = useState<unknown>(null);
-  /** 생성 중에 뒤로 가기로 폼으로 돌아왔는지. 이때는 응답이 와도 결과 화면으로 보내지 않는다 */
-  const [hasLeft, setHasLeft] = useState(false);
+  /** 현재 화면에서 기다리고 있는 생성 요청이 있는지(이탈하면 바로 false로 풀어 즉시 재시도 가능) */
+  const [isGenerating, setIsGenerating] = useState(false);
   const mountedRef = useRef(false);
+  /** 같은 렌더 틱 중복 제출 방지용 활성 요청 플래그 */
+  const activeRef = useRef(false);
   /** 생성 요청 번호. 뒤로 가기·재시도로 번호가 바뀐 옛 요청의 응답은 무시한다 */
   const attemptRef = useRef(0);
+  /** 진행 중인 AI 요청 취소용 컨트롤러 */
+  const abortControllerRef = useRef<AbortController | null>(null);
   const [lastRequest, setLastRequest] = useState<GenerationRequest | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      attemptRef.current += 1;
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      activeRef.current = false;
     };
   }, []);
 
@@ -208,10 +216,14 @@ function CustomRecipeForm({
 
   /** 생성 요청을 보낸다(E39 기록 후 API 28). 처음 제출과 다시 시도가 함께 쓴다 */
   const startGeneration = (request: GenerationRequest) => {
-    if (generateMutation.isPending) return;
+    if (!live || activeRef.current) return;
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     attemptRef.current += 1;
     const attempt = attemptRef.current;
-    setHasLeft(false);
+    activeRef.current = true;
+    setIsGenerating(true);
     setGenerationError(null);
 
     track("recipe_generate_started", {
@@ -221,14 +233,20 @@ function CustomRecipeForm({
       supplement_enabled: supplementEnabled,
     });
     generateMutation.mutate(
-      { body: request.body },
+      { body: request.body, signal: controller.signal },
       {
         onSuccess: (data) => {
           if (!mountedRef.current || attemptRef.current !== attempt) return;
+          abortControllerRef.current = null;
+          activeRef.current = false;
+          setIsGenerating(false);
           router.push(recipeResultPath(data.id));
         },
         onError: (error) => {
           if (!mountedRef.current || attemptRef.current !== attempt) return;
+          abortControllerRef.current = null;
+          activeRef.current = false;
+          setIsGenerating(false);
           setGenerationError(error);
           trackErrorShown(error);
           toast.show(getErrorMessage(error));
@@ -238,8 +256,7 @@ function CustomRecipeForm({
   };
 
   const handleSubmit = () => {
-    if (!live) return;
-    if (generateMutation.isPending) return;
+    if (!live || activeRef.current) return;
 
     // 안 고른 옵션(null)과 빈 배열은 보내지 않는다. id·코드·인원수만 보낸다(자유 입력 없음)
     const body: GenerateRecipeVariables["body"] = { mode: "CUSTOM", servings };
@@ -260,16 +277,20 @@ function CustomRecipeForm({
     startGeneration(request);
   };
 
-  /** 생성 화면에서 폼으로 돌아온다. 입력값은 그대로 두고, 아직 오는 중인 응답은 무시한다 */
+  /** 생성 화면에서 폼으로 돌아온다. 입력값은 그대로 두고, 진행 중인 요청은 취소해 바로 다시 시도할 수 있게 한다 */
   const leaveGeneration = () => {
     attemptRef.current += 1;
-    setHasLeft(true);
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    activeRef.current = false;
+    generateMutation.reset();
+    setIsGenerating(false);
     setGenerationError(null);
   };
 
-  const isGenerating = live && generateMutation.isPending && !hasLeft;
+  const isGeneratingActive = live && isGenerating;
   const hasGenerationError = live && generationError !== null;
-  const showStatus = isGenerating || hasGenerationError;
+  const showStatus = isGeneratingActive || hasGenerationError;
 
   return (
     <>
@@ -331,7 +352,7 @@ function CustomRecipeForm({
         </main>
 
         <BottomBar>
-          <Button onClick={handleSubmit} disabled={generateMutation.isPending}>
+          <Button onClick={handleSubmit} disabled={isGeneratingActive}>
             레시피 생성
           </Button>
         </BottomBar>

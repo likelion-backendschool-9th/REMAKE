@@ -55,17 +55,25 @@ export function RecipesContainer({
   // 빠른 레시피 모달은 주소가 없는 화면이라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
   useScreen("recipe_create", isQuickModalOpen);
   const [generationError, setGenerationError] = useState<unknown>(null);
-  /** 생성 중에 뒤로 가기로 빠져나왔는지. 이때는 응답이 와도 결과 화면으로 보내지 않는다 */
-  const [hasLeft, setHasLeft] = useState(false);
+  /** 현재 화면에서 기다리고 있는 생성 요청이 있는지(이탈하면 바로 false로 풀어 즉시 재시도 가능) */
+  const [isGenerating, setIsGenerating] = useState(false);
   const toast = useTimedToast<string>();
   const mountedRef = useRef(false);
+  /** 같은 렌더 틱 중복 클릭 방지용 활성 요청 플래그 */
+  const activeRef = useRef(false);
   /** 생성 요청 번호. 뒤로 가기·재시도로 번호가 바뀐 옛 요청의 응답은 무시한다 */
   const attemptRef = useRef(0);
+  /** 진행 중인 AI 요청 취소용 컨트롤러 */
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      attemptRef.current += 1;
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      activeRef.current = false;
     };
   }, []);
 
@@ -74,10 +82,14 @@ export function RecipesContainer({
   const generateMutation = useGenerateRecipeMutation();
 
   const startQuickGeneration = () => {
-    if (generateMutation.isPending) return;
+    if (!live || activeRef.current) return;
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     attemptRef.current += 1;
     const attempt = attemptRef.current;
-    setHasLeft(false);
+    activeRef.current = true;
+    setIsGenerating(true);
     setGenerationError(null);
 
     track("recipe_generate_started", {
@@ -87,14 +99,20 @@ export function RecipesContainer({
       supplement_enabled: profile?.recipeSupplementEnabled ?? false,
     });
     generateMutation.mutate(
-      { body: { mode: "QUICK" } },
+      { body: { mode: "QUICK" }, signal: controller.signal },
       {
         onSuccess: (data) => {
           if (!mountedRef.current || attemptRef.current !== attempt) return;
+          abortControllerRef.current = null;
+          activeRef.current = false;
+          setIsGenerating(false);
           router.push(recipeResultPath(data.id));
         },
         onError: (error) => {
           if (!mountedRef.current || attemptRef.current !== attempt) return;
+          abortControllerRef.current = null;
+          activeRef.current = false;
+          setIsGenerating(false);
           setGenerationError(error);
           trackErrorShown(error);
           toast.show(getErrorMessage(error));
@@ -103,17 +121,21 @@ export function RecipesContainer({
     );
   };
 
-  /** 생성 화면에서 빠져나와 레시피 홈으로 돌아온다. 아직 오는 중인 응답은 무시한다 */
+  /** 생성 화면에서 빠져나와 레시피 홈으로 돌아온다. 진행 중인 요청은 취소하고 바로 다시 시도할 수 있게 둔다 */
   const leaveGeneration = () => {
     attemptRef.current += 1;
-    setHasLeft(true);
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    activeRef.current = false;
+    generateMutation.reset();
+    setIsGenerating(false);
     setGenerationError(null);
   };
 
-  const isGenerating = live && generateMutation.isPending && !hasLeft;
+  const isGeneratingActive = live && isGenerating;
   const hasGenerationError = live && generationError !== null;
 
-  if (isGenerating || hasGenerationError) {
+  if (isGeneratingActive || hasGenerationError) {
     return (
       <>
         <RecipeGenerationStatus
@@ -183,7 +205,7 @@ export function RecipesContainer({
             return;
           }
           // 중복 클릭 방지
-          if (generateMutation.isPending) return;
+          if (activeRef.current) return;
           // 모달을 먼저 닫고 요청을 보낸다(blueprint §7.1)
           setIsQuickModalOpen(false);
           startQuickGeneration();
