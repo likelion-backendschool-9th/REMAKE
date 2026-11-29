@@ -1,0 +1,129 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import Link from "next/link";
+
+import { CheckCircleIcon } from "@solar-icons/react/bold";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { Checkbox } from "@/components/Checkbox/Checkbox";
+import { TextButton } from "@/components/TextButton/TextButton";
+import { api, unwrap } from "@/lib/api/client";
+import { flushEvents } from "@/lib/events";
+import {
+  getTestSession,
+  startTestSession,
+  subscribeTestSession,
+  TEST_TASKS,
+  toggleTestTaskDone,
+} from "@/lib/test-session";
+
+import { TestAccountLoginForm } from "../TestAccountLoginForm/TestAccountLoginForm";
+
+import styles from "./TestHomeContainer.module.css";
+
+const PROFILE_KEY = ["test", "profile"] as const;
+
+/**
+ * 1·2차 테스트 진입(/test, 피그마에 없는 임시 화면). 테스트 계정으로 로그인하면 과제 3개를 순서대로 보여 준다.
+ * 과제를 누르면 실제 화면으로 가고, 화면 아래 "과제 목록" 버튼(TestTaskReturnButton)으로 돌아온다.
+ * "완료했어요" 표시는 테스터 안내용이고, 성공·실패 수치는 서버 이벤트로 센다.
+ */
+export function TestHomeContainer() {
+  const queryClient = useQueryClient();
+  const session = useSyncExternalStore(subscribeTestSession, getTestSession, () => null);
+  // 테스트 계정(provider TEST)으로 로그인돼 있는지 본다. 401이면 로그인 입력란을 보인다
+  const profile = useQuery({
+    queryKey: PROFILE_KEY,
+    queryFn: async () => unwrap(await api.GET("/api/v1/user/profile")),
+    retry: false,
+  });
+  const loggedIn = profile.isSuccess && profile.data.provider === "TEST" && session !== null;
+
+  const handleLoggedIn = (loginId: string) => {
+    startTestSession(loginId);
+    void queryClient.invalidateQueries({ queryKey: PROFILE_KEY });
+  };
+
+  const handleSwitchAccount = async () => {
+    // 로그아웃 전에 쌓인 이벤트를 보낸다(blueprint §11). 실패해도 계정 바꾸기는 진행한다
+    await flushEvents("logout").catch(() => undefined);
+    await api.POST("/api/v1/user/auth/logout").catch(() => undefined);
+    queryClient.clear();
+    void queryClient.invalidateQueries({ queryKey: PROFILE_KEY });
+  };
+
+  const doneCount = session
+    ? TEST_TASKS.filter((task) => session.done.includes(task.id)).length
+    : 0;
+
+  return (
+    <main className={styles.main}>
+      <header className={styles.header}>
+        <p className={styles.eyebrow}>리메이크 사용성 테스트</p>
+        <h1 className={styles.title}>
+          {loggedIn ? "과제 3개를 순서대로 해 주세요" : "테스트 계정으로 로그인해 주세요"}
+        </h1>
+        <p className={styles.lead}>
+          {loggedIn
+            ? "막히면 그 자리에서 멈추고 진행자에게 알려 주세요. 과제를 마치면 화면 아래 '과제 목록'으로 돌아와요."
+            : "안내받은 아이디와 비밀번호를 넣어 주세요."}
+        </p>
+      </header>
+
+      {profile.isPending ? (
+        <p className={styles.status} role="status">
+          확인하고 있어요
+        </p>
+      ) : loggedIn ? (
+        <section className={styles.tasks} aria-labelledby="test-tasks-title">
+          <div className={styles.tasksHeader}>
+            <h2 id="test-tasks-title" className={styles.account}>
+              {session.loginId}
+            </h2>
+            <p className={styles.progress}>
+              {doneCount}/{TEST_TASKS.length} 완료
+            </p>
+          </div>
+
+          <ol className={styles.list}>
+            {TEST_TASKS.map((task, index) => {
+              const done = session.done.includes(task.id);
+              const checkboxId = `test-task-${task.id}`;
+              return (
+                <li key={task.id} className={styles.card} data-done={done || undefined}>
+                  <span className={styles.number} aria-hidden="true">
+                    {done ? <CheckCircleIcon /> : index + 1}
+                  </span>
+                  <div className={styles.body}>
+                    <h3 className={styles.taskTitle}>{task.title}</h3>
+                    <p className={styles.taskDescription}>{task.description}</p>
+                    <div className={styles.actions}>
+                      <Link href={task.href} className={styles.start}>
+                        시작하기
+                      </Link>
+                      <label htmlFor={checkboxId} className={styles.doneLabel}>
+                        <Checkbox
+                          id={checkboxId}
+                          checked={done}
+                          onChange={() => toggleTestTaskDone(task.id)}
+                        />
+                        완료했어요
+                      </label>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+
+          <TextButton tone="neutral" className={styles.switch} onClick={handleSwitchAccount}>
+            다른 계정으로 로그인
+          </TextButton>
+        </section>
+      ) : (
+        <TestAccountLoginForm onLoggedIn={handleLoggedIn} />
+      )}
+    </main>
+  );
+}
