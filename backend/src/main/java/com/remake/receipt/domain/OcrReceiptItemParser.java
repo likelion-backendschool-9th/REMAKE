@@ -28,7 +28,7 @@ public class OcrReceiptItemParser {
 			"^(?<number>[0-9]{1,3})\\.?(?:\\h+|(?=\\p{L}))(?<name>.+)$");
 	private static final Pattern UNNUMBERED_PROMOTIONAL_NAME = Pattern.compile(
 			"^(?<name>P\\h*\\p{IsHangul}.*?)\\h+\\[" + MONEY + "\\]$");
-	private static final Pattern PACK_LABEL = Pattern.compile("^(.+?)\\h+[1|\\]ㅣ]\\h*(봉지|봉|팩|캔|병|통)$");
+	private static final Pattern PACK_LABEL = Pattern.compile("^(.+?)\\h+[1|\\]ㅣ]\\h*(봉지|봉|팩|캔|병|통|망|판|세트|묶음)$");
 	private static final Pattern PRODUCT_VOLUME = Pattern.compile(
 			"(?<![\\d.,])(" + QUANTITY + ")\\h*(kg|ml|g|l|킬로그램|밀리리터|그램|리터|㎏|㎖|ℓ)$",
 			Pattern.CASE_INSENSITIVE);
@@ -42,7 +42,7 @@ public class OcrReceiptItemParser {
 					+ "(" + MONEY_WITH_LEADING_ONE_VARIANT + ")\\h+(" + QUANTITY_WITH_OCR_VARIANTS + ")\\h+("
 					+ MONEY_WITH_LEADING_ONE_VARIANT + ")" + AMOUNT_SUFFIX + "$");
 	private static final Pattern SINGLE_ROW = Pattern.compile(
-			"^(.+?)\\h+(" + QUANTITY + ")([\\p{IsHangul}a-zA-Z]*)\\h+(" + MONEY + ")" + AMOUNT_SUFFIX + "$");
+			"^(.+?)\\h+(" + QUANTITY + "|-)([\\p{IsHangul}a-zA-Z]*)\\h+(" + MONEY + ")" + AMOUNT_SUFFIX + "$");
 	private static final Pattern PRICED_SINGLE_ROW = Pattern.compile(
 			"^([*#]?\\h*\\p{L}.*?)\\h+(" + MONEY + ")\\h+(" + QUANTITY_WITH_OCR_VARIANTS + ")\\h+(" + MONEY + ")"
 					+ AMOUNT_SUFFIX + "$");
@@ -208,16 +208,16 @@ public class OcrReceiptItemParser {
 	private static Item toItem(String name, String amount, String unit, String total) {
 		// 상품명 끝의 1팩 표기는 포장 단위이며 실제 수량은 수량 열에서 읽는다.
 		Matcher packaging = PACK_LABEL.matcher(name);
-		if (unit.isEmpty() && packaging.matches()) {
+		if (unit.isEmpty() && amount != null && !amount.equals("-") && packaging.matches()) {
 			name = packaging.group(1);
 			unit = packaging.group(2);
 		}
-		BigDecimal parsedAmount = amount == null ? null : new BigDecimal(amount);
+		BigDecimal parsedAmount = amount == null || amount.equals("-") ? null : new BigDecimal(amount);
 		OcrQuantity quantity = parsedAmount == null || parsedAmount.signum() <= 0
-				? null : OcrQuantity.normalize(parsedAmount, unit);
+				? null : OcrQuantity.normalize(parsedAmount, ReceiptPackaging.isWholeProduceCount(name, unit) ? "EA" : unit);
 		Volume volume = quantity != null && isMeasurement(quantity.unit())
 				? new Volume(quantity.amount(), quantity.unit(), VolumeScope.TOTAL)
-				: productVolume(name);
+				: productVolume(ReceiptPackaging.baseName(name));
 		return new Item(name, quantity, Long.parseLong(moneyDigits(total)), volume);
 	}
 
@@ -261,11 +261,19 @@ public class OcrReceiptItemParser {
 	public record Item(String name, OcrQuantity quantity, long totalPrice, Volume volume) {
 
 		public String nameWithoutPackageVolume() {
-			if (volume == null || volume.scope() != VolumeScope.PER_PACK) {
-				return name;
-			}
-			Matcher matcher = PRODUCT_VOLUME.matcher(name);
-			return matcher.find() ? name.substring(0, matcher.start()).stripTrailing() : name;
+			String baseName = ReceiptPackaging.baseName(name);
+			Matcher matcher = PRODUCT_VOLUME.matcher(baseName);
+			return volume != null && volume.scope() == VolumeScope.PER_PACK && matcher.find()
+					? baseName.substring(0, matcher.start()).stripTrailing() : baseName;
+		}
+
+		public IngredientUnit packageUnit() {
+			return (quantity != null && quantity.unit() == IngredientUnit.PACK)
+					|| ReceiptPackaging.hasPackageSuffix(name) ? IngredientUnit.PACK : null;
+		}
+
+		public BigDecimal unitsPerPackage() {
+			return ReceiptPackaging.unitsPerPackage(name);
 		}
 
 		public BigDecimal purchaseQuantity() {

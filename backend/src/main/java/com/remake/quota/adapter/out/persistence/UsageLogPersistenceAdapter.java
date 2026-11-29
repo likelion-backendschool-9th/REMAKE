@@ -36,6 +36,29 @@ class UsageLogPersistenceAdapter implements UsageLogPort, DeleteUsageLogsForUser
 	}
 
 	@Override
+	public int countRecipeUsageAboveDailyLimit(Long userId, LocalDateTime from, int dailyLimit) {
+		// grant_id IS NULL만 센다. 주간 랭킹 보상은 BASIC도 쓸 수 있어 프리미엄 혜택이 아니다(#354 리뷰).
+		Number result = (Number) entityManager.createNativeQuery("""
+				SELECT COALESCE(SUM(day_count - :dailyLimit), 0)
+				FROM (
+					SELECT COUNT(*) AS day_count
+					FROM usage_logs
+					WHERE user_id = :userId
+					  AND type = 'RECIPE'
+					  AND grant_id IS NULL
+					  AND created_at >= :from
+					GROUP BY CAST(created_at AS DATE)
+					HAVING COUNT(*) > :dailyLimit
+				) overflow_days
+				""")
+				.setParameter("userId", userId)
+				.setParameter("from", from)
+				.setParameter("dailyLimit", dailyLimit)
+				.getSingleResult();
+		return result.intValue();
+	}
+
+	@Override
 	public void save(Long userId, UsageType type, Long grantId) {
 		repository.save(UsageLogJpaEntity.of(userId, type, grantId));
 	}

@@ -47,7 +47,7 @@
 
 ## 4. 백엔드에서 발행하기
 
-영수증 저장 E34의 `cart_removed_count`는 #57의 선택 차감 후 잔량이 0이 되어 실제 삭제된 장바구니 행 수예요. 차감 수량 합이나 요청 건수가 아니며, 부분 차감·미선택이면 0이에요.
+영수증 저장 E34의 `cart_removed_count`는 #57·#315의 자동 차감 후 잔량이 0이 되어 실제 삭제된 장바구니 행 수예요. 차감 수량 합이나 요청 건수가 아니며, 삭제된 행이 없으면 0이에요.
 
 `event` 패키지의 `EventTracker`(`event/application/port/in`)를 주입받아 **API가 끝나는 지점**(성공·실패·거절)에서 호출합니다.
 
@@ -99,6 +99,7 @@ track('receipt_item_edited', { item_index: 2, edit_field: 'amount' });
 
 - **북극성 지표(M00)**: 소비기한 내 소진율 = `ingredient_used` ÷ (`ingredient_used` + `ingredient_discarded` + `ingredient_expired`).
 - KPI 20개(M01~M20): 온보딩 완료율, 첫 재료 등록률, OCR 성공률·품목 수정률, 영수증 등록 소요 시간, 임박 알림 확인율, 임박 재료 소진율, 레시피 생성 → 요리 완료율, AI 생성 성공률·응답 시간, 식단표 → 칸 열람률, 장바구니 → 냉장고 전환율, 공유 작성 완료율, 공유 저장율·신고율, D1·D7·WAU, AI·OCR 호출 수와 한도 소진율, 핵심 흐름 퍼널, 이번 달 버린 식재료 금액, 소비 패턴 이용률, 오류 노출률. 계산식은 영문 [`events.md`](../../agent/spec/events.md) Metrics.
+- DB에서 바로 돌리는 읽기 전용 SQL은 [`metrics-sql.md`](../metrics-sql.md)와 [`backend/sql/metrics/core_metrics_m00_m20.sql`](../../../backend/sql/metrics/core_metrics_m00_m20.sql)입니다(#186). `is_seed = false`만 집계하고, 어드민 API(#93)와는 별개입니다.
 - 실사용자가 적으므로 시연용 **시드 데이터 생성 스크립트**를 만들고(`is_seed = true`), 지표 계산 때 실제 데이터만 보려면 `is_seed = false`로 거릅니다.
 - 어드민(모니터링)은 운영자 페이지 a1~a3·a6에서 조회합니다(API 61~64, 11/26, 백엔드 이준호).
 
@@ -108,7 +109,7 @@ track('receipt_item_edited', { item_index: 2, edit_field: 'amount' });
 
 ## 8. 지금 코드와 다른 점
 
-- `EventName`은 정의서 80개와 맞습니다(`EventContractTest`). `cook_feedback_answered`(E50)는 `recipe_id`·`recommended`이며 우선순위 **P0**입니다(#348). E86 `subscription_renewed` 호출은 자동 결제 작업(#168), E89 `subscription_refunded` 호출은 환불 API 구현(#343)에서 이어집니다.
+- `EventName`은 정의서 80개와 맞습니다(`EventContractTest`). `cook_feedback_answered`(E50)는 `recipe_id`·`recommended`이며 우선순위 **P0**입니다(#348). E86 `subscription_renewed` 호출은 자동 결제 작업(#168)에서 이어집니다. E89 `subscription_refunded`는 `POST /user/subscription/refund`(#343)에서 발행합니다.
 - `Screen` enum은 정의서 화면 코드 41개(+ `UNKNOWN`)와 맞습니다. 스케줄·배치처럼 화면이 없으면 `null`을 넘깁니다.
 - 속성 코드 값은 소문자입니다(#172). `storage`·`filter_value`만 정의서대로 대문자입니다. 검증기와 서버 송신은 한 PR에서 같이 바꿨고, 이미 쌓인 대문자 행은 Flyway `V30`으로 소문자로 고쳤습니다.
 - 우선순위는 정의서를 따릅니다. 결정 [#58](https://github.com/likelion-backendschool-9th/REMAKE/issues/58)대로 공유·장바구니·보상 이벤트는 P1이고, #58의 어드민 부분(ADMIN 접근 제어 선행, 분석 API)은 운영자 페이지 a1~a3·a6에서 조회(API 61~64)로 정리됐습니다(11/26).
