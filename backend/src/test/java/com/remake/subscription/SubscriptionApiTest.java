@@ -5,12 +5,18 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZonedDateTime;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -22,11 +28,14 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.global.web.LoginUserIdArgumentResolver;
+import com.remake.quota.application.port.in.ConsumeMealPlanQuotaUseCase;
+import com.remake.quota.application.port.in.ConsumeRecipeQuotaUseCase;
 import com.remake.support.IntegrationTestSupport;
+import com.remake.support.MutableClock;
 import com.remake.subscription.application.port.in.EndSubscriptionForWithdrawalUseCase;
 import com.remake.subscription.application.port.out.TossBillingPort;
-import com.remake.user.domain.AuthProvider;
 import com.remake.subscription.domain.Subscription;
+import com.remake.user.domain.AuthProvider;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -34,6 +43,12 @@ class SubscriptionApiTest extends IntegrationTestSupport {
 
 	@Autowired
 	private EndSubscriptionForWithdrawalUseCase endSubscriptionForWithdrawalUseCase;
+
+	@Autowired
+	private ConsumeRecipeQuotaUseCase consumeRecipeQuotaUseCase;
+
+	@Autowired
+	private ConsumeMealPlanQuotaUseCase consumeMealPlanQuotaUseCase;
 
 	private MockHttpServletRequestBuilder asUser(Long userId, MockHttpServletRequestBuilder builder) {
 		return builder.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, userId);
@@ -208,6 +223,143 @@ class SubscriptionApiTest extends IntegrationTestSupport {
 		assertThat(jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM events WHERE event_name = 'subscription_ended' AND user_id = ?", Integer.class,
 				userId)).isEqualTo(1);
+	}
+
+	@Test
+	void 혜택_미사용_7일_안이면_전액_환불된다() throws Exception {
+		Long userId = createUser();
+		startSubscription(userId, "auth-refund-ok", "cust-refund-ok");
+		// BASIC 일일 한도(2)까지는 써도 환불 가능
+		consumeRecipeQuotaUseCase.consumeRecipeQuota(userId);
+		consumeRecipeQuotaUseCase.consumeRecipeQuota(userId);
+
+		mockMvc.perform(asUser(userId, post("/api/v1/user/subscription/refund")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("NONE"));
+
+		verify(tossPaymentsAdapter).cancelPayment(eq("pay-cust-refund-ok"), anyString(), eq(9900L));
+		assertThat(jdbcTemplate.queryForObject("SELECT status FROM subscriptions WHERE user_id = ?", String.class,
+				userId)).isEqualTo("ENDED");
+		assertThat(jdbcTemplate.queryForObject("SELECT billing_key FROM subscriptions WHERE user_id = ?", String.class,
+				userId)).isNull();
+		assertThat(jdbcTemplate.queryForObject("SELECT plan FROM users WHERE id = ?", String.class, userId))
+				.isEqualTo("BASIC");
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM subscription_payments WHERE user_id = ?", Integer.class, userId)).isEqualTo(1);
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'subscription_refunded' AND user_id = ?", Integer.class,
+				userId)).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'subscription_ended' AND user_id = ?", Integer.class,
+				userId)).isZero();
+		String refundProps = jdbcTemplate.queryForObject(
+				"SELECT properties::text FROM events WHERE event_name = 'subscription_refunded' AND user_id = ?",
+				String.class, userId);
+		assertThat(refundProps).contains("\"payment_amount\": 9900").contains("\"refund_amount\": 9900");
+	}
+
+	@Test
+	void 결제_7일이_지나면_환불할_수_없다() throws Exception {
+		Long userId = createUser();
+		startSubscription(userId, "auth-refund-late", "cust-refund-late");
+		clock.setNow(ZonedDateTime.of(2026, 3, 11, 10, 0, 0, 0, MutableClock.ZONE));
+
+		mockMvc.perform(asUser(userId, post("/api/v1/user/subscription/refund")))
+				.andExpect(status().isUnprocessableEntity())
+				.andExpect(jsonPath("$.code").value("REFUND_NOT_ELIGIBLE"))
+				.andExpect(jsonPath("$.details.reason").value("WINDOW_EXPIRED"));
+
+		verify(tossPaymentsAdapter, never()).cancelPayment(anyString(), anyString(), anyLong());
+		assertThat(jdbcTemplate.queryForObject("SELECT status FROM subscriptions WHERE user_id = ?", String.class,
+				userId)).isEqualTo("ACTIVE");
+		assertThat(jdbcTemplate.queryForObject("SELECT plan FROM users WHERE id = ?", String.class, userId))
+				.isEqualTo("PREMIUM");
+	}
+
+	@Test
+	void 식단표를_만들었으면_환불할_수_없다() throws Exception {
+		Long userId = createUser();
+		startSubscription(userId, "auth-refund-meal", "cust-refund-meal");
+		consumeMealPlanQuotaUseCase.consumeMealPlanQuota(userId);
+
+		mockMvc.perform(asUser(userId, post("/api/v1/user/subscription/refund")))
+				.andExpect(status().isUnprocessableEntity())
+				.andExpect(jsonPath("$.code").value("REFUND_NOT_ELIGIBLE"))
+				.andExpect(jsonPath("$.details.reason").value("BENEFIT_USED"));
+
+		verify(tossPaymentsAdapter, never()).cancelPayment(anyString(), anyString(), anyLong());
+	}
+
+	@Test
+	void BASIC_일일_한도를_넘는_레시피를_만들면_환불할_수_없다() throws Exception {
+		Long userId = createUser();
+		startSubscription(userId, "auth-refund-recipe", "cust-refund-recipe");
+		consumeRecipeQuotaUseCase.consumeRecipeQuota(userId);
+		consumeRecipeQuotaUseCase.consumeRecipeQuota(userId);
+		consumeRecipeQuotaUseCase.consumeRecipeQuota(userId);
+
+		mockMvc.perform(asUser(userId, post("/api/v1/user/subscription/refund")))
+				.andExpect(status().isUnprocessableEntity())
+				.andExpect(jsonPath("$.code").value("REFUND_NOT_ELIGIBLE"))
+				.andExpect(jsonPath("$.details.reason").value("BENEFIT_USED"));
+
+		verify(tossPaymentsAdapter, never()).cancelPayment(anyString(), anyString(), anyLong());
+	}
+
+	@Test
+	void 보상_횟수만_더_써도_환불할_수_있다() throws Exception {
+		// 보상(grant_id)은 BASIC도 쓰므로 프리미엄 혜택이 아니다(#354 리뷰).
+		Long userId = createUser();
+		startSubscription(userId, "auth-refund-bonus", "cust-refund-bonus");
+		jdbcTemplate.update("""
+				INSERT INTO generation_quota_grants
+				(user_id, shared_recipe_id, week_start, rank_no, amount, remaining, expires_at, created_at)
+				VALUES (?, NULL, ?, 3, 3, 2, ?, ?)
+				""", userId, LocalDate.of(2026, 2, 23), LocalDateTime.of(2026, 3, 31, 0, 0),
+				LocalDateTime.of(2026, 3, 4, 10, 0));
+		Long grantId = jdbcTemplate.queryForObject(
+				"SELECT id FROM generation_quota_grants WHERE user_id = ?", Long.class, userId);
+		LocalDateTime afterPay = LocalDateTime.of(2026, 3, 4, 10, 1);
+		jdbcTemplate.update("""
+				INSERT INTO usage_logs (user_id, type, grant_id, created_at) VALUES
+				(?, 'RECIPE', NULL, ?),
+				(?, 'RECIPE', NULL, ?),
+				(?, 'RECIPE', ?, ?),
+				(?, 'RECIPE', ?, ?)
+				""", userId, afterPay, userId, afterPay, userId, grantId, afterPay, userId, grantId, afterPay);
+
+		mockMvc.perform(asUser(userId, post("/api/v1/user/subscription/refund")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("NONE"));
+
+		verify(tossPaymentsAdapter).cancelPayment(eq("pay-cust-refund-bonus"), anyString(), eq(9900L));
+	}
+
+	@Test
+	void 토스_취소가_실패하면_구독은_유지된다() throws Exception {
+		Long userId = createUser();
+		startSubscription(userId, "auth-refund-toss", "cust-refund-toss");
+		doThrow(new BusinessException(ErrorCode.PAYMENT_UPSTREAM_ERROR)).when(tossPaymentsAdapter)
+				.cancelPayment(anyString(), anyString(), anyLong());
+
+		mockMvc.perform(asUser(userId, post("/api/v1/user/subscription/refund")))
+				.andExpect(status().isBadGateway())
+				.andExpect(jsonPath("$.code").value("PAYMENT_UPSTREAM_ERROR"));
+
+		assertThat(jdbcTemplate.queryForObject("SELECT status FROM subscriptions WHERE user_id = ?", String.class,
+				userId)).isEqualTo("ACTIVE");
+		assertThat(jdbcTemplate.queryForObject("SELECT plan FROM users WHERE id = ?", String.class, userId))
+				.isEqualTo("PREMIUM");
+	}
+
+	@Test
+	void 구독이_없으면_환불도_SUBSCRIPTION_NOT_FOUND다() throws Exception {
+		Long userId = createUser();
+
+		mockMvc.perform(asUser(userId, post("/api/v1/user/subscription/refund")))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("SUBSCRIPTION_NOT_FOUND"));
 	}
 
 	private void startSubscription(Long userId, String authKey, String customerKey) throws Exception {
