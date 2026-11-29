@@ -2,6 +2,7 @@ package com.remake.receipt;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -30,13 +31,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import com.jayway.jsonpath.JsonPath;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 import com.remake.auth.application.port.out.JwtTokenPort;
 import com.remake.auth.domain.SocialProfile;
+import com.remake.cart.application.port.in.AutomaticCartDeductionCommand;
+import com.remake.cart.application.service.CartDeductionService;
 import com.remake.global.config.UploadProperties;
 import com.remake.global.error.BusinessException;
+import com.remake.global.error.ErrorCode;
 import com.remake.ingredient.domain.IngredientCategoryCode;
+import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.ingredient.domain.StorageLocation;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase;
 import com.remake.support.IntegrationTestSupport;
@@ -59,6 +65,9 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 
 	@Autowired
 	private JwtTokenPort jwtTokens;
+
+	@MockitoSpyBean
+	private CartDeductionService cartDeductionService;
 
 	private Long userId;
 
@@ -185,40 +194,47 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 수량을_확정할_수_없거나_총차감량이_과하면_저장하지_않는다() throws Exception {
+	void 팩당_용량만으로_수량을_확정할_수_없으면_저장하지_않는다() throws Exception {
 		mockMvc.perform(receiptWithItems("""
 				{"name":"돼지고기","categoryCode":"MEAT","storage":"FRIDGE",
 				 "volume":{"amount":500,"unit":"G","scope":"PER_PACK"}}
-				""")).andExpect(status().isBadRequest());
-		mockMvc.perform(receiptWithItems("""
-				{"name":"양파","categoryCode":"VEGETABLE","purchaseQuantity":2,"storage":"PANTRY",
-				 "cartDeductions":[{"cartItemId":1,"amount":3}]}
 				""")).andExpect(status().isBadRequest());
 		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM receipts", Long.class)).isZero();
 	}
 
 	@Test
-	void 합계가_등록_수량_이내여도_품목에_차감_대상을_두_개_고르면_저장하지_않는다() throws Exception {
+	void 구버전_선택_입력을_무시하고_최종_수량을_자동_차감한다() throws Exception {
+		Long target = cartItem(userId, "5");
 		mockMvc.perform(receiptWithItems("""
 				{"name":"양파","categoryCode":"VEGETABLE","purchaseQuantity":2,"storage":"PANTRY",
-				 "cartDeductions":[{"cartItemId":1,"amount":1},{"cartItemId":2,"amount":1}]}
-				""")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
-		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM receipts", Long.class)).isZero();
+				 "cartDeductions":[{"cartItemId":-1,"amount":100},{"cartItemId":-2,"amount":100}]}
+				""")).andExpect(status().isCreated()).andExpect(jsonPath("$.cartRemovedCount").value(0));
+		assertThat(cartAmount(target)).isEqualByComparingTo("3");
 	}
 
 	@Test
 	void 장바구니를_부분_차감하고_공백을_정리한_최종_재료명을_사용한다() throws Exception {
 		Long target = cartItem(userId, "5");
-		mockMvc.perform(receiptWithItems(onionDeduction(target, 2)))
+		mockMvc.perform(receiptWithItems(onionItem(2)))
 				.andExpect(status().isCreated()).andExpect(jsonPath("$.cartRemovedCount").value(0));
 		assertThat(cartAmount(target)).isEqualByComparingTo("3");
 		assertThat(jdbcTemplate.queryForObject("SELECT name FROM ingredients", String.class)).isEqualTo("양파");
 	}
 
 	@Test
-	void 여러_품목에서_선택한_같은_행은_합산해_삭제하고_이벤트에도_한_건을_기록한다() throws Exception {
-		Long target = cartItem(userId, "3");
-		mockMvc.perform(receiptWithItems(onionDeduction(target, 1) + "," + onionDeduction(target, 2)))
+	void 팩당_무게를_환산한_최종_등록량으로_장바구니를_차감한다() throws Exception {
+		Long target = cartItem(userId, "SEASONING", "고추장", "G", "1000");
+		mockMvc.perform(receiptWithItems("""
+				{"name":"고추장","categoryCode":"SEASONING","purchaseQuantity":2,"storage":"PANTRY",
+				 "volume":{"amount":300,"unit":"G","scope":"PER_PACK"}}
+				""")).andExpect(status().isCreated()).andExpect(jsonPath("$.cartRemovedCount").value(0));
+		assertThat(cartAmount(target)).isEqualByComparingTo("400");
+	}
+
+	@Test
+	void 여러_품목의_같은_이름과_단위는_합산해_삭제하고_이벤트에도_한_건을_기록한다() throws Exception {
+		cartItem(userId, "3");
+		mockMvc.perform(receiptWithItems(onionItem(1) + "," + onionItem(2)))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.ingredientCount").value(2))
 				.andExpect(jsonPath("$.cartRemovedCount").value(1));
@@ -230,41 +246,28 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 장바구니_잔량이_부족하면_영수증과_품목과_냉장고와_사진을_모두_롤백한다() throws Exception {
-		Long target = cartItem(userId, "1");
-		mockMvc.perform(receiptWithItems(onionDeduction(target, 2))).andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.code").value("INSUFFICIENT_QUANTITY"))
-				.andExpect(jsonPath("$.details.remaining").value(1));
-		assertThat(cartAmount(target)).isEqualByComparingTo("1");
-		for (String table : List.of("receipts", "receipt_items", "ingredients", "events")) {
-			assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM " + table, Long.class)).isZero();
-		}
-		try (var files = Files.list(imageDirectory())) {
-			assertThat(files).isEmpty();
-		}
+	void 장바구니_잔량을_초과해도_잔량까지만_차감하고_다른_사용자의_행은_유지한다() throws Exception {
+		cartItem(userId, "1");
+		Long other = cartItem(createUser(), "2");
+		mockMvc.perform(receiptWithItems(onionItem(2))).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.cartRemovedCount").value(1));
+		assertThat(cartAmount(other)).isEqualByComparingTo("2");
+		assertThat(jdbcTemplate.queryForObject("SELECT amount FROM receipt_items", BigDecimal.class))
+				.isEqualByComparingTo("2");
 	}
 
 	@Test
-	void 타인의_장바구니를_선택하면_404를_반환하고_영수증을_저장하지_않는다() throws Exception {
-		Long target = cartItem(createUser(), "2");
-		mockMvc.perform(receiptWithItems(onionDeduction(target, 1))).andExpect(status().isNotFound())
-				.andExpect(jsonPath("$.code").value("CART_ITEM_NOT_FOUND"));
-		assertThat(cartAmount(target)).isEqualByComparingTo("2");
-		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM receipts", Long.class)).isZero();
-	}
+	void 자동_차감_실패는_영수증과_품목과_냉장고와_장바구니와_사진을_롤백한다() throws Exception {
+		Long target = cartItem(userId, "5");
+		doAnswer(invocation -> {
+			invocation.callRealMethod();
+			throw new BusinessException(ErrorCode.INVALID_INPUT);
+		}).when(cartDeductionService).deductAutomatically(userId,
+				List.of(new AutomaticCartDeductionCommand("양파", BigDecimal.valueOf(2), IngredientUnit.EA)));
 
-	@Test
-	void PACK_등록_품목에_G_장바구니_항목을_선택하면_전체_등록을_롤백한다() throws Exception {
-		Long target = cartItem(userId, "SEASONING", "고추장", "G", "500");
-		mockMvc.perform(receiptWithItems("""
-				{"name":"양파","categoryCode":"VEGETABLE","purchaseQuantity":1,"storage":"PANTRY"},
-				{"name":"고추장","categoryCode":"SEASONING","purchaseQuantity":1,"storage":"PANTRY",
-				 "volume":{"amount":500,"unit":"ML","scope":"PER_PACK"},
-				 "cartDeductions":[{"cartItemId":%d,"amount":1}]}
-				""".formatted(target))).andExpect(status().isBadRequest())
+		mockMvc.perform(receiptWithItems(onionItem(2))).andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
-
-		assertThat(cartAmount(target)).isEqualByComparingTo("500");
+		assertThat(cartAmount(target)).isEqualByComparingTo("5");
 		awaitEventWrites();
 		for (String table : List.of("receipts", "receipt_items", "ingredients", "events")) {
 			assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM " + table, Long.class)).isZero();
@@ -275,7 +278,7 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 차감을_선택하지_않으면_G_장바구니를_유지하고_PACK으로_등록한다() throws Exception {
+	void PACK으로_등록하면_동일한_이름의_G_장바구니를_유지한다() throws Exception {
 		Long target = cartItem(userId, "SEASONING", "고추장", "G", "500");
 		mockMvc.perform(receiptWithItems("""
 				{"name":"고추장","categoryCode":"SEASONING","purchaseQuantity":1,"storage":"PANTRY",
@@ -305,11 +308,10 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 		return jdbcTemplate.queryForObject("SELECT amount FROM cart_items WHERE id = ?", BigDecimal.class, id);
 	}
 
-	private String onionDeduction(Long id, int amount) {
+	private String onionItem(int amount) {
 		return """
-				{"name":" 양파 ","categoryCode":"VEGETABLE","purchaseQuantity":2,"storage":"PANTRY",
-				 "cartDeductions":[{"cartItemId":%d,"amount":%d}]}
-				""".formatted(id, amount);
+				{"name":" 양파 ","categoryCode":"VEGETABLE","purchaseQuantity":%d,"storage":"PANTRY"}
+				""".formatted(amount);
 	}
 
 	private MockMultipartHttpServletRequestBuilder receiptWithItems(String items) {
@@ -400,7 +402,7 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 				  "storeName": "동네마트",
 				  "items": [%s]
 				}
-				""".formatted(onionDeduction(cartId, 1));
+				""".formatted(onionItem(1));
 		var first = mockMvc.perform(multipart("/api/v1/user/receipts")
 				.file(new MockMultipartFile("image", "receipt.png", "image/png", new byte[] {1, 2, 3}))
 				.file(new MockMultipartFile("payload", "", "application/json",
@@ -423,7 +425,7 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM receipts", Long.class)).isZero();
 		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM ingredients", Long.class)).isEqualTo(1);
 
-		Long cartAgain = cartItem(userId, "VEGETABLE", "당근", "EA", "3");
+		Long cartAgain = cartItem(userId, "3");
 		String numberedWithOtherCart = """
 				{
 				  "purchasedOn": "2026-03-04",
@@ -431,12 +433,11 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 				  "receiptNumber": "000123",
 				  "storeName": "동네마트",
 				  "items": [
-				    {"name":"양파","categoryCode":"VEGETABLE","amount":2,"price":2000,"storage":"PANTRY",
-				     "cartDeductions":[{"cartItemId":%d,"amount":1}]},
+				    {"name":"양파","categoryCode":"VEGETABLE","amount":2,"price":2000,"storage":"PANTRY"},
 				    {"name":"우유","categoryCode":"DAIRY_EGG","amount":1,"price":2500,"storage":"FRIDGE"}
 				  ]
 				}
-				""".formatted(cartAgain);
+				""";
 		mockMvc.perform(multipart("/api/v1/user/receipts")
 				.file(new MockMultipartFile("image", "receipt.png", "image/png", new byte[] {1, 2, 3}))
 				.file(new MockMultipartFile("payload", "", "application/json",
@@ -495,7 +496,7 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 	void 재료_등록에_실패하면_영수증과_사진을_정리한다() throws Exception {
 		// HTTP 검증을 거치지 않고 긴 이름을 넘겨, 저장 도중 재료 쪽에서 실패하게 한다.
 		var item = new RegisterReceiptUseCase.ItemRequest("가".repeat(51), IngredientCategoryCode.VEGETABLE,
-				BigDecimal.ONE, null, StorageLocation.PANTRY, null, null, null, List.of());
+				BigDecimal.ONE, null, StorageLocation.PANTRY, null, null, null);
 		var command = new RegisterReceiptUseCase.Command(LocalDate.of(2026, 3, 4), "동네마트", null, null, null,
 				List.of(item));
 		assertThatThrownBy(() -> registerReceiptUseCase.register(userId, new ByteArrayInputStream(new byte[] {1}), command))
