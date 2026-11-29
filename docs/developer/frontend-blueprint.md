@@ -358,13 +358,17 @@ TypeScript는 `strict` 모드이고 `any`는 쓰지 않습니다(ESLint로 막�
 
 계약: [`docs/agent/spec/events.md`](../agent/spec/events.md)(영문). 백엔드 쪽: [`backend-convention.md`](backend-convention.md) §이벤트 발행.
 
-- 공용 트래커 하나를 씁니다(`lib/events/`에 만들 예정). 컴포넌트에서 `POST /api/v1/user/events`를 직접 부르지 않습니다.
-- API: `track(eventName, properties?)`. 트래커가 `screen`, `sessionId`(30분 동안 아무 동작이 없으면 새 세션), `occurredAt`을 붙이고, 최대 50개씩 모아서 일정 주기, `visibilitychange`/`pagehide`(`navigator.sendBeacon` 사용), 로그아웃 때 보냅니다.
+- `lib/events/`의 공용 트래커 하나를 씁니다(`@/lib/events`에서 가져옴). 컴포넌트에서 `POST /api/v1/user/events`를 직접 부르지 않습니다.
+- API: `track(eventName, properties)`. `lib/events/catalog.ts`가 CLIENT 이벤트 45개와 이벤트별 허용 속성을 타입으로 정해 두어서, 이름이나 키가 틀리면 `pnpm typecheck`에서 걸립니다. 트래커가 `screen`, `sessionId`(30분 동안 이벤트가 없으면 새 세션, `lib/events/session.ts`), `occurredAt`(KST ISO 8601, `+09:00`)을 붙입니다.
+- 큐: 이벤트는 탭 저장소(`sessionStorage`, 최대 500개, 넘치면 오래된 것부터 버림)의 큐에서 기다립니다. 그래서 로그인 전 이벤트가 소셜 로그인으로 다른 사이트에 다녀와도 남습니다. 트래커는 한 번에 최대 50개씩, 30초마다, 큐가 50개가 될 때, `visibilitychange`/`pagehide` 때(`keepalive`), 로그아웃 때 보냅니다. 로그아웃은 API 3을 부르기 전에 `await flushEvents("logout")`로 큐를 모두 보냅니다.
+- 전송은 `setEventTransport`로 끼운 `EventTransport`가 합니다(실제 API 어댑터는 #332). `isReady()`가 false면 큐에 그대로 둡니다(예: 로그인 전). `send`는 `sent`·`drop`·`keep` 중 하나를 돌려주고, 던지면 `keep`으로 봅니다. 아래 공통 헤더를 보내야 하므로 `navigator.sendBeacon` 대신 `keepalive`를 켠 `fetch`를 씁니다. #332 전까지 개발 서버는 `createMockTransport`(콘솔 출력, `localStorage.setItem("remake.events.mockFail", "1")`이면 실패)를 쓰고, 운영은 큐에만 모읍니다.
 - 이벤트 정의서에서 출처가 CLIENT인 이벤트만 보냅니다. SERVER 이벤트는 백엔드가 발행하고, 같은 행동을 양쪽에서 기록하지 않습니다.
-- 트래킹 실패는 조용히 넘깁니다. 토스트를 띄우지 않고, 재시도는 작은 횟수까지만 합니다.
-- 속성에 개인정보나 자유 텍스트를 넣지 않습니다. 코드, 개수, 참거짓(`category_code`, `item_count`)을 보냅니다. 속성은 평평하게, 25개 이하로 둡니다.
-- 화면 코드(`fridge_list`, `receipt_result`, `recipe_detail`, `meal_plan_calendar` 등)는 이벤트 정의서의 화면 코드 탭을 따르고, `lib/events/screens.ts`에 상수로 둡니다.
-- `screen_viewed`는 페이지마다 직접 넣지 않고 공용 레이아웃 훅 한 곳에서 보냅니다.
+- 트래킹 실패는 조용히 넘깁니다. 토스트를 띄우지 않고, 재시도는 작은 횟수까지만 합니다(전송 어댑터가 정함).
+- 속성에 개인정보나 자유 텍스트를 넣지 않습니다. 코드, 개수, 참거짓(`category_code`, `item_count`)을 보냅니다. 속성은 평평하게, 25개 이하로 둡니다. 트래커는 큐에 넣기 전에 모르는 이벤트 이름·키, null 값, 코드 모양이 아닌 문자열(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)을 뺍니다.
+- 화면 코드: 이벤트 정의서 화면 코드 탭의 41개를 `lib/events/screens.ts`에 상수로 두고, 같은 파일에서 라우트 29개를 화면 코드에 연결합니다.
+- `screen_viewed`·`app_opened`: `providers/event-tracking.tsx`(`AppProviders`가 페이지보다 먼저 그림)가 `app_opened`를 탭마다 한 번, `screen_viewed`를 주소가 바뀔 때 보냅니다. 주소가 없는 화면(모달·시트, `logout_modal`·`shared_report`·`receipt_loading` 같은 화면 안 상태)은 `hooks/useScreen.ts`의 `useScreen(code, isOpen)`을 부릅니다. 열릴 때 `screen_viewed`를 보내고, 열려 있는 동안 그 코드를 지금 화면으로 둡니다. 페이지에서 `trackScreenView`를 직접 부르지 않습니다.
+- `error_shown`: 화면에 오류(토스트·오류 화면)를 보였을 때 `trackErrorShown(error)`를 부릅니다. `ApiError`나 오류 code 문자열을 받습니다.
+- 공통 헤더: `lib/api/fetch.ts`가 모든 API 요청에 `X-Client-Platform`(`TWA`/`PWA`/`WEB`), `X-App-Version`(`package.json` version, `next.config.ts`가 빌드 때 넣음), `X-Screen`(지금 화면 코드)을 붙입니다.
 
 ## 12. 성능
 
