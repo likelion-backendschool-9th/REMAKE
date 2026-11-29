@@ -96,10 +96,11 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 		for (Item item : items) {
 			var match = catalog.findCatalogItemByName(item.name());
 			String baseName = item.nameWithoutPackageVolume();
+			String registrationName = item.name();
 			if (match.isEmpty() && !baseName.equals(item.name())) {
 				match = catalog.findCatalogItemByName(baseName);
+				registrationName = baseName;
 			}
-			String registrationName = item.name();
 			if (match.isEmpty()) {
 				String alias = ReceiptIngredientAliases.resolve(baseName);
 				if (alias != null) {
@@ -118,10 +119,11 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 			var parsedVolume = item.volume();
 			var volume = parsedVolume == null ? null : new Volume(parsedVolume.amount(), parsedVolume.unit(),
 					VolumeScope.valueOf(parsedVolume.scope().name()));
-			var quantity = ReceiptQuantity.calculate(unit, item.purchaseQuantity(), volume);
-			var amount = ReceiptQuantity.isValid(quantity.amount()) ? quantity.amount().stripTrailingZeros() : null;
+			var quantity = ReceiptQuantity.calculate(unit, item.purchaseQuantity(), volume,
+					item.packageUnit() != null, item.unitsPerPackage());
+			var amount = ReceiptQuantity.isValid(quantity) ? quantity.stripTrailingZeros() : null;
 			foodItems.add(new ScannedItem(item, registrationName, category.code(), category.defaultStorage(),
-					expirationDate, amount, quantity.unit()));
+					expirationDate, amount, unit));
 		}
 		return foodItems;
 	}

@@ -55,12 +55,16 @@ public record ReceiptCreateRequest(
 		@NotNull StorageLocation storage,
 		LocalDate expirationDate,
 		@Positive @Digits(integer = 7, fraction = 3) BigDecimal purchaseQuantity,
-		@Valid Volume volume
+		@Valid Volume volume,
+		IngredientUnit packageUnit,
+		@Positive @Digits(integer = 7, fraction = 0) BigDecimal unitsPerPackage,
+		IngredientUnit confirmedUnit
 	) {
 		RegisterReceiptUseCase.ItemRequest toItemRequest() {
 			return new RegisterReceiptUseCase.ItemRequest(name, categoryCode, amount, price, storage, expirationDate,
 					purchaseQuantity,
-					volume == null ? null : new RegisterReceiptUseCase.Volume(volume.amount(), volume.unit(), volume.scope()));
+					volume == null ? null : new RegisterReceiptUseCase.Volume(volume.amount(), volume.unit(), volume.scope()),
+					packageUnit, unitsPerPackage, confirmedUnit);
 		}
 	}
 

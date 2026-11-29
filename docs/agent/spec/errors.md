@@ -150,7 +150,7 @@ Every `user` and `admin` API can also return the common codes (`UNAUTHORIZED`, `
 | 18 | `POST /user/ingredients/{id}/consume` | INVALID_INPUT, INGREDIENT_NOT_FOUND, INSUFFICIENT_QUANTITY |
 | 19 | `GET /user/ingredient-categories` | common only |
 | 20 | `POST /user/receipts/scan` | INVALID_INPUT, RECEIPT_NOT_RECOGNIZED, OCR_UPSTREAM_ERROR, OCR_TIMEOUT, RECEIPT_NO_FOOD_ITEMS, RECEIPT_TOO_OLD, RECEIPT_DUPLICATE, FILE_TOO_LARGE, UNSUPPORTED_FILE_TYPE |
-| 21 | `POST /user/receipts` | INVALID_INPUT, INGREDIENT_CATEGORY_NOT_FOUND, RECEIPT_TOO_OLD, RECEIPT_DUPLICATE, FILE_TOO_LARGE, UNSUPPORTED_FILE_TYPE |
+| 21 | `POST /user/receipts` | INVALID_INPUT (including quantity confirmation errors in `fieldErrors` before photo or database writes), INGREDIENT_CATEGORY_NOT_FOUND, RECEIPT_TOO_OLD, RECEIPT_DUPLICATE, FILE_TOO_LARGE, UNSUPPORTED_FILE_TYPE |
 | 22 | `GET /user/receipts` | INVALID_INPUT |
 | 23 | `GET /user/receipts/{id}` | RECEIPT_NOT_FOUND |
 | 24 | `DELETE /user/receipts/{id}` | RECEIPT_NOT_FOUND |

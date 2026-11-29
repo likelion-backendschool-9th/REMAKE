@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -125,17 +126,16 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 팩당_중량을_환산하고_중량이_없으면_팩_수량으로_저장한다() throws Exception {
+	void 팩당_중량을_환산하고_사전_단위가_팩이면_구매_수량을_저장한다() throws Exception {
 		mockMvc.perform(receiptWithItems("""
 				{"name":"한돈 돼지고기","categoryCode":"MEAT","purchaseQuantity":2,"storage":"FRIDGE",
 				 "volume":{"amount":0.5,"unit":"KG","scope":"PER_PACK"}},
-				{"name":"삼겹살","categoryCode":"MEAT","purchaseQuantity":2,"storage":"FRIDGE",
-				 "cartDeductions":[]}
+				{"name":"과자","categoryCode":"ETC","purchaseQuantity":2,"packageUnit":"PACK","storage":"PANTRY"}
 				""")).andExpect(status().isCreated()).andExpect(jsonPath("$.cartRemovedCount").value(0));
 		for (String table : List.of("receipt_items", "ingredients")) {
 			assertThat(jdbcTemplate.queryForList(
 					"SELECT name || ':' || trim_scale(amount) || ':' || unit FROM " + table, String.class))
-					.containsExactlyInAnyOrder("한돈 돼지고기:1000:G", "삼겹살:2:PACK");
+					.containsExactlyInAnyOrder("한돈 돼지고기:1000:G", "과자:2:PACK");
 		}
 	}
 
@@ -153,18 +153,81 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 사전이_G이고_용량이_ML이면_구매_수량으로_PACK을_저장한다() throws Exception {
+	void 묶음의_수량_누락과_단위_변경은_사진과_DB_저장_전에_거절한다() throws Exception {
 		mockMvc.perform(receiptWithItems("""
-				{"name":"고추장","categoryCode":"SEASONING","purchaseQuantity":1,"storage":"PANTRY",
-				 "volume":{"amount":500,"unit":"ML","scope":"PER_PACK"}},
-				{"name":"고추장","categoryCode":"SEASONING","purchaseQuantity":1,"amount":2,"storage":"PANTRY",
-				 "volume":{"amount":500,"unit":"ML","scope":"PER_PACK"}}
+				{"name":"양파","categoryCode":"VEGETABLE","purchaseQuantity":1,"storage":"PANTRY"},
+				{"name":"달걀","categoryCode":"DAIRY_EGG","purchaseQuantity":1,"packageUnit":"PACK","storage":"FRIDGE"}
+				""")).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("items[1].amount"));
+
+		mockMvc.perform(receiptWithItems("""
+				{"name":"닭가슴살","categoryCode":"MEAT","purchaseQuantity":2,"packageUnit":"PACK",
+				 "amount":600,"confirmedUnit":"PACK","storage":"FRIDGE"}
+				""")).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("items[0].confirmedUnit"));
+
+		for (String table : List.of("receipts", "receipt_items", "ingredients")) {
+			assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM " + table, Long.class)).isZero();
+		}
+		try (var files = Files.list(imageDirectory())) {
+			assertThat(files).isEmpty();
+		}
+	}
+
+	@Test
+	void 묶음의_팩당_개수와_직접_확인한_총량을_저장한다() throws Exception {
+		mockMvc.perform(receiptWithItems("""
+				{"name":"달걀","categoryCode":"DAIRY_EGG","purchaseQuantity":1,"packageUnit":"PACK",
+				 "unitsPerPackage":30,"confirmedUnit":"EA","storage":"FRIDGE"},
+				{"name":"닭가슴살","categoryCode":"MEAT","purchaseQuantity":2,"packageUnit":"PACK",
+				 "amount":600,"confirmedUnit":"G","storage":"FRIDGE"}
 				""")).andExpect(status().isCreated());
 
 		for (String table : List.of("receipt_items", "ingredients")) {
 			assertThat(jdbcTemplate.queryForList(
-					"SELECT name || ':' || trim_scale(amount) || ':' || unit FROM " + table, String.class))
-					.containsExactlyInAnyOrder("고추장:1:PACK", "고추장:2:G");
+					"SELECT trim_scale(amount) || ':' || unit FROM " + table, String.class))
+					.containsExactlyInAnyOrder("30:EA", "600:G");
+		}
+	}
+
+	@Test
+	void 단과_장_단위의_묶음은_전체_수량을_확인한_뒤_등록한다() throws Exception {
+		mockMvc.perform(get("/api/v1/user/ingredient-units").param("name", "대파")
+				.param("categoryCode", "VEGETABLE").cookie(accessToken(userId)))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.unit").value("BUNCH"));
+		mockMvc.perform(get("/api/v1/user/ingredient-units").param("name", "김")
+				.param("categoryCode", "SEAFOOD").cookie(accessToken(userId)))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.unit").value("SHEET"));
+
+		mockMvc.perform(receiptWithItems("""
+				{"name":"대파","categoryCode":"VEGETABLE","purchaseQuantity":1,"packageUnit":"PACK","storage":"FRIDGE"}
+				""")).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("items[0].amount"));
+
+		mockMvc.perform(receiptWithItems("""
+				{"name":"김","categoryCode":"SEAFOOD","purchaseQuantity":2,"packageUnit":"PACK","storage":"PANTRY"}
+				""")).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("items[0].amount"));
+
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM receipts", Long.class)).isZero();
+		try (var files = Files.list(imageDirectory())) {
+			assertThat(files).isEmpty();
+		}
+
+		mockMvc.perform(receiptWithItems("""
+				{"name":"대파","categoryCode":"VEGETABLE","purchaseQuantity":2,"storage":"FRIDGE"},
+				{"name":"김","categoryCode":"SEAFOOD","purchaseQuantity":3,"storage":"PANTRY"},
+				{"name":"대파","categoryCode":"VEGETABLE","purchaseQuantity":1,"packageUnit":"PACK",
+				 "amount":4,"confirmedUnit":"BUNCH","storage":"FRIDGE"},
+				{"name":"김","categoryCode":"SEAFOOD","purchaseQuantity":2,"packageUnit":"PACK",
+				 "amount":20,"confirmedUnit":"SHEET","storage":"PANTRY"}
+				""")).andExpect(status().isCreated());
+
+		for (String table : List.of("receipt_items", "ingredients")) {
+			assertThat(jdbcTemplate.queryForList(
+					"SELECT trim_scale(amount) || ':' || unit FROM " + table, String.class))
+					.containsExactlyInAnyOrder("2:BUNCH", "3:SHEET", "4:BUNCH", "20:SHEET");
 		}
 	}
 
@@ -188,8 +251,8 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 				 "volume":{"amount":500,"unit":"ML","scope":"TOTAL"}}
 				""")).andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-				.andExpect(jsonPath("$.fieldErrors[0].field").value("items[1].purchaseQuantity"))
-				.andExpect(jsonPath("$.fieldErrors[0].message").value("구매 수량을 확인해 주세요."));
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("items[1].amount"))
+				.andExpect(jsonPath("$.fieldErrors[0].message").value("구매한 전체 수량을 확인해 주세요."));
 		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM receipts", Long.class)).isZero();
 	}
 
@@ -225,7 +288,7 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 	void 팩당_무게를_환산한_최종_등록량으로_장바구니를_차감한다() throws Exception {
 		Long target = cartItem(userId, "SEASONING", "고추장", "G", "1000");
 		mockMvc.perform(receiptWithItems("""
-				{"name":"고추장","categoryCode":"SEASONING","purchaseQuantity":2,"storage":"PANTRY",
+				{"name":"고추장","categoryCode":"SEASONING","purchaseQuantity":2,"packageUnit":"PACK","storage":"PANTRY",
 				 "volume":{"amount":300,"unit":"G","scope":"PER_PACK"}}
 				""")).andExpect(status().isCreated()).andExpect(jsonPath("$.cartRemovedCount").value(0));
 		assertThat(cartAmount(target)).isEqualByComparingTo("400");
@@ -279,10 +342,9 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 
 	@Test
 	void PACK으로_등록하면_동일한_이름의_G_장바구니를_유지한다() throws Exception {
-		Long target = cartItem(userId, "SEASONING", "고추장", "G", "500");
+		Long target = cartItem(userId, "ETC", "과자", "G", "500");
 		mockMvc.perform(receiptWithItems("""
-				{"name":"고추장","categoryCode":"SEASONING","purchaseQuantity":1,"storage":"PANTRY",
-				 "volume":{"amount":500,"unit":"ML","scope":"PER_PACK"}}
+				{"name":"과자","categoryCode":"ETC","purchaseQuantity":1,"packageUnit":"PACK","storage":"PANTRY"}
 				""")).andExpect(status().isCreated())
 				.andExpect(jsonPath("$.ingredientCount").value(1))
 				.andExpect(jsonPath("$.cartRemovedCount").value(0));
@@ -496,7 +558,7 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 	void 재료_등록에_실패하면_영수증과_사진을_정리한다() throws Exception {
 		// HTTP 검증을 거치지 않고 긴 이름을 넘겨, 저장 도중 재료 쪽에서 실패하게 한다.
 		var item = new RegisterReceiptUseCase.ItemRequest("가".repeat(51), IngredientCategoryCode.VEGETABLE,
-				BigDecimal.ONE, null, StorageLocation.PANTRY, null, null, null);
+				BigDecimal.ONE, null, StorageLocation.PANTRY, null, null, null, null, null, null);
 		var command = new RegisterReceiptUseCase.Command(LocalDate.of(2026, 3, 4), "동네마트", null, null, null,
 				List.of(item));
 		assertThatThrownBy(() -> registerReceiptUseCase.register(userId, new ByteArrayInputStream(new byte[] {1}), command))
