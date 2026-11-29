@@ -180,6 +180,33 @@ class ReceiptScanApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 수박과_양배추와_배추의_통은_낱개로_계산하고_다른_포장은_수량을_확인한다() throws Exception {
+		when(receiptText.read(any(byte[].class), any(Duration.class))).thenReturn("""
+				품목명 수량 금액
+				수박 1통 10,000
+				양배추 1통 1 3,000
+				배추1통 2 5,000
+				양파 1망 4,000
+				양파 1통 4,000
+				""");
+		var result = mockMvc.perform(multipart(SCAN_PATH).file(receiptImage()).cookie(accessToken()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items.length()").value(5));
+		for (int index = 0; index < 3; index++) {
+			String path = "$.items[" + index + "]";
+			result.andExpect(jsonPath(path + ".unit").value("EA"))
+					.andExpect(jsonPath(path + ".amount").value(index == 2 ? 2 : 1))
+					.andExpect(jsonPath(path + ".packageUnit").doesNotExist())
+					.andExpect(jsonPath(path + ".requiresQuantityConfirmation").value(false));
+		}
+		for (int index = 3; index < 5; index++) {
+			String path = "$.items[" + index + "]";
+			result.andExpect(jsonPath(path + ".packageUnit").value("PACK"))
+					.andExpect(jsonPath(path + ".requiresQuantityConfirmation").value(true));
+		}
+	}
+
+	@Test
 	void 단과_장은_수량이_확실하면_사용하고_포장_내용량을_모르면_확인한다() throws Exception {
 		when(receiptText.read(any(byte[].class), any(Duration.class))).thenReturn("""
 				품목명 수량 금액

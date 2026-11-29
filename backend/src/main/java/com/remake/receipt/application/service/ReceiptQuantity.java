@@ -29,7 +29,7 @@ final class ReceiptQuantity {
 			throw new InvalidFieldException(field + "packageUnit", "포장 단위를 확인해 주세요.");
 		}
 		boolean packaged = request.packageUnit() != null || request.unitsPerPackage() != null
-				|| !ReceiptPackaging.baseName(request.name().strip()).equals(request.name().strip());
+				|| ReceiptPackaging.hasPackageSuffix(request.name().strip());
 		if (amount != null && packaged && request.confirmedUnit() == null) {
 			throw new InvalidFieldException(field + "confirmedUnit", "입력한 전체 수량의 단위를 확인해 주세요.");
 		}

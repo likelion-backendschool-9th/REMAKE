@@ -81,9 +81,9 @@ API 25의 월을 생략하면 한국 시간 기준 이번 달을 조회해요. A
 
 ### 영수증 수량 계약 (#173, #320)
 
-- API 20의 `unit`은 사전 단위이고 `amount`는 계산된 등록 수량이에요. 수량을 확정할 수 없으면 `amount`는 null, `requiresQuantityConfirmation`은 true예요. 읽은 구매 수량은 `purchaseQuantity`, 포장 단위는 `packageUnit: PACK`, 팩당 내부 개수는 `unitsPerPackage`, 용량은 `volume`으로 받아요.
+- API 20의 `unit`은 사전 단위이고 `amount`는 계산된 등록 수량이에요. 수량을 확정할 수 없으면 `amount`는 null, `requiresQuantityConfirmation`은 true예요. 읽은 구매 수량은 `purchaseQuantity`, 포장 단위는 `packageUnit: PACK`, 팩당 내부 개수는 `unitsPerPackage`, 용량은 `volume`으로 받아요. 수박·양배추·배추의 ‘통’은 낱개를 세는 단위로 처리해요.
 - API 21은 같은 포장 정보를 받아요. 사전 단위와 같은 종류의 무게·부피에서 `PER_PACK`은 구매 수량을 곱하고, `TOTAL`은 그대로 환산해요. 사전 단위가 `EA`인 묶음은 팩당 내부 개수에 구매 수량을 곱해요. 사전 단위가 `PACK`이거나 양파 1개처럼 낱개 수량이 확인되면 구매 수량을 사용해요. 저장 단위가 `PACK`인 경우는 사전 기본 단위가 `PACK`인 품목뿐이에요. 무게·부피 사전 품목의 용량을 모르거나 환산할 수 없으면 사전 단위의 전체 수량을 확인해야 해요.
-- 수량을 확정할 수 없으면 포장 정보를 수정하거나 사전 단위로 확인한 전체 `amount`를 보내요. 자동 계산 결과를 확인한 경우에도 화면에서 확인한 단위를 `confirmedUnit`으로 보내요. 포장 정보와 직접 입력한 `amount`를 함께 보낼 때는 `confirmedUnit`이 필수예요. 서버가 최종 단위를 다시 조회해요.
+- 수량을 확정할 수 없으면 포장 정보를 수정하거나 사전 단위로 확인한 전체 `amount`를 보내요. 화면에서 `amount`를 보낼 때는 언제나 사용자가 확인한 단위를 `confirmedUnit`으로 함께 보내요. 자동 계산한 총량을 사용자가 확인한 경우도 같아요. 서버는 묶음 품목에 `amount`가 있으면 `confirmedUnit`을 필수로 검사하고, 전달받은 단위를 현재 사전 단위와 비교해요. 단위가 바뀌면 수량을 다시 확인받아요.
 - 수량을 계산할 수 없거나 잘못되면 `items[i].amount`, 포장 단위가 잘못되면 `items[i].packageUnit`, 확인 단위가 누락됐거나 달라졌으면 `items[i].confirmedUnit`에 400 `INVALID_INPUT`의 품목별 오류가 내려와요. 사진과 DB 저장은 오류 확인 뒤에 진행해요.
 - 닭가슴살 2팩 × 300g은 `600 G`, 달걀 1판 30구는 `30 EA`예요. 무게를 모르는 닭가슴살 2팩이나 내부 개수를 모르는 달걀 1판은 확인이 필요해요. 구매 수량 1~2만으로 묶음이라고 판정하지 않아요.
 

@@ -214,7 +214,7 @@ public class OcrReceiptItemParser {
 		}
 		BigDecimal parsedAmount = amount == null || amount.equals("-") ? null : new BigDecimal(amount);
 		OcrQuantity quantity = parsedAmount == null || parsedAmount.signum() <= 0
-				? null : OcrQuantity.normalize(parsedAmount, unit);
+				? null : OcrQuantity.normalize(parsedAmount, ReceiptPackaging.isWholeProduceCount(name, unit) ? "EA" : unit);
 		Volume volume = quantity != null && isMeasurement(quantity.unit())
 				? new Volume(quantity.amount(), quantity.unit(), VolumeScope.TOTAL)
 				: productVolume(ReceiptPackaging.baseName(name));
@@ -269,7 +269,7 @@ public class OcrReceiptItemParser {
 
 		public IngredientUnit packageUnit() {
 			return (quantity != null && quantity.unit() == IngredientUnit.PACK)
-					|| !ReceiptPackaging.baseName(name).equals(name) ? IngredientUnit.PACK : null;
+					|| ReceiptPackaging.hasPackageSuffix(name) ? IngredientUnit.PACK : null;
 		}
 
 		public BigDecimal unitsPerPackage() {
