@@ -33,6 +33,11 @@ class RefreshTokenPersistenceAdapter implements LoadRefreshTokenPort, SaveRefres
 	}
 
 	@Override
+	public void deleteByTokenHash(String tokenHash) {
+		repository.deleteByTokenHash(tokenHash);
+	}
+
+	@Override
 	public void deleteAllByUserId(Long userId) {
 		repository.deleteByUserId(userId);
 	}

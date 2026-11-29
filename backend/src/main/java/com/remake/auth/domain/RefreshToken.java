@@ -6,18 +6,13 @@ public record RefreshToken(
 		Long id,
 		Long userId,
 		String tokenHash,
-		LocalDateTime expiresAt,
-		LocalDateTime revokedAt) {
+		LocalDateTime expiresAt) {
 
 	public static RefreshToken issue(Long userId, String tokenHash, LocalDateTime expiresAt) {
-		return new RefreshToken(null, userId, tokenHash, expiresAt, null);
+		return new RefreshToken(null, userId, tokenHash, expiresAt);
 	}
 
 	public boolean isValid(LocalDateTime now) {
-		return revokedAt == null && expiresAt.isAfter(now);
-	}
-
-	public RefreshToken revoke(LocalDateTime revokedAt) {
-		return new RefreshToken(id, userId, tokenHash, expiresAt, revokedAt);
+		return expiresAt.isAfter(now);
 	}
 }

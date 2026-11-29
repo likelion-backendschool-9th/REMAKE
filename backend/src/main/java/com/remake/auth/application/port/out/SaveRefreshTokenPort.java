@@ -6,5 +6,7 @@ public interface SaveRefreshTokenPort {
 
 	RefreshToken save(RefreshToken token);
 
+	void deleteByTokenHash(String tokenHash);
+
 	void deleteAllByUserId(Long userId);
 }

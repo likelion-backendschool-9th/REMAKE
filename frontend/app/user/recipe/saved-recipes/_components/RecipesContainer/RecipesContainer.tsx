@@ -7,6 +7,7 @@ import { ArrowRightIcon } from "@solar-icons/react/linear";
 
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
+import { useScreen } from "@/hooks/useScreen";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
 
 import { CUSTOM_RECIPE_PATH, RECIPE_HOME_PATH } from "../../../_lib/recipe";
@@ -39,6 +40,8 @@ export function RecipesContainer({
   initialQuickModalOpen = false,
 }: RecipesContainerProps) {
   const [isQuickModalOpen, setIsQuickModalOpen] = useState(initialQuickModalOpen);
+  // 빠른 레시피 모달은 주소가 없는 화면이라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
+  useScreen("recipe_create", isQuickModalOpen);
 
   return (
     <>
