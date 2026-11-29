@@ -2,8 +2,6 @@ package com.remake.receipt.application.service;
 
 import java.math.BigDecimal;
 
-import com.remake.global.error.BusinessException;
-import com.remake.global.error.ErrorCode;
 import com.remake.global.error.InvalidFieldException;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase.Item;
@@ -35,13 +33,6 @@ final class ReceiptQuantity {
 		}
 		if (!isValid(amount)) {
 			throw new InvalidFieldException("items[" + itemIndex + "].amount", "등록할 품목 수량을 확인해 주세요.");
-		}
-		var deductions = request.cartDeductions();
-		if (deductions.size() > 1) {
-			throw new BusinessException(ErrorCode.INVALID_INPUT, "품목마다 장바구니 항목을 하나만 선택해 주세요.");
-		}
-		if (!deductions.isEmpty() && deductions.getFirst().amount().compareTo(amount) > 0) {
-			throw new BusinessException(ErrorCode.INVALID_INPUT, "장바구니 차감 수량이 등록 수량을 초과합니다.");
 		}
 		return new Item(request.name().strip(), request.categoryCode(), amount, unit, request.price(), request.storage(),
 				request.expirationDate());

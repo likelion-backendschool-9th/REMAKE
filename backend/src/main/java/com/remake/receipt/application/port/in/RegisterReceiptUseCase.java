@@ -25,7 +25,7 @@ public interface RegisterReceiptUseCase {
 
 	record ItemRequest(String name, IngredientCategoryCode categoryCode, BigDecimal amount, Long price,
 			StorageLocation storage, LocalDate expirationDate,
-			BigDecimal purchaseQuantity, Volume volume, List<CartDeduction> cartDeductions) {
+			BigDecimal purchaseQuantity, Volume volume) {
 	}
 
 	record Volume(BigDecimal amount, IngredientUnit unit, VolumeScope scope) {
@@ -33,9 +33,6 @@ public interface RegisterReceiptUseCase {
 
 	enum VolumeScope {
 		PER_PACK, TOTAL
-	}
-
-	record CartDeduction(Long cartItemId, BigDecimal amount) {
 	}
 
 	record Result(Long receiptId, int registeredCount, int cartRemovedCount) {

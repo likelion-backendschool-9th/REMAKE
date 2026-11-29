@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import com.remake.cart.application.port.in.CartDeductionCommand;
+import com.remake.cart.application.port.in.AutomaticCartDeductionCommand;
 import com.remake.cart.application.port.in.DeductCartItemsUseCase;
 import com.remake.event.application.port.in.EventTrackCommand;
 import com.remake.event.application.port.in.EventTracker;
@@ -75,13 +75,7 @@ class ReceiptRegistrationService implements RegisterReceiptUseCase {
 		Long receiptId = saveReceiptPort.saveReceipt(userId, command.purchasedOn(), command.purchasedTime(),
 				command.receiptNumber(), command.storeName(), command.storeCode(), imageKey);
 		var registrations = new ArrayList<RegisterIngredientCommand>();
-		var deductions = new ArrayList<CartDeductionCommand>();
-		for (int index = 0; index < items.size(); index++) {
-			Item item = items.get(index);
-			for (CartDeduction deduction : command.items().get(index).cartDeductions()) {
-				deductions.add(new CartDeductionCommand(deduction.cartItemId(), item.name(), deduction.amount(),
-						item.unit()));
-			}
+		for (Item item : items) {
 			Long categoryId = categories.getIngredientCategoryByCode(item.categoryCode()).id();
 			Long itemId = saveReceiptPort.saveItem(receiptId, categoryId, item);
 			// 냉장고 재료는 저장된 품목 ID를 참조하므로 품목을 먼저 저장한다.
@@ -94,7 +88,10 @@ class ReceiptRegistrationService implements RegisterReceiptUseCase {
 		if (!skipStockAndCart) {
 			ingredients.registerIngredients(registrations);
 			registeredCount = registrations.size();
-			cartRemovedCount = deductions.isEmpty() ? 0 : deductCartItems.deduct(userId, deductions);
+			var deductions = items.stream()
+					.map(item -> new AutomaticCartDeductionCommand(item.name(), item.amount(), item.unit()))
+					.toList();
+			cartRemovedCount = deductCartItems.deductAutomatically(userId, deductions);
 			if (command.receiptNumber() != null) {
 				firstApplications.markIfAbsent(userId, command.storeName(), command.purchasedOn(),
 						command.receiptNumber(), command.purchasedTime());
