@@ -16,7 +16,7 @@ python3 scripts/mfds/build_combination_check.py <내려받은 CSV(.csv 또는 .c
 ```
 
 - 결과 JSON은 `backend/src/main/resources/mfds/combination-check.json`에 덮어쓴다. 백엔드는 앱이 켜질 때 이 파일을 읽는다(마이그레이션 없음).
-- 재료 사전은 `backend/src/main/resources/db/migration/V5__create_ingredient_catalog.sql`에서 읽는다. 사전 마이그레이션이 바뀌면 다시 돌린다(`MealPlanCombinationCatalogSyncTest`가 DB 사전과 다르면 실패한다).
+- 재료 사전은 초기 V5와 후속 `V*__add_*_to_ingredient_catalog.sql` 마이그레이션에서 읽는다. 사전 마이그레이션이 바뀌면 다시 돌린다(`MealPlanCombinationCatalogSyncTest`가 DB 사전과 다르면 실패한다).
 - 판정 비교용 기대값 `backend/src/test/resources/mfds/combination-check-expected.json`도 함께 쓴다: 식약처 재료 이름 전부와 예시 이름의 검사 키, 예시(`check_examples.json`)와 무작위 레시피 300개의 걸린 짝 수. Java 테스트가 같은 판정인지 비교하므로, 이름 맞추기를 고치면 파이썬과 Java를 함께 고친다.
 
 ## 표 파일
@@ -41,7 +41,7 @@ python3 scripts/mfds/build_combination_check.py <내려받은 CSV(.csv 또는 .c
 
 | 칸 | 뜻 |
 | --- | --- |
-| `catalog` | 재료 사전 이름 → 카테고리(V5에서 읽은 사본) |
+| `catalog` | 재료 사전 이름 → 카테고리(마이그레이션에서 읽은 사본) |
 | `synonyms`·`aliases`·`groups`·`skippedNames` | 위 이름 맞추기 규칙의 표 |
 | `dishNames` | 요리 이름인 사전 항목(두부조림·샐러드·주스 등). 요리 이름·재료 검사에서 재료로 보지 않는다 |
 | `titleOnlyTerms` | 사전에 없지만 요리 이름에서 재료 낱말로 읽는 것(새우젓·액젓) |

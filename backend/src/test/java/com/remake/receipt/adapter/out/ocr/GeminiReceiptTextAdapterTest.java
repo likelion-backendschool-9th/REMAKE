@@ -22,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 import com.remake.global.config.GeminiProperties;
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
+import com.remake.receipt.application.port.out.ReadReceiptTextPort.ClassifiedFood;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -66,7 +67,7 @@ class GeminiReceiptTextAdapterTest {
 		envelope.putArray("candidates").addObject().put("finishReason", "STOP")
 				.putObject("content").putArray("parts").addObject().put("text", """
 						[
-						  {"index":0,"name":"감자"},
+						  {"index":0,"name":"햇감자","baseName":"감자"},
 						  {"index":1,"name":"사과"},
 						  {"index":1,"name":"배"},
 						  {"index":"2","name":"두부"},
@@ -79,7 +80,7 @@ class GeminiReceiptTextAdapterTest {
 		var adapter = new GeminiReceiptTextAdapter(new GeminiProperties("test-key", null, null, null), json, http);
 
 		assertThat(adapter.classifyUnmatched(List.of("햇감자", "과일세트", "두부틀"), Duration.ofSeconds(2)))
-				.hasSize(1).containsEntry(0, "감자");
+				.hasSize(1).containsEntry(0, new ClassifiedFood("햇감자", "감자"));
 	}
 
 	@Test

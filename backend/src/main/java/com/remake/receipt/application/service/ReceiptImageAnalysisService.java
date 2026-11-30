@@ -27,6 +27,7 @@ import com.remake.receipt.application.port.in.RegisterReceiptUseCase.Volume;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase.VolumeScope;
 import com.remake.receipt.application.port.out.FindDuplicateReceiptPort;
 import com.remake.receipt.application.port.out.ReadReceiptTextPort;
+import com.remake.receipt.application.port.out.ReadReceiptTextPort.ClassifiedFood;
 import com.remake.receipt.domain.OcrReceiptHeader;
 import com.remake.receipt.domain.OcrReceiptItemParser;
 import com.remake.receipt.domain.OcrReceiptItemParser.Item;
@@ -115,10 +116,10 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 				var suggestions = receiptText.classifyUnmatched(names, remaining);
 				var catalogNames = suggestions.isEmpty() ? List.<String>of() : catalog.getCatalogNames();
 				for (int position = 0; position < unmatched.size(); position++) {
-					String name = suggestions.get(position);
-					if (name != null) {
+					var suggestion = suggestions.get(position);
+					if (suggestion != null) {
 						int index = unmatched.get(position);
-						findClassifiedCatalogItem(items.get(index).name(), name, catalogNames)
+						findClassifiedCatalogItem(items.get(index).name(), suggestion, catalogNames)
 								.ifPresent(entry -> matched.put(index, entry));
 					}
 				}
@@ -139,8 +140,17 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 		return foodItems;
 	}
 
-	private Optional<IngredientCatalogItem> findClassifiedCatalogItem(String productName, String suggestedName,
+	private Optional<IngredientCatalogItem> findClassifiedCatalogItem(String productName, ClassifiedFood suggestion,
 			List<String> catalogNames) {
+		return findSuggestedCatalogItem(productName, suggestion.name(), catalogNames)
+				.or(() -> findSuggestedCatalogItem(productName, suggestion.baseName(), catalogNames));
+	}
+
+	private Optional<IngredientCatalogItem> findSuggestedCatalogItem(String productName, String suggestedName,
+			List<String> catalogNames) {
+		if (suggestedName == null) {
+			return Optional.empty();
+		}
 		String preferred = preferSpecificName(productName, suggestedName, catalogNames);
 		var exact = catalog.findCatalogItemByName(preferred);
 		if (exact.isPresent()) {

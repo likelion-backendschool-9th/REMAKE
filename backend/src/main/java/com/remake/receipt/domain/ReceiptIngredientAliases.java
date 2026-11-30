@@ -18,7 +18,8 @@ public final class ReceiptIngredientAliases {
 			Map.entry("생생닭곰탕OKCOOK", "즉석국"),
 			Map.entry("볶은참깨", "참깨"),
 			Map.entry("유정란", "달걀"),
-			Map.entry("무정란", "달걀"));
+			Map.entry("무정란", "달걀"),
+			Map.entry("동원비피더스명장", "요구르트음료"));
 
 	private ReceiptIngredientAliases() {
 	}

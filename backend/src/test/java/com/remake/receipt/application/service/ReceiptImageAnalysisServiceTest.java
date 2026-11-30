@@ -38,6 +38,7 @@ import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.ingredient.domain.StorageLocation;
 import com.remake.receipt.application.port.out.ReadReceiptTextPort;
+import com.remake.receipt.application.port.out.ReadReceiptTextPort.ClassifiedFood;
 
 class ReceiptImageAnalysisServiceTest {
 
@@ -104,7 +105,9 @@ class ReceiptImageAnalysisServiceTest {
 		when(reader.classifyUnmatched(eq(List.of("동물복지 유정란 15개입", "감자 깎는 칼", "정체불명상품", "매콤한 컵라면",
 				"우리콩 촌두부", "두부 물빼기 틀", "알 수 없는 상품")),
 				argThat(timeout -> timeout.isPositive() && timeout.compareTo(Duration.ofSeconds(30)) < 0)))
-				.thenReturn(Map.of(0, "유정란", 2, "없는재료", 3, "라면", 4, "촌두부", 6, "촌두부"));
+				.thenReturn(Map.of(0, new ClassifiedFood("유정란", null), 2, new ClassifiedFood("없는재료", null),
+						3, new ClassifiedFood("라면", null), 4, new ClassifiedFood("촌두부", null),
+						6, new ClassifiedFood("촌두부", null)));
 		when(catalog.findCatalogItemByName("달걀")).thenReturn(Optional.of(
 				new IngredientCatalogItem(1L, 2L, "달걀", IngredientUnit.EA, 7, false)));
 		when(catalog.findCatalogItemByName("우유")).thenReturn(Optional.of(
@@ -131,6 +134,39 @@ class ReceiptImageAnalysisServiceTest {
 
 		doThrow(new BusinessException(ErrorCode.OCR_TIMEOUT)).when(reader).classifyUnmatched(any(), any());
 		assertThat(service.analyze(USER_ID, image).items()).extracting(item -> item.name()).containsExactly("우유");
+	}
+
+	@Test
+	void 세부명이_사전에_없으면_검증된_기준명을_사용하고_중량_미확정_품목은_확인을_요구한다() {
+		var reader = mock(ReadReceiptTextPort.class);
+		byte[] image = {1};
+		when(reader.read(image, Duration.ofSeconds(30))).thenReturn("""
+				품목명 수량 금액
+				호주 냉장 등심 1팩 13,340
+				유기농 모둠쌈(300g) 2 4,780
+				모둠쌈 1봉 2,390
+				""");
+		when(reader.classifyUnmatched(eq(List.of("호주 냉장 등심", "유기농 모둠쌈(300g)")), any()))
+				.thenReturn(Map.of(0, new ClassifiedFood("소고기등심", "소고기"),
+						1, new ClassifiedFood("모둠쌈", null)));
+		when(catalog.findCatalogItemByName("소고기")).thenReturn(Optional.of(
+				new IngredientCatalogItem(1L, 2L, "소고기", IngredientUnit.G, 7, false)));
+		when(catalog.findCatalogItemByName("모둠쌈")).thenReturn(Optional.of(
+				new IngredientCatalogItem(2L, 2L, "모둠쌈", IngredientUnit.G, 5, false)));
+		when(categories.getIngredientCategory(2L)).thenReturn(new IngredientCategory(2L,
+				IngredientCategoryCode.ETC, "기타", null, StorageLocation.FRIDGE, 6));
+		when(ingredientUnits.resolveUnit("소고기", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.G);
+		when(ingredientUnits.resolveUnit("모둠쌈", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.G);
+		var service = new ReceiptImageAnalysisService(reader, events, CLOCK, catalog, categories,
+				ingredientUnits, (userId, key) -> false);
+
+		var items = service.analyze(USER_ID, image).items();
+
+		assertThat(items).extracting(item -> item.name()).containsExactly("소고기", "모둠쌈", "모둠쌈");
+		assertThat(items.getFirst().amount()).isNull();
+		assertThat(items.get(1).amount()).isEqualByComparingTo("600");
+		assertThat(items.getLast().source().packageUnit()).isEqualTo(IngredientUnit.PACK);
+		assertThat(items.getLast().amount()).isNull();
 	}
 
 	@Test
