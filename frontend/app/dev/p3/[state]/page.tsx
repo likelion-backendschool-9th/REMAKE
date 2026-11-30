@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { env } from "@/lib/env";
 
+import { ReceiptCaptureProvider } from "../../../user/receipt/_components/ReceiptCaptureProvider/ReceiptCaptureProvider";
 import { P3_STATES } from "../_lib/states";
 
 // 개발 환경 전용: p3 화면 상태 하나를 그린다(blueprint §3.1 7번). 운영에서는 404.
@@ -33,7 +34,9 @@ export default function P3PreviewStatePage({ params }: PageProps<"/dev/p3/[state
 
   return (
     <Suspense>
-      <PreviewState params={params} />
+      <ReceiptCaptureProvider>
+        <PreviewState params={params} />
+      </ReceiptCaptureProvider>
     </Suspense>
   );
 }
