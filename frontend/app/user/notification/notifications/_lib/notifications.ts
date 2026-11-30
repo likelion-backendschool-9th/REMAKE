@@ -49,7 +49,7 @@ export function groupByDay(items: readonly NotificationItem[], now: Date): Notif
 /**
  * 누르면 갈 곳(domain-rules 6). 소비기한 알림은 누르는 동작이 없다.
  * 식단표 완성은 p5에서 그 식단표 시작일, 실패는 식단표 생성 설정.
- * TODO: p5를 만들 때 mealPlanId로 시작일을 여는 주소 형식을 맞춘다
+ * p5는 ?mealPlanId=로 지난달~다다음달 달력에서 그 식단표를 찾아 시작일을 연다(못 찾으면 오늘).
  */
 export function getNotificationHref(item: NotificationItem): string | null {
   if (item.type === "MEAL_PLAN_COMPLETED" && item.mealPlanId !== null) {
