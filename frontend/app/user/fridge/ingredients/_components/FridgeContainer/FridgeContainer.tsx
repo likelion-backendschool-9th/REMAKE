@@ -25,6 +25,7 @@ import {
   STORAGES,
 } from "@/lib/ingredients";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
+import { useNoticeBarQuery } from "@/lib/queries/notifications";
 
 import {
   type FridgeIngredient,
@@ -85,6 +86,8 @@ export function FridgeContainer({
 }: FridgeContainerProps) {
   // TODO: 목록 API를 붙이면 서버 값(쿼리)을 쓰고, 사용·폐기 뒤에는 목록·요약 쿼리를 무효화한다
   const isLoading = initialIngredients === undefined;
+  const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
+  const bannerNotice = notice ?? noticeBar.notice;
   const [ingredients, setIngredients] = useState(initialIngredients ?? []);
   const toast = useTimedToast<UseToast>();
   const [statusFilter, setStatusFilter] = useState<ExpiryStatus | null>(null);
@@ -145,8 +148,10 @@ export function FridgeContainer({
         tabs={MAIN_TABS}
         activeHref={LIST_PATH}
         settingsHref={SETTINGS_HREF}
-        notice={isLoading || !notice ? undefined : { ...notice, href: NOTIFICATIONS_HREF }}
-        isNoticeLoading={isLoading}
+        notice={
+          isLoading || !bannerNotice ? undefined : { ...bannerNotice, href: NOTIFICATIONS_HREF }
+        }
+        isNoticeLoading={isLoading || noticeBar.isLoading}
       />
       <main className={styles.main} aria-busy={isLoading || undefined}>
         <FridgeHero

@@ -21,6 +21,7 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { dayjs } from "@/lib/dayjs";
 import { getErrorMessageByCode } from "@/lib/error-messages";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
+import { useNoticeBarQuery } from "@/lib/queries/notifications";
 
 import { MealPlanQuotaNotice } from "../../../_components/MealPlanQuotaNotice/MealPlanQuotaNotice";
 import { MEAL_PLAN_FAIL_NOTICE, MEAL_PLAN_SETUP_PATH } from "../../../_lib/meal-plan";
@@ -79,13 +80,16 @@ type MealPlanContainerProps = {
  * 상태: 불러오는 중 / 식단표 / 시트 펼침 / ⋮ 시트 / 월 선택 / 식단표 추가 / 식단 없는 날 / 빈 화면.
  */
 export function MealPlanContainer({ calendar, notice, ...rest }: MealPlanContainerProps) {
+  const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
+  const bannerNotice = notice ?? noticeBar.notice;
   return (
     <>
       <MainHeader
         tabs={MAIN_TABS}
         activeHref={CALENDAR_PATH}
         settingsHref={SETTINGS_HREF}
-        notice={notice && { ...notice, href: NOTIFICATIONS_HREF }}
+        notice={bannerNotice && { ...bannerNotice, href: NOTIFICATIONS_HREF }}
+        isNoticeLoading={noticeBar.isLoading}
       />
       {calendar ? (
         <MealPlanBody calendar={calendar} {...rest} />

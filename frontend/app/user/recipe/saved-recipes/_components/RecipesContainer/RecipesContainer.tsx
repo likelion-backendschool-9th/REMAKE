@@ -14,6 +14,7 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
+import { useNoticeBarQuery } from "@/lib/queries/notifications";
 import { useProfileQuery } from "@/lib/queries/profile";
 import { useGenerateRecipeMutation } from "@/lib/queries/recipes";
 
@@ -51,6 +52,8 @@ export function RecipesContainer({
   live = false,
 }: RecipesContainerProps) {
   const router = useRouter();
+  const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
+  const bannerNotice = notice ?? noticeBar.notice;
   const [isQuickModalOpen, setIsQuickModalOpen] = useState(initialQuickModalOpen);
   // 빠른 레시피 모달은 주소가 없는 화면이라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
   useScreen("recipe_create", isQuickModalOpen);
@@ -155,7 +158,8 @@ export function RecipesContainer({
         tabs={MAIN_TABS}
         activeHref={RECIPE_HOME_PATH}
         settingsHref={SETTINGS_HREF}
-        notice={notice && { ...notice, href: NOTIFICATIONS_HREF }}
+        notice={bannerNotice && { ...bannerNotice, href: NOTIFICATIONS_HREF }}
+        isNoticeLoading={noticeBar.isLoading}
       />
       <main className={styles.main}>
         <section className={styles.hero} aria-labelledby="recipe-hero-title">

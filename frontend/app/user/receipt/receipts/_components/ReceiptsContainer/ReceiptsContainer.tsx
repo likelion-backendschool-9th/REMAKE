@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { todayInKst } from "@/lib/dayjs";
 import { formatDateRange, formatNumber, formatWon, formatYearMonth } from "@/lib/format";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
+import { useNoticeBarQuery } from "@/lib/queries/notifications";
 
 import { StoreBadge } from "../../../_components/StoreBadge/StoreBadge";
 import {
@@ -51,6 +52,8 @@ export function ReceiptsContainer({
   initialMonthSheetOpen = false,
 }: ReceiptsContainerProps) {
   const uploadId = useId();
+  const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
+  const bannerNotice = notice ?? noticeBar.notice;
 
   return (
     <>
@@ -58,7 +61,8 @@ export function ReceiptsContainer({
         tabs={MAIN_TABS}
         activeHref={RECEIPTS_PATH}
         settingsHref={SETTINGS_HREF}
-        notice={notice && { ...notice, href: NOTIFICATIONS_HREF }}
+        notice={bannerNotice && { ...bannerNotice, href: NOTIFICATIONS_HREF }}
+        isNoticeLoading={noticeBar.isLoading}
       />
       <main className={styles.main}>
         <div className={styles.top}>
