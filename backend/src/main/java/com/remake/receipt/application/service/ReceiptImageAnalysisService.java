@@ -42,10 +42,11 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 
 	private static final Duration OCR_TIMEOUT = Duration.ofSeconds(30);
 	// 식품명이 용도를 꾸미더라도 판매품 자체가 명백한 도구·생활용품인 경우를 제외한다.
+	// 도구명 뒤의 크기·포장 옵션(대형, 2P 등)이 있어도 같은 비식품으로 본다.
 	private static final Pattern NON_FOOD_PRODUCT = Pattern.compile(
 			"(?:세제|세정제|섬유유연제|비누|샴푸|바디워시|수세미|세척솔|면봉|국자|계량컵|볶음스푼|조리스푼|"
 					+ "깎는칼|절단기|(?:물빼기|성형|베이킹)틀|보관(?:용기|트레이)|모형|사료|(?:반려견|반려묘)간식)"
-					+ "(?:\\([^()]*\\))?(?:[0-9]+(?:개입|입|개|매|ml|g)?)?$",
+					+ "(?:(?:\\([^()]*\\))|대형|특대|중형|소형|[0-9]+[pP]|[0-9]+(?:개입|입|개|매|ml|g))*$",
 			Pattern.CASE_INSENSITIVE);
 	private final ReadReceiptTextPort receiptText;
 	private final EventTracker eventTracker;

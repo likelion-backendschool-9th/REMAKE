@@ -149,6 +149,41 @@ class ReceiptImageAnalysisServiceTest {
 		assertThat(service.analyze(USER_ID, image).items()).extracting(item -> item.name()).containsExactly("우유");
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = {"두부 물빼기 틀", "두부 물빼기 틀 대형", "두부 물빼기 틀 2P"})
+	void 도구명_뒤_크기나_포장_옵션이_있어도_비식품은_제외한다(String toolName) {
+		var reader = mock(ReadReceiptTextPort.class);
+		byte[] image = {1};
+		when(reader.read(image, Duration.ofSeconds(30))).thenReturn("""
+				품목명 수량 금액
+				%s 1개 6,000
+				우리콩 촌두부 2개 5,800
+				얼큰한 칼국수 1개 3,000
+				우유 1개 2,000
+				""".formatted(toolName));
+		var catalogNames = List.of("두부", "칼국수", "우유");
+		when(catalog.getCatalogNames()).thenReturn(catalogNames);
+		when(reader.classifyUnmatched(eq(List.of(toolName, "우리콩 촌두부", "얼큰한 칼국수")), any()))
+				.thenReturn(Map.of(0, new ClassifiedFood("두부", null), 1, new ClassifiedFood("촌두부", null),
+						2, new ClassifiedFood("칼국수", null)));
+		when(catalog.findCatalogItemByName("두부")).thenReturn(Optional.of(
+				new IngredientCatalogItem(1L, 2L, "두부", IngredientUnit.EA, 7, false)));
+		when(catalog.findCatalogItemByName("칼국수")).thenReturn(Optional.of(
+				new IngredientCatalogItem(2L, 2L, "칼국수", IngredientUnit.EA, 7, false)));
+		when(catalog.findCatalogItemByName("우유")).thenReturn(Optional.of(
+				new IngredientCatalogItem(3L, 2L, "우유", IngredientUnit.PACK, 7, false)));
+		when(categories.getIngredientCategory(2L)).thenReturn(new IngredientCategory(2L,
+				IngredientCategoryCode.ETC, "기타", null, StorageLocation.FRIDGE, 6));
+		when(ingredientUnits.resolveUnit("두부", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.EA);
+		when(ingredientUnits.resolveUnit("칼국수", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.EA);
+		when(ingredientUnits.resolveUnit("우유", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.PACK);
+		var service = new ReceiptImageAnalysisService(reader, events, CLOCK, catalog, categories,
+				ingredientUnits, (userId, key) -> false);
+
+		assertThat(service.analyze(USER_ID, image).items()).extracting(item -> item.name())
+				.containsExactly("두부", "칼국수", "우유");
+	}
+
 	@Test
 	void 세부명이_사전에_없으면_검증된_기준명을_사용하고_중량_미확정_품목은_확인을_요구한다() {
 		var reader = mock(ReadReceiptTextPort.class);
