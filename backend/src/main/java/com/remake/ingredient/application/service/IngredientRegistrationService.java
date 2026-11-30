@@ -19,6 +19,7 @@ import com.remake.ingredient.application.port.in.RegisterCartIngredientsUseCase;
 import com.remake.ingredient.application.port.in.RegisterIngredientCommand;
 import com.remake.ingredient.application.port.in.RegisterIngredientUseCase;
 import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase;
+import com.remake.ingredient.application.port.in.SeedIngredientsUseCase;
 import com.remake.ingredient.application.port.out.LoadIngredientCategoryPort;
 import com.remake.ingredient.application.port.out.SaveIngredientPort;
 import com.remake.ingredient.domain.ExpiryPolicy;
@@ -36,7 +37,13 @@ import lombok.RequiredArgsConstructor;
  */
 @Service
 @RequiredArgsConstructor
-public class IngredientRegistrationService implements RegisterIngredientUseCase, RegisterCartIngredientsUseCase {
+public class IngredientRegistrationService implements RegisterIngredientUseCase, RegisterCartIngredientsUseCase,
+		SeedIngredientsUseCase {
+
+	/** 등록 경로. SEED는 테스트 계정 냉장고 시드로, 지출을 남기지 않고 이벤트를 is_seed=true로 남긴다. */
+	private enum Origin {
+		DIRECT, CART, SEED
+	}
 
 	private final LoadIngredientCategoryPort loadIngredientCategoryPort;
 	private final SaveIngredientPort saveIngredientPort;
@@ -48,7 +55,7 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 	@Override
 	@Transactional
 	public Long registerIngredient(RegisterIngredientCommand command) {
-		return register(command, LocalDateTime.now(clock), false).id();
+		return register(command, LocalDateTime.now(clock), Origin.DIRECT).id();
 	}
 
 	@Override
@@ -59,7 +66,7 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 		}
 		LocalDateTime registeredAt = LocalDateTime.now(clock);
 		return commands.stream()
-				.map(command -> register(command, registeredAt, false).id())
+				.map(command -> register(command, registeredAt, Origin.DIRECT).id())
 				.toList();
 	}
 
@@ -71,10 +78,20 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
 		LocalDateTime registeredAt = LocalDateTime.now(clock);
-		return commands.stream().map(command -> register(command, registeredAt, true).id()).toList();
+		return commands.stream().map(command -> register(command, registeredAt, Origin.CART).id()).toList();
 	}
 
-	private Ingredient register(RegisterIngredientCommand command, LocalDateTime registeredAt, boolean fromCart) {
+	@Override
+	@Transactional
+	public List<Long> seedIngredients(List<RegisterIngredientCommand> commands) {
+		if (commands == null || commands.stream().anyMatch(c -> c == null || c.receiptItemId() != null)) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT);
+		}
+		LocalDateTime registeredAt = LocalDateTime.now(clock);
+		return commands.stream().map(command -> register(command, registeredAt, Origin.SEED).id()).toList();
+	}
+
+	private Ingredient register(RegisterIngredientCommand command, LocalDateTime registeredAt, Origin origin) {
 		if (command == null || command.categoryCode() == null) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "카테고리는 필수입니다.");
 		}
@@ -97,11 +114,11 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 					command.name(), command.storage(), expirationDate, command.amount(), unit,
 					command.price());
 			Ingredient saved = saveIngredientPort.save(ingredient);
-			// 영수증 재료는 영수증 삭제 후에도 직접 등록 지출로 취급하지 않는다.
-			if (command.receiptItemId() == null) {
+			// 영수증 재료는 영수증 삭제 후에도 직접 등록 지출로 취급하지 않는다. 시드 재료는 산 것이 아니라 지출이 없다.
+			if (command.receiptItemId() == null && origin != Origin.SEED) {
 				manualExpenses.record(saved, registeredAt);
 			}
-			trackAdded(saved, category, command.receiptItemId() != null, fromCart);
+			trackAdded(saved, category, command.receiptItemId() != null, origin);
 			return saved;
 		} catch (IllegalArgumentException e) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, e.getMessage());
@@ -114,12 +131,14 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 	 * add_source는 정의서 소문자(manual / receipt / cart). storage는 정의서대로 대문자(FRIDGE 등).
 	 * duration_sec(추가 화면에 머문 시간)은 서버가 알 수 없어 보내지 않는다.
 	 */
-	private void trackAdded(Ingredient ingredient, IngredientCategory category, boolean fromReceipt, boolean fromCart) {
+	private void trackAdded(Ingredient ingredient, IngredientCategory category, boolean fromReceipt, Origin origin) {
+		boolean fromCart = origin == Origin.CART;
 		eventTracker.track(EventName.INGREDIENT_ADDED, fromCart ? Screen.CART_LIST : fromReceipt ? Screen.RECEIPT_RESULT : Screen.INGREDIENT_ADD,
 				Map.of("add_source", fromCart ? "cart" : fromReceipt ? "receipt" : "manual",
 						"category_code", category.code().name(),
 						"storage", ingredient.storage().name(),
 						"has_price", ingredient.price() != null),
-				EventTrackCommand.ofUser(ingredient.userId()));
+				origin == Origin.SEED ? EventTrackCommand.ofSeed(ingredient.userId())
+						: EventTrackCommand.ofUser(ingredient.userId()));
 	}
 }

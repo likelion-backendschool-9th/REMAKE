@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api/client";
 import { track } from "@/lib/events";
@@ -6,40 +6,52 @@ import { notificationKeys, notificationSummaryOptions } from "@/lib/queries/noti
 
 import { type NotificationItem, toNotificationItem } from "./notifications";
 
-/** 목록은 첫 페이지(20개)만 받는다. hasNext면 이어 불러오기는 아직 없다 */
+/** 한 페이지 개수. API 44 기본값과 같다 */
 const PAGE_SIZE = 20;
 
 /**
- * 알림 목록(API 44). 이 요청을 보내면 서버가 안 읽은 알림을 모두 읽음으로 바꾼다.
- * 그래서 목록을 받기 전에 안 읽은 수를 먼저 받아 두고(E68 unread_count), 받은 뒤 요약 캐시를 비운다.
- * 화면을 열 때마다 새로 받는다(staleTime 0). 창 포커스·재연결로는 다시 받지 않는다(열람 이벤트가 화면 열림마다 한 번만 나가도록).
+ * 알림 목록(API 44)을 페이지 단위로 받는다. 다음 페이지는 응답의 hasNext가 true일 때만 있다.
+ * 이 요청을 보내면 서버가 안 읽은 알림을 모두 읽음으로 바꾼다(페이지마다 같은 동작).
+ * 첫 페이지를 받을 때만 안 읽은 수를 먼저 받아 두고(E68 unread_count), 받은 뒤 요약 캐시를 비우고 열람 이벤트를 보낸다.
+ * 화면을 열 때마다 첫 페이지부터 새로 받는다(staleTime 0). 창 포커스·재연결로는 다시 받지 않는다.
  */
 export function useNotificationListQuery() {
   const queryClient = useQueryClient();
 
-  return useQuery({
-    queryKey: [...notificationKeys.list(), { page: 0 }],
+  return useInfiniteQuery({
+    queryKey: notificationKeys.list(),
+    initialPageParam: 0,
     staleTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    queryFn: async () => {
+    queryFn: async ({ pageParam }) => {
+      const isFirstPage = pageParam === 0;
+
       // 요약을 못 받아도 목록은 보여 준다. 그때는 열람 이벤트를 보내지 않는다
-      const unreadBefore = await queryClient
-        .fetchQuery({ ...notificationSummaryOptions, staleTime: 0 })
-        .then((summary) => summary.unreadCount)
-        .catch(() => null);
+      const unreadBefore = isFirstPage
+        ? await queryClient
+            .fetchQuery({ ...notificationSummaryOptions, staleTime: 0 })
+            .then((summary) => summary.unreadCount)
+            .catch(() => null)
+        : null;
 
       const page = unwrap(
         await api.GET("/api/v1/user/notifications", {
-          params: { query: { page: 0, size: PAGE_SIZE } },
+          params: { query: { page: pageParam, size: PAGE_SIZE } },
         }),
       );
 
-      await queryClient.invalidateQueries({ queryKey: notificationKeys.summary() });
-      if (unreadBefore !== null) track("notification_list_viewed", { unread_count: unreadBefore });
+      if (isFirstPage) {
+        await queryClient.invalidateQueries({ queryKey: notificationKeys.summary() });
+        if (unreadBefore !== null)
+          track("notification_list_viewed", { unread_count: unreadBefore });
+      }
 
-      const items: NotificationItem[] = page.content.map(toNotificationItem);
-      return { items };
+      return page;
     },
+    getNextPageParam: (lastPage) => (lastPage.hasNext ? lastPage.page + 1 : undefined),
+    // 받은 페이지를 모두 이어 붙여 화면 값(알림 배열)으로 바꾼다
+    select: (data): NotificationItem[] =>
+      data.pages.flatMap((page) => page.content.map(toNotificationItem)),
   });
 }
