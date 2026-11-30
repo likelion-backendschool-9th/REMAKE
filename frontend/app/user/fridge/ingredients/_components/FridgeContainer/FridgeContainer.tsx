@@ -16,8 +16,9 @@ import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
-import { getErrorMessage } from "@/lib/error-messages";
-import { track } from "@/lib/events";
+import { isApiError } from "@/lib/api/client";
+import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
+import { track, trackErrorShown } from "@/lib/events";
 import { formatDDay } from "@/lib/format";
 import {
   CATEGORIES,
@@ -32,6 +33,7 @@ import {
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
 import {
   type FridgeIngredientItem,
+  useConsumeIngredientMutation,
   useIngredientsQuery,
   useIngredientSummaryQuery,
 } from "@/lib/queries/ingredients";
@@ -76,6 +78,14 @@ function toFridgeIngredient(item: FridgeIngredientItem): FridgeIngredient {
   };
 }
 
+/** 양이 모자라거나 재료가 없을 때만 이유를 알리고, 나머지는 피그마 문구 */
+function getUseFailedMessage(error: unknown): string {
+  return isApiError(error) &&
+    (error.code === "INSUFFICIENT_QUANTITY" || error.code === "INGREDIENT_NOT_FOUND")
+    ? getErrorMessageByCode(error.code)
+    : USE_FAILED_MESSAGE;
+}
+
 function getUseSuccessMessage(name: string, kind: UseKind): string {
   return kind === "USED" ? `${name}을(를) 사용하셨습니다` : `${name}을(를) 버리셨습니다`;
 }
@@ -102,7 +112,7 @@ type FridgeContainerProps = {
  * 사용·폐기를 확인하면 시트를 닫고 결과 토스트("목살을(를) 사용하셨습니다" / 실패 문구)를 띄운다.
  * 상태: 기본 / 불러오는 중 / 재료 사용 시트 / 사용·폐기 성공·실패 토스트 / 재료 위치 시트 / 재료 종류 시트 / 빈 냉장고 / 거른 결과 없음 / 불러오기 실패.
  * live면 서버 값을 쓴다. 단계·위치·종류 거르기는 목록 API 쿼리로 보내고(서버가 가까운 소비기한 순으로 줌), 요약 숫자는 거르기와 상관없는 전체 기준이다.
- * 재료 사용·폐기(API 18)는 #100에서 연결하므로 live에서는 아직 행을 눌러도 시트가 열리지 않는다.
+ * 행을 누르면 사용·폐기 시트가 열리고, 확인하면 API 18로 남은 양을 줄인다(0이 되면 서버가 지움).
  */
 export function FridgeContainer({
   live = false,
@@ -201,14 +211,30 @@ export function FridgeContainer({
   // 목록 제목: 단계를 골랐으면 그 단계, 아니면 위험 재료 개수(피그마 p2-냉장고)
   const titleStatus = statusFilter ?? "DANGER";
   const titleCount = statusFilter ? visible.length : counts.DANGER;
-  const usingIngredient = localIngredients.find((item) => item.id === usingId) ?? null;
+  const usingIngredient =
+    (live ? visible : localIngredients).find((item) => item.id === usingId) ?? null;
+  const consumeMutation = useConsumeIngredientMutation();
 
   const handleUse = (kind: UseKind, amount: number) => {
     const target = usingIngredient;
     // 다른 화면 요소(토스트)를 띄우기 전에 시트를 먼저 닫는다
     setUsingId(null);
     if (!target) return;
-    // TODO: API 18(POST /user/ingredients/{id}/consume { type, amount }). 실패(INSUFFICIENT_QUANTITY 등)면 실패 토스트
+    if (live) {
+      // E25·E26(ingredient_used·ingredient_discarded)은 서버가 보낸다
+      consumeMutation.mutate(
+        { id: target.id, type: kind, amount },
+        {
+          onSuccess: () =>
+            toast.show({ variant: "success", message: getUseSuccessMessage(target.name, kind) }),
+          onError: (error) => {
+            trackErrorShown(error);
+            toast.show({ variant: "error", message: getUseFailedMessage(error) });
+          },
+        },
+      );
+      return;
+    }
     if (simulateUseFailure) {
       toast.show({ variant: "error", message: USE_FAILED_MESSAGE });
       return;
@@ -328,7 +354,7 @@ export function FridgeContainer({
                     imageSrc={getCategoryImage(item.categoryCode)}
                     description={`${getStorage(item.storage).place} · ${formatAmount(item.amount, item.unit)}`}
                     trailing={<ExpiryLabel status={item.expiryStatus} text={item.dDay} />}
-                    onClick={live ? undefined : () => setUsingId(item.id)}
+                    onClick={() => setUsingId(item.id)}
                     editHref={`/user/fridge/ingredients/${item.id}/edit`}
                   />
                 </li>
