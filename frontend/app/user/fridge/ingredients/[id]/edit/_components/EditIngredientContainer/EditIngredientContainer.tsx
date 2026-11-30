@@ -24,7 +24,6 @@ import {
   describeIngredient,
   type IngredientDetail,
   type IngredientDraft,
-  isDraftChanged,
   isDraftComplete,
   toDraft,
 } from "@/lib/ingredient-form";
@@ -160,9 +159,11 @@ function EditIngredientBody({
   const deleteMutation = useDeleteIngredientMutation(ingredient.id);
   const resolveUnit = useIngredientUnitResolver();
 
+  // 보낼 값(바뀐 필드만)이 있을 때만 저장할 수 있다. 단위만 다르거나 이름이 앞뒤 공백만 다르면 보낼 것이 없어 끈다(빈 PATCH 방지)
+  const body = toUpdateBody(draft, ingredient);
   const canSubmit =
     isDraftComplete(draft) &&
-    isDraftChanged(draft, ingredient) &&
+    Object.keys(body).length > 0 &&
     !updateMutation.isPending &&
     !deleteMutation.isPending;
 
@@ -173,7 +174,6 @@ function EditIngredientBody({
 
   const handleSubmit = () => {
     if (!live || !canSubmit) return;
-    const body = toUpdateBody(draft, ingredient);
     updateMutation.mutate(body, {
       onSuccess: () => {
         // E23: 바꾼 값마다 한 건
