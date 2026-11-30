@@ -48,7 +48,7 @@ import lombok.extern.slf4j.Slf4j;
  * <p>어떤 실패든 FAILED + 실패 알림으로 끝내고 예외를 밖으로 던지지 않는다. 실패하면 기존 식단과 횟수는 그대로다.
  * <p>AI 응답은 GeneratedMealPlanValidator와 조합 검사(MealPlanCombinationCheck, #288 F2)로 검사하고, AI 오류(연결·시간 초과·응답 이상)면 한 번 더 부른다
  * (domain-rules "AI retries once automatically", 레시피 생성과 같은 기준).
- * 공급자 과부하(MealPlanAiBusyException, Gemini 503)만은 쉬는 시간을 3·5·7·9초로 늘리다가 10초씩 쉬며 9번 더 부른다(총 10번, 쉬는 시간 합 74초).
+ * 공급자 과부하·분당 한도 초과(MealPlanAiBusyException, Gemini 503·429)만은 쉬는 시간을 3·5·7·9초로 늘리다가 10초씩 쉬며 9번 더 부른다(총 10번, 쉬는 시간 합 74초).
  * 거절도 무료 한도에 요청으로 세므로(11-24 AI Studio 사용량 확인) 짧은 간격으로 몰아 부르지 않는다. 최대 간격 10초는 11-24 사용자 결정.
  * 서버 작업이라 사용자가 기다리지 않고, 11-24 실측에서 503이 잦았지만 잠시 뒤 성공했기 때문이다(문서 규칙과 다른 제안).
  */

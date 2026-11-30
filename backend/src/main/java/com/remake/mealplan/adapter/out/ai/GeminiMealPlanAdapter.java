@@ -61,6 +61,7 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 
 	private static final int AMOUNT_SCALE = 3;
 	private static final int SERVICE_UNAVAILABLE = 503;
+	private static final int TOO_MANY_REQUESTS = 429;
 
 	private final RestClient restClient;
 	private final RestClient replaceRestClient;
@@ -84,7 +85,7 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 		return parse(extractText(response), request.schedule().startDate());
 	}
 
-	/** 칸 교체. 25초 클라이언트로 부르고, 과부하(503)는 쉬며 다시 부르지 않고 AI_UPSTREAM_ERROR로 던진다. */
+	/** 칸 교체. 25초 클라이언트로 부르고, 과부하(503)·분당 한도 초과(429)는 쉬며 다시 부르지 않고 AI_UPSTREAM_ERROR로 던진다. */
 	@Override
 	public List<GeneratedMealSlot> replace(MealPlanAiRequest request) {
 		requireApiKey();
@@ -99,7 +100,7 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 		}
 	}
 
-	/** @param busyAsRetryable 503을 MealPlanAiBusyException으로 던질지(서버 작업만 쉬며 더 부른다) */
+	/** @param busyAsRetryable 503·429를 MealPlanAiBusyException으로 던질지(서버 작업만 쉬며 더 부른다) */
 	private JsonNode call(RestClient client, Map<String, Object> body, boolean busyAsRetryable) {
 		try {
 			return client.post()
@@ -112,8 +113,10 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 		} catch (RestClientResponseException e) {
 			// 공급자 응답 본문(에러 문구)은 남기지 않는다. 상태 코드만 남긴다.
 			log.warn("Gemini 식단표 호출 실패: status={}", e.getStatusCode().value());
-			if (busyAsRetryable && e.getStatusCode().value() == SERVICE_UNAVAILABLE) {
-				// 과부하로 잠시 거절. 서버 작업이 쉬었다가 더 시도한다
+			int status = e.getStatusCode().value();
+			if (busyAsRetryable && (status == SERVICE_UNAVAILABLE || status == TOO_MANY_REQUESTS)) {
+				// 과부하(503)나 분당 한도 초과(429)로 잠시 거절. 서버 작업이 쉬었다가 더 시도한다.
+				// 무료 분당 한도는 OCR·레시피와 같이 쓰므로 1.5초 뒤 1번만 다시 부르면 같은 1분 안이라 또 거절된다
 				throw new MealPlanAiBusyException();
 			}
 			throw new BusinessException(ErrorCode.AI_UPSTREAM_ERROR);

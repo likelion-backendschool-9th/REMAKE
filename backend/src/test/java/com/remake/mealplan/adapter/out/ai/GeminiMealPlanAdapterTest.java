@@ -249,17 +249,20 @@ class GeminiMealPlanAdapterTest {
 	}
 
 	@Test
-	void 호출_한도_초과_429는_공급자_오류다() {
-		server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
-				.body("{\"error\":{\"message\":\"Resource has been exhausted\"}}"));
-
-		assertError(ErrorCode.AI_UPSTREAM_ERROR);
-	}
-
-	@Test
 	void 과부하_503은_따로_구분하고_오류_코드는_공급자_오류다() {
 		server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE)
 				.body("{\"error\":{\"status\":\"UNAVAILABLE\"}}"));
+
+		assertThatThrownBy(() -> adapter.generate(request()))
+				.isInstanceOfSatisfying(MealPlanAiBusyException.class,
+						e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_UPSTREAM_ERROR));
+		server.verify();
+	}
+
+	@Test
+	void 분당_한도_초과_429도_과부하로_구분하고_오류_코드는_공급자_오류다() {
+		server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
+				.body("{\"error\":{\"status\":\"RESOURCE_EXHAUSTED\"}}"));
 
 		assertThatThrownBy(() -> adapter.generate(request()))
 				.isInstanceOfSatisfying(MealPlanAiBusyException.class,
@@ -388,6 +391,19 @@ class GeminiMealPlanAdapterTest {
 	void 칸_교체의_과부하_503은_쉬며_다시_부르지_않는_공급자_오류다() {
 		server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE)
 				.body("{\"error\":{\"status\":\"UNAVAILABLE\"}}"));
+
+		assertThatThrownBy(() -> adapter.replace(replaceRequest()))
+				.isInstanceOfSatisfying(BusinessException.class, e -> {
+					assertThat(e).isNotInstanceOf(MealPlanAiBusyException.class);
+					assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_UPSTREAM_ERROR);
+				});
+		server.verify();
+	}
+
+	@Test
+	void 칸_교체의_분당_한도_초과_429는_쉬며_다시_부르지_않는_공급자_오류다() {
+		server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
+				.body("{\"error\":{\"status\":\"RESOURCE_EXHAUSTED\"}}"));
 
 		assertThatThrownBy(() -> adapter.replace(replaceRequest()))
 				.isInstanceOfSatisfying(BusinessException.class, e -> {

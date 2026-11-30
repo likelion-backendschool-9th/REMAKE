@@ -1,16 +1,21 @@
 "use client";
 
-import { type MouseEvent, type PointerEvent, useRef, useState } from "react";
+import { type MouseEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
+import { Button } from "@/components/Button/Button";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
+import { ResultState } from "@/components/ResultState/ResultState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { useIsClient } from "@/hooks/useIsClient";
 import { todayInKst } from "@/lib/dayjs";
+import { getErrorMessage } from "@/lib/error-messages";
+import { track } from "@/lib/events";
 import { formatFullDate, formatWon } from "@/lib/format";
 import { formatAmount, getCategoryImage, getStorage } from "@/lib/ingredients";
+import { useExpenseDailyItemsQuery, useExpensePatternQuery } from "@/lib/queries/expenses";
 
 import {
   CATEGORY_LEGEND,
@@ -19,15 +24,20 @@ import {
   DISCARDED_PATH,
   formatPatternAverageDiff,
   getLegend,
+  monthOffset,
   monthWeeks,
   patternMonths,
   type SpendingPattern,
+  toDailyItems,
+  toSpendingPattern,
   WEEKDAY_LABELS,
 } from "../../_lib/patterns";
 
 import styles from "./PatternsContainer.module.css";
 
 type PatternsContainerProps = {
+  /** 실제 화면(/user/receipt/patterns)에서 켠다. 켜면 고른 달(API 25)·고른 날(API 26)을 서버에서 받고, 꺼 두면 아래 값(미리보기)만 쓴다 */
+  live?: boolean;
   /** 그 달 소비(API 25). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
   pattern?: SpendingPattern;
   /** 고른 날의 품목(API 26). 없으면 그 날 목록을 불러오는 중 */
@@ -42,7 +52,12 @@ type PatternsContainerProps = {
  * 상태: 기본(p3.4-소비 패턴) / 그 날 소비 없음(p3.4-소비 패턴-빈 리스트) / 불러오는 중(p3.4-소비 패턴-스켈레톤).
  * 오늘 날짜는 서버와 같은 KST 날짜(todayInKst)로, 브라우저에서만 읽는다(미리 그리는 화면에서 시계를 읽지 않음, cacheComponents).
  */
-export function PatternsContainer({ pattern, dayItems, today: todayProp }: PatternsContainerProps) {
+export function PatternsContainer({
+  live = false,
+  pattern,
+  dayItems,
+  today: todayProp,
+}: PatternsContainerProps) {
   const isClient = useIsClient();
   const today = todayProp ?? (isClient ? todayInKst() : null);
 
@@ -50,7 +65,7 @@ export function PatternsContainer({ pattern, dayItems, today: todayProp }: Patte
     <>
       <SubHeader title="나의 소비" />
       {today ? (
-        <PatternsBody pattern={pattern} dayItems={dayItems} today={today} />
+        <PatternsBody live={live} pattern={pattern} dayItems={dayItems} today={today} />
       ) : (
         <main className={styles.main} aria-busy="true">
           <div className={styles.monthTabs} />
@@ -62,31 +77,58 @@ export function PatternsContainer({ pattern, dayItems, today: todayProp }: Patte
 }
 
 function PatternsBody({
+  live,
   pattern,
   dayItems,
   today,
 }: {
+  live: boolean;
   pattern?: SpendingPattern;
   dayItems?: DailyItems;
   today: string;
 }) {
   const months = patternMonths(today);
   const [month, setMonth] = useState(pattern?.month ?? months[months.length - 1]);
-  const [selectedDate, setSelectedDate] = useState(
-    () => dayItems?.date ?? defaultDate(month, today, pattern),
-  );
-  // TODO: 달을 바꾸면 API 25(?month=), 날을 바꾸면 API 26(?date=)으로 받는다. 지금은 받은 값만 그린다
-  const data = pattern?.month === month ? pattern : undefined;
-  const items = dayItems?.date === selectedDate ? dayItems : undefined;
+  // 사용자가 직접 고른 날. 없으면(처음·달을 바꾼 직후) 그 달의 기본 날(defaultDate)을 쓴다
+  const [pickedDate, setPickedDate] = useState<string | null>(dayItems?.date ?? null);
+
+  // 실제 화면: 달·날을 그때그때 서버에서 받는다. 달이 바뀌면 키가 달라 이전 달 값이 섞이지 않는다
+  const patternQuery = useExpensePatternQuery(month, { enabled: live });
+  const data = live
+    ? patternQuery.data && toSpendingPattern(patternQuery.data)
+    : pattern?.month === month
+      ? pattern
+      : undefined;
+  const selectedDate =
+    pickedDate?.startsWith(month) === true ? pickedDate : defaultDate(month, today, data);
+  // 지난 달의 기본 날은 그 달 값(마지막으로 산 날)이 와야 정해지므로, 고른 날이 없으면 그 값이 올 때까지 기다린다
+  const dailyQuery = useExpenseDailyItemsQuery(selectedDate, {
+    enabled: live && (pickedDate !== null || data !== undefined),
+  });
+  const items = live
+    ? dailyQuery.data && toDailyItems(dailyQuery.data)
+    : dayItems?.date === selectedDate
+      ? dayItems
+      : undefined;
   const monthNumber = Number(month.slice(5, 7));
+
+  // E38: 화면이 열리거나 달을 바꿨을 때 그 달 값이 오면 한 번(같은 달을 다시 받아도 다시 보내지 않음)
+  const trackedMonth = useRef<string | null>(null);
+  useEffect(() => {
+    if (!live || !data || trackedMonth.current === month) return;
+    trackedMonth.current = month;
+    track("consumption_pattern_viewed", { month_offset: monthOffset(month, today) });
+  }, [live, data, month, today]);
 
   const selectMonth = (next: string) => {
     setMonth(next);
-    setSelectedDate(defaultDate(next, today, pattern?.month === next ? pattern : undefined));
+    setPickedDate(null);
   };
 
+  const isPatternError = live && patternQuery.isError && !data;
+
   return (
-    <main className={styles.main} aria-busy={!data || undefined}>
+    <main className={styles.main} aria-busy={(!data && !isPatternError) || undefined}>
       <nav className={styles.monthTabs} aria-label="월 선택">
         {months.map((value) => (
           <button
@@ -101,7 +143,16 @@ function PatternsBody({
         ))}
       </nav>
 
-      {data ? (
+      {isPatternError ? (
+        // 달 값을 못 받으면 날짜 줄·그 날 품목도 의미가 없다. 월 탭은 남겨 다른 달을 고를 수 있게 한다
+        <ResultState
+          variant="error"
+          title="소비 내역을 불러오지 못했어요"
+          description={getErrorMessage(patternQuery.error)}
+          action={<Button onClick={() => void patternQuery.refetch()}>다시 시도</Button>}
+          className={styles.state}
+        />
+      ) : data ? (
         <section className={styles.summary} aria-label={`${monthNumber}월 소비`}>
           <div className={styles.summaryText}>
             {/* 버린 식비를 누르면 이번 달 버린 식재료(p3.4.1). 누를 수 있어 파랑(blueprint §6) */}
@@ -119,55 +170,68 @@ function PatternsBody({
         <SummarySkeleton />
       )}
 
-      <WeekStrip
-        key={month}
-        month={month}
-        today={today}
-        selectedDate={selectedDate}
-        dailyTotals={data?.dailyTotals}
-        onSelect={setSelectedDate}
-      />
+      {!isPatternError && (
+        <WeekStrip
+          // 값이 오면 기본 날이 정해지므로(지난 달) 새로 그려 그 날의 주로 맞춘다
+          key={`${month}-${data ? "ready" : "loading"}`}
+          month={month}
+          today={today}
+          selectedDate={selectedDate}
+          dailyTotals={data?.dailyTotals}
+          onSelect={setPickedDate}
+        />
+      )}
 
-      <section className={styles.day} aria-labelledby="pattern-day-title">
-        <div className={styles.dayHeader}>
-          <h2 id="pattern-day-title" className={styles.dayTitle}>
-            {formatFullDate(selectedDate)}
-          </h2>
-          {items ? (
-            items.items.length > 0 && (
-              <p className={styles.dayTotal}>총 {formatWon(items.totalAmount)}</p>
-            )
-          ) : (
-            <Skeleton width="4.75rem" height="0.8125rem" />
-          )}
-        </div>
-        {!items ? (
-          // 피그마 p3.4-소비 패턴-스켈레톤: 품목 자리 2개
-          <div className={styles.itemSkeletons} aria-busy="true">
-            <Skeleton width="100%" height="2.25rem" />
-            <Skeleton width="100%" height="2.25rem" />
+      {!isPatternError && (
+        <section className={styles.day} aria-labelledby="pattern-day-title">
+          <div className={styles.dayHeader}>
+            <h2 id="pattern-day-title" className={styles.dayTitle}>
+              {formatFullDate(selectedDate)}
+            </h2>
+            {items ? (
+              items.items.length > 0 && (
+                <p className={styles.dayTotal}>총 {formatWon(items.totalAmount)}</p>
+              )
+            ) : (
+              <Skeleton width="4.75rem" height="0.8125rem" />
+            )}
           </div>
-        ) : items.items.length === 0 ? (
-          // 피그마 p3.4-소비 패턴-빈 리스트
-          <EmptyState className={styles.empty}>해당 날짜에는 소비가 없습니다</EmptyState>
-        ) : (
-          <ul className={styles.items}>
-            {items.items.map((item, index) => (
-              // 그 날 품목은 id가 없다(API 26). 목록 순서는 바뀌지 않는다
+          {live && dailyQuery.isError && !items ? (
+            <ResultState
+              variant="error"
+              title="그 날 소비를 불러오지 못했어요"
+              description={getErrorMessage(dailyQuery.error)}
+              action={<Button onClick={() => void dailyQuery.refetch()}>다시 시도</Button>}
+              className={styles.state}
+            />
+          ) : !items ? (
+            // 피그마 p3.4-소비 패턴-스켈레톤: 품목 자리 2개
+            <div className={styles.itemSkeletons} aria-busy="true">
+              <Skeleton width="100%" height="2.25rem" />
+              <Skeleton width="100%" height="2.25rem" />
+            </div>
+          ) : items.items.length === 0 ? (
+            // 피그마 p3.4-소비 패턴-빈 리스트
+            <EmptyState className={styles.empty}>해당 날짜에는 소비가 없습니다</EmptyState>
+          ) : (
+            <ul className={styles.items}>
+              {items.items.map((item, index) => (
+                // 그 날 품목은 id가 없다(API 26). 목록 순서는 바뀌지 않는다
 
-              <li key={index}>
-                <IngredientRow
-                  name={item.name}
-                  imageSrc={item.imageUrl ?? getCategoryImage(item.categoryCode)}
-                  description={`${getStorage(item.storage).place} · ${formatAmount(item.amount, item.unit)}`}
-                  trailing={<span className={styles.price}>{formatWon(item.price)}</span>}
-                  className={styles.item}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                <li key={index}>
+                  <IngredientRow
+                    name={item.name}
+                    imageSrc={item.imageUrl ?? getCategoryImage(item.categoryCode)}
+                    description={`${getStorage(item.storage).place} · ${formatAmount(item.amount, item.unit)}`}
+                    trailing={<span className={styles.price}>{formatWon(item.price)}</span>}
+                    className={styles.item}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </main>
   );
 }
