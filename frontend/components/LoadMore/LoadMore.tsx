@@ -46,9 +46,9 @@ export function LoadMore({
 
   if (!hasNextPage) return null;
 
-  // role="status"는 항상 두고 안의 문구만 바꿔, 스피너가 나타날 때 스크린 리더가 읽도록 한다
+  // status는 srOnly에만 두고, 실패 alert와 live region이 겹치지 않게 한다. 문구만 바꿔 스크린 리더가 읽게 한다
   return (
-    <div ref={sentinelRef} className={cx(styles.root, className)} role="status">
+    <div ref={sentinelRef} className={cx(styles.root, className)}>
       {isFetchNextPageError && !isFetchingNextPage ? (
         <div className={styles.error} role="alert">
           <p className={styles.message}>{errorMessage}</p>
@@ -60,7 +60,9 @@ export function LoadMore({
         // 받기 전(화면 끝에 닿기 전)에도 자리를 잡아 두어, 받기 시작할 때 목록 높이가 덜 출렁이게 한다
         isFetchingNextPage && <Spinner label={null} />
       )}
-      <span className={styles.srOnly}>{isFetchingNextPage ? "불러오는 중" : ""}</span>
+      <span className={styles.srOnly} role="status">
+        {isFetchingNextPage ? "불러오는 중" : ""}
+      </span>
     </div>
   );
 }
