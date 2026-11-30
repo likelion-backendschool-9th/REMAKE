@@ -5,6 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 BACKEND="$ROOT/backend"
 ENV_FILE="$BACKEND/.env"
+USE_DOCKER_PSQL=0
 
 refuse_prod() {
 	local profile="${SPRING_PROFILES_ACTIVE:-}"
@@ -40,9 +41,23 @@ set +a
 DB_HOST="${DB_HOST:-localhost}"
 DB_PORT="${DB_PORT:-5432}"
 
+# Explicit confirm when pointing at a non-local host (SSH tunnel / shared demo).
+if [[ -n "${DEMO_SEED_CONFIRM_DB:-}" ]]; then
+	expected="${DB_HOST}:${DB_PORT}/${DB_NAME}"
+	if [[ "${DEMO_SEED_CONFIRM_DB}" != "${expected}" && "${DEMO_SEED_CONFIRM_DB}" != "${DB_NAME}" ]]; then
+		echo "Refusing demo seed: DEMO_SEED_CONFIRM_DB='${DEMO_SEED_CONFIRM_DB}' does not match ${expected}." >&2
+		exit 1
+	fi
+elif [[ "${DB_HOST}" != "localhost" && "${DB_HOST}" != "127.0.0.1" ]]; then
+	echo "Refusing demo seed: DB_HOST=${DB_HOST} is not local." >&2
+	echo "Set DEMO_SEED_CONFIRM_DB='${DB_HOST}:${DB_PORT}/${DB_NAME}' (or just DB_NAME) to confirm." >&2
+	exit 1
+fi
+
 run_sql_file() {
 	local file="$1"
 	if command -v psql >/dev/null 2>&1; then
+		USE_DOCKER_PSQL=0
 		PGPASSWORD="$DB_PASSWORD" psql -v ON_ERROR_STOP=1 \
 			-h "$DB_HOST" -p "$DB_PORT" -U "$DB_USERNAME" -d "$DB_NAME" \
 			-f "$file"
@@ -50,6 +65,7 @@ run_sql_file() {
 	fi
 	# WSL/dev machines often have only the compose Postgres image.
 	if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx 'remake-postgres'; then
+		USE_DOCKER_PSQL=1
 		docker exec -i -e PGPASSWORD="$DB_PASSWORD" remake-postgres \
 			psql -v ON_ERROR_STOP=1 -U "$DB_USERNAME" -d "$DB_NAME" < "$file"
 		return
@@ -58,7 +74,13 @@ run_sql_file() {
 	exit 1
 }
 
-echo "Seeding demo data into ${DB_HOST}:${DB_PORT}/${DB_NAME} ..."
+if command -v psql >/dev/null 2>&1; then
+	echo "Seeding demo data into ${DB_HOST}:${DB_PORT}/${DB_NAME} ..."
+elif docker ps --format '{{.Names}}' 2>/dev/null | grep -qx 'remake-postgres'; then
+	echo "Seeding demo data into remake-postgres container (DB ${DB_NAME}) ..."
+else
+	echo "Seeding demo data into ${DB_HOST}:${DB_PORT}/${DB_NAME} ..."
+fi
 run_sql_file "$BACKEND/sql/demo/seed_demo.sql"
 echo "Verifying is_seed exclusion ..."
 run_sql_file "$BACKEND/sql/demo/verify_seed_excluded.sql"

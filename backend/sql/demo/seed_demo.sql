@@ -1,6 +1,7 @@
 -- Demo accounts, domain rows, and is_seed=true events (#187 / WBS 8.5).
 -- NOT a Flyway migration. Run only on local/demo DBs via run_demo_seed.sh.
--- Idempotent: deletes prior demo-seed-* users and all is_seed events, then re-inserts.
+-- Idempotent: deletes prior demo-seed-* users and this script's events (app_version/session), then re-inserts.
+-- Does not delete other is_seed rows (e.g. usability-test account seeds from #376).
 -- Does not touch Flyway reference data (ingredient_categories / ingredient_catalog, #60).
 --
 -- Login (local, remake.oauth.mock-enabled=true):
@@ -9,10 +10,25 @@
 
 BEGIN;
 
+-- Refuse accidental apply on a populated (likely non-demo) database.
+DO $$
+DECLARE
+	non_demo_users bigint;
+BEGIN
+	SELECT count(*) INTO non_demo_users
+	FROM users
+	WHERE provider_user_id IS NULL OR provider_user_id NOT LIKE 'demo-seed-%';
+	IF non_demo_users >= 30 THEN
+		RAISE EXCEPTION
+			'demo seed refused: % non-demo users (likely not a local/demo DB). Use a disposable DB or DEMO_SEED_ALLOW_PROD only with care.',
+			non_demo_users;
+	END IF;
+END $$;
+
 -- ---------------------------------------------------------------------------
 -- 0. Cleanup previous demo rows
 -- ---------------------------------------------------------------------------
-DELETE FROM events WHERE is_seed = true OR session_id LIKE 'demo-seed-%';
+DELETE FROM events WHERE app_version = 'demo-seed' OR session_id LIKE 'demo-seed-%';
 
 CREATE TEMP TABLE demo_users_old ON COMMIT DROP AS
 SELECT id FROM users WHERE provider = 'KAKAO' AND provider_user_id LIKE 'demo-seed-%';
@@ -84,10 +100,10 @@ INSERT INTO users (
 ) VALUES
 	('KAKAO', 'demo-seed-main', NULL, 'USER', 'BASIC', 2,
 	 true, true, true, 'BALANCED',
-	 CURRENT_DATE - 10 + TIME '09:00', CURRENT_DATE - 1 + TIME '12:00', NULL),
+	 CURRENT_DATE - 6 + TIME '09:00', CURRENT_DATE - 1 + TIME '12:00', NULL),
 	('KAKAO', 'demo-seed-peer', NULL, 'USER', 'BASIC', 1,
 	 true, false, true, 'SIMPLE',
-	 CURRENT_DATE - 20 + TIME '10:00', CURRENT_DATE - 2 + TIME '11:00', NULL),
+	 CURRENT_DATE - 10 + TIME '10:00', CURRENT_DATE - 2 + TIME '11:00', NULL),
 	('KAKAO', 'demo-seed-admin', NULL, 'ADMIN', 'BASIC', 1,
 	 true, false, true, NULL,
 	 CURRENT_DATE - 30 + TIME '08:00', CURRENT_DATE - 5 + TIME '08:00', NULL);
@@ -139,7 +155,7 @@ INSERT INTO ingredients (
 )
 SELECT d.main_id, c.id, ri.id, ri.name, ri.storage,
        CASE ri.name
-           WHEN '양파' THEN CURRENT_DATE + 1
+           WHEN '양파' THEN CURRENT_DATE
            WHEN '계란' THEN CURRENT_DATE + 5
            ELSE CURRENT_DATE + 2
        END,
@@ -150,6 +166,7 @@ JOIN receipts r ON r.user_id = d.main_id AND r.receipt_number = 'DEMO-RCPT-001'
 JOIN receipt_items ri ON ri.receipt_id = r.id
 JOIN ingredient_categories c ON c.id = ri.category_id;
 
+-- Manual rows: tofu expired (danger), green onion soon, pantry/freezer ok → danger 2 / soon 2 / ok 4 with receipt rows
 INSERT INTO ingredients (
 	user_id, category_id, receipt_item_id, name, storage, expiration_date,
 	amount, initial_amount, unit, price, created_at, updated_at
@@ -160,7 +177,7 @@ SELECT d.main_id, c.id, NULL, v.name, v.storage, CURRENT_DATE + v.days,
 FROM demo_ids d
 CROSS JOIN (VALUES
 	('VEGETABLE', '대파', 'FRIDGE', 2, 1::numeric, 'BUNCH', 1200::bigint),
-	('BEAN_TOFU', '두부', 'FRIDGE', 1, 1::numeric, 'EA', 1800::bigint),
+	('BEAN_TOFU', '두부', 'FRIDGE', -1, 1::numeric, 'EA', 1800::bigint),
 	('GRAIN', '쌀', 'PANTRY', 40, 2::numeric, 'KG', 25000::bigint),
 	('SEASONING', '간장', 'PANTRY', 90, 500::numeric, 'ML', 3500::bigint),
 	('PROCESSED', '만두', 'FREEZER', 20, 1::numeric, 'PACK', 4900::bigint)
@@ -184,10 +201,15 @@ SELECT d.main_id, i.id, 'USED', i.name, 0.200, 'KG', NULL,
 FROM demo_ids d
 JOIN ingredients i ON i.user_id = d.main_id AND i.name = '쌀';
 
+UPDATE ingredients i
+SET amount = 1.800
+FROM demo_ids d
+WHERE i.user_id = d.main_id AND i.name = '쌀';
+
 INSERT INTO ingredient_logs (
 	user_id, ingredient_id, type, name, amount, unit, cost_amount, created_at, category_id
 )
-SELECT d.main_id, NULL, 'DISCARDED', '시금치', 200, 'G', 1800,
+SELECT d.main_id, NULL, 'DISCARDED', '시금치', 1, 'BUNCH', 1800,
        CURRENT_DATE - 4 + TIME '08:00', c.id
 FROM demo_ids d
 JOIN ingredient_categories c ON c.code = 'VEGETABLE';
@@ -198,26 +220,26 @@ JOIN ingredient_categories c ON c.code = 'VEGETABLE';
 INSERT INTO recipes (user_id, source, title, servings, cook_minutes, tips, custom_options, created_at)
 SELECT main_id, 'QUICK', '데모 닭가슴살 덮밥', 2, 20,
        '임박 재료를 먼저 소진하는 시연용 레시피입니다.', NULL,
-       CURRENT_DATE - 2 + TIME '14:00'
+       (date_trunc('week', CURRENT_DATE)::date - 4) + TIME '14:00'
 FROM demo_ids;
 
 INSERT INTO recipes (user_id, source, title, servings, cook_minutes, tips, custom_options, created_at)
 SELECT main_id, 'CUSTOM', '데모 두부 된장찌개', 2, 25,
        '커스텀 생성·공유·랭킹 시연용.',
        '{"servings":2,"taste":"mild"}'::jsonb,
-       CURRENT_DATE - 8 + TIME '16:00'
+       (date_trunc('week', CURRENT_DATE)::date - 13) + TIME '16:00'
 FROM demo_ids;
 
 INSERT INTO recipes (user_id, source, title, servings, cook_minutes, tips, custom_options, created_at)
 SELECT main_id, 'MEAL_PLAN', '데모 아침 계란볶음밥', 1, 15, NULL, NULL,
-       CURRENT_DATE - 1 + TIME '10:00'
+       date_trunc('week', CURRENT_DATE)::date + TIME '09:00'
 FROM demo_ids;
 
 INSERT INTO recipe_ingredients (
 	recipe_id, ingredient_id, name, amount, unit, sort_order, created_at, category_code
 )
 SELECT r.id, i.id, v.name, v.amount, v.unit, v.sort_order,
-       CURRENT_DATE - 2 + TIME '14:00', v.category_code
+       r.created_at, v.category_code
 FROM recipes r
 JOIN demo_ids d ON d.main_id = r.user_id
 CROSS JOIN (VALUES
@@ -258,21 +280,25 @@ CROSS JOIN (VALUES
 WHERE r.title = s.title;
 
 INSERT INTO usage_logs (user_id, type, grant_id, created_at)
-SELECT main_id, 'RECIPE', NULL::bigint, CURRENT_DATE - 2 + TIME '14:00' FROM demo_ids
+SELECT d.main_id, 'RECIPE', NULL::bigint, r.created_at
+FROM demo_ids d
+JOIN recipes r ON r.user_id = d.main_id AND r.title IN ('데모 닭가슴살 덮밥', '데모 두부 된장찌개')
 UNION ALL
-SELECT main_id, 'RECIPE', NULL::bigint, CURRENT_DATE - 8 + TIME '16:00' FROM demo_ids
+SELECT main_id, 'MEAL_PLAN', NULL::bigint, CURRENT_DATE - 1 + TIME '10:05' FROM demo_ids
 UNION ALL
-SELECT main_id, 'MEAL_PLAN', NULL::bigint, CURRENT_DATE - 1 + TIME '10:05' FROM demo_ids;
+SELECT main_id, 'RECIPE', NULL::bigint, CURRENT_DATE - 1 + TIME '11:00' FROM demo_ids
+UNION ALL
+SELECT main_id, 'RECIPE', NULL::bigint, CURRENT_DATE - 1 + TIME '21:30' FROM demo_ids;
 
 INSERT INTO saved_recipes (user_id, recipe_id, shared_recipe_id, is_favorite, saved_at)
-SELECT d.main_id, r.id, NULL, true, CURRENT_DATE - 2 + TIME '14:30'
+SELECT d.main_id, r.id, NULL, true, r.created_at + INTERVAL '30 minutes'
 FROM demo_ids d
 JOIN recipes r ON r.user_id = d.main_id AND r.title = '데모 닭가슴살 덮밥';
 
 INSERT INTO meal_plans (
 	user_id, start_date, purpose, meal_types, servings, generated_days, status, created_at, updated_at
 )
-SELECT main_id, CURRENT_DATE, 'BALANCED', 'BREAKFAST,DINNER', 2, 3, 'COMPLETED',
+SELECT main_id, CURRENT_DATE, 'BALANCED', 'BREAKFAST,DINNER', 2, 1, 'COMPLETED',
        CURRENT_DATE - 1 + TIME '10:00', CURRENT_DATE - 1 + TIME '10:05'
 FROM demo_ids;
 
@@ -305,7 +331,7 @@ FROM demo_ids d
 JOIN recipes r ON r.user_id = d.main_id AND r.title = '데모 두부 된장찌개'
 JOIN ingredient_categories c ON c.code = 'VEGETABLE';
 
--- Shared recipe created in week W-2 (settled + rewarded) and week W-1 (ready for live job)
+-- Shared recipes: W-2 settled+rewarded, W-1 sample, W0 for next-Monday scheduler demo
 INSERT INTO shared_recipes (recipe_id, title, image_key, status, created_at, updated_at)
 SELECT r.id, '시연용 된장찌개', 'demo/seed/shared-stew.jpg', 'VISIBLE',
        (date_trunc('week', CURRENT_DATE)::date - 12) + TIME '15:00',
@@ -322,12 +348,20 @@ FROM recipes r
 JOIN demo_ids d ON d.main_id = r.user_id
 WHERE r.title = '데모 닭가슴살 덮밥';
 
--- Peer saves (ranking signal) for both shared posts
+INSERT INTO shared_recipes (recipe_id, title, image_key, status, created_at, updated_at)
+SELECT r.id, '시연용 계란볶음밥', 'demo/seed/shared-egg.jpg', 'VISIBLE',
+       date_trunc('week', CURRENT_DATE)::date + TIME '11:00',
+       date_trunc('week', CURRENT_DATE)::date + TIME '11:00'
+FROM recipes r
+JOIN demo_ids d ON d.main_id = r.user_id
+WHERE r.title = '데모 아침 계란볶음밥';
+
+-- Peer saves (ranking signal)
 INSERT INTO saved_recipes (user_id, recipe_id, shared_recipe_id, is_favorite, saved_at)
 SELECT d.peer_id, sr.recipe_id, sr.id, false,
        sr.created_at + INTERVAL '1 day'
 FROM demo_ids d
-JOIN shared_recipes sr ON sr.title IN ('시연용 된장찌개', '시연용 닭가슴살 덮밥');
+JOIN shared_recipes sr ON sr.title IN ('시연용 된장찌개', '시연용 닭가슴살 덮밥', '시연용 계란볶음밥');
 
 INSERT INTO shared_recipe_weekly_settlements (week_start, created_at)
 VALUES (date_trunc('week', CURRENT_DATE)::date - 14, (date_trunc('week', CURRENT_DATE)::date - 7) + TIME '00:00');
@@ -356,7 +390,7 @@ SELECT d.main_id, 'EXPIRY_SOON', i.id, NULL,
        '임박한 재료가 있어요. 오늘 냉장고를 확인해 보세요.',
        NULL, CURRENT_DATE + TIME '08:00'
 FROM demo_ids d
-JOIN ingredients i ON i.user_id = d.main_id AND i.name = '두부';
+JOIN ingredients i ON i.user_id = d.main_id AND i.name = '닭가슴살';
 
 INSERT INTO notifications (
 	user_id, type, ingredient_id, meal_plan_id, message, read_at, created_at
@@ -401,10 +435,10 @@ CROSS JOIN (VALUES
 	 '{"provider":"kakao","is_new_user":false}', 'PWA',
 	 CURRENT_DATE - 1 + TIME '08:56'),
 	('app_opened', 'demo-seed-s1', 'CLIENT', 'splash',
-	 '{"entry_source":"icon","is_standalone":true}', 'PWA',
+	 '{"entry_source":"direct","is_standalone":true}', 'PWA',
 	 CURRENT_DATE - 1 + TIME '08:54'),
 	('app_opened', 'demo-seed-s2', 'CLIENT', 'splash',
-	 '{"entry_source":"icon","is_standalone":true}', 'PWA',
+	 '{"entry_source":"direct","is_standalone":true}', 'PWA',
 	 CURRENT_DATE + TIME '08:00'),
 	('screen_viewed', 'demo-seed-s2', 'CLIENT', 'fridge_list',
 	 '{"screen_name":"fridge_list","previous_screen":"splash"}', 'PWA',
@@ -444,7 +478,7 @@ CROSS JOIN (VALUES
 	 '{"item_count":5,"food_item_count":3,"duration_ms":2400}', 'PWA',
 	 CURRENT_DATE - 3 + TIME '18:52'),
 	('receipt_scan_failed', 'demo-seed-s3', 'SERVER', 'receipt_scan_error',
-	 '{"error_code":"RECEIPT_OCR_FAILED","duration_ms":1800}', 'PWA',
+	 '{"error_code":"RECEIPT_NOT_RECOGNIZED","duration_ms":1800}', 'PWA',
 	 CURRENT_DATE - 5 + TIME '17:00'),
 	('receipt_item_edited', 'demo-seed-s3', 'CLIENT', 'receipt_item_edit',
 	 '{"item_index":0,"edit_field":"amount"}', 'PWA',
@@ -465,16 +499,16 @@ CROSS JOIN (VALUES
 	-- Recipe / cook (M08–M10, M16, M17)
 	('recipe_generate_started', 'demo-seed-s4', 'CLIENT', 'recipe_create',
 	 '{"recipe_mode":"quick","servings":2,"option_count":0,"supplement_enabled":true}', 'PWA',
-	 CURRENT_DATE - 2 + TIME '13:55'),
+	 (date_trunc('week', CURRENT_DATE)::date - 4) + TIME '13:55'),
 	('recipe_generated', 'demo-seed-s4', 'SERVER', 'recipe_loading',
 	 '{"recipe_id":1,"recipe_mode":"quick","is_regenerated":false,"duration_ms":4200,"expiring_used_count":2,"shortage_count":1,"remaining_quota":1}', 'PWA',
-	 CURRENT_DATE - 2 + TIME '14:00'),
+	 (date_trunc('week', CURRENT_DATE)::date - 4) + TIME '14:00'),
 	('recipe_generate_failed', 'demo-seed-s4', 'SERVER', 'recipe_generate_error',
 	 '{"recipe_mode":"custom","is_regenerated":false,"error_code":"AI_UPSTREAM_ERROR","duration_ms":61000}', 'PWA',
 	 CURRENT_DATE - 4 + TIME '15:00'),
 	('recipe_detail_viewed', 'demo-seed-s4', 'CLIENT', 'recipe_detail',
 	 '{"recipe_id":1,"detail_origin":"saved"}', 'PWA',
-	 CURRENT_DATE - 2 + TIME '14:10'),
+	 (date_trunc('week', CURRENT_DATE)::date - 4) + TIME '14:10'),
 	('cook_deduct_viewed', 'demo-seed-s4', 'CLIENT', 'cook_deduct',
 	 '{"recipe_id":1,"deduct_item_count":3}', 'PWA',
 	 CURRENT_DATE - 1 + TIME '19:30'),
@@ -483,7 +517,7 @@ CROSS JOIN (VALUES
 	 CURRENT_DATE - 1 + TIME '19:40'),
 	('recipe_saved', 'demo-seed-s4', 'SERVER', 'recipe_detail',
 	 '{"recipe_id":1,"save_source":"own","cart_added_count":0}', 'PWA',
-	 CURRENT_DATE - 2 + TIME '14:20'),
+	 (date_trunc('week', CURRENT_DATE)::date - 4) + TIME '14:20'),
 
 	-- Meal plan (M09–M11, M16)
 	('meal_plan_setup_viewed', 'demo-seed-s5', 'CLIENT', 'meal_plan_setup',
@@ -493,7 +527,7 @@ CROSS JOIN (VALUES
 	 '{"meal_purpose":"balanced","meal_type_count":2,"servings":2,"start_offset_days":0}', 'PWA',
 	 CURRENT_DATE - 1 + TIME '09:55'),
 	('meal_plan_generated', 'demo-seed-s5', 'SERVER', NULL,
-	 '{"meal_plan_id":1,"meal_purpose":"balanced","meal_type_count":2,"generated_days":3,"shortage_count":1,"cart_added_count":1,"was_overwritten":false,"duration_ms":18000,"remaining_quota":0}', 'PWA',
+	 '{"meal_plan_id":1,"meal_purpose":"balanced","meal_type_count":2,"generated_days":1,"shortage_count":1,"cart_added_count":1,"was_overwritten":false,"duration_ms":18000,"remaining_quota":0}', 'PWA',
 	 CURRENT_DATE - 1 + TIME '10:05'),
 	('meal_calendar_viewed', 'demo-seed-s5', 'CLIENT', 'meal_plan_calendar',
 	 '{"month_offset":0,"has_plan":true}', 'PWA',
@@ -502,7 +536,7 @@ CROSS JOIN (VALUES
 	 '{"meal_type":"breakfast","date_relation":"today"}', 'PWA',
 	 CURRENT_DATE + TIME '09:05'),
 	('meal_slot_replaced', 'demo-seed-s5', 'SERVER', 'recipe_detail',
-	 '{"meal_type":"dinner","date_relation":"today","duration_ms":9000,"remaining_quota":0}', 'PWA',
+	 '{"meal_type":"dinner","date_relation":"future","duration_ms":9000,"remaining_quota":0}', 'PWA',
 	 CURRENT_DATE - 1 + TIME '11:00'),
 	('meal_slot_replace_failed', 'demo-seed-s5', 'SERVER', 'recipe_generate_error',
 	 '{"error_code":"MEAL_PLAN_NO_INGREDIENTS","duration_ms":500}', 'PWA',
@@ -539,18 +573,18 @@ CROSS JOIN (VALUES
 	 CURRENT_DATE - 1 + TIME '16:00'),
 	('shared_write_started', 'demo-seed-s7', 'CLIENT', 'shared_write',
 	 '{"recipe_id":2}', 'PWA',
-	 CURRENT_DATE - 8 + TIME '16:10'),
+	 (date_trunc('week', CURRENT_DATE)::date - 12) + TIME '14:50'),
 	('shared_recipe_published', 'demo-seed-s7', 'SERVER', 'shared_write',
 	 '{"shared_recipe_id":1}', 'PWA',
-	 CURRENT_DATE - 8 + TIME '16:20'),
+	 (date_trunc('week', CURRENT_DATE)::date - 12) + TIME '15:00'),
 	('shared_recipe_viewed', 'demo-seed-s7', 'CLIENT', 'shared_detail',
-	 '{"shared_recipe_id":1,"view_from":"ranking","rank_bucket":"top3"}', 'PWA',
+	 '{"shared_recipe_id":1,"view_from":"ranking","rank_bucket":"1-3"}', 'PWA',
 	 CURRENT_DATE - 1 + TIME '16:05'),
 	('recipe_saved', 'demo-seed-s7', 'SERVER', 'shared_detail',
 	 '{"recipe_id":2,"save_source":"shared","cart_added_count":0}', 'PWA',
 	 CURRENT_DATE - 1 + TIME '16:08'),
 	('shared_recipe_reported', 'demo-seed-s7', 'SERVER', 'shared_report',
-	 '{"shared_recipe_id":1,"report_reason":"spam"}', 'PWA',
+	 '{"shared_recipe_id":1,"report_reason":"ad_title"}', 'PWA',
 	 CURRENT_DATE - 3 + TIME '18:00'),
 	('weekly_reward_granted', 'demo-seed-s7', 'SERVER', NULL,
 	 '{"reward_rank":1,"reward_amount":10}', 'PWA',
@@ -577,11 +611,11 @@ CROSS JOIN (VALUES
 	('signup_completed', 'demo-seed-peer-s1', 'SERVER', NULL,
 	 '{"provider":"kakao"}', CURRENT_DATE - 10 + TIME '10:00'),
 	('app_opened', 'demo-seed-peer-s1', 'CLIENT', 'splash',
-	 '{"entry_source":"icon","is_standalone":true}', CURRENT_DATE - 9 + TIME '10:00'),
+	 '{"entry_source":"direct","is_standalone":true}', CURRENT_DATE - 9 + TIME '10:00'),
 	('app_opened', 'demo-seed-peer-s2', 'CLIENT', 'splash',
-	 '{"entry_source":"icon","is_standalone":true}', CURRENT_DATE - 1 + TIME '10:00'),
+	 '{"entry_source":"direct","is_standalone":true}', CURRENT_DATE - 1 + TIME '10:00'),
 	('shared_recipe_viewed', 'demo-seed-peer-s2', 'CLIENT', 'shared_detail',
-	 '{"shared_recipe_id":1,"view_from":"ranking","rank_bucket":"top3"}', CURRENT_DATE - 1 + TIME '10:05')
+	 '{"shared_recipe_id":1,"view_from":"ranking","rank_bucket":"1-3"}', CURRENT_DATE - 1 + TIME '10:05')
 ) AS v(event_name, session_id, source, screen, properties, occurred_at);
 
 COMMIT;
@@ -593,6 +627,7 @@ UNION ALL
 SELECT 'demo_ingredients', count(*)::text
 FROM ingredients i JOIN users u ON u.id = i.user_id WHERE u.provider_user_id = 'demo-seed-main'
 UNION ALL
-SELECT 'seed_events', count(*)::text FROM events WHERE is_seed = true
+SELECT 'seed_events', count(*)::text
+FROM events WHERE app_version = 'demo-seed' OR session_id LIKE 'demo-seed-%'
 UNION ALL
 SELECT 'real_events', count(*)::text FROM events WHERE is_seed = false;

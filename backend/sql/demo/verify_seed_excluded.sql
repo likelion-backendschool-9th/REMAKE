@@ -1,6 +1,7 @@
 -- Verify demo seed events are excluded from real-metric filters (#187).
--- Run after seed_demo.sql. Expect: seed_rows > 0, m00_seed_only_rate IS NULL
+-- Run after seed_demo.sql. Expect: seed_rows > 0, m00_real_rate IS NULL
 -- (same as empty for is_seed = false), and toggling seed does not change real M00.
+-- Counts only this script's rows (app_version / session), not other is_seed sources (#376).
 
 WITH params AS (
 	SELECT
@@ -9,7 +10,9 @@ WITH params AS (
 ),
 seed_counts AS (
 	SELECT
-		count(*) FILTER (WHERE is_seed) AS seed_rows,
+		count(*) FILTER (
+			WHERE app_version = 'demo-seed' OR session_id LIKE 'demo-seed-%'
+		) AS seed_rows,
 		count(*) FILTER (WHERE NOT is_seed) AS real_rows
 	FROM events
 ),
@@ -34,7 +37,7 @@ m00_seed_only AS (
 		) AS denom
 	FROM events e
 	CROSS JOIN params p
-	WHERE e.is_seed = true
+	WHERE (e.app_version = 'demo-seed' OR e.session_id LIKE 'demo-seed-%')
 	  AND e.occurred_at >= p.period_from
 	  AND e.occurred_at < p.period_to
 	  AND e.event_name IN ('ingredient_used', 'ingredient_discarded', 'ingredient_expired')

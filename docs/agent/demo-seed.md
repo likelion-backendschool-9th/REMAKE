@@ -25,6 +25,9 @@ Issue #187 / WBS 8.5. Fake accounts, domain rows, and `events.is_seed = true` ro
 
 - Scripts live under `backend/sql/demo/` and are **never** applied by Flyway.
 - `run_demo_seed.sh` exits if `SPRING_PROFILES_ACTIVE` contains `prod` or `REMAKE_ENV` is `prod` / `production`. Override only with `DEMO_SEED_ALLOW_PROD=1` on a deliberate demo DB.
+- Non-local `DB_HOST` requires `DEMO_SEED_CONFIRM_DB` equal to `DB_HOST:DB_PORT/DB_NAME` (or `DB_NAME`).
+- SQL also stops if there are 30+ non-`demo-seed-*` users (populated DB guard).
+- Cleanup deletes only this script’s events (`app_version = 'demo-seed'` / `session_id LIKE 'demo-seed-%'`), not other `is_seed` rows (e.g. #376 test-account seeds).
 - Do not commit secrets. Demo emails are null; login uses OAuth mock codes (below).
 
 ## How to run
@@ -37,9 +40,9 @@ chmod +x backend/sql/demo/run_demo_seed.sh
 ./backend/sql/demo/run_demo_seed.sh
 ```
 
-The script uses host `psql` when available; otherwise it pipes SQL into the `remake-postgres` Docker container.
+The script uses host `psql` when available; otherwise it pipes SQL into the `remake-postgres` Docker container (the log says so explicitly).
 
-3. Re-running the same script deletes prior `demo-seed-*` users (and their domain rows) and all `is_seed = true` events, then inserts again.
+3. Re-running deletes prior `demo-seed-*` users (and their domain rows) and this script’s events, then inserts again.
 
 ## Demo accounts
 
@@ -103,13 +106,14 @@ To eyeball M00–M20 with **real** filters, open [`backend/sql/metrics/core_metr
 
 ### C. Weekly reward job
 
-**Already seeded (static):** week starting `date_trunc('week', CURRENT_DATE) - 14` has `shared_recipe_weekly_settlements`, rank 1 for “시연용 된장찌개”, `generation_quota_grants` (+10), and `weekly_reward_granted` (seed event).
+**Already seeded (static):** week starting `date_trunc('week', CURRENT_DATE) - 14` (W-2) has `shared_recipe_weekly_settlements`, rank 1 for “시연용 된장찌개”, `generation_quota_grants` (+10), and `weekly_reward_granted` (seed event).
 
-**Live job (optional):**
+**Live job via next Monday’s scheduler (optional):**
 
-1. Week starting `date_trunc('week', CURRENT_DATE) - 7` has a shared post (“시연용 닭가슴살 덮밥”) and a peer save, but **no** settlement row.
-2. On the next Monday 00:00 KST scheduler (or a manual call of the weekly ranking/reward use case in a local run), the job should settle that week, write ranks, grant top-3 rewards, and emit **non-seed** `weekly_reward_granted`.
-3. If that week was already settled on the DB, delete only that `week_start` from `shared_recipe_weekly_settlements` / ranks / grants **on a disposable DB**, then re-run. Do not do this on production.
+1. The Monday 00:00 KST job settles **only the previous calendar week**. It does not backfill older unsettled weeks, and empty weeks are still marked settled.
+2. This seed therefore puts a shared post (“시연용 계란볶음밥”) + peer save in **the current week (W0)** with **no** settlement row.
+3. On the **next** Monday 00:00, the scheduler settles that W0 (then “last week”), writes ranks/rewards, and emits **non-seed** `weekly_reward_granted`.
+4. W-1 (“시연용 닭가슴살 덮밥”) is sample data only. To settle it inside the current week you must call `FinalizeWeeklyRankingUseCase.finalizePreviousWeek()` from a local test/tooling while that week is still “previous” — there is no admin API. Do not delete settlement rows on production.
 
 ### D. Subscription demo
 

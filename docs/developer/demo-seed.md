@@ -25,6 +25,9 @@
 
 - 스크립트는 `backend/sql/demo/`에만 두고 **Flyway로는 절대 적용하지 않습니다**.
 - `run_demo_seed.sh`는 `SPRING_PROFILES_ACTIVE`에 `prod`가 있거나 `REMAKE_ENV`가 `prod`/`production`이면 중단합니다. 의도적인 데모 DB에서만 `DEMO_SEED_ALLOW_PROD=1`로 우회합니다.
+- `DB_HOST`가 localhost가 아니면 `DEMO_SEED_CONFIRM_DB`가 `DB_HOST:DB_PORT/DB_NAME`(또는 `DB_NAME`)과 같아야 합니다.
+- SQL도 `demo-seed-*`가 아닌 회원이 30명 이상이면 중단합니다(운영·공용 DB 가드).
+- 정리 단계는 이 스크립트 이벤트(`app_version = 'demo-seed'` / `session_id LIKE 'demo-seed-%'`)만 지웁니다. #376 테스트 계정 시드 이벤트는 건드리지 않습니다.
 - 비밀값을 커밋하지 않습니다. 데모 이메일은 null이고, 로그인은 아래 OAuth mock 코드를 씁니다.
 
 ## 실행 방법
@@ -37,9 +40,9 @@ chmod +x backend/sql/demo/run_demo_seed.sh
 ./backend/sql/demo/run_demo_seed.sh
 ```
 
-호스트에 `psql`이 있으면 그걸 쓰고, 없으면 `remake-postgres` 컨테이너로 SQL을 넣습니다.
+호스트에 `psql`이 있으면 그걸 쓰고, 없으면 `remake-postgres` 컨테이너로 SQL을 넣습니다(로그에 컨테이너라고 표시).
 
-3. 같은 스크립트를 다시 실행하면 기존 `demo-seed-*` 회원(및 그 업무 데이터)과 모든 `is_seed = true` 이벤트를 지운 뒤 다시 넣습니다.
+3. 다시 실행하면 기존 `demo-seed-*` 회원(및 그 업무 데이터)과 이 스크립트 이벤트만 지운 뒤 다시 넣습니다.
 
 ## 데모 계정
 
@@ -103,13 +106,14 @@ Content-Type: application/json
 
 ### C. 주간 보상 Job
 
-**이미 들어 있는 것(정적):** `date_trunc('week', CURRENT_DATE) - 14` 주에 정산·1위(“시연용 된장찌개”)·생성권 +10·시드 `weekly_reward_granted`.
+**이미 들어 있는 것(정적):** `date_trunc('week', CURRENT_DATE) - 14`(W-2) 주에 정산·1위(“시연용 된장찌개”)·생성권 +10·시드 `weekly_reward_granted`.
 
-**라이브 Job(선택):**
+**다음 월요일 스케줄러로 라이브 시연(선택):**
 
-1. `date_trunc('week', CURRENT_DATE) - 7` 주에는 공유글(“시연용 닭가슴살 덮밥”)과 peer 저장만 있고 **정산 행은 없음**
-2. 다음 월요일 00:00 KST 스케줄러(또는 로컬에서 주간 정산·보상 유스케이스 수동 호출)가 그 주를 정산하고, 시드가 아닌 `weekly_reward_granted`를 남김
-3. 이미 정산된 DB라면 **폐기 가능한 DB**에서만 해당 `week_start`의 정산·순위·보상 행을 지운 뒤 다시 돌림. 운영 DB에서는 하지 않음
+1. 월요일 00:00 KST Job은 **직전 달력 주만** 정산합니다. 더 오래된 미정산 주를 자동으로 메우지 않고, 빈 주도 정산 완료로 남깁니다.
+2. 그래서 시드는 **이번 주(W0)** 에 공유글(“시연용 계란볶음밥”) + peer 저장을 넣고 **정산 행은 두지 않습니다**.
+3. **다음** 월요일 00:00에 스케줄러가 그 W0(그때의 지난주)를 정산하고, 시드가 아닌 `weekly_reward_granted`를 남깁니다.
+4. W-1(“시연용 닭가슴살 덮밥”)은 샘플입니다. 그 주를 지금 당장 정산하려면 그 주가 아직 “지난주”일 때 로컬에서 `FinalizeWeeklyRankingUseCase.finalizePreviousWeek()`를 직접 호출해야 합니다(관리자 API 없음). 운영 DB에서 정산 행을 지우지 마세요.
 
 ### D. 구독 시연
 
