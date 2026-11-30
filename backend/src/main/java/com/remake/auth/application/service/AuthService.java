@@ -148,6 +148,13 @@ public class AuthService implements SocialLoginUseCase, RefreshAccessTokenUseCas
 	}
 
 	@Override
+	@Transactional
+	public int purgeExpired() {
+		LocalDateTime now = LocalDateTime.now(clock);
+		return saveRefreshTokenPort.deleteExpiredAtOrBefore(now);
+	}
+
+	@Override
 	public SocialProfile exchange(AuthProvider provider, String code, String redirectUri, String state) {
 		return oAuthClientPort.exchange(provider, code, redirectUri, state);
 	}
