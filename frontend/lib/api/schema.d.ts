@@ -136,6 +136,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/user/subscription/refund": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 7일 안 전액 환불 */
+    post: operations["refund"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/user/subscription/cancel": {
     parameters: {
       query?: never;
@@ -516,6 +533,28 @@ export interface paths {
      *     이메일이 없으면 ACCOUNT_EMAIL_MISSING입니다. 네이버는 재인증으로 삭제합니다.
      */
     post: operations["requestCode"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/public/auth/test-account": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * 테스트 계정 로그인
+     * @description 1·2차 테스트용 고정 계정(tester01~tester24)과 공용 비밀번호로 로그인합니다. 처음이면 계정을 만들고 온보딩과 냉장고 재료까지 채웁니다.
+     *     성공하면 소셜 로그인과 같은 액세스·리프레시 토큰 쿠키를 내려주고, 본문에는 온보딩 완료 여부(항상 true)를 담습니다.
+     *     아이디나 비밀번호가 틀리면 OAUTH_FAILED, 서버에서 기능을 끈 상태면 NOT_FOUND입니다.
+     */
+    post: operations["login"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1246,11 +1285,6 @@ export interface components {
         | "SHELLFISH"
       )[];
     };
-    ReceiptCartDeduction: {
-      /** Format: int64 */
-      cartItemId: number;
-      amount: number;
-    };
     ReceiptCreateItem: {
       name: string;
       /** @enum {string} */
@@ -1276,7 +1310,6 @@ export interface components {
       expirationDate?: string;
       purchaseQuantity?: number;
       volume?: components["schemas"]["ReceiptCreateVolume"];
-      cartDeductions?: components["schemas"]["ReceiptCartDeduction"][];
     };
     ReceiptCreateRequest: {
       /** Format: date */
@@ -1531,13 +1564,17 @@ export interface components {
       /** Format: date-time */
       expiresAt: string;
     };
+    TestAccountLoginRequest: {
+      loginId: string;
+      passcode: string;
+    };
+    OAuthLoginResponse: {
+      onboardingCompleted: boolean;
+    };
     OAuthLoginRequest: {
       code: string;
       redirectUri: string;
       state?: string;
-    };
-    OAuthLoginResponse: {
-      onboardingCompleted: boolean;
     };
     UpdateProfileRequest: {
       /** Format: int32 */
@@ -1547,7 +1584,9 @@ export interface components {
     };
     ProfileResponse: {
       /** @enum {string} */
-      provider: "KAKAO" | "NAVER" | "GOOGLE";
+      provider: "KAKAO" | "NAVER" | "GOOGLE" | "TEST";
+      /** @enum {string} */
+      role: "USER" | "ADMIN";
       /** @enum {string} */
       plan: "BASIC" | "PREMIUM";
       /** Format: int32 */
@@ -2576,6 +2615,42 @@ export interface operations {
       };
     };
   };
+  refund: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description 클라이언트 플랫폼 */
+        "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+        /** @description 앱 버전 */
+        "X-App-Version"?: string;
+        /** @description 현재 화면 코드 */
+        "X-Screen"?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["SubscriptionResponse"];
+        };
+      };
+      /** @description 오류 응답 */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
   cancel: {
     parameters: {
       query?: never;
@@ -3402,6 +3477,46 @@ export interface operations {
         };
         content: {
           "*/*": components["schemas"]["AccountDeletionCodeResponse"];
+        };
+      };
+      /** @description 오류 응답 */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  login: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description 클라이언트 플랫폼 */
+        "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+        /** @description 앱 버전 */
+        "X-App-Version"?: string;
+        /** @description 현재 화면 코드 */
+        "X-Screen"?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TestAccountLoginRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["OAuthLoginResponse"];
         };
       };
       /** @description 오류 응답 */

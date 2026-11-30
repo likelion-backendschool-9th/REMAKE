@@ -1,27 +1,22 @@
 "use client";
 
-import { useMemo } from "react";
-
 import { LoadMore } from "@/components/LoadMore/LoadMore";
 
 import { useNotificationListQuery } from "../../_lib/queries";
 import { NotificationsContainer } from "../NotificationsContainer/NotificationsContainer";
 
 /**
- * 알림 화면 실제 연결: 목록을 API 44에서 20개씩 받아 컨테이너에 넘기고, 목록 끝(LoadMore)에서 다음 페이지를 받는다.
- * 열람 이벤트(E68)는 첫 페이지를 받을 때 쿼리에서 보낸다
+ * 알림 화면 실제 연결: 목록을 API 44에서 페이지 단위로 받아 컨테이너에 넘긴다. 열람 이벤트(E68)는 쿼리에서 보낸다.
+ * 목록 끝(공용 LoadMore)에서 다음 페이지를 받고, 받는 동안 스피너를, 실패하면 "다시 불러오기"를 보인다.
+ * 다음 페이지 요청이 실패해도 받은 목록은 그대로 둔다(첫 페이지 실패일 때만 오류 화면).
  */
 export function NotificationsScreen() {
   const query = useNotificationListQuery();
-  const notifications = useMemo(
-    () => query.data?.pages.flatMap((page) => page.items),
-    [query.data],
-  );
 
   return (
     <NotificationsContainer
-      notifications={notifications}
-      isError={query.isError && !query.isFetchNextPageError}
+      notifications={query.data}
+      isError={query.isError && query.data === undefined}
       onRetry={() => void query.refetch()}
       footer={<LoadMore query={query} errorMessage="알림을 더 불러오지 못했어요" />}
     />

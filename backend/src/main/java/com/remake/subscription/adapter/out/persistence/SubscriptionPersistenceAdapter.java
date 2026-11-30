@@ -1,7 +1,9 @@
 package com.remake.subscription.adapter.out.persistence;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Component;
@@ -42,6 +44,16 @@ class SubscriptionPersistenceAdapter
 	}
 
 	@Override
+	public List<Long> findDueSubscriptionIds(LocalDate billingDate) {
+		return subscriptionRepository.findIdsByNextBillingDateLessThanEqualAndStatusIn(billingDate, UNFINISHED);
+	}
+
+	@Override
+	public Optional<Subscription> findByIdForUpdate(Long subscriptionId) {
+		return subscriptionRepository.findByIdForUpdate(subscriptionId).map(SubscriptionJpaEntity::toDomain);
+	}
+
+	@Override
 	public Subscription save(Subscription subscription) {
 		SubscriptionJpaEntity entity = subscription.id() == null
 				? SubscriptionJpaEntity.from(subscription)
@@ -67,6 +79,16 @@ class SubscriptionPersistenceAdapter
 					return existing;
 				}).orElseGet(() -> SubscriptionPaymentJpaEntity.from(payment));
 		return paymentRepository.save(entity).toDomain();
+	}
+
+	@Override
+	public boolean existsByOrderId(String orderId) {
+		return paymentRepository.existsByOrderId(orderId);
+	}
+
+	@Override
+	public long countDoneBySubscriptionId(Long subscriptionId) {
+		return paymentRepository.countBySubscriptionIdAndStatus(subscriptionId, SubscriptionPaymentStatus.DONE);
 	}
 
 	@Override

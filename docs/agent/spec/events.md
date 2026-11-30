@@ -194,7 +194,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | `limit_feature` | string | recipe / meal_plan | E07 |
 | `limit_total` | number | recipe per day (basic 2, premium 4, + rewards), meal plan this month (basic 1, premium 4) | E07 |
 | `used_count` | number | >= 0 | E07 |
-| `provider` | string | kakao / naver / google | E08, E09, E10, E11, E17 |
+| `provider` | string | kakao / naver / google; `test` for the QA test accounts (API T1, server events only, filter it out of real-user metrics) | E08, E09, E10, E11, E17 |
 | `is_recent_provider` | boolean | true / false | E08 |
 | `is_new_user` | boolean | true / false | E09 |
 | `onboarding_step` | string | household / allergy | E12 |
@@ -287,7 +287,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | `is_renewal` | boolean | true(monthly auto-payment) / false(first payment) | E85 |
 | `renewal_count` | number | >= 1 | E86 |
 | `subscribed_days` | number | >= 0 | E87, E88, E89 |
-| `end_reason` | string | canceled(period ended after cancel) / account_deleted(withdrawal) / auto-payment failure value added once decided. Not used for cooling-off refunds (use E89) | E88 |
+| `end_reason` | string | canceled(period ended after cancel or auto-payment failure) / account_deleted(withdrawal). Not used for cooling-off refunds (use E89) | E88 |
 | `refund_amount` | number | KRW refunded (full refund = same as `payment_amount`, currently 9900) | E89 |
 
 ## Metrics

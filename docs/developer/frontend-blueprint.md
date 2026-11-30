@@ -137,6 +137,7 @@ components/Button/
 - 시트·모달·드로워·로딩·실패는 따로 주소가 없고, 그 화면 안의 상태입니다.
 - 로그인하지 않았으면 모든 `/user/...` 라우트에서 `/public/auth/login`으로 보냅니다. 로그인했으면 `/`와 로그인 화면에서 `/user/fridge/ingredients`(인덱스)로 보냅니다.
 - 온보딩은 첫 로그인 직후 필수입니다. 건너뛰기 버튼은 없습니다. 가구원 수는 입력해야 넘어가고, 알레르기는 0개여도 됩니다.
+- QA 테스트 라우트 `/test`(1·2차 테스트 기간에만, 피그마·WBS 화면 목록에 없음, 스플래시처럼 `/{역할자}/{기능}/{자원}` 형식의 예외): 테스터가 테스트 계정(API T1, 아이디 `tester01`~`tester24`와 공용 비밀번호)으로 로그인하면 과제 3개를 순서대로 보여 줍니다. 영수증 등록(`/user/receipt/receipts`), AI 레시피 만들기(`/user/recipe/saved-recipes`), AI 식단표 만들기(`/user/meal-plan/calendar`)입니다. 이 계정은 서버가 온보딩을 끝내고 냉장고 재료를 채워 둡니다. `lib/test-session.ts`는 로그인한 테스트 아이디와 테스터가 "완료"로 표시한 과제를 `localStorage`에 둡니다(안내용이고, 성공·실패는 서버 이벤트로 셉니다). 테스트 진행 중에는 `app/user/layout.tsx`가 `/test`로 돌아가는 "과제 목록" 버튼을 보이고, 로그인이 풀리면 소셜 로그인 화면 대신 `/test`로 보냅니다. 기능이 꺼져 있으면 서버가 `NOT_FOUND`로 답합니다. 테스트가 끝나면 `/test`, 버튼, `app/user/layout.tsx`, `lib/test-session.ts`, API T1을 함께 지웁니다.
 
 | 라우트                                       | 화면(피그마)                      | 비고                                                                     |
 | -------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------ |
@@ -222,7 +223,7 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
 - **에러**: 백엔드 에러 `code`를 사용자 문구로 바꾸는 표는 `lib/error-messages.ts` 하나로 관리합니다(§10 에러).
 - **401 처리** (상태 코드가 아니라 `code`로 판단합니다. [`errors.md`](../agent/spec/errors.md), 영문):
     - `TOKEN_EXPIRED`(30분이 지나 액세스 쿠키 만료): `POST /api/v1/public/auth/refresh`(API 2)를 한 번 부르고, 원래 요청을 한 번 다시 보냅니다. 사용자에게는 아무것도 보여 주지 않습니다. 여러 요청이 함께 만료되면 재발급은 한 번만 하고 나머지는 그 결과를 기다립니다.
-    - `REFRESH_TOKEN_INVALID`(재발급 실패: 14일이 지났거나 지워졌거나 위조된 리프레시 토큰)와 `UNAUTHORIZED`(액세스 쿠키가 없거나 위조됨): TanStack Query 캐시를 비우고 `/public/auth/login`으로 보낸 뒤, 로그인하면 원래 주소로 돌아갑니다.
+    - `REFRESH_TOKEN_INVALID`(재발급 실패: 14일이 지났거나 지워졌거나 위조된 리프레시 토큰)와 `UNAUTHORIZED`(액세스 쿠키가 없거나 위조됨): TanStack Query 캐시를 비우고 `/public/auth/login`으로 보낸 뒤, 로그인하면 원래 주소로 돌아갑니다. 이 처리는 `lib/auth/login-redirect.ts`가 하고 `providers/app-providers.tsx`에서 등록합니다. 원래 주소는 `?next=`에 담고, `/user`·`/admin` 경로일 때만 따릅니다. `/user`·`/admin` 화면에서만 보냅니다. 스플래시(`/`)는 API 5로 직접 확인해 로그인·온보딩·냉장고로 이동하고, `/test`도 API 5로 확인해 로그인 입력란이나 과제를 보입니다.
     - 이 처리는 `lib/api/client.ts` 한 곳에서 합니다. 화면에서는 이 코드들을 다루지 않습니다.
 - **Zustand**에는 진짜 전역 상태(로그인 사용자 요약, UI 설정)와, props로 내리면 3단계를 넘는 상태만 둡니다.
 - **URL 상태**: 필터·탭·정렬·월 선택은 nuqs로 URL에 둡니다. 바텀시트·모달·드로어는 URL에 넣지 않고 로컬 상태로 관리합니다(뒤로가기: §7.1).
@@ -362,7 +363,8 @@ TypeScript는 `strict` 모드이고 `any`는 쓰지 않습니다(ESLint로 막�
 - `lib/events/`의 공용 트래커 하나를 씁니다(`@/lib/events`에서 가져옴). 컴포넌트에서 `POST /api/v1/user/events`를 직접 부르지 않습니다.
 - API: `track(eventName, properties)`. `lib/events/catalog.ts`가 CLIENT 이벤트 45개와 이벤트별 허용 속성을 타입으로 정해 두어서, 이름이나 키가 틀리면 `pnpm typecheck`에서 걸립니다. 트래커가 `screen`, `sessionId`(30분 동안 이벤트가 없으면 새 세션, `lib/events/session.ts`), `occurredAt`(KST ISO 8601, `+09:00`)을 붙입니다.
 - 큐: 이벤트는 탭 저장소(`sessionStorage`, 최대 500개, 넘치면 오래된 것부터 버림)의 큐에서 기다립니다. 그래서 로그인 전 이벤트가 소셜 로그인으로 다른 사이트에 다녀와도 남습니다. 트래커는 한 번에 최대 50개씩, 30초마다, 큐가 50개가 될 때, `visibilitychange`/`pagehide` 때(`keepalive`), 로그아웃 때 보냅니다. 로그아웃은 API 3을 부르기 전에 `await flushEvents("logout")`로 큐를 모두 보냅니다.
-- 전송은 `setEventTransport`로 끼운 `EventTransport`가 합니다(실제 API 어댑터는 #332). `isReady()`가 false면 큐에 그대로 둡니다(예: 로그인 전). `send`는 `sent`·`drop`·`keep` 중 하나를 돌려주고, 던지면 `keep`으로 봅니다. 아래 공통 헤더를 보내야 하므로 `navigator.sendBeacon` 대신 `keepalive`를 켠 `fetch`를 씁니다. #332 전까지 개발 서버는 `createMockTransport`(콘솔 출력, `localStorage.setItem("remake.events.mockFail", "1")`이면 실패)를 쓰고, 운영은 큐에만 모읍니다.
+- 전송은 `setEventTransport`로 끼운 `EventTransport`가 합니다. `isReady()`가 false면 큐에 그대로 둡니다. `send`는 `sent`·`drop`·`keep` 중 하나를 돌려주고, 던지면 `keep`으로 봅니다. 아래 공통 헤더를 보내야 하므로 `navigator.sendBeacon` 대신 `keepalive`를 켠 `fetch`를 씁니다.
+- 실제 어댑터는 `createApiTransport`(`lib/events/api-transport.ts`, #332)입니다. 공용 클라이언트로 API 56(`POST /api/v1/user/events`, 한 번에 최대 50개)을 부르되 `createApiFetch(10_000, { reportAuthFailure: false })`를 씁니다. 그래서 액세스 만료면 refresh는 한 번 하지만, 이 요청은 로그인 풀림 처리를 어느 경우에도 부르지 않습니다. 로그인이 없을 때(`UNAUTHORIZED`)도, refresh까지 401일 때도 마찬가지입니다. refresh 실패는 같은 refresh를 기다린 일반 요청(`reportAuthFailure` 기본 true)이 있을 때만 그 refresh에서 한 번 알립니다. 결과별로 202 → `sent`(`rejected` 수는 개발 서버에서만 경고), 401 → `keep`하고 60초 쉼(로그인 전 이벤트는 큐에 남았다가 로그인 뒤 그 회원으로 보냄), 429·5xx·응답 없음 → `keep`하고 30초 → 1분 → 2분 → 5분 쉬며 5번 이어지면 그 묶음은 버림, 오프라인(`navigator.onLine` false 또는 `NETWORK_OFFLINE`) → 실패로 세지 않고 `keep`, 그 밖 4xx(400 `INVALID_INPUT`, 413 `EVENT_BATCH_TOO_LARGE`, 403) → `drop`입니다. `providers/event-tracking.tsx`는 MSW 모드(`NEXT_PUBLIC_API_MOCKING=true`)에서만 `createMockTransport`(콘솔 출력, `localStorage.setItem("remake.events.mockFail", "1")`이면 실패)를 쓰고, 그 밖에는 모든 환경에서 실제 어댑터를 씁니다.
 - 이벤트 정의서에서 출처가 CLIENT인 이벤트만 보냅니다. SERVER 이벤트는 백엔드가 발행하고, 같은 행동을 양쪽에서 기록하지 않습니다.
 - 트래킹 실패는 조용히 넘깁니다. 토스트를 띄우지 않고, 재시도는 작은 횟수까지만 합니다(전송 어댑터가 정함).
 - 속성에 개인정보나 자유 텍스트를 넣지 않습니다. 코드, 개수, 참거짓(`category_code`, `item_count`)을 보냅니다. 속성은 평평하게, 25개 이하로 둡니다. 트래커는 큐에 넣기 전에 모르는 이벤트 이름·키, null 값, 코드 모양이 아닌 문자열(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)을 뺍니다.

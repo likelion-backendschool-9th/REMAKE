@@ -1,0 +1,152 @@
+/* 1·2차 테스트 진입 화면(피그마 없음). 앱 공통 토큰만 쓰고 로그인 화면처럼 옆 여백 16을 둔다 */
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+  min-height: 100dvh;
+  padding: var(--space-30) var(--layout-gutter) calc(var(--space-30) + env(safe-area-inset-bottom));
+  background: var(--color-bg-surface);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.eyebrow {
+  color: var(--color-text-primary);
+  font: var(--font-assist-strong);
+}
+
+.title {
+  color: var(--color-text-strong);
+  font: var(--font-title);
+}
+
+.lead {
+  color: var(--color-text-sub);
+  font: var(--font-content);
+}
+
+.status {
+  color: var(--color-text-assist);
+  font: var(--font-content);
+}
+
+.tasks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.tasksHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.account {
+  color: var(--color-text-strong);
+  font: var(--font-subheader);
+}
+
+.progress {
+  color: var(--color-text-primary);
+  font: var(--font-assist-strong);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+}
+
+.card[data-done] {
+  border-color: var(--color-border-subtle);
+  background: var(--color-bg-subtle);
+}
+
+/* 과제 번호(완료면 체크 아이콘). 지름 28 */
+.number {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-primary-subtle);
+  color: var(--color-text-primary);
+  font: var(--font-assist-strong);
+}
+
+.number svg {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.taskTitle {
+  color: var(--color-text-strong);
+  font: var(--font-content-strong);
+}
+
+.taskDescription {
+  color: var(--color-text-sub);
+  font: var(--font-assist);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  margin-top: var(--space-6);
+}
+
+/* 시작하기: 작은 파란 버튼 모양의 링크 */
+.start {
+  padding: var(--space-8) var(--space-16);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-primary);
+  color: var(--color-text-on-color);
+  font: var(--font-assist-strong);
+  text-decoration: none;
+}
+
+.start:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
+.doneLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  color: var(--color-text-body);
+  font: var(--font-assist);
+}
+
+.switch {
+  align-self: center;
+}

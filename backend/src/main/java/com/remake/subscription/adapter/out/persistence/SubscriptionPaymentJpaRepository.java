@@ -14,6 +14,10 @@ interface SubscriptionPaymentJpaRepository extends JpaRepository<SubscriptionPay
 	Optional<SubscriptionPaymentJpaEntity> findFirstBySubscriptionIdAndStatusOrderByApprovedAtDescIdDesc(
 			Long subscriptionId, SubscriptionPaymentStatus status);
 
+	boolean existsByOrderId(String orderId);
+
+	long countBySubscriptionIdAndStatus(Long subscriptionId, SubscriptionPaymentStatus status);
+
 	@Modifying(clearAutomatically = true, flushAutomatically = true)
 	@Query("delete from SubscriptionPaymentJpaEntity p where p.userId = :userId")
 	int deleteAllByUserId(@Param("userId") Long userId);

@@ -408,7 +408,7 @@ Social login members and settings screen values. Owner 이준호 (1 login/settin
 | Column | Type | Key | Ref | Null | Default | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | no |  | ID |
-| `provider` | varchar |  |  | no |  | KAKAO/NAVER/GOOGLE |
+| `provider` | varchar |  |  | no |  | KAKAO/NAVER/GOOGLE, TEST (QA test accounts, API T1) |
 | `provider_user_id` | varchar | UK |  | yes |  | Social ID. UK(provider + this). Cleared on withdrawal |
 | `email` | varchar |  |  | yes |  | Address for the Kakao/Google withdrawal code (Kakao requires email consent at login, Google always provides it). May be empty for Naver. Cleared on withdrawal |
 | `role` | varchar |  |  | no | USER | USER/ADMIN. Only ADMIN may use `/api/v1/admin/**` |
@@ -470,7 +470,7 @@ Premium membership subscription (Toss Payments card auto-billing). One row per s
 | `billing_key` | varchar |  |  | yes |  | Toss billing key (stored encrypted). Cleared when the subscription ends |
 | `price` | bigint |  |  | no | 9900 | Monthly price (KRW) |
 | `current_period_start` | date |  |  | no |  | Start of the current period |
-| `next_billing_date` | date |  |  | no |  | Next billing date (start + 1 month; if that day does not exist, the last day of that month). If cancel is scheduled, the subscription ends on this day |
+| `next_billing_date` | date |  |  | no |  | Next billing date (signup day-of-month + 1 month; if that day does not exist, the last day of that month). If cancel is scheduled, the subscription ends on this day |
 | `canceled_at` | timestamp |  |  | yes |  | Cancel request time |
 | `ended_at` | timestamp |  |  | yes |  | End time |
 | `created_at` | timestamp |  |  | no |  | Subscription start time |
@@ -982,7 +982,7 @@ These values appear on screens but have no column. They are computed from the so
 | Withdrawal and subscription | End the subscription immediately on withdrawal (ENDED, clear `billing_key`, no more payments). **Delete `subscription_payments`** (do not keep payment records after account deletion; #339, docs #349). No refund for the remaining period (11/24 terms decision; resolves policy ch. 12 item 13) |
 | Cleanup jobs | Every early morning: receipts older than 6 months by purchase date (with images), `receipt_first_applications` with purchase date before the same cutoff, notifications older than 30 days, deletion codes older than a day |
 | Subscription start | Toss card registration -> the server issues a billingKey -> on first payment success create `subscriptions` (ACTIVE) and `subscription_payments` (DONE) and set `users.plan` = PREMIUM. If the first payment fails, do not create a subscription and do not insert a `subscription_payments` row (E85 only). Premium limits apply at once (recipes 4 per day, meal plans 4 this month and 7 days) |
-| Subscription renewal | Every early morning, charge ACTIVE subscriptions whose `next_billing_date` is today with the billingKey. On success extend the period by a month. On failure end the subscription at once (ENDED, clear `billing_key`, `users.plan` = BASIC); to subscribe again, register a card again (11/24 terms decision; resolves policy ch. 12 item 11) |
+| Subscription renewal | Every early morning, charge ACTIVE subscriptions whose `next_billing_date` is on or before today with the billingKey. On success extend the period by a month (signup day-of-month anchor). On failure end the subscription at once (ENDED, clear `billing_key`, `users.plan` = BASIC); to subscribe again, register a card again (11/24 terms decision; resolves policy ch. 12 item 11) |
 | Subscription cancel | Cancel request sets `status` = CANCELED and `canceled_at`. PREMIUM stays until the day before the next billing date; on that date's early morning do not charge, set ENDED, clear `billing_key`, set `users.plan` = BASIC. Basic limits apply afterwards (counts already used this month still count) |
 | Report handling (operator) | Handle per post. Set all of the post's PENDING reports to DONE and record `result`, `handled_by`, `handled_at`. VIOLATION sets `shared_recipes.status` = HIDDEN and DELETED sets DELETED; both add one `user_sanctions` row at the next step (1st SHARE_BAN 7 days, 2nd SHARE_BAN 30 days, 3rd ACCOUNT_BAN 30 days, 4th ACCOUNT_BAN permanent). NO_ISSUE leaves the post and sanctions unchanged. No pending report -> 409 (already handled). Lock the author's `users` row while deciding the level (`UK(user_id + level)` is the last guard). A new sanction starts at the handling time, not after the previous one. After the 4th ban, VIOLATION and DELETED only change the post. Weekly rewards already granted are not taken back (11/26, PR #292 review) |
 | Generation count adjustment (operator) | An increase adds an ADMIN_ADJUST row (`remaining` = `amount`, valid one month). A decrease keeps a row with a negative `amount` and `remaining` 0, and subtracts from the remaining reward rows, nearest expiry first (cannot exceed the remaining reward) |
@@ -1095,7 +1095,7 @@ In the p1.2 chip order.
 
 | Column | Values |
 | --- | --- |
-| users.provider | KAKAO / NAVER / GOOGLE |
+| users.provider | KAKAO / NAVER / GOOGLE / TEST QA test account (`tester01`–`tester24`, API T1; `provider_user_id` = login ID) |
 | users.plan | BASIC / PREMIUM |
 | subscriptions.status | ACTIVE subscribed / CANCELED cancel scheduled / ENDED |
 | subscription_payments.status | DONE / FAILED |
