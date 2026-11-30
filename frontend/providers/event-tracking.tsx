@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { env } from "@/lib/env";
 import {
+  createApiTransport,
   createMockTransport,
   screenFromPathname,
   setEventTransport,
@@ -31,8 +32,8 @@ export function EventTracking() {
 
 function EventLifecycle() {
   useEffect(() => {
-    // TODO(#332): 실제 전송 어댑터(POST /api/v1/user/events)를 끼운다. 그 전까지 개발 서버는 콘솔로 보여 주고, 운영은 큐에만 모은다
-    if (env.isDev) setEventTransport(createMockTransport());
+    // 실제 전송(POST /api/v1/user/events). 백엔드 없이 MSW로 개발할 때만 콘솔로 보여 주는 가짜를 쓴다
+    setEventTransport(env.apiMocking ? createMockTransport() : createApiTransport());
     return startEventTracking();
   }, []);
   return null;

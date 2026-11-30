@@ -58,6 +58,12 @@ remake:
       client-secret: ${GOOGLE_CLIENT_SECRET:}
       token-uri: https://oauth2.googleapis.com/token
       user-info-uri: https://www.googleapis.com/oauth2/v3/userinfo
+  test-account:
+    # 1·2차 테스트용 고정 계정(tester01~tester24) 로그인. 기본은 꺼짐(NOT_FOUND).
+    # 켤 때는 배포 담당자가 서버 .env에 TEST_ACCOUNT_LOGIN_ENABLED=true와 16자 이상 무작위 TEST_ACCOUNT_PASSCODE를 넣는다.
+    # 레포가 공개라 아이디는 비밀이 아니다. 비밀번호는 .env와 테스터 전달 채널에만 두고, 테스트가 끝나면 끈다.
+    login-enabled: ${TEST_ACCOUNT_LOGIN_ENABLED:false}
+    passcode: ${TEST_ACCOUNT_PASSCODE:}
   gemini:
     # AI 레시피·식단표 생성. 키는 배포 담당자가 서버 .env에 채운다. 비어 있으면 생성 요청만 AI_UPSTREAM_ERROR로 실패하고 앱은 정상 기동한다.
     api-key: ${GEMINI_API_KEY:}
@@ -68,4 +74,12 @@ remake:
     secret-key: ${TOSS_SECRET_KEY:}
     billing-key-secret: ${TOSS_BILLING_KEY_SECRET:}
     base-url: ${TOSS_BASE_URL:https://api.tosspayments.com}
+  mail:
+    # 계정 삭제 인증번호 SMTP(#260). host가 비면 mock. 배포 담당자가 서버 .env에 채운다.
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    from: ${SMTP_FROM:}
+    start-tls: ${SMTP_STARTTLS:true}
 

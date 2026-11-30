@@ -1,5 +1,5 @@
 // 공통 이벤트 트래커(blueprint §11). 화면은 track()만 부르고, 서버로 보내는 일은 전송 어댑터(EventTransport)가 한다.
-// 실제 전송(POST /api/v1/user/events, 202 처리, 재시도)은 #332에서 setEventTransport로 끼운다.
+// 실제 전송(POST /api/v1/user/events, 202 처리, 재시도 제한)은 ./api-transport.ts이고, 공통 Provider가 setEventTransport로 끼운다.
 // 트래킹은 어떤 경우에도 화면 동작을 막지 않는다: 오류는 삼키고, 보내지 못한 이벤트는 큐에 남긴다.
 
 import { isApiError } from "@/lib/api/errors";
@@ -32,7 +32,7 @@ export type FlushReason = "interval" | "full" | "hidden" | "logout";
 /** sent: 보냄(큐에서 뺌), drop: 다시 보내도 소용없음(큐에서 뺌), keep: 큐에 두고 다음에 다시 */
 export type SendResult = "sent" | "drop" | "keep";
 
-/** 전송 어댑터. #332가 실제 API 호출로 구현한다 */
+/** 전송 어댑터. 실제 API 호출은 ./api-transport.ts(createApiTransport), MSW 모드는 ./mock-transport.ts */
 export type EventTransport = {
   /** 지금 보낼 수 있는지. false면 큐에 그대로 둔다(예: 로그인 전. 수집 API는 로그인해야 받는다) */
   isReady?: () => boolean;
@@ -171,7 +171,7 @@ export function track<E extends ClientEventName>(name: E, ...[properties]: Track
   }
 }
 
-/** 전송 어댑터를 끼운다(#332). null이면 보내지 않고 큐에만 모은다 */
+/** 전송 어댑터를 끼운다. null이면 보내지 않고 큐에만 모은다 */
 export function setEventTransport(next: EventTransport | null) {
   transport = next;
 }
@@ -217,7 +217,7 @@ async function flushOnce(reason: FlushReason) {
  * 로그아웃은 로그아웃 API를 부르기 전에 await flushEvents("logout")로 남은 이벤트를 먼저 보낸다
  */
 export async function flushEvents(reason: FlushReason): Promise<void> {
-  // 전송 어댑터가 없으면(#332 전 운영) 큐에만 모은다
+  // 전송 어댑터가 없으면(서버 렌더링·끼우기 전) 큐에만 모은다
   if (typeof window === "undefined" || !transport) return;
   // 이미 보내는 중이면 끝날 때까지 기다린다. 로그아웃은 그 뒤에 남은 큐를 마저 보낸다
   if (flushing) {

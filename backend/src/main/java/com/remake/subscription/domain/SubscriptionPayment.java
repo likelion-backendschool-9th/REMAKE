@@ -24,6 +24,12 @@ public record SubscriptionPayment(
 				SubscriptionPaymentStatus.DONE, null, periodStart, periodEnd, approvedAt, approvedAt);
 	}
 
+	public static SubscriptionPayment failed(Long subscriptionId, Long userId, String orderId, long amount,
+			String failureCode, LocalDate periodStart, LocalDate periodEnd, LocalDateTime createdAt) {
+		return new SubscriptionPayment(null, subscriptionId, userId, orderId, null, amount,
+				SubscriptionPaymentStatus.FAILED, failureCode, periodStart, periodEnd, null, createdAt);
+	}
+
 	public static SubscriptionPayment restore(Long id, Long subscriptionId, Long userId, String orderId,
 			String paymentKey, long amount, SubscriptionPaymentStatus status, String failureCode,
 			LocalDate periodStart, LocalDate periodEnd, LocalDateTime approvedAt, LocalDateTime createdAt) {

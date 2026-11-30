@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ArrowRightIcon } from "@solar-icons/react/linear";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
@@ -15,11 +16,24 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
 import { useProfileQuery } from "@/lib/queries/profile";
-import { useGenerateRecipeMutation } from "@/lib/queries/recipes";
+import {
+  useGenerateRecipeMutation,
+  useSavedRecipesInfiniteQuery,
+  useToggleFavoriteMutation,
+} from "@/lib/queries/recipes";
 
 import { RecipeGenerationStatus } from "../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
 import { CUSTOM_RECIPE_PATH, RECIPE_HOME_PATH, recipeResultPath } from "../../../_lib/recipe";
-import type { SavedRecipeList, WeeklyTopItem } from "../../_lib/saved-recipes";
+import {
+  SAVED_RECIPE_FILTER_VALUES,
+  SAVED_RECIPE_SORT_VALUES,
+  type SavedRecipeList,
+  type SavedRecipeRow,
+  toSavedListFilterEventValue,
+  toSavedListSortEventValue,
+  toSavedRecipeList,
+  type WeeklyTopItem,
+} from "../../_lib/saved-recipes";
 import { SavedRecipeSection } from "../SavedRecipeSection/SavedRecipeSection";
 import { WeeklyTopSection } from "../WeeklyTopSection/WeeklyTopSection";
 
@@ -192,7 +206,11 @@ export function RecipesContainer({
         </section>
 
         <WeeklyTopSection items={weeklyTop} />
-        <SavedRecipeSection list={savedRecipes} />
+        {live && !savedRecipes ? (
+          <LiveSavedRecipeSection onErrorToast={toast.show} />
+        ) : (
+          <SavedRecipeSection list={savedRecipes} />
+        )}
       </main>
 
       {/* 피그마 p4.1-레시피-빠른 레시피 생성 */}
@@ -238,6 +256,108 @@ function ToastArea({
         </Toast>
       )}
     </div>
+  );
+}
+
+/**
+ * 실제 라우트용 저장 목록(API 33·36·37, URL 상태 nuqs, E46·E77).
+ * /dev/p4 미리보기(live=false)에서는 마운트되지 않아 URL 상태나 API 호출에 영향을 주지 않는다.
+ */
+function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: string) => void }) {
+  const [filter, setFilter] = useQueryState(
+    "filter",
+    parseAsStringLiteral(SAVED_RECIPE_FILTER_VALUES).withDefault("ALL"),
+  );
+  const [sort, setSort] = useQueryState(
+    "sort",
+    parseAsStringLiteral(SAVED_RECIPE_SORT_VALUES).withDefault("SAVED_DESC"),
+  );
+  const [pendingFavoriteIds, setPendingFavoriteIds] = useState<ReadonlySet<number>>(
+    () => new Set(),
+  );
+  const lastTrackedListKeyRef = useRef<string | null>(null);
+  const lastTrackedErrorRef = useRef<unknown>(null);
+
+  const savedQuery = useSavedRecipesInfiniteQuery({ filter, sort });
+  const toggleFavoriteMutation = useToggleFavoriteMutation();
+
+  const list = useMemo<SavedRecipeList | undefined>(
+    () => (savedQuery.data ? toSavedRecipeList(savedQuery.data.pages) : undefined),
+    [savedQuery.data],
+  );
+
+  // E46 recipe_saved_list_viewed: 처음 목록을 보거나 필터·정렬이 바뀌어 서버 결과가 도착했을 때 1회 기록
+  useEffect(() => {
+    if (!savedQuery.isSuccess || !list) return;
+    const key = `${filter}:${sort}`;
+    if (lastTrackedListKeyRef.current === key) return;
+    lastTrackedListKeyRef.current = key;
+    track("recipe_saved_list_viewed", {
+      saved_count: list.totalCount,
+      list_filter: toSavedListFilterEventValue(filter),
+      list_sort: toSavedListSortEventValue(sort),
+    });
+  }, [savedQuery.isSuccess, list, filter, sort]);
+
+  // E03 error_shown: 목록 조회 오류 화면을 보였을 때 1회 기록
+  useEffect(() => {
+    if (!savedQuery.isError || list) return;
+    if (lastTrackedErrorRef.current === savedQuery.error) return;
+    lastTrackedErrorRef.current = savedQuery.error;
+    trackErrorShown(savedQuery.error);
+  }, [savedQuery.isError, savedQuery.error, list]);
+
+  const handleToggleFavorite = (row: SavedRecipeRow) => {
+    if (pendingFavoriteIds.has(row.recipeId)) return;
+    const nextFavorite = !row.favorite;
+    setPendingFavoriteIds((prev) => new Set(prev).add(row.recipeId));
+
+    toggleFavoriteMutation.mutate(
+      { recipeId: row.recipeId, favorite: nextFavorite },
+      {
+        onSuccess: (data) => {
+          track("recipe_favorited", { is_favorite: data.favorite });
+        },
+        onError: (error) => {
+          trackErrorShown(error);
+          onErrorToast(getErrorMessage(error));
+        },
+        onSettled: () => {
+          setPendingFavoriteIds((prev) => {
+            const next = new Set(prev);
+            next.delete(row.recipeId);
+            return next;
+          });
+        },
+      },
+    );
+  };
+
+  const handleLoadMore = () => {
+    if (!savedQuery.hasNextPage || savedQuery.isFetchingNextPage) return;
+    void savedQuery.fetchNextPage().then((result) => {
+      if (result.isError) {
+        trackErrorShown(result.error);
+        onErrorToast(getErrorMessage(result.error));
+      }
+    });
+  };
+
+  return (
+    <SavedRecipeSection
+      list={list}
+      filter={filter}
+      sort={sort}
+      onFilterChange={(nextFilter) => void setFilter(nextFilter)}
+      onSortChange={(nextSort) => void setSort(nextSort)}
+      onToggleFavorite={handleToggleFavorite}
+      pendingFavoriteIds={pendingFavoriteIds}
+      errorMessage={savedQuery.isError ? getErrorMessage(savedQuery.error) : null}
+      onRetry={() => void savedQuery.refetch()}
+      hasNextPage={Boolean(savedQuery.hasNextPage)}
+      isFetchingNextPage={savedQuery.isFetchingNextPage}
+      onLoadMore={handleLoadMore}
+    />
   );
 }
 

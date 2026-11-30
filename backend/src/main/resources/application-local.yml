@@ -52,6 +52,11 @@ remake:
       client-secret: ${GOOGLE_CLIENT_SECRET:}
       token-uri: https://oauth2.googleapis.com/token
       user-info-uri: https://www.googleapis.com/oauth2/v3/userinfo
+  test-account:
+    # 1·2차 테스트용 고정 계정(tester01~tester24) 로그인. 로컬은 켜 두고, 비밀번호 기본값은 로컬 전용이다(16자 이상).
+    # 운영은 서버 .env의 TEST_ACCOUNT_LOGIN_ENABLED·TEST_ACCOUNT_PASSCODE로 켠다(application-prod, 기본 꺼짐).
+    login-enabled: ${TEST_ACCOUNT_LOGIN_ENABLED:true}
+    passcode: ${TEST_ACCOUNT_PASSCODE:local-test-account-passcode}
   quota:
     # false면 레시피 생성 횟수 한도(BASIC 하루 2회)를 넘어도 막지 않는다(사용 기록은 남음). 본인 Gemini 키로 반복 테스트하는 로컬 전용.
     # 한도 동작을 확인할 때는 backend/.env에 QUOTA_ENFORCED=true를 넣는다. 운영·테스트 설정에는 넣지 않는다(기본 true).
@@ -63,4 +68,12 @@ remake:
     # billingKey AES 키 원문(SHA-256으로 유도). 로컬 기본값은 개발 전용이다.
     billing-key-secret: ${TOSS_BILLING_KEY_SECRET:local-dev-only-billing-key-secret!!}
     base-url: ${TOSS_BASE_URL:https://api.tosspayments.com}
+  mail:
+    # 계정 삭제 인증번호 SMTP. host가 비면 mock(로그) 어댑터. 로컬에서 실제 발송을 볼 때만 backend/.env에 채운다.
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    from: ${SMTP_FROM:}
+    start-tls: ${SMTP_STARTTLS:true}
 

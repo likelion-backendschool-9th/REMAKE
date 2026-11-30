@@ -1,7 +1,9 @@
 // 식단표(p5) 값. 모양은 API 39(달력)·40(하루 식단) 응답에서 화면이 쓰는 것만 따랐다.
-// TODO: API 39·40을 붙이면 서버 값을 쓴다. 남은 생성 횟수는 API 27(usage-quotas)의 meal plan.
+// 실제 화면은 lib/queries/meal-plans.ts로 받고, 하루 식단 칸은 toMealSlot으로 화면 값으로 바꾼다.
+// 남은 생성 횟수는 API 27(usage-quotas)의 mealPlan.remaining.
 
 import { dayjs } from "@/lib/dayjs";
+import type { MealPlanDayData } from "@/lib/queries/meal-plans";
 
 import type { MealType } from "../../_lib/meal-plan";
 
@@ -77,6 +79,28 @@ export function buildMonthGrid(
     });
   }
   return weeks;
+}
+
+/** API 40 칸 → 화면 값. 재료 요약은 서버가 앞 3개를 " · "로 이어 주므로 나눠서 점 구분으로 그린다 */
+export function toMealSlot(slot: MealPlanDayData["slots"][number]): MealSlot {
+  return {
+    slotId: slot.slotId,
+    mealType: slot.mealType,
+    recipeId: slot.recipeId,
+    title: slot.title,
+    ingredientSummary: slot.ingredientSummary
+      ? slot.ingredientSummary.split(" · ").filter((name) => name !== "")
+      : [],
+    extraIngredientCount: slot.extraIngredientCount,
+    favorite: slot.favorite,
+    cooked: slot.cooked,
+  };
+}
+
+/** 고른 날이 오늘보다 앞(past)·같음(today)·뒤(future)인지. 이벤트 date_relation 값 */
+export function dateRelation(date: string, today: string): "past" | "today" | "future" {
+  if (date < today) return "past";
+  return date === today ? "today" : "future";
 }
 
 /** "2026-11" → "2026년 11월" */

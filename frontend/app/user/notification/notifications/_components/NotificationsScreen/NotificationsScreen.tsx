@@ -1,17 +1,24 @@
 "use client";
 
+import { LoadMore } from "@/components/LoadMore/LoadMore";
+
 import { useNotificationListQuery } from "../../_lib/queries";
 import { NotificationsContainer } from "../NotificationsContainer/NotificationsContainer";
 
-/** 알림 화면 실제 연결: 목록을 API 44에서 받아 컨테이너에 넘긴다. 열람 이벤트(E68)는 쿼리에서 보낸다 */
+/**
+ * 알림 화면 실제 연결: 목록을 API 44에서 페이지 단위로 받아 컨테이너에 넘긴다. 열람 이벤트(E68)는 쿼리에서 보낸다.
+ * 목록 끝(공용 LoadMore)에서 다음 페이지를 받고, 받는 동안 스피너를, 실패하면 "다시 불러오기"를 보인다.
+ * 다음 페이지·재조회가 실패해도 캐시에 받은 목록이 있으면 그대로 둔다(data === undefined일 때만 오류 화면).
+ */
 export function NotificationsScreen() {
   const query = useNotificationListQuery();
 
   return (
     <NotificationsContainer
-      notifications={query.data?.items}
-      isError={query.isError}
+      notifications={query.data}
+      isError={query.isError && query.data === undefined}
       onRetry={() => void query.refetch()}
+      footer={<LoadMore query={query} errorMessage="알림을 더 불러오지 못했어요" />}
     />
   );
 }

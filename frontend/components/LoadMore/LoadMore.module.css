@@ -1,0 +1,34 @@
+/* 무한 스크롤 목록 끝. 스피너(24) 위아래 여백 16을 늘 잡아 두어 받기 시작할 때 높이가 바뀌지 않게 한다(피그마 없음) */
+.root {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(1.5rem + var(--space-16) * 2);
+  padding: var(--space-16) 0;
+}
+
+.error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.message {
+  color: var(--color-text-sub);
+  font: var(--font-assist);
+}
+
+/* 화면에는 안 보이고 스크린 리더만 읽는 문구(불러오는 중) */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

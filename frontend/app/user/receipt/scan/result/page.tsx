@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 
-import { ReceiptResultContainer } from "./_components/ReceiptResultContainer/ReceiptResultContainer";
+import { ReceiptScanResultContainer } from "./_components/ReceiptScanResultContainer/ReceiptScanResultContainer";
 
 export const metadata: Metadata = {
   title: "영수증 재료",
   robots: { index: false },
 };
 
-/** p3.3 OCR 결과. TODO: 스캔 화면(p3.1)이 넘긴 OCR 결과를 화면 상태로 받아 그린다 */
+/** p3.3 OCR 결과. 선택한 사진으로 분석을 시작하고 응답을 스캔 상태에 유지한다. */
 export default function ReceiptResultPage() {
-  return <ReceiptResultContainer />;
+  return <ReceiptScanResultContainer />;
 }

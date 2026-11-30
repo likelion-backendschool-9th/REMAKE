@@ -1,18 +1,27 @@
-// AI 레시피 생성·다시 받기·상세·요리 차감 미리보기·요리 완료
+// AI 레시피 생성·다시 받기·상세·요리 차감 미리보기·요리 완료·저장 목록·저장·저장 취소·즐겨찾기
 // (API 28 POST /user/recipes/generate, 29 POST /user/recipes/{id}/regenerate, 30 GET /user/recipes/{id},
-// 31 GET /user/recipes/{id}/cook-preview, 32 POST /user/recipes/{id}/cook).
+// 31 GET /user/recipes/{id}/cook-preview, 32 POST /user/recipes/{id}/cook,
+// 33 GET /user/saved-recipes, 34 PUT /user/saved-recipes/{recipeId}, 35 DELETE /user/saved-recipes/{recipeId},
+// 36 PUT /user/saved-recipes/{recipeId}/favorite, 37 DELETE /user/saved-recipes/{recipeId}/favorite).
 // 생성은 동기 응답(서버 최대 60초)이라 TIMEOUT_MS.ai(120초) fetch를 쓴다.
 // 하루 횟수는 성공할 때만 차감되므로, 남은 횟수 캐시는 onSuccess에서만 무효화한다(실패 시 건드리지 않음).
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { api, createApiFetch, TIMEOUT_MS, unwrap } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 import type { ClientEventProperties } from "@/lib/events";
 
+import { cartKeys } from "./cart";
 import { ingredientKeys } from "./ingredients";
-import { mealPlanKeys } from "./meal-plan";
+import { mealPlanKeys } from "./meal-plans";
 import { usageQuotaKeys } from "./usage-quotas";
 
 export type RecipeDetailData = components["schemas"]["RecipeDetailResponse"];
@@ -22,8 +31,16 @@ export type CookPreviewData = components["schemas"]["CookPreviewResponse"];
 export type CookRequestItemData = components["schemas"]["CookRequestItem"];
 export type CookRequestBody = components["schemas"]["CookRequest"];
 export type CookResponseData = components["schemas"]["CookResponse"];
+export type SavedRecipeItemData = components["schemas"]["SavedRecipeItemResponse"];
+export type SavedRecipesPageData = components["schemas"]["SavedRecipesResponse"];
+export type SaveRecipeResponseData = components["schemas"]["SaveRecipeResponse"];
+export type FavoriteResponseData = components["schemas"]["FavoriteResponse"];
+export type SavedRecipeFilterParam = "ALL" | "FAVORITE" | "AVAILABLE";
+export type SavedRecipeSortParam = "SAVED_DESC" | "SAVED_ASC";
 /** E39·E42 `recipe_mode` 계약(소문자) */
 export type RecipeGenerationMode = ClientEventProperties["recipe_generate_started"]["recipe_mode"];
+
+export const SAVED_RECIPES_PAGE_SIZE = 20;
 
 export type GenerateRecipeVariables = {
   /** 레시피 화면에서는 QUICK·CUSTOM만 쓴다(MEAL_PLAN은 식단표 전용) */
@@ -43,11 +60,30 @@ export type CookRecipeVariables = {
   body: CookRequestBody;
 };
 
+export type SaveRecipeVariables = {
+  recipeId: number;
+};
+
+export type UnsaveRecipeVariables = {
+  recipeId: number;
+};
+
+export type ToggleFavoriteVariables = {
+  recipeId: number;
+  /** 바꾸려는 목표 상태(true=켜기 API 36, false=끄기 API 37) */
+  favorite: boolean;
+};
+
 export const recipeKeys = {
   all: ["recipes"] as const,
   detail: (id: number) => ["recipes", "detail", id] as const,
   cookPreview: (id: number) => ["recipes", "cook-preview", id] as const,
   savedAll: () => ["recipes", "saved"] as const,
+  savedList: (
+    filter: SavedRecipeFilterParam,
+    sort: SavedRecipeSortParam,
+    size = SAVED_RECIPES_PAGE_SIZE,
+  ) => ["recipes", "saved", "list", filter, sort, size] as const,
 };
 
 const aiFetch = createApiFetch(TIMEOUT_MS.ai);
@@ -195,7 +231,7 @@ export function useCookPreviewQuery(recipeId: number | null, options?: { enabled
 /**
  * 선택 재료 차감·요리 완료(API 32 POST /user/recipes/{id}/cook).
  * E25 ingredient_used·E49 cook_completed는 SERVER 이벤트라 프론트에서 중복 발행하지 않는다.
- * 성공 시 냉장고 목록·요약·미리보기·저장 목록(바로 가능)과 식단 칸 진입 시 식단표 캐시를 무효화한다.
+ * 성공 시 냉장고 목록·요약·상세·미리보기·저장 목록(바로 가능)과 식단 칸 진입 시 식단표 캐시를 무효화한다.
  */
 export function useCookRecipeMutation() {
   const queryClient = useQueryClient();
@@ -208,7 +244,9 @@ export function useCookRecipeMutation() {
         }),
       ),
     onSuccess: (_data, variables) => {
-      void queryClient.invalidateQueries({ queryKey: ingredientKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ingredientKeys.lists() });
+      void queryClient.invalidateQueries({ queryKey: ingredientKeys.summary() });
+      void queryClient.invalidateQueries({ queryKey: ingredientKeys.details() });
       void queryClient.invalidateQueries({ queryKey: recipeKeys.cookPreview(variables.recipeId) });
       void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
       if (variables.body.mealPlanSlotId !== undefined) {
@@ -221,9 +259,156 @@ export function useCookRecipeMutation() {
         void queryClient.invalidateQueries({
           queryKey: recipeKeys.cookPreview(variables.recipeId),
         });
-        void queryClient.invalidateQueries({ queryKey: ingredientKeys.all });
+        void queryClient.invalidateQueries({ queryKey: ingredientKeys.lists() });
+        void queryClient.invalidateQueries({ queryKey: ingredientKeys.summary() });
+        void queryClient.invalidateQueries({ queryKey: ingredientKeys.details() });
       } else if (error.code === "RECIPE_NOT_FOUND") {
         void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+      }
+    },
+  });
+}
+
+/** 저장한 레시피 목록(API 33 GET /user/saved-recipes). 필터·정렬별로 페이지 단위 조회한다 */
+export function useSavedRecipesInfiniteQuery(
+  params: {
+    filter: SavedRecipeFilterParam;
+    sort: SavedRecipeSortParam;
+    size?: number;
+  },
+  options?: { enabled?: boolean },
+) {
+  const size = params.size ?? SAVED_RECIPES_PAGE_SIZE;
+  return useInfiniteQuery({
+    queryKey: recipeKeys.savedList(params.filter, params.sort, size),
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }): Promise<SavedRecipesPageData> =>
+      unwrap(
+        await api.GET("/api/v1/user/saved-recipes", {
+          params: {
+            query: {
+              filter: params.filter,
+              sort: params.sort,
+              page: pageParam,
+              size,
+            },
+          },
+        }),
+      ),
+    getNextPageParam: (lastPage) => (lastPage.hasNext ? lastPage.page + 1 : undefined),
+    enabled: options?.enabled ?? true,
+  });
+}
+
+/**
+ * 내 레시피 저장(API 34 PUT /user/saved-recipes/{recipeId}).
+ * E44 recipe_saved·E62 cart_item_added는 SERVER 이벤트라 프론트에서 중복 전송하지 않는다(X-Screen은 공통 fetch가 첨부).
+ */
+export function useSaveRecipeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (variables: SaveRecipeVariables): Promise<SaveRecipeResponseData> =>
+      unwrap(
+        await api.PUT("/api/v1/user/saved-recipes/{recipeId}", {
+          params: { path: { recipeId: variables.recipeId } },
+        }),
+      ),
+    onSuccess: (data, variables) => {
+      queryClient.setQueryData<RecipeDetailData>(recipeKeys.detail(variables.recipeId), (prev) =>
+        prev ? { ...prev, saved: data.saved } : prev,
+      );
+      void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+      if (data.cartAddedCount > 0) {
+        void queryClient.invalidateQueries({ queryKey: cartKeys.all });
+      }
+    },
+    onError: (error) => {
+      if (isApiError(error) && error.code === "RECIPE_NOT_FOUND") {
+        void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+      }
+    },
+  });
+}
+
+/**
+ * 내 저장 레시피 취소(API 35 DELETE /user/saved-recipes/{recipeId}).
+ * 저장 목록에서만 제거하고 원본 레시피·공유 글·장바구니 항목은 지우지 않으므로 장바구니 캐시는 건드리지 않는다.
+ */
+export function useUnsaveRecipeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (variables: UnsaveRecipeVariables): Promise<void> => {
+      unwrap(
+        await api.DELETE("/api/v1/user/saved-recipes/{recipeId}", {
+          params: { path: { recipeId: variables.recipeId } },
+        }),
+      );
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.setQueryData<RecipeDetailData>(recipeKeys.detail(variables.recipeId), (prev) =>
+        prev ? { ...prev, saved: false, favorite: false } : prev,
+      );
+      void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+    },
+    onError: (error, variables) => {
+      if (!isApiError(error)) return;
+      if (error.code === "SAVED_RECIPE_NOT_FOUND") {
+        queryClient.setQueryData<RecipeDetailData>(recipeKeys.detail(variables.recipeId), (prev) =>
+          prev ? { ...prev, saved: false, favorite: false } : prev,
+        );
+        void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+      } else if (error.code === "RECIPE_NOT_FOUND") {
+        void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+      }
+    },
+  });
+}
+
+/**
+ * 저장 레시피 즐겨찾기 켜기·끄기(API 36 PUT / 37 DELETE /user/saved-recipes/{recipeId}/favorite).
+ * 성공한 서버 응답대로 상세·저장 목록 캐시를 갱신하고 목록을 재조회한다.
+ */
+export function useToggleFavoriteMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (variables: ToggleFavoriteVariables): Promise<FavoriteResponseData> => {
+      const params = { path: { recipeId: variables.recipeId } };
+      return unwrap(
+        variables.favorite
+          ? await api.PUT("/api/v1/user/saved-recipes/{recipeId}/favorite", { params })
+          : await api.DELETE("/api/v1/user/saved-recipes/{recipeId}/favorite", { params }),
+      );
+    },
+    onSuccess: (data, variables) => {
+      queryClient.setQueryData<RecipeDetailData>(recipeKeys.detail(variables.recipeId), (prev) =>
+        prev ? { ...prev, favorite: data.favorite } : prev,
+      );
+      queryClient.setQueriesData<InfiniteData<SavedRecipesPageData>>(
+        { queryKey: recipeKeys.savedAll() },
+        (prev) =>
+          prev
+            ? {
+                ...prev,
+                pages: prev.pages.map((page) => ({
+                  ...page,
+                  content: page.content.map((item) =>
+                    item.recipeId === variables.recipeId
+                      ? { ...item, favorite: data.favorite }
+                      : item,
+                  ),
+                })),
+              }
+            : prev,
+      );
+      void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+    },
+    onError: (error, variables) => {
+      if (
+        isApiError(error) &&
+        (error.code === "SAVED_RECIPE_NOT_FOUND" || error.code === "RECIPE_NOT_FOUND")
+      ) {
+        void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+        void queryClient.invalidateQueries({ queryKey: recipeKeys.detail(variables.recipeId) });
       }
     },
   });

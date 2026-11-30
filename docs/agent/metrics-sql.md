@@ -9,7 +9,7 @@ Read-only SQL for the 21 product metrics in [`spec/events.md`](spec/events.md) �
 | In scope | Out of scope |
 | --- | --- |
 | SQL for M00–M20 against `events` | Admin APIs / dashboard UI (#93, #117) |
-| `is_seed = false` only (real traffic) | Seed data generator (#187) |
+| `is_seed = false` only (real traffic) | Demo seed generator — see [`demo-seed.md`](demo-seed.md) (#187) |
 | Period window `[period_from, period_to)` | `event_daily_stats` table (removed from ERD) |
 | Denominator 0 → rate `NULL` | Changing event names or formulas |
 
@@ -81,6 +81,6 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 
 ## SQL complete vs data complete
 
-Finishing this file means the **queries** match the contract. It does **not** mean every CLIENT event is already emitted (#116) or that demo seed exists (#187). Link missing emitters to their issues; do not weaken filters or rename events to make charts look full.
+Finishing this file means the **queries** match the contract. It does **not** mean every CLIENT event is already emitted (#332) or that a demo DB already ran the seed. To load `is_seed = true` rows for a talk, follow [`demo-seed.md`](demo-seed.md) (#187). Link missing emitters to their issues; do not weaken filters or rename events to make charts look full.
 
 Admin APIs 61–63 should reuse the same formulas later; this work does not implement those endpoints.

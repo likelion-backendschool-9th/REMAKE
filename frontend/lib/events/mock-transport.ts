@@ -1,4 +1,4 @@
-// 개발용 가짜 전송 어댑터. 실제 전송(#332)이 붙기 전까지 개발 서버에서 보낼 이벤트를 콘솔로 보여 준다.
+// 가짜 전송 어댑터. 백엔드 없이 MSW로 개발할 때(NEXT_PUBLIC_API_MOCKING=true) 보낼 이벤트를 콘솔로 보여 준다.
 // 실패 처리 확인: 브라우저 콘솔에서 localStorage.setItem("remake.events.mockFail", "1") 하면 매번 실패(던짐)하고,
 // 이벤트는 큐에 남은 채 화면은 그대로 동작해야 한다. 되돌리기: localStorage.removeItem("remake.events.mockFail")
 
