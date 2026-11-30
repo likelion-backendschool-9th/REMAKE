@@ -1,0 +1,37 @@
+// 로그인 화면으로 보내기와 로그인 뒤 돌아갈 주소(blueprint §5: 로그인이 풀리면 쿼리 캐시를 비우고
+// /public/auth/login으로 이동, 로그인 후 원래 주소로 돌아옴). 돌아갈 주소는 로그인 화면 주소의 ?next=에 담는다.
+// ?next=를 읽어 돌아가는 쪽은 소셜 로그인 연동(#95)에서 붙인다. /user·/admin 경로(PROTECTED_PATH)만 따라야 한다.
+
+import type { QueryClient } from "@tanstack/react-query";
+
+import { hasTestSession, TEST_PATH } from "@/lib/test-session";
+
+export const LOGIN_PATH = "/public/auth/login";
+/** 로그인 뒤 기본 화면(냉장고) */
+export const HOME_PATH = "/user/fridge/ingredients";
+/** 온보딩 첫 화면(가구원 수) */
+export const ONBOARDING_PATH = "/user/onboarding/household";
+
+const NEXT_PARAM = "next";
+/** 로그인해야 쓰는 화면. 여기서만 로그인 화면으로 보낸다 */
+const PROTECTED_PATH = /^\/(user|admin)(?=[/?#]|$)/;
+
+let redirecting = false;
+
+export function loginUrl(next: string | null): string {
+  return next ? `${LOGIN_PATH}?${NEXT_PARAM}=${encodeURIComponent(next)}` : LOGIN_PATH;
+}
+
+/**
+ * 로그인이 풀렸을 때(lib/api/fetch.ts setAuthFailureHandler) 부른다. 여러 요청이 함께 실패해도 한 번만 이동한다.
+ * /user·/admin 화면에서만 이동한다. 스플래시(/)·테스트(/test)는 스스로 로그인 여부를 보고, /public/…은 이미 로그인 전 화면이다.
+ * 이 기기에서 1·2차 테스트를 진행 중이면 소셜 로그인 화면 대신 /test(테스트 계정 로그인)로 보낸다.
+ */
+export function redirectToLogin(queryClient: QueryClient) {
+  if (redirecting || typeof window === "undefined") return;
+  const { pathname, search } = window.location;
+  if (!PROTECTED_PATH.test(pathname)) return;
+  redirecting = true;
+  queryClient.clear();
+  window.location.assign(hasTestSession() ? TEST_PATH : loginUrl(`${pathname}${search}`));
+}
