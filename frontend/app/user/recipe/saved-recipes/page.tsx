@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { RecipesContainer } from "./_components/RecipesContainer/RecipesContainer";
@@ -7,7 +8,11 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-/** p4.1 레시피 */
+/** p4.1 레시피. nuqs(useSearchParams)를 쓰므로 Suspense 안에서 live 컨테이너를 그린다 */
 export default function SavedRecipesPage() {
-  return <RecipesContainer live />;
+  return (
+    <Suspense fallback={<RecipesContainer />}>
+      <RecipesContainer live />
+    </Suspense>
+  );
 }

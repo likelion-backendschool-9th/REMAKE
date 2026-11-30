@@ -28,10 +28,10 @@ export function useStepReader(steps: readonly RecipeStep[] | undefined, initialS
     setPlayingStepNo(null);
   }, []);
 
-  const play = useCallback(() => {
+  const play = useCallback((): boolean => {
     const synth = getSynth();
     // TODO: 음성을 못 쓰는 기기에서 알릴지(토스트 문구) 정해지면 넣는다
-    if (!synth || !steps?.length) return;
+    if (!synth || !steps?.length) return false;
     synth.cancel();
     cancelledRef.current = false;
     isSpeakingRef.current = true;
@@ -47,10 +47,14 @@ export function useStepReader(steps: readonly RecipeStep[] | undefined, initialS
       const utterance = new SpeechSynthesisUtterance(step.content);
       utterance.lang = "ko-KR";
       utterance.onend = () => speak(index + 1);
-      utterance.onerror = () => setPlayingStepNo(null);
+      utterance.onerror = () => {
+        isSpeakingRef.current = false;
+        setPlayingStepNo(null);
+      };
       synth.speak(utterance);
     };
     speak(0);
+    return true;
   }, [steps]);
 
   // 화면을 떠나거나(cacheComponents로) 숨겨지면 읽기를 멈춘다
