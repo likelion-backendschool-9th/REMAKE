@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AddIcon } from "@solar-icons/react/linear";
 
@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
+import { track } from "@/lib/events";
 import { formatDDay } from "@/lib/format";
 import {
   CATEGORIES,
@@ -133,6 +134,8 @@ export function FridgeContainer({
     ? listQuery.isPending || summaryQuery.isPending
     : initialIngredients === undefined;
   const loadError = live ? (listQuery.error ?? summaryQuery.error) : null;
+  // 요약을 못 받은 채 실패하면 개수 자리를 비워 두지 않고 회색으로 둔다("냉장고가 비어 있어요"로 잘못 읽히지 않게)
+  const showSkeleton = isLoading || (loadError !== null && !summaryQuery.data);
 
   const visible: FridgeIngredient[] = live
     ? (listQuery.data?.items ?? []).map(toFridgeIngredient)
@@ -158,6 +161,37 @@ export function FridgeContainer({
           ]),
         ) as Record<ExpiryStatus, number>);
   const total = live ? (summaryQuery.data?.total ?? 0) : localIngredients.length;
+
+  // E19: 냉장고를 열어 요약 숫자가 처음 오면 한 번 보낸다(개발 모드의 이중 실행에도 한 번)
+  const viewedTracked = useRef(false);
+  useEffect(() => {
+    const summary = summaryQuery.data;
+    if (!live || !summary || viewedTracked.current) return;
+    viewedTracked.current = true;
+    track("fridge_list_viewed", {
+      total_count: summary.total,
+      danger_count: summary.danger,
+      soon_count: summary.soon,
+      ok_count: summary.ok,
+    });
+  }, [live, summaryQuery.data]);
+
+  // E20: 거르기를 걸 때마다 한 번(푸는 것은 보내지 않음)
+  const selectStatus = (status: ExpiryStatus | null) => {
+    setStatusFilter(status);
+    if (live && status)
+      track("fridge_filter_applied", { filter_type: "status", filter_value: status });
+  };
+  const selectPlace = (filter: PlaceFilter) => {
+    setPlaceFilter(filter);
+    setSheet(null);
+    if (live) {
+      track("fridge_filter_applied", {
+        filter_type: filter.kind === "storage" ? "location" : "category",
+        filter_value: filter.value,
+      });
+    }
+  };
   // 목록 제목: 단계를 골랐으면 그 단계, 아니면 위험 재료 개수(피그마 p2-냉장고)
   const titleStatus = statusFilter ?? "DANGER";
   const titleCount = statusFilter ? visible.length : counts.DANGER;
@@ -196,20 +230,20 @@ export function FridgeContainer({
         activeHref={LIST_PATH}
         settingsHref={SETTINGS_HREF}
         notice={isLoading || !notice ? undefined : { ...notice, href: NOTIFICATIONS_HREF }}
-        isNoticeLoading={isLoading}
+        isNoticeLoading={showSkeleton}
       />
-      <main className={styles.main} aria-busy={isLoading || undefined}>
+      <main className={styles.main} aria-busy={showSkeleton || undefined}>
         <FridgeHero
           total={total}
           counts={counts}
           selectedStatus={statusFilter}
-          onSelectStatus={setStatusFilter}
-          isLoading={isLoading}
+          onSelectStatus={selectStatus}
+          isLoading={showSkeleton}
         />
 
         <section className={styles.panel} aria-labelledby="fridge-list-title">
           <div className={styles.titleRow}>
-            {isLoading ? (
+            {showSkeleton ? (
               <>
                 <h2 id="fridge-list-title" className={styles.srOnly}>
                   재료 목록
@@ -309,10 +343,7 @@ export function FridgeContainer({
         title="재료 위치"
         options={STORAGE_OPTIONS}
         defaultValues={placeFilter?.kind === "storage" ? [placeFilter.value] : []}
-        onConfirm={([value]) => {
-          setPlaceFilter({ kind: "storage", value });
-          setSheet(null);
-        }}
+        onConfirm={([value]) => selectPlace({ kind: "storage", value })}
       />
       <SelectSheet
         isOpen={sheet === "category"}
@@ -321,10 +352,7 @@ export function FridgeContainer({
         options={CATEGORY_OPTIONS}
         defaultValues={placeFilter?.kind === "category" ? [placeFilter.value] : []}
         confirmLabel="완료"
-        onConfirm={([value]) => {
-          setPlaceFilter({ kind: "category", value });
-          setSheet(null);
-        }}
+        onConfirm={([value]) => selectPlace({ kind: "category", value })}
       />
 
       {/* 문구를 바꿔 끼우면 읽히도록 항상 그려 두는 영역(blueprint §6.3) */}
