@@ -79,6 +79,9 @@ export function useIngredientQuery(id: number, options?: QueryOptions) {
     queryFn: async (): Promise<IngredientDetailData> =>
       unwrap(await api.GET("/api/v1/user/ingredients/{id}", { params: { path: { id } } })),
     gcTime: 0,
+    // 열려 있는 동안은 다시 받지 않는다: 위쪽 재료 줄만 새 값이 되고 입력 칸은 처음 값이라 어긋나고, 저장하면 다른 기기의 변경을 덮어쓴다
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     enabled: options?.enabled ?? true,
   });
 }
