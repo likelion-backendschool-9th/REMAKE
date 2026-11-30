@@ -136,6 +136,8 @@ export function FridgeContainer({
   const loadError = live ? (listQuery.error ?? summaryQuery.error) : null;
   // 요약을 못 받은 채 실패하면 개수 자리를 비워 두지 않고 회색으로 둔다("냉장고가 비어 있어요"로 잘못 읽히지 않게)
   const showSkeleton = isLoading || (loadError !== null && !summaryQuery.data);
+  // 거르기를 바꾼 직후 새 목록이 오기 전까지는 이전 목록이 남아 있다. 제목·목록이 어긋나 보이지 않게 목록 자리를 회색으로 둔다
+  const isListStale = live && listQuery.isPlaceholderData;
 
   const visible: FridgeIngredient[] = live
     ? (listQuery.data?.items ?? []).map(toFridgeIngredient)
@@ -243,7 +245,7 @@ export function FridgeContainer({
 
         <section className={styles.panel} aria-labelledby="fridge-list-title">
           <div className={styles.titleRow}>
-            {showSkeleton ? (
+            {showSkeleton || isListStale ? (
               <>
                 <h2 id="fridge-list-title" className={styles.srOnly}>
                   재료 목록
@@ -303,7 +305,7 @@ export function FridgeContainer({
                 </Button>
               }
             />
-          ) : isLoading ? (
+          ) : isLoading || isListStale ? (
             <div className={styles.skeletons}>
               <Skeleton width="100%" height="2.25rem" />
               <Skeleton width="100%" height="2.25rem" />

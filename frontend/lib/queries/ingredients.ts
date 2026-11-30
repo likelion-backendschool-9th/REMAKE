@@ -3,7 +3,13 @@
 // 목록·요약·상세의 status·dDay는 서버 값을 그대로 쓴다(표시는 lib/format.ts formatDDay).
 // 재료가 바뀌는 요청이 성공하면 이 도메인의 캐시(목록·요약·상세)를 모두 무효화한다. 실패하면 건드리지 않는다.
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -31,7 +37,8 @@ export const ingredientKeys = {
       ? ([...ingredientKeys.lists(), filter] as const)
       : ingredientKeys.lists(),
   summary: () => [...ingredientKeys.all, "summary"] as const,
-  detail: (id: number) => [...ingredientKeys.all, "detail", id] as const,
+  details: () => [...ingredientKeys.all, "detail"] as const,
+  detail: (id: number) => [...ingredientKeys.details(), id] as const,
   unit: (name: string, categoryCode: IngredientUnitCategory) =>
     [...ingredientKeys.all, "unit", name, categoryCode ?? null] as const,
 };
@@ -90,13 +97,29 @@ export function useIngredientUnitResolver() {
     });
 }
 
+/** 목록·요약을 다시 받게 한다. 단위 캐시(API 14)는 사전이 거의 바뀌지 않아 남겨 둔다 */
+function invalidateLists(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: ingredientKeys.lists() }),
+    queryClient.invalidateQueries({ queryKey: ingredientKeys.summary() }),
+  ]);
+}
+
+/** 재료가 바뀐 뒤: 목록·요약에 더해 상세도 다시 받게 한다 */
+function invalidateIngredients(queryClient: QueryClient) {
+  return Promise.all([
+    invalidateLists(queryClient),
+    queryClient.invalidateQueries({ queryKey: ingredientKeys.details() }),
+  ]);
+}
+
 /** 재료 직접 추가(API 15). 단위는 보내지 않고 응답의 unit을 쓴다 */
 export function useCreateIngredientMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (body: CreateIngredientBody): Promise<IngredientDetailData> =>
       unwrap(await api.POST("/api/v1/user/ingredients", { body })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ingredientKeys.all }),
+    onSuccess: () => invalidateIngredients(queryClient),
   });
 }
 
@@ -106,7 +129,7 @@ export function useUpdateIngredientMutation(id: number) {
   return useMutation({
     mutationFn: async (body: UpdateIngredientBody): Promise<IngredientDetailData> =>
       unwrap(await api.PATCH("/api/v1/user/ingredients/{id}", { params: { path: { id } }, body })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ingredientKeys.all }),
+    onSuccess: () => invalidateIngredients(queryClient),
   });
 }
 
@@ -117,13 +140,8 @@ export function useDeleteIngredientMutation(id: number) {
     mutationFn: async (): Promise<void> => {
       unwrap(await api.DELETE("/api/v1/user/ingredients/{id}", { params: { path: { id } } }));
     },
-    onSuccess: async () => {
-      // 지운 재료의 상세는 다시 불러오면 404라서 캐시에서 없애고, 목록·요약만 다시 받는다
-      queryClient.removeQueries({ queryKey: ingredientKeys.detail(id) });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ingredientKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: ingredientKeys.summary() }),
-      ]);
-    },
+    // 지운 재료의 상세는 건드리지 않는다. 수정 화면이 아직 보고 있어서 지우거나 다시 받으면 이동하기 전에 404 화면이 잠깐 보인다.
+    // 목록·요약만 다시 받는다(상세는 오래 쓰지 않으면 캐시에서 저절로 사라진다)
+    onSuccess: () => invalidateLists(queryClient),
   });
 }
