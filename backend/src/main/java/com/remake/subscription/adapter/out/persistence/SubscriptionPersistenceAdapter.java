@@ -45,7 +45,7 @@ class SubscriptionPersistenceAdapter
 
 	@Override
 	public List<Long> findDueSubscriptionIds(LocalDate billingDate) {
-		return subscriptionRepository.findIdsByNextBillingDateAndStatusIn(billingDate, UNFINISHED);
+		return subscriptionRepository.findIdsByNextBillingDateLessThanEqualAndStatusIn(billingDate, UNFINISHED);
 	}
 
 	@Override

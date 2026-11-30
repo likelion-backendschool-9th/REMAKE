@@ -1,7 +1,9 @@
 package com.remake.subscription.application.port.out;
 
+import java.util.Optional;
+
 /**
- * 토스 자동결제: billingKey 발급·청구·결제 취소.
+ * 토스 자동결제: billingKey 발급·청구·주문 조회·결제 취소.
  * 시크릿·billingKey·paymentKey는 호출부·로그에 남기지 않는다.
  */
 public interface TossBillingPort {
@@ -9,6 +11,12 @@ public interface TossBillingPort {
 	IssuedBillingKey issueBillingKey(String authKey, String customerKey);
 
 	ChargedPayment charge(String billingKey, String customerKey, String orderId, String orderName, long amount);
+
+	/**
+	 * orderId로 이미 승인된 결제를 찾는다. 청구 타임아웃·커밋 실패 뒤 중복 orderId를 복구할 때 쓴다.
+	 * 없거나 DONE이 아니면 empty.
+	 */
+	Optional<ChargedPayment> findPaidByOrderId(String orderId);
 
 	/** 결제 전액(또는 일부) 취소. 환불 요청(#343)에서 쓴다. */
 	void cancelPayment(String paymentKey, String cancelReason, long cancelAmount);

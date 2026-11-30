@@ -48,11 +48,30 @@ public record Subscription(
 				nextBillingDate, canceledAt, endedAt, createdAt);
 	}
 
-	/** 시작일 + 1개월. 그 달에 같은 일이 없으면 말일. */
-	public static LocalDate nextBillingDate(LocalDate start) {
-		YearMonth target = YearMonth.from(start).plusMonths(1);
-		int day = Math.min(start.getDayOfMonth(), target.lengthOfMonth());
+	/**
+	 * 기준일 + 1개월. 청구일은 {@code billingDayOfMonth}를 유지하고, 그 달에 해당 일이 없으면 말일.
+	 * 자동 연장은 가입일(생성일)의 일을 앵커로 써서 1/31 → 2/28 → 3/31처럼 말일 드리프트를 막는다.
+	 */
+	public static LocalDate nextBillingDate(LocalDate from, int billingDayOfMonth) {
+		if (from == null) {
+			throw new IllegalArgumentException("기준일이 필요합니다.");
+		}
+		if (billingDayOfMonth < 1 || billingDayOfMonth > 31) {
+			throw new IllegalArgumentException("청구일이 올바르지 않습니다.");
+		}
+		YearMonth target = YearMonth.from(from).plusMonths(1);
+		int day = Math.min(billingDayOfMonth, target.lengthOfMonth());
 		return target.atDay(day);
+	}
+
+	/** 첫 기간용. 시작일의 일을 청구일 앵커로 쓴다. */
+	public static LocalDate nextBillingDate(LocalDate start) {
+		return nextBillingDate(start, start.getDayOfMonth());
+	}
+
+	/** 자동 연장 시 다음 결제일. 생성일(가입일)의 일을 앵커로 유지한다. */
+	public LocalDate nextRenewalBillingDate(LocalDate periodStart) {
+		return nextBillingDate(periodStart, createdAt.toLocalDate().getDayOfMonth());
 	}
 
 	public boolean isUnfinished() {
@@ -81,7 +100,7 @@ public record Subscription(
 			throw new IllegalArgumentException("다음 기간 시작일이 필요합니다.");
 		}
 		return new Subscription(id, userId, SubscriptionStatus.ACTIVE, customerKey, billingKeyEncrypted, price,
-				periodStart, nextBillingDate(periodStart), canceledAt, endedAt, createdAt);
+				periodStart, nextRenewalBillingDate(periodStart), canceledAt, endedAt, createdAt);
 	}
 
 	public Subscription end(LocalDateTime endedAt) {

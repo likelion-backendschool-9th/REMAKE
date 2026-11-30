@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatusCode;
@@ -105,6 +106,38 @@ public class TossPaymentsAdapter implements TossBillingPort {
 	}
 
 	@Override
+	public Optional<ChargedPayment> findPaidByOrderId(String orderId) {
+		if (!StringUtils.hasText(orderId)) {
+			return Optional.empty();
+		}
+		if (properties.mockEnabled()) {
+			return Optional.empty();
+		}
+		requireSecret();
+		try {
+			JsonNode response = restClientBuilder.build().get()
+					.uri(baseUrl() + "/v1/payments/orders/{orderId}", orderId)
+					.header("Authorization", authorizationHeader())
+					.retrieve()
+					.body(JsonNode.class);
+			String status = text(response, "status");
+			String paymentKey = text(response, "paymentKey");
+			if (!"DONE".equals(status) || !StringUtils.hasText(paymentKey)) {
+				return Optional.empty();
+			}
+			long amount = amount(response);
+			return Optional.of(new ChargedPayment(paymentKey, amount > 0 ? amount : 0L));
+		} catch (RestClientResponseException ex) {
+			if (ex.getStatusCode().value() == 404) {
+				return Optional.empty();
+			}
+			return Optional.empty();
+		} catch (RestClientException ex) {
+			return Optional.empty();
+		}
+	}
+
+	@Override
 	public void cancelPayment(String paymentKey, String cancelReason, long cancelAmount) {
 		if (properties.mockEnabled()) {
 			if (!StringUtils.hasText(paymentKey) || cancelAmount <= 0) {
@@ -189,6 +222,20 @@ public class TossPaymentsAdapter implements TossBillingPort {
 			return null;
 		}
 		return value.asString();
+	}
+
+	private static long amount(JsonNode node) {
+		if (node == null || node.isMissingNode() || node.isNull()) {
+			return 0L;
+		}
+		JsonNode value = node.get("totalAmount");
+		if (value == null || value.isNull()) {
+			value = node.get("amount");
+		}
+		if (value == null || value.isNull() || !value.isNumber()) {
+			return 0L;
+		}
+		return value.asLong();
 	}
 
 	/** 토스 메시지 중 사용자에게 안전한 짧은 문구만 남긴다. 키·내부 코드는 넣지 않는다. */

@@ -29,10 +29,10 @@ interface SubscriptionJpaRepository extends JpaRepository<SubscriptionJpaEntity,
 
 	@Query("""
 			select s.id from SubscriptionJpaEntity s
-			where s.nextBillingDate = :billingDate and s.status in :statuses
+			where s.nextBillingDate <= :billingDate and s.status in :statuses
 			order by s.id
 			""")
-	List<Long> findIdsByNextBillingDateAndStatusIn(
+	List<Long> findIdsByNextBillingDateLessThanEqualAndStatusIn(
 			@Param("billingDate") LocalDate billingDate,
 			@Param("statuses") Collection<SubscriptionStatus> statuses);
 
