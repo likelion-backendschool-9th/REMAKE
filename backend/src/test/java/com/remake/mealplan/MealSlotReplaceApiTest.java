@@ -18,6 +18,9 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -502,6 +505,43 @@ class MealSlotReplaceApiTest extends IntegrationTestSupport {
 		assertThat(recipeUsage()).isZero();
 		assertThat(events("meal_slot_replace_failed")).singleElement().satisfies(event -> assertThat(event)
 				.containsEntry("error_code", "PAST_DATE_NOT_ALLOWED").containsEntry("has_duration", true));
+	}
+
+	@Test
+	void 저장하려는_칸을_다른_트랜잭션이_잠그고_지우면_끝날_때까지_기다린_뒤_SLOT_NOT_FOUND다() throws Exception {
+		Long target = slot(TODAY, "DINNER", "대파볶음밥", 100);
+		CountDownLatch locked = new CountDownLatch(1);
+		List<CompletableFuture<Void>> deleting = new ArrayList<>();
+		given(mealPlanAiAdapter.replace(any())).willAnswer(invocation -> {
+			// 덮어쓰기 완성(MealPlanResultWriter.complete)처럼 다른 트랜잭션이 칸을 잠근 채, 교체가 저장을 시작한 뒤에 지우고 커밋한다
+			deleting.add(CompletableFuture.runAsync(() -> transactionTemplate.executeWithoutResult(status -> {
+				jdbcTemplate.queryForObject("SELECT id FROM meal_plan_slots WHERE id = ? FOR UPDATE", Long.class, target);
+				locked.countDown();
+				pause(Duration.ofMillis(500));
+				jdbcTemplate.update("DELETE FROM meal_plan_slots WHERE id = ?", target);
+			})));
+			if (!locked.await(5, TimeUnit.SECONDS)) {
+				throw new IllegalStateException("다른 트랜잭션이 칸을 잠그지 못함");
+			}
+			return List.of(newSlot(invocation.getArgument(0), greenOnion, 100));
+		});
+
+		replace(me, target).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("SLOT_NOT_FOUND"));
+
+		deleting.getFirst().get(10, TimeUnit.SECONDS);
+		assertThat(recipeUsage()).isZero();
+		assertThat(count("SELECT COUNT(*) FROM recipes WHERE user_id = ? AND title = '대파두부볶음'", me)).isZero();
+		assertThat(events("meal_slot_replace_failed")).singleElement().satisfies(event -> assertThat(event)
+				.containsEntry("error_code", "SLOT_NOT_FOUND").containsEntry("has_duration", true));
+	}
+
+	private static void pause(Duration duration) {
+		try {
+			Thread.sleep(duration.toMillis());
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException(e);
+		}
 	}
 
 	// ---- 장바구니(#91) ----

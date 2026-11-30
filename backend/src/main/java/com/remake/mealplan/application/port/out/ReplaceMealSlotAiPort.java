@@ -11,7 +11,7 @@ public interface ReplaceMealSlotAiPort {
 	/**
 	 * request.schedule()의 칸 하나(하루·끼니 하나)를 만든다. 모양만 읽고 칸 검사는 부르는 쪽이 한다.
 	 * 실패하면 BusinessException(AI_UPSTREAM_ERROR, AI_TIMEOUT, AI_INVALID_RESPONSE)을 던진다.
-	 * 공급자 과부하(503)도 쉬며 다시 부르지 않고 AI_UPSTREAM_ERROR로 던진다.
+	 * 공급자 과부하(503)·분당 한도 초과(429)도 쉬며 다시 부르지 않고 AI_UPSTREAM_ERROR로 던진다.
 	 */
 	List<GeneratedMealSlot> replace(MealPlanAiRequest request);
 }
