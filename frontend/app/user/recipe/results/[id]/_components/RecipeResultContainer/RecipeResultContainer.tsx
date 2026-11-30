@@ -14,12 +14,15 @@ import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
+import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import {
   getRecipeMode,
   useRecipeDetailQuery,
   useRegenerateRecipeMutation,
+  useSaveRecipeMutation,
+  useUnsaveRecipeMutation,
 } from "@/lib/queries/recipes";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
@@ -32,6 +35,8 @@ import { type RecipeResult, toRecipeResult } from "../../_lib/recipe-result";
 
 import styles from "./RecipeResultContainer.module.css";
 
+type ResultToast = { variant: "success" | "error"; message: string };
+
 type RecipeResultContainerProps = {
   /** 생성 결과(API 28·29 응답, 상세와 같은 모양). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
   recipe?: RecipeResult;
@@ -39,7 +44,7 @@ type RecipeResultContainerProps = {
   remainingCount?: number;
   /** 주소의 레시피 id. 양의 정수가 아니면 null(잘못된 주소). live일 때만 쓴다 */
   recipeId?: number | null;
-  /** true면 상세(API 30)·남은 횟수(API 27)·다시 받기(API 29)를 실제로 부른다. 미리보기(app/dev)는 false라 요청을 보내지 않는다 */
+  /** true면 상세(API 30)·남은 횟수(API 27)·다시 받기(API 29)·저장/취소(API 34·35)를 실제로 부른다. 미리보기(app/dev)는 false라 요청을 보내지 않는다 */
   live?: boolean;
 };
 
@@ -50,7 +55,6 @@ type RecipeResultContainerProps = {
  * 상태: 레시피 생성(저장 전) / 레시피 저장(저장 후) / 다시 받는 중·실패·횟수 소진(RecipeGenerationStatus) /
  * 잘못된 주소·불러오기 실패.
  * 횟수가 0이어도 다시 받기를 누를 수 있다. 서버가 429 GENERATION_LIMIT_EXCEEDED로 막으면 소진 화면을 보인다.
- * TODO: 북마크 저장(API 34·35)은 #106에서 붙인다. 지금은 화면 안에서만 바뀐다.
  */
 export function RecipeResultContainer({
   recipe,
@@ -59,7 +63,7 @@ export function RecipeResultContainer({
   live = false,
 }: RecipeResultContainerProps) {
   const router = useRouter();
-  const toast = useTimedToast<string>();
+  const toast = useTimedToast<ResultToast>();
   const mountedRef = useRef(false);
   /** 같은 렌더 틱 중복 클릭 방지용 활성 요청 플래그 */
   const activeRef = useRef(false);
@@ -67,11 +71,12 @@ export function RecipeResultContainer({
   const attemptRef = useRef(0);
   /** 진행 중인 AI 다시 받기 요청 취소용 컨트롤러 */
   const abortControllerRef = useRef<AbortController | null>(null);
+  const lastTrackedErrorRef = useRef<unknown>(null);
   const [regenerateError, setRegenerateError] = useState<unknown>(null);
   /** 현재 화면에서 기다리고 있는 다시 받기 요청이 있는지(이탈하면 바로 false로 풀어 즉시 재시도 가능) */
   const [isRegenerating, setIsRegenerating] = useState(false);
-  // TODO: API 34(저장)·35(저장 취소)를 붙이면 응답으로 바꾼다(#106). 저장하면 cartAddedCount 토스트(디자인 대기)
-  const [savedOverride, setSavedOverride] = useState<boolean | null>(null);
+  /** 미리보기(live=false)에서만 쓰는 로컬 북마크 토글 상태 */
+  const [previewSavedOverride, setPreviewSavedOverride] = useState<boolean | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -88,6 +93,8 @@ export function RecipeResultContainer({
   const detailQuery = useRecipeDetailQuery(recipeId, { enabled: live && !recipe });
   const quotaQuery = useUsageQuotasQuery({ enabled: live && remainingCount === undefined });
   const regenerateMutation = useRegenerateRecipeMutation();
+  const saveMutation = useSaveRecipeMutation();
+  const unsaveMutation = useUnsaveRecipeMutation();
 
   const detailData = detailQuery.data;
   const effectiveRecipe = useMemo<RecipeResult | undefined>(
@@ -99,14 +106,82 @@ export function RecipeResultContainer({
 
   const reader = useStepReader(effectiveRecipe?.steps);
   const isPlaying = reader.playingStepNo !== null;
-  const saved = savedOverride ?? effectiveRecipe?.saved ?? false;
+  const isSavePending = saveMutation.isPending || unsaveMutation.isPending;
+  const saved = live
+    ? (effectiveRecipe?.saved ?? false)
+    : (previewSavedOverride ?? effectiveRecipe?.saved ?? false);
   const regenerateLabel =
     effectiveRemainingCount === undefined
       ? "레시피 다시 받기"
       : `레시피 다시 받기 ${effectiveRemainingCount}회`;
 
+  // E03 error_shown: 잘못된 주소·조회 실패 오류 화면을 보였을 때 1회 기록
+  useEffect(() => {
+    if (!live || recipe) return;
+    const shownError =
+      recipeId === null ? "RECIPE_NOT_FOUND" : detailQuery.isError ? detailQuery.error : null;
+    if (!shownError || lastTrackedErrorRef.current === shownError) return;
+    lastTrackedErrorRef.current = shownError;
+    trackErrorShown(shownError);
+  }, [live, recipe, recipeId, detailQuery.isError, detailQuery.error]);
+
+  const handlePlay = () => {
+    const started = reader.play();
+    if (live && started && effectiveRecipe) {
+      track("step_play_started", { recipe_id: effectiveRecipe.id });
+    }
+  };
+
+  const handleToggleSave = () => {
+    if (!effectiveRecipe) return;
+    if (!live) {
+      setPreviewSavedOverride(!saved);
+      return;
+    }
+    if (isSavePending) return;
+
+    if (!saved) {
+      // E44 recipe_saved는 SERVER 이벤트라 프론트에서 중복 전송하지 않는다
+      saveMutation.mutate(
+        { recipeId: effectiveRecipe.id },
+        {
+          onSuccess: (data) => {
+            if (!mountedRef.current) return;
+            if (data.cartAddedCount > 0) {
+              toast.show({
+                variant: "success",
+                message: `부족한 재료 ${data.cartAddedCount}개를 장바구니에 담았어요`,
+              });
+            }
+          },
+          onError: (error) => {
+            if (!mountedRef.current) return;
+            trackErrorShown(error);
+            toast.show({ variant: "error", message: getErrorMessage(error) });
+          },
+        },
+      );
+      return;
+    }
+
+    unsaveMutation.mutate(
+      { recipeId: effectiveRecipe.id },
+      {
+        onSuccess: () => {
+          track("recipe_unsaved", { save_source: "own" });
+        },
+        onError: (error) => {
+          if (!mountedRef.current) return;
+          trackErrorShown(error);
+          toast.show({ variant: "error", message: getErrorMessage(error) });
+        },
+      },
+    );
+  };
+
   const startRegenerate = () => {
     if (!live || !effectiveRecipe || activeRef.current) return;
+    reader.stop();
     const targetId = effectiveRecipe.id;
     abortControllerRef.current?.abort();
     const controller = new AbortController();
@@ -138,7 +213,7 @@ export function RecipeResultContainer({
           setIsRegenerating(false);
           setRegenerateError(error);
           trackErrorShown(error);
-          toast.show(getErrorMessage(error));
+          toast.show({ variant: "error", message: getErrorMessage(error) });
         },
       },
     );
@@ -169,12 +244,17 @@ export function RecipeResultContainer({
           onBack={leaveRegenerate}
           backLabel="기존 레시피로 돌아가기"
         />
-        <ToastArea message={toast.value} isLeaving={toast.isLeaving} onLeft={toast.remove} />
+        <ToastArea toast={toast.value} isLeaving={toast.isLeaving} onLeft={toast.remove} />
       </>
     );
   }
 
   const isInvalidId = recipeId === null;
+  const isNotFoundError =
+    detailQuery.isError &&
+    isApiError(detailQuery.error) &&
+    detailQuery.error.code === "RECIPE_NOT_FOUND";
+
   if (live && !recipe && (isInvalidId || detailQuery.isError)) {
     return (
       <>
@@ -190,7 +270,7 @@ export function RecipeResultContainer({
             }
             action={
               <div className={styles.stateActions}>
-                {!isInvalidId && (
+                {!isInvalidId && !isNotFoundError && (
                   <Button onClick={() => void detailQuery.refetch()}>다시 시도</Button>
                 )}
                 <TextButton tone="neutral" onClick={() => router.push(RECIPE_HOME_PATH)}>
@@ -214,8 +294,8 @@ export function RecipeResultContainer({
             icon={saved ? <BookmarkFilledIcon /> : <BookmarkIcon />}
             label="레시피 저장"
             aria-pressed={saved}
-            disabled={!effectiveRecipe}
-            onClick={() => setSavedOverride(!saved)}
+            disabled={!effectiveRecipe || isSavePending}
+            onClick={handleToggleSave}
             className={styles.bookmark}
           />
         }
@@ -225,7 +305,7 @@ export function RecipeResultContainer({
         <RecipeBody
           recipe={effectiveRecipe}
           playingStepNo={reader.playingStepNo}
-          onPlay={reader.play}
+          onPlay={handlePlay}
           onStop={reader.stop}
         />
       </main>
@@ -245,9 +325,11 @@ export function RecipeResultContainer({
             </Button>
             <Button
               disabled={!effectiveRecipe}
-              onClick={() =>
-                effectiveRecipe && router.push(`${recipePath(effectiveRecipe.id)}/cook`)
-              }
+              onClick={() => {
+                if (!effectiveRecipe) return;
+                reader.stop();
+                router.push(`${recipePath(effectiveRecipe.id)}/cook`);
+              }}
             >
               요리 완료
             </Button>
@@ -255,26 +337,26 @@ export function RecipeResultContainer({
         </BottomBar>
       )}
 
-      <ToastArea message={toast.value} isLeaving={toast.isLeaving} onLeft={toast.remove} />
+      <ToastArea toast={toast.value} isLeaving={toast.isLeaving} onLeft={toast.remove} />
     </>
   );
 }
 
 /** 문구를 바꿔 끼우면 읽히도록 항상 그려 두는 영역(blueprint §6.3) */
 function ToastArea({
-  message,
+  toast,
   isLeaving,
   onLeft,
 }: {
-  message: string | null;
+  toast: ResultToast | null;
   isLeaving: boolean;
   onLeft: () => void;
 }) {
   return (
     <div className={styles.toastArea} aria-live="polite">
-      {message && (
-        <Toast variant="error" isLeaving={isLeaving} onLeft={onLeft}>
-          {message}
+      {toast && (
+        <Toast variant={toast.variant} isLeaving={isLeaving} onLeft={onLeft}>
+          {toast.message}
         </Toast>
       )}
     </div>

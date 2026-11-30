@@ -1,5 +1,8 @@
-// 레시피 메인(p4.1) 값. 모양은 API 49(금주의 레시피 TOP 3)·API 33(저장한 레시피) 응답을 따랐다.
-// TODO: API를 붙이면 서버 값을 쓴다. 순위·재료 요약·바로 가능 여부는 서버가 정해 준다.
+// 레시피 메인(p4.1) 값. API 49(금주의 레시피 TOP 3)·API 33(저장한 레시피) 응답 모양을 따른다.
+// 순위·재료 요약·바로 가능 여부는 서버가 정해 준다.
+
+import type { ClientEventProperties } from "@/lib/events";
+import type { SavedRecipesPageData } from "@/lib/queries/recipes";
 
 /** 금주의 레시피 카드 한 장(API 49). 순위 변동은 보여 주지 않는다(domain-rules 7) */
 export type WeeklyTopItem = {
@@ -13,8 +16,11 @@ export type WeeklyTopItem = {
   extraIngredientCount: number;
 };
 
-export type SavedRecipeFilter = "ALL" | "FAVORITE" | "AVAILABLE";
-export type SavedRecipeSort = "SAVED_DESC" | "SAVED_ASC";
+export const SAVED_RECIPE_FILTER_VALUES = ["ALL", "FAVORITE", "AVAILABLE"] as const;
+export type SavedRecipeFilter = (typeof SAVED_RECIPE_FILTER_VALUES)[number];
+
+export const SAVED_RECIPE_SORT_VALUES = ["SAVED_DESC", "SAVED_ASC"] as const;
+export type SavedRecipeSort = (typeof SAVED_RECIPE_SORT_VALUES)[number];
 
 /** 저장한 레시피 한 줄(API 33 content[]) */
 export type SavedRecipeRow = {
@@ -25,12 +31,51 @@ export type SavedRecipeRow = {
   favorite: boolean;
 };
 
-/** 저장한 레시피 목록(API 33). 페이지 값(page·size·hasNext)은 무한 스크롤을 붙일 때 쓴다 */
+/** 저장한 레시피 목록(API 33) */
 export type SavedRecipeList = {
-  /** 저장한 레시피 전체 개수("저장한 레시피 N") */
+  /** 저장한 레시피 전체 개수("저장한 레시피 N", 필터와 무관) */
   totalCount: number;
   content: SavedRecipeRow[];
 };
+
+/** API 33 페이지 응답 배열을 화면 목록 값으로 합친다(페이지 경계 중복 recipeId는 한 번만 남긴다) */
+export function toSavedRecipeList(pages: readonly SavedRecipesPageData[]): SavedRecipeList {
+  const seen = new Set<number>();
+  const content: SavedRecipeRow[] = [];
+  for (const page of pages) {
+    for (const item of page.content) {
+      if (seen.has(item.recipeId)) continue;
+      seen.add(item.recipeId);
+      content.push({
+        recipeId: item.recipeId,
+        title: item.title,
+        ingredientSummary: item.ingredientSummary,
+        extraIngredientCount: item.extraIngredientCount,
+        favorite: item.favorite,
+      });
+    }
+  }
+  return {
+    totalCount: pages[0]?.totalCount ?? 0,
+    content,
+  };
+}
+
+/** E46 list_filter 값(소문자 계약) */
+export function toSavedListFilterEventValue(
+  filter: SavedRecipeFilter,
+): ClientEventProperties["recipe_saved_list_viewed"]["list_filter"] {
+  if (filter === "FAVORITE") return "favorite";
+  if (filter === "AVAILABLE") return "available";
+  return "all";
+}
+
+/** E46 list_sort 값(소문자 계약) */
+export function toSavedListSortEventValue(
+  sort: SavedRecipeSort,
+): ClientEventProperties["recipe_saved_list_viewed"]["list_sort"] {
+  return sort === "SAVED_ASC" ? "saved_asc" : "saved_desc";
+}
 
 /** 칩 순서와 문구(피그마 p4.1). 바로 가능 = 지금 냉장고 재료로 만들 수 있음(서버가 거름) */
 export const SAVED_RECIPE_FILTERS: readonly { value: SavedRecipeFilter; label: string }[] = [
