@@ -14,6 +14,8 @@ import {
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
+import { expenseKeys } from "./expenses";
+
 export type FridgeIngredientItem = components["schemas"]["FridgeIngredientResponse"];
 export type FridgeIngredientListData = components["schemas"]["FridgeIngredientListResponse"];
 export type FridgeSummaryData = components["schemas"]["FridgeSummaryResponse"];
@@ -119,7 +121,12 @@ export function useCreateIngredientMutation() {
   return useMutation({
     mutationFn: async (body: CreateIngredientBody): Promise<IngredientDetailData> =>
       unwrap(await api.POST("/api/v1/user/ingredients", { body })),
-    onSuccess: () => invalidateIngredients(queryClient),
+    // 가격을 넣어 직접 등록한 재료는 그날 소비로 잡히므로(API 25·26) 나의 소비도 다시 받게 한다
+    onSuccess: () =>
+      Promise.all([
+        invalidateIngredients(queryClient),
+        queryClient.invalidateQueries({ queryKey: expenseKeys.all }),
+      ]),
   });
 }
 
@@ -129,7 +136,12 @@ export function useUpdateIngredientMutation(id: number) {
   return useMutation({
     mutationFn: async (body: UpdateIngredientBody): Promise<IngredientDetailData> =>
       unwrap(await api.PATCH("/api/v1/user/ingredients/{id}", { params: { path: { id } }, body })),
-    onSuccess: () => invalidateIngredients(queryClient),
+    // 수정하면 서버가 같은 재료의 직접 등록 기록(manual_ingredient_expenses)도 고치므로 나의 소비도 다시 받게 한다
+    onSuccess: () =>
+      Promise.all([
+        invalidateIngredients(queryClient),
+        queryClient.invalidateQueries({ queryKey: expenseKeys.all }),
+      ]),
   });
 }
 
