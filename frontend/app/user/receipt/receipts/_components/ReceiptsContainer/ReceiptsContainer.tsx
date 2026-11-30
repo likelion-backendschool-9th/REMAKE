@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -14,6 +14,7 @@ import { formatDateRange, formatNumber, formatWon, formatYearMonth } from "@/lib
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
 
 import { StoreBadge } from "../../../_components/StoreBadge/StoreBadge";
+import { useReceiptCapture } from "../../../_lib/capture";
 import {
   formatAverageDiff,
   formatPurchaseDay,
@@ -25,7 +26,6 @@ import { ReceiptMonthSheet } from "../ReceiptMonthSheet/ReceiptMonthSheet";
 import styles from "./ReceiptsContainer.module.css";
 
 const RECEIPTS_PATH = "/user/receipt/receipts";
-const SCAN_PATH = "/user/receipt/scan";
 const PATTERNS_PATH = "/user/receipt/patterns";
 
 type ReceiptsContainerProps = {
@@ -50,7 +50,7 @@ export function ReceiptsContainer({
   today,
   initialMonthSheetOpen = false,
 }: ReceiptsContainerProps) {
-  const uploadId = useId();
+  const { openCamera, openUpload } = useReceiptCapture();
 
   return (
     <>
@@ -62,11 +62,10 @@ export function ReceiptsContainer({
       />
       <main className={styles.main}>
         <div className={styles.top}>
-          {/* 영수증 촬영: 카메라로 이동(카메라를 못 쓰면 그 화면에서 토스트) */}
-          <Link href={SCAN_PATH} className={styles.scan}>
+          <button type="button" onClick={openCamera} className={styles.scan}>
             <span className={styles.scanLabel}>쉽고 빠르게 재료 담기</span>
             <span className={styles.scanTitle}>영수증으로 재료 등록 하기</span>
-          </Link>
+          </button>
 
           <section className={styles.tools} aria-label="영수증 도구">
             <div className={styles.toolRow}>
@@ -76,11 +75,9 @@ export function ReceiptsContainer({
                 </span>
                 영수증 이미지 업로드
               </span>
-              {/* TODO: 고른 이미지로 OCR(API 20)을 보내고 결과 화면으로. 업로드 뒤 화면은 피그마 대기 */}
-              <input id={uploadId} type="file" accept="image/*" className={styles.srOnly} />
-              <label htmlFor={uploadId} className={styles.toolButton}>
+              <button type="button" onClick={openUpload} className={styles.toolButton}>
                 첨부하기
-              </label>
+              </button>
             </div>
             <div className={styles.toolRow}>
               <span className={styles.toolName}>
