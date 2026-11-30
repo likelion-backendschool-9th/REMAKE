@@ -13,13 +13,14 @@ docs/
 │  ├─ git-convention.md         브랜치·커밋·PR 규칙
 │  ├─ backend-convention.md     백엔드 코드 규칙 (헥사고날 구조, API 경로, 에러 형식, AI 생성, 이벤트 발행, 예약 작업)
 │  ├─ backend-testing.md        백엔드 테스트 작성법 (공통 통합 테스트 설정, Testcontainers)
-│  ├─ erd.md                    ERD·테이블 정의서 (테이블 29개, 컬럼, 관계, 구현 규칙)
+│  ├─ erd.md                    ERD·테이블 정의서 (테이블 31개, 컬럼, 관계, 구현 규칙)
 │  ├─ ci.md                     PR에서 도는 CI와 결과 읽는 법
 │  ├─ deployment.md             배포 구조, 서버 준비, 배포·롤백, 앱이 지켜야 할 배포 조건
+│  ├─ design-tokens.md          피그마 디자인 토큰을 CSS 변수로 만드는 방법
 │  └─ spec/                     기획 문서 영문 요약 (영문만 있음)
 │     ├─ domain-rules.md        비즈니스 규칙: 횟수 제한, 단위 14개, 카테고리 12개, 소비기한 상태, 영역별 규칙(구독 포함)
 │     ├─ api-summary.md         도메인별 전체 API 60개와 각 API가 발행하는 이벤트
-│     ├─ errors.md              에러 응답 형식과 에러 코드 59개
+│     ├─ errors.md              에러 응답 형식과 에러 코드 65개
 │     └─ events.md              이벤트 트래킹 규칙, 이벤트 79개, 지표 21개, 화면 코드 41개
 └─ developer/                   개발자용 (한글)
    ├─ agent-guide.md            루트 AGENTS.md 번역 (레포 공통 규칙, 제품 규칙, 문서 규칙)
@@ -29,6 +30,7 @@ docs/
    ├─ erd.md                    agent/erd.md 번역
    ├─ ci.md                     agent/ci.md 번역
    ├─ deployment.md             agent/deployment.md 번역
+   ├─ design-tokens.md          agent/design-tokens.md 번역
    ├─ frontend-agent-guide.md   frontend/AGENTS.md 번역 (프론트 필수 규칙)
    ├─ frontend-blueprint.md     frontend/blueprint.md 번역 (프론트 스택, 폴더, 라우트, 데이터 흐름, UI 정책, 이벤트 트래킹)
    └─ guide/                    영역별 구현 가이드 (한글만 있음)

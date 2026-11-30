@@ -35,7 +35,7 @@ com.remake
     └── common                  BaseCreatedEntity, BaseTimeEntity, 중복 요청 방지 필터 같은 공통 클래스
 ```
 
-기능 폴더와 테이블(ERD v3):
+기능 폴더와 테이블(ERD v4):
 
 | 기능 폴더 | 테이블 |
 |---|---|
@@ -59,9 +59,9 @@ com.remake
 - Controller는 `UseCase` 인터페이스만 부릅니다.
 - Service는 자기 기능의 `Port` 인터페이스와 다른 기능의 `UseCase` 인터페이스만 부릅니다.
 - 공통 클래스는 JPA Entity만 상속합니다. domain 객체는 상속하지 않습니다.
-  - 값이 수정되는 테이블(users, ingredients, meal_plan_slots, cart_items, shared_recipes)은 `BaseTimeEntity`(`created_at` + `updated_at`)를 상속합니다. 확정한 영수증은 수정하지 않으므로 `receipts`, `receipt_items`는 `BaseCreatedEntity`를 상속합니다.
+  - 값이 수정되는 테이블(users, subscriptions, ingredients, meal_plans, meal_plan_slots, cart_items, shared_recipes)은 `BaseTimeEntity`(`created_at` + `updated_at`)를 상속합니다. 확정한 영수증은 수정하지 않으므로 `receipts`, `receipt_items`는 `BaseCreatedEntity`를 상속합니다.
   - 나머지 테이블은 `BaseCreatedEntity`(`created_at`)를 상속합니다.
-  - 연결 테이블, 기준 데이터, 일별 집계, `events`는 상속하지 않습니다.
+  - 연결 테이블, 기준 데이터, `events`는 상속하지 않습니다. 일별 집계 테이블은 없습니다.
 
 ### 다른 기능의 데이터 쓰기
 
@@ -131,7 +131,7 @@ com.remake
 | 수량 / 단위 | `amount` / `unit` |
 | 영수증 | `receipt` |
 | 레시피 | `recipe` |
-| 요리했어요(요리 기록) | `cook` / `cookLog` |
+| 요리했어요 | `recipe_cook_logs` 테이블 없음. 차감은 `ingredient_logs`(`USED`), 완료는 `cook_completed` 이벤트, 오늘 식단 칸은 `cooked_at` |
 | 식단표 / 식단 칸 | `mealPlan` / `mealPlanSlot` |
 | 장바구니 | `cart` |
 | 공유 레시피 | `sharedRecipe` |
@@ -156,7 +156,7 @@ com.remake
 
 ## 응답과 에러
 
-성공하면 Response DTO를 감싸지 않고 그대로 돌려줍니다. `ApiResponse`, `CommonResponse`처럼 성공 응답을 감싸는 클래스(`{ data, meta }` 등)는 만들지 않습니다. 성공과 실패는 HTTP 상태 코드로 구분합니다. 생성은 201, 본문 없는 삭제는 204, 접수만 하고 나중에 처리(이벤트 수집)는 202, 나머지 성공은 200입니다.
+성공하면 Response DTO를 감싸지 않고 그대로 돌려줍니다. `ApiResponse`, `CommonResponse`처럼 성공 응답을 감싸는 클래스(`{ data, meta }` 등)는 만들지 않습니다. 성공과 실패는 HTTP 상태 코드로 구분합니다. 생성은 201, 본문 없는 삭제는 204, 접수만 하고 나중에 처리(이벤트 수집, 식단표 생성)는 202, 나머지 성공은 200입니다.
 
 계속 늘어나는 목록은 아래 모양으로 페이징합니다(`?page=0&size=20`, `PageResponse.from(page, XxxResponse::from)`). 커서 방식은 쓰지 않습니다. 개수가 정해진 기준 데이터(재료 카테고리 등)는 페이징하지 않고 배열로 줍니다.
 
@@ -179,7 +179,7 @@ com.remake
 - 날짜는 `2026-12-21`, 시각은 `2026-11-15T09:00:00+09:00` 형식으로 줍니다. 금액은 원 단위 정수입니다.
   - DTO에는 `LocalDate`, `LocalDateTime`을 그대로 씁니다. `+09:00`은 `global/config/JacksonConfig`가 붙이므로 DTO에서 `OffsetDateTime`이나 문자열로 바꾸지 않습니다. 초 아래는 버립니다.
   - 요청으로 받은 시각은 다른 시간대(`Z` 등)면 한국 시간으로 바꾸고, 시간대가 없으면 한국 시간으로 봅니다.
-- 필드 이름은 camelCase, enum 값은 이름 그대로(대문자 스네이크, `FRIDGE`, `SHARED_COPY`) 줍니다. DTO에도 enum 타입을 그대로 씁니다.
+- 필드 이름은 camelCase, enum 값은 이름 그대로(대문자 스네이크, `FRIDGE`, `USED`) 줍니다. 공유 저장 사본은 없습니다. DTO에도 enum 타입을 그대로 씁니다.
 - 값이 없으면 필드를 빼지 않고 `null`을 줍니다.
 - 도메인 객체나 JPA Entity를 그대로 응답으로 내보내지 않고 Response DTO로 바꿔서 줍니다.
 - 프론트는 OpenAPI 문서로 API 클라이언트를 만듭니다(`pnpm gen:api`). Controller의 반환 타입을 DTO로 분명히 쓰고, `Object`나 `Map`으로 돌려주지 않습니다. 문서는 로컬 백엔드의 `/v3/api-docs`, 화면은 `/swagger-ui.html`입니다. 로그인이 필요한 API는 Swagger에 `@SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)`로 쿠키 인증(OpenAPI `apiKey`, `in: cookie`, 이름 `ACCESS_TOKEN`)을 표시합니다(#42).
@@ -209,7 +209,7 @@ com.remake
 - 모든 조회는 토큰 주인의 데이터로 한정합니다. 다른 사용자의 리소스는 403이 아니라 404(`*_NOT_FOUND`)로 응답해서 있는지 없는지 알리지 않습니다.
 - 요청마다 `traceId`를 만들어 로그(MDC)에 넣고 에러 응답에도 담습니다. 스택 트레이스, SQL, 외부 서비스 에러 문구는 응답에 넣지 않습니다.
 - 시간 제한: 일반 요청 10초, OCR 30초, AI 레시피 생성 60초(식단표 생성은 202로 바로 응답하고 서버 작업으로 만들며, 작업 시간 제한은 미결, #122). 외부 서비스 시간 초과는 `OCR_TIMEOUT`·`AI_TIMEOUT`, 외부 서비스 오류는 `OCR_UPSTREAM_ERROR`·`AI_UPSTREAM_ERROR`로 바꿉니다.
-- 비즈니스 규칙(횟수 제한, 단위, 소비기한 상태, 영수증 보관)은 [`spec/domain-rules.md`](../agent/spec/domain-rules.md)(영문)에, 테이블 단위 규칙(낙관적 락, 삭제, 보관)은 [ERD](erd.md)에 있습니다.
+- 비즈니스 규칙(횟수 제한, 단위, 소비기한 상태, 영수증 보관)은 [`spec/domain-rules.md`](../agent/spec/domain-rules.md)(영문)에, 테이블 단위 규칙(삭제, 보관)은 [ERD](erd.md)에 있습니다. `version` 컬럼과 낙관적 락은 없습니다.
 
 ## AI 생성
 
