@@ -28,9 +28,26 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
   );
   const cameraRef = useRef<HTMLInputElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
+  // Suspense 안의 경로 감시 컴포넌트가 다시 마운트돼도 마지막 경로는 유지한다.
+  const previousPathRef = useRef<string | null>(null);
   const router = useRouter();
   const toast = useTimedToast<string>();
   const clearCapture = useCallback(() => setCapture(null), []);
+  const handlePathChange = useCallback(
+    (pathname: string) => {
+      const previousPath = previousPathRef.current;
+      if (previousPath === pathname) return;
+      previousPathRef.current = pathname;
+
+      const wasInScanFlow = previousPath?.startsWith(`${RECEIPT_SCAN_PATH}/`) ?? false;
+      const isInScanFlow = pathname.startsWith(`${RECEIPT_SCAN_PATH}/`);
+      // 목록에서 사진을 고른 직후에는 지우지 않는다. 재촬영 진입과 결과·편집 흐름 이탈만 초기화한다.
+      if (pathname === RECEIPT_SCAN_PATH || (wasInScanFlow && !isInScanFlow)) {
+        clearCapture();
+      }
+    },
+    [clearCapture],
+  );
 
   function openInput(input: HTMLInputElement | null) {
     try {
@@ -67,7 +84,7 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
     >
       {/* 동적 [id] 경로에서도 화면 전체가 usePathname 때문에 멈추지 않게 한다. */}
       <Suspense fallback={null}>
-        <CaptureLifecycle clearCapture={clearCapture} />
+        <CaptureLifecycle onPathChange={handlePathChange} />
       </Suspense>
       {children}
       <input
@@ -100,13 +117,12 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function CaptureLifecycle({ clearCapture }: { clearCapture: () => void }) {
+function CaptureLifecycle({ onPathChange }: { onPathChange: (pathname: string) => void }) {
   const pathname = usePathname();
 
   useEffect(() => {
-    // 재촬영 화면이나 목록으로 돌아오면 이전 사진을 버린다. 결과와 품목 편집 사이에서는 유지한다.
-    if (!pathname.startsWith(`${RECEIPT_SCAN_PATH}/`)) clearCapture();
-  }, [pathname, clearCapture]);
+    onPathChange(pathname);
+  }, [pathname, onPathChange]);
 
   return null;
 }
