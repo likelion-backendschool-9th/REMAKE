@@ -2,8 +2,10 @@ package com.remake.receipt.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -14,6 +16,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -33,6 +37,7 @@ import com.remake.ingredient.domain.IngredientCategory;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.ingredient.domain.StorageLocation;
+import com.remake.receipt.application.port.out.ReadReceiptTextPort;
 
 class ReceiptImageAnalysisServiceTest {
 
@@ -77,6 +82,55 @@ class ReceiptImageAnalysisServiceTest {
 						&& (long) properties.get("duration_ms") >= 0),
 				eq(EventTrackCommand.ofUser(USER_ID)));
 		verifyNoMoreInteractions(events);
+	}
+
+	@Test
+	void 미매칭_상품만_분류하고_사전에서_확인된_후보의_원본_수량과_가격을_유지한다() {
+		var reader = mock(ReadReceiptTextPort.class);
+		byte[] image = {1};
+		when(reader.read(image, Duration.ofSeconds(30))).thenReturn("""
+				품목명 수량 금액
+				동물복지 유정란 15개입 2개 4,500
+				감자 깎는 칼 1개 2,000
+				우유 2개 5,000
+				정체불명상품 1개 700
+				매콤한 컵라면 1개 1,400
+				우리콩 촌두부 2개 5,800
+				두부 물빼기 틀 1개 6,000
+				알 수 없는 상품 1개 1,000
+				""");
+		var catalogNames = List.of("달걀", "우유", "라면", "컵라면", "두부");
+		when(catalog.getCatalogNames()).thenReturn(catalogNames);
+		when(reader.classifyUnmatched(eq(List.of("동물복지 유정란 15개입", "감자 깎는 칼", "정체불명상품", "매콤한 컵라면",
+				"우리콩 촌두부", "두부 물빼기 틀", "알 수 없는 상품")),
+				argThat(timeout -> timeout.isPositive() && timeout.compareTo(Duration.ofSeconds(30)) < 0)))
+				.thenReturn(Map.of(0, "유정란", 2, "없는재료", 3, "라면", 4, "촌두부", 6, "촌두부"));
+		when(catalog.findCatalogItemByName("달걀")).thenReturn(Optional.of(
+				new IngredientCatalogItem(1L, 2L, "달걀", IngredientUnit.EA, 7, false)));
+		when(catalog.findCatalogItemByName("우유")).thenReturn(Optional.of(
+				new IngredientCatalogItem(3L, 2L, "우유", IngredientUnit.PACK, 7, false)));
+		when(catalog.findCatalogItemByName("컵라면")).thenReturn(Optional.of(
+				new IngredientCatalogItem(4L, 2L, "컵라면", IngredientUnit.EA, 7, false)));
+		when(catalog.findCatalogItemByName("두부")).thenReturn(Optional.of(
+				new IngredientCatalogItem(5L, 2L, "두부", IngredientUnit.EA, 7, false)));
+		when(ingredientUnits.resolveUnit("두부", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.EA);
+		when(ingredientUnits.resolveUnit("컵라면", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.EA);
+		when(categories.getIngredientCategory(2L)).thenReturn(new IngredientCategory(2L,
+				IngredientCategoryCode.ETC, "기타", null, StorageLocation.FRIDGE, 6));
+		when(ingredientUnits.resolveUnit("달걀", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.EA);
+		when(ingredientUnits.resolveUnit("우유", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.PACK);
+		var service = new ReceiptImageAnalysisService(reader, events, CLOCK, catalog, categories,
+				ingredientUnits, (userId, key) -> false);
+
+		var items = service.analyze(USER_ID, image).items();
+
+		assertThat(items).extracting(item -> item.name()).containsExactly("달걀", "우유", "컵라면", "두부");
+		assertThat(items.getFirst().source().name()).isEqualTo("동물복지 유정란 15개입");
+		assertThat(items.getFirst().source().totalPrice()).isEqualTo(4500);
+		assertThat(items.getFirst().amount()).isEqualByComparingTo("30");
+
+		doThrow(new BusinessException(ErrorCode.OCR_TIMEOUT)).when(reader).classifyUnmatched(any(), any());
+		assertThat(service.analyze(USER_ID, image).items()).extracting(item -> item.name()).containsExactly("우유");
 	}
 
 	@Test

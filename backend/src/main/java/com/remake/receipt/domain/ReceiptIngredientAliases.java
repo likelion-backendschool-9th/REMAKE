@@ -16,7 +16,9 @@ public final class ReceiptIngredientAliases {
 			Map.entry("삿포로(캔)", "맥주"),
 			Map.entry("아사히수퍼드라이생", "맥주"),
 			Map.entry("생생닭곰탕OKCOOK", "즉석국"),
-			Map.entry("볶은참깨", "참깨"));
+			Map.entry("볶은참깨", "참깨"),
+			Map.entry("유정란", "달걀"),
+			Map.entry("무정란", "달걀"));
 
 	private ReceiptIngredientAliases() {
 	}
