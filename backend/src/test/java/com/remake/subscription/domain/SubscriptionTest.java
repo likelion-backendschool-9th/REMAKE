@@ -21,6 +21,20 @@ class SubscriptionTest {
 	}
 
 	@Test
+	void 자동_연장은_가입일_일을_앵커로_말일_드리프트를_막는다() {
+		Subscription started = Subscription.start(1L, "cust-1", "enc-key", LocalDate.of(2026, 1, 31),
+				LocalDateTime.of(2026, 1, 31, 10, 0));
+		assertThat(started.nextBillingDate()).isEqualTo(LocalDate.of(2026, 2, 28));
+
+		Subscription afterFebruary = started.renew(LocalDate.of(2026, 2, 28));
+		assertThat(afterFebruary.currentPeriodStart()).isEqualTo(LocalDate.of(2026, 2, 28));
+		assertThat(afterFebruary.nextBillingDate()).isEqualTo(LocalDate.of(2026, 3, 31));
+
+		Subscription afterMarch = afterFebruary.renew(LocalDate.of(2026, 3, 31));
+		assertThat(afterMarch.nextBillingDate()).isEqualTo(LocalDate.of(2026, 4, 30));
+	}
+
+	@Test
 	void 해지_예약은_혜택을_유지하고_반복_호출은_그대로다() {
 		LocalDateTime created = LocalDateTime.of(2026, 3, 4, 10, 0);
 		Subscription active = Subscription.start(1L, "cust-1", "enc-key", LocalDate.of(2026, 3, 4), created);

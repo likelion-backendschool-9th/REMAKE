@@ -470,7 +470,7 @@ erDiagram
 | `billing_key` | varchar |  |  | 예 |  | 토스 자동결제 키(암호화 저장). 구독이 끝나면 비움 |
 | `price` | bigint |  |  | 아니오 | 9900 | 한 달 결제 금액(원) |
 | `current_period_start` | date |  |  | 아니오 |  | 이번 구독 기간 시작일 |
-| `next_billing_date` | date |  |  | 아니오 |  | 다음 결제일(시작일 + 1달, 그 날짜가 없으면 그달 말일). 해지 예약이면 이 날 구독이 끝남 |
+| `next_billing_date` | date |  |  | 아니오 |  | 다음 결제일(가입일 일 + 1달, 그 날짜가 없으면 그달 말일). 해지 예약이면 이 날 구독이 끝남 |
 | `canceled_at` | timestamp |  |  | 예 |  | 해지 예약 시각 |
 | `ended_at` | timestamp |  |  | 예 |  | 구독이 끝난 시각 |
 | `created_at` | timestamp |  |  | 아니오 |  | 구독 시작 시각 |
@@ -982,7 +982,7 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | 탈퇴와 구독 | 탈퇴하면 구독을 바로 끝냄(ENDED, billing_key 비움, 더 결제하지 않음). **`subscription_payments`는 파기**(탈퇴 후 결제 메모를 남기지 않음; #339, 문서 #349). 남은 기간은 환불하지 않음(11/24 약관 결정, 정책 12장 13 해결) |
 | 정리 작업 | 매일 새벽: 구매일 6개월 지난 영수증(이미지 포함), 같은 경계의 `receipt_first_applications`, 30일 지난 알림, 하루 지난 인증번호 삭제 |
 | 구독 시작 | 토스 카드 등록 → 서버가 billingKey 발급 → 첫 결제 성공하면 subscriptions(ACTIVE)·subscription_payments(DONE) 만들고 users.plan = PREMIUM. 첫 결제가 실패하면 구독을 만들지 않고 subscription_payments 행도 남기지 않음(E85로만 기록). 한도는 바로 구독 한도(레시피 하루 4회, 식단표 이번 달 4회·7일치) |
-| 구독 자동 연장 | 매일 새벽, next_billing_date가 오늘인 ACTIVE 구독을 billingKey로 결제. 성공하면 기간을 한 달 늘림. 실패하면 구독을 바로 끝냄(ENDED, billing_key 비움, users.plan = BASIC). 다시 구독하려면 카드를 새로 등록(11/24 약관 결정, 정책 12장 11 해결) |
+| 구독 자동 연장 | 매일 새벽, next_billing_date가 오늘 이하인 ACTIVE 구독을 billingKey로 결제. 성공하면 기간을 한 달 늘림(가입일 일 앵커). 실패하면 구독을 바로 끝냄(ENDED, billing_key 비움, users.plan = BASIC). 다시 구독하려면 카드를 새로 등록(11/24 약관 결정, 정책 12장 11 해결) |
 | 구독 해지 | 해지 예약은 status = CANCELED, canceled_at 기록. 다음 결제일 전날까지 PREMIUM 유지, 다음 결제일 새벽에 결제하지 않고 ENDED·billing_key 비움·users.plan = BASIC. 그 뒤 한도는 일반 한도(이번 달 이미 쓴 횟수는 그대로 셈) |
 | 신고 처리(운영자) | 글 단위로 처리. 그 글의 PENDING 신고를 모두 DONE으로 하고 result·handled_by·handled_at 기록. VIOLATION이면 shared_recipes.status = HIDDEN, DELETED면 DELETED이고 둘 다 user_sanctions에 다음 단계 한 행(1차 SHARE_BAN 7일·2차 SHARE_BAN 30일·3차 ACCOUNT_BAN 30일·4차 ACCOUNT_BAN 영구). NO_ISSUE면 글·제재 그대로. 대기 신고가 없으면 409(이미 처리됨). 단계를 정할 때 작성자 users 행을 잠금(UK(user_id+level)은 마지막 안전장치). 새 제재는 처리 시각부터 시작(이전 제재에 이어 붙이지 않음). 4차 이후에는 VIOLATION·DELETED도 글만 바꿈. 이미 준 주간 보상은 회수하지 않음(11/26 PR #292 리뷰) |
 | 생성 횟수 조정(운영자) | 늘리면 ADMIN_ADJUST 행(remaining = amount, 한 달 유효). 줄이면 amount 음수·remaining 0 행을 남기고, 남은 보상 행에서 기한 가까운 것부터 뺌(남은 보상보다 많이 줄일 수 없음) |
