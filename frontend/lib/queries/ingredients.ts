@@ -170,7 +170,7 @@ export function useDeleteIngredientMutation(id: number) {
 
 /**
  * 재료 사용·폐기(API 18). 남은 양에서 amount를 빼고, 0이 되면 서버가 재료를 지운다(deleted).
- * 어느 재료인지는 누를 때 정하므로 id를 변수로 받는다. 성공하면 목록·요약·상세를 다시 받는다.
+ * 어느 재료인지는 누를 때 정하므로 id를 변수로 받는다. 성공하면 목록·요약·상세와 나의 소비를 다시 받는다.
  * 양이 모자라거나(INSUFFICIENT_QUANTITY) 이미 없는(INGREDIENT_NOT_FOUND) 경우도 화면 값이 낡은 것이라 똑같이 다시 받는다.
  */
 export function useConsumeIngredientMutation() {
@@ -186,8 +186,13 @@ export function useConsumeIngredientMutation() {
           body,
         }),
       ),
-    // 상세도 다시 받게 한다: 수정 화면이 예전 수량을 보이면 사용 기록이 생겨 수량을 고칠 수 없는데도 고치려 하게 된다
-    onSuccess: () => invalidateIngredients(queryClient),
+    // 상세도 다시 받게 한다: 수정 화면이 예전 수량을 보이면 사용 기록이 생겨 수량을 고칠 수 없는데도 고치려 하게 된다.
+    // 폐기하면 나의 소비의 버린 식비(API 25)와 버린 식재료(API 72)가 바뀌므로 소비도 다시 받게 한다(사용은 구분하지 않고 같이)
+    onSuccess: () =>
+      Promise.all([
+        invalidateIngredients(queryClient),
+        queryClient.invalidateQueries({ queryKey: expenseKeys.all }),
+      ]),
     onError: (error) => {
       if (
         isApiError(error) &&
