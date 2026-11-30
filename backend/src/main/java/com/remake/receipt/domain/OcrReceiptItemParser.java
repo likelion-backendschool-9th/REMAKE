@@ -30,7 +30,7 @@ public class OcrReceiptItemParser {
 			"^(?<name>P\\h*\\p{IsHangul}.*?)\\h+\\[" + MONEY + "\\]$");
 	private static final Pattern PACK_LABEL = Pattern.compile("^(.+?)\\h+[1|\\]ㅣ]\\h*(봉지|봉|팩|캔|병|통|망|판|세트|묶음)$");
 	private static final Pattern PRODUCT_VOLUME = Pattern.compile(
-			"(?<![\\d.,])(" + QUANTITY + ")\\h*(kg|ml|g|l|킬로그램|밀리리터|그램|리터|㎏|㎖|ℓ)$",
+			"(?:\\(\\h*)?(?<![\\d.,])(" + QUANTITY + ")\\h*(kg|ml|g|l|킬로그램|밀리리터|그램|리터|㎏|㎖|ℓ)(?:\\h*\\))?$",
 			Pattern.CASE_INSENSITIVE);
 	private static final Pattern MULTIPACK_PREFIX = Pattern.compile("[0-9]\\h*[xX×*]\\h*$");
 

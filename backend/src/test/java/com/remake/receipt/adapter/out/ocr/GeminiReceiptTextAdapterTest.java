@@ -13,6 +13,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 import com.remake.global.config.GeminiProperties;
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
+import com.remake.receipt.application.port.out.ReadReceiptTextPort.ClassifiedFood;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -53,6 +55,32 @@ class GeminiReceiptTextAdapterTest {
 				.isEqualTo("https://gemini.example/v1beta/models/gemini-custom:generateContent");
 		assertThat(request.getValue().headers().firstValue("x-goog-api-key")).contains("test-key");
 		assertThat(request.getValue().timeout()).contains(Duration.ofSeconds(2));
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void 분류_응답에서_중복_인덱스와_범위를_벗어난_후보를_제외한다() {
+		var json = JsonMapper.builder().build();
+		HttpResponse<String> response = mock(HttpResponse.class);
+		when(response.statusCode()).thenReturn(200);
+		var envelope = json.createObjectNode();
+		envelope.putArray("candidates").addObject().put("finishReason", "STOP")
+				.putObject("content").putArray("parts").addObject().put("text", """
+						[
+						  {"index":0,"name":"햇감자","baseName":"감자"},
+						  {"index":1,"name":"사과"},
+						  {"index":1,"name":"배"},
+						  {"index":"2","name":"두부"},
+						  {"index":10,"name":"고등어"}
+						]
+						""");
+		when(response.body()).thenReturn(json.writeValueAsString(envelope));
+		when(http.sendAsync(any(), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+				.thenReturn(CompletableFuture.completedFuture(response));
+		var adapter = new GeminiReceiptTextAdapter(new GeminiProperties("test-key", null, null, null), json, http);
+
+		assertThat(adapter.classifyUnmatched(List.of("햇감자", "과일세트", "두부틀"), Duration.ofSeconds(2)))
+				.hasSize(1).containsEntry(0, new ClassifiedFood("햇감자", "감자"));
 	}
 
 	@Test

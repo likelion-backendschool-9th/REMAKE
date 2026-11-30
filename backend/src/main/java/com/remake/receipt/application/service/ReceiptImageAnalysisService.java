@@ -4,9 +4,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
 
@@ -19,11 +22,13 @@ import com.remake.global.error.ErrorCode;
 import com.remake.ingredient.application.port.in.GetIngredientCatalogUseCase;
 import com.remake.ingredient.application.port.in.GetIngredientCategoriesUseCase;
 import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase;
+import com.remake.ingredient.domain.IngredientCatalogItem;
 import com.remake.receipt.application.port.in.AnalyzeReceiptImageUseCase;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase.Volume;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase.VolumeScope;
 import com.remake.receipt.application.port.out.FindDuplicateReceiptPort;
 import com.remake.receipt.application.port.out.ReadReceiptTextPort;
+import com.remake.receipt.application.port.out.ReadReceiptTextPort.ClassifiedFood;
 import com.remake.receipt.domain.OcrReceiptHeader;
 import com.remake.receipt.domain.OcrReceiptItemParser;
 import com.remake.receipt.domain.OcrReceiptItemParser.Item;
@@ -36,6 +41,13 @@ import lombok.RequiredArgsConstructor;
 class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 
 	private static final Duration OCR_TIMEOUT = Duration.ofSeconds(30);
+	// 식품명이 용도를 꾸미더라도 판매품 자체가 명백한 도구·생활용품인 경우를 제외한다.
+	// 도구명 뒤의 크기·포장 옵션(대형, 2P 등)이 있어도 같은 비식품으로 본다.
+	private static final Pattern NON_FOOD_PRODUCT = Pattern.compile(
+			"(?:세제|세정제|섬유유연제|비누|샴푸|바디워시|수세미|세척솔|면봉|국자|계량컵|볶음스푼|조리스푼|"
+					+ "깎는칼|절단기|(?:물빼기|성형|베이킹)틀|보관(?:용기|트레이)|모형|사료|(?:반려견|반려묘)간식)"
+					+ "(?:(?:\\([^()]*\\))|대형|특대|중형|소형|[0-9]+[pP]|[0-9]+(?:개입|입|개|매|ml|g))*$",
+			Pattern.CASE_INSENSITIVE);
 	private final ReadReceiptTextPort receiptText;
 	private final EventTracker eventTracker;
 	private final Clock clock;
@@ -50,7 +62,7 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 		long started = System.nanoTime();
 		Scan scan;
 		try {
-			scan = readReceipt(userId, image);
+			scan = readReceipt(userId, image, started);
 		}
 		catch (BusinessException e) {
 			eventTracker.track(EventName.RECEIPT_SCAN_FAILED, Screen.RECEIPT_SCAN,
@@ -65,15 +77,15 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 		return scan.result();
 	}
 
-	private Scan readReceipt(Long userId, byte[] image) {
+	private Scan readReceipt(Long userId, byte[] image, long started) {
 		String text = receiptText.read(image, OCR_TIMEOUT);
 		var header = OcrReceiptHeader.parse(text);
 		checkPurchasedOn(header);
 		var candidates = itemParser.parse(text);
-		var foodItems = matchFood(candidates, header);
 		if (candidates.isEmpty()) {
 			throw new BusinessException(ErrorCode.RECEIPT_NOT_RECOGNIZED);
 		}
+		var foodItems = matchFood(candidates, header, started);
 		if (foodItems.isEmpty()) {
 			throw new BusinessException(ErrorCode.RECEIPT_NO_FOOD_ITEMS);
 		}
@@ -91,41 +103,159 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 		}
 	}
 
-	private List<ScannedItem> matchFood(List<Item> items, OcrReceiptHeader header) {
-		var foodItems = new ArrayList<ScannedItem>();
-		for (Item item : items) {
-			var match = catalog.findCatalogItemByName(item.name());
-			String baseName = item.nameWithoutPackageVolume();
-			String registrationName = item.name();
-			if (match.isEmpty() && !baseName.equals(item.name())) {
-				match = catalog.findCatalogItemByName(baseName);
-				registrationName = baseName;
+	private List<ScannedItem> matchFood(List<Item> items, OcrReceiptHeader header, long started) {
+		var matched = new HashMap<Integer, IngredientCatalogItem>();
+		var unmatched = new ArrayList<Integer>();
+		for (int index = 0; index < items.size(); index++) {
+			var entry = findCatalogItem(items.get(index));
+			if (entry.isPresent()) {
+				matched.put(index, entry.get());
+			} else {
+				unmatched.add(index);
 			}
-			if (match.isEmpty()) {
-				String alias = ReceiptIngredientAliases.resolve(baseName);
-				if (alias != null) {
-					match = catalog.findCatalogItemByName(alias);
-					registrationName = alias;
+		}
+		if (!unmatched.isEmpty()) {
+			try {
+				Duration remaining = OCR_TIMEOUT.minusNanos(System.nanoTime() - started);
+				if (remaining.isNegative() || remaining.isZero()) {
+					throw new BusinessException(ErrorCode.OCR_TIMEOUT);
+				}
+				var names = unmatched.stream().map(index -> items.get(index).name()).toList();
+				var suggestions = receiptText.classifyUnmatched(names, remaining);
+				var catalogNames = suggestions.isEmpty() ? List.<String>of() : catalog.getCatalogNames();
+				for (int position = 0; position < unmatched.size(); position++) {
+					var suggestion = suggestions.get(position);
+					if (suggestion != null) {
+						int index = unmatched.get(position);
+						findClassifiedCatalogItem(items.get(index).name(), suggestion, catalogNames)
+								.ifPresent(entry -> matched.put(index, entry));
+					}
+				}
+			} catch (BusinessException failure) {
+				if (matched.isEmpty() || (failure.getErrorCode() != ErrorCode.OCR_TIMEOUT
+						&& failure.getErrorCode() != ErrorCode.OCR_UPSTREAM_ERROR)) {
+					throw failure;
 				}
 			}
-			if (match.isEmpty()) {
-				continue;
+		}
+		var foodItems = new ArrayList<ScannedItem>();
+		for (int index = 0; index < items.size(); index++) {
+			var entry = matched.get(index);
+			if (entry != null) {
+				foodItems.add(toScannedItem(items.get(index), entry, header));
 			}
-			var entry = match.get();
-			var category = categories.getIngredientCategory(entry.categoryId());
-			var expirationDate = header.purchasedOn() == null ? null
-					: header.purchasedOn().plusDays(category.defaultShelfLifeDays());
-			var unit = ingredientUnits.resolveUnit(registrationName, category.code());
-			var parsedVolume = item.volume();
-			var volume = parsedVolume == null ? null : new Volume(parsedVolume.amount(), parsedVolume.unit(),
-					VolumeScope.valueOf(parsedVolume.scope().name()));
-			var quantity = ReceiptQuantity.calculate(unit, item.purchaseQuantity(), volume,
-					item.packageUnit() != null, item.unitsPerPackage());
-			var amount = ReceiptQuantity.isValid(quantity) ? quantity.stripTrailingZeros() : null;
-			foodItems.add(new ScannedItem(item, registrationName, category.code(), category.defaultStorage(),
-					expirationDate, amount, unit));
 		}
 		return foodItems;
+	}
+
+	private Optional<IngredientCatalogItem> findClassifiedCatalogItem(String productName, ClassifiedFood suggestion,
+			List<String> catalogNames) {
+		if (NON_FOOD_PRODUCT.matcher(compactName(productName)).find()) {
+			return Optional.empty();
+		}
+		return findSuggestedCatalogItem(productName, suggestion.name(), catalogNames)
+				.or(() -> findSuggestedCatalogItem(productName, suggestion.baseName(), catalogNames));
+	}
+
+	private Optional<IngredientCatalogItem> findSuggestedCatalogItem(String productName, String suggestedName,
+			List<String> catalogNames) {
+		if (suggestedName == null) {
+			return Optional.empty();
+		}
+		String compactSuggestion = compactName(suggestedName);
+		boolean hasSourceEvidence = compactSuggestion.length() > 1
+				? Pattern.compile(Pattern.quote(compactSuggestion) + "(?![\\p{P}\\p{S}]*(?:향|맛|모양|용))")
+						.matcher(compactName(productName)).find()
+				: List.of(productName.split("[^\\p{L}]+")).contains(compactSuggestion);
+		if (!hasSourceEvidence) {
+			return Optional.empty();
+		}
+		String preferred = preferSpecificName(productName, suggestedName, catalogNames);
+		var exact = catalog.findCatalogItemByName(preferred);
+		if (exact.isPresent()) {
+			return exact;
+		}
+		String alias = ReceiptIngredientAliases.resolve(suggestedName);
+		if (alias != null) {
+			return catalog.findCatalogItemByName(alias);
+		}
+
+		// 상품명에서 확인한 세부 식품명 안의 사전 기준명으로 되돌린다.
+		String best = null;
+		int bestLength = 0;
+		boolean ambiguous = false;
+		for (String candidate : catalogNames) {
+			String compact = compactName(candidate);
+			if (compact.length() < 2 || !compactSuggestion.endsWith(compact)) {
+				continue;
+			}
+			if (compact.length() > bestLength) {
+				best = candidate;
+				bestLength = compact.length();
+				ambiguous = false;
+			} else if (compact.length() == bestLength) {
+				ambiguous = true;
+			}
+		}
+		return best == null || ambiguous ? Optional.empty() : catalog.findCatalogItemByName(best);
+	}
+
+	private static String compactName(String name) {
+		return name.replaceAll("\\s+", "");
+	}
+
+	private String preferSpecificName(String productName, String suggestedName, List<String> catalogNames) {
+		String compactProduct = compactName(productName);
+		String compactSuggestion = compactName(suggestedName);
+		String best = suggestedName;
+		int bestLength = compactSuggestion.length();
+		boolean ambiguous = false;
+		for (String candidate : catalogNames) {
+			String compactCandidate = compactName(candidate);
+			int length = compactCandidate.length();
+			if (length <= compactSuggestion.length() || !compactCandidate.endsWith(compactSuggestion)
+					|| !compactProduct.contains(compactCandidate)) {
+				continue;
+			}
+			if (length > bestLength) {
+				best = candidate;
+				bestLength = length;
+				ambiguous = false;
+			} else if (length == bestLength) {
+				ambiguous = true;
+			}
+		}
+		return ambiguous ? suggestedName : best;
+	}
+
+	private Optional<IngredientCatalogItem> findCatalogItem(Item item) {
+		String baseName = item.nameWithoutPackageVolume();
+		var match = catalog.findCatalogItemByName(item.name());
+		if (match.isEmpty() && !baseName.equals(item.name())) {
+			match = catalog.findCatalogItemByName(baseName);
+		}
+		if (match.isEmpty()) {
+			String alias = ReceiptIngredientAliases.resolve(baseName);
+			if (alias != null) {
+				match = catalog.findCatalogItemByName(alias);
+			}
+		}
+		return match;
+	}
+
+	private ScannedItem toScannedItem(Item item, IngredientCatalogItem entry, OcrReceiptHeader header) {
+		var category = categories.getIngredientCategory(entry.categoryId());
+		var expirationDate = header.purchasedOn() == null ? null
+				: header.purchasedOn().plusDays(category.defaultShelfLifeDays());
+		var unit = ingredientUnits.resolveUnit(entry.name(), category.code());
+		var parsedVolume = item.volume();
+		var volume = parsedVolume == null ? null : new Volume(parsedVolume.amount(), parsedVolume.unit(),
+				VolumeScope.valueOf(parsedVolume.scope().name()));
+		var quantity = ReceiptQuantity.calculate(unit, item.purchaseQuantity(), volume,
+				item.packageUnit() != null, item.unitsPerPackage());
+		var amount = ReceiptQuantity.isValid(quantity) ? quantity.stripTrailingZeros() : null;
+		return new ScannedItem(item, entry.name(), category.code(), category.defaultStorage(), expirationDate,
+				amount, unit);
 	}
 
 	private record Scan(Result result, int candidateCount) {

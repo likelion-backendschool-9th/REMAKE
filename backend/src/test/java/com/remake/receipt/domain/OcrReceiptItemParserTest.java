@@ -13,6 +13,25 @@ class OcrReceiptItemParserTest {
 	private final OcrReceiptItemParser parser = new OcrReceiptItemParser();
 
 	@Test
+	void 상품명_끝의_괄호_안_중량을_포장당_중량으로_읽는다() {
+		var items = parser.parse("""
+				품목명 수량 금액
+				유기농 모둠쌈(300g) 2 4,780
+				모둠쌈 1봉 2,390
+				동원비피더스명장12입 1 3,980
+				""");
+
+		assertThat(items).hasSize(3);
+		assertThat(items.getFirst().nameWithoutPackageVolume()).isEqualTo("유기농 모둠쌈");
+		assertThat(items.getFirst().volume().amount()).isEqualByComparingTo("300");
+		assertThat(items.getFirst().volume().scope()).isEqualTo(OcrReceiptItemParser.VolumeScope.PER_PACK);
+		assertThat(items.get(1).volume()).isNull();
+		assertThat(items.getLast().unitsPerPackage()).isEqualByComparingTo("12");
+		assertThat(items.getLast().packageUnit()).isEqualTo(IngredientUnit.PACK);
+		assertThat(items.getLast().nameWithoutPackageVolume()).isEqualTo("동원비피더스명장");
+	}
+
+	@Test
 	void 상품명_용량과_구매_전체량과_미확인_수량을_구분한다() {
 		var items = parser.parse("""
 				상품명 단가 수량 금액

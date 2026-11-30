@@ -19,6 +19,11 @@ class IngredientCatalogPersistenceAdapter implements LoadIngredientCatalogPort {
 	private final IngredientCatalogJpaRepository repository;
 
 	@Override
+	public List<String> loadNames() {
+		return repository.findCatalogNames();
+	}
+
+	@Override
 	public List<IngredientCatalogItem> loadByIds(Collection<Long> ids) {
 		return repository.findAllById(ids).stream()
 				.map(IngredientCatalogJpaEntity::toDomain)
