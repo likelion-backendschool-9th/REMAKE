@@ -11,21 +11,46 @@ import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { IconButton } from "@/components/IconButton/IconButton";
 import { IngredientForm, type IngredientSheet } from "@/components/IngredientForm/IngredientForm";
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
+import { ResultState } from "@/components/ResultState/ResultState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
+import { TextButton } from "@/components/TextButton/TextButton";
+import { Toast } from "@/components/Toast/Toast";
+import { useTimedToast } from "@/hooks/useTimedToast";
+import { isApiError } from "@/lib/api/client";
+import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
+import { track, trackErrorShown } from "@/lib/events";
 import {
   describeIngredient,
   type IngredientDetail,
   type IngredientDraft,
-  isDraftChanged,
   isDraftComplete,
   toDraft,
 } from "@/lib/ingredient-form";
 import { getCategoryImage } from "@/lib/ingredients";
+import {
+  useDeleteIngredientMutation,
+  useIngredientQuery,
+  useIngredientUnitResolver,
+  useUpdateIngredientMutation,
+} from "@/lib/queries/ingredients";
+
+import {
+  AMOUNT_LOCKED_MESSAGE,
+  editedFields,
+  toIngredientDetail,
+  toUpdateBody,
+} from "../../_lib/update-body";
 
 import styles from "./EditIngredientContainer.module.css";
 
+const LIST_PATH = "/user/fridge/ingredients";
+
 type EditIngredientContainerProps = {
+  /** 실제 화면(/user/fridge/ingredients/[id]/edit)에서 켠다. 켜면 재료(API 13)를 서버에서 불러와 수정(API 16)·삭제(API 17)를 서버로 하고, 꺼 두면 아래 값(미리보기)만 쓴다 */
+  live?: boolean;
+  /** 주소의 재료 id(live). 양의 정수가 아니면 null이고 "재료를 찾을 수 없어요"를 보인다 */
+  ingredientId?: number | null;
   /** 저장된 재료(API 13). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
   ingredient?: IngredientDetail;
   /** 처음 입력 값. 미리보기용, 기본은 저장된 값 그대로 */
@@ -41,10 +66,56 @@ type EditIngredientContainerProps = {
  * 바뀐 값이 있고 필수 값이 모두 있을 때만 "재료 수정" 버튼이 켜진다(API 16은 바뀐 값만 보냄).
  * 상태: 불러오는 중 / 기본 / 값을 바꿈(피그마 p2.1) / 값 시트 / 삭제 확인 모달.
  */
-export function EditIngredientContainer({ ingredient, ...rest }: EditIngredientContainerProps) {
+export function EditIngredientContainer({
+  live = false,
+  ingredientId = null,
+  ingredient: previewIngredient,
+  ...rest
+}: EditIngredientContainerProps) {
+  const router = useRouter();
+  const query = useIngredientQuery(ingredientId ?? 0, { enabled: live && ingredientId !== null });
+  const ingredient =
+    live && query.data ? toIngredientDetail(query.data) : live ? undefined : previewIngredient;
+
+  if (live && (ingredientId === null || (query.isError && !query.data))) {
+    const isNotFound =
+      ingredientId === null || (isApiError(query.error) && query.error.status === 404);
+    return (
+      <>
+        <SubHeader title="재료 수정" />
+        <main className={styles.state}>
+          <ResultState
+            variant="error"
+            title="재료를 불러오지 못했어요"
+            description={
+              isNotFound
+                ? getErrorMessageByCode("INGREDIENT_NOT_FOUND")
+                : getErrorMessage(query.error)
+            }
+            action={
+              <div className={styles.stateActions}>
+                {!isNotFound && <Button onClick={() => void query.refetch()}>다시 시도</Button>}
+                <TextButton tone="neutral" onClick={() => router.replace(LIST_PATH)}>
+                  냉장고로
+                </TextButton>
+              </div>
+            }
+          />
+        </main>
+      </>
+    );
+  }
   if (!ingredient) return <EditIngredientLoading />;
   // 재료가 바뀌면 입력 값을 처음부터 다시 잡는다
-  return <EditIngredientBody key={ingredient.id} ingredient={ingredient} {...rest} />;
+  return (
+    <EditIngredientBody
+      key={ingredient.id}
+      ingredient={ingredient}
+      live={live}
+      unitFollowsName={query.data?.unitFollowsName}
+      {...rest}
+    />
+  );
 }
 
 /** 불러오는 중: 요약 줄과 카드 자리만 회색으로, 버튼은 막는다 */
@@ -69,27 +140,72 @@ function EditIngredientLoading() {
 }
 
 function EditIngredientBody({
+  live = false,
+  unitFollowsName,
   ingredient,
   initialDraft,
   initialSheet = null,
   initialDeleteOpen = false,
-}: EditIngredientContainerProps & { ingredient: IngredientDetail }) {
+}: EditIngredientContainerProps & {
+  ingredient: IngredientDetail;
+  /** 지금 단위가 이름·카테고리의 사전 단위와 같은지(API 13). false면 단위를 다시 받지 않고 그대로 둔다 */
+  unitFollowsName?: boolean;
+}) {
   const router = useRouter();
   const [draft, setDraft] = useState(() => initialDraft ?? toDraft(ingredient));
   const [isDeleteOpen, setIsDeleteOpen] = useState(initialDeleteOpen);
+  const toast = useTimedToast<string>();
+  const updateMutation = useUpdateIngredientMutation(ingredient.id);
+  const deleteMutation = useDeleteIngredientMutation(ingredient.id);
+  const resolveUnit = useIngredientUnitResolver();
 
-  const canSubmit = isDraftComplete(draft) && isDraftChanged(draft, ingredient);
+  // 보낼 값(바뀐 필드만)이 있을 때만 저장할 수 있다. 단위만 다르거나 이름이 앞뒤 공백만 다르면 보낼 것이 없어 끈다(빈 PATCH 방지)
+  const body = toUpdateBody(draft, ingredient);
+  const canSubmit =
+    isDraftComplete(draft) &&
+    Object.keys(body).length > 0 &&
+    !updateMutation.isPending &&
+    !deleteMutation.isPending;
+
+  const showError = (error: unknown, fallback?: string) => {
+    trackErrorShown(error);
+    toast.show(fallback ?? getErrorMessage(error));
+  };
 
   const handleSubmit = () => {
-    // TODO: API 16(PATCH /user/ingredients/{id})으로 바뀐 값만 보내고 목록·상세 쿼리를 무효화한 뒤 냉장고로.
-    // 사용·폐기 기록이 있으면 수량 변경은 INVALID_INPUT(fieldErrors)으로 거절된다
+    if (!live || !canSubmit) return;
+    updateMutation.mutate(body, {
+      onSuccess: () => {
+        // E23: 바꾼 값마다 한 건
+        for (const edit_field of editedFields(body)) track("ingredient_edited", { edit_field });
+        router.replace(LIST_PATH);
+      },
+      onError: (error) => {
+        // 사용·폐기 기록이 있는 재료의 수량 수정은 fieldErrors 없는 INVALID_INPUT으로 거절된다. 다른 입력 오류와 구분해 안내
+        const amountLocked =
+          body.amount !== undefined &&
+          isApiError(error) &&
+          error.code === "INVALID_INPUT" &&
+          error.fieldErrors.length === 0;
+        showError(error, amountLocked ? AMOUNT_LOCKED_MESSAGE : undefined);
+      },
+    });
   };
 
   const handleDelete = () => {
     // 다른 화면으로 가기 전에 먼저 닫는다(blueprint §7.1)
     setIsDeleteOpen(false);
-    // TODO: API 17(DELETE /user/ingredients/{id}) 뒤 목록 쿼리를 무효화한다
-    router.replace("/user/fridge/ingredients");
+    if (!live) {
+      router.replace(LIST_PATH);
+      return;
+    }
+    deleteMutation.mutate(undefined, {
+      onSuccess: () => {
+        track("ingredient_deleted", { category_code: ingredient.categoryCode });
+        router.replace(LIST_PATH);
+      },
+      onError: (error) => showError(error),
+    });
   };
 
   return (
@@ -112,7 +228,14 @@ function EditIngredientBody({
           description={describeIngredient(ingredient)}
         />
         <div className={styles.form}>
-          <IngredientForm draft={draft} onChange={setDraft} initialSheet={initialSheet} />
+          <IngredientForm
+            draft={draft}
+            onChange={setDraft}
+            initialSheet={initialSheet}
+            resolveUnit={live ? resolveUnit : undefined}
+            keepUnit={live && unitFollowsName === false}
+            onUnitError={(error) => showError(error)}
+          />
         </div>
       </main>
       <BottomBar>
@@ -131,6 +254,15 @@ function EditIngredientBody({
         confirmLabel="삭제"
         tone="danger"
       />
+
+      {/* 문구를 바꿔 끼우면 읽히도록 항상 그려 두는 영역(blueprint §6.3) */}
+      <div className={styles.toastArea} role="status" aria-live="polite">
+        {toast.value && (
+          <Toast variant="error" isLeaving={toast.isLeaving} onLeft={toast.remove}>
+            {toast.value}
+          </Toast>
+        )}
+      </div>
     </>
   );
 }
