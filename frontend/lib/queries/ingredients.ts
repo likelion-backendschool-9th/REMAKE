@@ -12,6 +12,7 @@ export type FridgeIngredientListData = components["schemas"]["FridgeIngredientLi
 export const ingredientKeys = {
   all: ["ingredients"] as const,
   list: () => ["ingredients", "list"] as const,
+  summary: () => ["ingredients", "summary"] as const,
 };
 
 export function useIngredientsQuery(options?: { enabled?: boolean }) {
