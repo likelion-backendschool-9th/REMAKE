@@ -65,7 +65,7 @@ type IngredientFormProps = {
  */
 export function IngredientForm({
   draft,
-  onChange,
+  onChange: onChangeDraft,
   textSheetCopy,
   initialSheet = null,
   resolveUnit,
@@ -80,6 +80,11 @@ export function IngredientForm({
   useEffect(() => {
     latestDraft.current = draft;
   });
+  // 바꾸는 즉시 최신 값을 적어 둔다(캐시된 단위 응답이 렌더 전에 와도 방금 바꾼 값에 합쳐짐)
+  const onChange = (next: IngredientDraft) => {
+    latestDraft.current = next;
+    onChangeDraft(next);
+  };
 
   const update = (patch: Partial<IngredientDraft>) => {
     onChange({ ...draft, ...patch });
