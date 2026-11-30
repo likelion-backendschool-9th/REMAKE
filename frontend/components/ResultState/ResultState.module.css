@@ -1,6 +1,6 @@
 /* 피그마 7. 목록 행·카드 > 결과 안내: 원 72(아이콘 32), 원-제목 20, 제목-본문 8, 가운데 정렬
    오류 원 bg/badge-danger·아이콘 text/danger, 안내 원 bg/primary-subtle·아이콘 text/primary
-   로딩: 바탕 원(bg/primary-subtle) 위에 파란 호, 굵기 6
+   로딩: 공용 Spinner(지름 72, 바탕 원 bg/primary-subtle 위에 파란 호, 굵기 6)
    제목 Remake/header·text/strong, 본문 Remake/content-regular·text/sub */
 .result {
   display: flex;
@@ -34,36 +34,6 @@
 .icon {
   width: 2rem;
   height: 2rem;
-}
-
-.spinner {
-  width: 100%;
-  height: 100%;
-  transform: rotate(-90deg);
-  animation: spin 1s linear infinite;
-}
-
-.track {
-  stroke: var(--color-bg-primary-subtle);
-}
-
-.arc {
-  stroke: var(--color-brand-primary);
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(-90deg);
-  }
-  to {
-    transform: rotate(270deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation-duration: 3s;
-  }
 }
 
 .title {
