@@ -3,12 +3,12 @@
 import { useMutation } from "@tanstack/react-query";
 
 import { api, createApiFetch, TIMEOUT_MS, unwrap } from "@/lib/api/client";
-import type { components } from "@/lib/api/schema";
 import { track } from "@/lib/events";
 
 import type { ReceiptCapture } from "./capture";
+import type { ReceiptScanResponse } from "./scan";
 
-export type ReceiptScanResponse = components["schemas"]["ScanResponse"];
+export type { ReceiptScanResponse } from "./scan";
 
 const ocrFetch = createApiFetch(TIMEOUT_MS.ocr);
 
