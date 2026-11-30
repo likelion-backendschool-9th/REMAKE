@@ -18,3 +18,16 @@
   color: var(--color-text-sub);
   font: var(--font-assist);
 }
+
+/* 화면에는 안 보이고 스크린 리더만 읽는 문구(불러오는 중) */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

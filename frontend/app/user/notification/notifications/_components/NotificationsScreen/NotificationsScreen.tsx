@@ -8,7 +8,7 @@ import { NotificationsContainer } from "../NotificationsContainer/NotificationsC
 /**
  * 알림 화면 실제 연결: 목록을 API 44에서 페이지 단위로 받아 컨테이너에 넘긴다. 열람 이벤트(E68)는 쿼리에서 보낸다.
  * 목록 끝(공용 LoadMore)에서 다음 페이지를 받고, 받는 동안 스피너를, 실패하면 "다시 불러오기"를 보인다.
- * 다음 페이지 요청이 실패해도 받은 목록은 그대로 둔다(첫 페이지 실패일 때만 오류 화면).
+ * 다음 페이지·재조회가 실패해도 캐시에 받은 목록이 있으면 그대로 둔다(data === undefined일 때만 오류 화면).
  */
 export function NotificationsScreen() {
   const query = useNotificationListQuery();

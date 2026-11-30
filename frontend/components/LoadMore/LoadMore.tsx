@@ -29,7 +29,7 @@ type LoadMoreProps = {
  * - 다음 페이지가 있으면: 화면 끝에 가까워질 때 자동으로 받고, 받는 동안 작은 스피너(Spinner 24)
  * - 다음 페이지를 못 받으면: 문구와 "다시 불러오기". 자동으로 되풀이하지 않는다
  * - 마지막 페이지면: 아무것도 그리지 않는다
- * 화면 쪽은 useInfiniteQuery에 lib/api/paging.ts의 FIRST_PAGE·getNextPageParam을 넣고, 이 컴포넌트에 결과를 넘긴다.
+ * 화면 쪽은 useInfiniteQuery에 lib/api/paging.ts의 FIRST_PAGE·getNextPageParam·flattenPages(select)를 쓰고, 이 컴포넌트에 결과를 넘긴다.
  */
 export function LoadMore({
   query,
@@ -46,8 +46,9 @@ export function LoadMore({
 
   if (!hasNextPage) return null;
 
+  // role="status"는 항상 두고 안의 문구만 바꿔, 스피너가 나타날 때 스크린 리더가 읽도록 한다
   return (
-    <div ref={sentinelRef} className={cx(styles.root, className)}>
+    <div ref={sentinelRef} className={cx(styles.root, className)} role="status">
       {isFetchNextPageError && !isFetchingNextPage ? (
         <div className={styles.error} role="alert">
           <p className={styles.message}>{errorMessage}</p>
@@ -57,8 +58,9 @@ export function LoadMore({
         </div>
       ) : (
         // 받기 전(화면 끝에 닿기 전)에도 자리를 잡아 두어, 받기 시작할 때 목록 높이가 덜 출렁이게 한다
-        isFetchingNextPage && <Spinner />
+        isFetchingNextPage && <Spinner label={null} />
       )}
+      <span className={styles.srOnly}>{isFetchingNextPage ? "불러오는 중" : ""}</span>
     </div>
   );
 }
