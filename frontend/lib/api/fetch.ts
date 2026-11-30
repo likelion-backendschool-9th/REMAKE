@@ -108,11 +108,23 @@ async function readErrorCode(response: Response): Promise<string | null> {
   return null;
 }
 
+type ApiFetchOptions = {
+  /**
+   * false면 로그인이 없을 때(UNAUTHORIZED) 로그인 풀림 처리(setAuthFailureHandler)를 부르지 않고 401 응답만 돌려준다.
+   * 사용자가 하는 일과 상관없이 뒤에서 도는 요청(이벤트 전송, lib/events/api-transport.ts)이 로그인 전 화면에서
+   * 로그인 화면으로 보내지 않게 쓴다. 액세스 만료(TOKEN_EXPIRED) 때 refresh 한 번 하는 동작은 같다. 기본 true
+   */
+  reportAuthFailure?: boolean;
+};
+
 /**
  * openapi-fetch에 넘기는 fetch를 만든다. 기본 클라이언트는 TIMEOUT_MS.default를 쓴다.
  * 오래 걸리는 요청은 호출할 때 바꿔 끼운다: api.POST(path, { body, fetch: createApiFetch(TIMEOUT_MS.ocr) })
  */
-export function createApiFetch(timeoutMs: number = TIMEOUT_MS.default) {
+export function createApiFetch(
+  timeoutMs: number = TIMEOUT_MS.default,
+  { reportAuthFailure = true }: ApiFetchOptions = {},
+) {
   return async (request: Request): Promise<Response> => {
     // 재전송용 사본은 보내기 전에 만들어 둔다(본문은 한 번만 읽을 수 있음)
     const retry = request.clone();
@@ -126,7 +138,7 @@ export function createApiFetch(timeoutMs: number = TIMEOUT_MS.default) {
       // 같은 응답을 여러 요청이 나눠 받으므로 사본을 돌려준다
       return refreshed.response.clone();
     }
-    if (code && AUTH_FAILURE_CODES.has(code)) authFailureHandler(code);
+    if (reportAuthFailure && code && AUTH_FAILURE_CODES.has(code)) authFailureHandler(code);
     return response;
   };
 }
