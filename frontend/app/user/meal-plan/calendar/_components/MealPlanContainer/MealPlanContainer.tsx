@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { AddIcon, AltArrowDownIcon } from "@solar-icons/react/linear";
@@ -13,22 +13,29 @@ import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { IconButton } from "@/components/IconButton/IconButton";
 import { InputSheet } from "@/components/InputSheet/InputSheet";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
+import { ResultState } from "@/components/ResultState/ResultState";
 import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
+import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
 import { type WheelOption, WheelPicker } from "@/components/WheelPicker/WheelPicker";
 import { useTimedToast } from "@/hooks/useTimedToast";
-import { dayjs } from "@/lib/dayjs";
-import { getErrorMessageByCode } from "@/lib/error-messages";
+import { dayjs, todayInKst } from "@/lib/dayjs";
+import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
+import { track } from "@/lib/events";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
+import { useMealPlanCalendarQuery, useMealPlanDayQuery } from "@/lib/queries/meal-plans";
+import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
 import { MealPlanQuotaNotice } from "../../../_components/MealPlanQuotaNotice/MealPlanQuotaNotice";
 import { MEAL_PLAN_FAIL_NOTICE, MEAL_PLAN_SETUP_PATH } from "../../../_lib/meal-plan";
 import {
+  dateRelation,
   formatDayTitle,
   formatMonthTitle,
   type MealPlanCalendar,
   type MealSlot,
+  toMealSlot,
 } from "../../_lib/calendar";
 import { MealSlotRow } from "../MealSlotRow/MealSlotRow";
 import { MonthCalendar } from "../MonthCalendar/MonthCalendar";
@@ -51,9 +58,8 @@ type MealPlanContainerProps = {
   /** 날짜별 식단(API 40). 키는 "2026-11-17" */
   slotsByDate?: Record<string, MealSlot[]>;
   /**
-   * 식단표를 한 번이라도 만들었는지. false면 달력 대신 빈 화면(피그마 p5-빈 리스트).
+   * 식단표를 한 번이라도 만들었는지(API 39 hasAnyMealPlan). false면 달력 대신 빈 화면(피그마 p5-빈 리스트).
    * 식단표가 있는데 이번(또는 고른) 달에만 없으면 빈 화면 없이 달력을 그대로 보인다(피그마 5891-6495).
-   * TODO: API에 아직 이 값이 없다. #80에서 정한다(예: 달력 응답에 hasAnyMealPlan)
    */
   hasMealPlans?: boolean;
   /** 이번 달에 남은 식단표 생성 횟수(API 27) */
@@ -70,15 +76,33 @@ type MealPlanContainerProps = {
   initialSlotMenuId?: number;
   /** 하루 식단 시트를 펼친 채로 시작. 미리보기용(p5-식단표-바텀 시트 높이 조절) */
   initialExpanded?: boolean;
+  /**
+   * true면 달력(API 39)·하루 식단(API 40)·남은 횟수(API 27)를 실제로 받는다.
+   * 미리보기(app/dev)는 false라 요청을 보내지 않고 calendar·slotsByDate 값을 그린다
+   */
+  live?: boolean;
+  /**
+   * 완료 알림에서 들어온 식단표 id(주소 ?mealPlanId=). 그 식단표의 시작일을 골라서 연다.
+   * 이번 달에 없으면 다음 달까지 찾아보고, 못 찾으면 오늘을 고른다. live일 때만 쓴다
+   */
+  focusMealPlanId?: number | null;
 };
 
 /**
  * p5 식단표. 달력(식단 있는 날 띠) + 고른 날의 식단 드래그 시트. 식단표를 한 번도 만들지 않았으면 빈 화면(식단표 만들기).
  * 식단이 없는 달·날도 달력과 "이 날은 식단이 없어요"로 보인다. 지난 달·지난 날도 볼 수 있다(domain-rules 5).
  * "2026년 11월 ∨"는 월 선택 휠, 시트의 +는 식단표 추가 시트, ⋮는 식단 삭제·레시피 교체(domain-rules 5).
- * 상태: 불러오는 중 / 식단표 / 시트 펼침 / ⋮ 시트 / 월 선택 / 식단표 추가 / 식단 없는 날 / 빈 화면.
+ * 실제 화면(live)은 ⋮를 아직 그리지 않는다: 식단 삭제(API 41)·레시피 교체(API 42) 연동은 #177이라, 그 전까지는
+ * 화면에서만 지워지는 가짜 동작이 보이지 않게 한다.
+ * 상태: 불러오는 중 / 불러오기 실패 / 식단표 / 시트 펼침 / ⋮ 시트 / 월 선택 / 식단표 추가 / 식단 없는 날 / 빈 화면.
  */
-export function MealPlanContainer({ calendar, notice, ...rest }: MealPlanContainerProps) {
+export function MealPlanContainer({
+  calendar,
+  notice,
+  live = false,
+  focusMealPlanId = null,
+  ...rest
+}: MealPlanContainerProps) {
   return (
     <>
       <MainHeader
@@ -87,17 +111,76 @@ export function MealPlanContainer({ calendar, notice, ...rest }: MealPlanContain
         settingsHref={SETTINGS_HREF}
         notice={notice && { ...notice, href: NOTIFICATIONS_HREF }}
       />
-      {calendar ? (
+      {live ? (
+        <LiveMealPlan focusMealPlanId={focusMealPlanId} {...rest} />
+      ) : calendar ? (
         <MealPlanBody calendar={calendar} {...rest} />
       ) : (
-        <main className={styles.main} aria-busy="true">
-          <div className={styles.monthRow}>
-            <Skeleton width="6.625rem" height="1.375rem" />
-          </div>
-          <Skeleton width="100%" height="18.9375rem" radius="0" />
-        </main>
+        <MealPlanSkeleton />
       )}
     </>
+  );
+}
+
+function MealPlanSkeleton() {
+  return (
+    <main className={styles.main} aria-busy="true">
+      <div className={styles.monthRow}>
+        <Skeleton width="6.625rem" height="1.375rem" />
+      </div>
+      <Skeleton width="100%" height="18.9375rem" radius="0" />
+    </main>
+  );
+}
+
+/**
+ * 실제 화면: 이번 달 달력(API 39)과 남은 횟수(API 27)를 받고, 처음 고를 날짜를 정한 뒤 본문을 그린다.
+ * 완료 알림에서 왔으면(focusMealPlanId) 그 식단표의 시작일을 고른다. 이번 달 기간에 없으면 다음 달 달력도 받아 본다
+ * (시작일은 오늘 이후라 다음 달까지 보면 대부분 찾는다). 오늘은 서버와 같은 KST 날짜로 센다.
+ */
+function LiveMealPlan({
+  focusMealPlanId,
+  ...rest
+}: Omit<MealPlanContainerProps, "notice" | "calendar" | "live">) {
+  const [today] = useState(() => todayInKst());
+  const currentMonth = today.slice(0, 7);
+  const nextMonth = dayjs(`${currentMonth}-01`).add(1, "month").format("YYYY-MM");
+  const current = useMealPlanCalendarQuery(currentMonth);
+  const quota = useUsageQuotasQuery();
+
+  const focus = focusMealPlanId ?? null;
+  const inCurrent = current.data?.periods.find((period) => period.mealPlanId === focus);
+  const lookNext = focus !== null && current.data !== undefined && inCurrent === undefined;
+  const next = useMealPlanCalendarQuery(lookNext ? nextMonth : null);
+  const inNext = next.data?.periods.find((period) => period.mealPlanId === focus);
+
+  if (current.isError) {
+    return (
+      <main className={styles.state}>
+        <ResultState
+          variant="error"
+          title="식단표를 불러오지 못했어요"
+          description={getErrorMessage(current.error)}
+          action={<Button onClick={() => void current.refetch()}>다시 시도</Button>}
+        />
+      </main>
+    );
+  }
+  if (!current.data || (lookNext && next.isPending)) return <MealPlanSkeleton />;
+
+  const calendar = inNext && next.data ? next.data : current.data;
+  const initialDate = (inCurrent ?? inNext)?.startDate ?? today;
+  return (
+    <MealPlanBody
+      key={`${calendar.month}-${initialDate}`}
+      {...rest}
+      calendar={calendar}
+      hasMealPlans={current.data.hasAnyMealPlan}
+      remainingPlans={quota.data?.mealPlan.remaining ?? 0}
+      today={today}
+      initialDate={initialDate}
+      live
+    />
   );
 }
 
@@ -112,9 +195,10 @@ function MealPlanBody({
   initialSheet = null,
   initialSlotMenuId,
   initialExpanded = false,
-}: Omit<MealPlanContainerProps, "notice"> & { calendar: MealPlanCalendar }) {
+  live = false,
+}: Omit<MealPlanContainerProps, "notice" | "focusMealPlanId"> & { calendar: MealPlanCalendar }) {
   const router = useRouter();
-  const [today] = useState(() => todayProp ?? dayjs().format("YYYY-MM-DD"));
+  const [today] = useState(() => todayProp ?? todayInKst());
   const [month, setMonth] = useState(calendar.month);
   const [selectedDate, setSelectedDate] = useState(initialDate ?? today);
   const [sheet, setSheet] = useState<MealPlanSheet | null>(initialSheet);
@@ -122,8 +206,41 @@ function MealPlanBody({
   const [menuSlotId, setMenuSlotId] = useState<number | null>(initialSlotMenuId ?? null);
   const toast = useTimedToast<string>();
 
-  const daySlots = slots[selectedDate] ?? [];
+  // 실제 화면: 고른 달·고른 날을 그때그때 받는다. 처음 달은 LiveMealPlan이 받아 둔 캐시를 쓴다
+  const monthQuery = useMealPlanCalendarQuery(month, { enabled: live });
+  const dayQuery = useMealPlanDayQuery(selectedDate, { enabled: live });
+  const monthView = live ? monthQuery.data : month === calendar.month ? calendar : undefined;
+  const isDayLoading = live && dayQuery.isPending;
+  const isDayError = live && dayQuery.isError;
+
+  const daySlots: MealSlot[] = live
+    ? (dayQuery.data?.slots.map(toMealSlot) ?? [])
+    : (slots[selectedDate] ?? []);
   const menuSlot = daySlots.find((slot) => slot.slotId === menuSlotId) ?? null;
+
+  // E56: 달마다 달력을 처음 받았을 때 한 번
+  const viewedMonthsRef = useRef(new Set<string>());
+  useEffect(() => {
+    if (!live || !monthView || viewedMonthsRef.current.has(monthView.month)) return;
+    viewedMonthsRef.current.add(monthView.month);
+    track("meal_calendar_viewed", {
+      month_offset: dayjs(`${monthView.month}-01`).diff(dayjs(`${today.slice(0, 7)}-01`), "month"),
+      has_plan: monthView.datesWithMeals.length > 0,
+    });
+  }, [live, monthView, today]);
+
+  // E57: 날짜를 고르고 그날 식단을 받았을 때 한 번
+  const viewedDayRef = useRef<string | null>(null);
+  const dayData = dayQuery.data;
+  useEffect(() => {
+    if (!live || !dayData || dayData.date !== selectedDate) return;
+    if (viewedDayRef.current === selectedDate) return;
+    viewedDayRef.current = selectedDate;
+    track("meal_day_viewed", {
+      date_relation: dateRelation(selectedDate, today),
+      slot_count: dayData.slots.length,
+    });
+  }, [live, dayData, selectedDate, today]);
   const isPast = selectedDate < today;
   // 식단표를 한 번도 만들지 않았으면 빈 화면(피그마 p5-빈 리스트). 식단 없는 달은 달력을 그대로 보인다
   const isEmpty = !hasMealPlans;
@@ -193,9 +310,9 @@ function MealPlanBody({
         </div>
         <MonthCalendar
           month={month}
-          // TODO: 다른 달로 바꾸면 API 39(?month=)로 그 달 기간을 받는다
-          periods={month === calendar.month ? calendar.periods : []}
-          datesWithMeals={month === calendar.month ? calendar.datesWithMeals : []}
+          // 다른 달로 바꾸면 그 달 달력(API 39 ?month=)을 받는 동안 띠 없이 보인다
+          periods={monthView?.periods ?? []}
+          datesWithMeals={monthView?.datesWithMeals ?? []}
           today={today}
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
@@ -219,15 +336,41 @@ function MealPlanBody({
               className={styles.add}
             />
           </div>
-          {daySlots.length === 0 ? (
+          {isDayLoading ? (
+            <div className={styles.slots} aria-busy="true">
+              <Skeleton width="100%" height="3.5rem" />
+              <Skeleton width="100%" height="3.5rem" />
+            </div>
+          ) : isDayError ? (
+            <div className={styles.dayError}>
+              <EmptyState>식단을 불러오지 못했어요</EmptyState>
+              <TextButton tone="neutral" onClick={() => void dayQuery.refetch()}>
+                다시 시도
+              </TextButton>
+            </div>
+          ) : daySlots.length === 0 ? (
             // 피그마 p5-식단표-바텀 시트-빈 리스트
             <EmptyState>이 날은 식단이 없어요</EmptyState>
           ) : (
-            // TODO: 날짜를 바꾸면 API 40(/user/meal-plans/days/{date})으로 그날 식단을 받는다
+            // 날짜를 바꾸면 그날 식단(API 40 /user/meal-plans/days/{date})을 받는다
             <ul className={styles.slots}>
               {daySlots.map((slot) => (
                 <li key={slot.slotId}>
-                  <MealSlotRow slot={slot} onMore={() => handleMore(slot.slotId)} />
+                  <MealSlotRow
+                    slot={slot}
+                    // 실제 화면은 삭제·교체 연동(#177) 전까지 ⋮를 그리지 않는다
+                    onMore={live ? undefined : () => handleMore(slot.slotId)}
+                    onOpen={
+                      live
+                        ? () =>
+                            track("meal_slot_opened", {
+                              meal_type: slot.mealType.toLowerCase() as
+                                "breakfast" | "lunch" | "dinner",
+                              date_relation: dateRelation(selectedDate, today),
+                            })
+                        : undefined
+                    }
+                  />
                 </li>
               ))}
             </ul>
