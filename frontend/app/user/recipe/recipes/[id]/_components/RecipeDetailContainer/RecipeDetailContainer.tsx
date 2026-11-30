@@ -152,6 +152,13 @@ export function RecipeDetailContainer({
           if (mountedRef.current) router.replace(RECIPE_HOME_PATH);
         },
         onError: (error) => {
+          if (isApiError(error) && error.code === "SAVED_RECIPE_NOT_FOUND") {
+            // 이미 저장 목록에서 빠진 상태(멱등)라 성공과 같이 기록하고 목록으로 돌아간다
+            reader.stop();
+            track("recipe_unsaved", { save_source: "own" });
+            if (mountedRef.current) router.replace(RECIPE_HOME_PATH);
+            return;
+          }
           if (!mountedRef.current) return;
           trackErrorShown(error);
           toast.show(getErrorMessage(error));

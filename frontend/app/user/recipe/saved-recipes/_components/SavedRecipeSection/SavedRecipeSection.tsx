@@ -69,6 +69,12 @@ export function SavedRecipeSection({
     () => new Map(),
   );
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const onLoadMoreRef = useRef(onLoadMore);
+  const hasLoadMore = onLoadMore !== undefined;
+
+  useEffect(() => {
+    onLoadMoreRef.current = onLoadMore;
+  }, [onLoadMore]);
 
   const isLiveControlled = onFilterChange !== undefined || onToggleFavorite !== undefined;
   const activeFilter = filter ?? localFilter;
@@ -96,18 +102,18 @@ export function SavedRecipeSection({
   };
 
   useEffect(() => {
-    if (!hasNextPage || isFetchingNextPage || !onLoadMore) return;
+    if (!hasNextPage || isFetchingNextPage || !hasLoadMore) return;
     const target = sentinelRef.current;
     if (!target || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) onLoadMore();
+        if (entries.some((entry) => entry.isIntersecting)) onLoadMoreRef.current?.();
       },
       { rootMargin: "120px" },
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, onLoadMore]);
+  }, [hasNextPage, isFetchingNextPage, hasLoadMore]);
 
   return (
     <section className={styles.section} aria-labelledby="saved-recipes-title">

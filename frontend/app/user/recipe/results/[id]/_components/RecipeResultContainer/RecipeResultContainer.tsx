@@ -169,6 +169,11 @@ export function RecipeResultContainer({
           track("recipe_unsaved", { save_source: "own" });
         },
         onError: (error) => {
+          if (isApiError(error) && error.code === "SAVED_RECIPE_NOT_FOUND") {
+            // 이미 저장이 취소된 상태(멱등)라 오류 토스트 없이 성공과 같이 기록한다
+            track("recipe_unsaved", { save_source: "own" });
+            return;
+          }
           if (!mountedRef.current) return;
           trackErrorShown(error);
           toast.show({ variant: "error", message: getErrorMessage(error) });
