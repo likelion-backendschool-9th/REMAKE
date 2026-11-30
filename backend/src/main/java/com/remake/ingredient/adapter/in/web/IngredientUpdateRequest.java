@@ -25,6 +25,7 @@ public class IngredientUpdateRequest {
 
 	@Size(max = 50)
 	@Pattern(regexp = ".*\\S.*", message = "비워 둘 수 없습니다.")
+	@Pattern(regexp = IngredientNameRules.NO_NUL_REGEX, message = IngredientNameRules.NO_NUL_MESSAGE)
 	private String name;
 	private IngredientCategoryCode categoryCode;
 	private StorageLocation storage;
