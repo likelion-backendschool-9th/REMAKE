@@ -22,6 +22,8 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.remake.event.application.port.in.EventTrackCommand;
 import com.remake.event.application.port.in.EventTracker;
@@ -85,8 +87,9 @@ class ReceiptImageAnalysisServiceTest {
 		verifyNoMoreInteractions(events);
 	}
 
-	@Test
-	void 미매칭_상품만_분류하고_사전에서_확인된_후보의_원본_수량과_가격을_유지한다() {
+	@ParameterizedTest
+	@ValueSource(strings = {"사과맛 사탕", "사과(맛) 사탕", "사과-맛 사탕", "사과／맛 사탕"})
+	void 미매칭_상품만_분류하고_사전에서_확인된_후보의_원본_수량과_가격을_유지한다(String flavoredCandy) {
 		var reader = mock(ReadReceiptTextPort.class);
 		byte[] image = {1};
 		when(reader.read(image, Duration.ofSeconds(30))).thenReturn("""
@@ -99,15 +102,20 @@ class ReceiptImageAnalysisServiceTest {
 				우리콩 촌두부 2개 5,800
 				두부 물빼기 틀 1개 6,000
 				알 수 없는 상품 1개 1,000
-				""");
-		var catalogNames = List.of("달걀", "우유", "라면", "컵라면", "두부");
+				사과향 주방세제 1개 2,000
+				얼큰한 칼국수 1개 3,000
+				%s 1개 1,500
+				""".formatted(flavoredCandy));
+		var catalogNames = List.of("달걀", "우유", "라면", "컵라면", "두부", "사과", "칼국수");
 		when(catalog.getCatalogNames()).thenReturn(catalogNames);
 		when(reader.classifyUnmatched(eq(List.of("동물복지 유정란 15개입", "감자 깎는 칼", "정체불명상품", "매콤한 컵라면",
-				"우리콩 촌두부", "두부 물빼기 틀", "알 수 없는 상품")),
+				"우리콩 촌두부", "두부 물빼기 틀", "알 수 없는 상품", "사과향 주방세제", "얼큰한 칼국수", flavoredCandy)),
 				argThat(timeout -> timeout.isPositive() && timeout.compareTo(Duration.ofSeconds(30)) < 0)))
-				.thenReturn(Map.of(0, new ClassifiedFood("유정란", null), 2, new ClassifiedFood("없는재료", null),
-						3, new ClassifiedFood("라면", null), 4, new ClassifiedFood("촌두부", null),
-						6, new ClassifiedFood("촌두부", null)));
+				.thenReturn(Map.of(0, new ClassifiedFood("유정란", null), 1, new ClassifiedFood("우유", null),
+						2, new ClassifiedFood("없는재료", "우유"), 3, new ClassifiedFood("라면", null),
+						4, new ClassifiedFood("촌두부", null), 5, new ClassifiedFood("두부", null),
+						6, new ClassifiedFood("촌두부", null), 7, new ClassifiedFood("사과", null),
+						8, new ClassifiedFood("칼국수", null), 9, new ClassifiedFood("사과", null)));
 		when(catalog.findCatalogItemByName("달걀")).thenReturn(Optional.of(
 				new IngredientCatalogItem(1L, 2L, "달걀", IngredientUnit.EA, 7, false)));
 		when(catalog.findCatalogItemByName("우유")).thenReturn(Optional.of(
@@ -116,6 +124,11 @@ class ReceiptImageAnalysisServiceTest {
 				new IngredientCatalogItem(4L, 2L, "컵라면", IngredientUnit.EA, 7, false)));
 		when(catalog.findCatalogItemByName("두부")).thenReturn(Optional.of(
 				new IngredientCatalogItem(5L, 2L, "두부", IngredientUnit.EA, 7, false)));
+		when(catalog.findCatalogItemByName("사과")).thenReturn(Optional.of(
+				new IngredientCatalogItem(6L, 2L, "사과", IngredientUnit.EA, 7, false)));
+		when(catalog.findCatalogItemByName("칼국수")).thenReturn(Optional.of(
+				new IngredientCatalogItem(7L, 2L, "칼국수", IngredientUnit.EA, 7, false)));
+		when(ingredientUnits.resolveUnit("칼국수", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.EA);
 		when(ingredientUnits.resolveUnit("두부", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.EA);
 		when(ingredientUnits.resolveUnit("컵라면", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.EA);
 		when(categories.getIngredientCategory(2L)).thenReturn(new IngredientCategory(2L,
@@ -127,7 +140,7 @@ class ReceiptImageAnalysisServiceTest {
 
 		var items = service.analyze(USER_ID, image).items();
 
-		assertThat(items).extracting(item -> item.name()).containsExactly("달걀", "우유", "컵라면", "두부");
+		assertThat(items).extracting(item -> item.name()).containsExactly("달걀", "우유", "컵라면", "두부", "칼국수");
 		assertThat(items.getFirst().source().name()).isEqualTo("동물복지 유정란 15개입");
 		assertThat(items.getFirst().source().totalPrice()).isEqualTo(4500);
 		assertThat(items.getFirst().amount()).isEqualByComparingTo("30");
@@ -142,13 +155,15 @@ class ReceiptImageAnalysisServiceTest {
 		byte[] image = {1};
 		when(reader.read(image, Duration.ofSeconds(30))).thenReturn("""
 				품목명 수량 금액
-				호주 냉장 등심 1팩 13,340
+				호주 소고기 등심 1팩 13,340
+				냉장 등심 1팩 10,000
 				유기농 모둠쌈(300g) 2 4,780
 				모둠쌈 1봉 2,390
 				""");
-		when(reader.classifyUnmatched(eq(List.of("호주 냉장 등심", "유기농 모둠쌈(300g)")), any()))
+		when(reader.classifyUnmatched(eq(List.of("호주 소고기 등심", "냉장 등심", "유기농 모둠쌈(300g)")), any()))
 				.thenReturn(Map.of(0, new ClassifiedFood("소고기등심", "소고기"),
-						1, new ClassifiedFood("모둠쌈", null)));
+						1, new ClassifiedFood("소고기등심", "소고기"),
+						2, new ClassifiedFood("모둠쌈", null)));
 		when(catalog.findCatalogItemByName("소고기")).thenReturn(Optional.of(
 				new IngredientCatalogItem(1L, 2L, "소고기", IngredientUnit.G, 7, false)));
 		when(catalog.findCatalogItemByName("모둠쌈")).thenReturn(Optional.of(

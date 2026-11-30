@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
 
@@ -40,6 +41,12 @@ import lombok.RequiredArgsConstructor;
 class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 
 	private static final Duration OCR_TIMEOUT = Duration.ofSeconds(30);
+	// 식품명이 용도를 꾸미더라도 판매품 자체가 명백한 도구·생활용품인 경우를 제외한다.
+	private static final Pattern NON_FOOD_PRODUCT = Pattern.compile(
+			"(?:세제|세정제|섬유유연제|비누|샴푸|바디워시|수세미|세척솔|면봉|국자|계량컵|볶음스푼|조리스푼|"
+					+ "깎는칼|절단기|(?:물빼기|성형|베이킹)틀|보관(?:용기|트레이)|모형|사료|(?:반려견|반려묘)간식)"
+					+ "(?:\\([^()]*\\))?(?:[0-9]+(?:개입|입|개|매|ml|g)?)?$",
+			Pattern.CASE_INSENSITIVE);
 	private final ReadReceiptTextPort receiptText;
 	private final EventTracker eventTracker;
 	private final Clock clock;
@@ -142,6 +149,9 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 
 	private Optional<IngredientCatalogItem> findClassifiedCatalogItem(String productName, ClassifiedFood suggestion,
 			List<String> catalogNames) {
+		if (NON_FOOD_PRODUCT.matcher(compactName(productName)).find()) {
+			return Optional.empty();
+		}
 		return findSuggestedCatalogItem(productName, suggestion.name(), catalogNames)
 				.or(() -> findSuggestedCatalogItem(productName, suggestion.baseName(), catalogNames));
 	}
@@ -149,6 +159,14 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 	private Optional<IngredientCatalogItem> findSuggestedCatalogItem(String productName, String suggestedName,
 			List<String> catalogNames) {
 		if (suggestedName == null) {
+			return Optional.empty();
+		}
+		String compactSuggestion = compactName(suggestedName);
+		boolean hasSourceEvidence = compactSuggestion.length() > 1
+				? Pattern.compile(Pattern.quote(compactSuggestion) + "(?![\\p{P}\\p{S}]*(?:향|맛|모양|용))")
+						.matcher(compactName(productName)).find()
+				: List.of(productName.split("[^\\p{L}]+")).contains(compactSuggestion);
+		if (!hasSourceEvidence) {
 			return Optional.empty();
 		}
 		String preferred = preferSpecificName(productName, suggestedName, catalogNames);
@@ -161,11 +179,7 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 			return catalog.findCatalogItemByName(alias);
 		}
 
-		// 참조한 식품명이 원문에도 있을 때만, 그 이름 안의 사전 기준명으로 되돌린다.
-		String compactSuggestion = compactName(suggestedName);
-		if (!compactName(productName).contains(compactSuggestion)) {
-			return Optional.empty();
-		}
+		// 상품명에서 확인한 세부 식품명 안의 사전 기준명으로 되돌린다.
 		String best = null;
 		int bestLength = 0;
 		boolean ambiguous = false;
