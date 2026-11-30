@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AltArrowRightIcon } from "@solar-icons/react/linear";
 
@@ -24,8 +24,10 @@ import {
 } from "@/lib/ingredient-form";
 import {
   CATEGORIES,
+  type CategoryCode,
   formatAmount,
   FRIDGE_UNITS,
+  type FridgeUnit,
   getCategory,
   getStorage,
   STORAGES,
@@ -45,6 +47,15 @@ type IngredientFormProps = {
   textSheetCopy?: TextSheetCopyByKind;
   /** 처음부터 열어 둘 시트. 미리보기용 */
   initialSheet?: IngredientSheet | null;
+  /**
+   * 재료명·카테고리를 바꿀 때 서버가 정한 단위를 받는 함수(API 14). 숫자는 그대로 두고 단위만 바뀐다.
+   * 없으면 마크업 확인용 예시 단위를 쓴다(미리보기)
+   */
+  resolveUnit?: (name: string, categoryCode: CategoryCode | null) => Promise<FridgeUnit>;
+  /** 단위를 다시 받지 않고 지금 단위를 그대로 둔다. 장바구니·옛 영수증 예외 단위처럼 사전과 다른 단위(unitFollowsName=false)일 때 */
+  keepUnit?: boolean;
+  /** 단위를 받지 못했을 때(네트워크 오류 등). 화면이 토스트로 알린다 */
+  onUnitError?: (error: unknown) => void;
 };
 
 /**
@@ -54,20 +65,63 @@ type IngredientFormProps = {
  */
 export function IngredientForm({
   draft,
-  onChange,
+  onChange: onChangeDraft,
   textSheetCopy,
   initialSheet = null,
+  resolveUnit,
+  keepUnit = false,
+  onUnitError,
 }: IngredientFormProps) {
   const [sheet, setSheet] = useState<IngredientSheet | null>(initialSheet);
   const closeSheet = () => setSheet(null);
+  // 단위 응답이 늦게 와도 그때의 최신 입력 값에 합치고, 더 새로 보낸 요청이 있으면 옛 응답은 버린다
+  const latestDraft = useRef(draft);
+  const unitRequest = useRef(0);
+  useEffect(() => {
+    latestDraft.current = draft;
+  });
+  // 바꾸는 즉시 최신 값을 적어 둔다(캐시된 단위 응답이 렌더 전에 와도 방금 바꾼 값에 합쳐짐)
+  const onChange = (next: IngredientDraft) => {
+    latestDraft.current = next;
+    onChangeDraft(next);
+  };
 
   const update = (patch: Partial<IngredientDraft>) => {
     onChange({ ...draft, ...patch });
     closeSheet();
   };
 
+  // 서버에 단위를 다시 물어야 하는지(API 14). 이름이 없거나 단위를 그대로 두는 재료(keepUnit)는 묻지 않는다
+  const needsUnitLookup = (name: string) => Boolean(resolveUnit) && !keepUnit && name.trim() !== "";
+
+  // 단위를 서버에 다시 묻는다(API 14, 카테고리가 있으면 함께). 숫자는 그대로, 수량이 아직 없을 때만 한 칸으로.
+  // 묻는 동안(그리고 실패했을 때)은 단위를 비워 두어 저장 버튼이 꺼진다: 이전 단위로 저장하면 화면과 서버 단위가 어긋난다
+  const refreshUnit = (name: string, categoryCode: CategoryCode | null) => {
+    if (!resolveUnit || !needsUnitLookup(name)) return;
+    const requestId = ++unitRequest.current;
+    resolveUnit(name.trim(), categoryCode).then(
+      (unit) => {
+        if (requestId !== unitRequest.current) return;
+        const current = latestDraft.current;
+        onChange({
+          ...current,
+          unit,
+          amount: current.amount > 0 ? current.amount : firstAmount(unit),
+        });
+      },
+      (error: unknown) => {
+        if (requestId === unitRequest.current) onUnitError?.(error);
+      },
+    );
+  };
+
   const handleName = (name: string) => {
-    // TODO: API 14로 단위를 다시 받는다(카테고리가 있으면 함께). 이름이 바뀌어도 숫자는 그대로 둔다
+    if (resolveUnit || keepUnit) {
+      update({ name, ...(needsUnitLookup(name) && { unit: null }) });
+      refreshUnit(name, draft.categoryCode);
+      return;
+    }
+    // 미리보기: 서버 없이 예시 단위
     const unit = pickSampleUnit(name);
     update({ name, unit, amount: draft.unit ? draft.amount : firstAmount(unit) });
   };
@@ -157,8 +211,10 @@ export function IngredientForm({
         title="카테고리"
         options={CATEGORY_OPTIONS}
         defaultValues={draft.categoryCode ? [draft.categoryCode] : []}
-        // TODO: 카테고리가 바뀌면 API 14로 단위를 다시 받는다
-        onConfirm={([categoryCode]) => update({ categoryCode })}
+        onConfirm={([categoryCode]) => {
+          update({ categoryCode, ...(needsUnitLookup(draft.name) && { unit: null }) });
+          refreshUnit(draft.name, categoryCode);
+        }}
       />
       <SelectSheet
         isOpen={sheet === "storage"}

@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -26,6 +27,7 @@ import com.remake.subscription.application.port.in.EndSubscriptionForWithdrawalU
 import com.remake.subscription.application.port.in.GetSubscriptionUseCase;
 import com.remake.subscription.application.port.in.PrepareBillingAuthUseCase;
 import com.remake.subscription.application.port.in.RefundSubscriptionUseCase;
+import com.remake.subscription.application.port.in.RunSubscriptionAutoPaymentUseCase;
 import com.remake.subscription.application.port.in.StartSubscriptionUseCase;
 import com.remake.subscription.application.port.out.BillingKeyCipherPort;
 import com.remake.subscription.application.port.out.LoadSubscriptionPaymentPort;
@@ -40,16 +42,21 @@ import com.remake.user.application.port.in.GetUserUseCase;
 import com.remake.user.domain.User;
 import com.remake.user.domain.UserPlan;
 
+import lombok.extern.slf4j.Slf4j;
+
 /**
  * 구독 조회·카드 등록 준비·첫 결제·해지 예약(#167), 탈퇴 시 즉시 종료(#258), 7일 전액 환불(#343).
  * 정기 자동결제 작업은 #168. 회원 조회·plan 변경은 user UseCase만 쓴다(#344).
  */
+@Slf4j
 @Service
 public class SubscriptionService implements GetSubscriptionUseCase, PrepareBillingAuthUseCase, StartSubscriptionUseCase,
-		CancelSubscriptionUseCase, EndSubscriptionForWithdrawalUseCase, RefundSubscriptionUseCase {
+		CancelSubscriptionUseCase, EndSubscriptionForWithdrawalUseCase, RefundSubscriptionUseCase,
+		RunSubscriptionAutoPaymentUseCase {
 
 	/** 결제일(승인일)부터 전액 환불 가능한 달력 일수(#228). 결제 당일 포함 7일. */
 	static final int REFUND_WINDOW_DAYS = 7;
+	static final String AUTO_PAYMENT_END_REASON = "canceled";
 
 	private final GetUserUseCase getUserUseCase;
 	private final ChangeUserPlanUseCase changeUserPlanUseCase;
@@ -248,6 +255,184 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 			eventTracker.track(EventName.SUBSCRIPTION_REFUNDED, null, props, EventTrackCommand.ofUser(userId));
 			return noneView();
 		});
+	}
+
+	@Override
+	public int runDueSubscriptions() {
+		LocalDate today = LocalDate.now(clock);
+		int processed = 0;
+		for (Long subscriptionId : loadSubscriptionPort.findDueSubscriptionIds(today)) {
+			try {
+				if (processDueSubscription(subscriptionId, today)) {
+					processed++;
+				}
+			} catch (RuntimeException ex) {
+				// 한 구독의 저장·plan 변경 예외가 나머지 청구를 막지 않게 한다(#377 리뷰).
+				log.error("구독 자동 결제 처리 중 예외 subscriptionId={}", subscriptionId, ex);
+			}
+		}
+		return processed;
+	}
+
+	/**
+	 * 잠금·대상 확인은 짧은 트랜잭션, 토스 청구는 트랜잭션 밖(start와 동일).
+	 * next_billing_date &lt;= 오늘인 놓친 청구일도 처리한다. 한 실행에서는 구독당 한 주기만 청구하고,
+	 * 남은 도래분은 다음 배치에서 처리한다(이중 청구 완화).
+	 */
+	private boolean processDueSubscription(Long subscriptionId, LocalDate today) {
+		Optional<DueWork> work = prepareDueWork(subscriptionId, today);
+		if (work.isEmpty()) {
+			return false;
+		}
+		DueWork due = work.get();
+		if (due.endCanceled()) {
+			return true;
+		}
+		chargeAndPersistRenewal(due);
+		return true;
+	}
+
+	private Optional<DueWork> prepareDueWork(Long subscriptionId, LocalDate today) {
+		return transactionTemplate.execute(status -> {
+			Subscription subscription = loadSubscriptionPort.findByIdForUpdate(subscriptionId).orElse(null);
+			if (subscription == null || !subscription.isUnfinished()
+					|| subscription.nextBillingDate().isAfter(today)) {
+				return Optional.empty();
+			}
+			LocalDateTime now = LocalDateTime.now(clock);
+			if (subscription.status() == com.remake.subscription.domain.SubscriptionStatus.CANCELED) {
+				endSubscription(subscription, now, AUTO_PAYMENT_END_REASON);
+				return Optional.of(DueWork.canceledEnded());
+			}
+			LocalDate dueDate = subscription.nextBillingDate();
+			String orderId = renewalOrderId(subscription.id(), dueDate);
+			if (saveSubscriptionPaymentPort.existsByOrderId(orderId)) {
+				return Optional.empty();
+			}
+			return Optional.of(DueWork.renewal(subscription, dueDate, orderId));
+		});
+	}
+
+	private void chargeAndPersistRenewal(DueWork due) {
+		TossBillingPort.ChargedPayment charged;
+		try {
+			charged = chargeRenewal(due);
+		} catch (BusinessException ex) {
+			// 확정 실패(PAYMENT_FAILED)만 종료. 조회·업스트림 불확실은 바깥으로 올려 구독을 유지한다.
+			if (ex.getErrorCode() != ErrorCode.PAYMENT_FAILED) {
+				throw ex;
+			}
+			LocalDateTime now = LocalDateTime.now(clock);
+			transactionTemplate.executeWithoutResult(
+					status -> recordRenewalFailure(due.subscription().id(), due.orderId(), due.dueDate(), now,
+							ex.getErrorCode().name()));
+			return;
+		}
+
+		TossBillingPort.ChargedPayment paid = charged;
+		Boolean shouldCancelOrphan = transactionTemplate.execute(status -> {
+			Subscription locked = loadSubscriptionPort.findByIdForUpdate(due.subscription().id()).orElse(null);
+			if (locked == null
+					|| locked.status() != com.remake.subscription.domain.SubscriptionStatus.ACTIVE
+					|| !due.dueDate().equals(locked.nextBillingDate())) {
+				return true;
+			}
+			if (saveSubscriptionPaymentPort.existsByOrderId(due.orderId())) {
+				return false;
+			}
+			LocalDateTime now = LocalDateTime.now(clock);
+			Subscription renewed = saveSubscriptionPort.save(locked.renew(due.dueDate()));
+			saveSubscriptionPaymentPort.save(SubscriptionPayment.done(renewed.id(), renewed.userId(), due.orderId(),
+					paid.paymentKey(), renewed.price(), due.dueDate(), renewed.nextBillingDate(), now));
+			changeUserPlanUseCase.changePlan(renewed.userId(), UserPlan.PREMIUM);
+			long renewalCount = Math.max(1L, saveSubscriptionPaymentPort.countDoneBySubscriptionId(renewed.id()) - 1L);
+			eventTracker.track(EventName.SUBSCRIPTION_RENEWED, null,
+					Map.of("payment_amount", renewed.price(), "renewal_count", renewalCount),
+					EventTrackCommand.ofUser(renewed.userId()));
+			return false;
+		});
+		if (!Boolean.TRUE.equals(shouldCancelOrphan)) {
+			return;
+		}
+		// 승인 직후 CANCELED/ENDED·청구일 불일치면 고아 결제를 취소한다.
+		try {
+			tossBillingPort.cancelPayment(paid.paymentKey(), "구독 상태 불일치로 자동결제 취소", paid.amount());
+			log.warn("자동결제 승인 후 구독 상태 불일치로 취소 orderId={}", due.orderId());
+		} catch (RuntimeException ex) {
+			log.error("자동결제 승인 후 취소 실패 orderId={}", due.orderId(), ex);
+		}
+	}
+
+	/**
+	 * decrypt 실패·조회 업스트림 실패는 BusinessException(PAYMENT_FAILED)이 아니므로 구독을 종료하지 않는다.
+	 * 청구 4xx(PAYMENT_FAILED) 또는 조회 404(주문 없음)로만 실패를 확정한다.
+	 */
+	private TossBillingPort.ChargedPayment chargeRenewal(DueWork due) {
+		String billingKey = billingKeyCipherPort.decrypt(due.subscription().billingKeyEncrypted());
+		try {
+			return tossBillingPort.charge(billingKey, due.subscription().customerKey(), due.orderId(),
+					Subscription.ORDER_NAME, due.subscription().price());
+		} catch (RuntimeException chargeEx) {
+			Optional<TossBillingPort.ChargedPayment> paid;
+			try {
+				paid = tossBillingPort.findPaidByOrderId(due.orderId());
+			} catch (BusinessException lookupEx) {
+				throw lookupEx;
+			} catch (RuntimeException lookupEx) {
+				throw lookupEx;
+			}
+			if (paid.isPresent()) {
+				return paid.get();
+			}
+			if (chargeEx instanceof BusinessException businessException
+					&& businessException.getErrorCode() == ErrorCode.PAYMENT_FAILED) {
+				throw businessException;
+			}
+			// 타임아웃·5xx 뒤 주문 없음(404)이 확인되면 실패로 확정한다.
+			throw new BusinessException(ErrorCode.PAYMENT_FAILED);
+		}
+	}
+
+	private void recordRenewalFailure(Long subscriptionId, String orderId, LocalDate dueDate, LocalDateTime now,
+			String errorCode) {
+		Subscription locked = loadSubscriptionPort.findByIdForUpdate(subscriptionId).orElse(null);
+		if (locked == null || !locked.isUnfinished()) {
+			return;
+		}
+		if (!saveSubscriptionPaymentPort.existsByOrderId(orderId)) {
+			LocalDate periodEnd = locked.nextRenewalBillingDate(dueDate);
+			saveSubscriptionPaymentPort.save(SubscriptionPayment.failed(locked.id(), locked.userId(), orderId,
+					locked.price(), errorCode, dueDate, periodEnd, now));
+		}
+		endSubscription(locked, now, AUTO_PAYMENT_END_REASON);
+		eventTracker.track(EventName.SUBSCRIPTION_PAYMENT_FAILED, null,
+				Map.of("is_renewal", true, "error_code", errorCode),
+				EventTrackCommand.ofUser(locked.userId()));
+	}
+
+	private void endSubscription(Subscription subscription, LocalDateTime now, String endReason) {
+		int updated = saveSubscriptionPort.endUnfinished(subscription.id(), now);
+		if (updated == 0) {
+			return;
+		}
+		changeUserPlanUseCase.changePlan(subscription.userId(), UserPlan.BASIC);
+		eventTracker.track(EventName.SUBSCRIPTION_ENDED, null,
+				Map.of("end_reason", endReason, "subscribed_days", subscription.subscribedDays(now)),
+				EventTrackCommand.ofUser(subscription.userId()));
+	}
+
+	private static String renewalOrderId(Long subscriptionId, LocalDate billingDate) {
+		return "sub_renew_" + subscriptionId + "_" + billingDate.toString().replace("-", "");
+	}
+
+	private record DueWork(Subscription subscription, LocalDate dueDate, String orderId, boolean endCanceled) {
+		static DueWork canceledEnded() {
+			return new DueWork(null, null, null, true);
+		}
+
+		static DueWork renewal(Subscription subscription, LocalDate dueDate, String orderId) {
+			return new DueWork(subscription, dueDate, orderId, false);
+		}
 	}
 
 	private void trackPaymentFailed(Long userId, String errorCode) {

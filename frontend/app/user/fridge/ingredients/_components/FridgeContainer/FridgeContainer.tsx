@@ -1,19 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AddIcon } from "@solar-icons/react/linear";
 
+import { Button } from "@/components/Button/Button";
 import { Chip } from "@/components/Chip/Chip";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { ExpiryLabel, type ExpiryStatus } from "@/components/ExpiryLabel/ExpiryLabel";
 import { IconButton } from "@/components/IconButton/IconButton";
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
+import { ResultState } from "@/components/ResultState/ResultState";
 import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
+import { getErrorMessage } from "@/lib/error-messages";
+import { track } from "@/lib/events";
+import { formatDDay } from "@/lib/format";
 import {
   CATEGORIES,
   type CategoryCode,
@@ -25,6 +30,11 @@ import {
   STORAGES,
 } from "@/lib/ingredients";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
+import {
+  type FridgeIngredientItem,
+  useIngredientsQuery,
+  useIngredientSummaryQuery,
+} from "@/lib/queries/ingredients";
 import { useNoticeBarQuery } from "@/lib/queries/notifications";
 
 import {
@@ -53,11 +63,27 @@ type UseToast = { variant: "success" | "error"; message: string };
 
 const USE_FAILED_MESSAGE = "재료 처리에 실패했습니다. 다시 시도해주세요";
 
+/** 서버 목록 한 건을 화면 모양으로. status·dDay는 서버 값을 그대로 쓴다(dDay는 문구로만 바꿈) */
+function toFridgeIngredient(item: FridgeIngredientItem): FridgeIngredient {
+  return {
+    id: item.id,
+    name: item.name,
+    categoryCode: item.categoryCode,
+    storage: item.storage,
+    amount: item.amount,
+    unit: item.unit,
+    expiryStatus: item.status,
+    dDay: formatDDay(item.dDay),
+  };
+}
+
 function getUseSuccessMessage(name: string, kind: UseKind): string {
   return kind === "USED" ? `${name}을(를) 사용하셨습니다` : `${name}을(를) 버리셨습니다`;
 }
 
 type FridgeContainerProps = {
+  /** 실제 화면(/user/fridge/ingredients)에서 켠다. 켜면 목록(API 12)·요약(API 11)을 서버에서 불러오고, 꺼 두면 아래 값(미리보기용)만 쓴다 */
+  live?: boolean;
   /** 재료 목록(API 12). 없으면 불러오는 중(p2-냉장고-스켈레톤). 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
   ingredients?: FridgeIngredient[];
   /** 가장 급한 알림 한 줄. 없으면 알림 띠를 그리지 않는다 */
@@ -75,46 +101,111 @@ type FridgeContainerProps = {
  * 행을 누르면 사용·폐기 시트, 오른쪽 >는 재료 수정, +는 재료 추가(domain-rules 2).
  * 요약 카드·위치·종류 칩은 다시 누르면 거르기가 풀린다(토글).
  * 사용·폐기를 확인하면 시트를 닫고 결과 토스트("목살을(를) 사용하셨습니다" / 실패 문구)를 띄운다.
- * 상태: 기본 / 불러오는 중 / 재료 사용 시트 / 사용·폐기 성공·실패 토스트 / 재료 위치 시트 / 재료 종류 시트 / 빈 냉장고 / 거른 결과 없음.
+ * 상태: 기본 / 불러오는 중 / 재료 사용 시트 / 사용·폐기 성공·실패 토스트 / 재료 위치 시트 / 재료 종류 시트 / 빈 냉장고 / 거른 결과 없음 / 불러오기 실패.
+ * live면 서버 값을 쓴다. 단계·위치·종류 거르기는 목록 API 쿼리로 보내고(서버가 가까운 소비기한 순으로 줌), 요약 숫자는 거르기와 상관없는 전체 기준이다.
+ * 재료 사용·폐기(API 18)는 #100에서 연결하므로 live에서는 아직 행을 눌러도 시트가 열리지 않는다.
  */
 export function FridgeContainer({
+  live = false,
   ingredients: initialIngredients,
   notice,
   initialSheet = null,
   initialUseId,
   simulateUseFailure = false,
 }: FridgeContainerProps) {
-  // TODO: 목록 API를 붙이면 서버 값(쿼리)을 쓰고, 사용·폐기 뒤에는 목록·요약 쿼리를 무효화한다
-  const isLoading = initialIngredients === undefined;
+  const [localIngredients, setIngredients] = useState(initialIngredients ?? []);
+  // 알림 띠는 재료 목록·요약과 따로 받는다. 요약이 실패해도 띠는 기본 문구로 그린다
   const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
   const bannerNotice = notice ?? noticeBar.notice;
-  const [ingredients, setIngredients] = useState(initialIngredients ?? []);
   const toast = useTimedToast<UseToast>();
   const [statusFilter, setStatusFilter] = useState<ExpiryStatus | null>(null);
   const [placeFilter, setPlaceFilter] = useState<PlaceFilter | null>(null);
   const [sheet, setSheet] = useState<FridgeSheet | null>(initialSheet);
   const [usingId, setUsingId] = useState<number | null>(initialUseId ?? null);
 
-  const counts = Object.fromEntries(
-    STATUS_ORDER.map((status) => [
-      status,
-      ingredients.filter((item) => item.expiryStatus === status).length,
-    ]),
-  ) as Record<ExpiryStatus, number>;
+  // 서버에는 거르기를 그대로 보낸다. 요약은 거르기와 상관없이 전체 기준이라 따로 부른다
+  const listQuery = useIngredientsQuery({
+    enabled: live,
+    filter: {
+      status: statusFilter ?? undefined,
+      storage: placeFilter?.kind === "storage" ? placeFilter.value : undefined,
+      categoryCode: placeFilter?.kind === "category" ? placeFilter.value : undefined,
+    },
+  });
+  const summaryQuery = useIngredientSummaryQuery({ enabled: live });
 
-  // TODO: 거르기는 목록 API 쿼리로 보낸다(서버가 가까운 소비기한 순으로 줌). 지금은 예시 값을 화면에서 거른다
-  const visible = ingredients.filter(
-    (item) =>
-      (!statusFilter || item.expiryStatus === statusFilter) &&
-      (!placeFilter ||
-        (placeFilter.kind === "storage"
-          ? item.storage === placeFilter.value
-          : item.categoryCode === placeFilter.value)),
-  );
+  const isLoading = live
+    ? listQuery.isPending || summaryQuery.isPending
+    : initialIngredients === undefined;
+  // 목록을 못 받았을 때만 목록 자리에 오류 안내를 둔다. 요약만 실패하면 목록은 그대로 보인다
+  const loadError = live ? listQuery.error : null;
+  // 요약(개수)이 없으면 개수 자리를 비워 두지 않고 회색으로 둔다("0개"·"냉장고가 비어 있어요"로 잘못 읽히지 않게).
+  // 요약만 실패한 경우는 창으로 돌아올 때·재료를 바꾼 뒤·목록 "다시 시도" 때 다시 받는다
+  const showSkeleton = isLoading || (live && !summaryQuery.data);
+  // 거르기를 바꾼 직후 새 목록이 오기 전까지는 이전 목록이 남아 있다. 제목·목록이 어긋나 보이지 않게 목록 자리를 회색으로 둔다
+  const isListStale = live && listQuery.isPlaceholderData;
+
+  const visible: FridgeIngredient[] = live
+    ? (listQuery.data?.items ?? []).map(toFridgeIngredient)
+    : localIngredients.filter(
+        (item) =>
+          (!statusFilter || item.expiryStatus === statusFilter) &&
+          (!placeFilter ||
+            (placeFilter.kind === "storage"
+              ? item.storage === placeFilter.value
+              : item.categoryCode === placeFilter.value)),
+      );
+  const counts: Record<ExpiryStatus, number> =
+    live && summaryQuery.data
+      ? {
+          DANGER: summaryQuery.data.danger,
+          SOON: summaryQuery.data.soon,
+          OK: summaryQuery.data.ok,
+        }
+      : (Object.fromEntries(
+          STATUS_ORDER.map((status) => [
+            status,
+            localIngredients.filter((item) => item.expiryStatus === status).length,
+          ]),
+        ) as Record<ExpiryStatus, number>);
+  const total = live ? (summaryQuery.data?.total ?? 0) : localIngredients.length;
+  // 빈 목록 문구: 요약이 없으면 거르기를 걸지 않은 빈 목록을 "냉장고가 비어 있음"으로 본다
+  const isFridgeEmpty = live && !summaryQuery.data ? !statusFilter && !placeFilter : total === 0;
+
+  // E19: 냉장고를 열어 요약 숫자가 처음 오면 한 번 보낸다(개발 모드의 이중 실행에도 한 번)
+  const viewedTracked = useRef(false);
+  useEffect(() => {
+    const summary = summaryQuery.data;
+    if (!live || !summary || viewedTracked.current) return;
+    viewedTracked.current = true;
+    track("fridge_list_viewed", {
+      total_count: summary.total,
+      danger_count: summary.danger,
+      soon_count: summary.soon,
+      ok_count: summary.ok,
+    });
+  }, [live, summaryQuery.data]);
+
+  // E20: 거르기를 걸 때마다 한 번(푸는 것은 보내지 않음)
+  const selectStatus = (status: ExpiryStatus | null) => {
+    setStatusFilter(status);
+    if (live && status)
+      track("fridge_filter_applied", { filter_type: "status", filter_value: status });
+  };
+  const selectPlace = (filter: PlaceFilter) => {
+    setPlaceFilter(filter);
+    setSheet(null);
+    if (live) {
+      track("fridge_filter_applied", {
+        filter_type: filter.kind === "storage" ? "location" : "category",
+        filter_value: filter.value,
+      });
+    }
+  };
   // 목록 제목: 단계를 골랐으면 그 단계, 아니면 위험 재료 개수(피그마 p2-냉장고)
   const titleStatus = statusFilter ?? "DANGER";
   const titleCount = statusFilter ? visible.length : counts.DANGER;
-  const usingIngredient = ingredients.find((item) => item.id === usingId) ?? null;
+  const usingIngredient = localIngredients.find((item) => item.id === usingId) ?? null;
 
   const handleUse = (kind: UseKind, amount: number) => {
     const target = usingIngredient;
@@ -148,23 +239,21 @@ export function FridgeContainer({
         tabs={MAIN_TABS}
         activeHref={LIST_PATH}
         settingsHref={SETTINGS_HREF}
-        notice={
-          isLoading || !bannerNotice ? undefined : { ...bannerNotice, href: NOTIFICATIONS_HREF }
-        }
-        isNoticeLoading={isLoading || noticeBar.isLoading}
+        notice={bannerNotice && { ...bannerNotice, href: NOTIFICATIONS_HREF }}
+        isNoticeLoading={noticeBar.isLoading}
       />
-      <main className={styles.main} aria-busy={isLoading || undefined}>
+      <main className={styles.main} aria-busy={showSkeleton || undefined}>
         <FridgeHero
-          total={ingredients.length}
+          total={total}
           counts={counts}
           selectedStatus={statusFilter}
-          onSelectStatus={setStatusFilter}
-          isLoading={isLoading}
+          onSelectStatus={selectStatus}
+          isLoading={showSkeleton}
         />
 
         <section className={styles.panel} aria-labelledby="fridge-list-title">
           <div className={styles.titleRow}>
-            {isLoading ? (
+            {showSkeleton || isListStale ? (
               <>
                 <h2 id="fridge-list-title" className={styles.srOnly}>
                   재료 목록
@@ -208,7 +297,23 @@ export function FridgeContainer({
             </Chip>
           </div>
 
-          {isLoading ? (
+          {loadError ? (
+            <ResultState
+              variant="error"
+              title="재료를 불러오지 못했어요"
+              description={getErrorMessage(loadError)}
+              action={
+                <Button
+                  onClick={() => {
+                    void listQuery.refetch();
+                    void summaryQuery.refetch();
+                  }}
+                >
+                  다시 시도
+                </Button>
+              }
+            />
+          ) : isLoading || isListStale ? (
             <div className={styles.skeletons}>
               <Skeleton width="100%" height="2.25rem" />
               <Skeleton width="100%" height="2.25rem" />
@@ -216,7 +321,7 @@ export function FridgeContainer({
           ) : visible.length === 0 ? (
             <EmptyState>
               {/* 피그마 p2-냉장고-빈 리스트. 거른 결과만 없을 때 문구는 피그마에 없어 따로 둔다 */}
-              {ingredients.length === 0 ? "냉장고에 재료가 없어요" : "조건에 맞는 재료가 없어요"}
+              {isFridgeEmpty ? "냉장고에 재료가 없어요" : "조건에 맞는 재료가 없어요"}
             </EmptyState>
           ) : (
             <ul className={styles.list}>
@@ -227,7 +332,7 @@ export function FridgeContainer({
                     imageSrc={getCategoryImage(item.categoryCode)}
                     description={`${getStorage(item.storage).place} · ${formatAmount(item.amount, item.unit)}`}
                     trailing={<ExpiryLabel status={item.expiryStatus} text={item.dDay} />}
-                    onClick={() => setUsingId(item.id)}
+                    onClick={live ? undefined : () => setUsingId(item.id)}
                     editHref={`/user/fridge/ingredients/${item.id}/edit`}
                   />
                 </li>
@@ -248,10 +353,7 @@ export function FridgeContainer({
         title="재료 위치"
         options={STORAGE_OPTIONS}
         defaultValues={placeFilter?.kind === "storage" ? [placeFilter.value] : []}
-        onConfirm={([value]) => {
-          setPlaceFilter({ kind: "storage", value });
-          setSheet(null);
-        }}
+        onConfirm={([value]) => selectPlace({ kind: "storage", value })}
       />
       <SelectSheet
         isOpen={sheet === "category"}
@@ -260,10 +362,7 @@ export function FridgeContainer({
         options={CATEGORY_OPTIONS}
         defaultValues={placeFilter?.kind === "category" ? [placeFilter.value] : []}
         confirmLabel="완료"
-        onConfirm={([value]) => {
-          setPlaceFilter({ kind: "category", value });
-          setSheet(null);
-        }}
+        onConfirm={([value]) => selectPlace({ kind: "category", value })}
       />
 
       {/* 문구를 바꿔 끼우면 읽히도록 항상 그려 두는 영역(blueprint §6.3) */}

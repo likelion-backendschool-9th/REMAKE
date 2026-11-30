@@ -194,7 +194,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | `limit_feature` | string | recipe / meal_plan | E07 |
 | `limit_total` | number | recipe per day (basic 2, premium 4, + rewards), meal plan this month (basic 1, premium 4) | E07 |
 | `used_count` | number | >= 0 | E07 |
-| `provider` | string | kakao / naver / google | E08, E09, E10, E11, E17 |
+| `provider` | string | kakao / naver / google; `test` for the QA test accounts (API T1, server events only, filter it out of real-user metrics) | E08, E09, E10, E11, E17 |
 | `is_recent_provider` | boolean | true / false | E08 |
 | `is_new_user` | boolean | true / false | E09 |
 | `onboarding_step` | string | household / allergy | E12 |
@@ -287,7 +287,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | `is_renewal` | boolean | true(monthly auto-payment) / false(first payment) | E85 |
 | `renewal_count` | number | >= 1 | E86 |
 | `subscribed_days` | number | >= 0 | E87, E88, E89 |
-| `end_reason` | string | canceled(period ended after cancel) / account_deleted(withdrawal) / auto-payment failure value added once decided. Not used for cooling-off refunds (use E89) | E88 |
+| `end_reason` | string | canceled(period ended after cancel or auto-payment failure) / account_deleted(withdrawal). Not used for cooling-off refunds (use E89) | E88 |
 | `refund_amount` | number | KRW refunded (full refund = same as `payment_amount`, currently 9900) | E89 |
 
 ## Metrics
@@ -378,8 +378,8 @@ Values for `screen`, `screen_name`, and `previous_screen`. Screens marked "scree
 - Properties removed from the contract and the code: `permission_result` (with the push event), `needs_check_count`, `feedback_value` (E50 now uses `recipe_id`, `recommended`), `slot_source`, `has_recipe`, `group_count`, `duplicate_suspected`, and `duration_sec` on `receipt_result_abandoned`.
 - Priorities now follow the source document. Decision [#58](https://github.com/likelion-backendschool-9th/REMAKE/issues/58) moved sharing, cart, and reward events to P1; the source keeps them P1. Its admin parts (ADMIN gate, analytics APIs) are now the operator page a1-a3 and a6 (APIs 61-64, 11/26).
 
-## Author deletion (#230/#295; implementation #296/#297/#299 pending)
+## Author deletion (#230/#295; BE #296 and settlement #297 implemented; FE #299 pending)
 
 - No author-delete event, property or new screen code is defined in the current catalog. Keep the catalog counts unchanged. Do not reuse `recipe_unsaved`, `cart_items_deleted` or report-handling events: author deletion preserves others' saves/cart and is a distinct action.
-- #297 keeps E75 `weekly_reward_granted` on actual reward grants only. Deleted posts excluded before settlement receive no grant/E75; deleting after settlement or repeating the job does not retract rewards or issue replacement/duplicate E75 events.
-- #296/#299 must check the existing event/screen contract before adding tracking for the owner's list/deletion UI. Any new tracking decision must be documented explicitly; never log author identifiers, shared titles/photos or other free text as event properties.
+- #297 keeps E75 `weekly_reward_granted` on actual reward grants only. Deleted posts excluded before settlement receive no grant/E75; deleting after settlement or repeating the job does not retract rewards or issue replacement/duplicate E75 events. Rollback of a settlement transaction emits no E75; a subsequent successful retry emits once per actual grant. Tracking remains best effort after commit and a settled-week retry does not resend failed event writes.
+- #299 must check the existing event/screen contract before adding tracking for the owner's list/deletion UI. Any new tracking decision must be documented explicitly; never log author identifiers, shared titles/photos or other free text as event properties.

@@ -47,7 +47,7 @@ com.remake
 | `recipe` | recipes, recipe_ingredients, recipe_steps, saved_recipes |
 | `mealplan` | meal_plans, meal_plan_slots |
 | `cart` | cart_items |
-| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks |
+| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions |
 | `quota` | usage_logs, generation_quota_grants |
 | `notification` | notifications |
 | `event` | events |
@@ -238,7 +238,7 @@ com.remake
 | 소비기한 알림 | 매일 09:00 | `EXPIRY_SOON`(3일 이하, 재료마다), `EXPIRED`(하루 한 건) 생성(앱 안 알림만, 기기 푸시 없음). 알림을 끈 사용자는 제외. `ingredient_expired`, `notification_sent` 발행 |
 | 주간 랭킹·보상 | 월요일 0시 | 지난주 TOP 100을 `shared_recipe_weekly_ranks`에 확정하고, 상위 레시피 3개의 작성자에게 레시피 생성 +10/+6/+3회(한 달 유효)를 한 트랜잭션에서 지급. 규칙은 [ERD](erd.md) 22번 테이블. `weekly_reward_granted` 발행 |
 | 영수증 정리 | 매일 새벽 | 구매일 기준 6개월 지난 영수증을 이미지·품목과 함께 삭제 |
-| 구독 자동 결제 | 매일 새벽 | 다음 결제일이 오늘인 ACTIVE 구독을 billingKey로 결제하고 한 달 연장. CANCELED 구독은 결제하지 않고 끝내며, 자동 결제 실패 시에도 즉시 종료. 두 종료 모두 ENDED·`billing_key` 비움·`users.plan` BASIC으로 처리(11/24 결제 약관). 실패 시 E88 `end_reason` 값은 #229에서 확인 대기 |
+| 구독 자동 결제 | 매일 새벽 | `next_billing_date`가 오늘 이하(`<= 오늘`, 놓친 실행 포함)인 ACTIVE 구독을 billingKey로 결제하고 한 달 연장. CANCELED는 결제 없이 종료. 한 실행에서는 구독당 한 주기만 청구하고 남은 도래분은 다음 배치에서 처리. 결제는 DB 트랜잭션 밖(첫 결제와 동일). 실패 확정은 토스 4xx(`PAYMENT_FAILED`) 또는 주문 조회 404만; 조회·복호화·네트워크 업스트림 오류는 구독을 ACTIVE로 두고 재시도. 승인 직후 저장 TX에서 CANCELED/ENDED·청구일 불일치면 토스 결제를 취소하고 연장하지 않음. 구독마다 예외를 격리해 한 건 실패가 나머지를 막지 않음. 확정된 자동 결제 실패 시 즉시 종료. 두 종료 모두 ENDED·`billing_key` 비움·`users.plan` BASIC(11/24 결제 약관). E88 `end_reason`은 해지 만료·자동 결제 실패 모두 `canceled`. 연장은 가입일의 일을 청구 앵커로 유지(1/31 → 2/28 → 3/31) |
 | 이벤트 보관 | 매일 새벽 | 180일 지난 원본 이벤트 삭제. 일별 집계 테이블 없음 |
 
 - 하루·한 달 횟수 초기화 작업은 없습니다. 남은 횟수는 `usage_logs`로 계산합니다. 그 밖의 정리 작업은 ERD의 구현 규칙에 있습니다.

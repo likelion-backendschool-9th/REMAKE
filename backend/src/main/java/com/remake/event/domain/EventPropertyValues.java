@@ -17,7 +17,8 @@ final class EventPropertyValues {
 
 	private static final Map<String, Set<String>> ENUM_VALUES = Map.ofEntries(
 			Map.entry("entry_source", Set.of("direct", "shortcut", "link")),
-			Map.entry("provider", Set.of("kakao", "naver", "google")),
+			// test: 1·2차 테스트용 고정 계정(AuthProvider.TEST). 지표에서 빼려면 provider로 거른다.
+			Map.entry("provider", Set.of("kakao", "naver", "google", "test")),
 			Map.entry("deletion_method", Set.of("email_code", "reauth")),
 			Map.entry("end_reason", Set.of("canceled", "account_deleted")),
 			Map.entry("limit_feature", Set.of("recipe", "meal_plan")),

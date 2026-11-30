@@ -187,5 +187,6 @@ Current pairs:
 | `docs/agent/payment-terms.md` | `docs/developer/payment-terms.md` |
 | `docs/agent/issue-coverage-audit.md` | `docs/developer/issue-coverage-audit.md` |
 | `docs/agent/metrics-sql.md` | `docs/developer/metrics-sql.md` |
+| `docs/agent/demo-seed.md` | `docs/developer/demo-seed.md` |
 
 When you add a new pair, add a row to this table and to the matching table in `docs/developer/agent-guide.md`.
