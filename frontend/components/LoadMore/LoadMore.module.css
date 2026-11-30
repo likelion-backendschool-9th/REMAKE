@@ -1,5 +1,6 @@
 /* 무한 스크롤 목록 끝. 스피너(24) 위아래 여백 16을 늘 잡아 두어 받기 시작할 때 높이가 바뀌지 않게 한다(피그마 없음) */
 .root {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
