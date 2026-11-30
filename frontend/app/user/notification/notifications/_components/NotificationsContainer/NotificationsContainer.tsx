@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/EmptyState/EmptyState";
@@ -19,25 +19,22 @@ type NotificationsContainerProps = {
   isError?: boolean;
   /** 실패 화면의 "다시 시도" */
   onRetry?: () => void;
-  /** 다음 페이지가 있으면 true. 목록 끝에 닿으면 onLoadMore를 부른다 */
-  hasNextPage?: boolean;
-  /** 다음 페이지 요청을 보낸다. 이미 받는 중이면 화면에서 다시 보내지 않는다 */
-  onLoadMore?: () => void;
+  /** 목록 아래(알림이 있을 때만). 실제 화면은 다음 페이지를 받는 공용 LoadMore를 넘긴다 */
+  footer?: ReactNode;
 };
 
 /**
  * p6 알림. "오늘", "1일 전" … 묶음으로 보인다(domain-rules 6).
  * 소비기한 알림은 누르는 동작이 없고, 식단표 완성·실패 알림은 식단표 화면으로 간다.
  * 화면을 열면 서버가 모두 읽음 처리한다(개별·모두 읽음 버튼 없음).
- * 목록 끝에 닿으면 다음 페이지를 이어 받는다(무한 스크롤, 보이는 요소 없음).
  * 상태: 목록(p6-알람) / 불러오는 중(p6-알람-스켈레톤) / 빈 목록(피그마 없음) / 불러오기 실패(피그마 없음, 문구는 임시).
+ * 20개가 넘으면 목록 끝(footer, 공용 LoadMore)에서 이어 받는다(무한 스크롤: 받는 중 스피너, 실패하면 "다시 불러오기", 피그마 없음).
  */
 export function NotificationsContainer({
   notifications,
   isError = false,
   onRetry,
-  hasNextPage = false,
-  onLoadMore,
+  footer,
 }: NotificationsContainerProps) {
   const isLoading = !notifications && !isError;
 
@@ -69,9 +66,7 @@ export function NotificationsContainer({
         ) : (
           <>
             <NotificationGroups notifications={notifications} />
-            {hasNextPage && onLoadMore && (
-              <LoadMoreSentinel onVisible={onLoadMore} resetKey={notifications.length} />
-            )}
+            {footer}
           </>
         )}
       </main>
@@ -106,30 +101,4 @@ function NotificationGroups({ notifications }: { notifications: NotificationItem
       </ul>
     </section>
   ));
-}
-
-/**
- * 목록 끝의 감지 요소. 화면에 보이면 onVisible을 부른다.
- * resetKey(받은 알림 개수)가 바뀔 때만 다시 살핀다. 다음 페이지 요청이 실패해도 같은 자리에서 반복 요청하지 않게 하려는 것이다.
- * 보이는 요소는 없다(aria-hidden).
- */
-function LoadMoreSentinel({ onVisible, resetKey }: { onVisible: () => void; resetKey: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const onVisibleRef = useRef(onVisible);
-
-  useEffect(() => {
-    onVisibleRef.current = onVisible;
-  });
-
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) onVisibleRef.current();
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [resetKey]);
-
-  return <div ref={ref} aria-hidden="true" />;
 }

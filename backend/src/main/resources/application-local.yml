@@ -68,4 +68,12 @@ remake:
     # billingKey AES 키 원문(SHA-256으로 유도). 로컬 기본값은 개발 전용이다.
     billing-key-secret: ${TOSS_BILLING_KEY_SECRET:local-dev-only-billing-key-secret!!}
     base-url: ${TOSS_BASE_URL:https://api.tosspayments.com}
+  mail:
+    # 계정 삭제 인증번호 SMTP. host가 비면 mock(로그) 어댑터. 로컬에서 실제 발송을 볼 때만 backend/.env에 채운다.
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    from: ${SMTP_FROM:}
+    start-tls: ${SMTP_STARTTLS:true}
 

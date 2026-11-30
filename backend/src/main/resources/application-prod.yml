@@ -74,4 +74,12 @@ remake:
     secret-key: ${TOSS_SECRET_KEY:}
     billing-key-secret: ${TOSS_BILLING_KEY_SECRET:}
     base-url: ${TOSS_BASE_URL:https://api.tosspayments.com}
+  mail:
+    # 계정 삭제 인증번호 SMTP(#260). host가 비면 mock. 배포 담당자가 서버 .env에 채운다.
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    from: ${SMTP_FROM:}
+    start-tls: ${SMTP_STARTTLS:true}
 

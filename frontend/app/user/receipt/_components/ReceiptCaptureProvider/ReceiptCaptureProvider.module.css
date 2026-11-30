@@ -1,0 +1,12 @@
+.toast {
+  position: fixed;
+  z-index: 100;
+  right: 0;
+  bottom: calc(var(--space-20) + env(safe-area-inset-bottom));
+  left: 0;
+  width: 100%;
+  max-width: var(--layout-max-width);
+  margin-inline: auto;
+  padding-inline: var(--layout-gutter);
+  pointer-events: none;
+}

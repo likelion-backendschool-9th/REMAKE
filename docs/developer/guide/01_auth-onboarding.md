@@ -111,7 +111,7 @@
 - 계정 삭제: 카카오·구글은 `POST /user/account/deletion-code`로 이메일 인증번호를 보내고 `POST /user/account/deletion` `{ method: "EMAIL_CODE", code }`로 확인해요. 인증번호는 해시만 `account_deletion_requests`에 저장하고, 재전송하면 새 행을 만들어요(5분 유효, 5회 넘게 틀리면 그 번호는 잠금).
 - 네이버는 확인 모달 뒤 재인증(`auth_type=reauthenticate`)을 거쳐 `{ method: "REAUTH", oauthCode, redirectUri }`로 보내요. 지금 계정과 다른 네이버 계정이면 `REAUTH_ACCOUNT_MISMATCH`로 삭제하지 않아요.
 - 탈퇴 처리: `users`는 `provider_user_id`·`email`을 비우고 `deleted_at`을 기록해 남겨요. 제외 재료·토큰·인증번호·냉장고 재료·사용 기록·영수증·식단표·장바구니·알림·`subscription_payments`는 지우고, 레시피는 남기고, 작성자가 지우지 않은 공유 레시피만 익명으로 남겨요(11/24 약관·#339). 구독은 바로 끝내요(ENDED, billingKey 비움).
-- 인증번호 메일 발송 코드는 포트 뒤 어댑터에 두고, 로컬은 번호를 로그로 찍는 mock을 써요. SMTP·토스 키 같은 새 환경 변수는 `compose.prod.yml`·`prod.env.example`에 추가하고 배포 담당에게 서버 `.env` 등록을 요청해요.
+- 인증번호 메일 발송 코드는 포트 뒤 어댑터에 둬요. `SMTP_HOST`가 비면 mock(로컬·test는 번호만 로그, 이메일은 안 남김), 채워지면 SMTP(`SmtpDeletionCodeMailAdapter`)로 보냅니다. `SMTP_HOST`·`SMTP_PORT`·`SMTP_USERNAME`·`SMTP_PASSWORD`·`SMTP_FROM`·`SMTP_STARTTLS`는 `compose.prod.yml`·`prod.env.example`에 있고, 서버 `.env`는 배포 담당(@Yunsu0407)이 머지 전에 채웁니다.
 - 구독 흐름: 결제 약관 체크 → `POST /user/subscription/billing-auth` → 프론트가 토스 SDK `requestBillingAuth`로 카드 등록 창 → 토스가 성공 주소로 `authKey`·`customerKey`를 붙여 돌려보냄 → `POST /user/subscription`에서 billingKey 발급과 첫 달 9,900원 결제 → 성공하면 `users.plan = PREMIUM`. 첫 결제가 실패하면 구독을 만들지 않아요.
 - 토스 시크릿 키와 billingKey는 서버에만 두고, billingKey는 암호화해 저장해요. 매일 새벽 자동 결제 작업이 다음 결제일이 오늘인 구독을 결제해요(API 요약의 정기 작업 표).
 - 환불 흐름(#228, #318, #343): 피그마 환불 페이지 → `POST /user/subscription/refund` → 혜택 미사용이면 토스 취소·구독 종료·E89. 조건 미충족은 `REFUND_NOT_ELIGIBLE`(422). 해지 화면은 #170에서 피그마 사용으로 결정됐고 상세·연동은 #169를 확인해요. 자동 결제 실패·탈퇴 시 환불 없음·시연 결제(테스트 키만)는 11/24 약관 결정으로 확정. E88 `end_reason`은 해지 만료 종료와 자동 결제 실패 모두 `canceled`, 탈퇴는 `account_deleted`를 써요.
@@ -157,7 +157,7 @@
 - [ ] 3개 제공자 로그인·가입·재로그인, 토큰 재발급, 로그아웃
 - [ ] 비로그인 접근 차단과 로그인 후 원래 화면 복귀
 - [x] 온보딩 2단계 저장(제외 재료 0개 포함), 설정 수정이 이후 생성에 반영 (API 4~8. 생성 반영은 다른 영역이 `GetUserGenerationPreferencesUseCase`를 쓸 때)
-- [x] 계정 삭제(카카오·구글): 인증번호 발송·재전송·5분 만료·5회 잠금, 이메일 없을 때 `ACCOUNT_EMAIL_MISSING` (API 9·10 BE. 메일 발송은 로컬 mock, SMTP는 배포 키 준비 후)
+- [x] 계정 삭제(카카오·구글): 인증번호 발송·재전송·5분 만료·5회 잠금, 이메일 없을 때 `ACCOUNT_EMAIL_MISSING` (API 9·10 BE. 메일: `SMTP_HOST` 있으면 SMTP, 없으면 mock — #260)
 - [x] 계정 삭제(네이버): 재인증, 다른 계정이면 거부 (API 10 BE. FE 화면·취소 흐름은 #98)
 - [ ] 구독 시작·첫 결제 실패·해지 예약·다음 결제일 종료
 - [ ] admin API 403 테스트

@@ -44,6 +44,13 @@ x-backend: &backend
     # 토스 자동결제(#167). 비어 있으면 구독 결제가 PAYMENT_UPSTREAM_ERROR로 실패한다. billingKey 암호화 비밀도 배포 담당자가 채운다.
     TOSS_SECRET_KEY: ${TOSS_SECRET_KEY:-}
     TOSS_BILLING_KEY_SECRET: ${TOSS_BILLING_KEY_SECRET:-}
+    # 계정 삭제 인증번호 SMTP(#260). SMTP_HOST가 비면 mock 어댑터. 배포 담당자가 서버 .env에 채운다.
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_USERNAME: ${SMTP_USERNAME:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    SMTP_FROM: ${SMTP_FROM:-}
+    SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
     # 1·2차 테스트용 고정 계정(tester01~tester24) 로그인. 비어 있으면 꺼짐(NOT_FOUND). 비밀번호가 16자보다 짧아도 꺼진다.
     TEST_ACCOUNT_LOGIN_ENABLED: ${TEST_ACCOUNT_LOGIN_ENABLED:-false}
     TEST_ACCOUNT_PASSCODE: ${TEST_ACCOUNT_PASSCODE:-}
