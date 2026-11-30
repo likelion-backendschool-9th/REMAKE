@@ -1,25 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
 import { AltArrowDownIcon } from "@solar-icons/react/linear";
 
+import { Button } from "@/components/Button/Button";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
+import { ResultState } from "@/components/ResultState/ResultState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
+import { useIsClient } from "@/hooks/useIsClient";
 import { todayInKst } from "@/lib/dayjs";
+import { getErrorMessage } from "@/lib/error-messages";
+import { track } from "@/lib/events";
 import { formatDateRange, formatNumber, formatWon, formatYearMonth } from "@/lib/format";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
+import { useReceiptMonthQuery } from "@/lib/queries/receipts";
 
 import { StoreBadge } from "../../../_components/StoreBadge/StoreBadge";
 import { useReceiptCapture } from "../../../_lib/capture";
 import {
   formatAverageDiff,
   formatPurchaseDay,
+  monthOffset,
   type ReceiptMonth,
   recentMonths,
+  toReceiptMonth,
 } from "../../_lib/receipts";
 import { ReceiptMonthSheet } from "../ReceiptMonthSheet/ReceiptMonthSheet";
 
@@ -29,6 +37,8 @@ const RECEIPTS_PATH = "/user/receipt/receipts";
 const PATTERNS_PATH = "/user/receipt/patterns";
 
 type ReceiptsContainerProps = {
+  /** 실제 화면(/user/receipt/receipts)에서 켠다. 켜면 고른 달 영수증(API 22)을 서버에서 받고, 꺼 두면 아래 값(미리보기)만 쓴다 */
+  live?: boolean;
   /** 그 달 영수증(API 22). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
   receiptMonth?: ReceiptMonth;
   /** 가장 급한 알림 한 줄(API 43). 없으면 알림 띠를 그리지 않는다 */
@@ -45,12 +55,15 @@ type ReceiptsContainerProps = {
  * 상태: 기본(p3-영수증) / 불러오는 중(p3-영수증-스켈레톤) / 빈 리스트(p3-영수증-빈 리스트) / 날짜 선택(p3-영수증-날짜 선택).
  */
 export function ReceiptsContainer({
+  live = false,
   receiptMonth,
   notice,
   today,
   initialMonthSheetOpen = false,
 }: ReceiptsContainerProps) {
   const { openCamera, openUpload } = useReceiptCapture();
+  // 월 선택지·이번 달은 오늘 날짜가 필요한데, 미리 그리는 화면에서는 시계를 읽지 않는다(cacheComponents). 브라우저에서만 그린다
+  const isClient = useIsClient();
 
   return (
     <>
@@ -97,7 +110,7 @@ export function ReceiptsContainer({
         <section className={styles.list} aria-labelledby="receipts-title">
           <h2 id="receipts-title" className={styles.listTitle}>
             전체 영수증
-            {receiptMonth && (
+            {(receiptMonth || live) && (
               <Image
                 src="/images/receipt/receipt-title.webp"
                 alt=""
@@ -107,23 +120,20 @@ export function ReceiptsContainer({
               />
             )}
           </h2>
-          {receiptMonth ? (
-            <ReceiptMonthView
+          {live ? (
+            isClient ? (
+              <LiveReceiptMonthView today={today} initialMonthSheetOpen={initialMonthSheetOpen} />
+            ) : (
+              <ReceiptListSkeleton />
+            )
+          ) : receiptMonth ? (
+            <PreviewReceiptMonthView
               receiptMonth={receiptMonth}
               today={today}
               initialMonthSheetOpen={initialMonthSheetOpen}
             />
           ) : (
-            // 피그마 p3-영수증-스켈레톤. 월 이름도 회색 자리로 둔다(미리 그리는 화면에서 오늘 날짜를 읽지 않음)
-            <div className={styles.skeleton} aria-busy="true">
-              <Skeleton width="4.625rem" height="1.0625rem" />
-              <div className={styles.skeletonSummary}>
-                <Skeleton width="9.4375rem" height="1.375rem" />
-                <Skeleton width="9.4375rem" height="0.8125rem" />
-              </div>
-              <Skeleton width="11.125rem" height="0.8125rem" />
-              <Skeleton width="100%" height="2.75rem" />
-            </div>
+            <ReceiptListSkeleton />
           )}
         </section>
       </main>
@@ -131,8 +141,32 @@ export function ReceiptsContainer({
   );
 }
 
-/** 값이 온 뒤의 목록. 월 선택지(지난 6개월)를 만들 오늘 날짜는 이때 읽는다(cacheComponents) */
-function ReceiptMonthView({
+/** 피그마 p3-영수증-스켈레톤. 월 이름도 회색 자리로 둔다(미리 그리는 화면에서 오늘 날짜를 읽지 않음) */
+function ReceiptListSkeleton() {
+  return (
+    <div className={styles.skeleton} aria-busy="true">
+      <Skeleton width="4.625rem" height="1.0625rem" />
+      <ListBodySkeleton />
+    </div>
+  );
+}
+
+/** 월 아래 합계·주차·줄 자리. 달을 바꿔 새 값을 받는 동안에도 월 버튼은 그대로 두고 이 자리만 회색으로 그린다 */
+function ListBodySkeleton() {
+  return (
+    <>
+      <div className={styles.skeletonSummary}>
+        <Skeleton width="9.4375rem" height="1.375rem" />
+        <Skeleton width="9.4375rem" height="0.8125rem" />
+      </div>
+      <Skeleton width="11.125rem" height="0.8125rem" />
+      <Skeleton width="100%" height="2.75rem" />
+    </>
+  );
+}
+
+/** 미리보기(app/dev): 받아 둔 한 달 값만 그린다. 다른 달을 고르면 그 달은 빈 목록이다 */
+function PreviewReceiptMonthView({
   receiptMonth,
   today: todayProp,
   initialMonthSheetOpen,
@@ -144,9 +178,105 @@ function ReceiptMonthView({
   const [today] = useState(() => todayProp ?? todayInKst());
   const [month, setMonth] = useState(receiptMonth.month);
   const [isMonthSheetOpen, setIsMonthSheetOpen] = useState(initialMonthSheetOpen);
-  const months = recentMonths(today);
-  // TODO: 다른 달을 고르면 API 22(?month=)로 그 달 값을 받는다. 지금은 받은 달만 그린다
-  const data = month === receiptMonth.month ? receiptMonth : null;
+
+  return (
+    <>
+      <ReceiptMonthPanel
+        month={month}
+        data={month === receiptMonth.month ? receiptMonth : null}
+        onOpenMonthSheet={() => setIsMonthSheetOpen(true)}
+      />
+      {/* 피그마 p3-영수증-날짜 선택 */}
+      {isMonthSheetOpen && (
+        <ReceiptMonthSheet
+          month={month}
+          months={recentMonths(today)}
+          onClose={() => setIsMonthSheetOpen(false)}
+          onConfirm={(value) => {
+            setMonth(value);
+            setIsMonthSheetOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * 실제 화면의 목록. 이번 달부터 시작해 고른 달을 그때그때 받는다(API 22). 달이 바뀌면 쿼리 키가 달라
+ * 이전 달 값이 새 달에 섞이지 않고, 새 값이 올 때까지 그 자리만 회색으로 둔다.
+ * 오늘은 서버와 같은 KST 날짜로 센다.
+ */
+function LiveReceiptMonthView({
+  today: todayProp,
+  initialMonthSheetOpen,
+}: {
+  today?: string;
+  initialMonthSheetOpen: boolean;
+}) {
+  const [today] = useState(() => todayProp ?? todayInKst());
+  const [month, setMonth] = useState(() => today.slice(0, 7));
+  const [isMonthSheetOpen, setIsMonthSheetOpen] = useState(initialMonthSheetOpen);
+  const query = useReceiptMonthQuery(month);
+  const data = query.data ? toReceiptMonth(query.data) : undefined;
+
+  // E35: 화면이 열리거나 달을 바꿨을 때 그 달 값이 오면 한 번(같은 달을 다시 받아도 다시 보내지 않음)
+  const trackedMonth = useRef<string | null>(null);
+  useEffect(() => {
+    if (!data || trackedMonth.current === month) return;
+    trackedMonth.current = month;
+    track("receipt_list_viewed", {
+      month_offset: monthOffset(month, today),
+      has_comparison: data.averageDiffAmount !== null,
+    });
+  }, [data, month, today]);
+
+  return (
+    <>
+      <ReceiptMonthPanel
+        month={month}
+        data={data}
+        isError={query.isError && !data}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        onOpenMonthSheet={() => setIsMonthSheetOpen(true)}
+      />
+      {/* 피그마 p3-영수증-날짜 선택 */}
+      {isMonthSheetOpen && (
+        <ReceiptMonthSheet
+          month={month}
+          months={recentMonths(today)}
+          onClose={() => setIsMonthSheetOpen(false)}
+          onConfirm={(value) => {
+            setMonth(value);
+            setIsMonthSheetOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * 고른 달의 월 버튼·합계·평균 차이와 주차별 영수증. data가 undefined면 불러오는 중, null이면 그 달 값이 없는 것(빈 목록).
+ * isError면 목록 자리에 오류와 다시 시도를 보이고 월 버튼은 남겨 다른 달을 고를 수 있게 한다.
+ */
+function ReceiptMonthPanel({
+  month,
+  data,
+  isError = false,
+  error,
+  onRetry,
+  onOpenMonthSheet,
+}: {
+  month: string;
+  data: ReceiptMonth | null | undefined;
+  isError?: boolean;
+  error?: unknown;
+  onRetry?: () => void;
+  onOpenMonthSheet: () => void;
+}) {
+  const isLoading = data === undefined && !isError;
   const isEmpty = !data || data.weeks.length === 0;
 
   return (
@@ -156,7 +286,7 @@ function ReceiptMonthView({
           type="button"
           className={styles.monthButton}
           aria-haspopup="dialog"
-          onClick={() => setIsMonthSheetOpen(true)}
+          onClick={onOpenMonthSheet}
         >
           {formatYearMonth(`${month}-01`)}
           <AltArrowDownIcon className={styles.monthArrow} aria-hidden="true" />
@@ -174,7 +304,19 @@ function ReceiptMonthView({
         )}
       </div>
 
-      {isEmpty ? (
+      {isError ? (
+        <ResultState
+          variant="error"
+          title="영수증을 불러오지 못했어요"
+          description={getErrorMessage(error)}
+          action={<Button onClick={onRetry}>다시 시도</Button>}
+          className={styles.state}
+        />
+      ) : isLoading ? (
+        <div className={styles.loading} aria-busy="true">
+          <ListBodySkeleton />
+        </div>
+      ) : isEmpty ? (
         // 피그마 p3-영수증-빈 리스트
         <EmptyState className={styles.empty}>
           {Number(month.slice(5, 7))}월에 등록한 영수증이 없어요
@@ -211,19 +353,6 @@ function ReceiptMonthView({
             </section>
           ))}
         </div>
-      )}
-
-      {/* 피그마 p3-영수증-날짜 선택 */}
-      {isMonthSheetOpen && (
-        <ReceiptMonthSheet
-          month={month}
-          months={months}
-          onClose={() => setIsMonthSheetOpen(false)}
-          onConfirm={(value) => {
-            setMonth(value);
-            setIsMonthSheetOpen(false);
-          }}
-        />
       )}
     </>
   );

@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 
 /** p3 영수증 */
 export default function ReceiptsPage() {
-  return <ReceiptsContainer />;
+  return <ReceiptsContainer live />;
 }
