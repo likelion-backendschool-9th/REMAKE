@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import { FlashToastHost } from "./_components/FlashToastHost/FlashToastHost";
 import { TestTaskReturnButton } from "./_components/TestTaskReturnButton/TestTaskReturnButton";
@@ -12,7 +12,9 @@ export default function UserLayout({ children }: { children: ReactNode }) {
   return (
     <>
       {children}
-      <FlashToastHost />
+      <Suspense fallback={null}>
+        <FlashToastHost />
+      </Suspense>
       <TestTaskReturnButton />
     </>
   );

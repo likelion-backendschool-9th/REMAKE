@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
@@ -16,17 +17,18 @@ type Shown = { message: string; variant: "default" | "success" | "error" };
  * 화면 안 토스트(각 화면의 toastArea)와 같은 자리(아래쪽 16)에 뜬다.
  */
 export function FlashToastHost() {
+  const pathname = usePathname();
   const toast = useTimedToast<Shown>();
   const { show } = toast;
 
   useEffect(() => {
     const flush = () => {
-      const next = takeFlashToast();
+      const next = takeFlashToast(pathname);
       if (next) show({ message: next.message, variant: next.variant });
     };
     flush();
     return subscribeFlashToast(flush);
-  }, [show]);
+  }, [pathname, show]);
 
   return (
     <div className={styles.toastArea} role="status" aria-live="polite">

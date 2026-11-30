@@ -1,16 +1,23 @@
 "use client";
 
 import { type ReactNode, useCallback, useEffect, useReducer, useRef } from "react";
+import { useRouter } from "next/navigation";
+
+import { useQueryClient } from "@tanstack/react-query";
 
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
+import { showFlashToast } from "@/lib/flash-toast";
+import { ingredientKeys, useIngredientUnitResolver } from "@/lib/queries/ingredients";
 
 import { type ReceiptCapture, useScanCapture } from "../../_lib/capture";
-import { useReceiptScanMutation } from "../../_lib/queries";
+import { useReceiptRegistrationMutation, useReceiptScanMutation } from "../../_lib/queries";
+import { receiptItemFieldError, receiptRegisteredMessage } from "../../_lib/registration";
 import {
   type ScanItem,
+  scanItemEditHref,
   scanResponseToResult,
   type ScanResult,
   toReceiptPayload,
@@ -50,6 +57,22 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
   );
   const latestSession = useRef<Session | null>(null);
   const toast = useTimedToast<string>();
+  const router = useRouter();
+  const client = useQueryClient();
+  const resolveUnit = useIngredientUnitResolver();
+  const submitting = useRef(false);
+  const handlingItemError = useRef(false);
+  const [isSubmitting, setSubmitting] = useReducer(
+    (_previous: boolean, next: boolean) => next,
+    false,
+  );
+  const registrationMutation = useReceiptRegistrationMutation((registration) => {
+    if (latestSession.current?.capture.image === registration.image) latestSession.current = null;
+  });
+  const showError = (error: unknown) => {
+    trackErrorShown(error);
+    toast.show(getErrorMessage(error));
+  };
 
   const abandon = useCallback(() => {
     const current = latestSession.current;
@@ -117,7 +140,7 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
   const current = session?.capture === capture ? session : null;
   const payload = current ? toReceiptPayload(current.result) : null;
   const editItem = (index: number, item: ScanItem) => {
-    if (!current || !current.result.items[index]) return;
+    if (submitting.current || !current || !current.result.items[index]) return;
     const previous = current.result.items[index];
     const originalIndex = current.originalIndices[index];
     const edited = new Set(current.edited);
@@ -143,7 +166,7 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
     setSession(next);
   };
   const deleteItem = (index: number) => {
-    if (!current || !current.result.items[index]) return;
+    if (submitting.current || !current || !current.result.items[index]) return;
     const originalIndex = current.originalIndices[index];
     const deleted = new Set(current.deleted);
     const edited = new Set(current.edited);
@@ -165,7 +188,7 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
     setSession(next);
   };
   const addItem = (item: ScanItem) => {
-    if (!current) return;
+    if (submitting.current || !current) return;
     const next: Session = {
       ...current,
       added: current.added + 1,
@@ -181,6 +204,72 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
     track("receipt_item_added_manually", {});
     latestSession.current = next;
     setSession(next);
+  };
+
+  const register = () => {
+    if (!current || !payload || submitting.current) return;
+    submitting.current = true;
+    setSubmitting(true);
+    registrationMutation.mutate(
+      { image: current.capture.image, payload },
+      {
+        onSuccess: (result) => {
+          if (startedCaptureRef.current !== current.capture) return;
+          showFlashToast(receiptRegisteredMessage(result), "success", "/user/fridge/ingredients");
+          router.replace("/user/fridge/ingredients");
+        },
+        onError: (error) => {
+          if (startedCaptureRef.current !== current.capture) return;
+          showError(error);
+          const invalid = receiptItemFieldError(error);
+          const item = invalid ? current.result.items[invalid.index] : undefined;
+          if (!invalid || !item || latestSession.current !== current) return;
+          handlingItemError.current = true;
+          void (async () => {
+            try {
+              let unit = item.unit;
+              if (invalid.field === "confirmedUnit") {
+                await client.invalidateQueries({
+                  queryKey: ingredientKeys.unit(item.name, item.categoryCode),
+                });
+                unit = await resolveUnit(item.name, item.categoryCode);
+              }
+              if (latestSession.current !== current) return;
+              const next: Session = {
+                ...current,
+                result: {
+                  ...current.result,
+                  items: current.result.items.map((old, index) =>
+                    index === invalid.index
+                      ? {
+                          ...old,
+                          unit,
+                          confirmedUnit: undefined,
+                          requiresQuantityConfirmation: true,
+                        }
+                      : old,
+                  ),
+                },
+              };
+              latestSession.current = next;
+              setSession(next);
+              router.push(scanItemEditHref(invalid.index));
+            } catch (lookupError) {
+              showError(lookupError);
+            } finally {
+              handlingItemError.current = false;
+              submitting.current = false;
+              setSubmitting(false);
+            }
+          })();
+        },
+        onSettled: () => {
+          if (handlingItemError.current) return;
+          submitting.current = false;
+          setSubmitting(false);
+        },
+      },
+    );
   };
 
   return (
@@ -200,13 +289,12 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
                 addedItemCount: current.added,
               }
             : null,
+        isSubmitting,
+        register,
         editItem,
         deleteItem,
         addItem,
-        showError: (error) => {
-          trackErrorShown(error);
-          toast.show(getErrorMessage(error));
-        },
+        showError,
       }}
     >
       {children}
