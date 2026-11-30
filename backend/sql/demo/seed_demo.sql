@@ -6,22 +6,47 @@
 --
 -- Login (local, remake.oauth.mock-enabled=true):
 --   POST /api/v1/public/auth/oauth/kakao  { "code": "<provider_user_id>", "redirectUri": "http://localhost:3000" }
---   codes: demo-seed-main | demo-seed-peer | demo-seed-admin
+--   codes: demo-seed-main | demo-seed-peer | demo-seed-admin | demo-seed-new
 
 BEGIN;
 
 -- Refuse accidental apply on a populated (likely non-demo) database.
+-- Shell sets demo_seed.confirmed=1 when DEMO_SEED_CONFIRM_DB matches host:port/name.
 DO $$
 DECLARE
 	non_demo_users bigint;
+	real_social bigint;
+	test_users bigint;
+	confirmed text := coalesce(current_setting('demo_seed.confirmed', true), '');
 BEGIN
+	SELECT count(*) INTO test_users
+	FROM users
+	WHERE provider = 'TEST';
+	IF test_users > 0 THEN
+		RAISE EXCEPTION
+			'demo seed refused: % TEST provider user(s) present (usability-test accounts). Use a disposable DB.',
+			test_users;
+	END IF;
+
 	SELECT count(*) INTO non_demo_users
 	FROM users
 	WHERE provider_user_id IS NULL OR provider_user_id NOT LIKE 'demo-seed-%';
 	IF non_demo_users >= 30 THEN
 		RAISE EXCEPTION
-			'demo seed refused: % non-demo users (likely not a local/demo DB). Use a disposable DB or DEMO_SEED_ALLOW_PROD only with care.',
+			'demo seed refused: % non-demo users (likely not a local/demo DB). Use a disposable DB.',
 			non_demo_users;
+	END IF;
+
+	-- Catches SSH-tunnel-to-localhost and early prod (under 30 users).
+	SELECT count(*) INTO real_social
+	FROM users
+	WHERE deleted_at IS NULL
+	  AND provider IN ('KAKAO', 'NAVER', 'GOOGLE')
+	  AND (provider_user_id IS NULL OR provider_user_id NOT LIKE 'demo-seed-%');
+	IF real_social > 0 AND confirmed <> '1' THEN
+		RAISE EXCEPTION
+			'demo seed refused: % active non-demo social user(s). Set DEMO_SEED_CONFIRM_DB=host:port/dbname and re-run.',
+			real_social;
 	END IF;
 END $$;
 
@@ -93,6 +118,7 @@ WHERE week_start = (date_trunc('week', CURRENT_DATE)::date - 14);
 -- ---------------------------------------------------------------------------
 -- 1. Accounts
 -- ---------------------------------------------------------------------------
+-- main/peer created before W-2 content (week_start - 15). Recent signup metrics use demo-seed-new.
 INSERT INTO users (
 	provider, provider_user_id, email, role, plan, household_size,
 	onboarding_completed, recipe_supplement_enabled, notification_enabled,
@@ -100,19 +126,23 @@ INSERT INTO users (
 ) VALUES
 	('KAKAO', 'demo-seed-main', NULL, 'USER', 'BASIC', 2,
 	 true, true, true, 'BALANCED',
-	 CURRENT_DATE - 6 + TIME '09:00', CURRENT_DATE - 1 + TIME '12:00', NULL),
+	 (date_trunc('week', CURRENT_DATE)::date - 15) + TIME '09:00', CURRENT_DATE - 1 + TIME '12:00', NULL),
 	('KAKAO', 'demo-seed-peer', NULL, 'USER', 'BASIC', 1,
 	 true, false, true, 'SIMPLE',
-	 CURRENT_DATE - 10 + TIME '10:00', CURRENT_DATE - 2 + TIME '11:00', NULL),
+	 (date_trunc('week', CURRENT_DATE)::date - 15) + TIME '10:00', CURRENT_DATE - 2 + TIME '11:00', NULL),
 	('KAKAO', 'demo-seed-admin', NULL, 'ADMIN', 'BASIC', 1,
 	 true, false, true, NULL,
-	 CURRENT_DATE - 30 + TIME '08:00', CURRENT_DATE - 5 + TIME '08:00', NULL);
+	 CURRENT_DATE - 30 + TIME '08:00', CURRENT_DATE - 5 + TIME '08:00', NULL),
+	('KAKAO', 'demo-seed-new', NULL, 'USER', 'BASIC', 1,
+	 true, true, true, 'BALANCED',
+	 CURRENT_DATE - 6 + TIME '09:00', CURRENT_DATE - 6 + TIME '09:10', NULL);
 
 CREATE TEMP TABLE demo_ids ON COMMIT DROP AS
 SELECT
 	(SELECT id FROM users WHERE provider_user_id = 'demo-seed-main') AS main_id,
 	(SELECT id FROM users WHERE provider_user_id = 'demo-seed-peer') AS peer_id,
-	(SELECT id FROM users WHERE provider_user_id = 'demo-seed-admin') AS admin_id;
+	(SELECT id FROM users WHERE provider_user_id = 'demo-seed-admin') AS admin_id,
+	(SELECT id FROM users WHERE provider_user_id = 'demo-seed-new') AS new_id;
 
 INSERT INTO user_excluded_ingredients (user_id, allergen_code)
 SELECT main_id, code
@@ -230,9 +260,18 @@ SELECT main_id, 'CUSTOM', '데모 두부 된장찌개', 2, 25,
        (date_trunc('week', CURRENT_DATE)::date - 13) + TIME '16:00'
 FROM demo_ids;
 
+-- Meal-plan slot recipe: same timestamp as meal plan generation (yesterday 10:05).
 INSERT INTO recipes (user_id, source, title, servings, cook_minutes, tips, custom_options, created_at)
 SELECT main_id, 'MEAL_PLAN', '데모 아침 계란볶음밥', 1, 15, NULL, NULL,
-       date_trunc('week', CURRENT_DATE)::date + TIME '09:00'
+       CURRENT_DATE - 1 + TIME '10:05'
+FROM demo_ids;
+
+-- W0 share author recipe (QUICK): between this week's Monday 00:00 and now (never future).
+INSERT INTO recipes (user_id, source, title, servings, cook_minutes, tips, custom_options, created_at)
+SELECT main_id, 'QUICK', '데모 주간 볶음밥', 1, 12,
+       '이번 주 공유·정산 스케줄러 시연용.', NULL,
+       date_trunc('week', CURRENT_TIMESTAMP)
+			+ (CURRENT_TIMESTAMP - date_trunc('week', CURRENT_TIMESTAMP)) * 0.25
 FROM demo_ids;
 
 INSERT INTO recipe_ingredients (
@@ -262,7 +301,9 @@ CROSS JOIN (VALUES
 	('데모 두부 된장찌개', '두부', '두부', 1::numeric, 'EA', 0, 'BEAN_TOFU'),
 	('데모 두부 된장찌개', '대파', '대파', 0.5::numeric, 'BUNCH', 1, 'VEGETABLE'),
 	('데모 아침 계란볶음밥', '계란', '계란', 2::numeric, 'EA', 0, 'DAIRY_EGG'),
-	('데모 아침 계란볶음밥', '쌀', '쌀', 0.200::numeric, 'KG', 1, 'GRAIN')
+	('데모 아침 계란볶음밥', '쌀', '쌀', 0.200::numeric, 'KG', 1, 'GRAIN'),
+	('데모 주간 볶음밥', '계란', '계란', 2::numeric, 'EA', 0, 'DAIRY_EGG'),
+	('데모 주간 볶음밥', '쌀', '쌀', 0.150::numeric, 'KG', 1, 'GRAIN')
 ) AS v(title, ing_name, name, amount, unit, sort_order, category_code)
 LEFT JOIN ingredients i ON i.user_id = d.main_id AND i.name = v.ing_name
 WHERE r.title = v.title;
@@ -275,14 +316,16 @@ CROSS JOIN (VALUES
 	('데모 닭가슴살 덮밥', 1, '닭가슴살을 한입 크기로 썬다.'),
 	('데모 닭가슴살 덮밥', 2, '팬에 볶은 뒤 밥과 간장을 넣고 섞는다.'),
 	('데모 두부 된장찌개', 1, '두부와 대파를 넣고 된장으로 간한다.'),
-	('데모 아침 계란볶음밥', 1, '계란을 풀어 밥과 함께 볶는다.')
+	('데모 아침 계란볶음밥', 1, '계란을 풀어 밥과 함께 볶는다.'),
+	('데모 주간 볶음밥', 1, '계란과 밥을 함께 볶는다.')
 ) AS s(title, step_no, content)
 WHERE r.title = s.title;
 
 INSERT INTO usage_logs (user_id, type, grant_id, created_at)
 SELECT d.main_id, 'RECIPE', NULL::bigint, r.created_at
 FROM demo_ids d
-JOIN recipes r ON r.user_id = d.main_id AND r.title IN ('데모 닭가슴살 덮밥', '데모 두부 된장찌개')
+JOIN recipes r ON r.user_id = d.main_id
+  AND r.title IN ('데모 닭가슴살 덮밥', '데모 두부 된장찌개', '데모 주간 볶음밥')
 UNION ALL
 SELECT main_id, 'MEAL_PLAN', NULL::bigint, CURRENT_DATE - 1 + TIME '10:05' FROM demo_ids
 UNION ALL
@@ -348,18 +391,26 @@ FROM recipes r
 JOIN demo_ids d ON d.main_id = r.user_id
 WHERE r.title = '데모 닭가슴살 덮밥';
 
+-- W0 share: between week start and now (1/3), never in the future.
 INSERT INTO shared_recipes (recipe_id, title, image_key, status, created_at, updated_at)
 SELECT r.id, '시연용 계란볶음밥', 'demo/seed/shared-egg.jpg', 'VISIBLE',
-       date_trunc('week', CURRENT_DATE)::date + TIME '11:00',
-       date_trunc('week', CURRENT_DATE)::date + TIME '11:00'
+       date_trunc('week', CURRENT_TIMESTAMP)
+			+ (CURRENT_TIMESTAMP - date_trunc('week', CURRENT_TIMESTAMP)) / 3,
+       date_trunc('week', CURRENT_TIMESTAMP)
+			+ (CURRENT_TIMESTAMP - date_trunc('week', CURRENT_TIMESTAMP)) / 3
 FROM recipes r
 JOIN demo_ids d ON d.main_id = r.user_id
-WHERE r.title = '데모 아침 계란볶음밥';
+WHERE r.title = '데모 주간 볶음밥';
 
--- Peer saves (ranking signal)
+-- Peer saves (ranking signal). W0 save at 2/3 of [week start, now]; older posts +1 day.
 INSERT INTO saved_recipes (user_id, recipe_id, shared_recipe_id, is_favorite, saved_at)
 SELECT d.peer_id, sr.recipe_id, sr.id, false,
-       sr.created_at + INTERVAL '1 day'
+       CASE
+			WHEN sr.title = '시연용 계란볶음밥' THEN
+				date_trunc('week', CURRENT_TIMESTAMP)
+					+ (CURRENT_TIMESTAMP - date_trunc('week', CURRENT_TIMESTAMP)) * 2 / 3
+			ELSE sr.created_at + INTERVAL '1 day'
+       END
 FROM demo_ids d
 JOIN shared_recipes sr ON sr.title IN ('시연용 된장찌개', '시연용 닭가슴살 덮밥', '시연용 계란볶음밥');
 
@@ -415,19 +466,19 @@ SELECT v.event_name, d.main_id, v.session_id, v.source, v.screen, v.properties::
        v.platform, 'demo-seed', true, v.occurred_at, v.occurred_at
 FROM demo_ids d
 CROSS JOIN (VALUES
-	-- Signup / onboarding (M01, M02, M15, M17)
+	-- Main signup aligned with users.created_at (before W-2). Recent signup → demo-seed-new.
 	('signup_completed', 'demo-seed-s1', 'SERVER', NULL,
 	 '{"provider":"kakao"}', 'PWA',
-	 CURRENT_DATE - 6 + TIME '09:00'),
+	 (date_trunc('week', CURRENT_DATE)::date - 15) + TIME '09:00'),
 	('onboarding_step_completed', 'demo-seed-s1', 'CLIENT', 'onboarding_household',
 	 '{"onboarding_step":"household"}', 'PWA',
-	 CURRENT_DATE - 6 + TIME '09:05'),
+	 (date_trunc('week', CURRENT_DATE)::date - 15) + TIME '09:05'),
 	('onboarding_step_completed', 'demo-seed-s1', 'CLIENT', 'onboarding_allergy',
 	 '{"onboarding_step":"allergy"}', 'PWA',
-	 CURRENT_DATE - 6 + TIME '09:08'),
+	 (date_trunc('week', CURRENT_DATE)::date - 15) + TIME '09:08'),
 	('onboarding_completed', 'demo-seed-s1', 'SERVER', 'onboarding_allergy',
 	 '{"excluded_count":2}', 'PWA',
-	 CURRENT_DATE - 6 + TIME '09:10'),
+	 (date_trunc('week', CURRENT_DATE)::date - 15) + TIME '09:10'),
 	('login_started', 'demo-seed-s1', 'CLIENT', 'login',
 	 '{"provider":"kakao","is_recent_provider":true}', 'PWA',
 	 CURRENT_DATE - 1 + TIME '08:55'),
@@ -577,6 +628,15 @@ CROSS JOIN (VALUES
 	('shared_recipe_published', 'demo-seed-s7', 'SERVER', 'shared_write',
 	 '{"shared_recipe_id":1}', 'PWA',
 	 (date_trunc('week', CURRENT_DATE)::date - 12) + TIME '15:00'),
+	-- W0 publish (keeps M13 sample inside LAST_7_DAYS regardless of weekday)
+	('shared_write_started', 'demo-seed-s7', 'CLIENT', 'shared_write',
+	 '{"recipe_id":3}', 'PWA',
+	 date_trunc('week', CURRENT_TIMESTAMP)
+		+ (CURRENT_TIMESTAMP - date_trunc('week', CURRENT_TIMESTAMP)) * 0.30),
+	('shared_recipe_published', 'demo-seed-s7', 'SERVER', 'shared_write',
+	 '{"shared_recipe_id":3}', 'PWA',
+	 date_trunc('week', CURRENT_TIMESTAMP)
+		+ (CURRENT_TIMESTAMP - date_trunc('week', CURRENT_TIMESTAMP)) / 3),
 	('shared_recipe_viewed', 'demo-seed-s7', 'CLIENT', 'shared_detail',
 	 '{"shared_recipe_id":1,"view_from":"ranking","rank_bucket":"1-3"}', 'PWA',
 	 CURRENT_DATE - 1 + TIME '16:05'),
@@ -609,13 +669,36 @@ SELECT v.event_name, d.peer_id, v.session_id, v.source, v.screen, v.properties::
 FROM demo_ids d
 CROSS JOIN (VALUES
 	('signup_completed', 'demo-seed-peer-s1', 'SERVER', NULL,
-	 '{"provider":"kakao"}', CURRENT_DATE - 10 + TIME '10:00'),
+	 '{"provider":"kakao"}',
+	 (date_trunc('week', CURRENT_DATE)::date - 15) + TIME '10:00'),
 	('app_opened', 'demo-seed-peer-s1', 'CLIENT', 'splash',
-	 '{"entry_source":"direct","is_standalone":true}', CURRENT_DATE - 9 + TIME '10:00'),
+	 '{"entry_source":"direct","is_standalone":true}',
+	 (date_trunc('week', CURRENT_DATE)::date - 14) + TIME '10:00'),
 	('app_opened', 'demo-seed-peer-s2', 'CLIENT', 'splash',
 	 '{"entry_source":"direct","is_standalone":true}', CURRENT_DATE - 1 + TIME '10:00'),
 	('shared_recipe_viewed', 'demo-seed-peer-s2', 'CLIENT', 'shared_detail',
 	 '{"shared_recipe_id":1,"view_from":"ranking","rank_bucket":"1-3"}', CURRENT_DATE - 1 + TIME '10:05')
+) AS v(event_name, session_id, source, screen, properties, occurred_at);
+
+-- Recent signup window (M01, M02, M15) — separate from main's older account
+INSERT INTO events (
+	event_name, user_id, session_id, source, screen, properties,
+	platform, app_version, is_seed, occurred_at, created_at
+)
+SELECT v.event_name, d.new_id, v.session_id, v.source, v.screen, v.properties::jsonb,
+       'PWA', 'demo-seed', true, v.occurred_at, v.occurred_at
+FROM demo_ids d
+CROSS JOIN (VALUES
+	('signup_completed', 'demo-seed-new-s1', 'SERVER', NULL,
+	 '{"provider":"kakao"}', CURRENT_DATE - 6 + TIME '09:00'),
+	('onboarding_step_completed', 'demo-seed-new-s1', 'CLIENT', 'onboarding_household',
+	 '{"onboarding_step":"household"}', CURRENT_DATE - 6 + TIME '09:05'),
+	('onboarding_step_completed', 'demo-seed-new-s1', 'CLIENT', 'onboarding_allergy',
+	 '{"onboarding_step":"allergy"}', CURRENT_DATE - 6 + TIME '09:08'),
+	('onboarding_completed', 'demo-seed-new-s1', 'SERVER', 'onboarding_allergy',
+	 '{"excluded_count":0}', CURRENT_DATE - 6 + TIME '09:10'),
+	('app_opened', 'demo-seed-new-s1', 'CLIENT', 'splash',
+	 '{"entry_source":"direct","is_standalone":true}', CURRENT_DATE - 5 + TIME '09:00')
 ) AS v(event_name, session_id, source, screen, properties, occurred_at);
 
 COMMIT;

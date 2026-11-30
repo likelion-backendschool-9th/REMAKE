@@ -24,9 +24,9 @@ Issue #187 / WBS 8.5. Fake accounts, domain rows, and `events.is_seed = true` ro
 ## Environment separation
 
 - Scripts live under `backend/sql/demo/` and are **never** applied by Flyway.
-- `run_demo_seed.sh` exits if `SPRING_PROFILES_ACTIVE` contains `prod` or `REMAKE_ENV` is `prod` / `production`. Override only with `DEMO_SEED_ALLOW_PROD=1` on a deliberate demo DB.
-- Non-local `DB_HOST` requires `DEMO_SEED_CONFIRM_DB` equal to `DB_HOST:DB_PORT/DB_NAME` (or `DB_NAME`).
-- SQL also stops if there are 30+ non-`demo-seed-*` users (populated DB guard).
+- `run_demo_seed.sh` exits if `SPRING_PROFILES_ACTIVE` contains `prod` or `REMAKE_ENV` is `prod` / `production`. `DEMO_SEED_ALLOW_PROD=1` only bypasses that shell check; SQL guards still apply.
+- Non-local `DB_HOST`, or any active non-demo social user (including via SSH tunnel to `localhost`), requires `DEMO_SEED_CONFIRM_DB` equal to `DB_HOST:DB_PORT/DB_NAME` (full form only — `DB_NAME` alone is not enough).
+- SQL also stops if `provider = 'TEST'` users exist (#376), or if there are 30+ non-`demo-seed-*` users.
 - Cleanup deletes only this script’s events (`app_version = 'demo-seed'` / `session_id LIKE 'demo-seed-%'`), not other `is_seed` rows (e.g. #376 test-account seeds).
 - Do not commit secrets. Demo emails are null; login uses OAuth mock codes (below).
 
@@ -50,8 +50,9 @@ Local profile defaults to `remake.oauth.mock-enabled=true`: the OAuth `code` bec
 
 | `provider_user_id` / mock `code` | Role | Purpose |
 | --- | --- | --- |
-| `demo-seed-main` | USER / BASIC | Fridge, receipt, recipe, meal plan, cart, share author |
-| `demo-seed-peer` | USER / BASIC | Shared-recipe saves (ranking signal) |
+| `demo-seed-main` | USER / BASIC | Fridge, receipt, recipe, meal plan, cart, share author (account older than W-2) |
+| `demo-seed-peer` | USER / BASIC | Shared-recipe saves (ranking signal; account older than W-2) |
+| `demo-seed-new` | USER / BASIC | Recent signup / onboarding only (M01, M02, M15 in the 7-day window) |
 | `demo-seed-admin` | ADMIN / BASIC | Operator entry (`role` on profile); no admin metrics API yet |
 
 Example:
@@ -103,6 +104,7 @@ To eyeball M00–M20 with **real** filters, open [`backend/sql/metrics/core_metr
 2. Run `verify_seed_excluded.sql`.
 3. Run selected blocks from `core_metrics_m00_m20.sql` with `LAST_7_DAYS` params → rates `NULL` / counts 0 while only seed exists.
 4. Explain that production dashboards must keep `is_seed = false` (or `excludeSeed=true` on future admin APIs).
+5. Some older share/recipe seed events sit on Monday-relative dates; depending on the weekday you run the seed, a few may fall outside `LAST_7_DAYS`. Prefer `LAST_30_DAYS` for the talk, or note that some rates can look empty. W0 publish events stay inside the current week.
 
 ### C. Weekly reward job
 
@@ -111,7 +113,7 @@ To eyeball M00–M20 with **real** filters, open [`backend/sql/metrics/core_metr
 **Live job via next Monday’s scheduler (optional):**
 
 1. The Monday 00:00 KST job settles **only the previous calendar week**. It does not backfill older unsettled weeks, and empty weeks are still marked settled.
-2. This seed therefore puts a shared post (“시연용 계란볶음밥”) + peer save in **the current week (W0)** with **no** settlement row.
+2. This seed therefore puts a QUICK recipe (“데모 주간 볶음밥”), shared post (“시연용 계란볶음밥”), and peer save in **the current week (W0)** with timestamps between this Monday 00:00 and now (never in the future), and **no** settlement row.
 3. On the **next** Monday 00:00, the scheduler settles that W0 (then “last week”), writes ranks/rewards, and emits **non-seed** `weekly_reward_granted`.
 4. W-1 (“시연용 닭가슴살 덮밥”) is sample data only. To settle it inside the current week you must call `FinalizeWeeklyRankingUseCase.finalizePreviousWeek()` from a local test/tooling while that week is still “previous” — there is no admin API. Do not delete settlement rows on production.
 

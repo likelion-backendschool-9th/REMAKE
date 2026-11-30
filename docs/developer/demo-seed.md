@@ -24,9 +24,9 @@
 ## 실행 환경 구분
 
 - 스크립트는 `backend/sql/demo/`에만 두고 **Flyway로는 절대 적용하지 않습니다**.
-- `run_demo_seed.sh`는 `SPRING_PROFILES_ACTIVE`에 `prod`가 있거나 `REMAKE_ENV`가 `prod`/`production`이면 중단합니다. 의도적인 데모 DB에서만 `DEMO_SEED_ALLOW_PROD=1`로 우회합니다.
-- `DB_HOST`가 localhost가 아니면 `DEMO_SEED_CONFIRM_DB`가 `DB_HOST:DB_PORT/DB_NAME`(또는 `DB_NAME`)과 같아야 합니다.
-- SQL도 `demo-seed-*`가 아닌 회원이 30명 이상이면 중단합니다(운영·공용 DB 가드).
+- `run_demo_seed.sh`는 `SPRING_PROFILES_ACTIVE`에 `prod`가 있거나 `REMAKE_ENV`가 `prod`/`production`이면 중단합니다. `DEMO_SEED_ALLOW_PROD=1`은 그 셸 검사만 끄고, SQL 가드는 그대로입니다.
+- `DB_HOST`가 localhost가 아니거나, 활성 비데모 소셜 회원이 있으면(SSH 터널로 `localhost`에 붙인 경우 포함) `DEMO_SEED_CONFIRM_DB`가 `DB_HOST:DB_PORT/DB_NAME`과 같아야 합니다(`DB_NAME`만으로는 안 됩니다).
+- SQL은 `provider = 'TEST'` 계정(#376)이 있거나, `demo-seed-*`가 아닌 회원이 30명 이상이면 중단합니다.
 - 정리 단계는 이 스크립트 이벤트(`app_version = 'demo-seed'` / `session_id LIKE 'demo-seed-%'`)만 지웁니다. #376 테스트 계정 시드 이벤트는 건드리지 않습니다.
 - 비밀값을 커밋하지 않습니다. 데모 이메일은 null이고, 로그인은 아래 OAuth mock 코드를 씁니다.
 
@@ -50,8 +50,9 @@ chmod +x backend/sql/demo/run_demo_seed.sh
 
 | `provider_user_id` / mock `code` | 역할 | 용도 |
 | --- | --- | --- |
-| `demo-seed-main` | USER / BASIC | 냉장고·영수증·레시피·식단·장바구니·공유 작성자 |
-| `demo-seed-peer` | USER / BASIC | 공유 저장(랭킹 신호) |
+| `demo-seed-main` | USER / BASIC | 냉장고·영수증·레시피·식단·장바구니·공유 작성자(계정은 W-2보다 이전) |
+| `demo-seed-peer` | USER / BASIC | 공유 저장(랭킹 신호, 계정은 W-2보다 이전) |
+| `demo-seed-new` | USER / BASIC | 최근 가입·온보딩만(M01·M02·M15 7일 창) |
 | `demo-seed-admin` | ADMIN / BASIC | 운영자 진입(`profile.role`). 지표 API는 아직 보류 |
 
 예시:
@@ -103,6 +104,7 @@ Content-Type: application/json
 2. `verify_seed_excluded.sql` 실행
 3. `core_metrics_m00_m20.sql`에서 `LAST_7_DAYS`로 일부 블록 실행 → 시드만 있으면 rate `NULL` / 건수 0
 4. 운영·대시보드는 반드시 `is_seed = false`(또는 이후 어드민 API의 `excludeSeed=true`)를 유지한다고 설명
+5. 오래된 공유·레시피 시드 이벤트는 월요일 기준이라, 돌리는 요일에 따라 `LAST_7_DAYS` 밖으로 나갈 수 있습니다. 발표 때는 `LAST_30_DAYS`를 쓰거나 일부 지표가 비어 보일 수 있다고 안내하세요. W0 게시 이벤트는 이번 주 안에 둡니다.
 
 ### C. 주간 보상 Job
 
@@ -111,7 +113,7 @@ Content-Type: application/json
 **다음 월요일 스케줄러로 라이브 시연(선택):**
 
 1. 월요일 00:00 KST Job은 **직전 달력 주만** 정산합니다. 더 오래된 미정산 주를 자동으로 메우지 않고, 빈 주도 정산 완료로 남깁니다.
-2. 그래서 시드는 **이번 주(W0)** 에 공유글(“시연용 계란볶음밥”) + peer 저장을 넣고 **정산 행은 두지 않습니다**.
+2. 그래서 시드는 **이번 주(W0)** 에 QUICK 레시피(“데모 주간 볶음밥”)·공유글(“시연용 계란볶음밥”)·peer 저장을 넣고, 시각은 이번 주 월요일 00:00~지금 사이(미래 없음)이며 **정산 행은 두지 않습니다**.
 3. **다음** 월요일 00:00에 스케줄러가 그 W0(그때의 지난주)를 정산하고, 시드가 아닌 `weekly_reward_granted`를 남깁니다.
 4. W-1(“시연용 닭가슴살 덮밥”)은 샘플입니다. 그 주를 지금 당장 정산하려면 그 주가 아직 “지난주”일 때 로컬에서 `FinalizeWeeklyRankingUseCase.finalizePreviousWeek()`를 직접 호출해야 합니다(관리자 API 없음). 운영 DB에서 정산 행을 지우지 마세요.
 
