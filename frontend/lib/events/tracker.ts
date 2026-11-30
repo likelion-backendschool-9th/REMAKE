@@ -37,6 +37,11 @@ export type EventTransport = {
   /** 지금 보낼 수 있는지. false면 큐에 그대로 둔다(예: 로그인 전. 수집 API는 로그인해야 받는다) */
   isReady?: () => boolean;
   /**
+   * 수집 API가 로그인을 받아 준 적이 있는지. 떠날 때(keepalive) 큐를 먼저 빼도 되는지 판단한다.
+   * false·없으면 로그인 전으로 보고 응답 확인 뒤에만 뺀다(소셜 로그인·로그인 전 새로고침 유실 방지)
+   */
+  isAuthenticated?: () => boolean;
+  /**
    * 최대 50개를 보낸다. keepalive가 true면 페이지가 닫혀도 요청이 끝까지 가게 보낸다
    * (헤더가 필요하므로 sendBeacon 대신 fetch keepalive). 던지면 keep으로 본다.
    * 실패 횟수를 세어 몇 번 뒤 drop을 돌려주는 등 재시도 제한은 어댑터가 정한다.
@@ -66,6 +71,11 @@ let transport: EventTransport | null = null;
 let flushing: Promise<void> | null = null;
 let lastViewedScreen: ScreenCode | null = null;
 let appOpenedInMemory = false;
+/**
+ * 페이지를 떠나는 중인지(pagehide). 떠날 때 keepalive 요청이 AbortError로 끝나도 서버에는 저장됐을 수 있어
+ * 큐에 되돌리면 다음 페이지가 같은 이벤트를 또 보낸다. bfcache로 돌아오면 pageshow에서 푼다
+ */
+let unloading = false;
 
 function warnDev(message: string) {
   if (env.isDev) console.warn(`[events] ${message}`);
@@ -180,9 +190,15 @@ async function sendBatch(current: EventTransport, keepalive: boolean): Promise<S
   const batch = loadQueue().slice(0, MAX_BATCH_SIZE);
   if (batch.length === 0) return null;
   const sent = new Set(batch.map((item) => item.qid));
-  // 화면을 떠날 때(keepalive)는 응답을 받기 전에 페이지가 사라질 수 있다. 그러면 큐가 남아 다음 페이지가
-  // 같은 이벤트를 또 보낸다(새로고침·전체 이동 때 중복). 그래서 보내기 전에 큐에서 먼저 빼 둔다
-  if (keepalive) saveQueue(loadQueue().filter((item) => !sent.has(item.qid)));
+  // 로그인된 뒤에 떠날 때만 보내기 전에 큐에서 뺀다. 로그인 전에는 401이라 서버에 안 들어가는데 먼저 빼면
+  // app_opened·screen_viewed·login_started가 사라지고, 로그인 뒤에는 AbortError로 되돌려 두면 중복이 난다
+  let dropFirst = false;
+  try {
+    dropFirst = keepalive && (current.isAuthenticated?.() ?? false);
+  } catch {
+    dropFirst = false;
+  }
+  if (dropFirst) saveQueue(loadQueue().filter((item) => !sent.has(item.qid)));
   let result: SendResult;
   try {
     result = await current.send(
@@ -192,9 +208,11 @@ async function sendBatch(current: EventTransport, keepalive: boolean): Promise<S
   } catch {
     result = "keep";
   }
-  if (keepalive) {
-    // 페이지가 살아 있는데(탭만 숨김) 못 보냈으면 앞에 되돌려 둔다
-    if (result === "keep") saveQueue([...batch, ...loadQueue()].slice(-MAX_QUEUE_SIZE));
+  if (dropFirst) {
+    // 탭만 숨긴 실패는 되돌린다. 떠나는 중(AbortError인데 서버 저장됐을 수 있음)에는 되돌리지 않는다
+    if (result === "keep" && !unloading) {
+      saveQueue([...batch, ...loadQueue()].slice(-MAX_QUEUE_SIZE));
+    }
     return result;
   }
   if (result !== "keep") {
@@ -322,13 +340,22 @@ export function startEventTracking(): () => void {
   const onVisibilityChange = () => {
     if (document.visibilityState === "hidden") void flushEvents("hidden");
   };
-  const onPageHide = () => void flushEvents("hidden");
+  const onPageHide = () => {
+    unloading = true;
+    void flushEvents("hidden");
+  };
+  // bfcache에서 살아나면 pagehide 때 켠 unloading을 풀어, 이후 탭 숨김 실패는 다시 되돌릴 수 있게 한다
+  const onPageShow = (event: PageTransitionEvent) => {
+    if (event.persisted) unloading = false;
+  };
   document.addEventListener("visibilitychange", onVisibilityChange);
   window.addEventListener("pagehide", onPageHide);
+  window.addEventListener("pageshow", onPageShow);
   const timer = window.setInterval(() => void flushEvents("interval"), FLUSH_INTERVAL_MS);
   return () => {
     document.removeEventListener("visibilitychange", onVisibilityChange);
     window.removeEventListener("pagehide", onPageHide);
+    window.removeEventListener("pageshow", onPageShow);
     window.clearInterval(timer);
   };
 }
