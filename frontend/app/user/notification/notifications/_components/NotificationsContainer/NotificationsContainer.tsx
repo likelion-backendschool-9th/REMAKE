@@ -6,6 +6,7 @@ import Link from "next/link";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
+import { TextButton } from "@/components/TextButton/TextButton";
 
 import { getNotificationHref, groupByDay, type NotificationItem } from "../../_lib/notifications";
 
@@ -14,20 +15,39 @@ import styles from "./NotificationsContainer.module.css";
 type NotificationsContainerProps = {
   /** 알림 목록(API 44, 최신순). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
   notifications?: NotificationItem[];
+  /** 목록을 불러오지 못했을 때 */
+  isError?: boolean;
+  /** 실패 화면의 "다시 시도" */
+  onRetry?: () => void;
 };
 
 /**
  * p6 알림. "오늘", "1일 전" … 묶음으로 보인다(domain-rules 6).
  * 소비기한 알림은 누르는 동작이 없고, 식단표 완성·실패 알림은 식단표 화면으로 간다.
  * 화면을 열면 서버가 모두 읽음 처리한다(개별·모두 읽음 버튼 없음).
- * 상태: 목록(p6-알람) / 불러오는 중(p6-알람-스켈레톤) / 빈 목록(피그마 없음).
+ * 상태: 목록(p6-알람) / 불러오는 중(p6-알람-스켈레톤) / 빈 목록(피그마 없음) / 불러오기 실패(피그마 없음, 문구는 임시).
  */
-export function NotificationsContainer({ notifications }: NotificationsContainerProps) {
+export function NotificationsContainer({
+  notifications,
+  isError = false,
+  onRetry,
+}: NotificationsContainerProps) {
+  const isLoading = !notifications && !isError;
+
   return (
     <>
       <SubHeader title="알림" />
-      <main className={styles.main} aria-busy={!notifications || undefined}>
-        {!notifications ? (
+      <main className={styles.main} aria-busy={isLoading || undefined}>
+        {isError ? (
+          <div className={styles.error}>
+            <EmptyState>알림을 불러오지 못했어요</EmptyState>
+            {onRetry && (
+              <TextButton onClick={onRetry} tone="neutral">
+                다시 시도
+              </TextButton>
+            )}
+          </div>
+        ) : !notifications ? (
           <section className={styles.group}>
             {/* 피그마 p6-알람-스켈레톤: "오늘" 제목 아래 줄 자리 2개 */}
             <h2 className={styles.groupTitle}>오늘</h2>

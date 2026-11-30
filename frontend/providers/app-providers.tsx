@@ -11,6 +11,7 @@ import { env } from "@/lib/env";
 import { initPageScrollbar } from "@/lib/page-scrollbar";
 import { getQueryClient } from "@/lib/query-client";
 
+import { EventTracking } from "./event-tracking";
 import { MswProvider } from "./msw-provider";
 
 export function AppProviders({ children }: { children: ReactNode }) {
@@ -27,7 +28,11 @@ export function AppProviders({ children }: { children: ReactNode }) {
     >
       <QueryClientProvider client={queryClient}>
         <NuqsAdapter>
-          <MswProvider>{children}</MswProvider>
+          <MswProvider>
+            {/* 이벤트 수집(app_opened·screen_viewed·큐 내보내기). 화면의 모달 훅보다 먼저 돌도록 children 앞에 둔다 */}
+            <EventTracking />
+            {children}
+          </MswProvider>
         </NuqsAdapter>
         <ReactQueryDevtools initialIsOpen={false} />
       </QueryClientProvider>

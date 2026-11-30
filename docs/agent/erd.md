@@ -32,11 +32,11 @@
 | 10 | `receipts` | Receipts | One registered receipt. Kept 6 months. Deleting removes it from spending and patterns (fridge ingredients stay) | 3 receipts | 이동준 | 9 |
 | 11 | `receipt_items` | Receipt items | One food line of a receipt | 3 receipts | 이동준 | 9 |
 | 12 | `recipes` | Recipes | AI-generated recipe. Never edited after creation | 4 AI recipes | 김종수 | 9 |
-| 13 | `recipe_ingredients` | Recipe ingredients | Ingredients and amounts | 4 AI recipes | 김종수 | 8 |
+| 13 | `recipe_ingredients` | Recipe ingredients | Ingredients and amounts | 4 AI recipes | 김종수 | 9 |
 | 14 | `recipe_steps` | Recipe steps | Cooking steps | 4 AI recipes | 김종수 | 5 |
 | 15 | `saved_recipes` | Saved recipes | My saved list. Saving a shared recipe points at the original (no copy) | 4 AI recipes | 김종수 | 6 |
 | 16 | `usage_logs` | Generation usage | One row per successful recipe or meal-plan generation. Source of remaining counts | 4 AI recipes | 김종수 | 5 |
-| 17 | `meal_plans` | Meal plans | One meal-plan generation request and its result (generating, done, failed) | 5 meal plan | 한윤수 | 9 |
+| 17 | `meal_plans` | Meal plans | One meal-plan generation request and its result (generating, done, failed) | 5 meal plan | 한윤수 | 10 |
 | 18 | `meal_plan_slots` | Meal plan slots | One recipe per date and meal | 5 meal plan | 한윤수 | 8 |
 | 19 | `cart_items` | Cart | Missing ingredients (added automatically by saving a shared recipe, saving my recipe with supplemented ingredients, and meal-plan generation) | 7 sharing/cart | 최유리 | 10 |
 | 20 | `shared_recipes` | Shared recipes | Posts in the shared space (fully anonymous) | 7 sharing/cart | 최유리 | 7 |
@@ -47,7 +47,7 @@
 | 25 | `events` | Events | Raw behavior events (frontend and server). Names and properties in `spec/events.md` | common (events) | 이준호 | 12 |
 | 26 | `ingredient_catalog` | Ingredient unit dictionary | Ingredient name -> unit, category, shelf life. Used only inside the server to pick units (API 14, 15, 16, 21). Never exposed by screens or APIs | 2 fridge | 김재연 | 6 |
 | 27 | `manual_ingredient_expenses` | Manual ingredient expenses | Registration snapshots for ingredients added without a receipt | 3 receipts | 이동준 | 9 |
-| 28 | `receipt_first_applications` | Receipt first stock applications | First fridge/cart apply for a numbered purchase; survives receipt delete so re-register skips stock/cart (#266) | 3 receipts | 이동준 | 6 |
+| 28 | `receipt_first_applications` | Receipt first stock applications | First fridge/cart apply for a numbered purchase; survives receipt delete so re-register skips stock/cart (#266) | 3 receipts | 이동준 | 7 |
 | 29 | `shared_recipe_weekly_settlements` | Weekly settlement completion | One completion record per week, including empty weeks; prevents duplicate rank/reward settlement | 7 sharing/cart | 최유리 | 2 |
 | 30 | `user_sanctions` | Sanctions | One row per violation confirmed by report handling (1st-4th sanction) | admin operations | 이상호 | 9 |
 | 31 | `shared_recipe_photo_deletions` | Photo deletion queue | Durable after-commit physical photo cleanup and retries (#296) | 7 sharing/cart | 최유리 | 2 |
@@ -711,19 +711,19 @@ Posts in the shared space (fully anonymous). Owner 최유리 (7 sharing/cart).
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | no |  | ID |
 | `recipe_id` | bigint | FK | recipes | no |  | Shared recipe (the same recipe once per week) |
-| `title` | text |  |  | yes |  | V32: NULL iff DELETED; otherwise nonblank and required |
-| `image_key` | varchar(255) |  |  | yes |  | V32: NULL iff DELETED; old key is retained temporarily in the deletion queue until physical cleanup succeeds |
-| `status` | varchar |  |  | no | VISIBLE | VISIBLE/HIDDEN/DELETED supported by V32 and Java enum. Author deletion nulls title/key and preserves the row |
+| `title` | text |  |  | yes |  | V33: NULL iff DELETED; otherwise nonblank and required |
+| `image_key` | varchar(255) |  |  | yes |  | V33: NULL iff DELETED; old key is retained temporarily in the deletion queue until physical cleanup succeeds |
+| `status` | varchar |  |  | no | VISIBLE | VISIBLE/HIDDEN/DELETED supported by V33 and Java enum. Author deletion nulls title/key and preserves the row |
 | `created_at` | timestamp |  |  | no |  | Shared time |
 | `updated_at` | timestamp |  |  | no |  | Status change time |
 
-Author-deletion storage (#296, V32; settlement follow-up #297):
+Author-deletion storage (#296, V33; settlement follow-up #297):
 
-- The seven-column post table retains id, recipe_id, created_at, updated_at and the unique `(recipe_id, date_trunc('week', created_at))` index. V32 adds DELETED, drops title/image_key NOT NULL and replaces the checks with a state-dependent rule: DELETED requires both NULL; VISIBLE/HIDDEN require nonblank title and a non-null photo key. JPA matches these nullable columns; original migrations remain unchanged.
+- The seven-column post table retains id, recipe_id, created_at, updated_at and the unique `(recipe_id, date_trunc('week', created_at))` index. V33 adds DELETED, drops title/image_key NOT NULL and replaces the checks with a state-dependent rule: DELETED requires both NULL; VISIBLE/HIDDEN require nonblank title and a non-null photo key. JPA matches these nullable columns; original migrations remain unchanged.
 - Preserve original recipes, others' saved/favorite rows, cart edited quantities and report/rank/reward links. Existing V14/V23 CASCADE and V13/V26 SET NULL FK actions remain unchanged; author deletion never physically deletes the shared row. Same-week sharing still rejects DELETED history with ALREADY_SHARED. Withdrawal cannot restore it.
 - Enqueue the photo key in the same transaction as the tombstone, then delete the physical file only after commit in a new transaction. `shared_recipe_photo_deletions` survives file errors and process restarts; workers use SKIP LOCKED, defer failures and remove successful/missing-file keys. DB rollback preserves the photo. The deleted post no longer carries its title/photo key and public access is blocked independently of worker success.
 - Lock order: `pg_advisory_xact_lock(230, 1)` → owned shared-post row → enqueue/tombstone. Save/unsave take the post row before saved/cart writes. #297 must take the same advisory lock before week completion/rank queries and rewards; its batch participation/race tests are still pending. Preserve final rows/grants, omit deleted posts from public history without reranking/replacements and keep the historical-save limitation.
-- V32 expands the schema and status enum. Old application versions cannot interpret DELETED; deployment/rollback review must account for this. The schema change alone does not implement operator moderation or complete #297.
+- V33 expands the schema and status enum. Old application versions cannot interpret DELETED; deployment/rollback review must account for this. The schema change alone does not implement operator moderation or complete #297.
 
 ### 21. `shared_recipe_reports` (Shared recipe reports)
 
@@ -824,18 +824,18 @@ Internal reference data that maps an ingredient name to a unit, category and she
 
 ### 27. `manual_ingredient_expenses` (Manual ingredient expenses)
 
-Direct registration and cart-to-fridge moves record the original values in the same transaction, even without a price. Only priced records contribute to expenses. The record survives inventory deletion and the receipt module removes it on withdrawal. Existing rows are not imported.
+Direct registration and cart-to-fridge moves record the original values in the same transaction, even without a price. When the ingredient's name, category, storage, amount, unit or price is edited, the same transaction replaces only the changed columns (the registration time stays, #358); the amount column then holds the edited initial amount. Only priced records contribute to expenses. The record survives inventory deletion and the receipt module removes it on withdrawal. Existing rows are not imported.
 
 | Column | Type | Key | Ref | Null | Default | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | `ingredient_id` | bigint | PK | - | no | - | Original ingredient ID, retained after inventory deletion |
 | `user_id` | bigint | FK | users | no | - | Member |
-| `category_id` | bigint | FK | ingredient_categories | no | - | Category at registration |
-| `name` | varchar(50) | | | no | - | Name at registration |
-| `storage` | varchar(10) | | | no | - | Storage at registration |
-| `amount` | numeric(10,3) | | | no | - | Quantity at registration |
-| `unit` | varchar(10) | | | no | - | Unit at registration |
-| `price` | bigint | | | yes | - | Price (KRW), if supplied. Updated when the price is edited on the ingredient while the ingredient exists (#278); the other columns stay as at registration |
+| `category_id` | bigint | FK | ingredient_categories | no | - | Category at registration (replaced by the edited value while the ingredient exists, #358) |
+| `name` | varchar(50) | | | no | - | Name at registration (replaced by the edited value while the ingredient exists, #358) |
+| `storage` | varchar(10) | | | no | - | Storage at registration (replaced by the edited value while the ingredient exists, #358) |
+| `amount` | numeric(10,3) | | | no | - | Quantity at registration (replaced by the edited value while the ingredient exists, #358) |
+| `unit` | varchar(10) | | | no | - | Unit at registration (replaced by the edited value while the ingredient exists, #358) |
+| `price` | bigint | | | yes | - | Price (KRW), if supplied. Updated when the price is edited on the ingredient while the ingredient exists (#278, #358) |
 | `created_at` | timestamp | | | no | - | Registration time (KST) |
 
 An index on `(user_id, created_at)` supports period queries.
@@ -893,7 +893,7 @@ One row per violation confirmed by report handling (1st-4th sanction). Owner 이
 | `image_key` | varchar(255) | PK | no | Random photo key awaiting physical removal; no post/user FK |
 | `requested_at` | timestamp |  | no | Clock time of enqueue or latest failure; orders retries |
 
-V32 creates this internal queue. There is no public API or created_at column. After-commit cleanup uses REQUIRES_NEW; the minute scheduler retries up to 50 rows in requested_at/key order with FOR UPDATE SKIP LOCKED. Success (including an absent file) deletes the queue row; failure defers requested_at. Multiple app slots can run safely. Queue keys remain until cleanup succeeds, including after author withdrawal.
+V33 creates this internal queue. There is no public API or created_at column. After-commit cleanup uses REQUIRES_NEW; the minute scheduler retries up to 50 rows in requested_at/key order with FOR UPDATE SKIP LOCKED. Success (including an absent file) deletes the queue row; failure defers requested_at. Multiple app slots can run safely. Queue keys remain until cleanup succeeds, including after author withdrawal.
 
 ## Relationships
 
@@ -988,7 +988,7 @@ These values appear on screens but have no column. They are computed from the so
 | Cart -> fridge | Fill storage and expiry from the category's `default_storage` and `default_shelf_life_days`; leave the price empty. The category was set when the item was added. Delete moved items from `cart_items` |
 | Receipt cart deduction (#57) | Automatically match owned rows by exact final registered name and identical unit (no conversion). Sum registration amounts per name/unit and deduct in ascending ID order under row locks, capped at the total remaining quantity; ignore excess and unmatched inputs. Delete only at zero; cartRemovedCount counts deleted rows. Join the receipt/fridge transaction; failures roll back all changes. #314 provides the UseCase, #315 migrates the endpoint |
 | Meal delete / replace | Delete removes the `meal_plan_slots` row. Replace generates a new recipe, changes `recipe_id`, and uses one daily recipe generation (one `usage_logs` RECIPE row). Only slots from today on; past slots cannot be changed |
-| Meal-plan generation | API 38 checks the start date, quota, and overlap, creates `meal_plans` as `GENERATING`, and replies 202. A server job fills the slots and the cart, sets `COMPLETED`, charges one `usage_logs` row, and creates a `MEAL_PLAN_COMPLETED` notification. Too few ingredients, AI error, or timeout set `FAILED`, charge nothing, and create `MEAL_PLAN_FAILED`. Meal-plan notifications ignore `notification_enabled`. A new request while one is `GENERATING` → `MEAL_PLAN_IN_PROGRESS` (409). `MEAL_PLAN_COMPLETED` sets `notifications.meal_plan_id` (tap opens p5 at the start date); `MEAL_PLAN_FAILED` opens the setup screen. No failure-reason column. Overwrite deletes the old overlapping slots when the job completes, so a failed job keeps the existing plan. (deferred, #144): whether `GENERATING`/`FAILED` plans show in the calendar (39) or count for overlap |
+| Meal-plan generation | API 38 checks the start date, quota, and overlap, creates `meal_plans` as `GENERATING`, and replies 202. A server job fills the slots and the cart, sets `COMPLETED`, charges one `usage_logs` row, and creates a `MEAL_PLAN_COMPLETED` notification. Too few ingredients, AI error, or timeout set `FAILED`, charge nothing, and create `MEAL_PLAN_FAILED`. Meal-plan notifications ignore `notification_enabled`. A new request while one is `GENERATING` → `MEAL_PLAN_IN_PROGRESS` (409). `MEAL_PLAN_COMPLETED` sets `notifications.meal_plan_id` (tap opens p5 at the start date); `MEAL_PLAN_FAILED` opens the setup screen. No failure-reason column. Overwrite deletes the old overlapping slots when the job completes, so a failed job keeps the existing plan. Calendar and overlap (#144, decided 11/25): only `COMPLETED` plans count for calendar (39) periods, dates with meals, and `hasAnyMealPlan`; `GENERATING`/`FAILED` are excluded. Overlap is checked against existing slots regardless of plan status (generating/failed plans have no slots) |
 | Meal-plan overwrite | The start date can only be today or later, so past days never change. Delete existing slots on dates in the requested period (start date through the maximum days, including days not made for lack of ingredients, #78), except today's meals already cooked (`cooked_at` set): they keep their recipe and the new plan does not fill them. The delete happens when the generation job completes, not at acceptance |
 | Cooked mark | Cooking a recipe opened from today's slot sets that slot's `cooked_at` (never for other days) |
 | Receipt delete | Delete the `receipts` and `receipt_items` rows (image included). It leaves spending and patterns; registered fridge ingredients stay (only `receipt_item_id` is cleared). `receipt_first_applications` stays until the 6-month purchase-date cleanup or withdrawal |
@@ -1008,14 +1008,13 @@ Tables already in `dev` Flyway V1-V4 and in open PR #140 (V5). Never edit merged
 
 | Table | Current code | To match this ERD |
 | --- | --- | --- |
-| `users` | Has `status` (ACTIVE/SUSPENDED); `AuthService` login and token refresh return `ACCOUNT_SUSPENDED` for SUSPENDED | Drop `status` and those checks with a new migration (#171). No API sets SUSPENDED, so this changes no current behavior. Blocking `ACCOUNT_BAN` members (`user_sanctions`) in the app is on hold as "added page 15"; until then account bans are recorded but not enforced in the app |
-| `refresh_tokens` | Has `revoked_at` (logout = mark revoked) | Drop `revoked_at`. Logout deletes the row |
+| `users` / `refresh_tokens` | Matched in #171 (V32): no `users.status`, no `refresh_tokens.revoked_at`; logout deletes the refresh row. `ACCOUNT_SUSPENDED` stays in `ErrorCode` but is not returned. Blocking `ACCOUNT_BAN` members (`user_sanctions`) in the app is still on hold as "added page 15" | Nothing left for these two columns |
 | `ingredient_catalog` | PR #140 (V5): no `unit`, has autocomplete API `GET /user/ingredient-catalog` | Add `unit`, remove the autocomplete API |
 | `events` | Same | Nothing to change |
 | `user_sanctions` | Not in code | Create the table with `UK(user_id + level)` and its FKs in a new migration |
 | `shared_recipe_reports` | V14: no `result`, `handled_by`, `handled_at` | Add the three nullable columns in a new migration |
 | `generation_quota_grants` | V26: no `grant_type`, `reason`, `admin_id`; `week_start` and `rank_no` NOT NULL; checks `ck_quota_grants_reward` (rank-based amounts) and `ck_quota_grants_remaining` (0 to `amount`) | New migration: add the columns (`grant_type` default WEEKLY_REWARD), make `week_start` and `rank_no` nullable, and limit the two checks to WEEKLY_REWARD rows so ADMIN_ADJUST rows (negative `amount`, `remaining` 0) are allowed |
-| `shared_recipes` | V32 supports DELETED and state-dependent nullable title/image_key; recipe/week index and all FKs retained | Author deletion implemented in #296; operator handling and weekly settlement lock participation (#297) remain separate |
+| `shared_recipes` | V33 supports DELETED and state-dependent nullable title/image_key; recipe/week index and all FKs retained | Author deletion implemented in #296; operator handling and weekly settlement lock participation (#297) remain separate |
 
 ## Differences from ERD v3 (32 tables)
 
@@ -1121,7 +1120,7 @@ In the p1.2 chip order.
 | meal_plans.purpose | BALANCED / DIET / HIGH_PROTEIN / SIMPLE / SAVING |
 | meal_plans.status | GENERATING generating / COMPLETED done / FAILED failed |
 | meal_type | BREAKFAST / LUNCH / DINNER |
-| shared_recipes.status | VISIBLE / HIDDEN hidden by a violation / DELETED author or operator deletion; V32 and Java enum support all three |
+| shared_recipes.status | VISIBLE / HIDDEN hidden by a violation / DELETED author or operator deletion; V33 and Java enum support all three |
 | shared_recipe_reports.reason | OFFENSIVE_IMAGE / AD_TITLE / DANGEROUS_RECIPE / OTHER |
 | shared_recipe_reports.status | PENDING / DONE |
 | shared_recipe_reports.result | VIOLATION violation, hidden / NO_ISSUE no issue / DELETED post deleted |

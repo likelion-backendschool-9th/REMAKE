@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { NotificationsContainer } from "./_components/NotificationsContainer/NotificationsContainer";
+import { NotificationsScreen } from "./_components/NotificationsScreen/NotificationsScreen";
 
 export const metadata: Metadata = {
   title: "알림",
@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 
 /** p6 알림 */
 export default function NotificationsPage() {
-  return <NotificationsContainer />;
+  return <NotificationsScreen />;
 }

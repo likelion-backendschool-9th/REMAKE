@@ -1,5 +1,6 @@
 package com.remake.ingredient.application.service;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Objects;
@@ -24,7 +25,9 @@ import com.remake.ingredient.domain.Ingredient;
 import com.remake.ingredient.domain.IngredientCategory;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientDetail;
-import com.remake.receipt.application.port.in.UpdateManualIngredientExpensePriceUseCase;
+import com.remake.ingredient.domain.IngredientUnit;
+import com.remake.ingredient.domain.StorageLocation;
+import com.remake.receipt.application.port.in.UpdateManualIngredientExpenseUseCase;
 
 import lombok.RequiredArgsConstructor;
 
@@ -42,7 +45,7 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 	private final DeleteIngredientPort deleteIngredientPort;
 	private final LoadIngredientLogPort loadIngredientLogPort;
 	private final ResolveIngredientUnitUseCase resolveIngredientUnitUseCase;
-	private final UpdateManualIngredientExpensePriceUseCase manualExpensePrices;
+	private final UpdateManualIngredientExpenseUseCase manualExpenses;
 	private final Clock clock;
 
 	@Override
@@ -60,6 +63,11 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 		if (command.amount() != null && loadIngredientLogPort.existsByIngredientId(ingredient.id())) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "사용하거나 폐기한 기록이 있는 재료는 수량을 고칠 수 없습니다.");
 		}
+		String nameBefore = ingredient.name();
+		Long categoryBefore = ingredient.categoryId();
+		StorageLocation storageBefore = ingredient.storage();
+		BigDecimal amountBefore = ingredient.amount();
+		IngredientUnit unitBefore = ingredient.unit();
 		Long priceBefore = ingredient.price();
 		try {
 			// 단위를 다시 정할지는 수정하기 전 이름·카테고리의 사전 단위와 지금 단위가 같은지로 가른다(아래 참고).
@@ -99,11 +107,27 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 			throw new BusinessException(ErrorCode.INVALID_INPUT, e.getMessage());
 		}
 		Ingredient saved = saveIngredientPort.save(ingredient);
-		// 직접 등록 재료의 가격이 실제로 바뀐 경우에만 지출에 알린다. 지출 행이 없는 재료(영수증)는 UseCase가 무시한다(#278).
-		if (command.price() != null && !Objects.equals(priceBefore, saved.price())) {
-			manualExpensePrices.updatePrice(saved.id(), saved.price());
+		// 실제로 바뀐 필드만 담아 한 번 알린다. 바뀐 게 없으면 부르지 않는다. 지출 행이 없는 재료(영수증)는 UseCase가 무시한다(#278, #358).
+		UpdateManualIngredientExpenseUseCase.Command expenseChange = expenseChange(saved, nameBefore, categoryBefore,
+				storageBefore, amountBefore, unitBefore, priceBefore);
+		if (expenseChange.hasChanges()) {
+			manualExpenses.update(expenseChange);
 		}
 		return toDetail(saved);
+	}
+
+	// 수정 전후를 비교해 바뀐 필드만 담는다(안 바뀐 필드는 null). 단위는 이름·카테고리 변경으로 다시 정해질 수 있어 결과 값으로 비교한다.
+	// 수량은 수정 뒤 처음 양(initialAmount)에 해당한다. 기록이 있는 재료는 수량 수정이 막혀 있어 남은 양과 처음 양이 같다(#128).
+	private UpdateManualIngredientExpenseUseCase.Command expenseChange(Ingredient saved, String nameBefore,
+			Long categoryBefore, StorageLocation storageBefore, BigDecimal amountBefore, IngredientUnit unitBefore,
+			Long priceBefore) {
+		return new UpdateManualIngredientExpenseUseCase.Command(saved.id(),
+				nameBefore.equals(saved.name()) ? null : saved.name(),
+				categoryBefore.equals(saved.categoryId()) ? null : saved.categoryId(),
+				storageBefore == saved.storage() ? null : saved.storage(),
+				amountBefore.compareTo(saved.amount()) == 0 ? null : saved.initialAmount(),
+				unitBefore == saved.unit() ? null : saved.unit(),
+				!Objects.equals(priceBefore, saved.price()), saved.price());
 	}
 
 	@Override

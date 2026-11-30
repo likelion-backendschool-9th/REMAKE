@@ -35,7 +35,8 @@ import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.ingredient.domain.StorageLocation;
 import com.remake.receipt.application.port.in.DeleteReceiptsForUserUseCase;
-import com.remake.receipt.application.port.in.UpdateManualIngredientExpensePriceUseCase;
+import com.remake.receipt.application.port.in.UpdateManualIngredientExpenseUseCase;
+import com.remake.receipt.application.port.in.UpdateManualIngredientExpenseUseCase.Command;
 import com.remake.support.IntegrationTestSupport;
 import com.remake.user.domain.UserRole;
 
@@ -60,7 +61,7 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 	private RegisterCartIngredientsUseCase registerCartIngredients;
 
 	@Autowired
-	private UpdateManualIngredientExpensePriceUseCase updateManualExpensePrice;
+	private UpdateManualIngredientExpenseUseCase updateManualExpense;
 
 	private Long owner;
 
@@ -136,9 +137,9 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 		long receiptIngredientId = jdbcTemplate.queryForObject(
 				"SELECT id FROM ingredients WHERE user_id = ? AND receipt_item_id IS NOT NULL", Long.class, owner);
 
-		transactionTemplate.executeWithoutResult(status -> updateManualExpensePrice.updatePrice(noPrice, 3000L));
-		transactionTemplate.executeWithoutResult(status -> updateManualExpensePrice.updatePrice(priced, 3500L));
-		transactionTemplate.executeWithoutResult(status -> updateManualExpensePrice.updatePrice(receiptIngredientId, 999L));
+		updateExpensePrice(noPrice, 3000L);
+		updateExpensePrice(priced, 3500L);
+		updateExpensePrice(receiptIngredientId, 999L);
 
 		assertThat(jdbcTemplate.queryForObject(
 				"SELECT price FROM manual_ingredient_expenses WHERE ingredient_id = ?", Long.class, noPrice))
@@ -189,19 +190,30 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 같은_가격이거나_가격_없는_수정과_영수증_재료의_수정은_지출을_바꾸지_않는다() throws Exception {
+	void 같은_값이거나_지출에_없는_필드만_수정하면_지출을_바꾸지_않는다() throws Exception {
 		long priced = registerIngredient(owner, "3000");
+		// 지출 행을 직접 바꿔 두면, 호출되지 않았다는 것을 값으로 알 수 있다.
+		jdbcTemplate.update("""
+				UPDATE manual_ingredient_expenses SET name = '기록', price = 111, storage = 'FREEZER' WHERE ingredient_id = ?
+				""", priced);
+
+		patchIngredient(priced, "{\"price\":3000}");
+		patchIngredient(priced, "{\"name\":\"양파\",\"storage\":\"PANTRY\",\"amount\":1}");
+		patchIngredient(priced, "{\"expirationDate\":\"2026-03-20\"}");
+
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT concat_ws(':', name, storage, price) FROM manual_ingredient_expenses WHERE ingredient_id = ?",
+				String.class, priced)).isEqualTo("기록:FREEZER:111");
+	}
+
+	@Test
+	void 영수증_재료의_수정은_지출을_만들거나_바꾸지_않는다() throws Exception {
 		registerReceipt(owner, "2026-03-03", 5000);
 		long receiptIngredientId = jdbcTemplate.queryForObject(
 				"SELECT id FROM ingredients WHERE user_id = ? AND receipt_item_id IS NOT NULL", Long.class, owner);
-		// 지출 행을 직접 바꿔 두면, 호출되지 않았다는 것을 값으로 알 수 있다.
-		jdbcTemplate.update("UPDATE manual_ingredient_expenses SET price = 111 WHERE ingredient_id = ?", priced);
 
-		patchIngredient(priced, "{\"price\":3000}");
-		patchIngredient(priced, "{\"storage\":\"FREEZER\"}");
-		patchIngredient(receiptIngredientId, "{\"price\":999}");
+		patchIngredient(receiptIngredientId, "{\"name\":\"소고기\",\"storage\":\"FREEZER\",\"price\":999}");
 
-		assertThat(manualPrice(priced)).isEqualTo(111L);
 		assertThat(jdbcTemplate.queryForObject(
 				"SELECT count(*) FROM manual_ingredient_expenses WHERE ingredient_id = ?", Long.class,
 				receiptIngredientId)).isZero();
@@ -209,7 +221,111 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 				"SELECT price FROM receipt_items WHERE receipt_id IN (SELECT id FROM receipts WHERE user_id = ?)",
 				Long.class, owner)).isEqualTo(5000L);
 		mockMvc.perform(get(EXPENSES + "/patterns").cookie(cookie(owner)))
-				.andExpect(jsonPath("$.totalAmount").value(5111));
+				.andExpect(jsonPath("$.totalAmount").value(5000));
+	}
+
+	@Test
+	void 재료_수정에서_이름과_카테고리를_바꾸면_날짜별_품목과_카테고리_비율에_반영된다() throws Exception {
+		long id = registerIngredient(owner, "3000");
+
+		patchIngredient(id, "{\"name\":\"우유\",\"categoryCode\":\"DAIRY_EGG\"}");
+
+		mockMvc.perform(get(EXPENSES + "/daily-items").param("date", "2026-03-04").cookie(cookie(owner)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].name").value("우유"))
+				.andExpect(jsonPath("$.items[0].categoryCode").value("DAIRY_EGG"))
+				.andExpect(jsonPath("$.items[0].unit").value(currentUnit(id)))
+				.andExpect(jsonPath("$.items[0].price").value(3000));
+		mockMvc.perform(get(EXPENSES + "/patterns").cookie(cookie(owner)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalAmount").value(3000))
+				.andExpect(jsonPath("$.categories.length()").value(1))
+				.andExpect(jsonPath("$.categories[0].categoryCode").value("DAIRY_EGG"))
+				.andExpect(jsonPath("$.categories[0].ratio").value(1.0));
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT CAST(created_at AS date) FROM manual_ingredient_expenses WHERE ingredient_id = ?",
+				LocalDate.class, id)).isEqualTo(LocalDate.of(2026, 3, 4));
+	}
+
+	@Test
+	void 이름을_바꿔_단위가_다시_정해지면_바뀐_단위가_지출에_반영된다() throws Exception {
+		var response = mockMvc.perform(post(INGREDIENTS).cookie(cookie(owner)).contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"대파","categoryCode":"VEGETABLE","storage":"FRIDGE","expirationDate":"2026-03-31","amount":1,"price":2000}
+								"""))
+				.andExpect(status().isCreated()).andReturn().getResponse();
+		long id = json.readTree(response.getContentAsByteArray()).get("id").asLong();
+		assertThat(manualUnit(id)).isEqualTo("BUNCH");
+
+		patchIngredient(id, "{\"name\":\"양파\"}");
+
+		assertThat(currentUnit(id)).isEqualTo("EA");
+		assertThat(manualUnit(id)).isEqualTo("EA");
+		mockMvc.perform(get(EXPENSES + "/daily-items").param("date", "2026-03-04").cookie(cookie(owner)))
+				.andExpect(jsonPath("$.items[0].name").value("양파"))
+				.andExpect(jsonPath("$.items[0].amount").value(1))
+				.andExpect(jsonPath("$.items[0].unit").value("EA"));
+	}
+
+	@Test
+	void 수량을_고치면_날짜별_품목_수량이_바뀌고_금액은_그대로다() throws Exception {
+		long id = registerIngredient(owner, "3000");
+
+		patchIngredient(id, "{\"amount\":12}");
+		mockMvc.perform(get(EXPENSES + "/daily-items").param("date", "2026-03-04").cookie(cookie(owner)))
+				.andExpect(jsonPath("$.items[0].amount").value(12));
+		patchIngredient(id, "{\"amount\":2}");
+
+		mockMvc.perform(get(EXPENSES + "/daily-items").param("date", "2026-03-04").cookie(cookie(owner)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].amount").value(2))
+				.andExpect(jsonPath("$.items[0].price").value(3000))
+				.andExpect(jsonPath("$.totalAmount").value(3000));
+		mockMvc.perform(get(EXPENSES + "/patterns").cookie(cookie(owner)))
+				.andExpect(jsonPath("$.totalAmount").value(3000));
+	}
+
+	@Test
+	void 보관_위치를_고치면_날짜별_품목에_반영된다() throws Exception {
+		long id = registerIngredient(owner, "3000");
+
+		patchIngredient(id, "{\"storage\":\"FREEZER\"}");
+
+		mockMvc.perform(get(EXPENSES + "/daily-items").param("date", "2026-03-04").cookie(cookie(owner)))
+				.andExpect(jsonPath("$.items[0].storage").value("FREEZER"));
+	}
+
+	@Test
+	void 여러_필드를_한_번에_고쳐도_바뀐_것만_반영하고_안_바뀐_것은_둔다() throws Exception {
+		long id = registerIngredient(owner, "3000");
+		jdbcTemplate.update("UPDATE manual_ingredient_expenses SET storage = 'FREEZER' WHERE ingredient_id = ?", id);
+
+		// 보관 위치는 같은 값(PANTRY)으로 보내서 바뀌지 않으므로, 지출의 값(FREEZER)이 남는다.
+		patchIngredient(id, "{\"name\":\"우유\",\"storage\":\"PANTRY\",\"price\":3500}");
+
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT concat_ws(':', name, storage, price) FROM manual_ingredient_expenses WHERE ingredient_id = ?",
+				String.class, id)).isEqualTo("우유:FREEZER:3500");
+	}
+
+	@Test
+	void 지출_갱신이_실패하면_재료_수정도_롤백된다() throws Exception {
+		long id = registerIngredient(owner, "3000");
+		jdbcTemplate.execute(
+				"ALTER TABLE manual_ingredient_expenses ADD CONSTRAINT ck_test_name CHECK (name <> '실패')");
+		try {
+			mockMvc.perform(patch(INGREDIENTS + "/" + id).cookie(cookie(owner))
+							.contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"실패\"}"))
+					.andExpect(status().is5xxServerError());
+		} finally {
+			jdbcTemplate.execute("ALTER TABLE manual_ingredient_expenses DROP CONSTRAINT ck_test_name");
+		}
+
+		assertThat(jdbcTemplate.queryForObject("SELECT name FROM ingredients WHERE id = ?", String.class, id))
+				.isEqualTo("양파");
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT name FROM manual_ingredient_expenses WHERE ingredient_id = ?", String.class, id))
+				.isEqualTo("양파");
 	}
 
 	@Test
@@ -225,10 +341,31 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 트랜잭션_밖에서_가격_갱신을_부르면_실패한다() throws Exception {
+	void 직접_등록_지출_변경을_한번에_반영하고_미변경_가격과_등록일을_유지한다() throws Exception {
+		long id = registerIngredient(owner, "3000");
+		Long categoryId = jdbcTemplate.queryForObject(
+				"SELECT id FROM ingredient_categories WHERE code = 'VEGETABLE'", Long.class);
+		String originalDate = jdbcTemplate.queryForObject(
+				"SELECT created_at::text FROM manual_ingredient_expenses WHERE ingredient_id = ?", String.class, id);
+
+		transactionTemplate.executeWithoutResult(status -> updateManualExpense.update(new Command(
+				id, "대파", categoryId, StorageLocation.FRIDGE, new BigDecimal("2"), IngredientUnit.BUNCH, false, null)));
+		assertThat(jdbcTemplate.queryForObject("""
+				SELECT concat_ws(':', name, category_id, storage, trim_scale(amount), unit, price, created_at)
+				FROM manual_ingredient_expenses WHERE ingredient_id = ?
+				""", String.class, id)).isEqualTo("대파:" + categoryId + ":FRIDGE:2:BUNCH:3000:" + originalDate);
+
+		transactionTemplate.executeWithoutResult(status -> updateManualExpense.update(new Command(
+				id, null, null, null, null, null, true, null)));
+		assertThat(manualPrice(id)).isNull();
+	}
+
+	@Test
+	void 트랜잭션_밖에서_지출_갱신을_부르면_실패한다() throws Exception {
 		long priced = registerIngredient(owner, "3000");
 
-		assertThatThrownBy(() -> updateManualExpensePrice.updatePrice(priced, 3500L))
+		assertThatThrownBy(() -> updateManualExpense.update(new Command(
+				priced, null, null, null, null, null, true, 3500L)))
 				.isInstanceOf(IllegalTransactionStateException.class);
 		assertThat(jdbcTemplate.queryForObject(
 				"SELECT price FROM manual_ingredient_expenses WHERE ingredient_id = ?", Long.class, priced))
@@ -240,8 +377,8 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 		long priced = registerIngredient(owner, "3000");
 		long missingId = priced + 9_999;
 
-		transactionTemplate.executeWithoutResult(status -> updateManualExpensePrice.updatePrice(priced, null));
-		transactionTemplate.executeWithoutResult(status -> updateManualExpensePrice.updatePrice(missingId, 1000L));
+		updateExpensePrice(priced, null);
+		updateExpensePrice(missingId, 1000L);
 
 		assertThat(jdbcTemplate.queryForObject(
 				"SELECT price FROM manual_ingredient_expenses WHERE ingredient_id = ?", Long.class, priced)).isNull();
@@ -413,6 +550,20 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 		mockMvc.perform(patch(INGREDIENTS + "/" + ingredientId).cookie(cookie(owner))
 						.contentType(MediaType.APPLICATION_JSON).content(body))
 				.andExpect(status().isOk());
+	}
+
+	private void updateExpensePrice(long ingredientId, Long price) {
+		transactionTemplate.executeWithoutResult(status -> updateManualExpense.update(new Command(
+				ingredientId, null, null, null, null, null, true, price)));
+	}
+
+	private String currentUnit(long ingredientId) {
+		return jdbcTemplate.queryForObject("SELECT unit FROM ingredients WHERE id = ?", String.class, ingredientId);
+	}
+
+	private String manualUnit(long ingredientId) {
+		return jdbcTemplate.queryForObject(
+				"SELECT unit FROM manual_ingredient_expenses WHERE ingredient_id = ?", String.class, ingredientId);
 	}
 
 	private Long manualPrice(long ingredientId) {
