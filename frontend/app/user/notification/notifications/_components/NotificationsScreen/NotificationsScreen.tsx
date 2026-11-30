@@ -9,7 +9,7 @@ export function NotificationsScreen() {
 
   return (
     <NotificationsContainer
-      notifications={query.data?.items}
+      notifications={query.data}
       isError={query.isError}
       onRetry={() => void query.refetch()}
     />
