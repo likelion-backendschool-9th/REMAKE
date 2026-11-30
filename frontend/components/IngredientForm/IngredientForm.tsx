@@ -86,15 +86,23 @@ export function IngredientForm({
     closeSheet();
   };
 
-  // 단위를 서버에 다시 묻는다(API 14, 카테고리가 있으면 함께). 이름이 없으면 묻지 않는다. 숫자는 그대로, 처음 정해질 때만 한 칸으로
+  // 서버에 단위를 다시 물어야 하는지(API 14). 이름이 없거나 단위를 그대로 두는 재료(keepUnit)는 묻지 않는다
+  const needsUnitLookup = (name: string) => Boolean(resolveUnit) && !keepUnit && name.trim() !== "";
+
+  // 단위를 서버에 다시 묻는다(API 14, 카테고리가 있으면 함께). 숫자는 그대로, 수량이 아직 없을 때만 한 칸으로.
+  // 묻는 동안(그리고 실패했을 때)은 단위를 비워 두어 저장 버튼이 꺼진다: 이전 단위로 저장하면 화면과 서버 단위가 어긋난다
   const refreshUnit = (name: string, categoryCode: CategoryCode | null) => {
-    if (!resolveUnit || keepUnit || !name.trim()) return;
+    if (!resolveUnit || !needsUnitLookup(name)) return;
     const requestId = ++unitRequest.current;
     resolveUnit(name.trim(), categoryCode).then(
       (unit) => {
         if (requestId !== unitRequest.current) return;
         const current = latestDraft.current;
-        onChange({ ...current, unit, amount: current.unit ? current.amount : firstAmount(unit) });
+        onChange({
+          ...current,
+          unit,
+          amount: current.amount > 0 ? current.amount : firstAmount(unit),
+        });
       },
       (error: unknown) => {
         if (requestId === unitRequest.current) onUnitError?.(error);
@@ -104,7 +112,7 @@ export function IngredientForm({
 
   const handleName = (name: string) => {
     if (resolveUnit || keepUnit) {
-      update({ name });
+      update({ name, ...(needsUnitLookup(name) && { unit: null }) });
       refreshUnit(name, draft.categoryCode);
       return;
     }
@@ -199,7 +207,7 @@ export function IngredientForm({
         options={CATEGORY_OPTIONS}
         defaultValues={draft.categoryCode ? [draft.categoryCode] : []}
         onConfirm={([categoryCode]) => {
-          update({ categoryCode });
+          update({ categoryCode, ...(needsUnitLookup(draft.name) && { unit: null }) });
           refreshUnit(draft.name, categoryCode);
         }}
       />
