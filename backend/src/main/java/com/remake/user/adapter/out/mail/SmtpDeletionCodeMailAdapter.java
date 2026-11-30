@@ -52,7 +52,8 @@ public class SmtpDeletionCodeMailAdapter implements SendDeletionCodeMailPort {
 			mailSender.send(message);
 			log.info("계정 삭제 인증번호 메일을 보냈습니다.");
 		} catch (MailException ex) {
-			log.error("계정 삭제 인증번호 메일 발송에 실패했습니다.", ex);
+			// 예외 메시지·원인에 수신 주소가 들어갈 수 있어 종류만 남긴다
+			log.error("계정 삭제 인증번호 메일 발송에 실패했습니다: {}", ex.getClass().getSimpleName());
 			throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE);
 		}
 	}

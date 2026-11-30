@@ -31,6 +31,10 @@ public class DeletionCodeMailSenderConfig {
 		props.put("mail.transport.protocol", "smtp");
 		props.put("mail.smtp.auth", String.valueOf(StringUtils.hasText(mail.username())));
 		props.put("mail.smtp.starttls.enable", String.valueOf(Boolean.TRUE.equals(mail.startTls())));
+		// 기본값은 무제한이라 SMTP가 멈추면 @Transactional DB 연결을 오래 잡는다. 서버 55초·Nginx 60초보다 짧게 둔다.
+		props.put("mail.smtp.connectiontimeout", "5000");
+		props.put("mail.smtp.timeout", "10000");
+		props.put("mail.smtp.writetimeout", "10000");
 		return sender;
 	}
 }
