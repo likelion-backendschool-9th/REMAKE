@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { InfoCircleIcon } from "@solar-icons/react/linear";
 
+import { Spinner } from "@/components/Spinner/Spinner";
 import { cx } from "@/lib/cx";
 
 import styles from "./ResultState.module.css";
@@ -29,19 +30,8 @@ export function ResultState({ variant, title, description, action, className }: 
     >
       <div className={styles.circle} aria-hidden="true">
         {variant === "loading" ? (
-          <svg className={styles.spinner} viewBox="0 0 72 72" fill="none">
-            <circle cx="36" cy="36" r="25" strokeWidth="6" className={styles.track} />
-            <circle
-              cx="36"
-              cy="36"
-              r="25"
-              strokeWidth="6"
-              strokeLinecap="round"
-              pathLength="100"
-              strokeDasharray="60 100"
-              className={styles.arc}
-            />
-          </svg>
+          // 로딩 안내는 이 영역(role="status")의 제목이 읽히므로 스피너는 그림만 그린다
+          <Spinner size={72} label={null} />
         ) : (
           <InfoCircleIcon className={styles.icon} />
         )}

@@ -1,31 +1,33 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api/client";
+import { FIRST_PAGE, flattenPages, getNextPageParam, PAGE_SIZE } from "@/lib/api/paging";
 import { track } from "@/lib/events";
 import { notificationKeys, notificationSummaryOptions } from "@/lib/queries/notifications";
 
 import { type NotificationItem, toNotificationItem } from "./notifications";
 
-/** 한 페이지 개수. API 44 기본값과 같다 */
-const PAGE_SIZE = 20;
-
 /**
- * 알림 목록(API 44)을 페이지 단위로 받는다. 다음 페이지는 응답의 hasNext가 true일 때만 있다.
+ * 알림 목록(API 44)을 페이지 단위로 받는다(20개씩, 공용 lib/api/paging.ts). 다음 페이지는 응답의 hasNext가 true일 때만 있다.
  * 이 요청을 보내면 서버가 안 읽은 알림을 모두 읽음으로 바꾼다(페이지마다 같은 동작).
  * 첫 페이지를 받을 때만 안 읽은 수를 먼저 받아 두고(E68 unread_count), 받은 뒤 요약 캐시를 비우고 열람 이벤트를 보낸다.
- * 화면을 열 때마다 첫 페이지부터 새로 받는다(staleTime 0). 창 포커스·재연결로는 다시 받지 않는다.
+ * 화면을 열 때마다 새로 받는다(staleTime 0). 창 포커스·재연결로는 다시 받지 않는다(열람 이벤트가 화면 열림마다 한 번만 나가도록).
+ * gcTime 0이라 화면을 나가면 캐시가 바로 지워져, 다시 열 때 쌓인 페이지를 전부 다시 받지 않고 첫 페이지만 받는다.
+ * (resetQueries는 나갈 때 관찰자가 남은 채로 첫 페이지·E68을 한 번 더 보내므로 쓰지 않는다.)
+ * select에서 flattenPages로 이어 붙이며, 페이지 사이에 목록이 밀려 같은 id가 다시 오면 처음 것만 남긴다.
  */
 export function useNotificationListQuery() {
   const queryClient = useQueryClient();
 
   return useInfiniteQuery({
     queryKey: notificationKeys.list(),
-    initialPageParam: 0,
+    initialPageParam: FIRST_PAGE,
     staleTime: 0,
+    gcTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     queryFn: async ({ pageParam }) => {
-      const isFirstPage = pageParam === 0;
+      const isFirstPage = pageParam === FIRST_PAGE;
 
       // 요약을 못 받아도 목록은 보여 준다. 그때는 열람 이벤트를 보내지 않는다
       const unreadBefore = isFirstPage
@@ -49,9 +51,12 @@ export function useNotificationListQuery() {
 
       return page;
     },
-    getNextPageParam: (lastPage) => (lastPage.hasNext ? lastPage.page + 1 : undefined),
-    // 받은 페이지를 모두 이어 붙여 화면 값(알림 배열)으로 바꾼다
+    getNextPageParam,
     select: (data): NotificationItem[] =>
-      data.pages.flatMap((page) => page.content.map(toNotificationItem)),
+      flattenPages(
+        data.pages,
+        (page) => page.content.map(toNotificationItem),
+        (item) => item.id,
+      ),
   });
 }
