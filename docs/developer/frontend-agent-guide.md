@@ -23,6 +23,7 @@ AI 코딩 에이전트(Claude Code, Codex 등)가 `frontend/`에서 작업할 �
 - API는 Client Component에서 호출합니다. Server Component에서 백엔드를 불러야 하면 먼저 사람에게 묻습니다. 서버용 주소가 따로 필요합니다(blueprint.md §5).
 - 환경 변수는 `lib/env.ts`에서만 읽습니다. 새 변수를 추가하면 `.env.example`에도 추가합니다.
 - 아이콘은 Solar(`@solar-icons/react/<스타일>`)만 씁니다. lucide 등 다른 아이콘 라이브러리를 추가하지 않습니다.
+    - 예외 하나(사용자 결정, 2026-11-28): 레시피 생성 결과(p4.1.3, `app/user/recipe/results/[id]/_components/BookmarkIcon`)의 저장 북마크는 lucide `bookmark` 모양을 인라인 SVG path로 그립니다. path만 옮겨 오고 lucide를 설치하지 않습니다. 다른 아이콘으로 넓히려면 먼저 물어봅니다.
 - 날짜는 `lib/dayjs.ts`에서 export한 `dayjs`를 씁니다 (ko 로케일 설정됨).
 - 폼은 React Hook Form + Zod(`@hookform/resolvers/zod`)로 만듭니다.
 - 백엔드 API가 아직 없으면 `mocks/handlers.ts`에 MSW 핸들러를 추가해서 개발합니다.
