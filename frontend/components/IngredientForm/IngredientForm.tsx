@@ -33,6 +33,8 @@ import {
   STORAGES,
 } from "@/lib/ingredients";
 
+import { amountAfterUnitLookup } from "./unit-amount";
+
 import styles from "./IngredientForm.module.css";
 
 export type IngredientSheet = "name" | "category" | "storage" | "expiry" | "price";
@@ -112,12 +114,7 @@ export function IngredientForm({
         onChange({
           ...current,
           unit,
-          amount:
-            resetAmountOnUnitChange && changedUnit
-              ? 0
-              : current.amount > 0
-                ? current.amount
-                : firstAmount(unit),
+          amount: amountAfterUnitLookup(current.amount, unit, changedUnit, resetAmountOnUnitChange),
         });
       },
       (error: unknown) => {
