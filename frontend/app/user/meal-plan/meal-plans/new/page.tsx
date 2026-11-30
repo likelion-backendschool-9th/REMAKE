@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 
 /** p5.1 식단표 생성 */
 export default function MealPlanSetupPage() {
-  return <MealPlanSetupContainer />;
+  return <MealPlanSetupContainer live />;
 }
