@@ -179,6 +179,10 @@ export function setEventTransport(next: EventTransport | null) {
 async function sendBatch(current: EventTransport, keepalive: boolean): Promise<SendResult | null> {
   const batch = loadQueue().slice(0, MAX_BATCH_SIZE);
   if (batch.length === 0) return null;
+  const sent = new Set(batch.map((item) => item.qid));
+  // 화면을 떠날 때(keepalive)는 응답을 받기 전에 페이지가 사라질 수 있다. 그러면 큐가 남아 다음 페이지가
+  // 같은 이벤트를 또 보낸다(새로고침·전체 이동 때 중복). 그래서 보내기 전에 큐에서 먼저 빼 둔다
+  if (keepalive) saveQueue(loadQueue().filter((item) => !sent.has(item.qid)));
   let result: SendResult;
   try {
     result = await current.send(
@@ -188,9 +192,13 @@ async function sendBatch(current: EventTransport, keepalive: boolean): Promise<S
   } catch {
     result = "keep";
   }
+  if (keepalive) {
+    // 페이지가 살아 있는데(탭만 숨김) 못 보냈으면 앞에 되돌려 둔다
+    if (result === "keep") saveQueue([...batch, ...loadQueue()].slice(-MAX_QUEUE_SIZE));
+    return result;
+  }
   if (result !== "keep") {
     // 보내는 동안 새로 들어온 이벤트는 남기고, 보낸 묶음만 뺀다
-    const sent = new Set(batch.map((item) => item.qid));
     saveQueue(loadQueue().filter((item) => !sent.has(item.qid)));
   }
   return result;
