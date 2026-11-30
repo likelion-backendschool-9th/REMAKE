@@ -152,7 +152,7 @@ Used by the fridge filter, spending-pattern ratios, expiry estimation (receipts 
 - No scan limit. OCR is synchronous (up to 30 s) with the OCR result skeleton. No "analysis done" notification.
 - OCR failure: one failure screen with different wording for: unreadable (not a receipt, OCR error, timeout), no food items, purchase date older than 6 months, already registered. The user rescans (screen pending).
 - Results contain food only (non-food such as 수세미, 냄비 is filtered out). Each item is filled with category, storage, amount, price, and expiry.
-- Review on "영수증 재료": edit (p3.3.1), add (p3.3.2), remove. Removal is allowed so the user can drop an item OCR read wrongly: trash icon on p3.3.1 → confirm modal "재료를 삭제할까요?" (restored 11/24; it was canceled on 11/22). Add and rescan open from the app bar ⋮ sheet ("재료 추가", "영수증 재촬영"). Edits, additions and removals stay in screen state and are sent with registration (removed items are simply not sent).
+- Review on "영수증 재료": edit (p3.3.1), add (p3.3.2), remove. Removal is allowed so the user can drop an item OCR read wrongly: trash icon on p3.3.1 → confirm modal "재료를 삭제할까요?" (restored 11/24; it was canceled on 11/22). Add opens from the "+" next to the list title, and rescan from "영수증 다시 찍기" at the bottom (Figma revision in PR #342; the app bar ⋮ sheet was removed). Edits, additions and removals stay in screen state and are sent with registration (removed items are simply not sent).
 - Notice: "소비 기한은 카테고리 기본 보관 기간으로 추정 했어요. 소비기한을 확인 하시고 수정해 주세요".
 - Register ("식재료 N개 등록 하기"): save the image, receipt, items, and fridge ingredients at once. Unregistered OCR results are never stored; leaving without registering records only an accuracy event.
 - Purchase date and store name: empty if OCR cannot read them; both are required at registration.
@@ -164,7 +164,7 @@ Used by the fridge filter, spending-pattern ratios, expiry estimation (receipts 
 - Monthly total: food item amounts of that month's receipts (by purchase date).
 - Average: difference from my past average (monthly average of the last 6 months). Excluding this month, using only months with records, and hiding when there is no history are (proposal).
 - Store icon: match the store name to 14 codes (CU, GS25, SEVEN_ELEVEN, EMART24, EMART, HOMEPLUS, LOTTE_MART, COSTCO, TRADERS, HANARO, GS_FRESH, LOTTE_SUPER, EMART_EVERYDAY, HOMEPLUS_EXPRESS). No match: leave empty and show the default icon (matching method is a proposal).
-- Detail: original image, "2026년 11월 영수증", store and branch, purchase date (date only; the purchase time is not shown, decided 11/25), items (image, name, storage, amount, price), total (food items), delete.
+- Detail: original image, "2026년 11월 영수증", store and branch, purchase date (date only; the purchase time is not shown, decided 11/25), items (image, name, storage, amount, price), "식재료 금액" (sum of food item prices; not labeled "총 금액" because it is not the receipt's grand total), delete.
 - Registered receipts cannot be edited, only deleted. Fridge ingredients are edited in the fridge (editing a price there does not change the receipt).
 - Delete: modal → delete receipt, items, and image; it leaves spending and patterns; fridge ingredients stay.
 - Retention: 6 months from the purchase date; a daily early-morning job deletes older receipts with their images.

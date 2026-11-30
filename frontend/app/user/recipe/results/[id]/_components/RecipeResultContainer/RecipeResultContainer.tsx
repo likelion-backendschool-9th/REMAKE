@@ -3,9 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { BookmarkIcon as BookmarkFilledIcon } from "@solar-icons/react/bold";
-import { BookmarkIcon } from "@solar-icons/react/linear";
-
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { IconButton } from "@/components/IconButton/IconButton";
@@ -32,6 +29,7 @@ import { RecipeGenerationStatus } from "../../../../_components/RecipeGeneration
 import { useStepReader } from "../../../../_hooks/useStepReader";
 import { RECIPE_HOME_PATH, recipePath, recipeResultPath } from "../../../../_lib/recipe";
 import { type RecipeResult, toRecipeResult } from "../../_lib/recipe-result";
+import { BookmarkIcon } from "../BookmarkIcon/BookmarkIcon";
 
 import styles from "./RecipeResultContainer.module.css";
 
@@ -50,10 +48,10 @@ type RecipeResultContainerProps = {
 
 /**
  * p4.1.3 레시피 생성 결과. 서브 헤더(← 제목 + 저장 북마크), 재료 준비, 만드는 방법, Tips!,
- * 아래 "레시피 다시 받기 N회"(같은 조건으로 새로, 하루 횟수 차감, 늘 누를 수 있고 흐리게만 보임)와 "요리 완료".
+ * 아래 "요리 완료"와 그 밑 "레시피 다시 받기 N회"(같은 조건으로 새로, 하루 횟수 차감, 늘 누를 수 있고 흐린 글자로만 보임).
  * 만든 레시피는 저장하기 전까지 목록에 안 보인다. 북마크로 저장하면 보충 재료가 장바구니로 간다(domain-rules 4).
  * 상태: 레시피 생성(저장 전) / 레시피 저장(저장 후) / 다시 받는 중·실패·횟수 소진(RecipeGenerationStatus) /
- * 잘못된 주소·불러오기 실패.
+ * 잘못된 주소·불러오기 실패. 북마크는 lucide 모양(피그마 5780-3817), 저장 후 선과 속 모두 brand/primary.
  * 횟수가 0이어도 다시 받기를 누를 수 있다. 서버가 429 GENERATION_LIMIT_EXCEEDED로 막으면 소진 화면을 보인다.
  */
 export function RecipeResultContainer({
@@ -291,7 +289,7 @@ export function RecipeResultContainer({
         isTitleLoading={!effectiveRecipe}
         right={
           <IconButton
-            icon={saved ? <BookmarkFilledIcon /> : <BookmarkIcon />}
+            icon={<BookmarkIcon filled={saved} />}
             label="레시피 저장"
             aria-pressed={saved}
             disabled={!effectiveRecipe || isSavePending}
@@ -315,14 +313,6 @@ export function RecipeResultContainer({
       ) : (
         <BottomBar>
           <div className={styles.actions}>
-            {/* 다시 받기: 횟수가 0이어도 누를 수 있고 흐리게만 보인다(domain-rules 4). 소진은 서버 429로 알린다 */}
-            <Button
-              className={styles.regenerate}
-              disabled={!effectiveRecipe || isRegeneratingActive}
-              onClick={startRegenerate}
-            >
-              {regenerateLabel}
-            </Button>
             <Button
               disabled={!effectiveRecipe}
               onClick={() => {
@@ -333,6 +323,16 @@ export function RecipeResultContainer({
             >
               요리 완료
             </Button>
+            {/* 다시 받기: "요리 완료" 아래 흐린 글자 버튼(피그마 11/27). 횟수가 0이어도 누를 수 있고(domain-rules 4),
+                소진은 서버 429로 알린다. 누르면 API 29로 같은 조건의 새 레시피를 받아 새 결과 주소로 간다 */}
+            <button
+              type="button"
+              className={styles.regenerate}
+              disabled={!effectiveRecipe || isRegeneratingActive}
+              onClick={startRegenerate}
+            >
+              {regenerateLabel}
+            </button>
           </div>
         </BottomBar>
       )}

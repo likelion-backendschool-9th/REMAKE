@@ -31,6 +31,7 @@ Korean translation for developers: [`docs/developer/frontend-agent-guide.md`](..
 - Call the API from Client Components. If a Server Component needs to call the backend, ask a human first; it needs a separate server-side address (blueprint.md §5).
 - Read environment variables only in `lib/env.ts`. When adding a variable, also add it to `.env.example`.
 - Use Solar icons only (`@solar-icons/react/<style>`). Do not add lucide or any other icon library.
+  - One exception (user decision, 2026-11-28): the save bookmark on the recipe generation result (p4.1.3, `app/user/recipe/results/[id]/_components/BookmarkIcon`) draws the lucide `bookmark` shape as an inline SVG path. Copy the path only; do not install lucide. Do not extend this to other icons without asking.
 - For dates, use the `dayjs` exported from `lib/dayjs.ts` (ko locale configured).
 - Build forms with React Hook Form + Zod (`@hookform/resolvers/zod`).
 - If a backend API does not exist yet, add an MSW handler in `mocks/handlers.ts` and develop against it.
