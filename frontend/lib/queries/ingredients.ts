@@ -1,4 +1,4 @@
-// 냉장고 재료 서버 상태(API 11~17, 재료 사용·폐기 18은 #100). 냉장고 화면, 재료 추가·수정 화면,
+// 냉장고 재료 서버 상태(API 11~18). 냉장고 화면, 재료 추가·수정 화면,
 // 레시피 만들기(재료 고르기)가 같이 쓰므로 여기 둔다(blueprint §5).
 // 목록·요약·상세의 status·dDay는 서버 값을 그대로 쓴다(표시는 lib/format.ts formatDDay).
 // 재료가 바뀌는 요청이 성공하면 목록·요약(추가·수정은 상세도)을 무효화한다. 삭제는 상세를 건드리지 않는다. 실패하면 건드리지 않는다.
@@ -11,7 +11,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import { api, unwrap } from "@/lib/api/client";
+import { api, isApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
 export type FridgeIngredientItem = components["schemas"]["FridgeIngredientResponse"];
@@ -20,6 +20,8 @@ export type FridgeSummaryData = components["schemas"]["FridgeSummaryResponse"];
 export type IngredientDetailData = components["schemas"]["IngredientResponse"];
 export type CreateIngredientBody = components["schemas"]["IngredientCreateRequest"];
 export type UpdateIngredientBody = components["schemas"]["IngredientUpdateRequest"];
+export type ConsumeIngredientBody = components["schemas"]["IngredientConsumeRequest"];
+export type ConsumeIngredientData = components["schemas"]["IngredientConsumeResponse"];
 
 /** 목록 거르기(API 12). 모두 선택이고 없으면 전체 */
 export type IngredientFilter = {
@@ -143,5 +145,35 @@ export function useDeleteIngredientMutation(id: number) {
     // 지운 재료의 상세는 건드리지 않는다. 수정 화면이 아직 보고 있어서 지우거나 다시 받으면 이동하기 전에 404 화면이 잠깐 보인다.
     // 목록·요약만 다시 받는다(상세는 오래 쓰지 않으면 캐시에서 저절로 사라진다)
     onSuccess: () => invalidateLists(queryClient),
+  });
+}
+
+/**
+ * 재료 사용·폐기(API 18). 남은 양에서 amount를 빼고, 0이 되면 서버가 재료를 지운다(deleted).
+ * 어느 재료인지는 누를 때 정하므로 id를 변수로 받는다. 성공하면 목록·요약을 다시 받는다.
+ * 양이 모자라거나(INSUFFICIENT_QUANTITY) 이미 없는(INGREDIENT_NOT_FOUND) 경우는 화면 값이 낡은 것이라 같이 다시 받는다.
+ */
+export function useConsumeIngredientMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      ...body
+    }: ConsumeIngredientBody & { id: number }): Promise<ConsumeIngredientData> =>
+      unwrap(
+        await api.POST("/api/v1/user/ingredients/{id}/consume", {
+          params: { path: { id } },
+          body,
+        }),
+      ),
+    onSuccess: () => invalidateLists(queryClient),
+    onError: (error) => {
+      if (
+        isApiError(error) &&
+        (error.code === "INSUFFICIENT_QUANTITY" || error.code === "INGREDIENT_NOT_FOUND")
+      ) {
+        void invalidateLists(queryClient);
+      }
+    },
   });
 }
