@@ -124,7 +124,7 @@ API: 57 구독 조회, 58 카드 등록 준비, 59 구독 시작, 60 해지 예�
 | SUB-13 | 60 | 구독이 없음 | 해지 | 404 `SUBSCRIPTION_NOT_FOUND` | A | 확정 | P1 | |
 | SUB-14 | 정기 작업 | 다음 결제일이 오늘(또는 오늘 이전)인 구독 2건 | 새벽 작업 실행 | 같은 카드로 자동 결제하고 성공하면 한 달 늘린다(가입일 일 앵커 +1달). 이벤트 `subscription_renewed`(`payment_amount`·`renewal_count`). 한 건 예외가 다른 구독을 막지 않는다 | B, D, V | 확정 | P0 | E86 |
 | SUB-15 | 정기 작업 | 해지 예약된 구독, 다음 결제일 당일 | 작업 실행 | 결제하지 않고 구독을 끝낸다(`status` ENDED, `billing_key` 비움, `plan` BASIC). 이벤트 `subscription_ended`(`end_reason`). 이후 한도가 일반으로(레시피 2회, 식단표 1회·5일). **그달 이미 쓴 식단표 횟수는 그대로 센다** | B, D, V | 확정 | P0 | E88, 결제 약관 3·6항 |
-| SUB-16 | 정기 작업 | 자동 결제 실패(카드 한도 등, 목) | 작업 실행 | 구독 즉시 종료(`status` ENDED, `billing_key` 비움, `plan` BASIC). `subscription_payment_failed`(`is_renewal` true) 기록. 다시 구독하면 카드 등록부터 진행. E88 `end_reason`은 `canceled` | B, D, V | 확정 | P0 | E85, E88, #229 |
+| SUB-16 | 정기 작업 | 자동 결제 실패(카드 한도 등, 목) | 작업 실행 | 확정 실패(4xx·주문 404)면 구독 즉시 종료(`status` ENDED, `billing_key` 비움, `plan` BASIC). `subscription_payment_failed`(`is_renewal` true) 기록. 조회·업스트림 불확실은 ACTIVE 유지. 다시 구독하면 카드 등록부터 진행. E88 `end_reason`은 `canceled` | B, D, V | 확정 | P0 | E85, E88, #229 |
 | SUB-17 | 정기 작업 | 같은 날 작업을 두 번 실행 | 작업 실행 | **이중 결제가 없다**(결제일당 한 번) | B, D | 확인 | P0 | |
 | SUB-18 | 정기 작업 | 작업이 결제 도중 중단 | 재실행 | 결제가 두 번 되지 않고 상태가 복구된다 | B, D | 확인 | P1 | |
 | SUB-19 | 57 | 구독 중 | 조회 | `status: ACTIVE`, `nextBillingDate`·`currentPeriodEnd`, 화면에 "구독 중" 배지·다음 결제일·결제 금액 | A, E | 확정 | P0 | |

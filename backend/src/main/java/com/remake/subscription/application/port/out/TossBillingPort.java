@@ -14,7 +14,10 @@ public interface TossBillingPort {
 
 	/**
 	 * orderId로 이미 승인된 결제를 찾는다. 청구 타임아웃·커밋 실패 뒤 중복 orderId를 복구할 때 쓴다.
-	 * 없거나 DONE이 아니면 empty.
+	 *
+	 * @return DONE이면 결제 정보, 404·비DONE이면 empty
+	 * @throws com.remake.global.error.BusinessException 조회 자체 실패(5xx·네트워크·시크릿 등).
+	 *         empty와 구분해야 하며, 호출부는 이 경우 구독을 종료하면 안 된다.
 	 */
 	Optional<ChargedPayment> findPaidByOrderId(String orderId);
 

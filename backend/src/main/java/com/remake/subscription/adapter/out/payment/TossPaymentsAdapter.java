@@ -131,9 +131,9 @@ public class TossPaymentsAdapter implements TossBillingPort {
 			if (ex.getStatusCode().value() == 404) {
 				return Optional.empty();
 			}
-			return Optional.empty();
+			throw new BusinessException(ErrorCode.PAYMENT_UPSTREAM_ERROR);
 		} catch (RestClientException ex) {
-			return Optional.empty();
+			throw new BusinessException(ErrorCode.PAYMENT_UPSTREAM_ERROR);
 		}
 	}
 
