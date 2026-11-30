@@ -82,11 +82,14 @@ export function ReceiptResultContainer({ result, today }: ReceiptResultContainer
       </main>
 
       <div className={styles.footer}>
-        {/* TODO: 재촬영은 지금 OCR 결과를 버린다(receipt_result_abandoned). 확인 모달이 필요한지는 피그마 대기 */}
+        {/* TODO(#250): 재촬영은 지금 OCR 결과를 버린다(receipt_result_abandoned). 확인 모달을 띄울지는 #250에서 정한다 */}
         <button type="button" className={styles.rescan} onClick={() => router.replace(SCAN_PATH)}>
           영수증 다시 찍기
         </button>
-        {/* TODO: 장바구니 차감 시트(#57) → API 21 등록 */}
+        {/* TODO: 장바구니 차감 시트(#57) → API 21 등록.
+            TODO(#102·#330): "수량 측정 불가" 품목(amount null, requiresQuantityConfirmation)이 남아 있으면 등록을 막는다
+            (버튼을 끄거나, 누르면 그 품목 수정 화면으로). 서버도 400 INVALID_INPUT(items[i].amount)으로 막는다(#371).
+            amount를 보낼 때 confirmedUnit도 함께 보낸다 */}
         <Button disabled={!result || itemCount === 0}>식재료 {itemCount}개 등록 하기</Button>
       </div>
     </>
