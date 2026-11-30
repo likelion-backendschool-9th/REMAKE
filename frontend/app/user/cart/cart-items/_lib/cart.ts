@@ -1,5 +1,5 @@
 // 장바구니(p7) 값. 모양은 API 45(GET /user/cart-items) 응답 items 한 줄에서 화면이 쓰는 것만 따랐다.
-// TODO: API 45를 붙이면 서버 값을 쓴다(페이징 없음). 그림은 서버 imageUrl 대신 카테고리 기본 이미지를 쓴다.
+// 서버 목록은 페이징이 없다. 그림은 서버 imageUrl 대신 카테고리 기본 이미지를 쓴다.
 
 import { z } from "zod";
 
@@ -17,7 +17,7 @@ export type CartItem = {
 };
 
 /** 수량 최대값: 백엔드 numeric(10,3)과 같은 범위(정수 7자리, 1천만 미만) */
-export const CART_AMOUNT_MAX = 9_999_999;
+export const CART_AMOUNT_MAX = 9_999_999.999;
 
 /** 수량 변경 입력: 숫자와 소수만(분수 없음, 소수 3자리까지, domain-rules "Units") */
 export const cartAmountSchema = z.object({

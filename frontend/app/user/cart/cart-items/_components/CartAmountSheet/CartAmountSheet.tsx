@@ -17,10 +17,16 @@ type CartAmountSheetProps = {
   item: CartItem | null;
   onClose: () => void;
   onConfirm: (amount: number) => void;
+  isPending?: boolean;
 };
 
 /** 피그마 p7-장바구니-수량 변경: "○○ 수량 변경" 바텀시트 + 숫자 입력(오른쪽 단위) + 확인. */
-export function CartAmountSheet({ item, onClose, onConfirm }: CartAmountSheetProps) {
+export function CartAmountSheet({
+  item,
+  onClose,
+  onConfirm,
+  isPending = false,
+}: CartAmountSheetProps) {
   const formId = useId();
   return (
     <BottomSheet
@@ -28,23 +34,33 @@ export function CartAmountSheet({ item, onClose, onConfirm }: CartAmountSheetPro
       onClose={onClose}
       title={item ? `${item.name} 수량 변경` : ""}
       footer={
-        <Button type="submit" form={formId}>
+        <Button type="submit" form={formId} disabled={isPending}>
           확인
         </Button>
       }
     >
       {/* 열 때마다 처음 값으로 시작하도록 항목이 있을 때만 그린다 */}
-      {item && <AmountForm key={item.id} formId={formId} item={item} onConfirm={onConfirm} />}
+      {item && (
+        <AmountForm
+          isPending={isPending}
+          key={item.id}
+          formId={formId}
+          item={item}
+          onConfirm={onConfirm}
+        />
+      )}
     </BottomSheet>
   );
 }
 
 function AmountForm({
   formId,
+  isPending,
   item,
   onConfirm,
 }: {
   formId: string;
+  isPending: boolean;
   item: CartItem;
   onConfirm: (amount: number) => void;
 }) {
@@ -64,6 +80,7 @@ function AmountForm({
         {...register("amount")}
         aria-label={`${item.name} 수량`}
         inputMode="decimal"
+        disabled={isPending}
         unit={UNIT_LABELS[item.unit]}
         errorMessage={error}
         autoComplete="off"

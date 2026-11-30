@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
@@ -11,7 +11,10 @@ import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SmallButton } from "@/components/SmallButton/SmallButton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
+import { getErrorMessage } from "@/lib/error-messages";
+import { track, trackErrorShown } from "@/lib/events";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
+import { useCartItemsQuery, useCartMutation } from "@/lib/queries/cart";
 
 import type { CartItem } from "../../_lib/cart";
 import { CartAmountSheet } from "../CartAmountSheet/CartAmountSheet";
@@ -22,8 +25,10 @@ import styles from "./CartContainer.module.css";
 const CART_PATH = "/user/cart/cart-items";
 
 type CartContainerProps = {
-  /** 장바구니 항목(API 45). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
+  /** 장바구니 항목(API 45). 없으면 공용 쿼리로 조회한다. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
   items?: CartItem[];
+  /** 스켈레톤 미리보기에서도 서버 요청을 보내지 않는다 */
+  isPreview?: boolean;
   /** 가장 급한 알림 한 줄(API 43). 없으면 알림 띠를 그리지 않는다 */
   notice?: { message: string; unreadCount: number };
   /** 처음 선택한 항목 id. 미리보기용 */
@@ -42,20 +47,38 @@ type CartContainerProps = {
 export function CartContainer({
   items: initialItems,
   notice,
+  isPreview = false,
   initialSelectedIds = [],
   initialDeleteMode = false,
   initialAmountId,
 }: CartContainerProps) {
   const selectAllId = useId();
-  const isLoading = initialItems === undefined;
-  // TODO: API 45를 붙이면 서버 값(쿼리)을 쓰고, 수량 변경·삭제·냉장고 넣기 뒤에는 쿼리를 무효화한다
-  const [items, setItems] = useState(initialItems ?? []);
+  // 미리보기는 props와 로컬 상태만 쓰며 HTTP 요청·이벤트를 보내지 않는다.
+  const live = !isPreview && initialItems === undefined;
+  const query = useCartItemsQuery({ enabled: live });
+  const mutation = useCartMutation();
+  const requestLock = useRef(false);
+  const [localItems, setItems] = useState(initialItems ?? []);
+  const items = live ? (query.data?.items ?? []) : localItems;
+  const isLoading = live ? query.isPending : initialItems === undefined;
+  const isBusy = mutation.isPending;
+  const hasError = live && query.isError;
+  const isDisabled = isLoading || isBusy || hasError;
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<number>>(
     () => new Set(initialSelectedIds),
   );
   const [isDeleteMode, setIsDeleteMode] = useState(initialDeleteMode);
   const [amountId, setAmountId] = useState<number | null>(initialAmountId ?? null);
-  const toast = useTimedToast<string>();
+  const toast = useTimedToast<{ variant: "success" | "error"; message: string }>();
+  const viewedTracked = useRef(false);
+  useEffect(() => {
+    if (!live || !query.data || viewedTracked.current) return;
+    viewedTracked.current = true;
+    track("cart_viewed", { item_count: query.data.items.length });
+  }, [live, query.data]);
+  useEffect(() => {
+    if (live && query.error) trackErrorShown(query.error);
+  }, [live, query.error]);
 
   const isEmpty = !isLoading && items.length === 0;
   const selectedCount = items.filter((item) => selectedIds.has(item.id)).length;
@@ -78,24 +101,74 @@ export function CartContainer({
     setSelectedIds(new Set());
   };
 
-  const handleMoveToFridge = () => {
-    // TODO: API 47(POST /user/cart-items/move-to-fridge { ids })의 addedCount로 토스트를 띄운다
-    const count = selectedCount;
-    removeSelected();
-    // 피그마 없음(domain-rules 7 "screen pending"). 문구는 정책 그대로
-    toast.show(`냉장고에 ${count}개 넣었어요`);
+  const showError = (error: unknown) => {
+    trackErrorShown(error);
+    toast.show({ variant: "error", message: getErrorMessage(error) });
   };
 
-  const handleDelete = () => {
-    // TODO: API 48(POST /user/cart-items/delete { ids })
-    removeSelected();
-    setIsDeleteMode(false);
+  const handleMoveToFridge = async () => {
+    if (requestLock.current || isDisabled || selectedCount === 0) return;
+    if (!live) {
+      removeSelected();
+      toast.show({ variant: "success", message: `냉장고에 ${selectedCount}개 넣었어요` });
+      return;
+    }
+    requestLock.current = true;
+    try {
+      const ids = items.filter((item) => selectedIds.has(item.id)).map((item) => item.id);
+      const data = await mutation.mutateAsync({ type: "move", ids });
+      setSelectedIds(new Set());
+      if (data.type === "move")
+        toast.show({
+          variant: "success",
+          message: `냉장고에 ${data.result.addedCount}개 넣었어요`,
+        });
+    } catch (error) {
+      showError(error);
+    } finally {
+      requestLock.current = false;
+    }
   };
 
-  const handleAmount = (amount: number) => {
-    // TODO: API 46(PATCH /user/cart-items/{id} { amount })
-    setItems((prev) => prev.map((item) => (item.id === amountId ? { ...item, amount } : item)));
-    setAmountId(null);
+  const handleDelete = async () => {
+    if (requestLock.current || isDisabled || selectedCount === 0) return;
+    if (!live) {
+      removeSelected();
+      setIsDeleteMode(false);
+      return;
+    }
+    requestLock.current = true;
+    const ids = items.filter((item) => selectedIds.has(item.id)).map((item) => item.id);
+    const wasSelectAll = isAllSelected;
+    try {
+      await mutation.mutateAsync({ type: "delete", ids });
+      setSelectedIds(new Set());
+      setIsDeleteMode(false);
+      track("cart_items_deleted", { deleted_count: ids.length, was_select_all: wasSelectAll });
+    } catch (error) {
+      showError(error);
+    } finally {
+      requestLock.current = false;
+    }
+  };
+
+  const handleAmount = async (amount: number) => {
+    if (!amountItem || requestLock.current || isDisabled) return;
+    if (!live) {
+      setItems((prev) => prev.map((item) => (item.id === amountId ? { ...item, amount } : item)));
+      setAmountId(null);
+      return;
+    }
+    requestLock.current = true;
+    try {
+      await mutation.mutateAsync({ type: "amount", id: amountItem.id, amount });
+      setAmountId(null);
+      track("cart_amount_changed", {});
+    } catch (error) {
+      showError(error);
+    } finally {
+      requestLock.current = false;
+    }
   };
 
   return (
@@ -106,7 +179,7 @@ export function CartContainer({
         settingsHref={SETTINGS_HREF}
         notice={notice && { ...notice, href: NOTIFICATIONS_HREF }}
       />
-      <main className={styles.main} aria-busy={isLoading || undefined}>
+      <main className={styles.main} aria-busy={isLoading || isBusy || undefined}>
         <div className={styles.band} aria-hidden="true" />
 
         <div className={styles.toolbar}>
@@ -115,7 +188,7 @@ export function CartContainer({
               id={selectAllId}
               checked={isAllSelected}
               onChange={toggleAll}
-              disabled={isLoading || isEmpty}
+              disabled={isDisabled || isEmpty}
               // 삭제 모드에서는 항목 체크처럼 빨강
               tone={isDeleteMode ? "danger" : "primary"}
             />
@@ -124,7 +197,7 @@ export function CartContainer({
           </label>
           <SmallButton
             tone="neutral"
-            disabled={isLoading || isEmpty}
+            disabled={isDisabled || isEmpty}
             aria-pressed={isDeleteMode}
             onClick={() => setIsDeleteMode((prev) => !prev)}
           >
@@ -132,7 +205,15 @@ export function CartContainer({
           </SmallButton>
         </div>
 
-        {isLoading ? (
+        {hasError ? (
+          <EmptyState className={styles.empty}>
+            <span role="alert">{getErrorMessage(query.error)}</span>
+            <br />
+            <SmallButton onClick={() => void query.refetch()} disabled={query.isFetching}>
+              다시 시도
+            </SmallButton>
+          </EmptyState>
+        ) : isLoading ? (
           <div className={styles.skeletons}>
             <Skeleton width="100%" height="2.4375rem" />
             <Skeleton width="100%" height="2.4375rem" />
@@ -145,6 +226,7 @@ export function CartContainer({
               <li key={item.id}>
                 <CartItemRow
                   item={item}
+                  disabled={isDisabled}
                   isChecked={selectedIds.has(item.id)}
                   isDeleteMode={isDeleteMode}
                   onToggle={() => toggle(item.id)}
@@ -158,11 +240,11 @@ export function CartContainer({
 
       <BottomBar>
         {isDeleteMode ? (
-          <Button tone="danger" disabled={selectedCount === 0} onClick={handleDelete}>
+          <Button tone="danger" disabled={isDisabled || selectedCount === 0} onClick={handleDelete}>
             {selectedCount > 0 ? `${selectedCount}개의 재료 삭제` : "재료 삭제"}
           </Button>
         ) : (
-          <Button disabled={selectedCount === 0} onClick={handleMoveToFridge}>
+          <Button disabled={isDisabled || selectedCount === 0} onClick={handleMoveToFridge}>
             {selectedCount > 0 ? `${selectedCount}개의 재료 냉장고에 추가` : "냉장고에 추가"}
           </Button>
         )}
@@ -170,6 +252,7 @@ export function CartContainer({
 
       <CartAmountSheet
         item={amountItem}
+        isPending={isBusy}
         onClose={() => setAmountId(null)}
         onConfirm={handleAmount}
       />
@@ -177,8 +260,8 @@ export function CartContainer({
       {/* 문구를 바꿔 끼우면 읽히도록 항상 그려 두는 영역(blueprint §6.3) */}
       <div className={styles.toastArea} role="status" aria-live="polite">
         {toast.value && (
-          <Toast variant="success" isLeaving={toast.isLeaving} onLeft={toast.remove}>
-            {toast.value}
+          <Toast variant={toast.value.variant} isLeaving={toast.isLeaving} onLeft={toast.remove}>
+            {toast.value.message}
           </Toast>
         )}
       </div>

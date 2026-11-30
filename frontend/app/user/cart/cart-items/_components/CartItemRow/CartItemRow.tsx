@@ -12,6 +12,7 @@ import styles from "./CartItemRow.module.css";
 type CartItemRowProps = {
   item: CartItem;
   isChecked: boolean;
+  disabled?: boolean;
   /** 삭제 모드면 체크가 빨강 */
   isDeleteMode: boolean;
   onToggle: () => void;
@@ -25,6 +26,7 @@ type CartItemRowProps = {
 export function CartItemRow({
   item,
   isChecked,
+  disabled = false,
   isDeleteMode,
   onToggle,
   onChangeAmount,
@@ -38,6 +40,7 @@ export function CartItemRow({
         <Checkbox
           id={inputId}
           checked={isChecked}
+          disabled={disabled}
           onChange={onToggle}
           tone={isDeleteMode ? "danger" : "primary"}
         />
@@ -60,7 +63,7 @@ export function CartItemRow({
       {/* "약간"은 숫자가 없어 바꿀 수량이 없다 */}
       <SmallButton
         onClick={onChangeAmount}
-        disabled={item.unit === "TO_TASTE"}
+        disabled={disabled || item.unit === "TO_TASTE"}
         aria-label={`${item.name} 수량 변경`}
       >
         수량 변경
