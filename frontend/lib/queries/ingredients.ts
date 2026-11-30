@@ -1,24 +1,129 @@
-// 냉장고 재료 목록(API GET /api/v1/user/ingredients, 필터 없이 전체). 소비기한이 빠른 순이며
-// status·dDay는 서버 값을 그대로 쓴다(표시는 lib/format.ts formatDDay).
+// 냉장고 재료 서버 상태(API 11~17, 재료 사용·폐기 18은 #100). 냉장고 화면, 재료 추가·수정 화면,
+// 레시피 만들기(재료 고르기)가 같이 쓰므로 여기 둔다(blueprint §5).
+// 목록·요약·상세의 status·dDay는 서버 값을 그대로 쓴다(표시는 lib/format.ts formatDDay).
+// 재료가 바뀌는 요청이 성공하면 이 도메인의 캐시(목록·요약·상세)를 모두 무효화한다. 실패하면 건드리지 않는다.
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
 export type FridgeIngredientItem = components["schemas"]["FridgeIngredientResponse"];
 export type FridgeIngredientListData = components["schemas"]["FridgeIngredientListResponse"];
+export type FridgeSummaryData = components["schemas"]["FridgeSummaryResponse"];
+export type IngredientDetailData = components["schemas"]["IngredientResponse"];
+export type CreateIngredientBody = components["schemas"]["IngredientCreateRequest"];
+export type UpdateIngredientBody = components["schemas"]["IngredientUpdateRequest"];
+
+/** 목록 거르기(API 12). 모두 선택이고 없으면 전체 */
+export type IngredientFilter = {
+  status?: FridgeIngredientItem["status"];
+  storage?: FridgeIngredientItem["storage"];
+  categoryCode?: FridgeIngredientItem["categoryCode"];
+};
 
 export const ingredientKeys = {
   all: ["ingredients"] as const,
-  list: () => ["ingredients", "list"] as const,
+  lists: () => [...ingredientKeys.all, "list"] as const,
+  /** 거르기가 없으면 목록 전체 키(["ingredients", "list"])와 같다 */
+  list: (filter?: IngredientFilter) =>
+    filter && Object.values(filter).some(Boolean)
+      ? ([...ingredientKeys.lists(), filter] as const)
+      : ingredientKeys.lists(),
+  summary: () => [...ingredientKeys.all, "summary"] as const,
+  detail: (id: number) => [...ingredientKeys.all, "detail", id] as const,
+  unit: (name: string, categoryCode: IngredientUnitCategory) =>
+    [...ingredientKeys.all, "unit", name, categoryCode ?? null] as const,
 };
 
-export function useIngredientsQuery(options?: { enabled?: boolean }) {
+type QueryOptions = { enabled?: boolean };
+
+/** 냉장고 재료 목록(API 12). 소비기한이 빠른 순이며 페이징이 없다. 거르기를 바꿀 때 이전 목록을 잠시 그대로 보인다 */
+export function useIngredientsQuery(options?: QueryOptions & { filter?: IngredientFilter }) {
   return useQuery({
-    queryKey: ingredientKeys.list(),
+    queryKey: ingredientKeys.list(options?.filter),
     queryFn: async (): Promise<FridgeIngredientListData> =>
-      unwrap(await api.GET("/api/v1/user/ingredients")),
+      unwrap(await api.GET("/api/v1/user/ingredients", { params: { query: options?.filter } })),
+    placeholderData: keepPreviousData,
     enabled: options?.enabled ?? true,
+  });
+}
+
+/** 전체·소비기한 단계별 개수(API 11). 거르기와 상관없이 전체 기준이다 */
+export function useIngredientSummaryQuery(options?: QueryOptions) {
+  return useQuery({
+    queryKey: ingredientKeys.summary(),
+    queryFn: async (): Promise<FridgeSummaryData> =>
+      unwrap(await api.GET("/api/v1/user/ingredients/summary")),
+    enabled: options?.enabled ?? true,
+  });
+}
+
+/** 재료 하나(API 13). 재료 수정 화면이 쓴다 */
+export function useIngredientQuery(id: number, options?: QueryOptions) {
+  return useQuery({
+    queryKey: ingredientKeys.detail(id),
+    queryFn: async (): Promise<IngredientDetailData> =>
+      unwrap(await api.GET("/api/v1/user/ingredients/{id}", { params: { path: { id } } })),
+    enabled: options?.enabled ?? true,
+  });
+}
+
+type IngredientUnitCategory = FridgeIngredientItem["categoryCode"] | null | undefined;
+
+/**
+ * 재료명(과 카테고리)에 맞는 단위(API 14). 서버가 정하며 사용자는 고르지 않는다.
+ * 같은 이름·카테고리는 한동안 다시 묻지 않는다(사전은 거의 바뀌지 않음). 화면이 입력할 때마다 부르므로 캐시에서 먼저 찾는다.
+ */
+export function useIngredientUnitResolver() {
+  const queryClient = useQueryClient();
+  return (name: string, categoryCode: IngredientUnitCategory) =>
+    queryClient.fetchQuery({
+      queryKey: ingredientKeys.unit(name, categoryCode),
+      queryFn: async (): Promise<FridgeIngredientItem["unit"]> =>
+        unwrap(
+          await api.GET("/api/v1/user/ingredient-units", {
+            params: { query: { name, ...(categoryCode ? { categoryCode } : {}) } },
+          }),
+        ).unit,
+      staleTime: 10 * 60 * 1000,
+    });
+}
+
+/** 재료 직접 추가(API 15). 단위는 보내지 않고 응답의 unit을 쓴다 */
+export function useCreateIngredientMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: CreateIngredientBody): Promise<IngredientDetailData> =>
+      unwrap(await api.POST("/api/v1/user/ingredients", { body })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ingredientKeys.all }),
+  });
+}
+
+/** 재료 수정(API 16). 바뀐 값만 보낸다. 사용·폐기 기록이 있는 재료의 수량 수정은 INVALID_INPUT으로 거절된다 */
+export function useUpdateIngredientMutation(id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: UpdateIngredientBody): Promise<IngredientDetailData> =>
+      unwrap(await api.PATCH("/api/v1/user/ingredients/{id}", { params: { path: { id } }, body })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ingredientKeys.all }),
+  });
+}
+
+/** 재료 삭제(API 17). 사용·폐기 기록이 있어도 지울 수 있다 */
+export function useDeleteIngredientMutation(id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<void> => {
+      unwrap(await api.DELETE("/api/v1/user/ingredients/{id}", { params: { path: { id } } }));
+    },
+    onSuccess: async () => {
+      // 지운 재료의 상세는 다시 불러오면 404라서 캐시에서 없애고, 목록·요약만 다시 받는다
+      queryClient.removeQueries({ queryKey: ingredientKeys.detail(id) });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ingredientKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: ingredientKeys.summary() }),
+      ]);
+    },
   });
 }
