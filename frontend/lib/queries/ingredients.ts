@@ -68,12 +68,17 @@ export function useIngredientSummaryQuery(options?: QueryOptions) {
   });
 }
 
-/** 재료 하나(API 13). 재료 수정 화면이 쓴다 */
+/**
+ * 재료 하나(API 13). 재료 수정 화면이 쓴다.
+ * 화면을 닫으면 캐시를 바로 버린다(gcTime 0): 입력 값은 처음 받은 값으로 만들어 두고 나중에 받은 값으로 바꾸지 않아서,
+ * 예전 캐시를 먼저 보이면 사용·폐기·수정 뒤에도 옛 수량·가격이 입력 칸에 남는다
+ */
 export function useIngredientQuery(id: number, options?: QueryOptions) {
   return useQuery({
     queryKey: ingredientKeys.detail(id),
     queryFn: async (): Promise<IngredientDetailData> =>
       unwrap(await api.GET("/api/v1/user/ingredients/{id}", { params: { path: { id } } })),
+    gcTime: 0,
     enabled: options?.enabled ?? true,
   });
 }
@@ -150,8 +155,8 @@ export function useDeleteIngredientMutation(id: number) {
 
 /**
  * 재료 사용·폐기(API 18). 남은 양에서 amount를 빼고, 0이 되면 서버가 재료를 지운다(deleted).
- * 어느 재료인지는 누를 때 정하므로 id를 변수로 받는다. 성공하면 목록·요약을 다시 받는다.
- * 양이 모자라거나(INSUFFICIENT_QUANTITY) 이미 없는(INGREDIENT_NOT_FOUND) 경우는 화면 값이 낡은 것이라 같이 다시 받는다.
+ * 어느 재료인지는 누를 때 정하므로 id를 변수로 받는다. 성공하면 목록·요약·상세를 다시 받는다.
+ * 양이 모자라거나(INSUFFICIENT_QUANTITY) 이미 없는(INGREDIENT_NOT_FOUND) 경우도 화면 값이 낡은 것이라 똑같이 다시 받는다.
  */
 export function useConsumeIngredientMutation() {
   const queryClient = useQueryClient();
@@ -166,13 +171,14 @@ export function useConsumeIngredientMutation() {
           body,
         }),
       ),
-    onSuccess: () => invalidateLists(queryClient),
+    // 상세도 다시 받게 한다: 수정 화면이 예전 수량을 보이면 사용 기록이 생겨 수량을 고칠 수 없는데도 고치려 하게 된다
+    onSuccess: () => invalidateIngredients(queryClient),
     onError: (error) => {
       if (
         isApiError(error) &&
         (error.code === "INSUFFICIENT_QUANTITY" || error.code === "INGREDIENT_NOT_FOUND")
       ) {
-        void invalidateLists(queryClient);
+        void invalidateIngredients(queryClient);
       }
     },
   });
