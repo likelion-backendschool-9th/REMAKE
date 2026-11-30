@@ -37,7 +37,7 @@ type ReceiptResultContainerProps = {
 };
 
 /**
- * p3.3 OCR 결과("영수증"). 위 회색 영역에 영수증 정보(마트·구매일·총 금액), 아래에 냉장고에 추가할 식재료 목록
+ * p3.3 OCR 결과("영수증"). 위 회색 영역에 영수증 정보(마트·구매일·식재료 금액), 아래에 냉장고에 추가할 식재료 목록
  * (보관 위치·양·가격, 소비기한, > 수정)과 소비기한 추정 안내. "+"는 재료 추가(p3.3.2), 아래 "영수증 다시 찍기"는 재촬영.
  * 등록 전에는 아무것도 저장하지 않는다. 등록하지 않고 나가면 결과를 버린다(blueprint Receipt flow).
  * 상태: 기본(p3.3-ocr 결과) / 분석 중(p3.3-ocr 결과-스켈레톤). 피그마 11/27 개편으로 ⋮ 시트는 없어졌다.
@@ -93,7 +93,7 @@ export function ReceiptResultContainer({ result, today }: ReceiptResultContainer
   );
 }
 
-/** 위 회색 영역: 마트(배지 + 이름), 구매일, 구분선 아래 총 금액(품목 가격 합) */
+/** 위 회색 영역: 마트(배지 + 이름), 구매일, 구분선 아래 식재료 금액(식재료 품목 가격 합. 영수증 전체 총액이 아니라서 "총 금액" 대신 이 이름을 쓴다) */
 function ScanSummary({ result }: { result: ScanResult }) {
   return (
     <div className={styles.summary}>
@@ -115,14 +115,14 @@ function ScanSummary({ result }: { result: ScanResult }) {
         </div>
       </dl>
       <div className={styles.total}>
-        <span className={styles.totalLabel}>총 금액</span>
+        <span className={styles.totalLabel}>식재료 금액</span>
         <span className={styles.totalAmount}>{formatWon(sumScanPrice(result.items))}</span>
       </div>
     </div>
   );
 }
 
-/** 피그마 p3.3-ocr 결과-스켈레톤: 배지·이름 자리, 구매일 값 자리, 총 금액 값 자리(글자 이름은 그대로) */
+/** 피그마 p3.3-ocr 결과-스켈레톤: 배지·이름 자리, 구매일 값 자리, 식재료 금액 값 자리(글자 이름은 그대로) */
 function ScanSummarySkeleton() {
   return (
     <div className={styles.summary}>
@@ -139,7 +139,7 @@ function ScanSummarySkeleton() {
         </div>
       </dl>
       <div className={styles.total}>
-        <span className={styles.totalLabel}>총 금액</span>
+        <span className={styles.totalLabel}>식재료 금액</span>
         <Skeleton width="5.8125rem" height="1.625rem" />
       </div>
     </div>

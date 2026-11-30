@@ -62,7 +62,7 @@
   color: var(--color-text-title);
 }
 
-/* 구분선(border/default) 아래 총 금액: "총 금액" Remake/subheader·text/title, 금액 Remake/display·text/strong */
+/* 구분선(border/default) 아래 식재료 금액: "식재료 금액" Remake/subheader·text/title, 금액 Remake/display·text/strong */
 .total {
   display: flex;
   align-items: center;

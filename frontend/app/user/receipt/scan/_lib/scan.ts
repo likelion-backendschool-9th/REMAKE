@@ -40,7 +40,7 @@ export function scanItemEditHref(index: number): string {
   return `${SCAN_PATH}/items/${index}/edit`;
 }
 
-/** 품목 가격 합(총 금액). 가격이 없는 품목은 0원 */
+/** 품목 가격 합(화면의 "식재료 금액"). 가격이 없는 품목은 0원 */
 export function sumScanPrice(items: readonly ScanItem[]): number {
   return items.reduce((sum, item) => sum + (item.price ?? 0), 0);
 }
