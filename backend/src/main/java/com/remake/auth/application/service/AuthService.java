@@ -79,9 +79,6 @@ public class AuthService implements SocialLoginUseCase, RefreshAccessTokenUseCas
 		FindOrCreateSocialUserUseCase.Result userResult = findOrCreateSocialUserUseCase.findOrCreate(
 				profile.provider(), profile.providerUserId(), profile.email());
 		User user = userResult.user();
-		if (user.isSuspended()) {
-			throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
-		}
 		if (!user.isActive()) {
 			throw new BusinessException(ErrorCode.OAUTH_FAILED);
 		}
@@ -123,9 +120,6 @@ public class AuthService implements SocialLoginUseCase, RefreshAccessTokenUseCas
 		}
 		User user = getUserUseCase.getUser(userId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID));
-		if (user.isSuspended()) {
-			throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
-		}
 		if (!user.isActive()) {
 			throw new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID);
 		}
@@ -139,9 +133,10 @@ public class AuthService implements SocialLoginUseCase, RefreshAccessTokenUseCas
 		if (refreshToken == null || refreshToken.isBlank()) {
 			return;
 		}
-		loadRefreshTokenPort.findByTokenHash(tokenHasherPort.hash(refreshToken)).ifPresent(stored -> {
-			if (stored.userId().equals(userId) && stored.revokedAt() == null) {
-				saveRefreshTokenPort.save(stored.revoke(LocalDateTime.now(clock)));
+		String tokenHash = tokenHasherPort.hash(refreshToken);
+		loadRefreshTokenPort.findByTokenHash(tokenHash).ifPresent(stored -> {
+			if (stored.userId().equals(userId)) {
+				saveRefreshTokenPort.deleteByTokenHash(tokenHash);
 			}
 		});
 	}

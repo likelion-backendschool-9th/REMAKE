@@ -95,13 +95,15 @@ class ReceiptScanController {
 
 	record ScanItem(String name, @Schema(nullable = true) BigDecimal amount, IngredientUnit unit, long price,
 			@Schema(nullable = true) BigDecimal purchaseQuantity, @Schema(nullable = true) Volume volume,
-			IngredientCategoryCode categoryCode, StorageLocation storage, LocalDate expirationDate,
-			@Schema(nullable = true) String sourceName) {
+			@Schema(nullable = true) IngredientUnit packageUnit, @Schema(nullable = true) BigDecimal unitsPerPackage,
+			boolean requiresQuantityConfirmation, IngredientCategoryCode categoryCode,
+			StorageLocation storage, LocalDate expirationDate, @Schema(nullable = true) String sourceName) {
 
 		static ScanItem from(ScannedItem item) {
 			var source = item.source();
 			return new ScanItem(item.name(), item.amount(), item.unit(), source.totalPrice(),
-					source.purchaseQuantity(), source.volume(), item.categoryCode(), item.storage(), item.expirationDate(),
+					source.purchaseQuantity(), source.volume(), source.packageUnit(), source.unitsPerPackage(),
+					item.amount() == null, item.categoryCode(), item.storage(), item.expirationDate(),
 					item.name().equals(source.name()) ? null : source.name());
 		}
 	}

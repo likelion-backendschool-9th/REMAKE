@@ -7,6 +7,8 @@ import java.util.List;
 
 import org.springframework.util.StringUtils;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
@@ -43,6 +45,7 @@ public record ReceiptCreateRequest(
 				.toList());
 	}
 
+	@JsonIgnoreProperties("cartDeductions")
 	@Schema(name = "ReceiptCreateItem")
 	public record Item(
 		@NotBlank @Size(max = 50) String name,
@@ -53,16 +56,15 @@ public record ReceiptCreateRequest(
 		LocalDate expirationDate,
 		@Positive @Digits(integer = 7, fraction = 3) BigDecimal purchaseQuantity,
 		@Valid Volume volume,
-		@Size(max = 1) List<@NotNull @Valid CartDeduction> cartDeductions
+		IngredientUnit packageUnit,
+		@Positive @Digits(integer = 7, fraction = 0) BigDecimal unitsPerPackage,
+		IngredientUnit confirmedUnit
 	) {
 		RegisterReceiptUseCase.ItemRequest toItemRequest() {
-			var deductions = cartDeductions == null ? List.<RegisterReceiptUseCase.CartDeduction>of()
-					: cartDeductions.stream().map(entry -> new RegisterReceiptUseCase.CartDeduction(
-							entry.cartItemId(), entry.amount())).toList();
 			return new RegisterReceiptUseCase.ItemRequest(name, categoryCode, amount, price, storage, expirationDate,
 					purchaseQuantity,
 					volume == null ? null : new RegisterReceiptUseCase.Volume(volume.amount(), volume.unit(), volume.scope()),
-					deductions);
+					packageUnit, unitsPerPackage, confirmedUnit);
 		}
 	}
 
@@ -71,13 +73,6 @@ public record ReceiptCreateRequest(
 		@NotNull @Positive @Digits(integer = 7, fraction = 3) BigDecimal amount,
 		@NotNull IngredientUnit unit,
 		@NotNull VolumeScope scope
-	) {
-	}
-
-	@Schema(name = "ReceiptCartDeduction")
-	public record CartDeduction(
-		@NotNull @Positive Long cartItemId,
-		@NotNull @Positive @Digits(integer = 7, fraction = 3) BigDecimal amount
 	) {
 	}
 }
