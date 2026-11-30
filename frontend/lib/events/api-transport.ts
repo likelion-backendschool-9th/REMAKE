@@ -17,6 +17,11 @@ const AUTH_RETRY_MS = 60_000;
 const RETRY_DELAYS_MS = [30_000, 60_000, 120_000, 300_000] as const;
 /** 서버 오류가 이만큼 이어지면 그 묶음은 버린다(같은 묶음이 큐를 계속 막지 않게) */
 const MAX_SERVER_FAILURES = 5;
+/**
+ * 수집 API가 마지막으로 로그인을 받아 줬는지. 새로고침해도 이어지게 탭 저장소에 둔다.
+ * 떠날 때(keepalive) 큐를 먼저 빼도 되는지 판단할 때 쓴다(로그인 전 이벤트 유실·로그인 뒤 중복 방지)
+ */
+const AUTH_KEY = "remake.events.authed";
 
 /** 보낸 결과. 응답이 없으면(네트워크·시간 초과) post가 ApiError를 던진다 */
 type PostResult = { status: number; code: string | null; rejected: number };
@@ -25,6 +30,28 @@ export type PostEvents = (events: ClientEvent[], keepalive: boolean) => Promise<
 
 // 뒤에서 도는 요청이라 로그인이 없을 때 로그인 화면으로 보내지 않는다. 액세스 만료면 refresh 한 번은 한다
 const eventsFetch = createApiFetch(EVENTS_TIMEOUT_MS, { reportAuthFailure: false });
+
+/** 수집 API가 로그인된 요청을 받아 줬는지(탭 저장소). 없으면 false */
+export function isEventsAuthenticated(): boolean {
+  try {
+    return sessionStorage.getItem(AUTH_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 로그인 확인 표시를 바꾼다. 2xx면 true, 401·로그아웃이면 false.
+ * 로그아웃 직후 false로 두지 않으면 로그인 화면 새로고침에서 로그인 전 이벤트를 먼저 빼 버린다
+ */
+export function setEventsAuthenticated(authed: boolean): void {
+  try {
+    if (authed) sessionStorage.setItem(AUTH_KEY, "1");
+    else sessionStorage.removeItem(AUTH_KEY);
+  } catch {
+    // 사생활 보호 모드 등: 표시를 못 쓰면 로그인 전으로 본다(유실보다 중복이 덜 해롭다)
+  }
+}
 
 /** API 56 요청. 응답이 실패면 코드를 읽어 돌려주고, 네트워크·시간 초과는 ApiError를 그대로 던진다 */
 const postEvents: PostEvents = async (events, keepalive) => {
@@ -96,6 +123,7 @@ export function createApiTransport({
 
   return {
     isReady: () => isOnline() && now() >= pausedUntil,
+    isAuthenticated: isEventsAuthenticated,
     send: async (events, { keepalive }) => {
       let result: PostResult;
       try {
@@ -110,11 +138,13 @@ export function createApiTransport({
       if (result.status >= 200 && result.status < 300) {
         serverFailures = 0;
         pausedUntil = 0;
+        setEventsAuthenticated(true);
         if (result.rejected > 0)
           warnDev(`서버가 ${result.rejected}개를 받지 않았어요(계약에 없는 이름)`);
         return "sent";
       }
       if (result.status === 401) {
+        setEventsAuthenticated(false);
         pause(AUTH_RETRY_MS);
         return "keep";
       }

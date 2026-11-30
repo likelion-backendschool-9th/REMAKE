@@ -46,7 +46,7 @@ export function SettingContainer({ profile, initialModal = null }: SettingContai
   const closeModal = () => setModal(null);
 
   const handleLogout = () => {
-    // TODO: API 3 로그아웃 순서: track("logout_confirmed")(E16) → await flushEvents("logout")(남은 이벤트를 로그인 쿠키가 있을 때 보냄)
+    // TODO: API 3 로그아웃 순서: track("logout_confirmed")(E16) → await flushEvents("logout")(남은 이벤트를 로그인 쿠키가 있을 때 보냄) → setEventsAuthenticated(false) → 로그아웃 API
     //       → API 3 → 로그인 화면. 이동하기 전에 먼저 닫는다
     closeModal();
   };
