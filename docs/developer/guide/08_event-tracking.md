@@ -100,7 +100,7 @@ track('receipt_item_edited', { item_index: 2, edit_field: 'amount' });
 - **북극성 지표(M00)**: 소비기한 내 소진율 = `ingredient_used` ÷ (`ingredient_used` + `ingredient_discarded` + `ingredient_expired`).
 - KPI 20개(M01~M20): 온보딩 완료율, 첫 재료 등록률, OCR 성공률·품목 수정률, 영수증 등록 소요 시간, 임박 알림 확인율, 임박 재료 소진율, 레시피 생성 → 요리 완료율, AI 생성 성공률·응답 시간, 식단표 → 칸 열람률, 장바구니 → 냉장고 전환율, 공유 작성 완료율, 공유 저장율·신고율, D1·D7·WAU, AI·OCR 호출 수와 한도 소진율, 핵심 흐름 퍼널, 이번 달 버린 식재료 금액, 소비 패턴 이용률, 오류 노출률. 계산식은 영문 [`events.md`](../../agent/spec/events.md) Metrics.
 - DB에서 바로 돌리는 읽기 전용 SQL은 [`metrics-sql.md`](../metrics-sql.md)와 [`backend/sql/metrics/core_metrics_m00_m20.sql`](../../../backend/sql/metrics/core_metrics_m00_m20.sql)입니다(#186). `is_seed = false`만 집계하고, 어드민 API(#93)와는 별개입니다.
-- 실사용자가 적으므로 시연용 **시드 데이터 생성 스크립트**를 만들고(`is_seed = true`), 지표 계산 때 실제 데이터만 보려면 `is_seed = false`로 거릅니다.
+- 실사용자가 적으므로 시연용 **시드**는 [`demo-seed.md`](../demo-seed.md)와 `backend/sql/demo/`(#187)로 넣습니다(`is_seed = true`). 지표 계산 때 실제 데이터만 보려면 `is_seed = false`로 거릅니다.
 - 어드민(모니터링)은 운영자 페이지 a1~a3·a6에서 조회합니다(API 61~64, 11/26, 백엔드 이준호).
 
 ### M05 영수증 재등록 집계: 미결
