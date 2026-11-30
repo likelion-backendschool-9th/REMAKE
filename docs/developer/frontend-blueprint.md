@@ -137,6 +137,7 @@ components/Button/
 - 시트·모달·드로워·로딩·실패는 따로 주소가 없고, 그 화면 안의 상태입니다.
 - 로그인하지 않았으면 모든 `/user/...` 라우트에서 `/public/auth/login`으로 보냅니다. 로그인했으면 `/`와 로그인 화면에서 `/user/fridge/ingredients`(인덱스)로 보냅니다.
 - 온보딩은 첫 로그인 직후 필수입니다. 건너뛰기 버튼은 없습니다. 가구원 수는 입력해야 넘어가고, 알레르기는 0개여도 됩니다.
+- QA 테스트 라우트 `/test`(1·2차 테스트 기간에만, 피그마·WBS 화면 목록에 없음, 스플래시처럼 `/{역할자}/{기능}/{자원}` 형식의 예외): 테스터가 테스트 계정(API T1, 아이디 `tester01`~`tester24`와 공용 비밀번호)으로 로그인하면 과제 3개를 순서대로 보여 줍니다. 영수증 등록(`/user/receipt/receipts`), AI 레시피 만들기(`/user/recipe/saved-recipes`), AI 식단표 만들기(`/user/meal-plan/calendar`)입니다. 이 계정은 서버가 온보딩을 끝내고 냉장고 재료를 채워 둡니다. `lib/test-session.ts`는 로그인한 테스트 아이디와 테스터가 "완료"로 표시한 과제를 `localStorage`에 둡니다(안내용이고, 성공·실패는 서버 이벤트로 셉니다). 테스트 진행 중에는 `app/user/layout.tsx`가 `/test`로 돌아가는 "과제 목록" 버튼을 보이고, 로그인이 풀리면 소셜 로그인 화면 대신 `/test`로 보냅니다. 기능이 꺼져 있으면 서버가 `NOT_FOUND`로 답합니다. 테스트가 끝나면 `/test`, 버튼, `app/user/layout.tsx`, `lib/test-session.ts`, API T1을 함께 지웁니다.
 
 | 라우트                                       | 화면(피그마)                      | 비고                                                                     |
 | -------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------ |
@@ -221,7 +222,7 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
 - **에러**: 백엔드 에러 `code`를 사용자 문구로 바꾸는 표는 `lib/error-messages.ts` 하나로 관리합니다(§10 에러).
 - **401 처리** (상태 코드가 아니라 `code`로 판단합니다. [`errors.md`](../agent/spec/errors.md), 영문):
     - `TOKEN_EXPIRED`(30분이 지나 액세스 쿠키 만료): `POST /api/v1/public/auth/refresh`(API 2)를 한 번 부르고, 원래 요청을 한 번 다시 보냅니다. 사용자에게는 아무것도 보여 주지 않습니다. 여러 요청이 함께 만료되면 재발급은 한 번만 하고 나머지는 그 결과를 기다립니다.
-    - `REFRESH_TOKEN_INVALID`(재발급 실패: 14일이 지났거나 지워졌거나 위조된 리프레시 토큰)와 `UNAUTHORIZED`(액세스 쿠키가 없거나 위조됨): TanStack Query 캐시를 비우고 `/public/auth/login`으로 보낸 뒤, 로그인하면 원래 주소로 돌아갑니다.
+    - `REFRESH_TOKEN_INVALID`(재발급 실패: 14일이 지났거나 지워졌거나 위조된 리프레시 토큰)와 `UNAUTHORIZED`(액세스 쿠키가 없거나 위조됨): TanStack Query 캐시를 비우고 `/public/auth/login`으로 보낸 뒤, 로그인하면 원래 주소로 돌아갑니다. 이 처리는 `lib/auth/login-redirect.ts`가 하고 `providers/app-providers.tsx`에서 등록합니다. 원래 주소는 `?next=`에 담고, `/user`·`/admin` 경로일 때만 따릅니다. `/user`·`/admin` 화면에서만 보냅니다. 스플래시(`/`)는 API 5로 직접 확인해 로그인·온보딩·냉장고로 이동하고, `/test`도 API 5로 확인해 로그인 입력란이나 과제를 보입니다.
     - 이 처리는 `lib/api/client.ts` 한 곳에서 합니다. 화면에서는 이 코드들을 다루지 않습니다.
 - **Zustand**에는 진짜 전역 상태(로그인 사용자 요약, UI 설정)와, props로 내리면 3단계를 넘는 상태만 둡니다.
 - **URL 상태**: 필터·탭·정렬·월 선택은 nuqs로 URL에 둡니다. 바텀시트·모달·드로어는 URL에 넣지 않고 로컬 상태로 관리합니다(뒤로가기: §7.1).

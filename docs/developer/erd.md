@@ -408,7 +408,7 @@ erDiagram
 | 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | 아니오 |  | 고유 번호 |
-| `provider` | varchar |  |  | 아니오 |  | KAKAO/NAVER/GOOGLE |
+| `provider` | varchar |  |  | 아니오 |  | KAKAO/NAVER/GOOGLE, TEST(QA 테스트 계정, API T1) |
 | `provider_user_id` | varchar | UK |  | 예 |  | 소셜 고유 ID. UK(provider+이 값). 탈퇴하면 비움 |
 | `email` | varchar |  |  | 예 |  | 카카오·구글 탈퇴 인증번호를 보낼 주소(카카오는 로그인 때 이메일 필수 동의, 구글은 기본 제공). 네이버는 비어도 됨. 탈퇴하면 비움 |
 | `role` | varchar |  |  | 아니오 | USER | USER/ADMIN. ADMIN만 /api/v1/admin/** 사용 |
@@ -1095,7 +1095,7 @@ p1.2 칩 순서 그대로예요.
 
 | 컬럼 | 값 |
 | --- | --- |
-| users.provider | KAKAO 카카오 / NAVER 네이버 / GOOGLE 구글 |
+| users.provider | KAKAO 카카오 / NAVER 네이버 / GOOGLE 구글 / TEST QA 테스트 계정(`tester01`~`tester24`, API T1, `provider_user_id`는 로그인 아이디) |
 | users.plan | BASIC 일반 / PREMIUM 구독 |
 | subscriptions.status | ACTIVE 구독 중 / CANCELED 해지 예약 / ENDED 끝남 |
 | subscription_payments.status | DONE 성공 / FAILED 실패 |
