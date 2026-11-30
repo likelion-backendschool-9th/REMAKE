@@ -4,6 +4,7 @@
 
 import type { QueryClient } from "@tanstack/react-query";
 
+import { setEventsAuthenticated } from "@/lib/events";
 import { hasTestSession, TEST_PATH } from "@/lib/test-session";
 
 export const LOGIN_PATH = "/public/auth/login";
@@ -33,5 +34,7 @@ export function redirectToLogin(queryClient: QueryClient) {
   if (!PROTECTED_PATH.test(pathname)) return;
   redirecting = true;
   queryClient.clear();
+  // 세션이 끝난 뒤 로그인 화면으로 갈 때 표시를 지운다. 남으면 떠날 때 큐를 먼저 빼 401로 유실될 수 있다
+  setEventsAuthenticated(false);
   window.location.assign(hasTestSession() ? TEST_PATH : loginUrl(`${pathname}${search}`));
 }
