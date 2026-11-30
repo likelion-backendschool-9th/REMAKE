@@ -3,6 +3,7 @@
 
 import type { ExpiryStatus } from "@/components/ExpiryLabel/ExpiryLabel";
 import type { TextSheetCopyByKind } from "@/components/IngredientTextSheet/IngredientTextSheet";
+import type { components } from "@/lib/api/schema";
 import { dayjs } from "@/lib/dayjs";
 import type { IngredientDetail, IngredientDraft } from "@/lib/ingredient-form";
 import type { CategoryCode, FridgeUnit, StorageCode } from "@/lib/ingredients";
@@ -10,6 +11,14 @@ import type { CategoryCode, FridgeUnit, StorageCode } from "@/lib/ingredients";
 import { RECEIPT_SCAN_PATH, RECEIPT_SCAN_RESULT_PATH } from "../../_lib/paths";
 
 export type ScanItem = {
+  /** API 20의 관측값은 수정 후에도 API 21에 전달한다. 생성 스키마 갱신 전 추가 계약(#173). */
+  purchaseQuantity?: number | null;
+  packageUnit?: FridgeUnit | null;
+  unitsPerPackage?: number | null;
+  volume?: components["schemas"]["Volume"] | null;
+  requiresQuantityConfirmation?: boolean;
+  confirmedUnit?: FridgeUnit;
+  sourceName?: string | null;
   name: string;
   categoryCode: CategoryCode;
   storage: StorageCode;
@@ -32,6 +41,64 @@ export type ScanResult = {
   items: ScanItem[];
 };
 
+/** 최신 API 20 계약. 생성 스키마에 아직 없는 #173 필드는 여기서 보완한다. */
+export type ReceiptScanResponse = Omit<components["schemas"]["ScanResponse"], "items"> & {
+  items: (components["schemas"]["ScanItem"] &
+    Pick<ScanItem, "packageUnit" | "unitsPerPackage" | "requiresQuantityConfirmation">)[];
+};
+
+/** 선택 필드를 화면 값으로 정규화하고 포장 관측값을 유지한다. */
+export function scanResponseToResult(response: ReceiptScanResponse): ScanResult {
+  return {
+    ...response,
+    storeName: response.storeName ?? null,
+    storeCode: response.storeCode ?? null,
+    purchasedOn: response.purchasedOn ?? null,
+    purchasedTime: response.purchasedTime ?? null,
+    receiptNumber: response.receiptNumber ?? null,
+    items: response.items.map((item) => ({
+      ...item,
+      amount: item.amount ?? null,
+      requiresQuantityConfirmation:
+        item.requiresQuantityConfirmation === true || item.amount == null,
+      ...(item.amount != null && { confirmedUnit: item.unit }),
+    })),
+  };
+}
+
+/** #102에서 원본 capture.image와 함께 API 21로 보낼 최종 편집값. */
+export function toReceiptPayload(result: ScanResult) {
+  if (
+    !result.storeName?.trim() ||
+    !result.purchasedOn ||
+    result.items.length === 0 ||
+    result.items.some(
+      (item) => item.amount == null || item.amount <= 0 || item.requiresQuantityConfirmation,
+    )
+  )
+    return null;
+  return {
+    storeName: result.storeName,
+    storeCode: result.storeCode,
+    purchasedOn: result.purchasedOn,
+    purchasedTime: result.purchasedTime,
+    receiptNumber: result.receiptNumber,
+    items: result.items.map((item) => ({
+      name: item.name,
+      categoryCode: item.categoryCode,
+      storage: item.storage,
+      amount: item.amount,
+      confirmedUnit: item.unit,
+      purchaseQuantity: item.purchaseQuantity,
+      packageUnit: item.packageUnit,
+      unitsPerPackage: item.unitsPerPackage,
+      volume: item.volume,
+      price: item.price,
+      expirationDate: item.expirationDate,
+    })),
+  };
+}
+
 export const SCAN_PATH = RECEIPT_SCAN_PATH;
 
 export const SCAN_RESULT_PATH = RECEIPT_SCAN_RESULT_PATH;
@@ -50,13 +117,13 @@ export function sumScanPrice(items: readonly ScanItem[]): number {
 /** OCR 품목 → 재료 입력 카드 값(냉장고 재료 수정과 같은 카드, lib/ingredient-form). id는 순서 */
 export function scanItemToDetail(item: ScanItem, index: number): IngredientDetail {
   // 양을 못 읽은 품목은 0에서 시작해 사용자가 넣는다
-  return { id: index, ...item, amount: item.amount ?? 0 };
+  return { id: index, ...item, amount: item.requiresQuantityConfirmation ? 0 : (item.amount ?? 0) };
 }
 
 /** 구매일 "2026-11-21" + 시각 "14:32" → "2026. 11. 21.(토) 14:32". 시각이 없으면 날짜만 */
 export function formatScanPurchase(purchasedOn: string, purchasedTime: string | null): string {
   const date = dayjs(purchasedOn).format("YYYY. M. D.(ddd)");
-  return purchasedTime ? `${date} ${purchasedTime}` : date;
+  return purchasedTime ? `${date} ${purchasedTime.slice(0, 5)}` : date;
 }
 
 /** 다 채운 입력 값 → OCR 품목. 필수 값이 비면 null(버튼이 꺼져 있어 보통 오지 않음) */
