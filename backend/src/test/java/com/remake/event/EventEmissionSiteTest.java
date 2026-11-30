@@ -58,7 +58,8 @@ class EventEmissionSiteTest {
 				if (path.endsWith("EventName.java")) {
 					continue;
 				}
-				String text = Files.readString(path);
+				// 주석 속 EventName.X 예시(Javadoc 등)는 발행 지점이 아니므로 빼고 센다
+				String text = stripJavaComments(Files.readString(path));
 				Matcher matcher = EVENT_NAME_REF.matcher(text);
 				while (matcher.find()) {
 					found.add(matcher.group(1));
@@ -66,5 +67,10 @@ class EventEmissionSiteTest {
 			}
 		}
 		return found;
+	}
+
+	/** 블록 주석·줄 주석을 지운다. 문자열 리터럴 안의 // 는 거의 없고, 발행 참조 누락을 막는 목적이라 단순 치환으로 충분하다 */
+	private static String stripJavaComments(String source) {
+		return source.replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("//[^\\n]*", " ");
 	}
 }
