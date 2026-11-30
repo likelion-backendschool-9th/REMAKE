@@ -18,7 +18,7 @@ public record OcrQuantity(BigDecimal amount, IngredientUnit unit) {
 		String unit = rawUnit == null ? "" : rawUnit.strip().toUpperCase(Locale.ROOT);
 		IngredientUnit normalizedUnit = switch (unit) {
 			case "", "EA", "개", "마리", "알", "모", "포기" -> IngredientUnit.EA;
-			case "PACK", "팩", "봉", "봉지", "캔", "병", "통" -> IngredientUnit.PACK;
+			case "PACK", "팩", "봉", "봉지", "캔", "병", "통", "망", "판", "세트", "묶음" -> IngredientUnit.PACK;
 			case "BUNCH", "단" -> IngredientUnit.BUNCH;
 			case "PIECE", "쪽" -> IngredientUnit.PIECE;
 			case "SHEET", "장" -> IngredientUnit.SHEET;

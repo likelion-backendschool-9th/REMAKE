@@ -34,9 +34,6 @@ class RefreshTokenJpaEntity extends BaseCreatedEntity {
 	@Column(name = "expires_at", nullable = false)
 	private LocalDateTime expiresAt;
 
-	@Column(name = "revoked_at")
-	private LocalDateTime revokedAt;
-
 	static RefreshTokenJpaEntity from(RefreshToken token) {
 		RefreshTokenJpaEntity entity = new RefreshTokenJpaEntity();
 		entity.id = token.id();
@@ -48,10 +45,9 @@ class RefreshTokenJpaEntity extends BaseCreatedEntity {
 		this.userId = token.userId();
 		this.tokenHash = token.tokenHash();
 		this.expiresAt = token.expiresAt();
-		this.revokedAt = token.revokedAt();
 	}
 
 	RefreshToken toDomain() {
-		return new RefreshToken(id, userId, tokenHash, expiresAt, revokedAt);
+		return new RefreshToken(id, userId, tokenHash, expiresAt);
 	}
 }

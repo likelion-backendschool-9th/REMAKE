@@ -350,7 +350,7 @@ TypeScript는 `strict` 모드이고 `any`는 쓰지 않습니다(ESLint로 막�
 - **식단표**: 월간 달력, 끼니 행을 누르면 레시피 상세. 빈 칸에 직접 넣는 기능은 없습니다("+"는 식단표 추가 시트 → 생성 설정). 끼니 ⋮ 시트에는 "식단 삭제"(그 칸만 지움)와 "레시피 교체"(새 레시피, 레시피 하루 횟수 1회 사용. 응답 `cartAddedCount`는 새 레시피의 부족 재료를 장바구니에 담은 개수이고, 1개 이상이면 레시피 저장과 같은 개수 토스트를 띄웁니다. #91, 2026-11-26 기획 확인)가 있습니다. 오늘 이후만 되고, 지난 날짜는 `PAST_DATE_NOT_ALLOWED` 토스트를 띄웁니다. 남은 횟수는 `GET /api/v1/user/usage-quotas` 값으로 보여 줍니다.
 - **장바구니**: 항목마다 한 행이고 출처 레시피명을 함께 보여 줍니다(같은 재료라도 출처 레시피가 다르면 따로). 항목은 자동으로만 담깁니다(식단표 부족 재료, 재료 보충으로 만든 내 레시피 저장, 공유 레시피 저장). 사용자는 수량 변경, 선택 삭제, 선택 항목 냉장고에 추가를 할 수 있습니다. 결제나 외부 링크는 없습니다. API 45의 저장된 행은 수량이 null이 아닌 양수입니다. 레시피 저장 취소 시 장바구니 행과 수정 수량은 유지합니다. 식단 칸에서 레시피가 빠지면(칸 삭제·교체·덮어쓰기) 그 칸에서 담은 행 중 손대지 않은 행은 빠지고, 수량을 고친 행과 저장한 레시피의 행은 남습니다(#91). 장바구니 선택 삭제는 레시피 저장·식단 배정에 영향을 주지 않습니다. nullable 최초 출처 슬롯 FK는 서버 메타데이터이며 새 응답 필드가 아닙니다. 영수증 등록은 명시적으로 선택한 행만 차감하고 0이 되어 삭제된 행 수를 반환합니다. 세 담기 경로 모두 `amount=null`, PINCH, TO_TASTE 재료는 장바구니에서 제외하고 레시피에는 유지하며 임의 수량으로 대체하지 않습니다. [PR #216의 장바구니 담당자 결정](https://github.com/likelion-backendschool-9th/REMAKE/pull/216#issuecomment-7123595032)으로 확정됐으며 미리보기 데이터로 API 수량의 nullable 여부를 판단하지 않습니다. 미리보기의 방어적인 null 표시는 유지해도 됩니다.
 - **알림**: 앱 안에서만(기기 푸시 없음). 종류는 `EXPIRY_SOON`, `EXPIRED`, `MEAL_PLAN_COMPLETED`, `MEAL_PLAN_FAILED`. 모든 탭 화면 상단 알림 띠에 최신 문구와 안 읽은 개수를 보여 줍니다. 소비기한 알림은 눌러도 동작이 없고, `MEAL_PLAN_COMPLETED`는 그 식단표 시작일의 식단표로, `MEAL_PLAN_FAILED`는 식단표 생성 설정으로 갑니다.
-- **프리미엄**: 토스페이먼츠 카드 자동결제로 실제 구독합니다(`/user/setting/subscription`, API 57~60). 토스 시크릿 키와 자동결제 키(billingKey)는 프론트에 보내거나 저장하지 않습니다.
+- **프리미엄**: 토스페이먼츠 카드 자동결제로 구독을 연동합니다(`/user/setting/subscription`, API 57~60). 현재 시연·배포는 토스 테스트 API·테스트 키를 사용하므로 실제 카드 대금은 청구되지 않으며, 로컬 HTTP mock과 구분합니다(#170, 결제 약관 8항). 토스 시크릿 키와 자동결제 키(billingKey)는 프론트에 보내거나 저장하지 않습니다.
 - **에러**: 메시지와 동작은 `message`가 아니라 `code`([`docs/agent/spec/errors.md`](../agent/spec/errors.md), 영문)로 정합니다. 모르는 코드는 `INTERNAL_ERROR` 화면으로 처리합니다. `traceId`는 "문의하기" 상세에만 보여 주고 주 메시지로 쓰지 않습니다.
 - **표기 형식**: API는 날짜를 `2026-11-19`, 시각을 `+09:00`이 붙은 ISO 8601, 금액을 원 단위 정수로 보냅니다. 날짜와 금액은 `lib/format.ts`의 공통 함수(`@/lib/dayjs` 기반)로만, 정책정의서의 표기 형식대로 표시합니다. 사용자에게 보이는 문구는 한국어입니다.
 
@@ -358,13 +358,17 @@ TypeScript는 `strict` 모드이고 `any`는 쓰지 않습니다(ESLint로 막�
 
 계약: [`docs/agent/spec/events.md`](../agent/spec/events.md)(영문). 백엔드 쪽: [`backend-convention.md`](backend-convention.md) §이벤트 발행.
 
-- 공용 트래커 하나를 씁니다(`lib/events/`에 만들 예정). 컴포넌트에서 `POST /api/v1/user/events`를 직접 부르지 않습니다.
-- API: `track(eventName, properties?)`. 트래커가 `screen`, `sessionId`(30분 동안 아무 동작이 없으면 새 세션), `occurredAt`을 붙이고, 최대 50개씩 모아서 일정 주기, `visibilitychange`/`pagehide`(`navigator.sendBeacon` 사용), 로그아웃 때 보냅니다.
+- `lib/events/`의 공용 트래커 하나를 씁니다(`@/lib/events`에서 가져옴). 컴포넌트에서 `POST /api/v1/user/events`를 직접 부르지 않습니다.
+- API: `track(eventName, properties)`. `lib/events/catalog.ts`가 CLIENT 이벤트 45개와 이벤트별 허용 속성을 타입으로 정해 두어서, 이름이나 키가 틀리면 `pnpm typecheck`에서 걸립니다. 트래커가 `screen`, `sessionId`(30분 동안 이벤트가 없으면 새 세션, `lib/events/session.ts`), `occurredAt`(KST ISO 8601, `+09:00`)을 붙입니다.
+- 큐: 이벤트는 탭 저장소(`sessionStorage`, 최대 500개, 넘치면 오래된 것부터 버림)의 큐에서 기다립니다. 그래서 로그인 전 이벤트가 소셜 로그인으로 다른 사이트에 다녀와도 남습니다. 트래커는 한 번에 최대 50개씩, 30초마다, 큐가 50개가 될 때, `visibilitychange`/`pagehide` 때(`keepalive`), 로그아웃 때 보냅니다. 로그아웃은 API 3을 부르기 전에 `await flushEvents("logout")`로 큐를 모두 보냅니다.
+- 전송은 `setEventTransport`로 끼운 `EventTransport`가 합니다(실제 API 어댑터는 #332). `isReady()`가 false면 큐에 그대로 둡니다(예: 로그인 전). `send`는 `sent`·`drop`·`keep` 중 하나를 돌려주고, 던지면 `keep`으로 봅니다. 아래 공통 헤더를 보내야 하므로 `navigator.sendBeacon` 대신 `keepalive`를 켠 `fetch`를 씁니다. #332 전까지 개발 서버는 `createMockTransport`(콘솔 출력, `localStorage.setItem("remake.events.mockFail", "1")`이면 실패)를 쓰고, 운영은 큐에만 모읍니다.
 - 이벤트 정의서에서 출처가 CLIENT인 이벤트만 보냅니다. SERVER 이벤트는 백엔드가 발행하고, 같은 행동을 양쪽에서 기록하지 않습니다.
-- 트래킹 실패는 조용히 넘깁니다. 토스트를 띄우지 않고, 재시도는 작은 횟수까지만 합니다.
-- 속성에 개인정보나 자유 텍스트를 넣지 않습니다. 코드, 개수, 참거짓(`category_code`, `item_count`)을 보냅니다. 속성은 평평하게, 25개 이하로 둡니다.
-- 화면 코드(`fridge_list`, `receipt_result`, `recipe_detail`, `meal_plan_calendar` 등)는 이벤트 정의서의 화면 코드 탭을 따르고, `lib/events/screens.ts`에 상수로 둡니다.
-- `screen_viewed`는 페이지마다 직접 넣지 않고 공용 레이아웃 훅 한 곳에서 보냅니다.
+- 트래킹 실패는 조용히 넘깁니다. 토스트를 띄우지 않고, 재시도는 작은 횟수까지만 합니다(전송 어댑터가 정함).
+- 속성에 개인정보나 자유 텍스트를 넣지 않습니다. 코드, 개수, 참거짓(`category_code`, `item_count`)을 보냅니다. 속성은 평평하게, 25개 이하로 둡니다. 트래커는 큐에 넣기 전에 모르는 이벤트 이름·키, null 값, 코드 모양이 아닌 문자열(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)을 뺍니다.
+- 화면 코드: 이벤트 정의서 화면 코드 탭의 41개를 `lib/events/screens.ts`에 상수로 두고, 같은 파일에서 라우트 29개를 화면 코드에 연결합니다.
+- `screen_viewed`·`app_opened`: `providers/event-tracking.tsx`(`AppProviders`가 페이지보다 먼저 그림)가 `app_opened`를 탭마다 한 번, `screen_viewed`를 주소가 바뀔 때 보냅니다. 주소가 없는 화면(모달·시트, `logout_modal`·`shared_report`·`receipt_loading` 같은 화면 안 상태)은 `hooks/useScreen.ts`의 `useScreen(code, isOpen)`을 부릅니다. 열릴 때 `screen_viewed`를 보내고, 열려 있는 동안 그 코드를 지금 화면으로 둡니다. 페이지에서 `trackScreenView`를 직접 부르지 않습니다.
+- `error_shown`: 화면에 오류(토스트·오류 화면)를 보였을 때 `trackErrorShown(error)`를 부릅니다. `ApiError`나 오류 code 문자열을 받습니다.
+- 공통 헤더: `lib/api/fetch.ts`가 모든 API 요청에 `X-Client-Platform`(`TWA`/`PWA`/`WEB`), `X-App-Version`(`package.json` version, `next.config.ts`가 빌드 때 넣음), `X-Screen`(지금 화면 코드)을 붙입니다.
 
 ## 12. 성능
 

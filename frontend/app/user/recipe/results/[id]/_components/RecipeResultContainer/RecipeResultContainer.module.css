@@ -21,7 +21,7 @@
   width: 100%;
 }
 
-/* "레시피 다시 받기 N회": 높이 40, 배경 없음, Remake/content-regular·text/disabled. 흐리게 보이지만 누를 수 있다 */
+/* "레시피 다시 받기 N회": 높이 40, 배경 없음, Remake/content-regular·text/disabled. 흐리게 보이지만 누를 수 있다(피그마 11/27) */
 .regenerate {
   height: 2.5rem;
   padding: 0;
@@ -30,6 +30,40 @@
   background: none;
   color: var(--color-text-disabled);
   font: var(--font-content-regular);
+}
+
+/* 잘못된 주소·불러오기 실패: 서브 헤더 아래 가운데 */
+.state {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: var(--space-24) var(--layout-gutter);
+  background: var(--color-bg-surface);
+}
+
+.stateActions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  align-items: center;
+  width: 100%;
+}
+
+/* 오류 토스트: 항상 그려 둔 aria-live 영역(RecipesContainer와 같은 모양).
+   아래 고정 영역(요리 완료 53 + 5 + 다시 받기 40 + 위아래 여백 36 = 약 134px)보다 위에 둔다 */
+.toastArea {
+  position: fixed;
+  right: 0;
+  bottom: calc(11.5rem + env(safe-area-inset-bottom));
+  left: 0;
+  z-index: var(--z-toast);
+  width: 100%;
+  max-width: var(--layout-max-width);
+  margin: 0 auto;
+  padding: 0 var(--layout-gutter);
+  pointer-events: none;
 }
 
 .regenerate:focus-visible {

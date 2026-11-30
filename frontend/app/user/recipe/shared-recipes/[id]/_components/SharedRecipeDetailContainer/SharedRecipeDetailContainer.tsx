@@ -12,6 +12,7 @@ import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { Toast } from "@/components/Toast/Toast";
+import { useScreen } from "@/hooks/useScreen";
 import { useTimedToast } from "@/hooks/useTimedToast";
 
 import { RecipeBody } from "../../../../_components/RecipeBody/RecipeBody";
@@ -46,6 +47,8 @@ export function SharedRecipeDetailContainer({
   initialCartAddedCount,
 }: SharedRecipeDetailContainerProps) {
   const [isReportOpen, setIsReportOpen] = useState(initialReportOpen);
+  // 신고 시트는 주소가 없는 화면이라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
+  useScreen("shared_report", isReportOpen);
   // TODO: API 53(저장)·54(저장 취소)를 붙이면 응답의 saveCount·saved로 바꾼다
   const [savedOverride, setSavedOverride] = useState<boolean | null>(null);
   const cartToast = useTimedToast<number>(initialCartAddedCount ?? null);

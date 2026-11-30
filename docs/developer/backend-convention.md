@@ -13,7 +13,7 @@
 
 ```
 com.remake
-├── user / auth / ingredient / receipt / recipe / mealplan / cart / share / quota / notification / event / admin
+├── user / auth / subscription / ingredient / receipt / recipe / mealplan / cart / share / quota / notification / event / admin
 │   ├── domain                  핵심 객체와 규칙 (Spring, JPA 모름)
 │   ├── application
 │   │   ├── port
@@ -26,7 +26,7 @@ com.remake
 │       │   └── scheduler       예약 작업 (필요한 기능만)
 │       └── out
 │           ├── persistence     JPA Entity, Repository, Port 구현
-│           └── ai / ocr / oauth / filestorage / mail  외부 서비스 호출 (필요한 기능만)
+│           └── ai / ocr / oauth / filestorage / mail / payment  외부 서비스 호출 (필요한 기능만)
 │
 └── global                      모든 기능이 같이 쓰는 것
     ├── error                   ErrorCode, BusinessException, GlobalExceptionHandler
@@ -39,8 +39,9 @@ com.remake
 
 | 기능 폴더 | 테이블 |
 |---|---|
-| `user` | users, user_excluded_ingredients, account_deletion_requests, subscriptions, subscription_payments |
+| `user` | users, user_excluded_ingredients, account_deletion_requests |
 | `auth` | refresh_tokens |
+| `subscription` | subscriptions, subscription_payments |
 | `ingredient` | ingredient_categories, ingredient_catalog, ingredients, ingredient_logs |
 | `receipt` | receipts, receipt_items |
 | `recipe` | recipes, recipe_ingredients, recipe_steps, saved_recipes |
@@ -83,7 +84,7 @@ com.remake
 | 파일 저장 (영수증 사진, 조리 사진) | `adapter/out/filestorage` | `receipt/adapter/out/filestorage` |
 | 소셜 연결 끊기 (카카오 unlink / 네이버 delete) | `adapter/out/oauth` | `user/adapter/out/oauth` |
 | 메일 발송 (카카오·구글 계정 삭제 인증번호) | `adapter/out/mail` | `user/adapter/out/mail` |
-| 결제 (토스 billingKey 발급·자동결제) | `adapter/out/payment` | `user/adapter/out/payment` |
+| 결제 (토스 billingKey 발급·자동결제) | `adapter/out/payment` | `subscription/adapter/out/payment` |
 
 - 스케줄러는 Controller처럼 `UseCase`만 부릅니다. 두 번 돌아도 결과가 같게 만들고, 동시에 도는 중복은 DB 유니크 키로 막습니다.
 - Service는 외부 서비스를 직접 부르지 않고 `port/out` 인터페이스만 부릅니다. 외부 서비스 호출 코드는 위 adapter 폴더에서 그 인터페이스를 구현합니다.
@@ -237,7 +238,7 @@ com.remake
 | 소비기한 알림 | 매일 09:00 | `EXPIRY_SOON`(3일 이하, 재료마다), `EXPIRED`(하루 한 건) 생성(앱 안 알림만, 기기 푸시 없음). 알림을 끈 사용자는 제외. `ingredient_expired`, `notification_sent` 발행 |
 | 주간 랭킹·보상 | 월요일 0시 | 지난주 TOP 100을 `shared_recipe_weekly_ranks`에 확정하고, 상위 레시피 3개의 작성자에게 레시피 생성 +10/+6/+3회(한 달 유효)를 한 트랜잭션에서 지급. 규칙은 [ERD](erd.md) 22번 테이블. `weekly_reward_granted` 발행 |
 | 영수증 정리 | 매일 새벽 | 구매일 기준 6개월 지난 영수증을 이미지·품목과 함께 삭제 |
-| 구독 자동 결제 | 매일 새벽 | 다음 결제일이 오늘인 ACTIVE 구독을 billingKey로 결제하고 한 달 연장, CANCELED 구독은 끝냄(`users.plan` BASIC). 실패 처리는 미결(사용자에게 질문) |
+| 구독 자동 결제 | 매일 새벽 | 다음 결제일이 오늘인 ACTIVE 구독을 billingKey로 결제하고 한 달 연장. CANCELED 구독은 결제하지 않고 끝내며, 자동 결제 실패 시에도 즉시 종료. 두 종료 모두 ENDED·`billing_key` 비움·`users.plan` BASIC으로 처리(11/24 결제 약관). 실패 시 E88 `end_reason` 값은 #229에서 확인 대기 |
 | 이벤트 보관 | 매일 새벽 | 180일 지난 원본 이벤트 삭제. 일별 집계 테이블 없음 |
 
 - 하루·한 달 횟수 초기화 작업은 없습니다. 남은 횟수는 `usage_logs`로 계산합니다. 그 밖의 정리 작업은 ERD의 구현 규칙에 있습니다.

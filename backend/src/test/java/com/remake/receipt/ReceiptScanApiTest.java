@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.LocalDateTime;
 
 import jakarta.servlet.http.Cookie;
 
@@ -71,8 +72,9 @@ class ReceiptScanApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.items[0].name").value("즉석밥"))
 				.andExpect(jsonPath("$.items[0].sourceName").value("오뚜기 맛있는밥"))
 				.andExpect(jsonPath("$.items[1].name").value("삼겹살"))
-				.andExpect(jsonPath("$.items[1].unit").value("PACK"))
-				.andExpect(jsonPath("$.items[1].amount").value(2))
+				.andExpect(jsonPath("$.items[1].unit").value("G"))
+				.andExpect(jsonPath("$.items[1].amount").doesNotExist())
+				.andExpect(jsonPath("$.items[1].requiresQuantityConfirmation").value(true))
 				.andExpect(jsonPath("$.items[2].name").value("즉석국"))
 				.andExpect(jsonPath("$.items[2].volume.amount").value(500))
 				.andExpect(jsonPath("$.items[3].name").value("참깨"));
@@ -110,7 +112,7 @@ class ReceiptScanApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 사전이_G이고_포장_용량이_ML이면_구매_수량을_PACK으로_미리_보여_준다() throws Exception {
+	void 사전이_G이고_포장_용량이_ML이면_전체_수량을_확인한다() throws Exception {
 		when(receiptText.read(any(byte[].class), any(Duration.class))).thenReturn("""
 				품목명 수량 금액
 				고추장 500mL 1팩 5,000
@@ -118,8 +120,9 @@ class ReceiptScanApiTest extends IntegrationTestSupport {
 
 		mockMvc.perform(multipart(SCAN_PATH).file(receiptImage()).cookie(accessToken()))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.items[0].amount").value(1))
-				.andExpect(jsonPath("$.items[0].unit").value("PACK"))
+				.andExpect(jsonPath("$.items[0].amount").doesNotExist())
+				.andExpect(jsonPath("$.items[0].unit").value("G"))
+				.andExpect(jsonPath("$.items[0].requiresQuantityConfirmation").value(true))
 				.andExpect(jsonPath("$.items[0].purchaseQuantity").value(1))
 				.andExpect(jsonPath("$.items[0].volume.unit").value("ML"));
 	}
@@ -148,6 +151,88 @@ class ReceiptScanApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.items[1].volume.scope").value("TOTAL"))
 				.andExpect(jsonPath("$.items[2].purchaseQuantity").value(2))
 				.andExpect(jsonPath("$.items[2].volume").doesNotExist());
+	}
+
+	@Test
+	void 묶음의_내부_수량을_읽고_불명확한_품목만_확인을_요구한다() throws Exception {
+		when(receiptText.read(any(byte[].class), any(Duration.class))).thenReturn("""
+				품목명 수량 금액
+				닭가슴살 300g 2팩 12,000
+				닭가슴살 2팩 6,000
+				달걀 30구 1판 9,000
+				달걀 1판 5,000
+				양파 1개 1,000
+				우유 - 3,000
+				""");
+		mockMvc.perform(multipart(SCAN_PATH).file(receiptImage()).cookie(accessToken()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items.length()").value(6))
+				.andExpect(jsonPath("$.items[0].amount").value(600))
+				.andExpect(jsonPath("$.items[0].packageUnit").value("PACK"))
+				.andExpect(jsonPath("$.items[1].requiresQuantityConfirmation").value(true))
+				.andExpect(jsonPath("$.items[2].unitsPerPackage").value(30))
+				.andExpect(jsonPath("$.items[2].amount").value(30))
+				.andExpect(jsonPath("$.items[3].requiresQuantityConfirmation").value(true))
+				.andExpect(jsonPath("$.items[4].amount").value(1))
+				.andExpect(jsonPath("$.items[4].requiresQuantityConfirmation").value(false))
+				.andExpect(jsonPath("$.items[5].purchaseQuantity").doesNotExist())
+				.andExpect(jsonPath("$.items[5].requiresQuantityConfirmation").value(true));
+	}
+
+	@Test
+	void 수박과_양배추와_배추의_통은_낱개로_계산하고_다른_포장은_수량을_확인한다() throws Exception {
+		when(receiptText.read(any(byte[].class), any(Duration.class))).thenReturn("""
+				품목명 수량 금액
+				수박 1통 10,000
+				양배추 1통 1 3,000
+				배추1통 2 5,000
+				양파 1망 4,000
+				양파 1통 4,000
+				""");
+		var result = mockMvc.perform(multipart(SCAN_PATH).file(receiptImage()).cookie(accessToken()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items.length()").value(5));
+		for (int index = 0; index < 3; index++) {
+			String path = "$.items[" + index + "]";
+			result.andExpect(jsonPath(path + ".unit").value("EA"))
+					.andExpect(jsonPath(path + ".amount").value(index == 2 ? 2 : 1))
+					.andExpect(jsonPath(path + ".packageUnit").doesNotExist())
+					.andExpect(jsonPath(path + ".requiresQuantityConfirmation").value(false));
+		}
+		for (int index = 3; index < 5; index++) {
+			String path = "$.items[" + index + "]";
+			result.andExpect(jsonPath(path + ".packageUnit").value("PACK"))
+					.andExpect(jsonPath(path + ".requiresQuantityConfirmation").value(true));
+		}
+	}
+
+	@Test
+	void 단과_장은_수량이_확실하면_사용하고_포장_내용량을_모르면_확인한다() throws Exception {
+		when(receiptText.read(any(byte[].class), any(Duration.class))).thenReturn("""
+				품목명 수량 금액
+				대파 2단 4,000
+				김 3장 3,000
+				대파 1봉 5,000
+				김 2팩 6,000
+				""");
+
+		mockMvc.perform(multipart(SCAN_PATH).file(receiptImage()).cookie(accessToken()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items.length()").value(4))
+				.andExpect(jsonPath("$.items[0].unit").value("BUNCH"))
+				.andExpect(jsonPath("$.items[0].amount").value(2))
+				.andExpect(jsonPath("$.items[0].requiresQuantityConfirmation").value(false))
+				.andExpect(jsonPath("$.items[1].unit").value("SHEET"))
+				.andExpect(jsonPath("$.items[1].amount").value(3))
+				.andExpect(jsonPath("$.items[1].requiresQuantityConfirmation").value(false))
+				.andExpect(jsonPath("$.items[2].unit").value("BUNCH"))
+				.andExpect(jsonPath("$.items[2].packageUnit").value("PACK"))
+				.andExpect(jsonPath("$.items[2].amount").doesNotExist())
+				.andExpect(jsonPath("$.items[2].requiresQuantityConfirmation").value(true))
+				.andExpect(jsonPath("$.items[3].unit").value("SHEET"))
+				.andExpect(jsonPath("$.items[3].packageUnit").value("PACK"))
+				.andExpect(jsonPath("$.items[3].amount").doesNotExist())
+				.andExpect(jsonPath("$.items[3].requiresQuantityConfirmation").value(true));
 	}
 
 	@Test
@@ -208,6 +293,25 @@ class ReceiptScanApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 하루_레시피_횟수를_다_써도_스캔은_성공하고_사용_기록을_남기지_않는다() throws Exception {
+		for (int i = 0; i < 2; i++) {
+			jdbcTemplate.update("INSERT INTO usage_logs (user_id, type, created_at) VALUES (?, 'RECIPE', ?)", userId,
+					LocalDateTime.of(2026, 3, 4, 9, i));
+		}
+		stubReceiptText("판매일 2025-09-04");
+
+		mockMvc.perform(multipart(SCAN_PATH).file(receiptImage()).cookie(accessToken()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].name").value("우유"));
+
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'receipt_scan_succeeded' AND user_id = ?", Integer.class,
+				userId)).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM usage_logs", Integer.class)).isEqualTo(2);
+	}
+
+	@Test
 	void 구매일을_읽지_못하면_품목을_반환한다() throws Exception {
 		stubReceiptText("");
 		mockMvc.perform(multipart(SCAN_PATH).file(receiptImage()).cookie(accessToken()))
@@ -243,7 +347,7 @@ class ReceiptScanApiTest extends IntegrationTestSupport {
 				거래번호: 000123
 				품목명 수량 금액
 				돼지고기 500g 2 12,000
-				고추장 500mL 1팩 5,000
+				과자 1팩 5,000
 				""");
 		var scan = mockMvc.perform(multipart(SCAN_PATH).file(receiptImage()).cookie(accessToken()))
 				.andExpect(status().isOk())
@@ -262,7 +366,7 @@ class ReceiptScanApiTest extends IntegrationTestSupport {
 		for (var scanned : result.get("items")) {
 			var item = items.addObject();
 			for (String field : new String[]{"name", "categoryCode", "storage", "price", "expirationDate",
-					"purchaseQuantity", "volume"}) {
+					"purchaseQuantity", "volume", "packageUnit", "unitsPerPackage"}) {
 				item.set(field, scanned.get(field));
 			}
 		}

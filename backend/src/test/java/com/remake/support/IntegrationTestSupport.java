@@ -32,12 +32,13 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import com.remake.auth.adapter.out.oauth.SocialOAuthAdapter;
 import com.remake.global.config.AsyncConfig;
 import com.remake.global.config.UploadProperties;
+import com.remake.global.security.TestLoginAttributeFilter;
 import com.remake.mealplan.adapter.out.ai.GeminiMealPlanAdapter;
 import com.remake.receipt.adapter.out.ocr.GeminiReceiptTextAdapter;
 import com.remake.receipt.application.port.out.ReceiptImageStoragePort;
 import com.remake.recipe.adapter.out.ai.GeminiRecipeAdapter;
 import com.remake.user.adapter.out.mail.LoggingDeletionCodeMailAdapter;
-import com.remake.user.adapter.out.payment.TossPaymentsAdapter;
+import com.remake.subscription.adapter.out.payment.TossPaymentsAdapter;
 import com.remake.user.domain.AuthProvider;
 
 /**
@@ -77,6 +78,12 @@ public abstract class IntegrationTestSupport {
 		@Bean
 		TestDatabase testDatabase(JdbcTemplate jdbcTemplate) {
 			return new TestDatabase(jdbcTemplate, REFERENCE_TABLES);
+		}
+
+		// MockMvc requestAttr(loginUserId)로 보안 체인에 로그인을 넣는다. src/main에는 두지 않는다(#137).
+		@Bean
+		TestLoginAttributeFilter testLoginAttributeFilter() {
+			return new TestLoginAttributeFilter();
 		}
 	}
 
@@ -147,9 +154,9 @@ public abstract class IntegrationTestSupport {
 	protected Long createUser(AuthProvider provider, String providerUserId) {
 		LocalDateTime now = LocalDateTime.now(clock);
 		return jdbcTemplate.queryForObject("""
-				INSERT INTO users (provider, provider_user_id, email, role, status, plan, onboarding_completed,
+				INSERT INTO users (provider, provider_user_id, email, role, plan, onboarding_completed,
 				                   recipe_supplement_enabled, notification_enabled, created_at, updated_at)
-				VALUES (?, ?, NULL, 'USER', 'ACTIVE', 'BASIC', false, false, true, ?, ?)
+				VALUES (?, ?, NULL, 'USER', 'BASIC', false, false, true, ?, ?)
 				RETURNING id
 				""", Long.class, provider.name(), providerUserId, now, now);
 	}
