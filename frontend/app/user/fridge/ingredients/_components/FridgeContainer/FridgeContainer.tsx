@@ -133,9 +133,11 @@ export function FridgeContainer({
   const isLoading = live
     ? listQuery.isPending || summaryQuery.isPending
     : initialIngredients === undefined;
-  const loadError = live ? (listQuery.error ?? summaryQuery.error) : null;
-  // 요약을 못 받은 채 실패하면 개수 자리를 비워 두지 않고 회색으로 둔다("냉장고가 비어 있어요"로 잘못 읽히지 않게)
-  const showSkeleton = isLoading || (loadError !== null && !summaryQuery.data);
+  // 목록을 못 받았을 때만 목록 자리에 오류 안내를 둔다. 요약만 실패하면 목록은 그대로 보인다
+  const loadError = live ? listQuery.error : null;
+  // 요약(개수)이 없으면 개수 자리를 비워 두지 않고 회색으로 둔다("0개"·"냉장고가 비어 있어요"로 잘못 읽히지 않게).
+  // 요약만 실패한 경우는 창으로 돌아올 때·재료를 바꾼 뒤·목록 "다시 시도" 때 다시 받는다
+  const showSkeleton = isLoading || (live && !summaryQuery.data);
   // 거르기를 바꾼 직후 새 목록이 오기 전까지는 이전 목록이 남아 있다. 제목·목록이 어긋나 보이지 않게 목록 자리를 회색으로 둔다
   const isListStale = live && listQuery.isPlaceholderData;
 
@@ -163,6 +165,8 @@ export function FridgeContainer({
           ]),
         ) as Record<ExpiryStatus, number>);
   const total = live ? (summaryQuery.data?.total ?? 0) : localIngredients.length;
+  // 빈 목록 문구: 요약이 없으면 거르기를 걸지 않은 빈 목록을 "냉장고가 비어 있음"으로 본다
+  const isFridgeEmpty = live && !summaryQuery.data ? !statusFilter && !placeFilter : total === 0;
 
   // E19: 냉장고를 열어 요약 숫자가 처음 오면 한 번 보낸다(개발 모드의 이중 실행에도 한 번)
   const viewedTracked = useRef(false);
@@ -313,7 +317,7 @@ export function FridgeContainer({
           ) : visible.length === 0 ? (
             <EmptyState>
               {/* 피그마 p2-냉장고-빈 리스트. 거른 결과만 없을 때 문구는 피그마에 없어 따로 둔다 */}
-              {total === 0 ? "냉장고에 재료가 없어요" : "조건에 맞는 재료가 없어요"}
+              {isFridgeEmpty ? "냉장고에 재료가 없어요" : "조건에 맞는 재료가 없어요"}
             </EmptyState>
           ) : (
             <ul className={styles.list}>
