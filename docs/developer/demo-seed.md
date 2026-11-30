@@ -1,0 +1,122 @@
+# 데모 시드와 시연 시나리오
+
+> 에이전트용 영문: [`docs/agent/demo-seed.md`](../agent/demo-seed.md)
+
+이슈 #187 / WBS 8.5. 실사용자 없이도 핵심 흐름과 M00–M20을 보여줄 수 있게, 가짜 계정·업무 행·`events.is_seed = true` 이벤트를 넣습니다. Flyway 기준 데이터(#60 카테고리·사전)와는 별개입니다.
+
+## 범위
+
+| 포함 | 제외 |
+| --- | --- |
+| 데모 회원, 냉장고, 영수증, 레시피, 식단, 장바구니, 공유, 알림 | 운영 DB에 자동 적용(Flyway 마이그레이션 아님) |
+| `is_seed = true` 이벤트 시드 | 어드민 KPI API·대시보드(#93, #117) |
+| 재실행 가능 + 로컬/데모 환경 가드 | 실제 OAuth 비밀값, 실제 토스 billingKey |
+| 시연 순서(UI·지표 SQL·주간 보상 Job) | 마크업만으로 API 연동 완료로 보지 않음(#283–#286) |
+
+## 파일
+
+| 경로 | 역할 |
+| --- | --- |
+| [`backend/sql/demo/seed_demo.sql`](../../backend/sql/demo/seed_demo.sql) | 정리 후 삽입(한 트랜잭션) |
+| [`backend/sql/demo/verify_seed_excluded.sql`](../../backend/sql/demo/verify_seed_excluded.sql) | 시드 행 존재와 `is_seed = false` M00 제외 확인 |
+| [`backend/sql/demo/run_demo_seed.sh`](../../backend/sql/demo/run_demo_seed.sh) | `backend/.env` 로드, prod 거부, SQL 실행 |
+
+## 실행 환경 구분
+
+- 스크립트는 `backend/sql/demo/`에만 두고 **Flyway로는 절대 적용하지 않습니다**.
+- `run_demo_seed.sh`는 `SPRING_PROFILES_ACTIVE`에 `prod`가 있거나 `REMAKE_ENV`가 `prod`/`production`이면 중단합니다. 의도적인 데모 DB에서만 `DEMO_SEED_ALLOW_PROD=1`로 우회합니다.
+- 비밀값을 커밋하지 않습니다. 데모 이메일은 null이고, 로그인은 아래 OAuth mock 코드를 씁니다.
+
+## 실행 방법
+
+1. 로컬 Postgres(`backend/docker-compose.yml`)를 띄우고 앱(또는 Flyway)으로 스키마와 #60 기준 데이터가 있게 합니다.
+2. 저장소 루트에서:
+
+```bash
+chmod +x backend/sql/demo/run_demo_seed.sh
+./backend/sql/demo/run_demo_seed.sh
+```
+
+호스트에 `psql`이 있으면 그걸 쓰고, 없으면 `remake-postgres` 컨테이너로 SQL을 넣습니다.
+
+3. 같은 스크립트를 다시 실행하면 기존 `demo-seed-*` 회원(및 그 업무 데이터)과 모든 `is_seed = true` 이벤트를 지운 뒤 다시 넣습니다.
+
+## 데모 계정
+
+로컬 프로필 기본값은 `remake.oauth.mock-enabled=true`라서 OAuth `code`가 곧 `provider_user_id`입니다.
+
+| `provider_user_id` / mock `code` | 역할 | 용도 |
+| --- | --- | --- |
+| `demo-seed-main` | USER / BASIC | 냉장고·영수증·레시피·식단·장바구니·공유 작성자 |
+| `demo-seed-peer` | USER / BASIC | 공유 저장(랭킹 신호) |
+| `demo-seed-admin` | ADMIN / BASIC | 운영자 진입(`profile.role`). 지표 API는 아직 보류 |
+
+예시:
+
+```http
+POST /api/v1/public/auth/oauth/kakao
+Content-Type: application/json
+
+{ "code": "demo-seed-main", "redirectUri": "http://localhost:3000" }
+```
+
+## 데이터 목록(시드가 덮는 것)
+
+| 영역 | 시드 내용 | 연결 지표 |
+| --- | --- | --- |
+| 인증·온보딩 | 가입·단계·완료, 이후 로그인·`app_opened` | M01, M02, M15, M17 |
+| 냉장고 | 영수증·수동 재료(임박/여유), 사용·폐기 기록 | 화면 + M00, M05, M07, M18 |
+| 영수증 | OCR 성공/실패, 수정, 저장, 이탈, 목록, 패턴 | M03–M05, M19 |
+| 레시피·요리 | 빠른·커스텀 레시피, 저장, 요리 완료, AI 실패 1건 | M08–M10, M16, M17 |
+| 식단 | 완료된 식단·칸, 교체 성공/실패 | M09–M11, M16 |
+| 장바구니 | 식단 부족분, 조회·이동·삭제 이벤트 | M12 |
+| 알림 | 임박·식단 완료, 배너·목록 이벤트 | M06 |
+| 공유·보상 | 공유글(W-2 정산+보상, W-1 라이브 Job용), peer 저장, E75 | M13, M14, M16 |
+| 한도·오류 | `quota_exceeded`, `error_shown` | M16, M20 |
+
+## 시드 제외 확인
+
+시드 후 `verify_seed_excluded.sql`은 `has_seed_rows = true`, `seed_has_m00_events = true`여야 합니다. [`metrics-sql.md`](metrics-sql.md)와 같은 `is_seed = false` 조건의 실제 트래픽이 없으면 rate는 `NULL`입니다(“기간 안이 시드뿐”과 동일).
+
+발표용으로 시드만 보고 싶다면 **임시 복사본**에서 `is_seed = false`를 빼고 돌리세요. 그 변경은 커밋하지 않습니다.
+
+## 시연 순서
+
+### A. 제품 화면 시연
+
+1. `demo-seed-main`으로 mock 로그인
+2. 냉장고 목록(임박 재료·카테고리)
+3. 영수증 `DEMO-RCPT-001` 목록·상세·소비 패턴
+4. 저장 레시피 → “데모 닭가슴살 덮밥” → 요리 차감(또는 Gemini 키가 있으면 실생성)
+5. 오늘 식단 달력(아침·저녁 칸)
+6. 장바구니(식단 부족분 애호박)
+7. 알림(임박 미읽음)
+8. 랭킹·공유 상세(“시연용 …” 글)
+9. 선택: `demo-seed-admin`으로 운영자 진입(마크업. API #93/#117은 보류)
+
+### B. 지표 SQL 시연
+
+1. 시드 실행
+2. `verify_seed_excluded.sql` 실행
+3. `core_metrics_m00_m20.sql`에서 `LAST_7_DAYS`로 일부 블록 실행 → 시드만 있으면 rate `NULL` / 건수 0
+4. 운영·대시보드는 반드시 `is_seed = false`(또는 이후 어드민 API의 `excludeSeed=true`)를 유지한다고 설명
+
+### C. 주간 보상 Job
+
+**이미 들어 있는 것(정적):** `date_trunc('week', CURRENT_DATE) - 14` 주에 정산·1위(“시연용 된장찌개”)·생성권 +10·시드 `weekly_reward_granted`.
+
+**라이브 Job(선택):**
+
+1. `date_trunc('week', CURRENT_DATE) - 7` 주에는 공유글(“시연용 닭가슴살 덮밥”)과 peer 저장만 있고 **정산 행은 없음**
+2. 다음 월요일 00:00 KST 스케줄러(또는 로컬에서 주간 정산·보상 유스케이스 수동 호출)가 그 주를 정산하고, 시드가 아닌 `weekly_reward_granted`를 남김
+3. 이미 정산된 DB라면 **폐기 가능한 DB**에서만 해당 `week_start`의 정산·순위·보상 행을 지운 뒤 다시 돌림. 운영 DB에서는 하지 않음
+
+### D. 구독 시연
+
+토스 **테스트** 키 / 로컬 `remake.toss.mock-enabled=true`로 일반 결제 UI를 씁니다(#170). 이 시드는 billingKey·구독 행을 넣지 않습니다(암호화 키 불일치 방지).
+
+## 관련 문서
+
+- [`metrics-sql.md`](metrics-sql.md) — M00–M20 조회 SQL(#186)
+- 이벤트·지표 계약은 에이전트용 [`events.md`](../agent/spec/events.md), 구현 가이드 [`guide/08_event-tracking.md`](guide/08_event-tracking.md)
+- [`backend-convention.md`](backend-convention.md) — 주간 랭킹 Job 시각
