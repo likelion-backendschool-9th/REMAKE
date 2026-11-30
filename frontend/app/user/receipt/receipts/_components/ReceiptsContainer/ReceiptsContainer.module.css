@@ -22,10 +22,12 @@
   gap: 0.3125rem;
   min-height: 4.6875rem;
   padding: 1.1875rem 0.9375rem 0.875rem;
+  border: 0;
   border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.08);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
   text-decoration: none;
+  text-align: left;
 }
 
 .scan:focus-visible {
@@ -90,6 +92,7 @@
 .toolButton {
   flex: none;
   padding: var(--space-6) var(--space-8);
+  border: 0;
   border-radius: var(--radius-xs);
   background: rgba(49, 130, 246, 0.2);
   color: var(--color-text-primary);
@@ -102,8 +105,6 @@
   background: #d6e6fd;
 }
 
-/* 숨긴 파일 입력에 포커스가 오면 "첨부하기"에 테두리 */
-.toolRow input:focus-visible + .toolButton,
 .toolButton:focus-visible {
   outline: 2px solid var(--color-brand-primary);
   outline-offset: 2px;
@@ -295,13 +296,4 @@
 
 .skeleton > :last-child {
   margin-top: 1.5rem;
-}
-
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }

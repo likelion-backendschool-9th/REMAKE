@@ -78,6 +78,7 @@ const ROUTE_SCREENS: readonly (readonly [RegExp, ScreenCode])[] = [
   [/^\/user\/fridge\/ingredients\/[^/]+\/edit$/, "ingredient_edit"],
   [/^\/user\/receipt\/receipts$/, "receipt_list"],
   [/^\/user\/receipt\/receipts\/[^/]+$/, "receipt_detail"],
+  [/^\/user\/receipt\/scan$/, "receipt_scan"],
   [/^\/user\/receipt\/scan\/result$/, "receipt_result"],
   [/^\/user\/receipt\/scan\/items\/new$/, "receipt_item_add"],
   [/^\/user\/receipt\/scan\/items\/[^/]+\/edit$/, "receipt_item_edit"],

@@ -7,6 +7,8 @@ import { dayjs } from "@/lib/dayjs";
 import type { IngredientDetail, IngredientDraft } from "@/lib/ingredient-form";
 import type { CategoryCode, FridgeUnit, StorageCode } from "@/lib/ingredients";
 
+import { RECEIPT_SCAN_PATH, RECEIPT_SCAN_RESULT_PATH } from "../../_lib/paths";
+
 export type ScanItem = {
   name: string;
   categoryCode: CategoryCode;
@@ -30,9 +32,9 @@ export type ScanResult = {
   items: ScanItem[];
 };
 
-export const SCAN_PATH = "/user/receipt/scan";
+export const SCAN_PATH = RECEIPT_SCAN_PATH;
 
-export const SCAN_RESULT_PATH = `${SCAN_PATH}/result`;
+export const SCAN_RESULT_PATH = RECEIPT_SCAN_RESULT_PATH;
 export const SCAN_ITEM_NEW_PATH = `${SCAN_PATH}/items/new`;
 
 /** 품목 수정(p3.3.1) 주소. OCR 품목은 id가 없어 순서로 찾는다 */

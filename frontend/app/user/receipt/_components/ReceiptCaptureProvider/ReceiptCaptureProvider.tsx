@@ -1,0 +1,112 @@
+"use client";
+
+import {
+  type ChangeEvent,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+} from "react";
+import { usePathname, useRouter } from "next/navigation";
+
+import { Toast } from "@/components/Toast/Toast";
+import { useTimedToast } from "@/hooks/useTimedToast";
+import { ERROR_MESSAGES } from "@/lib/error-messages";
+
+import { type ReceiptCapture, ReceiptCaptureContext, type ScanMethod } from "../../_lib/capture";
+import { RECEIPT_SCAN_PATH, RECEIPT_SCAN_RESULT_PATH } from "../../_lib/paths";
+
+import styles from "./ReceiptCaptureProvider.module.css";
+
+/** 사진은 등록 전까지 메모리로만 유지한다. OCR 요청과 E28은 #383에서 연결한다. */
+export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
+  const [capture, setCapture] = useReducer(
+    (_previous: ReceiptCapture | null, next: ReceiptCapture | null) => next,
+    null,
+  );
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const uploadRef = useRef<HTMLInputElement>(null);
+  const router = useRouter();
+  const toast = useTimedToast<string>();
+  const clearCapture = useCallback(() => setCapture(null), []);
+
+  function openInput(input: HTMLInputElement | null) {
+    try {
+      if (!input) throw new Error("File input is unavailable");
+      // 같은 사진을 다시 선택해도 change가 발생하도록 열기 전에 비운다.
+      input.value = "";
+      input.click();
+    } catch {
+      toast.show(ERROR_MESSAGES.CAMERA_UNAVAILABLE);
+    }
+  }
+
+  function selectImage(event: ChangeEvent<HTMLInputElement>, scanMethod: ScanMethod) {
+    const image = event.currentTarget.files?.item(0);
+    event.currentTarget.value = "";
+    // 취소는 오류로 처리하지 않고 현재 화면을 유지한다.
+    if (!image) return;
+    if (image.size === 0) {
+      toast.show(ERROR_MESSAGES.CAMERA_UNAVAILABLE);
+      return;
+    }
+    setCapture({ image, scanMethod });
+    router.push(RECEIPT_SCAN_RESULT_PATH);
+  }
+
+  return (
+    <ReceiptCaptureContext
+      value={{
+        capture,
+        openCamera: () => openInput(cameraRef.current),
+        openUpload: () => openInput(uploadRef.current),
+        clearCapture,
+      }}
+    >
+      {/* 동적 [id] 경로에서도 화면 전체가 usePathname 때문에 멈추지 않게 한다. */}
+      <Suspense fallback={null}>
+        <CaptureLifecycle clearCapture={clearCapture} />
+      </Suspense>
+      {children}
+      <input
+        ref={cameraRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        aria-label="영수증 촬영"
+        onChange={(event) => selectImage(event, "camera")}
+        onError={() => toast.show(ERROR_MESSAGES.CAMERA_UNAVAILABLE)}
+      />
+      <input
+        ref={uploadRef}
+        type="file"
+        accept="image/*"
+        hidden
+        aria-label="영수증 이미지 선택"
+        onChange={(event) => selectImage(event, "upload")}
+        onError={() => toast.show(ERROR_MESSAGES.CAMERA_UNAVAILABLE)}
+      />
+      <div className={styles.toast} aria-live="polite" aria-atomic="true">
+        {toast.value && (
+          <Toast variant="error" isLeaving={toast.isLeaving} onLeft={toast.remove}>
+            {toast.value}
+          </Toast>
+        )}
+      </div>
+    </ReceiptCaptureContext>
+  );
+}
+
+function CaptureLifecycle({ clearCapture }: { clearCapture: () => void }) {
+  const pathname = usePathname();
+
+  useEffect(() => {
+    // 재촬영 화면이나 목록으로 돌아오면 이전 사진을 버린다. 결과와 품목 편집 사이에서는 유지한다.
+    if (!pathname.startsWith(`${RECEIPT_SCAN_PATH}/`)) clearCapture();
+  }, [pathname, clearCapture]);
+
+  return null;
+}
