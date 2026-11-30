@@ -1,6 +1,6 @@
 // 식단표 서버 상태(API 38 생성 접수, 39 달력, 40 하루 식단). 식단표 화면·생성 화면이 같이 쓴다(blueprint §5 queryKey 위치).
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -15,6 +15,20 @@ export const mealPlanKeys = {
   day: (date: string) => [...mealPlanKeys.all, "day", date] as const,
 };
 
+/** 월별 달력(API 39) 조회 옵션. useQuery·useQueries가 같은 키·함수를 쓰게 한곳에서 둔다 */
+export function mealPlanCalendarQueryOptions(month: string) {
+  return {
+    queryKey: mealPlanKeys.calendar(month),
+    queryFn: async (): Promise<MealPlanCalendarData> =>
+      unwrap(
+        await api.GET("/api/v1/user/meal-plans/calendar", {
+          params: { query: { month } },
+        }),
+      ),
+    staleTime: 30_000,
+  };
+}
+
 /**
  * 월별 달력(API 39). month는 "2026-11". 완성(COMPLETED)된 식단표만 들어온다(생성 중·실패는 빠짐, #144).
  * 식단표 생성이 끝나면 알림으로 알 수 있을 뿐 화면이 기다리지 않으므로 오래 두지 않는다(30초). 같은 달을 화면 안에서
@@ -22,15 +36,18 @@ export const mealPlanKeys = {
  */
 export function useMealPlanCalendarQuery(month: string | null, options?: { enabled?: boolean }) {
   return useQuery({
-    queryKey: mealPlanKeys.calendar(month ?? ""),
-    queryFn: async (): Promise<MealPlanCalendarData> =>
-      unwrap(
-        await api.GET("/api/v1/user/meal-plans/calendar", {
-          params: { query: { month: month ?? "" } },
-        }),
-      ),
+    ...mealPlanCalendarQueryOptions(month ?? ""),
     enabled: (options?.enabled ?? true) && month !== null,
-    staleTime: 30_000,
+  });
+}
+
+/**
+ * 여러 달 달력을 한꺼번에 받는다(완료 알림 ?mealPlanId=로 시작일을 찾을 때).
+ * months 순서대로 받으며, 같은 옵션을 useMealPlanCalendarQuery와 공유한다
+ */
+export function useMealPlanCalendarQueries(months: string[]) {
+  return useQueries({
+    queries: months.map((month) => mealPlanCalendarQueryOptions(month)),
   });
 }
 

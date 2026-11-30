@@ -9,8 +9,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * p5 식단표. 완료 알림에서 오면 ?mealPlanId=로 그 식단표의 시작일을 골라서 연다.
- * cacheComponents에서는 searchParams를 Suspense 안에서 읽는다(불러오는 중 모양이 fallback)
+ * p5 식단표. 완료 알림에서 오면 ?mealPlanId=로 그 식단표의 시작일을 골라서 연다
+ * (지난달~다다음달 달력에서 찾음). cacheComponents에서는 searchParams를 Suspense 안에서 읽는다.
  */
 export default function MealPlanPage({
   searchParams,

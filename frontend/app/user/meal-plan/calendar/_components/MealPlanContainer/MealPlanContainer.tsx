@@ -24,7 +24,11 @@ import { dayjs, todayInKst } from "@/lib/dayjs";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track } from "@/lib/events";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
-import { useMealPlanCalendarQuery, useMealPlanDayQuery } from "@/lib/queries/meal-plans";
+import {
+  useMealPlanCalendarQueries,
+  useMealPlanCalendarQuery,
+  useMealPlanDayQuery,
+} from "@/lib/queries/meal-plans";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
 import { MealPlanQuotaNotice } from "../../../_components/MealPlanQuotaNotice/MealPlanQuotaNotice";
@@ -43,6 +47,13 @@ import { MonthCalendar } from "../MonthCalendar/MonthCalendar";
 import styles from "./MealPlanContainer.module.css";
 
 const CALENDAR_PATH = "/user/meal-plan/calendar";
+
+/**
+ * 완료 알림(?mealPlanId=)으로 들어올 때 식단표를 찾는 달 범위(오늘 달 기준).
+ * 알림은 30일 보관·식단은 최대 7일이라 지난달~다다음달이면 대부분 찾고,
+ * 그 밖(더 먼 과거·미래)은 시작일 대신 오늘을 연다. API 44에 시작일이 오면 그쪽으로 바꿀 수 있다
+ */
+const FOCUS_MONTH_OFFSETS = [-1, 0, 1, 2] as const;
 
 type SlotAction = "DELETE" | "REPLACE";
 const SLOT_ACTIONS = [
@@ -83,7 +94,7 @@ type MealPlanContainerProps = {
   live?: boolean;
   /**
    * 완료 알림에서 들어온 식단표 id(주소 ?mealPlanId=). 그 식단표의 시작일을 골라서 연다.
-   * 이번 달에 없으면 다음 달까지 찾아보고, 못 찾으면 오늘을 고른다. live일 때만 쓴다
+   * 지난달~다다음달 달력에서 찾고, 못 찾으면 오늘을 고른다. live일 때만 쓴다
    */
   focusMealPlanId?: number | null;
 };
@@ -135,8 +146,8 @@ function MealPlanSkeleton() {
 
 /**
  * 실제 화면: 이번 달 달력(API 39)과 남은 횟수(API 27)를 받고, 처음 고를 날짜를 정한 뒤 본문을 그린다.
- * 완료 알림에서 왔으면(focusMealPlanId) 그 식단표의 시작일을 고른다. 이번 달 기간에 없으면 다음 달 달력도 받아 본다
- * (시작일은 오늘 이후라 다음 달까지 보면 대부분 찾는다). 오늘은 서버와 같은 KST 날짜로 센다.
+ * 완료 알림에서 왔으면(focusMealPlanId) 지난달~다다음달 달력에서 그 식단표의 시작일을 고른다.
+ * 오늘은 서버와 같은 KST 날짜로 센다.
  */
 function LiveMealPlan({
   focusMealPlanId,
@@ -144,15 +155,30 @@ function LiveMealPlan({
 }: Omit<MealPlanContainerProps, "notice" | "calendar" | "live">) {
   const [today] = useState(() => todayInKst());
   const currentMonth = today.slice(0, 7);
-  const nextMonth = dayjs(`${currentMonth}-01`).add(1, "month").format("YYYY-MM");
-  const current = useMealPlanCalendarQuery(currentMonth);
+  const focus = focusMealPlanId ?? null;
+  // 알림 진입이면 여러 달을 한꺼번에, 아니면 이번 달만 받는다
+  const monthsToLoad =
+    focus !== null
+      ? FOCUS_MONTH_OFFSETS.map((offset) =>
+          dayjs(`${currentMonth}-01`).add(offset, "month").format("YYYY-MM"),
+        )
+      : [currentMonth];
+  const calendars = useMealPlanCalendarQueries(monthsToLoad);
+  const currentIndex = monthsToLoad.indexOf(currentMonth);
+  const current = calendars[currentIndex] ?? calendars[0];
   const quota = useUsageQuotasQuery();
 
-  const focus = focusMealPlanId ?? null;
-  const inCurrent = current.data?.periods.find((period) => period.mealPlanId === focus);
-  const lookNext = focus !== null && current.data !== undefined && inCurrent === undefined;
-  const next = useMealPlanCalendarQuery(lookNext ? nextMonth : null);
-  const inNext = next.data?.periods.find((period) => period.mealPlanId === focus);
+  const focused =
+    focus === null
+      ? undefined
+      : calendars
+          .map((query) => query.data?.periods.find((period) => period.mealPlanId === focus))
+          .find((period) => period !== undefined);
+  const focusedCalendar =
+    focus === null
+      ? undefined
+      : calendars.find((query) => query.data?.periods.some((period) => period.mealPlanId === focus))
+          ?.data;
 
   if (current.isError) {
     return (
@@ -166,10 +192,13 @@ function LiveMealPlan({
       </main>
     );
   }
-  if (!current.data || (lookNext && next.isPending)) return <MealPlanSkeleton />;
+  // 알림 진입은 찾는 달이 모두 올 때까지 기다린다(못 찾으면 오늘로 연다)
+  if (!current.data || (focus !== null && calendars.some((query) => query.isPending))) {
+    return <MealPlanSkeleton />;
+  }
 
-  const calendar = inNext && next.data ? next.data : current.data;
-  const initialDate = (inCurrent ?? inNext)?.startDate ?? today;
+  const calendar = focusedCalendar ?? current.data;
+  const initialDate = focused?.startDate ?? today;
   return (
     <MealPlanBody
       key={`${calendar.month}-${initialDate}`}
