@@ -6,11 +6,17 @@ Source of truth: the Korean "Remake event definition (Figma-based)" v2 (2026-11-
 - API numbers are the numbers in [`api-summary.md`](api-summary.md); error codes are from [`errors.md`](errors.md).
 - There are no admin events. The operator page (Figma, 11/26) shows the metrics in a1-a3 and the raw events in a6 (APIs 61-64).
 
+## Contract alignment and publication QA
+
+- PR [#290](https://github.com/likelion-backendschool-9th/REMAKE/pull/290) aligned event names and allowed properties and added `EventContractTest`. PR [#302](https://github.com/likelion-backendschool-9th/REMAKE/pull/302) aligned property values and screen codes and completed #172. Both PRs are merged; use their implementation as the baseline.
+- Following the [handoff](https://github.com/likelion-backendschool-9th/REMAKE/issues/196#issuecomment-7181075194), 이준호 (@JUNHORANG) continues actual publication and ingestion QA in [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/196). Preserve 김재연's original WBS 10.6 assignment as history. Each feature owner still implements its SERVER events; each screen's frontend owner still implements CLIENT events.
+- Contract alignment does not establish runtime QA completion. Verify actual actions for missing or duplicate events, property values, screen codes and common headers, PII filtering, seed separation, retention, and transmission failures that must not disrupt user flows. Record results in #196.
+
 ## Rules
 
 - **Collection**: events go into the server `events` table (no external analytics tool). The frontend sends CLIENT events to `POST /api/v1/user/events` (API 56, batch <= 50, 202). The server records SERVER events itself.
 - **One action is recorded once**, as CLIENT or SERVER (column Source). Results that matter (OCR and AI results, quota, notifications, rewards, ingredient add/deduct, cart add/remove) are SERVER.
-- **Naming**: lowercase snake_case. Events are `object_action` in the past tense. Booleans `is_`/`has_`/`was_`, durations `_ms`/`_sec`, money `_amount`, counts `_count`. Code values are lowercase.
+- **Naming**: lowercase snake_case. Events are `object_action` in the past tense. Booleans `is_`/`has_`/`was_`, durations `_ms`/`_sec`, money `_amount`, counts `_count`. Code values are lowercase except `storage` and `filter_value`, which keep the uppercase values listed in the property table.
 - **Priority**: P0 is required to compute a PRD metric, P1 helps explain causes, P2 if time allows.
 - **Publisher**: 이준호 builds the shared `EventTracker` module (async insert, PII filter) and the ingest API. Each owner calls `EventTracker` where their API ends (success, failure, or rejection). CLIENT events are sent by the frontend owner of the screen.
 - **Errors**: put the error code from `errors.md` in `error_code` unchanged. Errors the server knows (AI, OCR, quota, login) are SERVER events; errors seen on a screen are `error_shown`. AI failures are not written to `usage_logs`, so the event is the only record.
@@ -78,7 +84,7 @@ CLIENT events are sent by the frontend through API 56. SERVER events are recorde
 | E86 | `subscription_renewed` | SERVER | P1 | payment_amount, renewal_count | - | job: subscription auto-payment | 이준호 |
 | E87 | `subscription_canceled` | SERVER | P1 | subscribed_days | - | 60 `POST /user/subscription/cancel` | 이준호 |
 | E88 | `subscription_ended` | SERVER | P1 | end_reason, subscribed_days | - | job: subscription auto-payment<br>10 `POST /user/account/deletion` | 이준호 |
-| E89 | `subscription_refunded` | SERVER | P1 | payment_amount, refund_amount, subscribed_days | - | refund request API (path fixed in #343) | 이준호 |
+| E89 | `subscription_refunded` | SERVER | P1 | payment_amount, refund_amount, subscribed_days | - | 73 `POST /user/subscription/refund` | 이준호 |
 
 E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (period end after cancel, account deletion, auto-payment failure). A successful 7-day full refund records **only** `subscription_refunded` (not E88). The subscription still ends (ENDED, `users.plan` BASIC, billingKey cleared) as part of that refund flow.
 
@@ -225,7 +231,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | `deleted_item_count` | number | >= 0; OCR items the user removed before registering (restored 11/24) | E34, E76 |
 | `added_item_count` | number | >= 0 | E34, E76 |
 | `food_total_amount` | number | KRW | E34 |
-| `cart_removed_count` | number | >= 0; actual cart rows deleted at zero after automatic receipt deductions (#57/#314; endpoint migration #315), not deducted quantity or request count | E34 |
+| `cart_removed_count` | number | >= 0; actual cart rows deleted at zero after automatic receipt deductions (#57/#314/#315), not deducted quantity or request count | E34 |
 | `month_offset` | number | 0 (this month), -1 (last month) ... | E35, E38, E56 |
 | `has_comparison` | boolean | true / false | E35 |
 | `recipe_mode` | string | quick / custom | E39, E40, E41, E42 |
@@ -297,7 +303,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | M06 | Expiry notification to view rate | users with `notification_banner_clicked` or `notification_list_viewed` / users with `notification_sent(expiry_soon)` (same day) | E66, E67, E68 | >= 25% |
 | M07 | Expiring ingredient use rate | `ingredient_used` with `expiry_status` danger or soon / (used + discarded + `ingredient_expired` in the same states) | E19, E25, E26, E27 | >= 70% |
 | M08 | Recipe generation to cook rate | `cook_completed(recipe_id)` / `recipe_generated`. Middle steps `recipe_detail_viewed`, `cook_deduct_viewed` | E39, E40, E43, E48, E49 | >= 30% |
-| M09 | AI generation success rate | success / (success + failure), separately for recipes (E40/E41), meal plans (E53/E54), slot replace (E80/E81). Count `NO_INGREDIENTS` separately from AI quality | E39, E40, E41, E42, E52, E53, E54, E80, E81 | >= 95% |
+| M09 | AI generation success rate | success / (success + failure), separately for recipes (E40/E41), meal plans (E53/E54), slot replace (E80/E81). Count ingredient-shortage failures (`NO_INGREDIENTS`, `MEAL_PLAN_NO_INGREDIENTS`) separately from AI quality | E39, E40, E41, E42, E52, E53, E54, E80, E81 | >= 95% |
 | M10 | AI and OCR response time | p50 and p95 of `duration_ms` (recipe, meal plan, slot replace, OCR separately) | E30, E31, E40, E41, E53, E54, E80, E81 | meal plan within 30 s (PRD; E53/E54 job duration from acceptance to job completion, when the notification is sent); recipe server limit 60 s |
 | M11 | Meal plan to slot open rate | users with `meal_slot_opened` / users with `meal_plan_generated` (within 7 days). Delete and replace are secondary | E43, E52, E53, E56, E58, E78, E79, E49 | >= 60% |
 | M12 | Cart to fridge conversion | (sum of `cart_moved_to_fridge.moved_count` + sum of `receipt_saved.cart_removed_count`) / sum of `cart_item_added.item_count` (same period). User-deleted share (`cart_items_deleted.deleted_count`) is secondary | E34, E62, E65, E82 | trend only |
@@ -308,7 +314,11 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | M17 | Core flow funnel | `login_succeeded` → `signup_completed` → `onboarding_completed` → `ingredient_added` → `recipe_generated` → `cook_completed` (receipt path: `receipt_scan_started` → `receipt_saved` → `ingredient_added`) | E08, E09, E10, E11, E13, E22, E34, E40, E44, E49, E53 | finish the core flow |
 | M18 | Discarded food cost this month | monthly sum of `ingredient_discarded.cost_amount` (`has_price=true` only; count unpriced ones separately) | E26 | falling trend |
 | M19 | Spending pattern usage | users with `consumption_pattern_viewed` / users with `receipt_list_viewed` | E35, E38 | usage check |
-| M20 | Error exposure rate | `error_shown` / `screen_viewed`, by `error_code` and `screen_name` | E02, E03, E10, E31, E41, E54, E81 | lower is better |
+| M20 | Error exposure rate | `error_shown` / `screen_viewed` for the same `screen_name`, by `error_code` and `screen_name` | E02, E03, E10, E31, E41, E54, E81 | lower is better |
+
+### M05: receipt re-registration (open)
+
+Receipt re-registration of the same numbered purchase restores the receipt and spending without a second stock/cart apply (#266). It can therefore emit `receipt_saved` with `registered_count=0`; this is a successful registration, not an OCR failure. The M05 formula above divides by that count and does not yet define how to handle these events. The planning and metric owner must confirm whether to exclude them from M05 or measure re-registration separately, including the comparison population and zero-denominator display. Track the decision in [#186](https://github.com/likelion-backendschool-9th/REMAKE/issues/186); do not infer an approved exclusion rule or change the event contract from this note.
 
 ## Screen codes
 
@@ -362,7 +372,7 @@ Values for `screen`, `screen_name`, and `previous_screen`. Screens marked "scree
 
 - `EventName` now has the 80 events above (names, sources, and allowed properties match this document). `EventContractTest` reads the event table in this file and fails when the enum and the document differ, so change both together. Removed from the enum (not in the contract): `pwa_install_prompted`, `pwa_installed`, `push_permission_result`, `camera_unavailable` (use `error_shown` with `CAMERA_UNAVAILABLE`), `meal_plan_shortage_shown`, `meal_slot_detail_generated`, `meal_slot_detail_failed`, `meal_added`.
 - `cook_feedback_answered` (E50) is no longer on hold (11/22): the frontend sends it from the fridge (p2) bottom sheet shown after the cook deduction. Tracking data only (success rate, later improvements); no API or table. Properties are `recipe_id` and `recommended`. Priority is **P0** (#53).
-- The server-side call sites for E84 `subscription_started`, E85 `subscription_payment_failed`, E87 `subscription_canceled`, and E88 `subscription_ended` exist (subscription API, #270). E86 `subscription_renewed` has no call site yet; it comes with the auto-payment job (#168). E89 `subscription_refunded` has no call site yet; it comes with the refund request API (#343, docs #318, decision #228).
+- The server-side call sites for E84 `subscription_started`, E85 `subscription_payment_failed`, E87 `subscription_canceled`, E88 `subscription_ended`, and E89 `subscription_refunded` exist (subscription API, #270, #343). E86 `subscription_renewed` has no call site yet; it comes with the auto-payment job (#168).
 - Property **values** (#172): the validator and server senders use lowercase code values (`limit_feature`, `add_source`, `recipe_mode`, `meal_purpose`, `meal_type`, `date_relation`, and the CLIENT lists such as `scan_method`, `filter_type`, `detail_origin`, `view_from`, `rank_bucket`, `ranking_view`, `edit_field`). `storage` and `filter_value` stay uppercase as listed in this document. Existing uppercase rows were rewritten once by Flyway `V30__lowercase_event_property_values.sql`.
 - The `Screen` enum matches the 41 screen codes above, plus `UNKNOWN` for unrecognized client strings. Scheduled jobs pass `null` for `screen` (not `unknown`).
 - Properties removed from the contract and the code: `permission_result` (with the push event), `needs_check_count`, `feedback_value` (E50 now uses `recipe_id`, `recommended`), `slot_source`, `has_recipe`, `group_count`, `duplicate_suspected`, and `duration_sec` on `receipt_result_abandoned`.

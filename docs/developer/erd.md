@@ -32,11 +32,11 @@
 | 10 | `receipts` | 영수증 | 등록한 영수증 한 장. 6개월 보관. 삭제하면 식비·소비 패턴에서도 빠짐(냉장고 재료는 남음) | 3 영수증 | 이동준 | 9 |
 | 11 | `receipt_items` | 영수증 품목 | 영수증의 식재료 품목 한 줄 | 3 영수증 | 이동준 | 9 |
 | 12 | `recipes` | 레시피 | AI가 만든 레시피 본체. 만든 뒤 수정하지 않음 | 4 AI 레시피 | 김종수 | 9 |
-| 13 | `recipe_ingredients` | 레시피 재료 | 레시피의 재료와 양 | 4 AI 레시피 | 김종수 | 8 |
+| 13 | `recipe_ingredients` | 레시피 재료 | 레시피의 재료와 양 | 4 AI 레시피 | 김종수 | 9 |
 | 14 | `recipe_steps` | 레시피 단계 | 만드는 방법 단계 | 4 AI 레시피 | 김종수 | 5 |
 | 15 | `saved_recipes` | 저장한 레시피 | 내 저장 목록. 공유 레시피를 저장하면 사본 없이 원본을 가리킴 | 4 AI 레시피 | 김종수 | 6 |
 | 16 | `usage_logs` | 생성 횟수 사용 | 레시피·식단표 생성에 성공할 때만 한 줄. 남은 횟수 계산 원본 | 4 AI 레시피 | 김종수 | 5 |
-| 17 | `meal_plans` | 식단표 | 식단표 생성 요청 한 번과 그 결과(진행 중·완료·실패) | 5 주간 식단표 | 한윤수 | 9 |
+| 17 | `meal_plans` | 식단표 | 식단표 생성 요청 한 번과 그 결과(진행 중·완료·실패) | 5 주간 식단표 | 한윤수 | 10 |
 | 18 | `meal_plan_slots` | 식단 칸 | 날짜·끼니별 레시피 한 칸 | 5 주간 식단표 | 한윤수 | 8 |
 | 19 | `cart_items` | 장바구니 | 부족 재료 목록(공유 레시피 저장, 재료 보충으로 부족 재료가 들어간 내 레시피 저장, 식단표 생성 때 자동으로 담김) | 7 공유 공간·장바구니 | 최유리 | 10 |
 | 20 | `shared_recipes` | 공유 레시피 | 공유 공간에 올린 글(완전 익명) | 7 공유 공간·장바구니 | 최유리 | 7 |
@@ -47,7 +47,7 @@
 | 25 | `events` | 이벤트 | 사용자 행동 이벤트 원본(프론트·서버). 이름·속성은 이벤트 정의서 | 공통(이벤트) | 이준호 | 12 |
 | 26 | `ingredient_catalog` | 재료 단위 사전 | 재료명 → 단위·카테고리·보관 일수. 재료명으로 단위를 정할 때(API 14·15·16·21) 서버 안에서만 씀. 화면·API로 노출하지 않음 | 2 냉장고 | 김재연 | 6 |
 | 27 | `manual_ingredient_expenses` | 직접 등록 재료 지출 | 영수증 없이 등록한 재료의 출처와 지출 기록 | 3 영수증 | 이동준 | 9 |
-| 28 | `receipt_first_applications` | 영수증 최초 반영 | 번호 있는 구매의 최초 냉장고·장바구니 반영. 영수증 삭제 후에도 남아 재등록 시 재고·장바구니를 건너뜀(#266) | 3 영수증 | 이동준 | 6 |
+| 28 | `receipt_first_applications` | 영수증 최초 반영 | 번호 있는 구매의 최초 냉장고·장바구니 반영. 영수증 삭제 후에도 남아 재등록 시 재고·장바구니를 건너뜀(#266) | 3 영수증 | 이동준 | 7 |
 | 29 | `shared_recipe_weekly_settlements` | 주간 확정 완료 기록 | 대상이 없는 주도 포함한 주별 완료 기록. 순위·보상 중복 확정 방지 | 7 공유 공간·장바구니 | 최유리 | 2 |
 | 30 | `user_sanctions` | 제재 | 신고 처리로 확정된 위반 한 번마다 한 행(1~4차 제재) | 어드민 운영 | 이상호 | 9 |
 | 31 | `shared_recipe_photo_deletions` | 사진 삭제 큐 | 커밋 후 실제 사진 제거와 실패 재시도 영속 기록(#296) | 7 공유 공간·장바구니 | 최유리 | 2 |
@@ -711,19 +711,19 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | 아니오 |  | 고유 번호 |
 | `recipe_id` | bigint | FK | recipes | 아니오 |  | 공유한 레시피(같은 레시피는 한 주에 한 번) |
-| `title` | text |  |  | 예 |  | V32: DELETED일 때만 NULL, 그 외에는 공백이 아닌 필수 값 |
-| `image_key` | varchar(255) |  |  | 예 |  | V32: DELETED일 때만 NULL. 이전 키는 실제 파일 정리 성공까지 삭제 큐에 임시 보관 |
-| `status` | varchar |  |  | 아니오 | VISIBLE | V32·Java enum에서 VISIBLE/HIDDEN/DELETED 지원. 작성자 삭제는 제목·키를 NULL로 비우고 행 보존 |
+| `title` | text |  |  | 예 |  | V33: DELETED일 때만 NULL, 그 외에는 공백이 아닌 필수 값 |
+| `image_key` | varchar(255) |  |  | 예 |  | V33: DELETED일 때만 NULL. 이전 키는 실제 파일 정리 성공까지 삭제 큐에 임시 보관 |
+| `status` | varchar |  |  | 아니오 | VISIBLE | V33·Java enum에서 VISIBLE/HIDDEN/DELETED 지원. 작성자 삭제는 제목·키를 NULL로 비우고 행 보존 |
 | `created_at` | timestamp |  |  | 아니오 |  | 공유 시각 |
 | `updated_at` | timestamp |  |  | 아니오 |  | 상태 변경 시각 |
 
-작성자 삭제 저장 계약(#296, V32; 주간 확정 연동 #297):
+작성자 삭제 저장 계약(#296, V33; 주간 확정 연동 #297):
 
-- 공유 테이블은 7개 컬럼의 id·recipe_id·created_at·updated_at과 `(recipe_id, date_trunc('week', created_at))` 고유 인덱스를 유지해요. V32에서 DELETED를 추가하고 title/image_key의 NOT NULL을 풀며 체크를 상태별 규칙으로 바꿔요. DELETED는 둘 다 NULL, VISIBLE/HIDDEN은 공백이 아닌 제목과 사진 키 필수예요. JPA도 nullable 컬럼과 맞추며 기존 마이그레이션은 수정하지 않아요.
+- 공유 테이블은 7개 컬럼의 id·recipe_id·created_at·updated_at과 `(recipe_id, date_trunc('week', created_at))` 고유 인덱스를 유지해요. V33에서 DELETED를 추가하고 title/image_key의 NOT NULL을 풀며 체크를 상태별 규칙으로 바꿔요. DELETED는 둘 다 NULL, VISIBLE/HIDDEN은 공백이 아닌 제목과 사진 키 필수예요. JPA도 nullable 컬럼과 맞추며 기존 마이그레이션은 수정하지 않아요.
 - 원본 레시피·타인 저장/즐겨찾기·장바구니 수정 수량·신고/순위/보상 연결을 보존해요. 기존 V14/V23 CASCADE와 V13/V26 SET NULL FK는 그대로이며 작성자 삭제는 공유 행을 물리 삭제하지 않아요. 같은 주 공유는 DELETED 이력도 ALREADY_SHARED로 막아요. 탈퇴로 삭제 글을 복원하지 않아요.
 - 삭제 상태와 같은 트랜잭션에서 사진 키를 큐에 넣고, 커밋 후 새 트랜잭션에서 실제 파일을 지워요. `shared_recipe_photo_deletions`는 파일 오류·프로세스 재시작 뒤에도 남아요. 작업자는 SKIP LOCKED를 사용해 실패를 뒤로 미루고 성공/이미 없는 파일의 키는 지워요. DB 롤백이면 사진은 유지돼요. 삭제된 공유 행에는 제목·사진 키가 남지 않으며 작업자 성공과 무관하게 공개 접근을 차단해요.
 - 잠금 순서는 `pg_advisory_xact_lock(230, 1)` → 본인 공유 글 행 → 큐/삭제 상태예요. 저장/취소도 공유 행을 먼저 잠근 뒤 저장·장바구니를 써요. #297에서 주간 확정의 첫 DB 작업으로 같은 권고 잠금을 받아 주 완료 기록 선점·대상 순위 조회·보상보다 앞서도록 했어요. 트랜잭션 종료까지 유지해 삭제가 먼저 커밋되면 제외하고, 확정이 먼저 커밋되면 이후 삭제해도 확정 순위·보상을 보존해요. 롤백은 부분 반영 없이 잠금을 해제해요. 전역 키 하나로 참여하는 삭제·확정을 다른 주까지 직렬화해요. 삭제가 이 잠금을 통과할 수 없으므로 확정 측에 추가 공유 글 행 잠금은 필요 없어요. 확정 행·보상 보존, 공개 과거 조회의 삭제 제외·재순위/대체 지급 금지, 과거 저장 복원 한계를 유지해요.
-- V32는 스키마와 상태 enum을 확장해요. 이전 앱 버전은 DELETED를 해석하지 못하므로 배포·롤백 검토에 반영해야 해요. 스키마 변경만으로 운영자 제재를 구현한 것은 아니에요. #297의 경합 보장은 활성 확정 작업자 모두가 이 잠금을 써야 성립하며 버전 공존·롤백 중 이전 작업자는 참여하지 않아요.
+- V33은 스키마와 상태 enum을 확장해요. 이전 앱 버전은 DELETED를 해석하지 못하므로 배포·롤백 검토에 반영해야 해요. 스키마 변경만으로 운영자 제재를 구현한 것은 아니에요. #297의 경합 보장은 활성 확정 작업자 모두가 이 잠금을 써야 성립하며 버전 공존·롤백 중 이전 작업자는 참여하지 않아요.
 
 ### 21. `shared_recipe_reports` 공유 레시피 신고
 
@@ -826,18 +826,18 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 
 ### 27. `manual_ingredient_expenses` 직접 등록 재료 지출
 
-직접 등록·장바구니 이동은 가격이 비어 있어도 등록 시점 값을 같은 트랜잭션으로 저장합니다. 식비에는 가격이 있는 기록만 집계합니다. 재료가 삭제되어도 유지하고 회원 탈퇴 시 영수증 모듈에서 삭제합니다. 기존 행은 이관하지 않습니다.
+직접 등록·장바구니 이동은 가격이 비어 있어도 등록 시점 값을 같은 트랜잭션으로 저장합니다. 재료의 이름·카테고리·보관 위치·수량·단위·가격을 수정하면 같은 트랜잭션에서 바뀐 컬럼만 새 값으로 바꾸고(등록 시각은 그대로, #358), 수량 컬럼에는 수정한 처음 양이 들어갑니다. 식비에는 가격이 있는 기록만 집계합니다. 재료가 삭제되어도 유지하고 회원 탈퇴 시 영수증 모듈에서 삭제합니다. 기존 행은 이관하지 않습니다.
 
 | 컬럼 | 타입 | 키 | 참조 | Null | 기본값 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `ingredient_id` | bigint | PK | - | 아니오 | - | 재료 삭제 후에도 유지되는 원래 재료 ID |
 | `user_id` | bigint | FK | users | 아니오 | - | 회원 |
-| `category_id` | bigint | FK | ingredient_categories | 아니오 | - | 등록 시 카테고리 |
-| `name` | varchar(50) | | | 아니오 | - | 등록 시 이름 |
-| `storage` | varchar(10) | | | 아니오 | - | 등록 시 보관 위치 |
-| `amount` | numeric(10,3) | | | 아니오 | - | 등록 시 수량 |
-| `unit` | varchar(10) | | | 아니오 | - | 등록 시 단위 |
-| `price` | bigint | | | 예 | - | 입력한 경우의 가격(원). 재료가 있는 동안 가격을 수정하면 같이 바뀜(#278). 나머지 컬럼은 등록 시점 값 그대로 |
+| `category_id` | bigint | FK | ingredient_categories | 아니오 | - | 등록 시 카테고리(재료가 있는 동안 수정하면 수정한 값으로 바뀜, #358) |
+| `name` | varchar(50) | | | 아니오 | - | 등록 시 이름(재료가 있는 동안 수정하면 수정한 값으로 바뀜, #358) |
+| `storage` | varchar(10) | | | 아니오 | - | 등록 시 보관 위치(재료가 있는 동안 수정하면 수정한 값으로 바뀜, #358) |
+| `amount` | numeric(10,3) | | | 아니오 | - | 등록 시 수량(재료가 있는 동안 수정하면 수정한 값으로 바뀜, #358) |
+| `unit` | varchar(10) | | | 아니오 | - | 등록 시 단위(재료가 있는 동안 수정하면 수정한 값으로 바뀜, #358) |
+| `price` | bigint | | | 예 | - | 입력한 경우의 가격(원). 재료가 있는 동안 가격을 수정하면 같이 바뀜(#278, #358) |
 | `created_at` | timestamp | | | 아니오 | - | 등록 시각(KST) |
 
 `(user_id, created_at)` 인덱스로 기간을 조회합니다.
@@ -894,7 +894,7 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | `image_key` | varchar(255) | PK | 아니오 | 실제 파일 제거를 기다리는 임의 사진 키. 글/사용자 FK 없음 |
 | `requested_at` | timestamp |  | 아니오 | 큐 삽입·최근 실패의 Clock 시각. 재시도 순서 기준 |
 
-V32에서 만드는 내부 큐이며 공개 API·created_at 컬럼은 없어요. 커밋 후 정리는 REQUIRES_NEW를 사용하고 1분 스케줄러가 requested_at/키 순으로 최대 50행을 FOR UPDATE SKIP LOCKED로 재시도해요. 성공(이미 없는 파일 포함)이면 큐 행을 지우고 실패면 requested_at을 뒤로 미뤄요. 여러 앱 슬롯이 함께 실행해도 안전해요. 작성자 탈퇴 후에도 정리 성공까지 키를 유지해요.
+V33에서 만드는 내부 큐이며 공개 API·created_at 컬럼은 없어요. 커밋 후 정리는 REQUIRES_NEW를 사용하고 1분 스케줄러가 requested_at/키 순으로 최대 50행을 FOR UPDATE SKIP LOCKED로 재시도해요. 성공(이미 없는 파일 포함)이면 큐 행을 지우고 실패면 requested_at을 뒤로 미뤄요. 여러 앱 슬롯이 함께 실행해도 안전해요. 작성자 탈퇴 후에도 정리 성공까지 키를 유지해요.
 
 
 ## 관계 목록
@@ -990,7 +990,7 @@ V32에서 만드는 내부 큐이며 공개 API·created_at 컬럼은 없어요.
 | 장바구니 → 냉장고 | 카테고리의 default_storage·default_shelf_life_days로 보관 위치·소비기한을 채우고 가격은 비움. 카테고리는 장바구니에 담을 때 이미 정해짐. 냉장고로 넘긴 항목은 cart_items에서 지움 |
 | 영수증 장바구니 차감(#57) | 본인 행 중 최종 등록 재료명·단위가 정확히 일치하는 행을 자동 차감(환산 없음). 이름·단위별 등록량을 합산하고 행 잠금 후 ID 오름차순으로 총잔량까지만 차감하며, 초과분·불일치는 무시. 0이 된 행만 삭제하고 cartRemovedCount는 삭제 행 수. 영수증·냉장고 트랜잭션에 참여해 실패하면 모두 롤백. #314는 UseCase 제공, #315는 등록 API 전환 |
 | 식단 삭제·교체 | 삭제는 meal_plan_slots 행 삭제, 교체는 새 레시피를 만들어 recipe_id를 바꾸고 하루 레시피 생성 횟수 1회 차감(usage_logs RECIPE 한 줄). 오늘부터의 칸만, 지난 날짜 칸은 안 됨 |
-| 식단표 생성 | API 38이 시작일·횟수·겹침을 확인하고 `meal_plans`를 `GENERATING`으로 만든 뒤 202로 응답. 서버 작업이 칸과 장바구니를 채우고 `COMPLETED`로 바꾼 뒤 `usage_logs` 한 줄 차감, `MEAL_PLAN_COMPLETED` 알림을 만듦. 재료 부족·AI 오류·시간 초과면 `FAILED`, 차감 없음, `MEAL_PLAN_FAILED` 알림. 식단표 알림은 `notification_enabled`와 관계없이 만듦. 생성 중(`GENERATING`)에 다시 요청하면 `MEAL_PLAN_IN_PROGRESS`(409). `MEAL_PLAN_COMPLETED`는 `notifications.meal_plan_id`에 식단표를 연결(누르면 p5에서 시작일), `MEAL_PLAN_FAILED`는 생성 설정 화면으로. 실패 사유 칸은 두지 않음. 덮어쓸 때 겹치는 기존 칸은 작업이 완성될 때 지움(실패하면 기존 식단 유지). 보류(#144): 생성 중·실패 식단표를 달력(39)·겹침 검사에 넣을지 |
+| 식단표 생성 | API 38이 시작일·횟수·겹침을 확인하고 `meal_plans`를 `GENERATING`으로 만든 뒤 202로 응답. 서버 작업이 칸과 장바구니를 채우고 `COMPLETED`로 바꾼 뒤 `usage_logs` 한 줄 차감, `MEAL_PLAN_COMPLETED` 알림을 만듦. 재료 부족·AI 오류·시간 초과면 `FAILED`, 차감 없음, `MEAL_PLAN_FAILED` 알림. 식단표 알림은 `notification_enabled`와 관계없이 만듦. 생성 중(`GENERATING`)에 다시 요청하면 `MEAL_PLAN_IN_PROGRESS`(409). `MEAL_PLAN_COMPLETED`는 `notifications.meal_plan_id`에 식단표를 연결(누르면 p5에서 시작일), `MEAL_PLAN_FAILED`는 생성 설정 화면으로. 실패 사유 칸은 두지 않음. 덮어쓸 때 겹치는 기존 칸은 작업이 완성될 때 지움(실패하면 기존 식단 유지). 상태별 달력·겹침(#144, 11/25 확정): 달력(39)의 기간·식단 있는 날짜와 `hasAnyMealPlan`에는 `COMPLETED`만 포함하고 `GENERATING`·`FAILED`는 제외. 겹침 검사는 식단표 상태와 무관하게 기존 칸 기준(생성 중·실패 식단표는 칸이 없음) |
 | 식단표 덮어쓰기 | 시작일은 오늘부터만 고를 수 있어서 지난 날 식단은 바뀌지 않음. 요청 기간(시작일부터 최대 일수, 재료가 모자라 못 만든 날 포함, #78) 안의 기존 칸은 지움. 단 오늘 칸 중 이미 요리한 끼니(cooked_at 있음)는 그 레시피로 남기고 새 식단표가 채우지 않음. 지우는 시점은 접수가 아니라 생성 작업이 완성될 때 |
 | 요리 완료 표시 | 오늘 식단 칸에서 연 레시피로 요리 완료하면 그 칸 cooked_at 기록(다른 날 칸에는 기록 안 함) |
 | 영수증 삭제 | receipts·receipt_items 행 삭제(이미지 포함). 식비·소비 패턴에서 빠지고, 등록된 냉장고 재료는 남음(receipt_item_id만 비움). `receipt_first_applications`는 구매일 6개월 정리나 탈퇴 때까지 남음 |
@@ -1010,14 +1010,13 @@ V32에서 만드는 내부 큐이며 공개 API·created_at 컬럼은 없어요.
 
 | 테이블 | 지금 코드 | 이 ERD에 맞추려면 |
 | --- | --- | --- |
-| `users` | `status`(ACTIVE/SUSPENDED) 있음. `AuthService` 로그인·토큰 갱신이 SUSPENDED면 `ACCOUNT_SUSPENDED` 반환 | 새 마이그레이션으로 `status`와 그 검사를 지움(#171). SUSPENDED로 바꾸는 API가 없어 지금 동작은 바뀌지 않음. `ACCOUNT_BAN`(user_sanctions) 회원을 앱에서 막는 규칙은 추가될 페이지 15로 보류라, 그전까지 계정 정지는 기록만 되고 앱에서는 막지 않음 |
-| `refresh_tokens` | `revoked_at` 있음(로그아웃 = 취소 표시) | `revoked_at` 삭제. 로그아웃하면 행 삭제 |
+| `users` / `refresh_tokens` | #171(V32)로 맞춤: `users.status`·`refresh_tokens.revoked_at` 없음, 로그아웃은 리프레시 행 삭제. `ACCOUNT_SUSPENDED`는 `ErrorCode`에만 남기고 반환하지 않음. `ACCOUNT_BAN`(user_sanctions) 앱 차단은 추가될 페이지 15로 보류 | 이 두 컬럼은 남은 작업 없음 |
 | `ingredient_catalog` | PR #140(V5): `unit` 없음, 자동완성 API `GET /user/ingredient-catalog` 있음 | `unit` 추가, 자동완성 API는 빼기 |
 | `events` | 같음 | 바꿀 것 없음 |
 | `user_sanctions` | 코드에 없음 | 새 마이그레이션으로 테이블 생성(UK(user_id+level)·FK 포함) |
 | `shared_recipe_reports` | V14: `result`·`handled_by`·`handled_at` 없음 | 새 마이그레이션으로 NULL 허용 컬럼 3개 추가 |
 | `generation_quota_grants` | V26: `grant_type`·`reason`·`admin_id` 없음. `week_start`·`rank_no` NOT NULL. 검사 `ck_quota_grants_reward`(순위별 지급 수)·`ck_quota_grants_remaining`(0~`amount`) | 새 마이그레이션: 컬럼 추가(`grant_type` 기본 WEEKLY_REWARD), `week_start`·`rank_no` NULL 허용, 두 검사를 WEEKLY_REWARD 행에만 적용해 ADMIN_ADJUST 행(음수 `amount`, `remaining` 0)을 허용 |
-| `shared_recipes` | V32에서 DELETED·상태별 nullable 제목/키 지원. 레시피/주 인덱스·전체 FK 보존 | 작성자 삭제는 #296, 주간 확정 잠금 참여는 #297 구현. 운영자 처리는 별도 |
+| `shared_recipes` | V33에서 DELETED·상태별 nullable 제목/키 지원. 레시피/주 인덱스·전체 FK 보존 | 작성자 삭제는 #296, 주간 확정 잠금 참여는 #297 구현. 운영자 처리는 별도 |
 
 ## 이전 ERD v3(32개)와 차이
 
@@ -1123,7 +1122,7 @@ p1.2 칩 순서 그대로예요.
 | meal_plans.purpose | BALANCED 균형 잡힌 식단 / DIET 다이어트 식단 / HIGH_PROTEIN 고단백 식단 / SIMPLE 간편 식단 / SAVING 재료 절약 식단 |
 | meal_plans.status | GENERATING 진행 중 / COMPLETED 완료 / FAILED 실패 |
 | meal_type | BREAKFAST 아침 / LUNCH 점심 / DINNER 저녁 |
-| shared_recipes.status | VISIBLE / HIDDEN 위반 처리로 숨김 / DELETED 작성자 또는 운영자 삭제. V32·Java enum은 모두 지원 |
+| shared_recipes.status | VISIBLE / HIDDEN 위반 처리로 숨김 / DELETED 작성자 또는 운영자 삭제. V33·Java enum은 모두 지원 |
 | shared_recipe_reports.reason | OFFENSIVE_IMAGE 불쾌한 이미지 사용 / AD_TITLE 광고성 제목 / DANGEROUS_RECIPE 위험한 조리법 공유 / OTHER 기타 |
 | shared_recipe_reports.status | PENDING 접수 / DONE 처리됨 |
 | shared_recipe_reports.result | VIOLATION 위반·숨김 / NO_ISSUE 문제 없음 / DELETED 글 삭제 |

@@ -1,6 +1,7 @@
 // 알림 화면(p6) 값. 모양은 API 44(GET /user/notifications) 응답 content 한 줄을 따랐다.
-// TODO: API 44를 붙이면 서버 값을 쓴다(20개씩, hasNext면 이어 불러오기). 목록을 불러오면 서버가 모두 읽음 처리한다.
+// 화면은 _lib/queries.ts로 API 44 첫 페이지(20개)를 받는다. hasNext면 이어 불러오기는 아직 없다(후속).
 
+import type { components } from "@/lib/api/schema";
 import { dayjs } from "@/lib/dayjs";
 import { formatDaysAgo } from "@/lib/format";
 
@@ -19,6 +20,19 @@ export type NotificationItem = {
 };
 
 export type NotificationGroup = { label: string; items: NotificationItem[] };
+
+/** API 44 응답 한 줄을 화면 값으로 바꾼다. mealPlanId가 없으면 null */
+export function toNotificationItem(
+  item: components["schemas"]["NotificationResponse"],
+): NotificationItem {
+  return {
+    id: item.id,
+    type: item.type,
+    message: item.message,
+    mealPlanId: item.mealPlanId ?? null,
+    createdAt: item.createdAt,
+  };
+}
 
 /** 최신순 목록을 "오늘", "1일 전", "2일 전" … 묶음으로 나눈다(순서 유지) */
 export function groupByDay(items: readonly NotificationItem[], now: Date): NotificationGroup[] {
