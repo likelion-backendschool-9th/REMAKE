@@ -27,7 +27,7 @@ type ReceiptDetailContainerProps = {
 };
 
 /**
- * p3.2 영수증 디테일. 위(회색): 매장 배지·매장 이름, 구매일·식재료 수, 총 금액. 아래: 구매한 식재료 목록, 영수증 원본.
+ * p3.2 영수증 디테일. 위(회색): 매장 배지·매장 이름, 구매일·식재료 수, 식재료 금액(식재료 품목 가격 합). 아래: 구매한 식재료 목록, 영수증 원본.
  * 오른쪽 위 "삭제" → 확인 모달 → 삭제하면 목록으로(API 24, 식비·소비 패턴에서 빠지고 냉장고 재료는 남음).
  * 등록한 영수증은 고칠 수 없고 지우기만 한다(blueprint Receipt flow).
  * 상태: 기본(p3.2-영수증 디테일) / 불러오는 중(p3.2-영수증 디테일-스켈레톤) / 삭제 확인(p3.2-영수증 디테일-영수증 삭제).
@@ -142,14 +142,14 @@ function ReceiptSummary({ receipt }: { receipt: ReceiptDetail }) {
         </div>
       </dl>
       <div className={styles.total}>
-        <span className={styles.totalLabel}>총 금액</span>
+        <span className={styles.totalLabel}>식재료 금액</span>
         <span className={styles.totalAmount}>{formatWon(receipt.totalAmount)}</span>
       </div>
     </div>
   );
 }
 
-/** 피그마 p3.2-영수증 디테일-스켈레톤: 배지·이름 자리, 구매일·식재료 값 자리, 총 금액 값 자리(글자 이름은 그대로) */
+/** 피그마 p3.2-영수증 디테일-스켈레톤: 배지·이름 자리, 구매일·식재료 값 자리, 식재료 금액 값 자리(글자 이름은 그대로) */
 function SummarySkeleton() {
   return (
     <div className={styles.summary}>
@@ -172,7 +172,7 @@ function SummarySkeleton() {
         </div>
       </dl>
       <div className={styles.total}>
-        <span className={styles.totalLabel}>총 금액</span>
+        <span className={styles.totalLabel}>식재료 금액</span>
         <Skeleton width="4.6875rem" height="1.6875rem" />
       </div>
     </div>

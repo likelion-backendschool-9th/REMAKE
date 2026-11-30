@@ -13,7 +13,7 @@ Use hexagonal architecture. Group code by feature, and give every feature folder
 
 ```
 com.remake
-├── user / auth / ingredient / receipt / recipe / mealplan / cart / share / quota / notification / event / admin
+├── user / auth / subscription / ingredient / receipt / recipe / mealplan / cart / share / quota / notification / event / admin
 │   ├── domain                  Core objects and rules (no Spring, no JPA)
 │   ├── application
 │   │   ├── port
@@ -26,7 +26,7 @@ com.remake
 │       │   └── scheduler       Scheduled jobs (only where needed)
 │       └── out
 │           ├── persistence     JPA entities, repositories, Port implementations
-│           └── ai / ocr / oauth / filestorage / mail  External service calls (only where needed)
+│           └── ai / ocr / oauth / filestorage / mail / payment  External service calls (only where needed)
 │
 └── global                      Shared by all features
     ├── error                   ErrorCode, BusinessException, GlobalExceptionHandler
@@ -39,14 +39,15 @@ Feature folders and tables (ERD v3):
 
 | Feature folder | Tables |
 |---|---|
-| `user` | users, user_excluded_ingredients, account_deletion_requests, subscriptions, subscription_payments |
+| `user` | users, user_excluded_ingredients, account_deletion_requests |
 | `auth` | refresh_tokens |
+| `subscription` | subscriptions, subscription_payments |
 | `ingredient` | ingredient_categories, ingredient_catalog, ingredients, ingredient_logs |
 | `receipt` | receipts, receipt_items |
 | `recipe` | recipes, recipe_ingredients, recipe_steps, saved_recipes |
 | `mealplan` | meal_plans, meal_plan_slots |
 | `cart` | cart_items |
-| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks |
+| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions |
 | `quota` | usage_logs, generation_quota_grants |
 | `notification` | notifications |
 | `event` | events |
@@ -83,7 +84,7 @@ When a feature needs a connection other than `adapter/in/web` and `adapter/out/p
 | File storage (receipt photos, cooking photos) | `adapter/out/filestorage` | `receipt/adapter/out/filestorage` |
 | Social unlink (Kakao unlink / Naver delete) | `adapter/out/oauth` | `user/adapter/out/oauth` |
 | Email delivery (Kakao/Google account deletion code) | `adapter/out/mail` | `user/adapter/out/mail` |
-| Payments (Toss billing key and auto-charge) | `adapter/out/payment` | `user/adapter/out/payment` |
+| Payments (Toss billing key and auto-charge) | `adapter/out/payment` | `subscription/adapter/out/payment` |
 
 - Schedulers call only `UseCase` interfaces, like controllers. Running a job twice must give the same result; block concurrent duplicates with a DB unique key.
 - Services never call external services directly; they call `port/out` interfaces only. External call code implements those interfaces in the adapter folders above.
@@ -237,7 +238,7 @@ Build new APIs by following the ingredient category list (`GET /api/v1/user/ingr
 | Expiry notifications | Daily 09:00 | `EXPIRY_SOON` (3 days or less, one per ingredient) and `EXPIRED` (one per day) (in-app only, no device push). Skip users with notifications off. Emit `ingredient_expired` and `notification_sent` |
 | Weekly ranking and reward | Monday 00:00 | Fix last week's TOP 100 in `shared_recipe_weekly_ranks` and give the authors of the top 3 recipes +10/+6/+3 recipe generations (valid one month), in one transaction. Rules in the [ERD](erd.md) table 22. Emit `weekly_reward_granted` |
 | Receipt cleanup | Daily early morning | Delete receipts older than 6 months by purchase date, with images and items |
-| Subscription auto-payment | Daily early morning | Charge ACTIVE subscriptions whose next billing date is today with the billingKey and extend one month; end CANCELED ones without charging. On auto-payment failure, end the subscription immediately. Both endings set ENDED, clear `billing_key`, and set `users.plan` BASIC (11/24 payment terms). The E88 failure `end_reason` value remains pending in #229 |
+| Subscription auto-payment | Daily early morning | Charge ACTIVE subscriptions whose `next_billing_date` is on or before today (`<= today`, so a missed run is caught up) with the billingKey and extend one month; end CANCELED ones without charging. One run charges at most one period per subscription (further due periods wait for the next run). Charge outside the DB transaction (like first payment). Confirm failure only on Toss 4xx (`PAYMENT_FAILED`) or order lookup 404; lookup/decrypt/network upstream errors leave the subscription ACTIVE for retry. If charge succeeds but the save TX finds CANCELED/ENDED/due mismatch, cancel the Toss payment and do not renew. Isolate per-subscription errors so one failure does not stop the rest. On confirmed auto-payment failure, end the subscription immediately. Both endings set ENDED, clear `billing_key`, and set `users.plan` BASIC (11/24 payment terms). E88 `end_reason` uses `canceled` for both the scheduled end after cancel and the auto-payment failure path. Renewal keeps the signup day-of-month as the billing anchor (1/31 → 2/28 → 3/31) |
 | Event retention | Daily early morning | Delete raw events older than 180 days. No daily aggregation table |
 
 - Daily and monthly quota resets need no job: remaining counts are computed from `usage_logs`. Other cleanups are listed in the ERD implementation rules.

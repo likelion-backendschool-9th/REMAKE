@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { Stepper } from "@/components/Stepper/Stepper";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { type WheelOption, WheelPicker } from "@/components/WheelPicker/WheelPicker";
+import { useScreen } from "@/hooks/useScreen";
 import { dayjs } from "@/lib/dayjs";
 import { getErrorMessageByCode } from "@/lib/error-messages";
 
@@ -90,6 +91,8 @@ function MealPlanSetupBody({
   const [servings, setServings] = useState(defaults.householdSize);
   const [sheet, setSheet] = useState<SetupSheet | null>(initialSheet);
   const [isOverlapOpen, setIsOverlapOpen] = useState(initialOverlapOpen);
+  // 겹침 경고 모달은 주소가 없는 화면이라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
+  useScreen("meal_plan_overlap_modal", isOverlapOpen);
 
   const closeSheet = () => setSheet(null);
   // TODO: 횟수 소진 화면(정책: 생성 주소 안의 상태, 디자인 대기)이 생기면 여기서 그 화면을 보이고,

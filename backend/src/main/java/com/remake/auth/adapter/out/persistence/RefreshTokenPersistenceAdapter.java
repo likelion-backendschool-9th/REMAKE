@@ -1,5 +1,6 @@
 package com.remake.auth.adapter.out.persistence;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.springframework.stereotype.Component;
@@ -33,7 +34,17 @@ class RefreshTokenPersistenceAdapter implements LoadRefreshTokenPort, SaveRefres
 	}
 
 	@Override
+	public void deleteByTokenHash(String tokenHash) {
+		repository.deleteByTokenHash(tokenHash);
+	}
+
+	@Override
 	public void deleteAllByUserId(Long userId) {
 		repository.deleteByUserId(userId);
+	}
+
+	@Override
+	public int deleteExpiredAtOrBefore(LocalDateTime cutoff) {
+		return repository.deleteByExpiresAtLessThanEqual(cutoff);
 	}
 }

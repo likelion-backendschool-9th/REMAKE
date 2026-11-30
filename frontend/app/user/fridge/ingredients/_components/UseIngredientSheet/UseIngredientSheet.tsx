@@ -7,6 +7,7 @@ import { Button } from "@/components/Button/Button";
 import { ExpiryLabel } from "@/components/ExpiryLabel/ExpiryLabel";
 import { SegmentedControl } from "@/components/SegmentedControl/SegmentedControl";
 import { Stepper } from "@/components/Stepper/Stepper";
+import { useScreen } from "@/hooks/useScreen";
 import { formatAmount, FRIDGE_UNITS } from "@/lib/ingredients";
 
 import type { FridgeIngredient } from "../../_lib/fridge";
@@ -33,6 +34,9 @@ type UseIngredientSheetProps = {
  * 사용했어요/버렸어요 + 뺄 수량. 뺄 수량은 남은 양을 넘지 않게 막는다(domain-rules 2, 막는 방식은 제안).
  */
 export function UseIngredientSheet({ ingredient, onClose, onConfirm }: UseIngredientSheetProps) {
+  // 시트는 주소가 없는 화면이라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
+  useScreen("ingredient_consume", ingredient !== null);
+
   return (
     <BottomSheet isOpen={ingredient !== null} onClose={onClose} title={ingredient?.name ?? ""}>
       {/* 열 때마다 처음 값으로 되돌리려고 재료가 있을 때만 그린다 */}

@@ -1,16 +1,39 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { ArrowRightIcon } from "@solar-icons/react/linear";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
+import { Toast } from "@/components/Toast/Toast";
+import { useScreen } from "@/hooks/useScreen";
+import { useTimedToast } from "@/hooks/useTimedToast";
+import { getErrorMessage } from "@/lib/error-messages";
+import { track, trackErrorShown } from "@/lib/events";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
+import { useProfileQuery } from "@/lib/queries/profile";
+import {
+  useGenerateRecipeMutation,
+  useSavedRecipesInfiniteQuery,
+  useToggleFavoriteMutation,
+} from "@/lib/queries/recipes";
 
-import { CUSTOM_RECIPE_PATH, RECIPE_HOME_PATH } from "../../../_lib/recipe";
-import type { SavedRecipeList, WeeklyTopItem } from "../../_lib/saved-recipes";
+import { RecipeGenerationStatus } from "../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
+import { CUSTOM_RECIPE_PATH, RECIPE_HOME_PATH, recipeResultPath } from "../../../_lib/recipe";
+import {
+  SAVED_RECIPE_FILTER_VALUES,
+  SAVED_RECIPE_SORT_VALUES,
+  type SavedRecipeList,
+  type SavedRecipeRow,
+  toSavedListFilterEventValue,
+  toSavedListSortEventValue,
+  toSavedRecipeList,
+  type WeeklyTopItem,
+} from "../../_lib/saved-recipes";
 import { SavedRecipeSection } from "../SavedRecipeSection/SavedRecipeSection";
 import { WeeklyTopSection } from "../WeeklyTopSection/WeeklyTopSection";
 
@@ -25,6 +48,8 @@ type RecipesContainerProps = {
   notice?: { message: string; unreadCount: number };
   /** 빠른 레시피 생성 모달을 처음부터 연다. 미리보기용 */
   initialQuickModalOpen?: boolean;
+  /** true면 빠른 생성(API 28)과 프로필(API 5)을 실제로 부른다. 미리보기(app/dev)는 false라 요청을 보내지 않는다 */
+  live?: boolean;
 };
 
 /**
@@ -37,8 +62,106 @@ export function RecipesContainer({
   savedRecipes,
   notice,
   initialQuickModalOpen = false,
+  live = false,
 }: RecipesContainerProps) {
+  const router = useRouter();
   const [isQuickModalOpen, setIsQuickModalOpen] = useState(initialQuickModalOpen);
+  // 빠른 레시피 모달은 주소가 없는 화면이라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
+  useScreen("recipe_create", isQuickModalOpen);
+  const [generationError, setGenerationError] = useState<unknown>(null);
+  /** 현재 화면에서 기다리고 있는 생성 요청이 있는지(이탈하면 바로 false로 풀어 즉시 재시도 가능) */
+  const [isGenerating, setIsGenerating] = useState(false);
+  const toast = useTimedToast<string>();
+  const mountedRef = useRef(false);
+  /** 같은 렌더 틱 중복 클릭 방지용 활성 요청 플래그 */
+  const activeRef = useRef(false);
+  /** 생성 요청 번호. 뒤로 가기·재시도로 번호가 바뀐 옛 요청의 응답은 무시한다 */
+  const attemptRef = useRef(0);
+  /** 진행 중인 AI 요청 취소용 컨트롤러 */
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      attemptRef.current += 1;
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      activeRef.current = false;
+    };
+  }, []);
+
+  // E39에 필요한 가구원 수·재료 보충 설정(API 5). 아직 못 불렀으면 1·false
+  const { data: profile } = useProfileQuery({ enabled: live });
+  const generateMutation = useGenerateRecipeMutation();
+
+  const startQuickGeneration = () => {
+    if (!live || activeRef.current) return;
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    attemptRef.current += 1;
+    const attempt = attemptRef.current;
+    activeRef.current = true;
+    setIsGenerating(true);
+    setGenerationError(null);
+
+    track("recipe_generate_started", {
+      recipe_mode: "quick",
+      servings: profile?.householdSize ?? 1,
+      option_count: 0,
+      supplement_enabled: profile?.recipeSupplementEnabled ?? false,
+    });
+    generateMutation.mutate(
+      { body: { mode: "QUICK" }, signal: controller.signal },
+      {
+        onSuccess: (data) => {
+          if (!mountedRef.current || attemptRef.current !== attempt) return;
+          abortControllerRef.current = null;
+          activeRef.current = false;
+          setIsGenerating(false);
+          router.push(recipeResultPath(data.id));
+        },
+        onError: (error) => {
+          if (!mountedRef.current || attemptRef.current !== attempt) return;
+          abortControllerRef.current = null;
+          activeRef.current = false;
+          setIsGenerating(false);
+          setGenerationError(error);
+          trackErrorShown(error);
+          toast.show(getErrorMessage(error));
+        },
+      },
+    );
+  };
+
+  /** 생성 화면에서 빠져나와 레시피 홈으로 돌아온다. 진행 중인 요청은 취소하고 바로 다시 시도할 수 있게 둔다 */
+  const leaveGeneration = () => {
+    attemptRef.current += 1;
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    activeRef.current = false;
+    generateMutation.reset();
+    setIsGenerating(false);
+    setGenerationError(null);
+  };
+
+  const isGeneratingActive = live && isGenerating;
+  const hasGenerationError = live && generationError !== null;
+
+  if (isGeneratingActive || hasGenerationError) {
+    return (
+      <>
+        <RecipeGenerationStatus
+          status={hasGenerationError ? "error" : "loading"}
+          error={generationError}
+          onRetry={startQuickGeneration}
+          onBack={leaveGeneration}
+        />
+        <ToastArea message={toast.value} isLeaving={toast.isLeaving} onLeft={toast.remove} />
+      </>
+    );
+  }
 
   return (
     <>
@@ -83,7 +206,11 @@ export function RecipesContainer({
         </section>
 
         <WeeklyTopSection items={weeklyTop} />
-        <SavedRecipeSection list={savedRecipes} />
+        {live && !savedRecipes ? (
+          <LiveSavedRecipeSection onErrorToast={toast.show} />
+        ) : (
+          <SavedRecipeSection list={savedRecipes} />
+        )}
       </main>
 
       {/* 피그마 p4.1-레시피-빠른 레시피 생성 */}
@@ -91,14 +218,146 @@ export function RecipesContainer({
         isOpen={isQuickModalOpen}
         onClose={() => setIsQuickModalOpen(false)}
         onConfirm={() => {
-          // TODO: API 28({ mode: "QUICK" })을 보내고 생성 결과(p4.1.3)로 이동. 기다리는 동안·실패·횟수 소진은 그 화면 상태
+          if (!live) {
+            setIsQuickModalOpen(false);
+            return;
+          }
+          // 중복 클릭 방지
+          if (activeRef.current) return;
+          // 모달을 먼저 닫고 요청을 보낸다(blueprint §7.1)
           setIsQuickModalOpen(false);
+          startQuickGeneration();
         }}
         title="빠른 레시피 생성"
         message="가구원 수와 냉장고의 재료에 맞게 레시피를 생성합니다. 레시피를 생성하면 하루 생성 횟수를 차감합니다. 생성하시겠습니까?"
         confirmLabel="생성하기"
       />
+
+      <ToastArea message={toast.value} isLeaving={toast.isLeaving} onLeft={toast.remove} />
     </>
+  );
+}
+
+/** 문구를 바꿔 끼우면 읽히도록 항상 그려 두는 영역(blueprint §6.3) */
+function ToastArea({
+  message,
+  isLeaving,
+  onLeft,
+}: {
+  message: string | null;
+  isLeaving: boolean;
+  onLeft: () => void;
+}) {
+  return (
+    <div className={styles.toastArea} aria-live="polite">
+      {message && (
+        <Toast variant="error" isLeaving={isLeaving} onLeft={onLeft}>
+          {message}
+        </Toast>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 실제 라우트용 저장 목록(API 33·36·37, URL 상태 nuqs, E46·E77).
+ * /dev/p4 미리보기(live=false)에서는 마운트되지 않아 URL 상태나 API 호출에 영향을 주지 않는다.
+ */
+function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: string) => void }) {
+  const [filter, setFilter] = useQueryState(
+    "filter",
+    parseAsStringLiteral(SAVED_RECIPE_FILTER_VALUES).withDefault("ALL"),
+  );
+  const [sort, setSort] = useQueryState(
+    "sort",
+    parseAsStringLiteral(SAVED_RECIPE_SORT_VALUES).withDefault("SAVED_DESC"),
+  );
+  const [pendingFavoriteIds, setPendingFavoriteIds] = useState<ReadonlySet<number>>(
+    () => new Set(),
+  );
+  const lastTrackedListKeyRef = useRef<string | null>(null);
+  const lastTrackedErrorRef = useRef<unknown>(null);
+
+  const savedQuery = useSavedRecipesInfiniteQuery({ filter, sort });
+  const toggleFavoriteMutation = useToggleFavoriteMutation();
+
+  const list = useMemo<SavedRecipeList | undefined>(
+    () => (savedQuery.data ? toSavedRecipeList(savedQuery.data.pages) : undefined),
+    [savedQuery.data],
+  );
+
+  // E46 recipe_saved_list_viewed: 처음 목록을 보거나 필터·정렬이 바뀌어 서버 결과가 도착했을 때 1회 기록
+  useEffect(() => {
+    if (!savedQuery.isSuccess || !list) return;
+    const key = `${filter}:${sort}`;
+    if (lastTrackedListKeyRef.current === key) return;
+    lastTrackedListKeyRef.current = key;
+    track("recipe_saved_list_viewed", {
+      saved_count: list.totalCount,
+      list_filter: toSavedListFilterEventValue(filter),
+      list_sort: toSavedListSortEventValue(sort),
+    });
+  }, [savedQuery.isSuccess, list, filter, sort]);
+
+  // E03 error_shown: 목록 조회 오류 화면을 보였을 때 1회 기록
+  useEffect(() => {
+    if (!savedQuery.isError || list) return;
+    if (lastTrackedErrorRef.current === savedQuery.error) return;
+    lastTrackedErrorRef.current = savedQuery.error;
+    trackErrorShown(savedQuery.error);
+  }, [savedQuery.isError, savedQuery.error, list]);
+
+  const handleToggleFavorite = (row: SavedRecipeRow) => {
+    if (pendingFavoriteIds.has(row.recipeId)) return;
+    const nextFavorite = !row.favorite;
+    setPendingFavoriteIds((prev) => new Set(prev).add(row.recipeId));
+
+    toggleFavoriteMutation.mutate(
+      { recipeId: row.recipeId, favorite: nextFavorite },
+      {
+        onSuccess: (data) => {
+          track("recipe_favorited", { is_favorite: data.favorite });
+        },
+        onError: (error) => {
+          trackErrorShown(error);
+          onErrorToast(getErrorMessage(error));
+        },
+        onSettled: () => {
+          setPendingFavoriteIds((prev) => {
+            const next = new Set(prev);
+            next.delete(row.recipeId);
+            return next;
+          });
+        },
+      },
+    );
+  };
+
+  const handleLoadMore = () => {
+    if (!savedQuery.hasNextPage || savedQuery.isFetchingNextPage) return;
+    void savedQuery.fetchNextPage().then((result) => {
+      if (result.isError) {
+        trackErrorShown(result.error);
+        onErrorToast(getErrorMessage(result.error));
+      }
+    });
+  };
+
+  return (
+    <SavedRecipeSection
+      list={list}
+      filter={filter}
+      sort={sort}
+      onFilterChange={(nextFilter) => void setFilter(nextFilter)}
+      onSortChange={(nextSort) => void setSort(nextSort)}
+      onToggleFavorite={handleToggleFavorite}
+      pendingFavoriteIds={pendingFavoriteIds}
+      errorMessage={savedQuery.isError ? getErrorMessage(savedQuery.error) : null}
+      onRetry={() => void savedQuery.refetch()}
+      hasNextPage={Boolean(savedQuery.hasNextPage)}
+      isFetchingNextPage={savedQuery.isFetchingNextPage}
+      onLoadMore={handleLoadMore}
+    />
   );
 }
 

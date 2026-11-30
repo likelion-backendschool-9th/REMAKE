@@ -1,0 +1,342 @@
+// AI 레시피 생성·다시 받기·상세·저장 목록·저장·저장 취소·즐겨찾기
+// (API 28 POST /user/recipes/generate, 29 POST /user/recipes/{id}/regenerate, 30 GET /user/recipes/{id},
+// 33 GET /user/saved-recipes, 34 PUT /user/saved-recipes/{recipeId}, 35 DELETE /user/saved-recipes/{recipeId},
+// 36 PUT /user/saved-recipes/{recipeId}/favorite, 37 DELETE /user/saved-recipes/{recipeId}/favorite).
+// 생성은 동기 응답(서버 최대 60초)이라 TIMEOUT_MS.ai(120초) fetch를 쓴다.
+// 하루 횟수는 성공할 때만 차감되므로, 남은 횟수 캐시는 onSuccess에서만 무효화한다(실패 시 건드리지 않음).
+
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+
+import { api, createApiFetch, TIMEOUT_MS, unwrap } from "@/lib/api/client";
+import { isApiError } from "@/lib/api/errors";
+import type { components } from "@/lib/api/schema";
+import type { ClientEventProperties } from "@/lib/events";
+
+import { cartKeys } from "./cart";
+import { usageQuotaKeys } from "./usage-quotas";
+
+export type RecipeDetailData = components["schemas"]["RecipeDetailResponse"];
+export type GenerateRecipeRequestBody = components["schemas"]["GenerateRecipeRequest"];
+export type SavedRecipeItemData = components["schemas"]["SavedRecipeItemResponse"];
+export type SavedRecipesPageData = components["schemas"]["SavedRecipesResponse"];
+export type SaveRecipeResponseData = components["schemas"]["SaveRecipeResponse"];
+export type FavoriteResponseData = components["schemas"]["FavoriteResponse"];
+export type SavedRecipeFilterParam = "ALL" | "FAVORITE" | "AVAILABLE";
+export type SavedRecipeSortParam = "SAVED_DESC" | "SAVED_ASC";
+/** E39·E42 `recipe_mode` 계약(소문자) */
+export type RecipeGenerationMode = ClientEventProperties["recipe_generate_started"]["recipe_mode"];
+
+export const SAVED_RECIPES_PAGE_SIZE = 20;
+
+export type GenerateRecipeVariables = {
+  /** 레시피 화면에서는 QUICK·CUSTOM만 쓴다(MEAL_PLAN은 식단표 전용) */
+  body: Omit<GenerateRecipeRequestBody, "mode"> & { mode: "QUICK" | "CUSTOM" };
+  /** 화면 이탈 시 진행 중인 AI 요청을 끊기 위한 취소 신호 */
+  signal?: AbortSignal;
+};
+
+export type RegenerateRecipeVariables = {
+  recipeId: number;
+  /** 화면 이탈 시 진행 중인 AI 요청을 끊기 위한 취소 신호 */
+  signal?: AbortSignal;
+};
+
+export type SaveRecipeVariables = {
+  recipeId: number;
+};
+
+export type UnsaveRecipeVariables = {
+  recipeId: number;
+};
+
+export type ToggleFavoriteVariables = {
+  recipeId: number;
+  /** 바꾸려는 목표 상태(true=켜기 API 36, false=끄기 API 37) */
+  favorite: boolean;
+};
+
+export const recipeKeys = {
+  all: ["recipes"] as const,
+  detail: (id: number) => ["recipes", "detail", id] as const,
+  savedAll: () => ["recipes", "saved"] as const,
+  savedList: (
+    filter: SavedRecipeFilterParam,
+    sort: SavedRecipeSortParam,
+    size = SAVED_RECIPES_PAGE_SIZE,
+  ) => ["recipes", "saved", "list", filter, sort, size] as const,
+};
+
+const aiFetch = createApiFetch(TIMEOUT_MS.ai);
+
+// ===== 최근 생성 레시피의 모드 기억 =====
+// 상세 응답에는 mode가 없어서, 결과 화면(/user/recipe/results/[id])에서 다시 받기를 누를 때
+// E42 recipe_mode를 정확히 보내려고 생성 시점의 모드를 보관한다. 새로고침에도 남도록 sessionStorage에도 둔다.
+
+const RECIPE_MODE_STORAGE_KEY = "remake:recipe-modes";
+/** 보관 개수 상한(오래된 것부터 버림) */
+const MAX_STORED_MODES = 30;
+
+const recipeModes = new Map<number, RecipeGenerationMode>();
+let restoredFromStorage = false;
+
+function isRecipeMode(value: unknown): value is RecipeGenerationMode {
+  return value === "quick" || value === "custom";
+}
+
+function restoreRecipeModes(): void {
+  if (restoredFromStorage || typeof window === "undefined") return;
+  restoredFromStorage = true;
+  try {
+    const raw = window.sessionStorage.getItem(RECIPE_MODE_STORAGE_KEY);
+    if (!raw) return;
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return;
+    for (const entry of parsed) {
+      if (!Array.isArray(entry) || entry.length !== 2) continue;
+      const [id, mode]: unknown[] = entry;
+      // 메모리에 이미 있는 값(이번 탭에서 방금 만든 것)이 우선
+      if (typeof id === "number" && isRecipeMode(mode) && !recipeModes.has(id)) {
+        recipeModes.set(id, mode);
+      }
+    }
+  } catch {
+    // 저장소 접근 불가·깨진 값은 무시한다
+  }
+}
+
+function persistRecipeModes(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      RECIPE_MODE_STORAGE_KEY,
+      JSON.stringify(Array.from(recipeModes.entries())),
+    );
+  } catch {
+    // 저장소를 못 쓰면 메모리 값만 쓴다
+  }
+}
+
+export function setRecipeMode(recipeId: number, mode: RecipeGenerationMode): void {
+  restoreRecipeModes();
+  // 다시 넣어 가장 최근 항목으로 만든다(Map은 넣은 순서를 지킨다)
+  recipeModes.delete(recipeId);
+  recipeModes.set(recipeId, mode);
+  while (recipeModes.size > MAX_STORED_MODES) {
+    const oldest = recipeModes.keys().next();
+    if (oldest.done) break;
+    recipeModes.delete(oldest.value);
+  }
+  persistRecipeModes();
+}
+
+/** 이 탭에서 만든 레시피면 그때 모드, 아니면(저장 레시피 등) null */
+export function getRecipeMode(recipeId: number): RecipeGenerationMode | null {
+  restoreRecipeModes();
+  return recipeModes.get(recipeId) ?? null;
+}
+
+// ===== 쿼리·뮤테이션 =====
+
+export function useRecipeDetailQuery(recipeId: number | null, options?: { enabled?: boolean }) {
+  const validId = recipeId !== null && Number.isInteger(recipeId) && recipeId > 0;
+  return useQuery({
+    queryKey: recipeKeys.detail(recipeId ?? 0),
+    queryFn: async (): Promise<RecipeDetailData> =>
+      unwrap(
+        await api.GET("/api/v1/user/recipes/{id}", {
+          params: { path: { id: recipeId ?? 0 } },
+        }),
+      ),
+    enabled: validId && (options?.enabled ?? true),
+  });
+}
+
+export function useGenerateRecipeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (variables: GenerateRecipeVariables): Promise<RecipeDetailData> =>
+      unwrap(
+        await api.POST("/api/v1/user/recipes/generate", {
+          body: variables.body,
+          fetch: aiFetch,
+          signal: variables.signal,
+        }),
+      ),
+    onSuccess: (data, variables) => {
+      queryClient.setQueryData(recipeKeys.detail(data.id), data);
+      setRecipeMode(data.id, variables.body.mode === "CUSTOM" ? "custom" : "quick");
+      void queryClient.invalidateQueries({ queryKey: usageQuotaKeys.all });
+    },
+  });
+}
+
+export function useRegenerateRecipeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (variables: RegenerateRecipeVariables): Promise<RecipeDetailData> =>
+      unwrap(
+        await api.POST("/api/v1/user/recipes/{id}/regenerate", {
+          params: { path: { id: variables.recipeId } },
+          fetch: aiFetch,
+          signal: variables.signal,
+        }),
+      ),
+    onSuccess: (data, variables) => {
+      queryClient.setQueryData(recipeKeys.detail(data.id), data);
+      const prevMode = getRecipeMode(variables.recipeId);
+      if (prevMode) setRecipeMode(data.id, prevMode);
+      void queryClient.invalidateQueries({ queryKey: usageQuotaKeys.all });
+    },
+  });
+}
+
+/** 저장한 레시피 목록(API 33 GET /user/saved-recipes). 필터·정렬별로 페이지 단위 조회한다 */
+export function useSavedRecipesInfiniteQuery(
+  params: {
+    filter: SavedRecipeFilterParam;
+    sort: SavedRecipeSortParam;
+    size?: number;
+  },
+  options?: { enabled?: boolean },
+) {
+  const size = params.size ?? SAVED_RECIPES_PAGE_SIZE;
+  return useInfiniteQuery({
+    queryKey: recipeKeys.savedList(params.filter, params.sort, size),
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }): Promise<SavedRecipesPageData> =>
+      unwrap(
+        await api.GET("/api/v1/user/saved-recipes", {
+          params: {
+            query: {
+              filter: params.filter,
+              sort: params.sort,
+              page: pageParam,
+              size,
+            },
+          },
+        }),
+      ),
+    getNextPageParam: (lastPage) => (lastPage.hasNext ? lastPage.page + 1 : undefined),
+    enabled: options?.enabled ?? true,
+  });
+}
+
+/**
+ * 내 레시피 저장(API 34 PUT /user/saved-recipes/{recipeId}).
+ * E44 recipe_saved·E62 cart_item_added는 SERVER 이벤트라 프론트에서 중복 전송하지 않는다(X-Screen은 공통 fetch가 첨부).
+ */
+export function useSaveRecipeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (variables: SaveRecipeVariables): Promise<SaveRecipeResponseData> =>
+      unwrap(
+        await api.PUT("/api/v1/user/saved-recipes/{recipeId}", {
+          params: { path: { recipeId: variables.recipeId } },
+        }),
+      ),
+    onSuccess: (data, variables) => {
+      queryClient.setQueryData<RecipeDetailData>(recipeKeys.detail(variables.recipeId), (prev) =>
+        prev ? { ...prev, saved: data.saved } : prev,
+      );
+      void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+      if (data.cartAddedCount > 0) {
+        void queryClient.invalidateQueries({ queryKey: cartKeys.all });
+      }
+    },
+    onError: (error) => {
+      if (isApiError(error) && error.code === "RECIPE_NOT_FOUND") {
+        void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+      }
+    },
+  });
+}
+
+/**
+ * 내 저장 레시피 취소(API 35 DELETE /user/saved-recipes/{recipeId}).
+ * 저장 목록에서만 제거하고 원본 레시피·공유 글·장바구니 항목은 지우지 않으므로 장바구니 캐시는 건드리지 않는다.
+ */
+export function useUnsaveRecipeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (variables: UnsaveRecipeVariables): Promise<void> => {
+      unwrap(
+        await api.DELETE("/api/v1/user/saved-recipes/{recipeId}", {
+          params: { path: { recipeId: variables.recipeId } },
+        }),
+      );
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.setQueryData<RecipeDetailData>(recipeKeys.detail(variables.recipeId), (prev) =>
+        prev ? { ...prev, saved: false, favorite: false } : prev,
+      );
+      void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+    },
+    onError: (error, variables) => {
+      if (!isApiError(error)) return;
+      if (error.code === "SAVED_RECIPE_NOT_FOUND") {
+        queryClient.setQueryData<RecipeDetailData>(recipeKeys.detail(variables.recipeId), (prev) =>
+          prev ? { ...prev, saved: false, favorite: false } : prev,
+        );
+        void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+      } else if (error.code === "RECIPE_NOT_FOUND") {
+        void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+      }
+    },
+  });
+}
+
+/**
+ * 저장 레시피 즐겨찾기 켜기·끄기(API 36 PUT / 37 DELETE /user/saved-recipes/{recipeId}/favorite).
+ * 성공한 서버 응답대로 상세·저장 목록 캐시를 갱신하고 목록을 재조회한다.
+ */
+export function useToggleFavoriteMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (variables: ToggleFavoriteVariables): Promise<FavoriteResponseData> => {
+      const params = { path: { recipeId: variables.recipeId } };
+      return unwrap(
+        variables.favorite
+          ? await api.PUT("/api/v1/user/saved-recipes/{recipeId}/favorite", { params })
+          : await api.DELETE("/api/v1/user/saved-recipes/{recipeId}/favorite", { params }),
+      );
+    },
+    onSuccess: (data, variables) => {
+      queryClient.setQueryData<RecipeDetailData>(recipeKeys.detail(variables.recipeId), (prev) =>
+        prev ? { ...prev, favorite: data.favorite } : prev,
+      );
+      queryClient.setQueriesData<InfiniteData<SavedRecipesPageData>>(
+        { queryKey: recipeKeys.savedAll() },
+        (prev) =>
+          prev
+            ? {
+                ...prev,
+                pages: prev.pages.map((page) => ({
+                  ...page,
+                  content: page.content.map((item) =>
+                    item.recipeId === variables.recipeId
+                      ? { ...item, favorite: data.favorite }
+                      : item,
+                  ),
+                })),
+              }
+            : prev,
+      );
+      void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+    },
+    onError: (error, variables) => {
+      if (
+        isApiError(error) &&
+        (error.code === "SAVED_RECIPE_NOT_FOUND" || error.code === "RECIPE_NOT_FOUND")
+      ) {
+        void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+        void queryClient.invalidateQueries({ queryKey: recipeKeys.detail(variables.recipeId) });
+      }
+    },
+  });
+}

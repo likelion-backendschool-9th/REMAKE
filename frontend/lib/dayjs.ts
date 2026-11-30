@@ -18,3 +18,13 @@ export function todayInKst(now: Date = new Date()): string {
   // en-CA 형식이 YYYY-MM-DD
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(now);
 }
+
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+/**
+ * 지금 시각을 KST ISO 8601("2026-11-29T14:03:05+09:00")로. API가 시각을 주고받는 모양과 같다.
+ * 이벤트 발생 시각(occurredAt)에 쓴다. 한국은 서머타임이 없어 +9시간을 그대로 더한다
+ */
+export function nowInKstIso(now: Date = new Date()): string {
+  return `${new Date(now.getTime() + KST_OFFSET_MS).toISOString().slice(0, 19)}+09:00`;
+}
