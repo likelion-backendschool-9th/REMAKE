@@ -40,7 +40,7 @@ Feature folders and tables (ERD v4):
 | Feature folder | Tables |
 |---|---|
 | `user` | users, user_excluded_ingredients, account_deletion_requests |
-| `auth` | refresh_tokens |
+| `auth` | refresh_tokens, test_satisfaction_scores, test_satisfaction_reviews |
 | `subscription` | subscriptions, subscription_payments |
 | `ingredient` | ingredient_categories, ingredient_catalog, ingredients, ingredient_logs |
 | `receipt` | receipts, receipt_items |

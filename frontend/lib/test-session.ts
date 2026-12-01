@@ -3,18 +3,21 @@
 
 export const TEST_PATH = "/test";
 
+export const TEST_RATING_PATH = "/test/rating";
+
+// 과제 순서는 AI 레시피 → 영수증 → 식단표다(2026-12-01 사용자 결정). 인덱스와 "시작하기"가 이 순서를 따른다.
 export const TEST_TASKS = [
-  {
-    id: "receipt",
-    title: "영수증으로 재료 등록하기",
-    description: "받은 영수증 이미지를 올려서 냉장고에 재료를 등록해 주세요.",
-    href: "/user/receipt/receipts",
-  },
   {
     id: "recipe",
     title: "AI 레시피 만들기",
     description: "냉장고에 있는 재료로 AI 레시피를 만들어 주세요.",
     href: "/user/recipe/saved-recipes",
+  },
+  {
+    id: "receipt",
+    title: "영수증으로 재료 등록하기",
+    description: "받은 영수증 이미지를 올려서 냉장고에 재료를 등록해 주세요.",
+    href: "/user/receipt/receipts",
   },
   {
     id: "meal-plan",

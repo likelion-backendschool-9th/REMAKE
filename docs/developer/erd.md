@@ -51,6 +51,8 @@
 | 29 | `shared_recipe_weekly_settlements` | 주간 확정 완료 기록 | 대상이 없는 주도 포함한 주별 완료 기록. 순위·보상 중복 확정 방지 | 7 공유 공간·장바구니 | 최유리 | 2 |
 | 30 | `user_sanctions` | 제재 | 신고 처리로 확정된 위반 한 번마다 한 행(1~4차 제재) | 어드민 운영 | 이상호 | 9 |
 | 31 | `shared_recipe_photo_deletions` | 사진 삭제 큐 | 커밋 후 실제 사진 제거와 실패 재시도 영속 기록(#296) | 7 공유 공간·장바구니 | 최유리 | 2 |
+| 32 | `test_satisfaction_scores` | 테스트 만족도 점수 | 1·2차 사용성 테스트의 질문 코드별 1~5점. 테스트 계정만 저장(#441) | 1 로그인·설정 | 김재연 | 7 |
+| 33 | `test_satisfaction_reviews` | 테스트 만족도 후기 | 1·2차 사용성 테스트의 과제(레시피·영수증·식단표)별 짧은 후기 글 하나. 테스트 계정만 저장(#441) | 1 로그인·설정 | 김재연 | 7 |
 
 ## 관계도
 
@@ -76,6 +78,8 @@ erDiagram
   users ||--o{ manual_ingredient_expenses : "user_id"
   ingredient_categories ||--o{ manual_ingredient_expenses : "category_id"
   users ||--o{ receipt_first_applications : "user_id"
+  users ||--o{ test_satisfaction_scores : "user_id"
+  users ||--o{ test_satisfaction_reviews : "user_id"
   users ||--o{ recipes : "user_id"
   recipes ||--o{ recipe_ingredients : "recipe_id"
   ingredients |o--o{ recipe_ingredients : "ingredient_id"
@@ -896,6 +900,37 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 
 V33에서 만드는 내부 큐이며 공개 API·created_at 컬럼은 없어요. 커밋 후 정리는 REQUIRES_NEW를 사용하고 1분 스케줄러가 requested_at/키 순으로 최대 50행을 FOR UPDATE SKIP LOCKED로 재시도해요. 성공(이미 없는 파일 포함)이면 큐 행을 지우고 실패면 requested_at을 뒤로 미뤄요. 여러 앱 슬롯이 함께 실행해도 안전해요. 작성자 탈퇴 후에도 정리 성공까지 키를 유지해요.
 
+### 32. `test_satisfaction_scores` 테스트 만족도 점수 (#441)
+
+1차(12/2)·2차(12/7) 사용성 테스트의 점수예요. 테스트 계정(`users.provider = 'TEST'`)만 저장할 수 있고, 계정·회차·질문마다 한 행이에요. 다시 저장하면 같은 행을 덮어써요. 이벤트가 아니라서 `events`로 보내지 않아요.
+
+| 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | bigint | PK |  | 아니오 |  | 고유 번호 |
+| `user_id` | bigint | FK | users | 아니오 |  | 테스트 계정(ON DELETE CASCADE) |
+| `round` | smallint |  |  | 아니오 |  | 회차 1 또는 2. 서버가 한국 날짜로 정함: 12/7 전이면 1, 12/7부터는 2(`remake.test-account.second-round-start`) |
+| `question_code` | varchar(30) | UK |  | 아니오 |  | 질문 코드 12개 중 하나: `receipt_read`, `receipt_amount`, `receipt_fix`, `receipt_fridge`, `recipe_start`, `recipe_fridge`, `recipe_steps`, `recipe_wait`, `meal_setup`, `meal_notice`, `meal_fit`, `meal_open` |
+| `score` | smallint |  |  | 아니오 |  | 1(전혀 아니에요)~5(아주 그래요) |
+| `created_at` | timestamp |  |  | 아니오 |  | 처음 저장한 시각 |
+| `updated_at` | timestamp |  |  | 아니오 |  | 마지막으로 덮어쓴 시각 |
+
+V37에서 `UNIQUE (user_id, round, question_code)`와 회차(1, 2)·점수(1~5) CHECK와 함께 만들어요. 저장 쿼리는 upsert(`ON CONFLICT DO UPDATE`)라 동시에 요청이 와도 한 행만 남아요. 보낸 질문만 덮어쓰고 나머지는 그대로 둬요. 서버는 12개 질문을 모두 요구하지는 않지만(화면이 막음), 없는 질문 코드·1~5 밖의 점수·같은 코드의 중복은 `INVALID_INPUT`으로 거절해요. 결과 SQL은 `backend/sql/metrics/usability_test_satisfaction.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-만족도-441)).
+
+### 33. `test_satisfaction_reviews` 테스트 만족도 후기 (#441)
+
+1차(12/2)·2차(12/7) 사용성 테스트의 과제별 짧은 후기 글이에요. 테스트 계정만 저장할 수 있고, 계정·회차·과제마다 한 행이에요. 다시 저장하면 덮어쓰고, 글을 비워 보내면 그 행을 지워요(빈 행은 만들지 않음). 글은 이 테이블에만 두고 `events`로 보내지 않으며 AI 프롬프트에도 넣지 않아요. 화면에서 개인정보를 쓰지 말라고 안내해요.
+
+| 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | bigint | PK |  | 아니오 |  | 고유 번호 |
+| `user_id` | bigint | FK | users | 아니오 |  | 테스트 계정(ON DELETE CASCADE) |
+| `round` | smallint |  |  | 아니오 |  | 회차 1 또는 2. 서버가 한국 날짜로 정함(`test_satisfaction_scores`와 같은 규칙) |
+| `task_key` | varchar(10) | UK |  | 아니오 |  | 과제: `recipe`, `receipt`, `meal` |
+| `content` | varchar(500) |  |  | 아니오 |  | 후기 글. 최대 500자이고 공백만 있는 글은 저장하지 않음(CHECK) |
+| `created_at` | timestamp |  |  | 아니오 |  | 처음 저장한 시각 |
+| `updated_at` | timestamp |  |  | 아니오 |  | 마지막으로 덮어쓴 시각 |
+
+V38에서 `UNIQUE (user_id, round, task_key)`와 회차(1, 2)·과제·공백 아님 CHECK와 함께 만들어요. 저장 쿼리는 upsert(`ON CONFLICT DO UPDATE`)예요. 글은 앞뒤 공백을 자르고 줄바꿈은 그대로 둬요. 500자를 넘거나 NUL 문자(`\u0000`, PostgreSQL이 저장하지 못함)가 들어 있으면 `INVALID_INPUT`이에요. 결과 SQL은 `usability_test_satisfaction.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-만족도-441)).
 
 ## 관계 목록
 
@@ -916,6 +951,8 @@ V33에서 만드는 내부 큐이며 공개 API·created_at 컬럼은 없어요.
 | `users` | `receipts` | user_id | 1:N | 아니오 | -(users 행은 지우지 않음. 탈퇴 처리 참고) |
 | `users` | `manual_ingredient_expenses` | user_id | 1:N | 아니오 | CASCADE(회원 탈퇴 시에는 앱이 삭제) |
 | `users` | `receipt_first_applications` | user_id | 1:N | 아니오 | CASCADE(회원 탈퇴 시에는 앱이 삭제) |
+| `users` | `test_satisfaction_scores` | user_id | 1:N | 아니오 | CASCADE(users 행은 지우지 않으므로 탈퇴해도 행이 남음. 테스트 계정 전용이고 개인정보 없음) |
+| `users` | `test_satisfaction_reviews` | user_id | 1:N | 아니오 | CASCADE(`test_satisfaction_scores`와 같음) |
 | `ingredient_categories` | `manual_ingredient_expenses` | category_id | 1:N | 아니오 | RESTRICT |
 | `receipts` | `receipt_items` | receipt_id | 1:N | 아니오 | CASCADE(6개월 정리 때 같이 삭제) |
 | `ingredient_categories` | `receipt_items` | category_id | 1:N | 아니오 | RESTRICT |
@@ -1022,7 +1059,7 @@ V33에서 만드는 내부 큐이며 공개 API·created_at 컬럼은 없어요.
 
 요약: 변경 17개, 유지 7개, 삭제 8개, 추가 3개 → 새 ERD 27개. 새로 생긴 테이블은 11/22 구독 추가로 생긴 subscriptions, subscription_payments와 11/26 운영자 페이지로 생긴 user_sanctions예요. admin_audit_logs는 보류에서 삭제로 바뀌었어요(11/26). 기획 ERD는 `ingredient_catalog`를 목록에 넣지 않아 "변경 16, 유지 7, 삭제 9, 추가 3 → 26개"로 적어요.
 
-이후 #73의 `manual_ingredient_expenses`, #92의 `shared_recipe_weekly_settlements`, #266의 `receipt_first_applications`, 11/26 `user_sanctions`가 추가되어 위 목록에 문서화한 테이블은 30개였고, #296 공유 사진 삭제 큐를 포함해 31개예요.
+이후 #73의 `manual_ingredient_expenses`, #92의 `shared_recipe_weekly_settlements`, #266의 `receipt_first_applications`, 11/26 `user_sanctions`가 추가되어 위 목록에 문서화한 테이블은 30개였고, #296 공유 사진 삭제 큐를 포함해 31개, #441 `test_satisfaction_scores`·`test_satisfaction_reviews`를 포함해 33개예요.
 
 | 이전 테이블 | 상태 | 추가 컬럼 | 뺀 컬럼 | 이유 |
 | --- | --- | --- | --- | --- |
