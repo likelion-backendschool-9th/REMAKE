@@ -22,6 +22,7 @@
 | [`backend/sql/metrics/core_metrics_m00_m20.sql`](../../backend/sql/metrics/core_metrics_m00_m20.sql) | 지표마다 SELECT 블록이 있는 단일 파일 |
 | [`backend/sql/metrics/usability_test_tasks.sql`](../../backend/sql/metrics/usability_test_tasks.sql) | 사용성 테스트 과제 결과(#378), [사용성 테스트 과제](#사용성-테스트-과제-378) 참고 |
 | [`backend/sql/metrics/usability_test_satisfaction.sql`](../../backend/sql/metrics/usability_test_satisfaction.sql) | 사용성 테스트 만족도 점수(#441), [사용성 테스트 만족도](#사용성-테스트-만족도-441) 참고 |
+| [`backend/sql/metrics/usability_test_bug_reports.sql`](../../backend/sql/metrics/usability_test_bug_reports.sql) | 사용성 테스트 버그 신고(#460), [사용성 테스트 버그 신고](#사용성-테스트-버그-신고-460) 참고 |
 
 ## 실행 방법
 
@@ -130,3 +131,21 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 - 후기 글(S5)은 자유 입력입니다. 테스터가 실수로 개인정보를 쓸 수 있으니 SQL 도구에서만 읽고, 이슈나 채팅에 그대로 붙여 넣지 않습니다.
 - 화면은 테스터가 과제를 끝냈는지 확인하지 않고 점수를 저장합니다("완료"는 테스터가 직접 누르는 체크이고, `/test/rating`은 주소로 바로 열 수 있습니다). S6의 `all_tasks_succeeded`로 과제 3개를 모두 끝낸 테스터의 점수와 나머지를 나누고, 결과를 적을 때 어느 쪽을 쓴 값인지 밝힙니다.
 - 테스트 전(12/2 전)에 운영 DB에서 S0을 실행합니다. 서버는 12/7 전 날짜를 모두 1차로 저장하므로, 그전에 누가 `tester01`~`tester20`으로 점수를 저장해 두면 1차 결과에 들어가고 그 테스터는 입력 화면 대신 읽기 화면으로 넘어갑니다. S0에 행이 나오면 팀이 합의한 뒤에만 지웁니다: `DELETE FROM test_satisfaction_scores WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`, `test_satisfaction_reviews`도 같은 방식입니다. `tester21`~`tester24`는 세지 않으므로 이 계정으로 하는 스모크는 안전합니다.
+
+## 사용성 테스트 버그 신고 (#460)
+
+`usability_test_bug_reports.sql`은 테스터가 테스트 중 "버그 신고" 시트로 보낸 신고(`test_bug_reports`, ERD 참고)를 읽습니다. 다른 사용성 테스트 파일처럼 테스트 계정만 대상으로 합니다.
+
+| 규칙 | 값 |
+| --- | --- |
+| 계정 | `users.provider = 'TEST'`, `provider_user_id`가 `tester01`~`tester20`만. 그룹은 개발자=01~10, 일반인=11~20. `tester21`~`tester24`는 세지 않음 |
+| 회차 | 블록마다 `round_no`, 기본값 1(12/2). 2는 12/7 테스트. 회차는 서버가 날짜로 정함 |
+| 블록 | B0 테스트 전에 tester01~20이 이미 가진 신고(0이어야 함), B1 회차의 모든 신고(심각도, 페이지, 내용, 테스터, 그룹)를 심각한 것부터, B2 심각도·그룹별 신고 수와 테스터 수, B3 페이지(쿼리를 뺀 경로)·심각도별 신고 수 |
+
+결과 읽는 법:
+
+- 심각도는 테스터가 고릅니다(`critical` 앱을 못 쓰겠어요, `high` 이 기능을 못 끝냈어요, `medium` 되기는 하는데 이상해요, `low` 글자나 모양이 이상해요, #369). 이슈로 올리기 전에 팀이 다시 확인합니다.
+- 내용은 자유 입력입니다. 테스터가 실수로 개인정보를 쓸 수 있으니 SQL 도구에서만 읽고, 이슈나 채팅에 그대로 붙여 넣지 않습니다. 이슈를 쓸 때는 증상을 직접 다시 적습니다.
+- 보낼 때마다 한 행이라 같은 문제가 두 번 나올 수 있습니다. B1은 테스터·시각 순으로 나란히 보여 줍니다.
+- 서버 저장이 실패한 신고는 그 기기의 `/test` 목록에만 "서버 저장 안 됨"으로 남습니다. 기기를 초기화하기 전에 그 기기에서 `/test`를 열어 표시된 신고만 옮겨 적습니다. 나머지는 이미 테이블에 있습니다.
+- 테스트 전(12/2 전)에 운영 DB에서 B0을 실행합니다. 행이 나오면 팀이 합의한 뒤에만 지웁니다: `DELETE FROM test_bug_reports WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`.

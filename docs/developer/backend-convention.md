@@ -40,7 +40,7 @@ com.remake
 | 기능 폴더 | 테이블 |
 |---|---|
 | `user` | users, user_excluded_ingredients, account_deletion_requests |
-| `auth` | refresh_tokens, test_satisfaction_scores, test_satisfaction_reviews |
+| `auth` | refresh_tokens, test_satisfaction_scores, test_satisfaction_reviews, test_bug_reports |
 | `subscription` | subscriptions, subscription_payments |
 | `ingredient` | ingredient_categories, ingredient_catalog, ingredients, ingredient_logs |
 | `receipt` | receipts, receipt_items |
