@@ -46,6 +46,8 @@ type Props = {
   initialReason?: string;
   initialToast?: string;
   hasError?: boolean;
+  /** 첫 목록 요청이 실패했을 때 다시 시도하는 함수 */
+  onRetry?: () => void;
 };
 
 /** a5: 실제 라우트는 데이터 연결 전 로딩. 샘플과 로컬 조정은 개발 미리보기에서만 사용한다. */
@@ -64,6 +66,7 @@ export function UserManagementContainer({
   initialReason = "",
   initialToast,
   hasError = false,
+  onRetry,
 }: Props) {
   const { filter, userId, setFilter, setUserId } = useUserListQueryState({
     filter: initialFilter,
@@ -152,7 +155,7 @@ export function UserManagementContainer({
         }
       />
       {hasError ? (
-        <AdminLoadError title="사용자를 불러오지 못했어요" />
+        <AdminLoadError title="사용자를 불러오지 못했어요" onRetry={onRetry} />
       ) : !visibleUsers ? (
         <div aria-busy="true" aria-label="사용자 목록 불러오는 중">
           <Skeleton width="100%" height="27.5rem" />

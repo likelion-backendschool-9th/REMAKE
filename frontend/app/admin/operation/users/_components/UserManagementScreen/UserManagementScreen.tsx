@@ -52,6 +52,7 @@ export function UserManagementScreen() {
       onSelectUser={setSelectedId}
       onAdjust={(targetId, adjustment) => adjust.mutateAsync({ userId: targetId, ...adjustment })}
       hasError={list.isError}
+      onRetry={() => void list.query.refetch()}
       detailError={Boolean(selectedUser) && detail.isError}
       footer={
         hasSearchTarget ? (
