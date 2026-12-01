@@ -107,6 +107,7 @@
 - JWT([#42](https://github.com/likelion-backendschool-9th/REMAKE/issues/42) A안): 액세스(30분)·리프레시(14일) 모두 HttpOnly 쿠키(`Secure; SameSite=Lax`). 응답 본문에 토큰을 넣지 않고 프론트는 `Authorization` 헤더를 쓰지 않아요. 리프레시는 DB에 해시로만 저장하고, 로그아웃하면 행을 지워요.
 - `/api/v1/admin/**`는 서버 보안 설정에서 ADMIN만 통과시켜요(아니면 403 `FORBIDDEN`). 어드민은 11/26 피그마 '운영자 페이지'로 확정됐고, 프로필 응답(API 5)의 `role`로 프론트가 어드민 진입을 판단해요. 어드민 규칙은 [06 문서](06_notification-admin.md) "10. 어드민"을 보세요.
 - 온보딩은 p1.2 완료 때 `PUT /user/onboarding` 한 번으로 가구원 수와 제외 재료를 같이 저장해요. 건너뛰기 버튼은 없어요.
+- 프론트(#96): p1.1에서 넣은 가구원 수는 이 탭의 sessionStorage에 두었다가 p1.2 "완료" 때 고른 재료와 함께 API 4로 보내요. p1.2 주소로 바로 들어와 가구원 수가 없으면 p1.1로 돌려보내요. 저장되면 냉장고로 옮겨 가고, 뒤로 가기로 완료 화면에 돌아오지 않아요. 실패하면 서버 문구로 토스트를 띄우고 그 화면에 남아요.
 - 제외 재료는 칩 19개 코드(`allergenCodes`)로 주고받아요. 코드 목록은 ERD 부록 B, 화면은 프론트 상수예요.
 - 계정 삭제: 카카오·구글은 `POST /user/account/deletion-code`로 이메일 인증번호를 보내고 `POST /user/account/deletion` `{ method: "EMAIL_CODE", code }`로 확인해요. 인증번호는 해시만 `account_deletion_requests`에 저장하고, 재전송하면 새 행을 만들어요(5분 유효, 5회 넘게 틀리면 그 번호는 잠금).
 - 네이버는 확인 모달 뒤 재인증(`auth_type=reauthenticate`)을 거쳐 `{ method: "REAUTH", oauthCode, redirectUri }`로 보내요. 지금 계정과 다른 네이버 계정이면 `REAUTH_ACCOUNT_MISMATCH`로 삭제하지 않아요.
