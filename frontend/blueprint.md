@@ -136,48 +136,50 @@ The folder structure above takes precedence: component folders and files are Pas
 
 Source: WBS v2 §3 "Frontend URL" (2026-11-22). Format `/{role}/{feature}/{resource}`. Roles: `public` (before login), `user` (after login), and `admin` (operator, ADMIN role only; added 11/26, see "Admin screens" below). The only exception is the splash at `/`.
 
-- Sheets, modals, drawers, loading, and failure states have no URL of their own; they are states inside their screen.
+- Sheets, modals, drawers, loading, and failure states have no URL of their own; they are states inside their screen. Exception: the terms of service and the privacy policy are public pages, because the Google OAuth consent screen needs a URL. Payment terms stay a drawer on the subscription screen.
 - Not logged in: every `/user/...` route sends the user to `/public/auth/login`. Logged in: `/` and the login screen go to `/user/fridge/ingredients` (the index).
 - Onboarding comes right after the first login and is required: there is no skip button. Household size is required to continue; allergies may be 0.
 - QA test route `/test` (1st and 2nd test rounds only, not in Figma or the WBS route list, an exception to the `/{role}/{feature}/{resource}` format like the splash): testers log in with a test account (API T1, ID `tester01`–`tester24` and the shared passcode) and get three tasks in order: register a receipt (`/user/receipt/receipts`), make an AI recipe (`/user/recipe/saved-recipes`), make an AI meal plan (`/user/meal-plan/calendar`). The server finishes onboarding and seeds the fridge for these accounts. `lib/test-session.ts` keeps the logged-in test ID and the tasks the tester ticked as done (`localStorage`, guidance only; success and failure are counted from server events). While a test session exists, `app/user/layout.tsx` shows a "과제 목록" button back to `/test`, and a lost login goes to `/test` instead of the social login screen. The server answers `NOT_FOUND` while the feature is off. Remove `/test`, the button, `app/user/layout.tsx`, `lib/test-session.ts`, and API T1 after the test rounds.
 
-| Route                                        | Screen (Figma)                            | Notes                                                                        |
-| -------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------- |
-| `/`                                          | Splash                                    | Goes to login or the fridge depending on login state                         |
-| `/public/auth/login`                         | p1 Login                                  | Kakao, Naver, Google. "최근 로그인" bubble. Terms drawer inside this screen  |
-| `/public/auth/callback/[provider]`           | (no screen)                               | Social auth return URL; calls API 1 (login) or API 10 (Naver re-auth)        |
-| `/user/onboarding/household`                 | p1.1 Household size                       | 1–50, digits only. "다음" disabled until entered                             |
-| `/user/onboarding/allergies`                 | p1.2 Allergies                            | 19 chips, 0 allowed. Saves both onboarding values at once (API 4)            |
-| `/user/setting/profile`                      | p1.3 Settings                             | Logout modal and account-deletion modal inside                               |
-| `/user/setting/household`                    | p1.3.1 Household size                     |                                                                              |
-| `/user/setting/excluded-ingredients`         | p1.3.2 Excluded ingredients               | 0 allowed                                                                    |
-| `/user/setting/subscription`                 | p1.3.4 Subscription (before / subscribed) | Toss Payments card registration                                              |
-| `/user/setting/subscription/billing-success` | (no screen)                               | Toss return URL; starts the subscription (API 59), then back to subscription |
-| `/user/setting/subscription/billing-fail`    | (no screen)                               | Toss failure/cancel return URL; toast, then back to subscription             |
-| `/user/setting/account-deletion`             | p1.3.3 Email verification code            | Kakao and Google only; Naver re-authenticates instead                        |
-| `/user/fridge/ingredients`                   | p2 Fridge (index)                         | Status cards, location/category sheets, use/discard sheet                    |
-| `/user/fridge/ingredients/new`               | p2.2 Add ingredient                       |                                                                              |
-| `/user/fridge/ingredients/[id]/edit`         | p2.1 Edit ingredient                      | Value sheets, delete icon                                                    |
-| `/user/receipt/receipts`                     | p3 Receipts                               | Month picker, weekly groups                                                  |
-| `/user/receipt/receipts/[id]`                | p3.2 Receipt detail                       | Delete modal inside                                                          |
-| `/user/receipt/scan`                         | p3.1 Camera / image upload                | Device camera app via file input; no in-app camera (domain-rules 3)          |
-| `/user/receipt/scan/result`                  | p3.3 OCR result                           | Skeleton while waiting; OCR failure is a state of this URL                   |
-| `/user/receipt/scan/items/new`               | p3.3.2 Add OCR item                       |                                                                              |
-| `/user/receipt/scan/items/[index]/edit`      | p3.3.1 Edit OCR item                      | Edits stay in screen state until registration                                |
-| `/user/receipt/patterns`                     | p3.4 My spending                          |                                                                              |
-| `/user/receipt/patterns/discarded`           | p3.4.1 Discarded this month               | Opened from "N월 버린 식비" on p3.4; `?month=2026-11`                        |
-| `/user/recipe/saved-recipes`                 | p4.1 Recipes (main)                       | Weekly TOP 3, saved list, quick-generate modal inside                        |
-| `/user/recipe/custom`                        | p4.1.2 Custom recipe                      | Selections only, no free text                                                |
-| `/user/recipe/results/[id]`                  | p4.1.3 Generation result                  | Loading, failure, and quota-used-up are states of this URL                   |
-| `/user/recipe/recipes/[id]`                  | p4.1.1 Recipe detail                      |                                                                              |
-| `/user/recipe/recipes/[id]/cook`             | p4.1.1.2 Cook deduction                   |                                                                              |
-| `/user/recipe/shared-recipes`                | p4.1.4 Weekly popular recipes             | Ranking, search                                                              |
-| `/user/recipe/shared-recipes/new`            | p4.1.1.1 Share recipe                     |                                                                              |
-| `/user/recipe/shared-recipes/[id]`           | p4.1.4.1 Shared recipe detail             | Report sheet inside                                                          |
-| `/user/meal-plan/calendar`                   | p5 Meal plan                              | Empty state, month calendar, day sheet, ⋮ sheet (delete / replace)           |
-| `/user/meal-plan/meal-plans/new`             | p5 Meal-plan setup                        | Overlap modal and quota-used-up inside. Generation is async (§5)             |
-| `/user/notification/notifications`           | p6 Notifications                          |                                                                              |
-| `/user/cart/cart-items`                      | p7 Cart                                   | Amount sheet, delete mode                                                    |
+| Route                                        | Screen (Figma)                            | Notes                                                                            |
+| -------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
+| `/`                                          | Splash                                    | Goes to login or the fridge depending on login state                             |
+| `/public/auth/login`                         | p1 Login                                  | Kakao, Naver, Google. "최근 로그인" bubble. Links to the terms and privacy pages |
+| `/public/legal/terms-of-service`             | Terms of service                          | Public page, no login. URL for the Google OAuth consent screen                   |
+| `/public/legal/privacy-policy`               | Privacy policy                            | Public page, no login. URL for the Google OAuth consent screen                   |
+| `/public/auth/callback/[provider]`           | (no screen)                               | Social auth return URL; calls API 1 (login) or API 10 (Naver re-auth)            |
+| `/user/onboarding/household`                 | p1.1 Household size                       | 1–50, digits only. "다음" disabled until entered                                 |
+| `/user/onboarding/allergies`                 | p1.2 Allergies                            | 19 chips, 0 allowed. Saves both onboarding values at once (API 4)                |
+| `/user/setting/profile`                      | p1.3 Settings                             | Logout modal and account-deletion modal inside                                   |
+| `/user/setting/household`                    | p1.3.1 Household size                     |                                                                                  |
+| `/user/setting/excluded-ingredients`         | p1.3.2 Excluded ingredients               | 0 allowed                                                                        |
+| `/user/setting/subscription`                 | p1.3.4 Subscription (before / subscribed) | Toss Payments card registration                                                  |
+| `/user/setting/subscription/billing-success` | (no screen)                               | Toss return URL; starts the subscription (API 59), then back to subscription     |
+| `/user/setting/subscription/billing-fail`    | (no screen)                               | Toss failure/cancel return URL; toast, then back to subscription                 |
+| `/user/setting/account-deletion`             | p1.3.3 Email verification code            | Kakao and Google only; Naver re-authenticates instead                            |
+| `/user/fridge/ingredients`                   | p2 Fridge (index)                         | Status cards, location/category sheets, use/discard sheet                        |
+| `/user/fridge/ingredients/new`               | p2.2 Add ingredient                       |                                                                                  |
+| `/user/fridge/ingredients/[id]/edit`         | p2.1 Edit ingredient                      | Value sheets, delete icon                                                        |
+| `/user/receipt/receipts`                     | p3 Receipts                               | Month picker, weekly groups                                                      |
+| `/user/receipt/receipts/[id]`                | p3.2 Receipt detail                       | Delete modal inside                                                              |
+| `/user/receipt/scan`                         | p3.1 Camera / image upload                | Device camera app via file input; no in-app camera (domain-rules 3)              |
+| `/user/receipt/scan/result`                  | p3.3 OCR result                           | Skeleton while waiting; OCR failure is a state of this URL                       |
+| `/user/receipt/scan/items/new`               | p3.3.2 Add OCR item                       |                                                                                  |
+| `/user/receipt/scan/items/[index]/edit`      | p3.3.1 Edit OCR item                      | Edits stay in screen state until registration                                    |
+| `/user/receipt/patterns`                     | p3.4 My spending                          |                                                                                  |
+| `/user/receipt/patterns/discarded`           | p3.4.1 Discarded this month               | Opened from "N월 버린 식비" on p3.4; `?month=2026-11`                            |
+| `/user/recipe/saved-recipes`                 | p4.1 Recipes (main)                       | Weekly TOP 3, saved list, quick-generate modal inside                            |
+| `/user/recipe/custom`                        | p4.1.2 Custom recipe                      | Selections only, no free text                                                    |
+| `/user/recipe/results/[id]`                  | p4.1.3 Generation result                  | Loading, failure, and quota-used-up are states of this URL                       |
+| `/user/recipe/recipes/[id]`                  | p4.1.1 Recipe detail                      |                                                                                  |
+| `/user/recipe/recipes/[id]/cook`             | p4.1.1.2 Cook deduction                   |                                                                                  |
+| `/user/recipe/shared-recipes`                | p4.1.4 Weekly popular recipes             | Ranking, search                                                                  |
+| `/user/recipe/shared-recipes/new`            | p4.1.1.1 Share recipe                     |                                                                                  |
+| `/user/recipe/shared-recipes/[id]`           | p4.1.4.1 Shared recipe detail             | Report sheet inside                                                              |
+| `/user/meal-plan/calendar`                   | p5 Meal plan                              | Empty state, month calendar, day sheet, ⋮ sheet (delete / replace)               |
+| `/user/meal-plan/meal-plans/new`             | p5 Meal-plan setup                        | Overlap modal and quota-used-up inside. Generation is async (§5)                 |
+| `/user/notification/notifications`           | p6 Notifications                          |                                                                                  |
+| `/user/cart/cart-items`                      | p7 Cart                                   | Amount sheet, delete mode                                                        |
 
 Not placed yet (screen pending): this month's discarded-food amount, "recommend this recipe?".
 
