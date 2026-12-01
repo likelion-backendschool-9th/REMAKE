@@ -17,6 +17,7 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track } from "@/lib/events";
 import { formatDateRange, formatNumber, formatWon, formatYearMonth } from "@/lib/format";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
+import { useNoticeBarQuery } from "@/lib/queries/notifications";
 import { useReceiptMonthQuery } from "@/lib/queries/receipts";
 
 import { StoreBadge } from "../../../_components/StoreBadge/StoreBadge";
@@ -62,6 +63,8 @@ export function ReceiptsContainer({
   initialMonthSheetOpen = false,
 }: ReceiptsContainerProps) {
   const { openCamera, openUpload } = useReceiptCapture();
+  const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
+  const bannerNotice = notice ?? noticeBar.notice;
   // 월 선택지·이번 달은 오늘 날짜가 필요한데, 미리 그리는 화면에서는 시계를 읽지 않는다(cacheComponents). 브라우저에서만 그린다
   const isClient = useIsClient();
 
@@ -71,7 +74,8 @@ export function ReceiptsContainer({
         tabs={MAIN_TABS}
         activeHref={RECEIPTS_PATH}
         settingsHref={SETTINGS_HREF}
-        notice={notice && { ...notice, href: NOTIFICATIONS_HREF }}
+        notice={bannerNotice && { ...bannerNotice, href: NOTIFICATIONS_HREF }}
+        isNoticeLoading={noticeBar.isLoading}
       />
       <main className={styles.main}>
         <div className={styles.top}>

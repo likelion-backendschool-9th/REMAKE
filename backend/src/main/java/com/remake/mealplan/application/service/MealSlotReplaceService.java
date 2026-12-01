@@ -271,13 +271,17 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 	}
 
 	/**
-	 * 저장 직전에 칸을 다시 읽는다. AI를 기다리는 동안 칸이 지워졌거나(삭제·덮어쓰기) 자정이 지났으면 저장하지 않는다.
+	 * 저장 직전에 칸을 잠그고 다시 읽는다. AI를 기다리는 동안 칸이 지워졌거나(삭제·덮어쓰기) 자정이 지났으면 저장하지 않는다.
+	 * 잠그는 이유: 덮어쓰기 완성(MealPlanResultWriter.complete)이 이 칸을 잠그고 지우는 중이면 끝날 때까지 기다려 SLOT_NOT_FOUND로
+	 * 답하고(잠그지 않으면 마지막 UPDATE가 0행이 되어 500), 같은 칸 교체 2개가 겹치면 뒤 요청이 앞 요청의 새 레시피를 읽어 그 레시피로
+	 * 담은 장바구니 행을 정리하게 한다(잠그지 않으면 둘 다 옛 레시피 기준으로 정리해 앞 요청의 행이 칸에 남는다).
+	 * 요리 완료(MealSlotCookService)도 칸을 잠그고 읽는다.
 	 * 바꾸기 전 레시피로 담은 장바구니 행을 정리하고, 새 레시피의 부족 재료를 이 칸 출처로 담는다.
 	 * 새로 넣은 행 수는 응답 cartAddedCount가 된다(화면은 1 이상일 때 토스트).
 	 */
 	private Saved save(Long userId, Long slotId, int servings, GeneratedMealSlot generated,
 			List<FridgeStock> fridge) {
-		MealPlanSlot current = mealPlanSlotPort.findByIdAndUserId(slotId, userId)
+		MealPlanSlot current = mealPlanSlotPort.findByIdAndUserIdForUpdate(slotId, userId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_FOUND));
 		if (current.isPast(LocalDate.now(clock))) {
 			throw new BusinessException(ErrorCode.PAST_DATE_NOT_ALLOWED);

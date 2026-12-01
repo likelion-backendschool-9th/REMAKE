@@ -1,10 +1,11 @@
 // 나의 소비(p3.4)·버린 식재료(p3.4.1) 값. 모양은 API 25(GET /user/expenses/patterns)·26(GET /user/expenses/daily-items)을 따랐다.
-// 버린 식비(API 25 discardedAmount)와 버린 식재료 목록(API 72)은 #248 제안으로 api-summary에 올라 있다(확정 전).
-// TODO: API를 붙이면 SAMPLE_* 대신 서버 값을 쓴다.
+// 소비 패턴·일별 품목(API 25·26)은 서버 값을 쓴다(toSpendingPattern·toDailyItems). SAMPLE_*은 미리보기(app/dev)용이다.
+// 버린 식재료(p3.4.1)는 API 72(GET /user/expenses/discarded-items, #248 확정)를 lib/queries/expenses.ts로 받아 쓴다(#185).
 
 import { dayjs } from "@/lib/dayjs";
 import { formatNumber } from "@/lib/format";
 import type { CategoryCode, FridgeUnit, StorageCode } from "@/lib/ingredients";
+import type { ExpenseDailyItemsData, ExpensePatternData } from "@/lib/queries/expenses";
 
 export const PATTERNS_PATH = "/user/receipt/patterns";
 export const DISCARDED_PATH = `${PATTERNS_PATH}/discarded`;
@@ -38,6 +39,25 @@ export type DailyItem = {
 };
 
 export type DailyItems = { date: string; totalAmount: number; items: DailyItem[] };
+
+/** API 25 응답 → 화면 값. 평균 차이가 없으면(비교할 기록 없음) null로 통일한다. 소비가 있는 날은 날짜 순으로 둔다 */
+export function toSpendingPattern(data: ExpensePatternData): SpendingPattern {
+  return {
+    ...data,
+    averageDiffAmount: data.averageDiffAmount ?? null,
+    dailyTotals: [...data.dailyTotals].sort((a, b) => a.date.localeCompare(b.date)),
+  };
+}
+
+/** API 26 응답 → 화면 값. 품목 그림은 서버의 imageUrl 대신 카테고리 기본 그림을 쓴다(다른 화면과 같게) */
+export function toDailyItems(data: ExpenseDailyItemsData): DailyItems {
+  return { ...data, items: data.items.map((item) => ({ ...item, imageUrl: null })) };
+}
+
+/** 오늘이 속한 달을 0으로 본 달 차이. 이번 달 0, 지난달 -1 … (이벤트 month_offset) */
+export function monthOffset(month: string, today: string): number {
+  return dayjs(`${month}-01`).diff(dayjs(today).startOf("month"), "month");
+}
 
 export type DiscardedItem = {
   name: string;

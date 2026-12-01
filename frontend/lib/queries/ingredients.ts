@@ -1,4 +1,4 @@
-// 냉장고 재료 서버 상태(API 11~17, 재료 사용·폐기 18은 #100). 냉장고 화면, 재료 추가·수정 화면,
+// 냉장고 재료 서버 상태(API 11~18). 냉장고 화면, 재료 추가·수정 화면,
 // 레시피 만들기(재료 고르기)가 같이 쓰므로 여기 둔다(blueprint §5).
 // 목록·요약·상세의 status·dDay는 서버 값을 그대로 쓴다(표시는 lib/format.ts formatDDay).
 // 재료가 바뀌는 요청이 성공하면 목록·요약(추가·수정은 상세도)을 무효화한다. 삭제는 상세를 건드리지 않는다. 실패하면 건드리지 않는다.
@@ -11,8 +11,10 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import { api, unwrap } from "@/lib/api/client";
+import { api, isApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+
+import { expenseKeys } from "./expenses";
 
 export type FridgeIngredientItem = components["schemas"]["FridgeIngredientResponse"];
 export type FridgeIngredientListData = components["schemas"]["FridgeIngredientListResponse"];
@@ -20,6 +22,8 @@ export type FridgeSummaryData = components["schemas"]["FridgeSummaryResponse"];
 export type IngredientDetailData = components["schemas"]["IngredientResponse"];
 export type CreateIngredientBody = components["schemas"]["IngredientCreateRequest"];
 export type UpdateIngredientBody = components["schemas"]["IngredientUpdateRequest"];
+export type ConsumeIngredientBody = components["schemas"]["IngredientConsumeRequest"];
+export type ConsumeIngredientData = components["schemas"]["IngredientConsumeResponse"];
 
 /** 목록 거르기(API 12). 모두 선택이고 없으면 전체 */
 export type IngredientFilter = {
@@ -66,12 +70,20 @@ export function useIngredientSummaryQuery(options?: QueryOptions) {
   });
 }
 
-/** 재료 하나(API 13). 재료 수정 화면이 쓴다 */
+/**
+ * 재료 하나(API 13). 재료 수정 화면이 쓴다.
+ * 화면을 닫으면 캐시를 바로 버린다(gcTime 0): 입력 값은 처음 받은 값으로 만들어 두고 나중에 받은 값으로 바꾸지 않아서,
+ * 예전 캐시를 먼저 보이면 사용·폐기·수정 뒤에도 옛 수량·가격이 입력 칸에 남는다
+ */
 export function useIngredientQuery(id: number, options?: QueryOptions) {
   return useQuery({
     queryKey: ingredientKeys.detail(id),
     queryFn: async (): Promise<IngredientDetailData> =>
       unwrap(await api.GET("/api/v1/user/ingredients/{id}", { params: { path: { id } } })),
+    gcTime: 0,
+    // 열려 있는 동안은 다시 받지 않는다: 위쪽 재료 줄만 새 값이 되고 입력 칸은 처음 값이라 어긋나고, 저장하면 다른 기기의 변경을 덮어쓴다
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     enabled: options?.enabled ?? true,
   });
 }
@@ -119,7 +131,12 @@ export function useCreateIngredientMutation() {
   return useMutation({
     mutationFn: async (body: CreateIngredientBody): Promise<IngredientDetailData> =>
       unwrap(await api.POST("/api/v1/user/ingredients", { body })),
-    onSuccess: () => invalidateIngredients(queryClient),
+    // 가격을 넣어 직접 등록한 재료는 그날 소비로 잡히므로(API 25·26) 나의 소비도 다시 받게 한다
+    onSuccess: () =>
+      Promise.all([
+        invalidateIngredients(queryClient),
+        queryClient.invalidateQueries({ queryKey: expenseKeys.all }),
+      ]),
   });
 }
 
@@ -129,7 +146,12 @@ export function useUpdateIngredientMutation(id: number) {
   return useMutation({
     mutationFn: async (body: UpdateIngredientBody): Promise<IngredientDetailData> =>
       unwrap(await api.PATCH("/api/v1/user/ingredients/{id}", { params: { path: { id } }, body })),
-    onSuccess: () => invalidateIngredients(queryClient),
+    // 수정하면 서버가 같은 재료의 직접 등록 기록(manual_ingredient_expenses)도 고치므로 나의 소비도 다시 받게 한다
+    onSuccess: () =>
+      Promise.all([
+        invalidateIngredients(queryClient),
+        queryClient.invalidateQueries({ queryKey: expenseKeys.all }),
+      ]),
   });
 }
 
@@ -143,5 +165,41 @@ export function useDeleteIngredientMutation(id: number) {
     // 지운 재료의 상세는 건드리지 않는다. 수정 화면이 아직 보고 있어서 지우거나 다시 받으면 이동하기 전에 404 화면이 잠깐 보인다.
     // 목록·요약만 다시 받는다(상세는 오래 쓰지 않으면 캐시에서 저절로 사라진다)
     onSuccess: () => invalidateLists(queryClient),
+  });
+}
+
+/**
+ * 재료 사용·폐기(API 18). 남은 양에서 amount를 빼고, 0이 되면 서버가 재료를 지운다(deleted).
+ * 어느 재료인지는 누를 때 정하므로 id를 변수로 받는다. 성공하면 목록·요약·상세와 나의 소비를 다시 받는다.
+ * 양이 모자라거나(INSUFFICIENT_QUANTITY) 이미 없는(INGREDIENT_NOT_FOUND) 경우도 화면 값이 낡은 것이라 똑같이 다시 받는다.
+ */
+export function useConsumeIngredientMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      ...body
+    }: ConsumeIngredientBody & { id: number }): Promise<ConsumeIngredientData> =>
+      unwrap(
+        await api.POST("/api/v1/user/ingredients/{id}/consume", {
+          params: { path: { id } },
+          body,
+        }),
+      ),
+    // 상세도 다시 받게 한다: 수정 화면이 예전 수량을 보이면 사용 기록이 생겨 수량을 고칠 수 없는데도 고치려 하게 된다.
+    // 폐기하면 나의 소비의 버린 식비(API 25)와 버린 식재료(API 72)가 바뀌므로 소비도 다시 받게 한다(사용은 구분하지 않고 같이)
+    onSuccess: () =>
+      Promise.all([
+        invalidateIngredients(queryClient),
+        queryClient.invalidateQueries({ queryKey: expenseKeys.all }),
+      ]),
+    onError: (error) => {
+      if (
+        isApiError(error) &&
+        (error.code === "INSUFFICIENT_QUANTITY" || error.code === "INGREDIENT_NOT_FOUND")
+      ) {
+        void invalidateIngredients(queryClient);
+      }
+    },
   });
 }

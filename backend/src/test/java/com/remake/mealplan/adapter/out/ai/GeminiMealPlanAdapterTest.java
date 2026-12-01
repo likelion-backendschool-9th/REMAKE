@@ -223,7 +223,7 @@ class GeminiMealPlanAdapterTest {
 						containsString("\"responseSchema\""),
 						containsString("\"propertyOrdering\":[\"menuPlan\",\"fridgePlan\",\"slots\"]"),
 						containsString("장보기를 줄이는 식단"),
-						containsString("끼니당 2개"),
+						containsString("끼니당 1가지 안, 식단표 전체에서 4종류 안"),
 						not(containsString("가벼운 식단")),
 						containsString("usableUntilDay"),
 						containsString("SHRIMP"),
@@ -249,17 +249,35 @@ class GeminiMealPlanAdapterTest {
 	}
 
 	@Test
-	void 호출_한도_초과_429는_공급자_오류다() {
-		server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
-				.body("{\"error\":{\"message\":\"Resource has been exhausted\"}}"));
+	void 지시문에는_끼니_완성도와_사야_할_재료_한도와_1인분_기준량이_들어간다() {
+		String instruction = MealPlanPrompt.systemInstruction(MealPurpose.BALANCED);
 
-		assertError(ErrorCode.AI_UPSTREAM_ERROR);
+		assertThat(instruction).contains("냉장고 재료를 되도록 2~3가지", "하나씩만 나눠 주지 않는다",
+				"끼니당 2가지 안, 식단표 전체에서 8종류 안", "사야 할 재료로도 다시 쓰지 않는다",
+				"재료가 1가지뿐인 요리는 만들지 않는다", "재료 3가지 이상(아침은 2가지 이상)", "1인분 기준량",
+				"기준량의 0.5~2배", "한 칸에 양을 몰아넣지 않는다", "밥과 곁들여 먹으라고",
+				"remainingAfter가 0보다 작아지는 칸에는 그 재료를 쓰지 않는다", "고기·생선은 1인분 150G를 넘기지 않는다");
+		assertThat(GeminiMealPlanAdapter.RESPONSE_SCHEMA.toString()).contains("stock", "remainingAfter");
+		for (MealPurpose purpose : MealPurpose.values()) {
+			assertThat(MealPlanPrompt.systemInstruction(purpose)).doesNotContain("%d", "%s");
+		}
 	}
 
 	@Test
 	void 과부하_503은_따로_구분하고_오류_코드는_공급자_오류다() {
 		server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE)
 				.body("{\"error\":{\"status\":\"UNAVAILABLE\"}}"));
+
+		assertThatThrownBy(() -> adapter.generate(request()))
+				.isInstanceOfSatisfying(MealPlanAiBusyException.class,
+						e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_UPSTREAM_ERROR));
+		server.verify();
+	}
+
+	@Test
+	void 분당_한도_초과_429도_과부하로_구분하고_오류_코드는_공급자_오류다() {
+		server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
+				.body("{\"error\":{\"status\":\"RESOURCE_EXHAUSTED\"}}"));
 
 		assertThatThrownBy(() -> adapter.generate(request()))
 				.isInstanceOfSatisfying(MealPlanAiBusyException.class,
@@ -388,6 +406,19 @@ class GeminiMealPlanAdapterTest {
 	void 칸_교체의_과부하_503은_쉬며_다시_부르지_않는_공급자_오류다() {
 		server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE)
 				.body("{\"error\":{\"status\":\"UNAVAILABLE\"}}"));
+
+		assertThatThrownBy(() -> adapter.replace(replaceRequest()))
+				.isInstanceOfSatisfying(BusinessException.class, e -> {
+					assertThat(e).isNotInstanceOf(MealPlanAiBusyException.class);
+					assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_UPSTREAM_ERROR);
+				});
+		server.verify();
+	}
+
+	@Test
+	void 칸_교체의_분당_한도_초과_429는_쉬며_다시_부르지_않는_공급자_오류다() {
+		server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
+				.body("{\"error\":{\"status\":\"RESOURCE_EXHAUSTED\"}}"));
 
 		assertThatThrownBy(() -> adapter.replace(replaceRequest()))
 				.isInstanceOfSatisfying(BusinessException.class, e -> {

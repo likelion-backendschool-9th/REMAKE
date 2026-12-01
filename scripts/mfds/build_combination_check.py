@@ -29,7 +29,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-CATALOG_SQL = ROOT / 'backend/src/main/resources/db/migration/V5__create_ingredient_catalog.sql'
+MIGRATION_DIR = ROOT / 'backend/src/main/resources/db/migration'
+CATALOG_SQL = MIGRATION_DIR / 'V5__create_ingredient_catalog.sql'
 DEFAULT_OUT = ROOT / 'backend/src/main/resources/mfds/combination-check.json'
 # 판정 비교용 기대값(Java MealPlanCombinationRulesJsonAdapterTest가 읽음)
 DEFAULT_EXPECTED = ROOT / 'backend/src/test/resources/mfds/combination-check-expected.json'
@@ -85,8 +86,10 @@ def read_tsv(name):
 
 
 def read_catalog():
-    """V5 마이그레이션의 재료 사전(이름 → (카테고리, 단위))."""
-    sql = CATALOG_SQL.read_text(encoding='utf-8')
+    """초기 사전과 이후 항목 추가 마이그레이션(이름 → (카테고리, 단위))."""
+    additions = sorted(MIGRATION_DIR.glob('V*__add_*_to_ingredient_catalog.sql'),
+                       key=lambda path: int(path.name.split('__', 1)[0][1:]))
+    sql = '\n'.join(path.read_text(encoding='utf-8') for path in [CATALOG_SQL, *additions])
     rows = re.findall(r"\('([A-Z_]+)',\s*'([^']+)',\s*'([A-Z]+)',\s*(?:NULL|\d+),\s*(?:true|false)\)", sql)
     return OrderedDict((name, (category, unit)) for category, name, unit in rows)
 

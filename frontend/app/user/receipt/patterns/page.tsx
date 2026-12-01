@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 
 /** p3.4 나의 소비 */
 export default function PatternsPage() {
-  return <PatternsContainer />;
+  return <PatternsContainer live />;
 }
