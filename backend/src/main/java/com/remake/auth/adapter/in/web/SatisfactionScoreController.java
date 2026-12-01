@@ -28,13 +28,13 @@ public class SatisfactionScoreController {
 	private final SaveSatisfactionScoresUseCase saveSatisfactionScoresUseCase;
 	private final GetSatisfactionScoresUseCase getSatisfactionScoresUseCase;
 
-	@Operation(summary = "만족도 점수 저장", description = "보낸 질문만 이번 회차의 값으로 덮어씁니다. 회차는 서버가 오늘 날짜로 정합니다. 테스트 계정이 아니면 NOT_FOUND입니다.")
+	@Operation(operationId = "saveSatisfactionScores", summary = "만족도 점수 저장", description = "보낸 질문의 점수와 과제의 후기만 이번 회차의 값으로 덮어씁니다(후기가 비어 있으면 그 과제의 후기를 지움). 회차는 서버가 오늘 날짜로 정합니다. 테스트 계정이 아니면 NOT_FOUND입니다.")
 	@PutMapping(PATH)
 	public SatisfactionScoreResponse save(@LoginUserId Long userId, @Valid @RequestBody SatisfactionScoreSaveRequest request) {
 		return SatisfactionScoreResponse.from(saveSatisfactionScoresUseCase.save(request.toCommand(userId)));
 	}
 
-	@Operation(summary = "저장한 만족도 점수 조회", description = "이번 회차에 저장한 점수만 돌려줍니다. 테스트 계정이 아니면 NOT_FOUND입니다.")
+	@Operation(operationId = "getSatisfactionScores", summary = "저장한 만족도 점수 조회", description = "이번 회차에 저장한 점수와 과제별 후기만 돌려줍니다. 테스트 계정이 아니면 NOT_FOUND입니다.")
 	@GetMapping(PATH)
 	public SatisfactionScoreResponse get(@LoginUserId Long userId) {
 		return SatisfactionScoreResponse.from(getSatisfactionScoresUseCase.get(userId));

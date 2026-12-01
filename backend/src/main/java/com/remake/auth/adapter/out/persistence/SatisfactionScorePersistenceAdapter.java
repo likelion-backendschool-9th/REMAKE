@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 class SatisfactionScorePersistenceAdapter implements SatisfactionScorePort {
 
 	private final SatisfactionScoreJpaRepository repository;
+	private final SatisfactionReviewJpaRepository reviewRepository;
 
 	@Override
 	public Map<String, Integer> findScores(Long userId, int round) {
@@ -32,5 +33,27 @@ class SatisfactionScorePersistenceAdapter implements SatisfactionScorePort {
 		for (QuestionScore score : scores) {
 			repository.upsert(userId, (short) round, score.questionCode(), (short) score.score(), now);
 		}
+	}
+
+	@Override
+	public Map<String, String> findReviews(Long userId, int round) {
+		Map<String, String> reviews = new LinkedHashMap<>();
+		for (SatisfactionReviewJpaEntity entity : reviewRepository.findByUserIdAndRoundOrderByTaskKey(userId,
+				(short) round)) {
+			reviews.put(entity.getTaskKey(), entity.getContent());
+		}
+		return reviews;
+	}
+
+	@Override
+	public void upsertReviews(Long userId, int round, List<TaskReview> reviews, LocalDateTime now) {
+		for (TaskReview review : reviews) {
+			reviewRepository.upsert(userId, (short) round, review.taskKey(), review.content(), now);
+		}
+	}
+
+	@Override
+	public void deleteReviews(Long userId, int round, List<String> taskKeys) {
+		reviewRepository.deleteByUserIdAndRoundAndTaskKeyIn(userId, (short) round, taskKeys);
 	}
 }

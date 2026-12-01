@@ -45,6 +45,15 @@ class SatisfactionScoreApiTest extends IntegrationTestSupport {
 				.content("{ \"answers\": " + answers + " }"));
 	}
 
+	private ResultActions saveBody(Long userId, String body) throws Exception {
+		return mockMvc.perform(as(userId, put(URL)).contentType(MediaType.APPLICATION_JSON).content(body));
+	}
+
+	private List<Map<String, Object>> reviewRows() {
+		return jdbcTemplate.queryForList(
+				"SELECT user_id, round, task_key, content FROM test_satisfaction_reviews ORDER BY round, task_key");
+	}
+
 	private List<Map<String, Object>> rows() {
 		return jdbcTemplate.queryForList(
 				"SELECT user_id, round, question_code, score FROM test_satisfaction_scores ORDER BY round, question_code");
@@ -227,5 +236,170 @@ class SatisfactionScoreApiTest extends IntegrationTestSupport {
 		jdbcTemplate.update("DELETE FROM users WHERE id = ?", tester);
 
 		assertThat(rows()).isEmpty();
+	}
+
+	@Test
+	void 후기는_점수와_함께_저장하고_조회에_과제_키_순으로_나온다() throws Exception {
+		saveBody(tester, """
+				{ "answers": [{"questionCode":"receipt_read","score":4}],
+				  "reviews": [{"taskKey":"recipe","content":"결과가 빨리 나와서 좋았어요"},
+				              {"taskKey":"meal","content":"알림이 늦게 왔어요"}] }
+				""")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.round").value(1))
+				.andExpect(jsonPath("$.scores.length()").value(1))
+				.andExpect(jsonPath("$.reviews.length()").value(2))
+				.andExpect(jsonPath("$.reviews[0].taskKey").value("meal"))
+				.andExpect(jsonPath("$.reviews[0].content").value("알림이 늦게 왔어요"))
+				.andExpect(jsonPath("$.reviews[1].taskKey").value("recipe"));
+
+		mockMvc.perform(as(tester, get(URL)))
+				.andExpect(jsonPath("$.reviews.length()").value(2))
+				.andExpect(jsonPath("$.reviews[1].content").value("결과가 빨리 나와서 좋았어요"));
+		assertThat(reviewRows()).hasSize(2);
+	}
+
+	@Test
+	void 점수_없이_후기만_보내도_저장된다() throws Exception {
+		saveBody(tester, """
+				{ "reviews": [{"taskKey":"receipt","content":"수량이 조금 달랐어요"}] }
+				""")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.scores").isEmpty())
+				.andExpect(jsonPath("$.reviews[0].taskKey").value("receipt"));
+		assertThat(rows()).isEmpty();
+		assertThat(reviewRows()).hasSize(1);
+	}
+
+	@Test
+	void 후기를_다시_보내면_덮어쓰고_빈_글을_보내면_그_과제의_후기를_지운다() throws Exception {
+		saveBody(tester, """
+				{ "reviews": [{"taskKey":"recipe","content":"처음 후기"},{"taskKey":"meal","content":"식단 후기"}] }
+				""").andExpect(status().isOk());
+
+		clock.advance(Duration.ofMinutes(5));
+		saveBody(tester, """
+				{ "reviews": [{"taskKey":"recipe","content":"고친 후기"},{"taskKey":"meal","content":"   "}] }
+				""")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.reviews.length()").value(1))
+				.andExpect(jsonPath("$.reviews[0].taskKey").value("recipe"))
+				.andExpect(jsonPath("$.reviews[0].content").value("고친 후기"));
+
+		assertThat(reviewRows()).hasSize(1);
+		Map<String, Object> times = jdbcTemplate.queryForMap(
+				"SELECT created_at, updated_at FROM test_satisfaction_reviews WHERE task_key = 'recipe'");
+		assertThat(times.get("updated_at")).isNotEqualTo(times.get("created_at"));
+	}
+
+	@Test
+	void 후기를_비워서만_보내면_지울_후기가_없어도_저장_요청으로_받는다() throws Exception {
+		saveBody(tester, """
+				{ "reviews": [{"taskKey":"recipe","content":""}] }
+				""").andExpect(status().isOk()).andExpect(jsonPath("$.reviews").isEmpty());
+		assertThat(reviewRows()).isEmpty();
+	}
+
+	@Test
+	void 앞뒤_공백은_잘라서_저장하고_줄바꿈은_그대로_둔다() throws Exception {
+		saveBody(tester, """
+				{ "reviews": [{"taskKey":"recipe","content":"  첫 줄\\n둘째 줄  "}] }
+				""")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.reviews[0].content").value("첫 줄\n둘째 줄"));
+	}
+
+	@Test
+	void 후기는_500자까지_받고_501자는_400이다() throws Exception {
+		saveBody(tester, "{ \"reviews\": [{\"taskKey\":\"recipe\",\"content\":\"" + "가".repeat(500) + "\"}] }")
+				.andExpect(status().isOk());
+		assertThat(reviewRows()).hasSize(1);
+
+		saveBody(tester, "{ \"reviews\": [{\"taskKey\":\"meal\",\"content\":\"" + "가".repeat(501) + "\"}] }")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+		assertThat(reviewRows()).hasSize(1);
+	}
+
+	@Test
+	void 후기에_NUL_문자가_있으면_500이_아니라_400이다() throws Exception {
+		saveBody(tester, "{ \"reviews\": [{\"taskKey\":\"recipe\",\"content\":\"가\\u0000나\"}] }")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+		assertThat(reviewRows()).isEmpty();
+	}
+
+	@Test
+	void 없는_과제_키와_중복_과제와_네_개_이상과_글_누락은_400이다() throws Exception {
+		saveBody(tester, """
+				{ "reviews": [{"taskKey":"unknown","content":"글"}] }
+				""").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+		saveBody(tester, """
+				{ "reviews": [{"taskKey":"recipe","content":"가"},{"taskKey":"recipe","content":"나"}] }
+				""").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+		saveBody(tester, """
+				{ "reviews": [{"taskKey":"recipe","content":"1"},{"taskKey":"receipt","content":"2"},
+				              {"taskKey":"meal","content":"3"},{"taskKey":"meal","content":"4"}] }
+				""").andExpect(status().isBadRequest());
+		saveBody(tester, """
+				{ "reviews": [{"taskKey":"recipe"}] }
+				""").andExpect(status().isBadRequest());
+		saveBody(tester, "{}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+		assertThat(reviewRows()).isEmpty();
+	}
+
+	@Test
+	void 점수가_잘못되면_같이_보낸_후기도_저장하지_않는다() throws Exception {
+		saveBody(tester, """
+				{ "answers": [{"questionCode":"no_such_question","score":3}],
+				  "reviews": [{"taskKey":"recipe","content":"후기"}] }
+				""").andExpect(status().isBadRequest());
+		assertThat(reviewRows()).isEmpty();
+		assertThat(rows()).isEmpty();
+	}
+
+	@Test
+	void 후기도_회차와_계정별로_따로_저장된다() throws Exception {
+		Long other = createUser(AuthProvider.TEST, "tester02");
+		saveBody(tester, """
+				{ "reviews": [{"taskKey":"recipe","content":"1차 후기"}] }
+				""").andExpect(jsonPath("$.round").value(1));
+		saveBody(other, """
+				{ "reviews": [{"taskKey":"recipe","content":"다른 테스터 후기"}] }
+				""").andExpect(status().isOk());
+
+		mockMvc.perform(as(other, get(URL))).andExpect(jsonPath("$.reviews[0].content").value("다른 테스터 후기"));
+
+		clock.setNow(ZonedDateTime.of(2026, 12, 7, 9, 0, 0, 0, MutableClock.ZONE));
+		mockMvc.perform(as(tester, get(URL)))
+				.andExpect(jsonPath("$.round").value(2))
+				.andExpect(jsonPath("$.reviews").isEmpty());
+		saveBody(tester, """
+				{ "reviews": [{"taskKey":"recipe","content":"2차 후기"}] }
+				""").andExpect(jsonPath("$.reviews[0].content").value("2차 후기"));
+
+		assertThat(reviewRows()).hasSize(3);
+	}
+
+	@Test
+	void 테스트_계정이_아니면_후기도_NOT_FOUND다() throws Exception {
+		Long normal = createUser();
+		saveBody(normal, """
+				{ "reviews": [{"taskKey":"recipe","content":"후기"}] }
+				""").andExpect(status().isNotFound());
+		assertThat(reviewRows()).isEmpty();
+	}
+
+	@Test
+	void 후기도_이용_기록_이벤트로_남지_않고_users_행을_지우면_함께_지워진다() throws Exception {
+		saveBody(tester, """
+				{ "reviews": [{"taskKey":"recipe","content":"후기"}] }
+				""").andExpect(status().isOk());
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM events", Integer.class)).isZero();
+
+		jdbcTemplate.update("DELETE FROM users WHERE id = ?", tester);
+		assertThat(reviewRows()).isEmpty();
 	}
 }

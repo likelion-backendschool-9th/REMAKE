@@ -11,14 +11,22 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** 만족도 점수 저장 요청(#441). 회차는 보내지 않는다. 서버가 오늘 날짜로 정한다. */
+/**
+ * 만족도 점수·후기 저장 요청(#441). 회차는 보내지 않는다. 서버가 오늘 날짜로 정한다.
+ * 점수와 후기는 둘 다 선택이지만 하나도 없으면 서버가 INVALID_INPUT으로 거절한다.
+ */
 public record SatisfactionScoreSaveRequest(
 		@Schema(description = "저장할 점수. 보낸 질문만 이번 회차의 값으로 덮어쓴다(질문 12개)")
-		@NotEmpty @Size(max = 12) List<@Valid @NotNull Answer> answers) {
+		@Size(max = 12) List<@Valid @NotNull Answer> answers,
+		@Schema(description = "저장할 과제별 후기(recipe·receipt·meal). 보낸 과제만 덮어쓰고, 글이 비어 있으면 그 과제의 후기를 지운다")
+		@Size(max = 3) List<@Valid @NotNull Review> reviews) {
+
+	/** NUL 문자(\u0000)는 PostgreSQL이 문자열로 저장하지 못해 검사 없이 DB까지 가면 500이 된다 */
+	private static final String NO_NUL_REGEX = "[^\\u0000]*";
 
 	public record Answer(
 			@Schema(description = "질문 코드", example = "receipt_read")
@@ -28,9 +36,20 @@ public record SatisfactionScoreSaveRequest(
 			@NotNull @DecimalMin("1") @DecimalMax("5") @Digits(integer = 1, fraction = 0) BigDecimal score) {
 	}
 
+	public record Review(
+			@Schema(description = "과제 키(recipe·receipt·meal)", example = "recipe")
+			@NotBlank @Size(max = 10) String taskKey,
+			@Schema(description = "후기 글. 최대 500자. 비워 보내면 이 과제의 후기를 지운다", example = "결과가 빨리 나와서 좋았어요")
+			@NotNull @Size(max = 500) @Pattern(regexp = NO_NUL_REGEX, message = "사용할 수 없는 문자가 들어 있습니다.") String content) {
+	}
+
 	SaveSatisfactionScoresUseCase.Command toCommand(Long userId) {
-		return new SaveSatisfactionScoresUseCase.Command(userId, answers.stream()
+		List<SaveSatisfactionScoresUseCase.Answer> answerList = answers == null ? List.of() : answers.stream()
 				.map(answer -> new SaveSatisfactionScoresUseCase.Answer(answer.questionCode(), answer.score().intValueExact()))
-				.toList());
+				.toList();
+		List<SaveSatisfactionScoresUseCase.Review> reviewList = reviews == null ? List.of() : reviews.stream()
+				.map(review -> new SaveSatisfactionScoresUseCase.Review(review.taskKey(), review.content()))
+				.toList();
+		return new SaveSatisfactionScoresUseCase.Command(userId, answerList, reviewList);
 	}
 }
