@@ -55,6 +55,6 @@ export const P7_STATES: PreviewState[] = [
     slug: "cart-loading",
     label: "p7-장바구니-불러오는 중 (실제 라우트 처음 상태, 피그마 없음)",
     route: ROUTE,
-    render: () => <CartContainer />,
+    render: () => <CartContainer isPreview />,
   },
 ];
