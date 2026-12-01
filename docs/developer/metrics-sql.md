@@ -26,7 +26,7 @@
 
 1. 앱 PostgreSQL에 접속합니다(로컬: `backend/docker-compose.yml` + `backend/.env`).
 2. `backend/sql/metrics/core_metrics_m00_m20.sql`을 엽니다.
-3. 실행할 블록의 `params` CTE에서 `period_from` / `period_to`를 맞춥니다(한국 로컬 시각, 반개구간).
+3. 실행할 블록의 `params` CTE에서 `period_from` / `period_to`를 맞춥니다(한국 로컬 시각, 반개구간). M15에는 `as_of`도 있습니다. 확인할 날이 그 날짜보다 이전인 가입만 분모에 넣습니다.
 4. **지표 블록을 하나씩** 실행합니다(파일 전체를 한 번에 돌리는 스크립트가 아닙니다).
 
 기간 프리셋(어드민 API 61–63과 같은 의미):
@@ -63,7 +63,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 | M12 | 장바구니 → 냉장고 | E34, E62, E65, E82 | 사용자 삭제는 보조 |
 | M13 | 공유 작성 완료율 | E71, E72 | |
 | M14 | 공유 저장율·신고율 | E44, E70, E74 | `save_source=shared` |
-| M15 | D1·D7·WAU | E01, E11 | 가입일 코호트 |
+| M15 | D1·D7·WAU | E01, E11 | 가입일 코호트. 분모는 확인할 날이 `as_of`보다 이전인 가입만. 없으면 rate는 `NULL` |
 | M16 | 호출 수·한도 소진 | E07, E30/31, E40/41, E53/54, E75, E80/81 | |
 | M17 | 핵심·영수증 퍼널 | E09, E11, E13, E22, E40, E49, E28, E34 | 고유 사용자 |
 | M18 | 버린 식재료 금액 | E26 | `has_price=true` 합 |
