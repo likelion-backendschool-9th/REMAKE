@@ -176,7 +176,8 @@ Source: WBS v2 §3 "Frontend URL" (2026-11-22). Format `/{role}/{feature}/{resou
 | `/user/recipe/recipes/[id]/cook`             | p4.1.1.2 Cook deduction                   |                                                                                  |
 | `/user/recipe/shared-recipes`                | p4.1.4 Weekly popular recipes             | Ranking, search                                                                  |
 | `/user/recipe/shared-recipes/new`            | p4.1.1.1 Share recipe                     |                                                                                  |
-| `/user/recipe/shared-recipes/[id]`           | p4.1.4.1 Shared recipe detail             | Report sheet inside                                                              |
+| `/user/recipe/shared-recipes/[id]`           | p4.1.4.1 Shared recipe detail             | Report sheet. Owner (`canDelete`): p4.1.4.2 menu (delete / edit), no save bar    |
+| `/user/recipe/shared-recipes/[id]/edit`      | p4.1.4.2.1 Edit my shared recipe          | Title and photo only. No update API yet                                          |
 | `/user/meal-plan/calendar`                   | p5 Meal plan                              | Empty state, month calendar, day sheet, ⋮ sheet (delete / replace)               |
 | `/user/meal-plan/meal-plans/new`             | p5 Meal-plan setup                        | Overlap modal and quota-used-up inside. Generation is async (§5)                 |
 | `/user/notification/notifications`           | p6 Notifications                          |                                                                                  |

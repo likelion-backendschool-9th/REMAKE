@@ -176,7 +176,8 @@ components/Button/
 | `/user/recipe/recipes/[id]/cook`             | p4.1.1.2 요리 완료 재료 차감      |                                                                            |
 | `/user/recipe/shared-recipes`                | p4.1.4 금주의 인기 레시피         | 랭킹, 검색                                                                 |
 | `/user/recipe/shared-recipes/new`            | p4.1.1.1 레시피 공유 작성         |                                                                            |
-| `/user/recipe/shared-recipes/[id]`           | p4.1.4.1 공유 레시피 상세         | 신고 시트가 이 화면 안                                                     |
+| `/user/recipe/shared-recipes/[id]`           | p4.1.4.1 공유 레시피 상세         | 신고 시트. 작성자(`canDelete`)는 p4.1.4.2 메뉴(삭제·수정), 저장 바 없음    |
+| `/user/recipe/shared-recipes/[id]/edit`      | p4.1.4.2.1 내 공유 레시피 수정    | 제목·사진만. 수정 API는 아직 없음                                          |
 | `/user/meal-plan/calendar`                   | p5 식단표                         | 빈 화면, 월 달력, 날짜 시트, ⋮ 시트(삭제·교체)                             |
 | `/user/meal-plan/meal-plans/new`             | p5 식단표 생성 설정               | 겹침 모달, 횟수 소진이 이 화면 안. 생성은 비동기(§5)                       |
 | `/user/notification/notifications`           | p6 알림                           |                                                                            |

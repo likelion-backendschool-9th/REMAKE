@@ -102,7 +102,7 @@ export function recipeResultPath(recipeId: number): string {
   return `/user/recipe/results/${recipeId}`;
 }
 
-/** 공유 레시피 상세 주소(p4.1.4.1) */
+/** 공유 레시피 상세 주소(p4.1.4.1, 작성자면 p4.1.4.2) */
 export function sharedRecipePath(
   sharedRecipeId: number,
   context?: { from: "top3" | "ranking" | "search"; rank: number | null },
@@ -119,6 +119,11 @@ export function sharedRecipePath(
           : "11-100"
       : "none";
   return `${path}?from=${context.from}&rankBucket=${bucket}`;
+}
+
+/** 내 공유 레시피 수정 주소(p4.1.4.2.1). 작성자 메뉴 "공유 레시피 수정"에서 연다 */
+export function sharedRecipeEditPath(sharedRecipeId: number): string {
+  return `${SHARED_RECIPES_PATH}/${sharedRecipeId}/edit`;
 }
 
 /**
