@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { Badge } from "@/components/Badge/Badge";
 import { Logo } from "@/components/Logo/Logo";
+import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
 import { TextButton } from "@/components/TextButton/TextButton";
 
 import {
@@ -43,12 +44,17 @@ export function AdminLayout({
   const currentMenu = activeMenu ?? findActiveMenu(pathname);
 
   return (
-    <div className={styles.layout}>
+    <OverlayScroll className={styles.layout} contentClassName={styles.layoutBody}>
       {/* 키보드 사용자가 반복되는 사이드 메뉴를 건너뛰고 본문으로 가는 링크(blueprint §6.2). 포커스를 받을 때만 보인다 */}
       <a href={`#${MAIN_ID}`} className={styles.skipLink}>
         본문 바로가기
       </a>
-      <nav className={styles.side} aria-label="운영자 메뉴">
+      <OverlayScroll
+        as="nav"
+        className={styles.side}
+        contentClassName={styles.sideBody}
+        aria-label="운영자 메뉴"
+      >
         <div className={styles.brand}>
           <Logo />
           <Badge tone="primary">운영자</Badge>
@@ -103,11 +109,11 @@ export function AdminLayout({
             서비스로 돌아가기
           </TextButton>
         </div>
-      </nav>
+      </OverlayScroll>
 
       <main id={MAIN_ID} className={styles.main} tabIndex={-1}>
         {children}
       </main>
-    </div>
+    </OverlayScroll>
   );
 }

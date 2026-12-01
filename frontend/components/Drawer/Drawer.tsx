@@ -3,6 +3,7 @@
 import { type ReactNode, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 
+import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { useDialogLayer } from "@/hooks/useDialogLayer";
 import { useIsClient } from "@/hooks/useIsClient";
@@ -42,13 +43,14 @@ export function Drawer({
 
   return createPortal(
     <div ref={layerRef} className={styles.layer}>
-      <div
+      <OverlayScroll
         role="dialog"
         aria-modal="true"
         aria-labelledby={hideTitle ? undefined : titleId}
         aria-label={hideTitle ? title : undefined}
         tabIndex={-1}
         className={styles.drawer}
+        contentClassName={styles.scrollBody}
       >
         <SubHeader
           title={hideTitle ? undefined : title}
@@ -57,7 +59,7 @@ export function Drawer({
           onBack={onClose}
         />
         <div className={contentClassName ?? styles.content}>{children}</div>
-      </div>
+      </OverlayScroll>
     </div>,
     document.body,
   );

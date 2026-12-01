@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
+
 import { ADMIN_PATHS, type MetricsTab } from "../../../../_lib/admin-menu";
 import { METRICS_TABS } from "../../_lib/metrics";
 
@@ -11,7 +13,13 @@ import styles from "./MetricsTabs.module.css";
  */
 export function MetricsTabs({ activeTab }: { activeTab: MetricsTab }) {
   return (
-    <nav className={styles.tabs} aria-label="기능별 지표 탭">
+    <OverlayScroll
+      as="nav"
+      axis="x"
+      className={styles.tabs}
+      contentClassName={styles.track}
+      aria-label="기능별 지표 탭"
+    >
       {METRICS_TABS.map((item) => (
         <Link
           key={item.tab}
@@ -22,6 +30,6 @@ export function MetricsTabs({ activeTab }: { activeTab: MetricsTab }) {
           {item.label}
         </Link>
       ))}
-    </nav>
+    </OverlayScroll>
   );
 }

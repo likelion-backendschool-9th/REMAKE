@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
 import { cx } from "@/lib/cx";
 
 import styles from "./TopTabs.module.css";
@@ -19,7 +20,13 @@ type TopTabsProps = {
  */
 export function TopTabs({ tabs, activeHref, className }: TopTabsProps) {
   return (
-    <nav className={cx(styles.tabs, className)} aria-label="주요 메뉴">
+    <OverlayScroll
+      as="nav"
+      axis="x"
+      className={cx(styles.tabs, className)}
+      contentClassName={styles.track}
+      aria-label="주요 메뉴"
+    >
       {tabs.map((tab) => (
         <Link
           key={tab.href}
@@ -30,6 +37,6 @@ export function TopTabs({ tabs, activeHref, className }: TopTabsProps) {
           {tab.label}
         </Link>
       ))}
-    </nav>
+    </OverlayScroll>
   );
 }

@@ -2,6 +2,7 @@
 
 import { type PointerEvent, type ReactNode, useRef, useState } from "react";
 
+import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
 import { cx } from "@/lib/cx";
 
 import styles from "./DraggableSheet.module.css";
@@ -118,9 +119,10 @@ export function DraggableSheet({
           <span className={styles.grip} aria-hidden="true" />
         </button>
         {/* 접혔을 때는 시트 아래쪽(펼친 높이 - 접힌 높이)이 화면 밖이라 그만큼 여백을 더해 끝까지 스크롤되게 한다 */}
-        <div
+        <OverlayScroll
           className={styles.content}
-          style={
+          contentClassName={styles.scrollBody}
+          contentStyle={
             isExpanded
               ? undefined
               : {
@@ -129,7 +131,7 @@ export function DraggableSheet({
           }
         >
           {children}
-        </div>
+        </OverlayScroll>
       </section>
     </>
   );

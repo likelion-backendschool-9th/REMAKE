@@ -1,3 +1,4 @@
+import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
 import type { LegalBlock, LegalDocumentData } from "@/lib/legal/types";
 
 import styles from "./LegalDocument.module.css";
@@ -54,7 +55,7 @@ function Block({ block }: { block: LegalBlock }) {
       );
     case "table":
       return (
-        <div className={styles.tableWrap}>
+        <OverlayScroll axis="x" className={styles.tableWrap}>
           <table className={styles.table}>
             <thead>
               <tr>
@@ -75,7 +76,7 @@ function Block({ block }: { block: LegalBlock }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </OverlayScroll>
       );
   }
 }

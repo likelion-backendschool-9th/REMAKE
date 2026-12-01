@@ -3,6 +3,7 @@
 import { type ReactNode, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 
+import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
 import { SheetHeader } from "@/components/SheetHeader/SheetHeader";
 import { useDialogLayer } from "@/hooks/useDialogLayer";
 import { useIsClient } from "@/hooks/useIsClient";
@@ -36,17 +37,18 @@ export function InputSheet({ isOpen, onClose, title, children, footer }: InputSh
   return createPortal(
     <div ref={layerRef} className={styles.layer}>
       <div className={styles.dim} onClick={onClose} aria-hidden="true" />
-      <div
+      <OverlayScroll
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
         className={styles.sheet}
+        contentClassName={styles.scrollBody}
       >
         <SheetHeader title={title} titleId={titleId} onClose={onClose} />
         {children}
         {footer}
-      </div>
+      </OverlayScroll>
     </div>,
     document.body,
   );
