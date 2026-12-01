@@ -14,12 +14,11 @@ import com.remake.user.domain.UserRole;
 import jakarta.servlet.http.Cookie;
 
 /**
- * {@code /api/v1/admin/**}의 접근 제어(#84). 어드민 API 61~71은 아직 없어서 권한 게이트만 확인한다.
- * 어드민 API가 생기면 아래 "없는 경로" 대신 실제 엔드포인트로 바꾼다.
+ * {@code /api/v1/admin/**}의 접근 제어(#84). 모든 어드민 API가 같은 규칙을 쓰므로 신고 목록 API(65)로 권한 규칙을 확인한다.
  */
 class AdminAccessApiTest extends IntegrationTestSupport {
 
-	private static final String ADMIN_PATH = "/api/v1/admin/access-check";
+	private static final String ADMIN_PATH = "/api/v1/admin/reports";
 
 	@Autowired
 	private JwtTokenPort jwtTokens;
@@ -31,9 +30,9 @@ class AdminAccessApiTest extends IntegrationTestSupport {
 		jdbcTemplate.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", adminId);
 		Cookie access = new Cookie("ACCESS_TOKEN", jwtTokens.issueAccessToken(adminId, UserRole.ADMIN));
 
-		// 권한 게이트를 통과했으므로 403이 아니다. 아직 이 경로에 핸들러가 없어 404가 나온다.
+		// 권한 게이트를 통과해 목록 API가 응답한다(신고가 없어도 빈 목록으로 200).
 		mockMvc.perform(get(ADMIN_PATH).cookie(access))
-				.andExpect(status().isNotFound());
+				.andExpect(status().isOk());
 	}
 
 	@Test

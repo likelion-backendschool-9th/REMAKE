@@ -34,7 +34,7 @@ public final class UserSanctionPolicy {
 		return Optional.of(step((int) confirmedViolations + 1));
 	}
 
-	static Step step(int level) {
+	public static Step step(int level) {
 		return switch (level) {
 			case 1 -> new Step(1, Type.SHARE_BAN, 7);
 			case 2 -> new Step(2, Type.SHARE_BAN, 30);
@@ -44,3 +44,4 @@ public final class UserSanctionPolicy {
 		};
 	}
 }
+
