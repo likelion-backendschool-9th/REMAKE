@@ -17,6 +17,7 @@ export function ReportListScreen() {
       done={list.done}
       pendingCount={list.pendingCount}
       hasError={list.isError}
+      onRetry={() => void list.query.refetch()}
       footer={<LoadMore query={list.query} errorMessage="신고 목록을 더 불러오지 못했어요" />}
     />
   );

@@ -55,6 +55,8 @@ type ReportDetailContainerProps = {
   report?: ReportDetail;
   /** 불러오기 실패 */
   hasError?: boolean;
+  /** 불러오기 실패 화면의 "다시 시도" 버튼이 부르는 함수. 없으면 버튼을 그리지 않는다 */
+  onRetry?: () => void;
   /** 미리보기에서 확인창을 바로 열 때 쓴다(a4.1 위반 확인·문제 없음 확인·글 삭제 확인) */
   initialAction?: ReportAction;
   /** 미리보기에서 토스트를 바로 띄울 때 쓴다(처리 완료 / 이미 처리됨) */
@@ -73,6 +75,7 @@ type ReportDetailContainerProps = {
 export function ReportDetailContainer({
   report,
   hasError = false,
+  onRetry,
   initialAction,
   initialToast,
   onAction,
@@ -121,7 +124,7 @@ export function ReportDetailContainer({
       </Link>
 
       {hasError ? (
-        <AdminLoadError title="신고 내용을 불러오지 못했어요" />
+        <AdminLoadError title="신고 내용을 불러오지 못했어요" onRetry={onRetry} />
       ) : !report ? (
         <DetailSkeleton />
       ) : (

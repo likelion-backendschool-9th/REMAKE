@@ -17,6 +17,8 @@ export function ReportDetailScreen({ sharedRecipeId }: ReportDetailScreenProps) 
     <ReportDetailContainer
       report={detail.data}
       hasError={sharedRecipeId === null || detail.isError}
+      // 잘못된 주소(null)는 다시 불러와도 같으므로 버튼을 두지 않는다
+      onRetry={sharedRecipeId === null ? undefined : () => void detail.refetch()}
       onAction={(action) => handle.mutateAsync(action)}
       isActionPending={handle.isPending}
     />

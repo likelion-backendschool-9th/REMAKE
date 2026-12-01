@@ -34,6 +34,8 @@ type ReportListContainerProps = {
   pendingCount?: number;
   /** 불러오기 실패(a0-불러오기 실패와 같은 방식) */
   hasError?: boolean;
+  /** 불러오기 실패 화면의 "다시 시도" 버튼이 부르는 함수. 없으면 버튼을 그리지 않는다 */
+  onRetry?: () => void;
   /** 주소에 탭이 없을 때 처음 보일 탭 */
   initialTab?: ReportTab;
   /** 목록 아래 더 불러오기 영역(LoadMore). 불러오기 실패 화면에서는 그리지 않는다 */
@@ -50,6 +52,7 @@ export function ReportListContainer({
   done,
   pendingCount,
   hasError = false,
+  onRetry,
   initialTab = "pending",
   footer,
 }: ReportListContainerProps) {
@@ -74,7 +77,7 @@ export function ReportListContainer({
       />
 
       {hasError ? (
-        <AdminLoadError title="신고 목록을 불러오지 못했어요" />
+        <AdminLoadError title="신고 목록을 불러오지 못했어요" onRetry={onRetry} />
       ) : (
         <>
           {tab === "pending" ? (
