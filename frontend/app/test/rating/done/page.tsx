@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 
 /** 평가를 보낸 직후 안내(/test/rating/done). "내가 준 평가 보기"로 보낸 평가를 확인한다. */
 export default function TestRatingDonePage() {
-  return <RatingDoneContainer />;
+  return <RatingDoneContainer kind="sent" />;
 }
