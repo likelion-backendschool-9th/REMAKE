@@ -220,8 +220,13 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
         },
         onError: (error) => {
           if (startedCaptureRef.current !== current.capture) return;
-          showError(error);
           const invalid = receiptItemFieldError(error);
+          if (invalid?.field === "confirmedUnit") {
+            trackErrorShown(error);
+            toast.show("단위가 바뀌어 수량을 다시 입력해 주세요");
+          } else {
+            showError(error);
+          }
           const item = invalid ? current.result.items[invalid.index] : undefined;
           if (!invalid || !item || latestSession.current !== current) return;
           handlingItemError.current = true;
