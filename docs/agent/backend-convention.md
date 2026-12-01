@@ -35,7 +35,7 @@ com.remake
     └── common                  Shared classes such as BaseCreatedEntity, BaseTimeEntity, the duplicate-request filter
 ```
 
-Feature folders and tables (ERD v3):
+Feature folders and tables (ERD v4):
 
 | Feature folder | Tables |
 |---|---|
@@ -59,9 +59,9 @@ Rules:
 - Controllers call only `UseCase` interfaces.
 - Services call only their own feature's `Port` interfaces and other features' `UseCase` interfaces.
 - Only JPA entities extend the shared base classes. Domain objects do not.
-  - Tables whose values are updated (users, ingredients, meal_plan_slots, cart_items, shared_recipes) extend `BaseTimeEntity` (`created_at` + `updated_at`). Confirmed receipts are never edited, so `receipts` and `receipt_items` extend `BaseCreatedEntity`.
+  - Tables whose values are updated (users, subscriptions, ingredients, meal_plans, meal_plan_slots, cart_items, shared_recipes) extend `BaseTimeEntity` (`created_at` + `updated_at`). Confirmed receipts are never edited, so `receipts` and `receipt_items` extend `BaseCreatedEntity`.
   - All other tables extend `BaseCreatedEntity` (`created_at`).
-  - Join tables, reference data, daily aggregates, and `events` extend neither.
+  - Join tables, reference data, and `events` extend neither. There is no daily aggregate table.
 
 ### Using another feature's data
 
@@ -131,7 +131,7 @@ Use the same word in code, DB, and API.
 | 수량 / 단위 (quantity / unit) | `amount` / `unit` |
 | 영수증 (receipt) | `receipt` |
 | 레시피 (recipe) | `recipe` |
-| 요리했어요(요리 기록) (cooked, cook log) | `cook` / `cookLog` |
+| 요리했어요 (cooked) | `cook` (`CookRecipeUseCase`, `POST /user/recipes/{id}/cook`). No `recipe_cook_logs` table. Deduction is `ingredient_logs` (`USED`), completion is the `cook_completed` event, and today's meal slot stores `cooked_at` |
 | 식단표 / 식단 칸 (meal plan / meal plan slot) | `mealPlan` / `mealPlanSlot` |
 | 장바구니 (cart) | `cart` |
 | 공유 레시피 (shared recipe) | `sharedRecipe` |
@@ -156,7 +156,7 @@ Use the same word in code, DB, and API.
 
 ## Responses and errors
 
-On success, return the Response DTO as-is without a wrapper. Never create success wrapper classes such as `ApiResponse` or `CommonResponse` (`{ data, meta }`, etc.). Distinguish success and failure by HTTP status code: 201 for creation, 204 for deletion without a body, 202 for accepted-now-processed-later (event collection), 200 for other successes.
+On success, return the Response DTO as-is without a wrapper. Never create success wrapper classes such as `ApiResponse` or `CommonResponse` (`{ data, meta }`, etc.). Distinguish success and failure by HTTP status code: 201 for creation, 204 for deletion without a body, 202 for accepted-now-processed-later (event collection and meal-plan generation), 200 for other successes.
 
 Paginate growing lists in this shape (`?page=0&size=20`, `PageResponse.from(page, XxxResponse::from)`). Do not use cursor pagination. Return fixed-size reference data (ingredient categories, etc.) as a plain array without paging.
 
@@ -179,7 +179,7 @@ On failure, every API returns this shape. Include `fieldErrors` (`{ field, messa
 - Format dates as `2026-12-21` and timestamps as `2026-11-15T09:00:00+09:00`. Money is an integer in won.
   - Use `LocalDate` and `LocalDateTime` in DTOs as-is. `global/config/JacksonConfig` adds `+09:00`, so do not convert to `OffsetDateTime` or strings in DTOs. Fractions of a second are dropped.
   - A timestamp received in a request with another offset (`Z`, etc.) is converted to Korea time; one without an offset is treated as Korea time.
-- Use camelCase field names. Return enum values as their names (UPPER_SNAKE_CASE, `FRIDGE`, `SHARED_COPY`). Use the enum type itself in DTOs.
+- Use camelCase field names. Return enum values as their names (UPPER_SNAKE_CASE, `FRIDGE`, `USED`). There is no shared-copy source. Use the enum type itself in DTOs.
 - When a value is missing, return the field as `null`; do not omit it.
 - Never return domain objects or JPA entities directly; convert them to Response DTOs.
 - The frontend generates its API client from the OpenAPI document (`pnpm gen:api`). Declare controller return types as concrete DTOs; never return `Object` or `Map`. The document is at `/v3/api-docs` on the local backend and the UI at `/swagger-ui.html`. APIs that need login declare cookie authentication in Swagger with `@SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)` (OpenAPI `apiKey`, `in: cookie`, name `ACCESS_TOKEN`), matching #42.
@@ -209,7 +209,7 @@ Build new APIs by following the ingredient category list (`GET /api/v1/user/ingr
 - Scope every query to the token owner. Another user's resource returns 404 (`*_NOT_FOUND`), not 403, so its existence is not leaked.
 - Generate a `traceId` per request, put it in the MDC log context, and return it in error responses. Never return stack traces, SQL, or provider error text.
 - Time limits: normal requests 10 s, OCR 30 s, AI recipe generation 60 s (meal-plan generation replies 202 and runs as a server job; its limit is (open, #122)). Convert upstream timeouts to `OCR_TIMEOUT` / `AI_TIMEOUT` and provider errors to `OCR_UPSTREAM_ERROR` / `AI_UPSTREAM_ERROR`.
-- Business rules (limits, units, expiry states, receipt retention) are in [`spec/domain-rules.md`](spec/domain-rules.md). Table-level rules (optimistic lock, deletion, retention) are in the [ERD](erd.md).
+- Business rules (limits, units, expiry states, receipt retention) are in [`spec/domain-rules.md`](spec/domain-rules.md). Table-level rules (deletion, retention) are in the [ERD](erd.md). There is no `version` column and no optimistic lock.
 
 ## AI generation
 

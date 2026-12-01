@@ -33,6 +33,8 @@ import styles from "./ReceiptResultContainer.module.css";
 type ReceiptResultContainerProps = {
   /** OCR 결과(API 20). 없으면 분석 중(최대 30초). 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
   result?: ScanResult;
+  isSubmitting?: boolean;
+  onRegister?: () => void;
   /** 오늘("2026-11-24"). 미리보기용, 기본은 화면을 연 날(소비기한 D-N 계산) */
   today?: string;
 };
@@ -43,7 +45,12 @@ type ReceiptResultContainerProps = {
  * 등록 전에는 아무것도 저장하지 않는다. 등록하지 않고 나가면 결과를 버린다(blueprint Receipt flow).
  * 상태: 기본(p3.3-ocr 결과) / 분석 중(p3.3-ocr 결과-스켈레톤). 피그마 11/27 개편으로 ⋮ 시트는 없어졌다.
  */
-export function ReceiptResultContainer({ result, today }: ReceiptResultContainerProps) {
+export function ReceiptResultContainer({
+  result,
+  today,
+  isSubmitting = false,
+  onRegister,
+}: ReceiptResultContainerProps) {
   const router = useRouter();
   const titleId = useId();
   const itemCount = result?.items.length ?? 0;
@@ -54,7 +61,9 @@ export function ReceiptResultContainer({ result, today }: ReceiptResultContainer
         <SubHeader
           title="영수증"
           className={styles.header}
-          onBack={() => router.replace("/user/receipt/receipts")}
+          onBack={() => {
+            if (!isSubmitting) router.replace("/user/receipt/receipts");
+          }}
         />
         {result ? <ScanSummary result={result} /> : <ScanSummarySkeleton />}
       </div>
@@ -70,12 +79,12 @@ export function ReceiptResultContainer({ result, today }: ReceiptResultContainer
               icon={<AddIcon />}
               iconSize={20}
               label="식재료 추가"
-              disabled={!result}
+              disabled={!result || isSubmitting}
               onClick={() => router.push(SCAN_ITEM_NEW_PATH)}
             />
           </div>
           {result ? (
-            <ResultItems result={result} today={today} />
+            <ResultItems result={result} today={today} isSubmitting={isSubmitting} />
           ) : (
             // 피그마 p3.3-ocr 결과-스켈레톤: 재료 줄 자리 2개(높이 42, 사이 5)
             <div className={styles.skeletons}>
@@ -88,12 +97,20 @@ export function ReceiptResultContainer({ result, today }: ReceiptResultContainer
 
       <div className={styles.footer}>
         {/* TODO(#250): 재촬영은 지금 OCR 결과를 버린다(receipt_result_abandoned). 확인 모달을 띄울지는 #250에서 정한다 */}
-        <button type="button" className={styles.rescan} onClick={() => router.replace(SCAN_PATH)}>
+        <button
+          type="button"
+          disabled={isSubmitting}
+          className={styles.rescan}
+          onClick={() => router.replace(SCAN_PATH)}
+        >
           영수증 다시 찍기
         </button>
-        {/* #102에서 등록 API를 연결한다. 수량 미확정·필수 영수증 정보 누락 시 등록을 막는다.
-            최종 payload와 원본 파일은 ReceiptScanContext.registration으로 전달한다. */}
-        <Button disabled={!result || !toReceiptPayload(result)}>
+        {/* 수량 미확정·필수 영수증 정보 누락 시 등록을 막는다. */}
+        <Button
+          disabled={!result || !toReceiptPayload(result)}
+          isLoading={isSubmitting}
+          onClick={onRegister}
+        >
           식재료 {itemCount}개 등록 하기
         </Button>
       </div>
@@ -155,7 +172,15 @@ function ScanSummarySkeleton() {
 }
 
 /** 값이 온 뒤의 목록. D-N을 셀 오늘 날짜는 이때 읽는다(cacheComponents) */
-function ResultItems({ result, today: todayProp }: { result: ScanResult; today?: string }) {
+function ResultItems({
+  result,
+  today: todayProp,
+  isSubmitting,
+}: {
+  result: ScanResult;
+  today?: string;
+  isSubmitting: boolean;
+}) {
   const [today] = useState(() => todayProp ?? todayInKst());
 
   return (
@@ -188,7 +213,7 @@ function ResultItems({ result, today: todayProp }: { result: ScanResult; today?:
                   </>
                 }
                 trailing={<ExpiryLabel status={expiry.status} text={expiry.text} />}
-                editHref={scanItemEditHref(index)}
+                editHref={isSubmitting ? undefined : scanItemEditHref(index)}
                 className={styles.item}
               />
             </li>

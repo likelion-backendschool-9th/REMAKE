@@ -27,6 +27,8 @@ type SelectSheetProps<T extends string> = {
   confirmLabel?: string;
   /** 항목 아래 안내 문구 */
   notice?: string;
+  /** 서버 요청 중 선택과 중복 제출을 막는다 */
+  disabled?: boolean;
 };
 
 /**
@@ -44,12 +46,14 @@ export function SelectSheet<T extends string>({
   tone = "primary",
   confirmLabel = "확인",
   notice,
+  disabled = false,
 }: SelectSheetProps<T>) {
   return (
     <BottomSheet isOpen={isOpen} onClose={onClose} title={title}>
       {/* 열 때마다 고른 값을 처음 상태로 되돌리려고 isOpen일 때만 그린다 */}
       {isOpen && (
         <SelectSheetBody
+          disabled={disabled}
           options={options}
           defaultValues={defaultValues}
           onConfirm={onConfirm}
@@ -73,7 +77,11 @@ function SelectSheetBody<T extends string>({
   confirmLabel,
   notice,
   title,
-}: Pick<SelectSheetProps<T>, "options" | "defaultValues" | "onConfirm" | "notice" | "title"> & {
+  disabled,
+}: Pick<
+  SelectSheetProps<T>,
+  "options" | "defaultValues" | "onConfirm" | "notice" | "title" | "disabled"
+> & {
   multiple: boolean;
   tone: "primary" | "danger";
   confirmLabel: string;
@@ -103,7 +111,7 @@ function SelectSheetBody<T extends string>({
             name={name}
             value={option.value}
             checked={selected.includes(option.value)}
-            disabled={option.disabled}
+            disabled={disabled || option.disabled}
             onChange={() => toggle(option.value)}
           >
             {option.label}
@@ -114,10 +122,10 @@ function SelectSheetBody<T extends string>({
       <Button
         tone={tone}
         className={styles.confirm}
-        disabled={isEmpty && !keepsColorWhenEmpty}
+        disabled={disabled || (isEmpty && !keepsColorWhenEmpty)}
         aria-disabled={(isEmpty && keepsColorWhenEmpty) || undefined}
         onClick={() => {
-          if (!isEmpty) onConfirm(selected);
+          if (!disabled && !isEmpty) onConfirm(selected);
         }}
       >
         {confirmLabel}

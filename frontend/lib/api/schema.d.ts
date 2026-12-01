@@ -676,7 +676,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * 신고 상세
+         * @description 글의 내용(사진은 공개 글만), 신고 목록, 작성자의 위반 수와 현재 제재, 다음 위반 시 적용될 제재와 최근 처리 결과를 반환합니다. 신고가 한 건도 없으면 404입니다. ADMIN 권한이 필요합니다.
+         */
+        get: operations["detail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -720,7 +724,7 @@ export interface paths {
          * 익명 공유 상세
          * @description 공개 게시글과 본인의 숨김 글을 조회합니다. canDelete는 작성자 메뉴 표시용이며 작성자 식별정보는 반환하지 않습니다. 숨김 글의 imageUrl은 null입니다.
          */
-        get: operations["detail"];
+        get: operations["detail_1"];
         put?: never;
         post?: never;
         /**
@@ -845,7 +849,7 @@ export interface paths {
          * 레시피 상세
          * @description 내가 만들었거나 저장한 레시피(저장한 공유 레시피 포함)만 볼 수 있습니다. 그 밖은 RECIPE_NOT_FOUND(404)입니다.
          */
-        get: operations["detail_1"];
+        get: operations["detail_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -884,7 +888,7 @@ export interface paths {
             cookie?: never;
         };
         /** 영수증 상세 */
-        get: operations["detail_2"];
+        get: operations["detail_3"];
         put?: never;
         post?: never;
         /** 영수증 삭제 */
@@ -1117,6 +1121,26 @@ export interface paths {
          * @description 본인 항목을 담긴 id 순의 items 배열로 반환합니다. 다른 레시피의 같은 재료는 별도 행입니다.
          */
         get: operations["list_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 신고 목록
+         * @description 글 단위로 묶은 신고 목록입니다. status=PENDING은 대기 신고가 있는 글, DONE은 처리가 끝난 글입니다. 신고 많은 순으로 정렬합니다. pendingCount는 대기 신고가 있는 글 수로 메뉴 숫자와 같습니다. ADMIN 권한이 필요합니다.
+         */
+        get: operations["list_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2044,6 +2068,127 @@ export interface components {
         };
         CartItemsResponse: {
             items: components["schemas"]["CartItemResponse"][];
+        };
+        AdminReportItem: {
+            /** Format: int64 */
+            sharedRecipeId: number;
+            title: string;
+            /** Format: int64 */
+            reportCount: number;
+            reasonCounts: components["schemas"]["AdminReportReasonCount"][];
+            /** Format: date-time */
+            lastReportedAt: string;
+            /** Format: int64 */
+            authorViolationCount: number;
+            /** @enum {string} */
+            status: "PENDING" | "DONE";
+            /** @enum {string} */
+            result: "VIOLATION" | "NO_ISSUE" | "DELETED";
+            sanction: components["schemas"]["AdminReportSanctionSummary"];
+            /** Format: date-time */
+            handledAt: string;
+            /** Format: int64 */
+            handledBy: number;
+        };
+        AdminReportList: {
+            /** Format: int64 */
+            pendingCount: number;
+            content: components["schemas"]["AdminReportItem"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            hasNext: boolean;
+        };
+        AdminReportReasonCount: {
+            /** @enum {string} */
+            reason: "OFFENSIVE_IMAGE" | "AD_TITLE" | "DANGEROUS_RECIPE" | "OTHER";
+            /** Format: int64 */
+            count: number;
+        };
+        AdminReportSanctionSummary: {
+            /** Format: int32 */
+            level: number;
+            /** @enum {string} */
+            type: "SHARE_BAN" | "ACCOUNT_BAN";
+            /** Format: int32 */
+            days: number;
+        };
+        AdminReportAuthor: {
+            /** Format: int64 */
+            userId: number;
+            /** Format: int64 */
+            violationCount: number;
+            currentSanction: components["schemas"]["AdminReportSanctionEnd"];
+        };
+        AdminReportDetail: {
+            sharedRecipe: components["schemas"]["AdminReportSharedRecipe"];
+            /** @enum {string} */
+            status: "PENDING" | "DONE";
+            reports: components["schemas"]["AdminReportEntry"][];
+            author: components["schemas"]["AdminReportAuthor"];
+            nextSanction: components["schemas"]["AdminReportNextSanction"];
+            handled: components["schemas"]["AdminReportHandled"];
+        };
+        AdminReportEntry: {
+            /** Format: date-time */
+            reportedAt: string;
+            /** @enum {string} */
+            reason: "OFFENSIVE_IMAGE" | "AD_TITLE" | "DANGEROUS_RECIPE" | "OTHER";
+            /** Format: int64 */
+            reporterId: number;
+        };
+        AdminReportHandled: {
+            /** @enum {string} */
+            result: "VIOLATION" | "NO_ISSUE" | "DELETED";
+            /** Format: date-time */
+            handledAt: string;
+            /** Format: int64 */
+            handledBy: number;
+            sanction: components["schemas"]["AdminReportSanctionEnd"];
+        };
+        AdminReportIngredient: {
+            name: string;
+            amount: number;
+            /** @enum {string} */
+            unit: "G" | "KG" | "ML" | "L" | "TBSP" | "TSP" | "CUP" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET" | "PINCH" | "TO_TASTE";
+        };
+        AdminReportNextSanction: {
+            /** Format: int32 */
+            level: number;
+            /** @enum {string} */
+            type: "SHARE_BAN" | "ACCOUNT_BAN";
+            /** Format: int32 */
+            days: number;
+        };
+        AdminReportRecipe: {
+            ingredients: components["schemas"]["AdminReportIngredient"][];
+            steps: string[];
+            /** Format: int32 */
+            servings: number;
+            /** Format: int32 */
+            time: number;
+        };
+        AdminReportSanctionEnd: {
+            /** Format: int32 */
+            level: number;
+            /** @enum {string} */
+            type: "SHARE_BAN" | "ACCOUNT_BAN";
+            /** Format: date-time */
+            endsAt: string;
+        };
+        AdminReportSharedRecipe: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            imageUrl: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            saveCount: number;
+            recipe: components["schemas"]["AdminReportRecipe"];
         };
         AdminMetricCardResponse: {
             metricId: string;
@@ -3796,6 +3941,44 @@ export interface operations {
             };
         };
     };
+    detail: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path: {
+                sharedRecipeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminReportDetail"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     handle: {
         parameters: {
             query?: never;
@@ -3874,7 +4057,7 @@ export interface operations {
             };
         };
     };
-    detail: {
+    detail_1: {
         parameters: {
             query?: never;
             header?: {
@@ -4143,7 +4326,7 @@ export interface operations {
             };
         };
     };
-    detail_1: {
+    detail_2: {
         parameters: {
             query?: never;
             header?: {
@@ -4219,7 +4402,7 @@ export interface operations {
             };
         };
     };
-    detail_2: {
+    detail_3: {
         parameters: {
             query?: never;
             header?: {
@@ -4738,6 +4921,46 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CartItemsResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_5: {
+        parameters: {
+            query?: {
+                status?: "PENDING" | "DONE";
+                page?: number;
+                size?: number;
+            };
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminReportList"];
                 };
             };
             /** @description 오류 응답 */
