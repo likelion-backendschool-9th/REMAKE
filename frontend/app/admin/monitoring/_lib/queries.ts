@@ -147,10 +147,11 @@ const TABLE_COPY: Record<
     ],
   },
   topViewed: {
-    title: "이번 주 조회 상위",
-    meta: "조회 수 기준",
+    title: "이번 주 저장 수 상위",
+    meta: "저장 수 기준",
     columns: [
       { key: "sharedRecipeId", label: "글 번호" },
+      { key: "saves", label: "저장", align: "right" },
       { key: "views", label: "조회", align: "right" },
       { key: "reports", label: "신고", align: "right" },
     ],

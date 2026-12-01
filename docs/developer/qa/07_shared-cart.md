@@ -117,7 +117,7 @@ v3에서 사라진 것: 닉네임·작성자 표시, 사진 여러 장, 공유 �
 | SHARE-18 | shared_detail · 52 | 공유 레시피(재료 4개, 내 냉장고에 2개 있음) | 공유 상세 열기 | 사진·제목·깃발·"재료 준비·N인분·N분"·재료(`name`·`amount`·`unit`·`have`)·단계·Tips·하트+저장 수·"레시피 저장". **내게 없는 재료는 빨간 테두리**(`have` false). 소비기한이 지난 재료·물 보유 판정 규칙을 확인(#214 수정 사항). 이벤트 `shared_recipe_viewed`(`view_from`·`rank_bucket`) | A, E, V | 확정 | P0 | #86, E70 |
 | SHARE-19 | 52 | 숨김(HIDDEN)·없는 글 | 상세 | 숨김 글은 작성자만 삭제 진입에 필요한 상세 조회 허용(imageUrl=null, canDelete=true). 타인·없는 글·DELETED는 404 SHARED_RECIPE_NOT_FOUND. SHARE-DEL-02와 함께 검증 | A | BE 구현 / #230 확정 | P0 | #296 |
 | SHARE-20 | 52 | 내가 공유한 글 | 상세 | 내 글이어도 같은 화면(작성자 표시 없음). 저장 수·`saved` 값 확인 | A | 확정 | P1 | |
-| SHARE-21 | 53 · shared_detail | 내가 저장하지 않은 공유 글(내게 없는 재료 3개) | 하트 또는 "레시피 저장" | 200 `{saveCount: +1, saved: true, cartAddedCount: 3}`. **사본이 아니라 원본**을 내 저장 목록에 넣는다(`saved_recipes.shared_recipe_id`). 내게 없는 재료는 장바구니로(CART-02). 이벤트 `recipe_saved`(`save_source`=shared) | A, D, V | 확정 | P0 | #86, E44 |
+| SHARE-21 | 53 · shared_detail | 내가 저장하지 않은 공유 글(내게 없는 재료 3개) | 하트 또는 "레시피 저장" | 200 `{saveCount: +1, saved: true, cartAddedCount: 3}`. **사본이 아니라 원본**을 내 저장 목록에 넣는다(`saved_recipes.shared_recipe_id`). 내게 없는 재료는 장바구니로(CART-02). 이벤트 `recipe_saved`(`save_source`=shared, `shared_recipe_id`=그 글) | A, D, V | 확정 | P0 | #86, E44 |
 | SHARE-22 | 53 | 이미 저장한 글 | 다시 저장(PUT) | 같은 결과, 저장 수가 늘지 않고 새 담기 없음(멱등) | A | 확정 | P0 | |
 | SHARE-23 | 54 | 저장한 글 | 하트를 다시 눌러 취소 | 200 `{saveCount: -1, saved: false}`. 장바구니 행은 그대로. 내 저장 목록에서만 빠진다 | A, E | 확정 | P0 | CART-11, E45 |
 | SHARE-24 | 53, 54 | 숨김·없는 글 | 저장·취소 | 404 `SHARED_RECIPE_NOT_FOUND` | A | 확정 | P0 | |

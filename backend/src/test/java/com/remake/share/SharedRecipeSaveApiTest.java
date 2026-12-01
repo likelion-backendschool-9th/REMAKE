@@ -103,6 +103,7 @@ class SharedRecipeSaveApiTest extends IntegrationTestSupport {
 		assertThat(jdbcTemplate.queryForObject("SELECT properties->>'save_source' FROM events WHERE user_id=? AND event_name='recipe_saved'", String.class, reader)).isEqualTo("shared");
 		assertThat(jdbcTemplate.queryForObject("SELECT properties->>'cart_source' FROM events WHERE user_id=? AND event_name='cart_item_added'", String.class, reader)).isEqualTo("shared_recipe");
 		assertThat(jdbcTemplate.queryForObject("SELECT properties->>'cart_added_count' FROM events WHERE user_id=? AND event_name='recipe_saved'", String.class, reader)).isEqualTo("2");
+		assertThat(jdbcTemplate.queryForObject("SELECT properties->>'shared_recipe_id' FROM events WHERE user_id=? AND event_name='recipe_saved'", String.class, reader)).isEqualTo(String.valueOf(postId));
 		mockMvc.perform(get("/api/v1/user/saved-recipes").requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, reader))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(1));
 	}

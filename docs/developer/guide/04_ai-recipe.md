@@ -127,7 +127,7 @@
 | E41 | `recipe_generate_failed` | 레시피 생성·다시 받기에 실패했을 때(차감 안 함) | recipe_mode, is_regenerated, error_code, duration_ms | BE | P0 | 28 레시피 생성, 29 다시 받기 |
 | E42 | `recipe_regenerated` | 결과 화면에서 "레시피 다시 받기"를 눌렀을 때 | recipe_mode | FE | P1 | 56 POST /user/events(프론트 전송) |
 | E43 | `recipe_detail_viewed` | 내 레시피 상세가 열릴 때 | recipe_id, detail_origin | FE | P0 | 56 POST /user/events(프론트 전송) |
-| E44 | `recipe_saved` | 레시피를 저장했을 때(내 레시피 북마크·공유 레시피 하트) | recipe_id, save_source, cart_added_count | BE | P0 | 34 내 레시피 저장, 53 공유 레시피 저장 |
+| E44 | `recipe_saved` | 레시피를 저장했을 때(내 레시피 북마크·공유 레시피 하트) | recipe_id, save_source, cart_added_count, shared_recipe_id(공유 저장일 때만) | BE | P0 | 34 내 레시피 저장, 53 공유 레시피 저장 |
 | E45 | `recipe_unsaved` | 저장을 취소했을 때(상세 ⋮ "삭제 하기", 북마크 끄기, 하트 다시 누름) | save_source | FE | P1 | 56 POST /user/events(프론트 전송) |
 | E46 | `recipe_saved_list_viewed` | 레시피 화면의 저장한 레시피 목록을 보거나 필터·정렬을 바꿨을 때 | saved_count, list_filter, list_sort | FE | P1 | 56 POST /user/events(프론트 전송) |
 | E47 | `step_play_started` | "만드는 방법 재생하기"를 눌렀을 때(기기 음성 읽기) | recipe_id | FE | P2 | 56 POST /user/events(프론트 전송) |

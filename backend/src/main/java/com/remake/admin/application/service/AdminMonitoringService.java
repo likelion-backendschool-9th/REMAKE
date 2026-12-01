@@ -298,7 +298,8 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 		AdminTimeRange week = weeks(1).get(0);
 		List<Map<String, Object>> rows = new ArrayList<>();
 		for (SharedTop top : metrics.topViewed(week.from(), week.to(), excludeSeed, TOP_SHARED)) {
-			rows.add(row("sharedRecipeId", top.sharedRecipeId(), "views", top.views(), "reports", top.reports()));
+			rows.add(row("sharedRecipeId", top.sharedRecipeId(), "saves", top.saves(), "views", top.views(), "reports",
+					top.reports()));
 		}
 		return new Metrics(List.of(
 				card("M13", "공유 글 작성 완료율", rate(metrics.sharedWrite(range.from(), range.to(), excludeSeed)), T50, false),
