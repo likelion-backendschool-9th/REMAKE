@@ -23,6 +23,7 @@ import {
 } from "../../../user/recipe/shared-recipes/_lib/shared-recipes";
 import { SharedRecipeDetailContainer } from "../../../user/recipe/shared-recipes/[id]/_components/SharedRecipeDetailContainer/SharedRecipeDetailContainer";
 import { SAMPLE_SHARED_RECIPE } from "../../../user/recipe/shared-recipes/[id]/_lib/shared-recipe-detail";
+import { EditSharedRecipeContainer } from "../../../user/recipe/shared-recipes/[id]/edit/_components/EditSharedRecipeContainer/EditSharedRecipeContainer";
 import { ShareRecipeContainer } from "../../../user/recipe/shared-recipes/new/_components/ShareRecipeContainer/ShareRecipeContainer";
 import type { PreviewState } from "../../_lib/preview";
 
@@ -32,6 +33,7 @@ const CUSTOM_ROUTE = "/user/recipe/custom";
 const RESULT_ROUTE = "/user/recipe/results/[id]";
 const RANKING_ROUTE = "/user/recipe/shared-recipes";
 const SHARED_DETAIL_ROUTE = "/user/recipe/shared-recipes/[id]";
+const SHARED_EDIT_ROUTE = "/user/recipe/shared-recipes/[id]/edit";
 const SHARE_ROUTE = "/user/recipe/shared-recipes/new";
 const SHARE_PHOTO = "/images/recipe/sample-share-photo.webp";
 const COOK_ROUTE = "/user/recipe/recipes/[id]/cook";
@@ -274,6 +276,44 @@ export const P4_STATES: PreviewState[] = [
     label: "p4.1.4.1-공유 레시피 상세-스켈레톤 (실제 라우트 처음 상태)",
     route: SHARED_DETAIL_ROUTE,
     render: () => <SharedRecipeDetailContainer />,
+  },
+  {
+    slug: "shared-owner",
+    label: "p4.1.4.2-내 공유 레시피 상세",
+    route: SHARED_DETAIL_ROUTE,
+    render: () => (
+      <SharedRecipeDetailContainer
+        recipe={SAMPLE_SHARED_RECIPE}
+        canDelete
+        editHref="/dev/p4/shared-edit"
+      />
+    ),
+  },
+  {
+    slug: "shared-owner-menu",
+    label: "p4.1.4.2-내 공유 레시피 상세-삭제",
+    route: SHARED_DETAIL_ROUTE,
+    render: () => (
+      <SharedRecipeDetailContainer
+        recipe={SAMPLE_SHARED_RECIPE}
+        canDelete
+        initialOwnerMenuOpen
+        editHref="/dev/p4/shared-edit"
+      />
+    ),
+  },
+  {
+    slug: "shared-edit",
+    label: "p4.1.4.2.1-내 공유 레시피 수정",
+    route: SHARED_EDIT_ROUTE,
+    render: () => (
+      <EditSharedRecipeContainer
+        recipe={SAMPLE_RECIPE_DETAIL}
+        initialPhotoUrl={SHARE_PHOTO}
+        initialTitle="참치 칠리 치즈 포케"
+        initialTitleFocused
+      />
+    ),
   },
   {
     slug: "share",

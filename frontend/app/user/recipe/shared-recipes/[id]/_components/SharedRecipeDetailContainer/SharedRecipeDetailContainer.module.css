@@ -9,6 +9,11 @@
   background: var(--color-bg-surface);
 }
 
+/* 작성자 상세(p4.1.4.2)는 하단 저장 바가 없어 본문 아래 여백만 둔다 */
+.main[data-owner] {
+  padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+}
+
 /* 사진: 폭 가득, 3:2(360×240) */
 .photo {
   position: relative;

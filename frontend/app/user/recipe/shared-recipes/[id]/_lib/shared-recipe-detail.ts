@@ -26,6 +26,19 @@ export const REPORT_REASONS = [
 
 export type ReportReason = (typeof REPORT_REASONS)[number]["value"];
 
+/** 작성자 ⋮ 메뉴(p4.1.4.2). 신고 시트 대신 이 둘만 보인다 */
+export const OWNER_MENU_ACTIONS = [
+  { value: "delete", label: "공유 레시피 삭제" },
+  { value: "edit", label: "공유 레시피 수정" },
+] as const;
+
+export type OwnerMenuAction = (typeof OWNER_MENU_ACTIONS)[number]["value"];
+
+/** 삭제 확인(domain-rules 7, #230). 저장 목록의 "삭제하기"와 문구를 구분한다 */
+export const DELETE_SHARED_RECIPE_TITLE = "공유 글을 삭제할까요?";
+export const DELETE_SHARED_RECIPE_MESSAGE =
+  "공유 사진과 글은 삭제되며, 다른 사람이 저장한 레시피는 유지됩니다.";
+
 /** 미리보기용(피그마 p4.1.4.1 문구). 양상추·토마토는 내 냉장고에 없는 재료(빨간 테두리) */
 export const SAMPLE_SHARED_RECIPE: SharedRecipeDetail = {
   ...SAMPLE_RECIPE_CONTENT,

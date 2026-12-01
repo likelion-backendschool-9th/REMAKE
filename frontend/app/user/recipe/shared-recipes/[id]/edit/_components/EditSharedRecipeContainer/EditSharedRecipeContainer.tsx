@@ -1,0 +1,243 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import Image from "next/image";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { AddIcon } from "@solar-icons/react/linear";
+import { useForm, useWatch } from "react-hook-form";
+import { z } from "zod";
+
+import { BottomBar } from "@/components/BottomBar/BottomBar";
+import { Button } from "@/components/Button/Button";
+import { EmptyState } from "@/components/EmptyState/EmptyState";
+import { Skeleton } from "@/components/Skeleton/Skeleton";
+import { SmallButton } from "@/components/SmallButton/SmallButton";
+import { SubHeader } from "@/components/SubHeader/SubHeader";
+import { TextField } from "@/components/TextField/TextField";
+import { Toast } from "@/components/Toast/Toast";
+import { useTimedToast } from "@/hooks/useTimedToast";
+import { ApiError } from "@/lib/api/client";
+import { getErrorMessageByCode } from "@/lib/error-messages";
+import { trackErrorShown } from "@/lib/events";
+import { useSharedRecipeQuery } from "@/lib/queries/shared-recipes";
+
+import { RecipeBody } from "../../../../../_components/RecipeBody/RecipeBody";
+import type { RecipeContent } from "../../../../../_lib/recipe";
+import { getSharedErrorMessage } from "../../../../_lib/shared-feedback";
+import { type SharedRecipeDetail, toSharedRecipeDetail } from "../../../_lib/shared-recipe-detail";
+
+import styles from "./EditSharedRecipeContainer.module.css";
+
+/** 제목 최대 길이: 공유 작성과 같음. 다듬기 전 UTF-16 100자 */
+const TITLE_MAX_LENGTH = 100;
+const titleSchema = z.object({
+  title: z
+    .string()
+    .max(TITLE_MAX_LENGTH, "제목은 100자 이하로 입력해 주세요")
+    .refine((value) => value.trim().length > 0, "제목을 입력해 주세요"),
+});
+
+type EditSharedRecipeContainerProps = {
+  /** 수정할 공유 글의 레시피 본문. 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
+  recipe?: RecipeContent;
+  sharedRecipeId?: number | null;
+  live?: boolean;
+  /** 처음 사진 주소. 미리보기용 */
+  initialPhotoUrl?: string;
+  /** 처음 제목. 미리보기용(피그마 완료) */
+  initialTitle?: string;
+  /** 처음부터 제목 칸에 포커스. 미리보기용 */
+  initialTitleFocused?: boolean;
+  /**
+   * "수정 하기"를 눌렀을 때. 수정 API는 아직 없어 페이지는 넘기지 않는다.
+   * image는 새로 고른 파일이고, 기존 사진을 그대로 두면 null이다.
+   */
+  onSubmit?: (value: { title: string; image: File | null }) => void;
+};
+
+/**
+ * p4.1.4.2.1 내 공유 레시피 수정. 헤더 "레시피 공유하기", 사진(탭해서 바꾸기), 레시피 제목(필수),
+ * 레시피 내용(읽기 전용), 아래 "수정 하기"(사진과 제목이 있어야 켜짐).
+ * 작성자만 연다(canDelete). 제목·사진만 고치고 재료·단계는 그대로다.
+ */
+export function EditSharedRecipeContainer({
+  recipe: previewRecipe,
+  sharedRecipeId = null,
+  live = false,
+  initialPhotoUrl,
+  initialTitle = "",
+  initialTitleFocused = false,
+  onSubmit,
+}: EditSharedRecipeContainerProps) {
+  const query = useSharedRecipeQuery(sharedRecipeId, { enabled: live });
+  const hasError = live && (sharedRecipeId === null || query.isError);
+  const loaded: SharedRecipeDetail | undefined =
+    !hasError && query.data ? toSharedRecipeDetail(query.data) : undefined;
+  const forbidden = live && loaded !== undefined && query.data?.canDelete !== true;
+  const recipe: RecipeContent | undefined = previewRecipe ?? (forbidden ? undefined : loaded);
+  const photoInputId = useId();
+  const titleId = useId();
+  const [picked, setPicked] = useState<{ url: string; file: File } | null>(null);
+  const pickedUrl = useRef<string | null>(null);
+  const titleValue = previewRecipe ? initialTitle : (loaded?.title ?? initialTitle);
+  const photoUrl = picked?.url ?? initialPhotoUrl ?? loaded?.imageUrl ?? undefined;
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<{ title: string }>({
+    resolver: zodResolver(titleSchema),
+    defaultValues: { title: titleValue },
+    values: { title: titleValue },
+    resetOptions: { keepDirtyValues: true },
+  });
+  const title = useWatch({ control, name: "title" });
+  const canSubmit = Boolean(recipe && photoUrl && title.trim());
+  const toast = useTimedToast<string>();
+
+  useEffect(() => {
+    if (initialTitleFocused) document.getElementById(titleId)?.focus();
+  }, [initialTitleFocused, titleId]);
+
+  useEffect(
+    () => () => {
+      if (pickedUrl.current) URL.revokeObjectURL(pickedUrl.current);
+    },
+    [],
+  );
+
+  const showError = (error: unknown) => {
+    if (live) trackErrorShown(error);
+    toast.show(getSharedErrorMessage(error));
+  };
+
+  const handlePhotoChange = (file: File | undefined) => {
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      showError(new ApiError({ code: "UNSUPPORTED_FILE_TYPE", status: null }));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showError(new ApiError({ code: "FILE_TOO_LARGE", status: null }));
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    if (pickedUrl.current) URL.revokeObjectURL(pickedUrl.current);
+    pickedUrl.current = url;
+    setPicked({ url, file });
+  };
+
+  const handleEdit = ({ title: nextTitle }: { title: string }) => {
+    if (!canSubmit) return;
+    onSubmit?.({ title: nextTitle.trim(), image: picked?.file ?? null });
+  };
+
+  return (
+    <>
+      <SubHeader title="레시피 공유하기" />
+      <main className={styles.main} aria-busy={(!recipe && !hasError && !forbidden) || undefined}>
+        {hasError || forbidden ? (
+          <EmptyState>
+            <span role="alert">
+              {sharedRecipeId === null || forbidden
+                ? getErrorMessageByCode("SHARED_RECIPE_NOT_FOUND")
+                : getSharedErrorMessage(query.error)}
+            </span>
+            <br />
+            {sharedRecipeId !== null && !forbidden && (
+              <SmallButton onClick={() => void query.refetch()} disabled={query.isFetching}>
+                다시 시도
+              </SmallButton>
+            )}
+          </EmptyState>
+        ) : (
+          <>
+            <input
+              id={photoInputId}
+              type="file"
+              accept="image/*"
+              disabled={!recipe}
+              className={styles.srOnly}
+              onChange={(event) => {
+                handlePhotoChange(event.target.files?.[0]);
+                event.target.value = "";
+              }}
+            />
+            {recipe ? (
+              <label htmlFor={photoInputId} className={styles.photo}>
+                {photoUrl ? (
+                  <>
+                    <Image
+                      src={photoUrl}
+                      alt="공유 레시피 사진"
+                      fill
+                      sizes="(max-width: 480px) 100vw, 480px"
+                      unoptimized
+                      className={styles.image}
+                    />
+                    <span className={styles.photoEdit}>탭해서 이미지 수정</span>
+                  </>
+                ) : (
+                  <span className={styles.photoAdd}>
+                    <Image
+                      src="/images/recipe/photo-frame.svg"
+                      alt=""
+                      width={240}
+                      height={48}
+                      className={styles.photoFrame}
+                    />
+                    <AddIcon className={styles.photoAddIcon} aria-hidden="true" />
+                    탭해서 이미지를 추가해 주세요
+                  </span>
+                )}
+              </label>
+            ) : (
+              <div className={styles.photo} data-loading>
+                <Skeleton width="100%" height="100%" radius="0" />
+              </div>
+            )}
+
+            <div className={styles.titleField}>
+              <label htmlFor={titleId} className={styles.titleLabel}>
+                레시피 제목
+                <span className={styles.required} aria-hidden="true">
+                  *
+                </span>
+                <span className={styles.srOnly}>(필수)</span>
+              </label>
+              <TextField
+                id={titleId}
+                placeholder="레시피 제목을 작성해 주세요"
+                maxLength={TITLE_MAX_LENGTH}
+                {...register("title")}
+                disabled={!recipe}
+                errorMessage={errors.title?.message}
+                required
+                clearLabel="레시피 제목 지우기"
+              />
+            </div>
+
+            <RecipeBody recipe={recipe} />
+          </>
+        )}
+      </main>
+
+      {!hasError && !forbidden && (
+        <BottomBar className={styles.bottom}>
+          <Button disabled={!canSubmit} onClick={() => void handleSubmit(handleEdit)()}>
+            수정 하기
+          </Button>
+        </BottomBar>
+      )}
+      <div className={styles.toastArea} role="status" aria-live="polite">
+        {toast.value && (
+          <Toast variant="error" isLeaving={toast.isLeaving} onLeft={toast.remove}>
+            {toast.value}
+          </Toast>
+        )}
+      </div>
+    </>
+  );
+}

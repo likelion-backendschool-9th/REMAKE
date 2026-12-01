@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 
 import { HeartIcon, MenuDotsVerticalIcon } from "@solar-icons/react/bold";
 
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
+import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { IconButton } from "@/components/IconButton/IconButton";
 import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
@@ -25,8 +27,13 @@ import {
 } from "@/lib/queries/shared-recipes";
 
 import { RecipeBody } from "../../../../_components/RecipeBody/RecipeBody";
+import { sharedRecipeEditPath } from "../../../../_lib/recipe";
 import { getSharedErrorMessage } from "../../../_lib/shared-feedback";
 import {
+  DELETE_SHARED_RECIPE_MESSAGE,
+  DELETE_SHARED_RECIPE_TITLE,
+  OWNER_MENU_ACTIONS,
+  type OwnerMenuAction,
   REPORT_REASONS,
   type ReportReason,
   type SharedRecipeDetail,
@@ -45,6 +52,20 @@ type SharedRecipeDetailContainerProps = {
   initialReportOpen?: boolean;
   /** 부족한 재료 토스트를 처음부터 띄운다(장바구니에 담은 개수). 미리보기용 */
   initialCartAddedCount?: number;
+  /**
+   * 작성자 메뉴(p4.1.4.2). 미리보기용. 실제 라우트는 API 52 `canDelete`를 쓴다.
+   * 작성자면 신고 대신 "내 공유 레시피" 시트이고, 아래 저장 버튼은 없다.
+   */
+  canDelete?: boolean;
+  /** 작성자 메뉴를 처음부터 연다. 미리보기용(p4.1.4.2-삭제) */
+  initialOwnerMenuOpen?: boolean;
+  /** 미리보기에서 "수정" 다음으로 갈 주소. 실제 라우트는 그 글의 수정 화면으로 간다 */
+  editHref?: string;
+  /**
+   * 삭제 확인 뒤 호출. 실제 DELETE는 #299에서 연결한다. 없으면 모달만 닫는다.
+   * 원본·타인 저장·장바구니는 지우지 않는다.
+   */
+  onDelete?: () => void;
 };
 
 /**
@@ -53,7 +74,10 @@ type SharedRecipeDetailContainerProps = {
  * 아래 "레시피 저장"(부족한 재료는 장바구니로). 저장한 뒤에는 빨간 "저장 해제"로 바뀐다.
  * 하트와 아래 버튼은 같은 동작이다. 다시 누르면 저장 취소(저장 수 -1, 장바구니는 그대로)(domain-rules 7).
  * 저장할 때 장바구니에 담긴 재료가 있으면 "부족한 재료 N개를 장바구니에 담았어요" 토스트(0개면 안 띄움).
- * 상태: 기본 / 신고하기 시트 / 저장(하트 빨강, 저장 수 +1) / 저장 시 부족한 재료 토스트 / 스켈레톤(실제 라우트 처음 상태).
+ * 작성자(canDelete, p4.1.4.2)는 ⋮가 "내 공유 레시피" 시트(공유 레시피 삭제·수정)이고 하트·아래 저장 버튼은 없다.
+ * 삭제는 확인 모달까지다. 수정은 p4.1.4.2.1로 간다. 실제 삭제는 #299.
+ * 상태: 기본 / 신고하기 시트 / 저장(하트 빨강, 저장 수 +1) / 저장 시 부족한 재료 토스트 / 스켈레톤(실제 라우트 처음 상태)
+ * / 내 공유 레시피 상세 / 내 공유 레시피 상세-삭제.
  */
 export function SharedRecipeDetailContainer({
   recipe: previewRecipe,
@@ -62,7 +86,12 @@ export function SharedRecipeDetailContainer({
   viewContext = null,
   initialReportOpen = false,
   initialCartAddedCount,
+  canDelete: previewCanDelete = false,
+  initialOwnerMenuOpen = false,
+  editHref,
+  onDelete,
 }: SharedRecipeDetailContainerProps) {
+  const router = useRouter();
   const query = useSharedRecipeQuery(sharedRecipeId, { enabled: live });
   const error = live && (sharedRecipeId === null || query.isError);
   const recipe =
@@ -72,6 +101,9 @@ export function SharedRecipeDetailContainer({
   const busy = saveMutation.isPending || reportMutation.isPending;
   const requestLock = useRef(false);
   const [isReportOpen, setIsReportOpen] = useState(initialReportOpen);
+  const [isOwnerMenuOpen, setIsOwnerMenuOpen] = useState(initialOwnerMenuOpen);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const canDelete = live ? query.data?.canDelete === true : previewCanDelete;
   useScreen("shared_report", live && isReportOpen);
   const [savedOverride, setSavedOverride] = useState<boolean | null>(null);
   const toast = useTimedToast<{ variant: "success" | "error"; message: string }>(
@@ -128,6 +160,18 @@ export function SharedRecipeDetailContainer({
     }
   };
 
+  const handleOwnerConfirm = ([action]: OwnerMenuAction[]) => {
+    if (!action || busy) return;
+    setIsOwnerMenuOpen(false);
+    if (action === "delete") {
+      setIsDeleteOpen(true);
+      return;
+    }
+    const nextHref =
+      live && sharedRecipeId !== null ? sharedRecipeEditPath(sharedRecipeId) : editHref;
+    if (nextHref) router.push(nextHref);
+  };
+
   const handleReport = async ([reason]: ReportReason[]) => {
     if (!reason || busy || requestLock.current) return;
     if (!live) {
@@ -155,15 +199,22 @@ export function SharedRecipeDetailContainer({
           <IconButton
             icon={<MenuDotsVerticalIcon />}
             iconSize={16}
-            label="신고하기"
+            label={canDelete ? "내 공유 레시피" : "신고하기"}
             aria-haspopup="dialog"
             disabled={!recipe || busy}
-            onClick={() => setIsReportOpen(true)}
+            onClick={() => {
+              if (canDelete) setIsOwnerMenuOpen(true);
+              else setIsReportOpen(true);
+            }}
           />
         }
       />
 
-      <main className={styles.main} aria-busy={busy || (!recipe && !error) || undefined}>
+      <main
+        className={styles.main}
+        data-owner={canDelete || undefined}
+        aria-busy={busy || (!recipe && !error) || undefined}
+      >
         {error ? (
           <EmptyState>
             <span role="alert">
@@ -201,7 +252,7 @@ export function SharedRecipeDetailContainer({
 
             <RecipeBody recipe={recipe} className={styles.body} />
 
-            {recipe && (
+            {recipe && !canDelete && (
               <button
                 type="button"
                 className={styles.heart}
@@ -221,15 +272,22 @@ export function SharedRecipeDetailContainer({
         )}
       </main>
 
-      <BottomBar
-        bottomNotice="레시피 저장 시 부족한 재료는 장바구니로 들어가요"
-        className={styles.bottom}
-      >
-        {/* 저장 전 파란 "레시피 저장", 저장 후 빨간 "저장 해제"(피그마 6115-8022) */}
-        <Button tone={saved ? "danger" : "primary"} disabled={!recipe || busy} onClick={toggleSave}>
-          {saved ? "저장 해제" : "레시피 저장"}
-        </Button>
-      </BottomBar>
+      {/* 작성자 상세(p4.1.4.2)에는 하트와 하단 저장 바가 없다 */}
+      {!canDelete && (
+        <BottomBar
+          bottomNotice="레시피 저장 시 부족한 재료는 장바구니로 들어가요"
+          className={styles.bottom}
+        >
+          {/* 저장 전 파란 "레시피 저장", 저장 후 빨간 "저장 해제"(피그마 6115-8022) */}
+          <Button
+            tone={saved ? "danger" : "primary"}
+            disabled={!recipe || busy}
+            onClick={toggleSave}
+          >
+            {saved ? "저장 해제" : "레시피 저장"}
+          </Button>
+        </BottomBar>
+      )}
 
       {/* 문구를 바꿔 끼우면 읽히도록 항상 그려 두는 영역(blueprint §6.3) */}
       <div className={styles.toastArea} role="status" aria-live="polite">
@@ -240,16 +298,42 @@ export function SharedRecipeDetailContainer({
         )}
       </div>
 
-      <SelectSheet<ReportReason>
-        isOpen={isReportOpen}
-        disabled={busy}
-        onClose={() => setIsReportOpen(false)}
-        title="레시피 신고하기"
-        options={REPORT_REASONS}
-        defaultValues={[]}
+      {canDelete ? (
+        <SelectSheet<OwnerMenuAction>
+          isOpen={isOwnerMenuOpen}
+          disabled={busy}
+          onClose={() => setIsOwnerMenuOpen(false)}
+          title="내 공유 레시피"
+          options={OWNER_MENU_ACTIONS}
+          defaultValues={[]}
+          confirmLabel="다음"
+          onConfirm={handleOwnerConfirm}
+        />
+      ) : (
+        <SelectSheet<ReportReason>
+          isOpen={isReportOpen}
+          disabled={busy}
+          onClose={() => setIsReportOpen(false)}
+          title="레시피 신고하기"
+          options={REPORT_REASONS}
+          defaultValues={[]}
+          tone="danger"
+          confirmLabel="신고하기"
+          onConfirm={handleReport}
+        />
+      )}
+
+      <ConfirmModal
+        isOpen={isDeleteOpen}
+        onClose={() => setIsDeleteOpen(false)}
+        onConfirm={() => {
+          setIsDeleteOpen(false);
+          onDelete?.();
+        }}
+        title={DELETE_SHARED_RECIPE_TITLE}
+        message={DELETE_SHARED_RECIPE_MESSAGE}
+        confirmLabel="삭제하기"
         tone="danger"
-        confirmLabel="신고하기"
-        onConfirm={handleReport}
       />
     </>
   );
