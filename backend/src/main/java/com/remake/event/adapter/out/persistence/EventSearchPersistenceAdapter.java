@@ -1,4 +1,4 @@
-package com.remake.admin.adapter.out.persistence;
+package com.remake.event.adapter.out.persistence;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -12,18 +12,18 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import com.remake.admin.application.port.out.SearchAdminEventsPort;
+import com.remake.event.application.port.out.SearchEventsPort;
 
 import tools.jackson.databind.json.JsonMapper;
 
 /** events 원본 검색. 회원 번호 외의 개인정보는 컬럼에 없다. */
 @Component
-class AdminEventSearchPersistenceAdapter implements SearchAdminEventsPort {
+class EventSearchPersistenceAdapter implements SearchEventsPort {
 
 	private final NamedParameterJdbcTemplate jdbc;
 	private final JsonMapper json;
 
-	AdminEventSearchPersistenceAdapter(NamedParameterJdbcTemplate jdbc, JsonMapper json) {
+	EventSearchPersistenceAdapter(NamedParameterJdbcTemplate jdbc, JsonMapper json) {
 		this.jdbc = jdbc;
 		this.json = json;
 	}

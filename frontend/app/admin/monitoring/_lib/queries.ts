@@ -53,22 +53,6 @@ type MetricsResponse = {
   daily: { date: string; value: number | null }[];
 };
 
-type EventsResponse = {
-  content: {
-    id: number;
-    occurredAt: string;
-    eventName: string;
-    userId: number | null;
-    screen: string | null;
-    source: EventSource;
-    sessionId: string | null;
-    platform: string | null;
-    appVersion: string | null;
-    isSeed: boolean;
-    properties: Record<string, unknown> | null;
-  }[];
-};
-
 const FUNNEL_LABELS: Record<string, string> = {
   login_succeeded: "로그인 성공",
   signup_completed: "가입 완료",
@@ -418,7 +402,19 @@ function toTable(table: MetricsResponse["tables"][number]): MetricTableData {
   };
 }
 
-function toEvent(item: EventsResponse["content"][number]): EventLogItem {
+function toEvent(item: {
+  id: number;
+  occurredAt: string;
+  eventName: string;
+  userId: number | null;
+  screen: string | null;
+  source: string;
+  sessionId: string | null;
+  platform: string | null;
+  appVersion: string | null;
+  isSeed: boolean;
+  properties: { [key: string]: unknown } | null;
+}): EventLogItem {
   return {
     id: item.id,
     eventName: item.eventName,
@@ -426,7 +422,7 @@ function toEvent(item: EventsResponse["content"][number]): EventLogItem {
     eventDescription: item.eventName,
     userId: item.userId,
     sessionId: item.sessionId ?? "",
-    source: item.source,
+    source: item.source === "CLIENT" ? "CLIENT" : "SERVER",
     occurredAt: item.occurredAt,
     screen: item.screen ?? "",
     platform: item.platform ?? "",

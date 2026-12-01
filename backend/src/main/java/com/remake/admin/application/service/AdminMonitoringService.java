@@ -19,22 +19,23 @@ import com.remake.admin.application.port.in.GetAdminDashboardUseCase;
 import com.remake.admin.application.port.in.GetAdminFunnelsUseCase;
 import com.remake.admin.application.port.in.GetAdminMetricsUseCase;
 import com.remake.admin.application.port.in.SearchAdminEventsUseCase;
-import com.remake.admin.application.port.out.CountPendingReportPostsPort;
-import com.remake.admin.application.port.out.LoadAdminMetricsPort;
-import com.remake.admin.application.port.out.LoadAdminMetricsPort.AmountRatio;
-import com.remake.admin.application.port.out.LoadAdminMetricsPort.CallStats;
-import com.remake.admin.application.port.out.LoadAdminMetricsPort.CategoryUsage;
-import com.remake.admin.application.port.out.LoadAdminMetricsPort.CohortRow;
-import com.remake.admin.application.port.out.LoadAdminMetricsPort.CountRatio;
-import com.remake.admin.application.port.out.LoadAdminMetricsPort.ErrorExposureRow;
-import com.remake.admin.application.port.out.LoadAdminMetricsPort.FrequentError;
-import com.remake.admin.application.port.out.LoadAdminMetricsPort.KindStats;
-import com.remake.admin.application.port.out.LoadAdminMetricsPort.Latency;
-import com.remake.admin.application.port.out.LoadAdminMetricsPort.NamedCount;
-import com.remake.admin.application.port.out.LoadAdminMetricsPort.RetentionStats;
-import com.remake.admin.application.port.out.LoadAdminMetricsPort.SharedCounts;
-import com.remake.admin.application.port.out.LoadAdminMetricsPort.SharedTop;
-import com.remake.admin.application.port.out.SearchAdminEventsPort;
+import com.remake.event.application.port.in.LoadEventMetricsUseCase;
+import com.remake.event.application.port.in.LoadEventMetricsUseCase.AmountRatio;
+import com.remake.event.application.port.in.LoadEventMetricsUseCase.CallStats;
+import com.remake.event.application.port.in.LoadEventMetricsUseCase.CategoryUsage;
+import com.remake.event.application.port.in.LoadEventMetricsUseCase.CohortRow;
+import com.remake.event.application.port.in.LoadEventMetricsUseCase.CountRatio;
+import com.remake.event.application.port.in.LoadEventMetricsUseCase.ErrorExposureRow;
+import com.remake.event.application.port.in.LoadEventMetricsUseCase.FrequentError;
+import com.remake.event.application.port.in.LoadEventMetricsUseCase.KindStats;
+import com.remake.event.application.port.in.LoadEventMetricsUseCase.Latency;
+import com.remake.event.application.port.in.LoadEventMetricsUseCase.NamedCount;
+import com.remake.event.application.port.in.LoadEventMetricsUseCase.RetentionStats;
+import com.remake.event.application.port.in.LoadEventMetricsUseCase.SharedCounts;
+import com.remake.event.application.port.in.LoadEventMetricsUseCase.SharedTop;
+import com.remake.event.application.port.in.LoadEventMetricsUseCase.TimeWindow;
+import com.remake.event.application.port.in.SearchEventsUseCase;
+import com.remake.share.application.port.in.CountPendingSharedRecipeReportsUseCase;
 import com.remake.admin.domain.AdminPeriod;
 import com.remake.admin.domain.AdminTimeRange;
 import com.remake.admin.domain.MetricValue;
@@ -82,9 +83,9 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 	private static final List<String> COST_KINDS = List.of("recipe", "regeneration", "meal_plan", "slot_replace", "ocr");
 	private static final List<String> SLOT_EVENTS = List.of("meal_slot_opened", "meal_slot_deleted", "meal_slot_replaced");
 
-	private final LoadAdminMetricsPort metrics;
-	private final SearchAdminEventsPort events;
-	private final CountPendingReportPostsPort pendingReports;
+	private final LoadEventMetricsUseCase metrics;
+	private final SearchEventsUseCase events;
+	private final CountPendingSharedRecipeReportsUseCase pendingReports;
 	private final Clock clock;
 
 	@Override
@@ -95,7 +96,7 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 		BigDecimal rate = MetricValue.rate(current.numerator(), current.denominator());
 		BigDecimal previousRate = MetricValue.rate(before.numerator(), before.denominator());
 		List<AdminTimeRange> weeks = weeks(WEEKS);
-		List<CountRatio> weeklyRates = metrics.northStarByWindow(weeks, excludeSeed);
+		List<CountRatio> weeklyRates = metrics.northStarByWindow(windows(weeks), excludeSeed);
 		List<WeekRate> weekly = new ArrayList<>();
 		for (int i = 0; i < weeks.size(); i++) {
 			CountRatio ratio = weeklyRates.get(i);
@@ -154,7 +155,7 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 	private List<Kpi> kpis(AdminTimeRange range, boolean excludeSeed) {
 		LocalDateTime from = range.from();
 		LocalDateTime to = range.to();
-		RetentionStats retention = metrics.retention(from, to, excludeSeed);
+		RetentionStats retention = metrics.retention(from, to, excludeSeed, LocalDate.now(clock));
 		return List.of(
 				kpi("M01", "온보딩 완료율", rate(metrics.onboarding(from, to, excludeSeed)), T70, false),
 				kpi("M02", "가입 24시간 내 첫 재료", rate(metrics.firstIngredient(from, to, excludeSeed)), T60, false),
@@ -163,16 +164,16 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 				kpi("M06", "소비기한 알림 확인율", rate(metrics.notificationView(from, to, excludeSeed)), T25, false),
 				kpi("M08", "레시피 요리 전환율", rate(metrics.cookRate(from, to, excludeSeed)), T30, false),
 				kpi("M09", "AI 생성 성공률", rate(metrics.aiSuccess(from, to, excludeSeed)), T95, false),
-				kpi("M15", "D7 리텐션", MetricValue.rate(retention.d7Retained(), retention.cohortUsers()), T25, false));
+				kpi("M15", "D7 리텐션", MetricValue.rate(retention.d7Retained(), retention.d7Eligible()), T25, false));
 	}
 
 	private List<Anomaly> anomalies(boolean excludeSeed) {
 		List<AdminTimeRange> hours = hours();
 		List<Anomaly> anomalies = new ArrayList<>();
 		addRateAnomaly(anomalies, "ocrFailRate", "최근 1시간 OCR 실패율이 직전 7일 같은 시간대 평균의 2배 이상입니다.",
-				metrics.ocrFailByWindow(hours, excludeSeed));
+				metrics.ocrFailByWindow(windows(hours), excludeSeed));
 		addCountAnomaly(anomalies, "reportCount", "최근 1시간 신고 수가 직전 7일 같은 시간대 평균의 2배 이상입니다.",
-				metrics.countByWindow(hours, excludeSeed, "shared_recipe_reported"));
+				metrics.countByWindow(windows(hours), excludeSeed, "shared_recipe_reported"));
 		return anomalies;
 	}
 
@@ -219,7 +220,7 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 				card("M04", "OCR 항목 수정률", amountRate(metrics.ocrEdit(range.from(), range.to(), excludeSeed)), T20, true),
 				card("M05", "영수증 등록 시간 비율", amountRate(metrics.receiptTime(range.from(), range.to(), excludeSeed)), T50, true)),
 				List.of(new Table("scanResults", rows)),
-				dailyCounts(days, metrics.countByWindow(days, excludeSeed, "receipt_saved")));
+				dailyCounts(days, metrics.countByWindow(windows(days), excludeSeed, "receipt_saved")));
 	}
 
 	private Metrics consumption(AdminTimeRange range, List<AdminTimeRange> days, boolean excludeSeed) {
@@ -234,7 +235,7 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 				card("M07", "임박 재료 사용률", rate(metrics.expiringUse(range.from(), range.to(), excludeSeed)), T70, false),
 				card("M06", "소비기한 알림 확인율", rate(metrics.notificationView(range.from(), range.to(), excludeSeed)), T25, false)),
 				List.of(new Table("byCategory", rows)),
-				dailyAmounts(days, metrics.discardedAmountByWindow(days, excludeSeed), true));
+				dailyAmounts(days, metrics.discardedAmountByWindow(windows(days), excludeSeed), true));
 	}
 
 	private Metrics ai(AdminTimeRange range, List<AdminTimeRange> days, boolean excludeSeed) {
@@ -289,7 +290,7 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 				card("M12", "장바구니 냉장고 전환율", amountRate(metrics.cartConversion(range.from(), range.to(), excludeSeed)), null, false),
 				card("M09", "식단표 생성 성공률", kindRate(kinds, "meal_plan"), T95, false)),
 				List.of(new Table("byMealPurpose", purposeRows), new Table("slotActions", actionRows)),
-				dailyAmounts(days, metrics.movedCountByWindow(days, excludeSeed), false));
+				dailyAmounts(days, metrics.movedCountByWindow(windows(days), excludeSeed), false));
 	}
 
 	private Metrics shared(AdminTimeRange range, List<AdminTimeRange> days, boolean excludeSeed) {
@@ -304,29 +305,31 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 				card("M14", "공유 레시피 저장률", MetricValue.rate(counts.saves(), counts.viewed()), null, false),
 				card("M14", "공유 레시피 신고율", MetricValue.rate(counts.reports(), counts.viewed()), T01, true)),
 				List.of(new Table("topViewed", rows)),
-				dailyCounts(days, metrics.countByWindow(days, excludeSeed, "shared_recipe_published")));
+				dailyCounts(days, metrics.countByWindow(windows(days), excludeSeed, "shared_recipe_published")));
 	}
 
 	private Metrics retention(AdminTimeRange range, List<AdminTimeRange> days, boolean excludeSeed) {
-		RetentionStats stats = metrics.retention(range.from(), range.to(), excludeSeed);
+		LocalDate asOf = LocalDate.now(clock);
+		RetentionStats stats = metrics.retention(range.from(), range.to(), excludeSeed, asOf);
 		List<Map<String, Object>> cohortRows = new ArrayList<>();
-		for (CohortRow cohort : metrics.cohorts(range.from(), range.to(), excludeSeed)) {
+		for (CohortRow cohort : metrics.cohorts(range.from(), range.to(), excludeSeed, asOf)) {
 			cohortRows.add(row("weekStart", cohort.weekStart().toString(), "users", cohort.users(), "d1",
-					MetricValue.rate(cohort.d1(), cohort.users()), "d7", MetricValue.rate(cohort.d7(), cohort.users()),
-					"d14", MetricValue.rate(cohort.d14(), cohort.users())));
+					MetricValue.rate(cohort.d1(), cohort.d1Eligible()), "d7",
+					MetricValue.rate(cohort.d7(), cohort.d7Eligible()), "d14",
+					MetricValue.rate(cohort.d14(), cohort.d14Eligible())));
 		}
 		List<AdminTimeRange> weeks = weeks(WEEKS);
-		List<Long> wau = metrics.distinctUsersByWindow(weeks, excludeSeed, "app_opened");
+		List<Long> wau = metrics.distinctUsersByWindow(windows(weeks), excludeSeed, "app_opened");
 		List<Map<String, Object>> wauRows = new ArrayList<>();
 		for (int i = 0; i < weeks.size(); i++) {
 			wauRows.add(row("weekStart", weeks.get(i).startDate().toString(), "wau", wau.get(i)));
 		}
 		return new Metrics(List.of(
-				card("M15", "D1 리텐션", MetricValue.rate(stats.d1Retained(), stats.cohortUsers()), null, false),
-				card("M15", "D7 리텐션", MetricValue.rate(stats.d7Retained(), stats.cohortUsers()), T25, false),
+				card("M15", "D1 리텐션", MetricValue.rate(stats.d1Retained(), stats.d1Eligible()), null, false),
+				card("M15", "D7 리텐션", MetricValue.rate(stats.d7Retained(), stats.d7Eligible()), T25, false),
 				card("M15", "주간 활성 사용자", BigDecimal.valueOf(stats.wau()), null, false)),
 				List.of(new Table("cohorts", cohortRows), new Table("weeklyWau", wauRows)),
-				dailyCounts(days, metrics.distinctUsersByWindow(days, excludeSeed, "app_opened")));
+				dailyCounts(days, metrics.distinctUsersByWindow(windows(days), excludeSeed, "app_opened")));
 	}
 
 	private Metrics cost(AdminTimeRange range, List<AdminTimeRange> days, boolean excludeSeed) {
@@ -365,13 +368,13 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 		return new Metrics(List.of(
 				card("M20", "오류 노출률", rate(metrics.errorExposure(range.from(), range.to(), excludeSeed)), null, true)),
 				List.of(new Table("mostFrequent", frequentRows), new Table("byErrorAndScreen", rows)),
-				dailyCounts(days, metrics.countByWindow(days, excludeSeed, "error_shown")));
+				dailyCounts(days, metrics.countByWindow(windows(days), excludeSeed, "error_shown")));
 	}
 
 	private List<DailyPoint> dailyEventSum(List<AdminTimeRange> days, boolean excludeSeed, List<String> eventNames) {
 		long[] totals = new long[days.size()];
 		for (String eventName : eventNames) {
-			List<Long> counts = metrics.countByWindow(days, excludeSeed, eventName);
+			List<Long> counts = metrics.countByWindow(windows(days), excludeSeed, eventName);
 			for (int i = 0; i < counts.size(); i++) {
 				totals[i] += counts.get(i);
 			}
@@ -451,6 +454,10 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 			map.put((String) pairs[i], pairs[i + 1]);
 		}
 		return map;
+	}
+
+	private static List<TimeWindow> windows(List<AdminTimeRange> ranges) {
+		return ranges.stream().map(range -> new TimeWindow(range.from(), range.to())).toList();
 	}
 
 	private List<AdminTimeRange> weeks(int count) {

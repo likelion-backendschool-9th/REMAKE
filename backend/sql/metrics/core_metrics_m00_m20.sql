@@ -540,10 +540,13 @@ SELECT
 
 -- =============================================================================
 -- M15 Retention D1, D7 (signup cohorts) and WAU
+-- 분모는 확인할 날(D1=가입일+1, D7=가입일+7)이 as_of보다 이전인 가입만.
+-- 해당 가입이 없으면 rate는 NULL. 주간 D1/D7/D14도 같은 조건이다.
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       DATE '2026-11-29' AS as_of
 ),
 signups AS (
 	-- occurred_at은 KST 로컬 timestamp. AT TIME ZONE 없이 ::date만 쓴다.
@@ -571,30 +574,43 @@ wau AS (
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
 )
 SELECT
-	(SELECT COUNT(*) FROM signups) AS cohort_users,
 	(SELECT COUNT(*) FROM signups s
-	 WHERE EXISTS (
-	     SELECT 1 FROM opens o
-	     WHERE o.user_id = s.user_id AND o.open_day = s.signup_day + 1
-	 )) AS d1_retained,
+	 WHERE s.signup_day + 1 < (SELECT as_of FROM params)) AS d1_eligible,
 	(SELECT COUNT(*) FROM signups s
-	 WHERE EXISTS (
-	     SELECT 1 FROM opens o
-	     WHERE o.user_id = s.user_id AND o.open_day = s.signup_day + 7
-	 )) AS d7_retained,
-	CASE WHEN (SELECT COUNT(*) FROM signups) = 0 THEN NULL
+	 WHERE s.signup_day + 1 < (SELECT as_of FROM params)
+	   AND EXISTS (
+	       SELECT 1 FROM opens o
+	       WHERE o.user_id = s.user_id AND o.open_day = s.signup_day + 1
+	   )) AS d1_retained,
+	(SELECT COUNT(*) FROM signups s
+	 WHERE s.signup_day + 7 < (SELECT as_of FROM params)) AS d7_eligible,
+	(SELECT COUNT(*) FROM signups s
+	 WHERE s.signup_day + 7 < (SELECT as_of FROM params)
+	   AND EXISTS (
+	       SELECT 1 FROM opens o
+	       WHERE o.user_id = s.user_id AND o.open_day = s.signup_day + 7
+	   )) AS d7_retained,
+	CASE WHEN (SELECT COUNT(*) FROM signups s
+	           WHERE s.signup_day + 1 < (SELECT as_of FROM params)) = 0 THEN NULL
 	     ELSE (SELECT COUNT(*) FROM signups s
-	           WHERE EXISTS (
-	               SELECT 1 FROM opens o
-	               WHERE o.user_id = s.user_id AND o.open_day = s.signup_day + 1
-	           ))::numeric / (SELECT COUNT(*) FROM signups)
+	           WHERE s.signup_day + 1 < (SELECT as_of FROM params)
+	             AND EXISTS (
+	                 SELECT 1 FROM opens o
+	                 WHERE o.user_id = s.user_id AND o.open_day = s.signup_day + 1
+	             ))::numeric
+	          / (SELECT COUNT(*) FROM signups s
+	             WHERE s.signup_day + 1 < (SELECT as_of FROM params))
 	END AS d1_rate,
-	CASE WHEN (SELECT COUNT(*) FROM signups) = 0 THEN NULL
+	CASE WHEN (SELECT COUNT(*) FROM signups s
+	           WHERE s.signup_day + 7 < (SELECT as_of FROM params)) = 0 THEN NULL
 	     ELSE (SELECT COUNT(*) FROM signups s
-	           WHERE EXISTS (
-	               SELECT 1 FROM opens o
-	               WHERE o.user_id = s.user_id AND o.open_day = s.signup_day + 7
-	           ))::numeric / (SELECT COUNT(*) FROM signups)
+	           WHERE s.signup_day + 7 < (SELECT as_of FROM params)
+	             AND EXISTS (
+	                 SELECT 1 FROM opens o
+	                 WHERE o.user_id = s.user_id AND o.open_day = s.signup_day + 7
+	             ))::numeric
+	          / (SELECT COUNT(*) FROM signups s
+	             WHERE s.signup_day + 7 < (SELECT as_of FROM params))
 	END AS d7_rate,
 	(SELECT wau_users FROM wau) AS wau;
 

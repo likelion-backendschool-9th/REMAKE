@@ -25,7 +25,7 @@ Formulas and event names come only from `spec/events.md`. Do not invent alternat
 
 1. Connect to the app PostgreSQL (local: `backend/docker-compose.yml` + `backend/.env`).
 2. Open `backend/sql/metrics/core_metrics_m00_m20.sql`.
-3. Set `period_from` / `period_to` in the `params` CTE of the block you run (Korea local timestamps, half-open interval).
+3. Set `period_from` / `period_to` in the `params` CTE of the block you run (Korea local timestamps, half-open interval). M15 also has `as_of`: only signups whose confirmation day is before that date are in the denominator.
 4. Run **one metric block at a time** (the file is not a single script).
 
 Period presets (same meaning as admin APIs 61–63):
@@ -62,7 +62,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 | M12 | Cart → fridge | E34, E62, E65, E82 | User deletes secondary |
 | M13 | Shared write completion | E71, E72 | |
 | M14 | Shared save / report | E44, E70, E74 | `save_source=shared` |
-| M15 | D1, D7, WAU | E01, E11 | Cohort by signup day |
+| M15 | D1, D7, WAU | E01, E11 | Cohort by signup day. Denominator is signups whose confirmation day is before `as_of`; rate is `NULL` if none |
 | M16 | Calls + quota | E07, E30/31, E40/41, E53/54, E75, E80/81 | |
 | M17 | Core + receipt funnel | E09, E11, E13, E22, E40, E49, E28, E34 | Unique users |
 | M18 | Discarded cost | E26 | `has_price=true` sum |

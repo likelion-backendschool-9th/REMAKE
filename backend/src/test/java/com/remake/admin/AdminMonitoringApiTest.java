@@ -171,6 +171,51 @@ class AdminMonitoringApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.daily", hasSize(7)));
 	}
 
+	@Test
+	void 숫자가_아닌_OCR_수정_건수는_지표_조회를_실패시키지_않는다() throws Exception {
+		Long userId = createUser();
+		insertEvent("receipt_result_abandoned", userId, false, IN_PERIOD,
+				"{\"edited_item_count\": true, \"deleted_item_count\": \"abc\", \"ocr_item_count\": true}");
+		insertEvent("receipt_saved", userId, false, IN_PERIOD,
+				"{\"edited_item_count\": 1, \"deleted_item_count\": 0, \"ocr_item_count\": 4}");
+
+		Cookie admin = adminCookie();
+		mockMvc.perform(get("/api/v1/admin/dashboard").cookie(admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.kpis[3].metricId").value("M04"))
+				.andExpect(jsonPath("$.kpis[3].value").value(0.25));
+		mockMvc.perform(get("/api/v1/admin/metrics/registration").cookie(admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.cards[1].metricId").value("M04"))
+				.andExpect(jsonPath("$.cards[1].value").value(0.25));
+	}
+
+	@Test
+	void 확인할_날이_지나지_않은_가입은_리텐션_분모에서_뺀다() throws Exception {
+		Long matured = createUser();
+		Long recent = createUser();
+		Long waiting = createUser();
+		insertEvent("signup_completed", matured, false, LocalDateTime.of(2026, 2, 10, 9, 0), "{}");
+		insertEvent("app_opened", matured, false, LocalDateTime.of(2026, 2, 17, 9, 0), "{}");
+		insertEvent("signup_completed", recent, false, LocalDateTime.of(2026, 2, 26, 9, 0), "{}");
+		insertEvent("app_opened", recent, false, LocalDateTime.of(2026, 2, 27, 9, 0), "{}");
+		insertEvent("signup_completed", waiting, false, LocalDateTime.of(2026, 3, 3, 9, 0), "{}");
+		insertEvent("app_opened", waiting, false, LocalDateTime.of(2026, 3, 3, 10, 0), "{}");
+
+		Cookie admin = adminCookie();
+		mockMvc.perform(get("/api/v1/admin/metrics/retention").param("period", "LAST_7_DAYS").cookie(admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.cards[0].value").value(1))
+				.andExpect(jsonPath("$.cards[1].value").value(nullValue()));
+		mockMvc.perform(get("/api/v1/admin/metrics/retention").param("period", "LAST_30_DAYS").cookie(admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.cards[0].value").value(0.5))
+				.andExpect(jsonPath("$.cards[1].value").value(1));
+		mockMvc.perform(get("/api/v1/admin/dashboard").cookie(admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.kpis[7].value").value(nullValue()));
+	}
+
 	private Cookie adminCookie() {
 		Long adminId = createUser();
 		jdbcTemplate.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", adminId);

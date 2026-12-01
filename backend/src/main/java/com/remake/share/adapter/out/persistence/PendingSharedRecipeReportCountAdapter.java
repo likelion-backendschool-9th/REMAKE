@@ -1,16 +1,16 @@
-package com.remake.admin.adapter.out.persistence;
+package com.remake.share.adapter.out.persistence;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import com.remake.admin.application.port.out.CountPendingReportPostsPort;
+import com.remake.share.application.port.out.CountPendingSharedRecipeReportsPort;
 
 import lombok.RequiredArgsConstructor;
 
 /** 신고가 대기 중인 공유 글 수. 같은 글은 한 건이다. */
 @Component
 @RequiredArgsConstructor
-class PendingReportCountPersistenceAdapter implements CountPendingReportPostsPort {
+class PendingSharedRecipeReportCountAdapter implements CountPendingSharedRecipeReportsPort {
 
 	private final JdbcTemplate jdbc;
 

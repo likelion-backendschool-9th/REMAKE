@@ -1,4 +1,4 @@
-package com.remake.admin.application.port.out;
+package com.remake.event.application.port.in;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -6,17 +6,20 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
-import com.remake.admin.domain.AdminTimeRange;
-
 /**
  * events 집계. 공식은 backend/sql/metrics/core_metrics_m00_m20.sql 과 같다.
  * 구간은 [from, to). excludeSeed가 true면 is_seed = false만 센다.
+ * D1·D7·D14 분모는 확인할 날이 asOf보다 이전인 가입만 포함한다.
  */
-public interface LoadAdminMetricsPort {
+public interface LoadEventMetricsUseCase {
+
+	/** 집계 구간. [from, to) 이고 시각은 한국 로컬 타임스탬프다. */
+	record TimeWindow(LocalDateTime from, LocalDateTime to) {
+	}
 
 	CountRatio northStar(LocalDateTime from, LocalDateTime to, boolean excludeSeed);
 
-	List<CountRatio> northStarByWindow(List<AdminTimeRange> windows, boolean excludeSeed);
+	List<CountRatio> northStarByWindow(List<TimeWindow> windows, boolean excludeSeed);
 
 	DiscardedCost discarded(LocalDateTime from, LocalDateTime to, boolean excludeSeed);
 
@@ -52,7 +55,7 @@ public interface LoadAdminMetricsPort {
 
 	SharedCounts sharedCounts(LocalDateTime from, LocalDateTime to, boolean excludeSeed);
 
-	RetentionStats retention(LocalDateTime from, LocalDateTime to, boolean excludeSeed);
+	RetentionStats retention(LocalDateTime from, LocalDateTime to, boolean excludeSeed, LocalDate asOf);
 
 	CallStats calls(LocalDateTime from, LocalDateTime to, boolean excludeSeed);
 
@@ -62,13 +65,13 @@ public interface LoadAdminMetricsPort {
 
 	List<NamedCount> scanResults(LocalDateTime from, LocalDateTime to, boolean excludeSeed);
 
-	List<Long> countByWindow(List<AdminTimeRange> windows, boolean excludeSeed, String eventName);
+	List<Long> countByWindow(List<TimeWindow> windows, boolean excludeSeed, String eventName);
 
-	List<Long> distinctUsersByWindow(List<AdminTimeRange> windows, boolean excludeSeed, String eventName);
+	List<Long> distinctUsersByWindow(List<TimeWindow> windows, boolean excludeSeed, String eventName);
 
-	List<BigDecimal> discardedAmountByWindow(List<AdminTimeRange> windows, boolean excludeSeed);
+	List<BigDecimal> discardedAmountByWindow(List<TimeWindow> windows, boolean excludeSeed);
 
-	List<BigDecimal> movedCountByWindow(List<AdminTimeRange> windows, boolean excludeSeed);
+	List<BigDecimal> movedCountByWindow(List<TimeWindow> windows, boolean excludeSeed);
 
 	Map<String, Long> generationsByPurpose(LocalDateTime from, LocalDateTime to, boolean excludeSeed);
 
@@ -76,7 +79,7 @@ public interface LoadAdminMetricsPort {
 
 	List<SharedTop> topViewed(LocalDateTime from, LocalDateTime to, boolean excludeSeed, int limit);
 
-	List<CohortRow> cohorts(LocalDateTime from, LocalDateTime to, boolean excludeSeed);
+	List<CohortRow> cohorts(LocalDateTime from, LocalDateTime to, boolean excludeSeed, LocalDate asOf);
 
 	/** recipe, regeneration, meal_plan, slot_replace, ocr. 없는 종류는 빠질 수 있다. */
 	List<KindStats> callsByKind(LocalDateTime from, LocalDateTime to, boolean excludeSeed);
@@ -88,7 +91,7 @@ public interface LoadAdminMetricsPort {
 	FrequentError mostFrequent(LocalDateTime from, LocalDateTime to, boolean excludeSeed);
 
 	/** numerator는 실패 건수, denominator는 성공+실패. */
-	List<CountRatio> ocrFailByWindow(List<AdminTimeRange> windows, boolean excludeSeed);
+	List<CountRatio> ocrFailByWindow(List<TimeWindow> windows, boolean excludeSeed);
 
 	record CountRatio(long numerator, long denominator) {
 	}
@@ -108,7 +111,8 @@ public interface LoadAdminMetricsPort {
 	record SharedCounts(long viewed, long saves, long reports) {
 	}
 
-	record RetentionStats(long cohortUsers, long d1Retained, long d7Retained, long wau) {
+	/** d1Eligible·d7Eligible는 확인할 날이 asOf보다 이전인 가입 수다. */
+	record RetentionStats(long d1Eligible, long d1Retained, long d7Eligible, long d7Retained, long wau) {
 	}
 
 	record CallStats(long successCalls, long failureCalls, long callingUsers, long quotaExceededUsers, long rewardEvents) {
@@ -123,7 +127,9 @@ public interface LoadAdminMetricsPort {
 	record SharedTop(String sharedRecipeId, long views, long reports) {
 	}
 
-	record CohortRow(LocalDate weekStart, long users, long d1, long d7, long d14) {
+	/** d1·d7·d14는 각 확인할 날이 지난 가입 가운데 다시 연 수다. */
+	record CohortRow(LocalDate weekStart, long users, long d1Eligible, long d1, long d7Eligible, long d7,
+			long d14Eligible, long d14) {
 	}
 
 	record ErrorExposureRow(String errorCode, String screenName, long errorCount, long screenViewed) {

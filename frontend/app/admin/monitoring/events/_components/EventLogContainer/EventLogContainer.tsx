@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { SearchField } from "@/components/SearchField/SearchField";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SmallButton } from "@/components/SmallButton/SmallButton";
+import { useDebounce } from "@/hooks/useDebounce";
 import { dayjs } from "@/lib/dayjs";
 import { formatMonthDay } from "@/lib/format";
 
@@ -49,9 +50,11 @@ export function EventLogContainer({
     toggleSource,
     setExcludeSeed,
   } = useEventLogQuery(initialEventName);
+  const debouncedEventName = useDebounce(eventName);
+  const debouncedUserId = useDebounce(userId);
   const remote = useAdminEventsQuery({
-    name: eventName,
-    userId,
+    name: debouncedEventName,
+    userId: debouncedUserId,
     sources,
     excludeSeed,
     enabled: events === undefined && !hasError,

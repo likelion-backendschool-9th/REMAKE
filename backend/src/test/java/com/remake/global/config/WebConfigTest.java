@@ -58,7 +58,7 @@ class WebConfigTest extends IntegrationTestSupport {
 		}
 		for (String name : List.of("CookPreviewItem", "CookRequestItem", "RecipeDetailIngredient", "RecipeDetailStep",
 				"SharedRecipeIngredient", "SharedRecipeStep", "SharedRecipeRankingItem", "ReceiptCreateItem",
-				"ReceiptDetailItem", "ExpenseDailyItem")) {
+				"ReceiptDetailItem", "ExpenseDailyItem", "AdminFunnelStep")) {
 			assertThat(schemas.has(name)).as("고유 이름 스키마 %s", name).isTrue();
 		}
 

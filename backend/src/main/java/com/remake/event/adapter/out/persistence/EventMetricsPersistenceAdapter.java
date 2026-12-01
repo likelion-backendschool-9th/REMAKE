@@ -1,4 +1,4 @@
-package com.remake.admin.adapter.out.persistence;
+package com.remake.event.adapter.out.persistence;
 
 import java.math.BigDecimal;
 import java.sql.ResultSet;
@@ -14,8 +14,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import com.remake.admin.application.port.out.LoadAdminMetricsPort;
-import com.remake.admin.domain.AdminTimeRange;
+import com.remake.event.application.port.out.LoadEventMetricsPort;
 
 import lombok.RequiredArgsConstructor;
 
@@ -25,7 +24,7 @@ import lombok.RequiredArgsConstructor;
  */
 @Component
 @RequiredArgsConstructor
-class AdminMetricsPersistenceAdapter implements LoadAdminMetricsPort {
+class EventMetricsPersistenceAdapter implements LoadEventMetricsPort {
 
 	private static final String PERIOD = """
 			e.occurred_at >= :from AND e.occurred_at < :to
@@ -35,11 +34,11 @@ class AdminMetricsPersistenceAdapter implements LoadAdminMetricsPort {
 
 	@Override
 	public CountRatio northStar(LocalDateTime from, LocalDateTime to, boolean excludeSeed) {
-		return northStarByWindow(List.of(new AdminTimeRange(from, to)), excludeSeed).get(0);
+		return northStarByWindow(List.of(new TimeWindow(from, to)), excludeSeed).get(0);
 	}
 
 	@Override
-	public List<CountRatio> northStarByWindow(List<AdminTimeRange> windows, boolean excludeSeed) {
+	public List<CountRatio> northStarByWindow(List<TimeWindow> windows, boolean excludeSeed) {
 		return ratiosByWindow(windows, excludeSeed,
 				List.of("ingredient_used", "ingredient_discarded", "ingredient_expired"), "ingredient_used");
 	}
@@ -125,14 +124,14 @@ class AdminMetricsPersistenceAdapter implements LoadAdminMetricsPort {
 	public AmountRatio ocrEdit(LocalDateTime from, LocalDateTime to, boolean excludeSeed) {
 		return amount("""
 				SELECT COALESCE(SUM(
-				           COALESCE(CAST(e.properties->>'edited_item_count' AS numeric), 0)
-				         + COALESCE(CAST(e.properties->>'deleted_item_count' AS numeric), 0)
+				           %s + %s
 				       ), 0) AS numerator,
-				       COALESCE(SUM(COALESCE(CAST(e.properties->>'ocr_item_count' AS numeric), 0)), 0) AS denominator
+				       COALESCE(SUM(%s), 0) AS denominator
 				FROM events e
 				WHERE e.event_name IN ('receipt_saved', 'receipt_result_abandoned')
 				  AND %s
-				""".formatted(PERIOD), period(from, to, excludeSeed));
+				""".formatted(numericProperty("edited_item_count"), numericProperty("deleted_item_count"),
+				numericProperty("ocr_item_count"), PERIOD), period(from, to, excludeSeed));
 	}
 
 	@Override
@@ -375,7 +374,7 @@ class AdminMetricsPersistenceAdapter implements LoadAdminMetricsPort {
 	}
 
 	@Override
-	public RetentionStats retention(LocalDateTime from, LocalDateTime to, boolean excludeSeed) {
+	public RetentionStats retention(LocalDateTime from, LocalDateTime to, boolean excludeSeed, LocalDate asOf) {
 		return jdbc.queryForObject("""
 				WITH signups AS (
 				    SELECT e.user_id, MIN(CAST(e.occurred_at AS date)) AS signup_day
@@ -393,18 +392,25 @@ class AdminMetricsPersistenceAdapter implements LoadAdminMetricsPort {
 				      AND (CAST(:excludeSeed AS boolean) = false OR e.is_seed = false)
 				)
 				SELECT
-				    (SELECT COUNT(*) FROM signups) AS cohort_users,
-				    (SELECT COUNT(*) FROM signups s WHERE EXISTS (
-				        SELECT 1 FROM opens o WHERE o.user_id = s.user_id AND o.open_day = s.signup_day + 1
-				    )) AS d1_retained,
-				    (SELECT COUNT(*) FROM signups s WHERE EXISTS (
-				        SELECT 1 FROM opens o WHERE o.user_id = s.user_id AND o.open_day = s.signup_day + 7
-				    )) AS d7_retained,
+				    (SELECT COUNT(*) FROM signups s
+				     WHERE s.signup_day + 1 < CAST(:asOf AS date)) AS d1_eligible,
+				    (SELECT COUNT(*) FROM signups s
+				     WHERE s.signup_day + 1 < CAST(:asOf AS date)
+				       AND EXISTS (
+				           SELECT 1 FROM opens o WHERE o.user_id = s.user_id AND o.open_day = s.signup_day + 1
+				       )) AS d1_retained,
+				    (SELECT COUNT(*) FROM signups s
+				     WHERE s.signup_day + 7 < CAST(:asOf AS date)) AS d7_eligible,
+				    (SELECT COUNT(*) FROM signups s
+				     WHERE s.signup_day + 7 < CAST(:asOf AS date)
+				       AND EXISTS (
+				           SELECT 1 FROM opens o WHERE o.user_id = s.user_id AND o.open_day = s.signup_day + 7
+				       )) AS d7_retained,
 				    (SELECT COUNT(DISTINCT e.user_id) FROM events e
 				     WHERE e.event_name = 'app_opened' AND e.user_id IS NOT NULL AND %s) AS wau
-				""".formatted(PERIOD, PERIOD), period(from, to, excludeSeed),
-				(rs, row) -> new RetentionStats(rs.getLong("cohort_users"), rs.getLong("d1_retained"),
-						rs.getLong("d7_retained"), rs.getLong("wau")));
+				""".formatted(PERIOD, PERIOD), period(from, to, excludeSeed).addValue("asOf", asOf),
+				(rs, row) -> new RetentionStats(rs.getLong("d1_eligible"), rs.getLong("d1_retained"),
+						rs.getLong("d7_eligible"), rs.getLong("d7_retained"), rs.getLong("wau")));
 	}
 
 	@Override
@@ -491,14 +497,14 @@ class AdminMetricsPersistenceAdapter implements LoadAdminMetricsPort {
 	}
 
 	@Override
-	public List<Long> countByWindow(List<AdminTimeRange> windows, boolean excludeSeed, String eventName) {
+	public List<Long> countByWindow(List<TimeWindow> windows, boolean excludeSeed, String eventName) {
 		return ratiosByWindow(windows, excludeSeed, List.of(eventName), eventName).stream()
 				.map(CountRatio::numerator)
 				.toList();
 	}
 
 	@Override
-	public List<Long> distinctUsersByWindow(List<AdminTimeRange> windows, boolean excludeSeed, String eventName) {
+	public List<Long> distinctUsersByWindow(List<TimeWindow> windows, boolean excludeSeed, String eventName) {
 		if (windows.isEmpty()) {
 			return List.of();
 		}
@@ -519,13 +525,13 @@ class AdminMetricsPersistenceAdapter implements LoadAdminMetricsPort {
 	}
 
 	@Override
-	public List<BigDecimal> discardedAmountByWindow(List<AdminTimeRange> windows, boolean excludeSeed) {
+	public List<BigDecimal> discardedAmountByWindow(List<TimeWindow> windows, boolean excludeSeed) {
 		return sumByWindow(windows, excludeSeed, "ingredient_discarded", "cost_amount",
 				"AND CAST(e.properties->>'has_price' AS boolean) IS TRUE");
 	}
 
 	@Override
-	public List<BigDecimal> movedCountByWindow(List<AdminTimeRange> windows, boolean excludeSeed) {
+	public List<BigDecimal> movedCountByWindow(List<TimeWindow> windows, boolean excludeSeed) {
 		return sumByWindow(windows, excludeSeed, "cart_moved_to_fridge", "moved_count", "");
 	}
 
@@ -590,7 +596,7 @@ class AdminMetricsPersistenceAdapter implements LoadAdminMetricsPort {
 	}
 
 	@Override
-	public List<CohortRow> cohorts(LocalDateTime from, LocalDateTime to, boolean excludeSeed) {
+	public List<CohortRow> cohorts(LocalDateTime from, LocalDateTime to, boolean excludeSeed, LocalDate asOf) {
 		return jdbc.query("""
 				WITH signups AS (
 				    SELECT e.user_id, MIN(CAST(e.occurred_at AS date)) AS signup_day
@@ -609,24 +615,28 @@ class AdminMetricsPersistenceAdapter implements LoadAdminMetricsPort {
 				)
 				SELECT CAST(date_trunc('week', CAST(s.signup_day AS timestamp)) AS date) AS week_start,
 				       COUNT(*) AS users,
-				       COUNT(*) FILTER (WHERE EXISTS (
+				       COUNT(*) FILTER (WHERE s.signup_day + 1 < CAST(:asOf AS date)) AS d1_eligible,
+				       COUNT(*) FILTER (WHERE s.signup_day + 1 < CAST(:asOf AS date) AND EXISTS (
 				           SELECT 1 FROM opens o
 				           WHERE o.user_id = s.user_id AND o.open_day = s.signup_day + 1
 				       )) AS d1,
-				       COUNT(*) FILTER (WHERE EXISTS (
+				       COUNT(*) FILTER (WHERE s.signup_day + 7 < CAST(:asOf AS date)) AS d7_eligible,
+				       COUNT(*) FILTER (WHERE s.signup_day + 7 < CAST(:asOf AS date) AND EXISTS (
 				           SELECT 1 FROM opens o
 				           WHERE o.user_id = s.user_id AND o.open_day = s.signup_day + 7
 				       )) AS d7,
-				       COUNT(*) FILTER (WHERE EXISTS (
+				       COUNT(*) FILTER (WHERE s.signup_day + 14 < CAST(:asOf AS date)) AS d14_eligible,
+				       COUNT(*) FILTER (WHERE s.signup_day + 14 < CAST(:asOf AS date) AND EXISTS (
 				           SELECT 1 FROM opens o
 				           WHERE o.user_id = s.user_id AND o.open_day = s.signup_day + 14
 				       )) AS d14
 				FROM signups s
 				GROUP BY 1
 				ORDER BY 1
-				""".formatted(PERIOD), period(from, to, excludeSeed), (rs, row) -> new CohortRow(
-				rs.getObject("week_start", LocalDate.class), rs.getLong("users"), rs.getLong("d1"),
-				rs.getLong("d7"), rs.getLong("d14")));
+				""".formatted(PERIOD), period(from, to, excludeSeed).addValue("asOf", asOf), (rs, row) -> new CohortRow(
+				rs.getObject("week_start", LocalDate.class), rs.getLong("users"), rs.getLong("d1_eligible"),
+				rs.getLong("d1"), rs.getLong("d7_eligible"), rs.getLong("d7"), rs.getLong("d14_eligible"),
+				rs.getLong("d14")));
 	}
 
 	@Override
@@ -710,7 +720,7 @@ class AdminMetricsPersistenceAdapter implements LoadAdminMetricsPort {
 	}
 
 	@Override
-	public List<CountRatio> ocrFailByWindow(List<AdminTimeRange> windows, boolean excludeSeed) {
+	public List<CountRatio> ocrFailByWindow(List<TimeWindow> windows, boolean excludeSeed) {
 		return ratiosByWindow(windows, excludeSeed,
 				List.of("receipt_scan_succeeded", "receipt_scan_failed"), "receipt_scan_failed");
 	}
@@ -729,7 +739,7 @@ class AdminMetricsPersistenceAdapter implements LoadAdminMetricsPort {
 		return rows.isEmpty() ? null : rows.get(0);
 	}
 
-	private List<CountRatio> ratiosByWindow(List<AdminTimeRange> windows, boolean excludeSeed, List<String> events,
+	private List<CountRatio> ratiosByWindow(List<TimeWindow> windows, boolean excludeSeed, List<String> events,
 			String numeratorEvent) {
 		if (windows.isEmpty()) {
 			return List.of();
@@ -762,7 +772,7 @@ class AdminMetricsPersistenceAdapter implements LoadAdminMetricsPort {
 		});
 	}
 
-	private List<BigDecimal> sumByWindow(List<AdminTimeRange> windows, boolean excludeSeed, String eventName,
+	private List<BigDecimal> sumByWindow(List<TimeWindow> windows, boolean excludeSeed, String eventName,
 			String property, String extraOn) {
 		if (windows.isEmpty()) {
 			return List.of();
@@ -827,6 +837,12 @@ class AdminMetricsPersistenceAdapter implements LoadAdminMetricsPort {
 				rs.getLong("no_ingredients"), rs.getLong("calling_users"));
 	}
 
+	/** 숫자가 아닌 값은 0이다. true나 문자열이 저장돼도 조회가 실패하지 않는다. */
+	private static String numericProperty(String key) {
+		return "CASE WHEN jsonb_typeof(e.properties->'" + key + "') = 'number' THEN CAST(e.properties->>'" + key
+				+ "' AS numeric) ELSE 0 END";
+	}
+
 	private MapSqlParameterSource period(LocalDateTime from, LocalDateTime to, boolean excludeSeed) {
 		return new MapSqlParameterSource()
 				.addValue("from", from)
@@ -834,7 +850,7 @@ class AdminMetricsPersistenceAdapter implements LoadAdminMetricsPort {
 				.addValue("excludeSeed", excludeSeed);
 	}
 
-	private Windows windows(List<AdminTimeRange> ranges, boolean excludeSeed) {
+	private Windows windows(List<TimeWindow> ranges, boolean excludeSeed) {
 		MapSqlParameterSource params = new MapSqlParameterSource("excludeSeed", excludeSeed);
 		StringBuilder values = new StringBuilder();
 		for (int i = 0; i < ranges.size(); i++) {
