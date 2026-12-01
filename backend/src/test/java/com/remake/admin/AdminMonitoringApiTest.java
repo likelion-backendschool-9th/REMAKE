@@ -216,6 +216,71 @@ class AdminMonitoringApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.kpis[7].value").value(1));
 	}
 
+	@Test
+	void 공유_상위는_저장_이벤트_수_순이고_저장이_없는_글은_빠진다() throws Exception {
+		Long userId = createUser();
+		insertEvent("recipe_saved", userId, false, IN_PERIOD, sharedSave("10"));
+		insertEvent("shared_recipe_viewed", userId, false, IN_PERIOD,
+				"{\"shared_recipe_id\":10,\"view_from\":\"ranking\",\"rank_bucket\":\"1-3\"}");
+		insertEvent("shared_recipe_viewed", userId, false, IN_PERIOD,
+				"{\"shared_recipe_id\":10,\"view_from\":\"ranking\",\"rank_bucket\":\"1-3\"}");
+		insertEvent("recipe_saved", userId, false, IN_PERIOD, sharedSave("30"));
+		insertEvent("recipe_saved", userId, false, IN_PERIOD, sharedSave("30"));
+		insertEvent("recipe_saved", userId, false, IN_PERIOD, sharedSave("30"));
+		insertEvent("shared_recipe_reported", userId, false, IN_PERIOD,
+				"{\"shared_recipe_id\":30,\"report_reason\":\"ad_title\"}");
+		insertEvent("recipe_saved", userId, false, IN_PERIOD, sharedSave("20"));
+		insertEvent("recipe_saved", userId, false, IN_PERIOD, sharedSave("20"));
+		insertEvent("shared_recipe_viewed", userId, false, IN_PERIOD,
+				"{\"shared_recipe_id\":40,\"view_from\":\"ranking\",\"rank_bucket\":\"4-10\"}");
+
+		mockMvc.perform(get("/api/v1/admin/metrics/shared").cookie(adminCookie()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.tables[0].key").value("topViewed"))
+				.andExpect(jsonPath("$.tables[0].rows", hasSize(3)))
+				.andExpect(jsonPath("$.tables[0].rows[0].sharedRecipeId").value("30"))
+				.andExpect(jsonPath("$.tables[0].rows[0].saves").value(3))
+				.andExpect(jsonPath("$.tables[0].rows[0].views").value(0))
+				.andExpect(jsonPath("$.tables[0].rows[0].reports").value(1))
+				.andExpect(jsonPath("$.tables[0].rows[1].sharedRecipeId").value("20"))
+				.andExpect(jsonPath("$.tables[0].rows[1].saves").value(2))
+				.andExpect(jsonPath("$.tables[0].rows[2].sharedRecipeId").value("10"))
+				.andExpect(jsonPath("$.tables[0].rows[2].saves").value(1))
+				.andExpect(jsonPath("$.tables[0].rows[2].views").value(2));
+	}
+
+	@Test
+	void 신고_이상_징후는_3건부터_뜨고_OCR_실패는_1건이어도_뜬다() throws Exception {
+		Long userId = createUser();
+		LocalDateTime recentHour = LocalDateTime.of(2026, 3, 4, 9, 30);
+		LocalDateTime usualHour = LocalDateTime.of(2026, 3, 3, 9, 30);
+		insertEvent("receipt_scan_succeeded", userId, false, usualHour, "{}");
+		insertEvent("receipt_scan_failed", userId, false, recentHour, "{}");
+		insertEvent("shared_recipe_reported", userId, false, recentHour,
+				"{\"shared_recipe_id\":1,\"report_reason\":\"ad_title\"}");
+		insertEvent("shared_recipe_reported", userId, false, recentHour,
+				"{\"shared_recipe_id\":2,\"report_reason\":\"other\"}");
+
+		Cookie admin = adminCookie();
+		mockMvc.perform(get("/api/v1/admin/dashboard").cookie(admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.anomalies", hasSize(1)))
+				.andExpect(jsonPath("$.anomalies[0].metric").value("ocrFailRate"));
+
+		insertEvent("shared_recipe_reported", userId, false, recentHour,
+				"{\"shared_recipe_id\":3,\"report_reason\":\"dangerous_recipe\"}");
+		mockMvc.perform(get("/api/v1/admin/dashboard").cookie(admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.anomalies", hasSize(2)))
+				.andExpect(jsonPath("$.anomalies[0].metric").value("ocrFailRate"))
+				.andExpect(jsonPath("$.anomalies[1].metric").value("reportCount"));
+	}
+
+	private static String sharedSave(String sharedRecipeId) {
+		return "{\"recipe_id\":1,\"save_source\":\"shared\",\"cart_added_count\":0,\"shared_recipe_id\":"
+				+ sharedRecipeId + "}";
+	}
+
 	private Cookie adminCookie() {
 		Long adminId = createUser();
 		jdbcTemplate.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", adminId);

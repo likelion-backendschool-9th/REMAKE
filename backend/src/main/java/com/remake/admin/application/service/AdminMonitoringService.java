@@ -156,9 +156,9 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 		LocalDateTime from = range.from();
 		LocalDateTime to = range.to();
 		// 최근 7일에는 확인할 D7이 아직 안 지나 카드가 항상 빈다. 대시보드 카드만 최근 30일을 본다.
-		LocalDate today = LocalDate.now(clock);
-		RetentionStats retention = metrics.retention(today.minusDays(30).atStartOfDay(), today.atStartOfDay(),
-				excludeSeed, today);
+		AdminTimeRange retentionWindow = AdminPeriod.LAST_30_DAYS.range(clock);
+		RetentionStats retention = metrics.retention(retentionWindow.from(), retentionWindow.to(), excludeSeed,
+				retentionWindow.to().toLocalDate());
 		return List.of(
 				kpi("M01", "온보딩 완료율", rate(metrics.onboarding(from, to, excludeSeed)), T70, false),
 				kpi("M02", "가입 24시간 내 첫 재료", rate(metrics.firstIngredient(from, to, excludeSeed)), T60, false),

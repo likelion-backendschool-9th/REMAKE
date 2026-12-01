@@ -1,6 +1,5 @@
 package com.remake.event.domain;
 
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;

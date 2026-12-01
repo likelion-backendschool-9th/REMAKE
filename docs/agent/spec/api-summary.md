@@ -202,8 +202,8 @@ API 63 tabs (metric IDs are `events.md` section 5):
 | `registration` | a3 등록 (5940:7728) | M03, M04, M05 cards; receipt scan results by `error_code` (count and ratio); daily `receipt_saved` |
 | `consumption` | a3 소비 (5940:7895) | M00, M07, M06 cards; used, discarded, expired, and use-up rate by category; daily discarded amount (M18) |
 | `ai` | a3 AI (5940:5932) | M09 attempts, failures, and success rate by kind (recipe, meal plan, slot replacement); M10 p50 and p95 (plus receipt OCR); M16 daily calls, quota-exhausted ratio, reward uses |
-| `meal-plan-cart` | a3 식단표·장바구니 (5940:8074) | M11, M12, and meal-plan success rate (M09) cards; generations, slot views, deletions, and replacements by the 5 meal purposes; daily `cart_moved_to_fridge` |
-| `shared` | a3 공유 (5940:8242) | M13 and M14 (save rate, report rate) cards; this week's top 5 by saves (views, saves, reports); daily `shared_recipe_published` |
+| `meal-plan-cart` | a3 식단표·장바구니 (5940:8074) | M11, M12, and meal-plan success rate (M09) cards; generations by the 5 meal purposes; slot views, deletions, and replacements as totals (not by meal purpose, #426); daily `cart_moved_to_fridge` |
+| `shared` | a3 공유 (5940:8242) | M13 and M14 (save rate, report rate) cards; this week's top 5 by `recipe_saved` events with `save_source=shared` (an unsave and save again counts twice, so it is not the current save count used by the public ranking; views and reports are shown beside it); daily `shared_recipe_published` |
 | `retention` | a3 리텐션 (5940:8410) | M15 D1, D7, and WAU cards; cohorts by signup week (D1, D7, D14); weekly WAU |
 | `cost` | a3 비용 (5940:8561) | M16 cards (today's calls, quota-exhausted ratio, reward uses); successes, failures, and calling users by kind (recipe generation, regeneration, meal plan, slot replacement, OCR); daily calls |
 | `error` | a3 오류 (5940:8717) | M20 error exposure rate; most frequent `error_code` and screen; counts by `error_code` x screen; daily error exposures |
