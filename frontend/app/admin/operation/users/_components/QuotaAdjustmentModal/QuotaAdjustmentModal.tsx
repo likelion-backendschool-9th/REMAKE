@@ -99,6 +99,7 @@ export function QuotaAdjustmentModal({
             label="조정 횟수"
             value={delta}
             min={-remaining}
+            max={100}
             onChange={(value) => setValue("delta", value)}
             formatValue={(value) => `${value > 0 ? "+" : ""}${value}회`}
           />

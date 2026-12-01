@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { UserManagementContainer } from "./_components/UserManagementContainer/UserManagementContainer";
+import { UserManagementScreen } from "./_components/UserManagementScreen/UserManagementScreen";
 
 export const metadata: Metadata = {
   title: "사용자 관리",
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function AdminUsersPage() {
   return (
     <Suspense>
-      <UserManagementContainer />
+      <UserManagementScreen />
     </Suspense>
   );
 }
