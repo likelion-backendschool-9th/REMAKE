@@ -22,6 +22,7 @@ import {
 import {
   getTestSession,
   markTestEntered,
+  refreshTestSessionDate,
   startTestSession,
   subscribeTestSession,
   TEST_RATING_PATH,
@@ -47,6 +48,7 @@ export function TestHomeContainer() {
   const queryClient = useQueryClient();
   useEffect(() => {
     markTestEntered();
+    refreshTestSessionDate();
   }, []);
   const session = useSyncExternalStore(subscribeTestSession, getTestSession, () => null);
   const bugReports = useSyncExternalStore(
@@ -104,7 +106,7 @@ export function TestHomeContainer() {
         </h1>
         <p className={styles.lead}>
           {loggedIn
-            ? "막히면 화면 왼쪽 아래 '버그 신고'를 눌러 주세요. 과제를 마치면 그 아래 '과제 리스트'로 돌아와요."
+            ? "막히면 화면 왼쪽 아래 '버그 신고'를 눌러 주세요. 과제를 마치면 그 아래 '과제 리스트'로 돌아와요. AI 레시피는 저장하면 자동으로 체크돼요. 저장하지 않고 끝냈다면 직접 체크해 주세요."
             : "안내받은 아이디와 비밀번호를 넣어 주세요."}
         </p>
       </header>
@@ -127,6 +129,7 @@ export function TestHomeContainer() {
           <ol className={styles.list}>
             {TEST_TASKS.map((task, index) => {
               const done = session.done.includes(task.id);
+              const auto = session.auto.includes(task.id);
               const checkboxId = `test-task-${task.id}`;
               return (
                 <li key={task.id} className={styles.card} data-done={done || undefined}>
@@ -134,6 +137,7 @@ export function TestHomeContainer() {
                     id={checkboxId}
                     checked={done}
                     onChange={() => toggleTestTaskDone(task.id)}
+                    disabled={auto}
                     aria-label={`${task.title} 완료`}
                   />
                   <label htmlFor={checkboxId} className={styles.body}>
@@ -141,6 +145,11 @@ export function TestHomeContainer() {
                       {index + 1}. {task.title}
                     </span>
                     <span className={styles.taskDescription}>{task.description}</span>
+                    {done && (
+                      <span className={styles.taskStatus} data-auto={auto || undefined}>
+                        {auto ? "자동으로 확인됐어요" : "직접 체크했어요"}
+                      </span>
+                    )}
                   </label>
                 </li>
               );
