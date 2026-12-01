@@ -10,6 +10,9 @@ spring:
       max-request-size: 30MB
 
 remake:
+  test-account:
+    # 1·2차 테스트 만족도 점수(#441)의 2차 시작일. 이날 0시(한국 시각)부터 2차로 저장한다. 이전은 1차(12/2).
+    second-round-start: 2026-12-07
   upload:
     root-directory: ${REMAKE_UPLOAD_ROOT_DIRECTORY:${java.io.tmpdir}/remake-uploads}
 
