@@ -53,6 +53,7 @@
 | 31 | `shared_recipe_photo_deletions` | 사진 삭제 큐 | 커밋 후 실제 사진 제거와 실패 재시도 영속 기록(#296) | 7 공유 공간·장바구니 | 최유리 | 2 |
 | 32 | `test_satisfaction_scores` | 테스트 만족도 점수 | 1·2차 사용성 테스트의 질문 코드별 1~5점. 테스트 계정만 저장(#441) | 1 로그인·설정 | 김재연 | 7 |
 | 33 | `test_satisfaction_reviews` | 테스트 만족도 후기 | 1·2차 사용성 테스트의 과제(레시피·영수증·식단표)별 짧은 후기 글 하나. 테스트 계정만 저장(#441) | 1 로그인·설정 | 김재연 | 7 |
+| 34 | `test_bug_reports` | 테스트 버그 신고 | 1·2차 사용성 테스트 중 테스터가 화면에서 보낸 버그 신고(심각도, 페이지, 내용). 테스트 계정만 저장(#460) | 1 로그인·설정 | 김재연 | 7 |
 
 ## 관계도
 
@@ -80,6 +81,7 @@ erDiagram
   users ||--o{ receipt_first_applications : "user_id"
   users ||--o{ test_satisfaction_scores : "user_id"
   users ||--o{ test_satisfaction_reviews : "user_id"
+  users ||--o{ test_bug_reports : "user_id"
   users ||--o{ recipes : "user_id"
   recipes ||--o{ recipe_ingredients : "recipe_id"
   ingredients |o--o{ recipe_ingredients : "ingredient_id"
@@ -932,6 +934,22 @@ V37에서 `UNIQUE (user_id, round, question_code)`와 회차(1, 2)·점수(1~5) 
 
 V38에서 `UNIQUE (user_id, round, task_key)`와 회차(1, 2)·과제·공백 아님 CHECK와 함께 만들어요. 저장 쿼리는 upsert(`ON CONFLICT DO UPDATE`)예요. 글은 앞뒤 공백을 자르고 줄바꿈은 그대로 둬요. 500자를 넘거나 NUL 문자(`\u0000`, PostgreSQL이 저장하지 못함)가 들어 있으면 `INVALID_INPUT`이에요. 결과 SQL은 `usability_test_satisfaction.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-만족도-441)).
 
+### 34. `test_bug_reports` 테스트 버그 신고 (#460)
+
+1차(12/2)·2차(12/7) 사용성 테스트 중 테스터가 화면에서 남긴 버그 신고예요. 진행자가 DB에서 모아 봐요. 테스트 계정만 저장할 수 있고, 보낼 때마다 한 행이 생기며 고치지 않아요. 글은 이 테이블에만 두고 `events`로 보내지 않으며 AI 프롬프트에도 넣지 않아요. 자유 입력이라 개인정보가 섞일 수 있으니 결과를 이슈나 채팅에 그대로 붙이지 않아요.
+
+| 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | bigint | PK |  | 아니오 |  | 고유 번호 |
+| `user_id` | bigint | FK | users | 아니오 |  | 테스트 계정(ON DELETE CASCADE) |
+| `round` | smallint |  |  | 아니오 |  | 회차 1 또는 2. 서버가 한국 날짜로 정함(`test_satisfaction_scores`와 같은 규칙) |
+| `severity` | varchar(10) |  |  | 아니오 |  | `critical`(앱을 못 쓰겠어요), `high`(이 기능을 못 끝냈어요), `medium`(되기는 하는데 이상해요), `low`(글자나 모양이 이상해요). #369 기준과 같음 |
+| `page_path` | varchar(300) |  |  | 아니오 |  | 신고한 페이지 주소. 경로와 쿼리(`/`로 시작) |
+| `content` | varchar(500) |  |  | 아니오 |  | 무슨 일이 있었는지. 최대 500자이고 공백만 있는 글은 저장하지 않음(CHECK) |
+| `created_at` | timestamp |  |  | 아니오 |  | 저장한 시각 |
+
+V39에서 회차(1, 2)·심각도·`/`로 시작하는 주소·공백 아님 CHECK, `user_id` 인덱스와 함께 만들어요. 글과 주소는 앞뒤 공백을 자르고 줄바꿈은 그대로 둬요. 없는 심각도, 빈 글, 500자를 넘는 글, `/`로 시작하지 않거나 300자를 넘는 주소, NUL 문자(`\u0000`, PostgreSQL이 저장하지 못함)는 `INVALID_INPUT`이에요. 결과 SQL은 `usability_test_bug_reports.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-버그-신고-460)).
+
 ## 관계 목록
 
 | 부모 | 자식 | 연결 컬럼 | 관계 | 부모가 없어도 됨 | 부모 삭제 시 |
@@ -953,6 +971,7 @@ V38에서 `UNIQUE (user_id, round, task_key)`와 회차(1, 2)·과제·공백 �
 | `users` | `receipt_first_applications` | user_id | 1:N | 아니오 | CASCADE(회원 탈퇴 시에는 앱이 삭제) |
 | `users` | `test_satisfaction_scores` | user_id | 1:N | 아니오 | CASCADE(users 행은 지우지 않으므로 탈퇴해도 행이 남음. 테스트 계정 전용이고 개인정보 없음) |
 | `users` | `test_satisfaction_reviews` | user_id | 1:N | 아니오 | CASCADE(`test_satisfaction_scores`와 같음) |
+| `users` | `test_bug_reports` | user_id | 1:N | 아니오 | CASCADE(`test_satisfaction_scores`와 같음) |
 | `ingredient_categories` | `manual_ingredient_expenses` | category_id | 1:N | 아니오 | RESTRICT |
 | `receipts` | `receipt_items` | receipt_id | 1:N | 아니오 | CASCADE(6개월 정리 때 같이 삭제) |
 | `ingredient_categories` | `receipt_items` | category_id | 1:N | 아니오 | RESTRICT |
@@ -1059,7 +1078,7 @@ V38에서 `UNIQUE (user_id, round, task_key)`와 회차(1, 2)·과제·공백 �
 
 요약: 변경 17개, 유지 7개, 삭제 8개, 추가 3개 → 새 ERD 27개. 새로 생긴 테이블은 11/22 구독 추가로 생긴 subscriptions, subscription_payments와 11/26 운영자 페이지로 생긴 user_sanctions예요. admin_audit_logs는 보류에서 삭제로 바뀌었어요(11/26). 기획 ERD는 `ingredient_catalog`를 목록에 넣지 않아 "변경 16, 유지 7, 삭제 9, 추가 3 → 26개"로 적어요.
 
-이후 #73의 `manual_ingredient_expenses`, #92의 `shared_recipe_weekly_settlements`, #266의 `receipt_first_applications`, 11/26 `user_sanctions`가 추가되어 위 목록에 문서화한 테이블은 30개였고, #296 공유 사진 삭제 큐를 포함해 31개, #441 `test_satisfaction_scores`·`test_satisfaction_reviews`를 포함해 33개예요.
+이후 #73의 `manual_ingredient_expenses`, #92의 `shared_recipe_weekly_settlements`, #266의 `receipt_first_applications`, 11/26 `user_sanctions`가 추가되어 위 목록에 문서화한 테이블은 30개였고, #296 공유 사진 삭제 큐를 포함해 31개, #441 `test_satisfaction_scores`·`test_satisfaction_reviews`를 포함해 33개, #460 `test_bug_reports`를 포함해 34개예요.
 
 | 이전 테이블 | 상태 | 추가 컬럼 | 뺀 컬럼 | 이유 |
 | --- | --- | --- | --- | --- |
