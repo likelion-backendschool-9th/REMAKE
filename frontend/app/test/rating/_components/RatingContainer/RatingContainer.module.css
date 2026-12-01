@@ -195,6 +195,13 @@
   font: var(--font-assist);
 }
 
+/* 후기 입력칸 아래 안내(개인정보를 쓰지 않도록) */
+.reviewNotice {
+  margin-top: calc(var(--space-6) * -1);
+  color: var(--color-text-assist);
+  font: var(--font-assist);
+}
+
 /* 읽기 화면의 후기: 입력칸과 같은 회색 바탕에 글만 보여 준다 */
 .reviewText {
   padding: var(--space-16) 0.9375rem;

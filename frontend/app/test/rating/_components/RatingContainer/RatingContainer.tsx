@@ -223,6 +223,9 @@ export function RatingContainer({ mode }: RatingContainerProps) {
                   {...register(reviewKey(group.id))}
                 />
               )}
+              {!isView && (
+                <p className={styles.reviewNotice}>이름·연락처 같은 개인정보는 쓰지 말아 주세요</p>
+              )}
             </div>
           </section>
         ))}
