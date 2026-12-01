@@ -49,7 +49,7 @@
 
 배포 워크플로는 서버의 `.env`와 `proxy/`를 전송하거나 덮어쓰지 않는다. DB 데이터는 Docker named volume(`remake_postgres-data`)에 보존된다. `compose.prod.yml`에 프로젝트 이름을 `remake`로 고정해 두었으므로, 배포 디렉터리의 이름이나 위치와 관계없이 같은 볼륨을 쓴다. 이 이름을 바꾸면 빈 볼륨이 새로 만들어지므로 바꾸지 않는다. 업로드 파일(공유 사진 등)도 같은 방식으로 named volume(`remake_uploads`)에 보존되며, 두 백엔드 슬롯의 `/data/uploads`에 붙는다. 백엔드는 이 경로를 `REMAKE_UPLOAD_ROOT_DIRECTORY`로 받고, 값은 `.env`가 아니라 `compose.prod.yml`에 고정값으로 들어 있다.
 
-프론트의 `NEXT_PUBLIC_*` 값은 실행할 때가 아니라 이미지를 빌드할 때 번들에 들어간다. API 주소는 같은 도메인의 상대 경로(빈 값)로, MSW 목업은 꺼진 상태로 `frontend/Dockerfile`에 기본값이 정해져 있다. 지금은 서버의 `.env`에 적는 프론트 값이 없다. 서버마다 다른 값이 필요해지면 `.env` 값을 `compose.prod.yml`의 `frontend-blue` `build.args`로 넘기고 `frontend/Dockerfile`에 `ARG`로 선언한다. 값을 바꾸면 다음 프론트 배포 때 다시 빌드되어 적용된다.
+프론트의 `NEXT_PUBLIC_*` 값은 실행할 때가 아니라 이미지를 빌드할 때 번들에 들어간다. API 주소는 같은 도메인의 상대 경로(빈 값)로, MSW 목업은 꺼진 상태로 `frontend/Dockerfile`에 기본값이 정해져 있다. 서버마다 다른 프론트 값은 소셜 로그인 앱 키(클라이언트 ID, #95)뿐이다. `frontend-blue`의 `build.args`가 서버 `.env`의 `KAKAO_CLIENT_ID`, `NAVER_CLIENT_ID`, `GOOGLE_CLIENT_ID`(백엔드가 읽는 것과 같은 키)를 `NEXT_PUBLIC_*_CLIENT_ID`로 넘기므로 따로 적을 필요가 없다. 각 제공자 개발자 콘솔에는 `https://<도메인>/public/auth/callback/{kakao|naver|google}`을 돌아오는 주소(redirect URI)로 등록해야 한다. 다른 값이 더 필요해지면 `.env` 값을 `compose.prod.yml`의 `frontend-blue` `build.args`로 넘기고 `frontend/Dockerfile`에 `ARG`로 선언한다. 값을 바꾸면 다음 프론트 배포 때 다시 빌드되어 적용된다.
 
 ## 호스트 Nginx 설정 (최초 1회)
 

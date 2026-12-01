@@ -21,8 +21,15 @@ FROM base AS build
 # 운영 기본값: API는 같은 도메인의 상대 경로로 호출하고(빈 값), MSW 목업은 끈다.
 ARG NEXT_PUBLIC_API_BASE_URL=""
 ARG NEXT_PUBLIC_API_MOCKING="false"
+# 소셜 로그인 앱 키(클라이언트 ID, #95). 비밀이 아니고 서버 .env 값을 compose.prod.yml build.args로 받는다.
+ARG NEXT_PUBLIC_KAKAO_CLIENT_ID=""
+ARG NEXT_PUBLIC_NAVER_CLIENT_ID=""
+ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=""
 ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL \
-    NEXT_PUBLIC_API_MOCKING=$NEXT_PUBLIC_API_MOCKING
+    NEXT_PUBLIC_API_MOCKING=$NEXT_PUBLIC_API_MOCKING \
+    NEXT_PUBLIC_KAKAO_CLIENT_ID=$NEXT_PUBLIC_KAKAO_CLIENT_ID \
+    NEXT_PUBLIC_NAVER_CLIENT_ID=$NEXT_PUBLIC_NAVER_CLIENT_ID \
+    NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # 서비스 워커(/serwist/sw.js)가 빌드 때 미리 생성됐는지 확인한다. (blueprint.md §7)
