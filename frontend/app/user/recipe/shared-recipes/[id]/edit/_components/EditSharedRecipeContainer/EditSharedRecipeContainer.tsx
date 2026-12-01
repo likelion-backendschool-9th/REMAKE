@@ -13,17 +13,17 @@ import { Button } from "@/components/Button/Button";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SmallButton } from "@/components/SmallButton/SmallButton";
+import { Spinner } from "@/components/Spinner/Spinner";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { TextField } from "@/components/TextField/TextField";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
-import { ApiError } from "@/lib/api/client";
 import { getErrorMessageByCode } from "@/lib/error-messages";
-import { trackErrorShown } from "@/lib/events";
 import { useSharedRecipeQuery } from "@/lib/queries/shared-recipes";
 
 import { RecipeBody } from "../../../../../_components/RecipeBody/RecipeBody";
 import type { RecipeContent } from "../../../../../_lib/recipe";
+import { PhotoProcessingError, processSharedPhoto } from "../../../../_lib/process-photo";
 import { getSharedErrorMessage } from "../../../../_lib/shared-feedback";
 import { type SharedRecipeDetail, toSharedRecipeDetail } from "../../../_lib/shared-recipe-detail";
 
@@ -51,7 +51,7 @@ type EditSharedRecipeContainerProps = {
   initialTitleFocused?: boolean;
   /**
    * "수정 하기"를 눌렀을 때. 수정 API는 아직 없어 페이지는 넘기지 않는다.
-   * image는 새로 고른 파일이고, 기존 사진을 그대로 두면 null이다.
+   * image는 새로 고른 사진을 공유 작성과 같이 전처리한 파일이고, 기존 사진을 그대로 두면 null이다.
    */
   onSubmit?: (value: { title: string; image: File | null }) => void;
 };
@@ -60,6 +60,7 @@ type EditSharedRecipeContainerProps = {
  * p4.1.4.2.1 내 공유 레시피 수정. 헤더 "레시피 공유하기", 사진(탭해서 바꾸기), 레시피 제목(필수),
  * 레시피 내용(읽기 전용), 아래 "수정 하기"(사진과 제목이 있어야 켜짐).
  * 작성자만 연다(canDelete). 제목·사진만 고치고 재료·단계는 그대로다.
+ * 새 사진은 공유 작성과 같은 전처리(processSharedPhoto: HEIC 변환, 축소·압축 뒤 JPEG·PNG·WebP 5MiB 이하)를 거친다.
  */
 export function EditSharedRecipeContainer({
   recipe: previewRecipe,
@@ -80,6 +81,10 @@ export function EditSharedRecipeContainer({
   const titleId = useId();
   const [picked, setPicked] = useState<{ url: string; file: File } | null>(null);
   const pickedUrl = useRef<string | null>(null);
+  const mounted = useRef(false);
+  const photoAttempt = useRef(0);
+  const processing = useRef(false);
+  const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
   const titleValue = previewRecipe ? initialTitle : (loaded?.title ?? initialTitle);
   const photoUrl = picked?.url ?? initialPhotoUrl ?? loaded?.imageUrl ?? undefined;
   const {
@@ -94,50 +99,68 @@ export function EditSharedRecipeContainer({
     resetOptions: { keepDirtyValues: true },
   });
   const title = useWatch({ control, name: "title" });
-  const canSubmit = Boolean(recipe && photoUrl && title.trim());
+  const canSubmit = Boolean(recipe && photoUrl && title.trim() && !isProcessingPhoto);
   const toast = useTimedToast<string>();
 
   useEffect(() => {
     if (initialTitleFocused) document.getElementById(titleId)?.focus();
   }, [initialTitleFocused, titleId]);
 
-  useEffect(
-    () => () => {
+  // 화면을 떠나면 처리 중인 사진의 결과는 버리고, 고른 사진의 임시 주소를 지운다
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      photoAttempt.current += 1;
+      processing.current = false;
+      setIsProcessingPhoto(false);
       if (pickedUrl.current) URL.revokeObjectURL(pickedUrl.current);
-    },
-    [],
-  );
+      pickedUrl.current = null;
+    };
+  }, []);
 
-  const showError = (error: unknown) => {
-    if (live) trackErrorShown(error);
-    toast.show(getSharedErrorMessage(error));
-  };
-
-  const handlePhotoChange = (file: File | undefined) => {
-    if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      showError(new ApiError({ code: "UNSUPPORTED_FILE_TYPE", status: null }));
-      return;
+  const handlePhotoChange = async (file: File | undefined) => {
+    if (!file || processing.current) return;
+    processing.current = true;
+    const attempt = ++photoAttempt.current;
+    setIsProcessingPhoto(true);
+    try {
+      // 공유 작성과 같은 전처리. 원본 형식·용량이 아니라 처리한 결과(JPEG·PNG·WebP, 5MiB 이하)를 검사한다
+      const processed = await processSharedPhoto(file);
+      if (!mounted.current || attempt !== photoAttempt.current) return;
+      const url = URL.createObjectURL(processed);
+      if (pickedUrl.current) URL.revokeObjectURL(pickedUrl.current);
+      pickedUrl.current = url;
+      setPicked({ url, file: processed });
+    } catch (error) {
+      // 실패하면 지금 사진(원래 사진이나 앞서 고른 사진)을 그대로 둔다
+      if (mounted.current && attempt === photoAttempt.current) {
+        toast.show(
+          error instanceof PhotoProcessingError
+            ? error.message
+            : "사진을 처리하지 못했어요. 다른 사진을 선택해 주세요",
+        );
+      }
+    } finally {
+      if (mounted.current && attempt === photoAttempt.current) {
+        processing.current = false;
+        setIsProcessingPhoto(false);
+      }
     }
-    if (file.size > 5 * 1024 * 1024) {
-      showError(new ApiError({ code: "FILE_TOO_LARGE", status: null }));
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    if (pickedUrl.current) URL.revokeObjectURL(pickedUrl.current);
-    pickedUrl.current = url;
-    setPicked({ url, file });
   };
 
   const handleEdit = ({ title: nextTitle }: { title: string }) => {
-    if (!canSubmit) return;
+    if (!canSubmit || processing.current) return;
     onSubmit?.({ title: nextTitle.trim(), image: picked?.file ?? null });
   };
 
   return (
     <>
       <SubHeader title="레시피 공유하기" />
-      <main className={styles.main} aria-busy={(!recipe && !hasError && !forbidden) || undefined}>
+      <main
+        className={styles.main}
+        aria-busy={(!recipe && !hasError && !forbidden) || isProcessingPhoto || undefined}
+      >
         {hasError || forbidden ? (
           <EmptyState>
             <span role="alert">
@@ -157,17 +180,22 @@ export function EditSharedRecipeContainer({
             <input
               id={photoInputId}
               type="file"
-              accept="image/*"
-              disabled={!recipe}
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+              disabled={!recipe || isProcessingPhoto}
               className={styles.srOnly}
               onChange={(event) => {
-                handlePhotoChange(event.target.files?.[0]);
+                void handlePhotoChange(event.target.files?.[0]);
                 event.target.value = "";
               }}
             />
             {recipe ? (
               <label htmlFor={photoInputId} className={styles.photo}>
-                {photoUrl ? (
+                {isProcessingPhoto ? (
+                  <span className={styles.photoProcessing} role="status">
+                    <Spinner label={null} />
+                    사진을 처리하고 있어요
+                  </span>
+                ) : photoUrl ? (
                   <>
                     <Image
                       src={photoUrl}

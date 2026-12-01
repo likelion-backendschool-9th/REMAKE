@@ -63,6 +63,16 @@
   height: 0.875rem;
 }
 
+/* 사진 전처리 중: 공유 작성과 같은 스피너와 안내 */
+.photoProcessing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-8);
+  color: #e5e5e5;
+  font: var(--font-content);
+}
+
 /* "탭해서 이미지 수정": 아래 가운데, 검정 60%, 여백 4/6, radius 3 */
 .photoEdit {
   position: absolute;

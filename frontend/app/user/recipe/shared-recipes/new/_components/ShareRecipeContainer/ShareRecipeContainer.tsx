@@ -26,8 +26,8 @@ import { usePublishSharedRecipeMutation } from "@/lib/queries/shared-recipes";
 import { RecipeBody } from "../../../../_components/RecipeBody/RecipeBody";
 import type { RecipeContent } from "../../../../_lib/recipe";
 import { sharedRecipePath } from "../../../../_lib/recipe";
+import { PhotoProcessingError, processSharedPhoto } from "../../../_lib/process-photo";
 import { getSharedErrorMessage } from "../../../_lib/shared-feedback";
-import { PhotoProcessingError, processSharedPhoto } from "../../_lib/process-photo";
 
 import styles from "./ShareRecipeContainer.module.css";
 
