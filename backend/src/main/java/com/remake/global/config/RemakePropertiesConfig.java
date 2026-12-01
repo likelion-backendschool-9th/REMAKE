@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Configuration;
 		OAuthProperties.class,
 		GeminiProperties.class,
 		TossPaymentsProperties.class,
-		RemakeMailProperties.class})
+		RemakeMailProperties.class,
+		RateLimitProperties.class})
 public class RemakePropertiesConfig {
 }
