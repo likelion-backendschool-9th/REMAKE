@@ -83,6 +83,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   // 운영자
   FORBIDDEN: "운영자만 들어올 수 있어요",
   ADMIN_REASON_REQUIRED: "조정 사유를 입력해 주세요",
+  // 스펙(docs/agent/spec/errors.md)은 조정 값 오류를 INVALID_INPUT으로 보고 별도 문구를 두지 않는다.
+  // 백엔드는 현재 QUOTA_ADJUST_INVALID를 보내므로 같은 문구를 쓴다(code 불일치는 이슈로 확인 필요)
+  QUOTA_ADJUST_INVALID: "입력한 내용을 확인해 주세요",
   REPORT_ALREADY_HANDLED: "다른 운영자가 이미 처리한 신고예요",
   USER_NOT_FOUND: "회원을 찾을 수 없어요",
   REPORT_NOT_FOUND: "신고를 찾을 수 없어요",

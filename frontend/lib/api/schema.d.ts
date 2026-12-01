@@ -603,6 +603,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users/{userId}/generation-quota-adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 보상 생성 횟수 조정
+         * @description 보상 생성 횟수를 늘리거나 줄입니다. 사유는 필수이고 delta는 0이 아니어야 합니다. 감소는 보상 잔여를 넘을 수 없습니다. 조정 행은 처리자와 사유와 함께 남깁니다. ADMIN 권한이 필요합니다.
+         */
+        post: operations["adjustQuota"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/user/profile": {
         parameters: {
             query?: never;
@@ -1129,6 +1149,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 사용자 목록
+         * @description 회원 번호 순(최신 가입 먼저)으로 보여 줍니다. filter=SANCTIONED는 지금 유효한 제재가 있는 회원만, userId는 회원 번호 정확히 일치 검색입니다. 이메일·소셜 ID는 반환하지 않습니다. ADMIN 권한이 필요합니다.
+         */
+        get: operations["list_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 사용자 상세
+         * @description 오늘·보상 잔여 생성 횟수, 현재 제재와 제재 이력을 보여 줍니다. blocked는 유효한 계정 정지가 있다는 뜻입니다. 없는 회원 번호는 404입니다. ADMIN 권한이 필요합니다.
+         */
+        get: operations["detail_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reports": {
         parameters: {
             query?: never;
@@ -1140,7 +1200,7 @@ export interface paths {
          * 신고 목록
          * @description 글 단위로 묶은 신고 목록입니다. status=PENDING은 대기 신고가 있는 글, DONE은 처리가 끝난 글입니다. 신고 많은 순으로 정렬합니다. pendingCount는 대기 신고가 있는 글 수로 메뉴 숫자와 같습니다. ADMIN 권한이 필요합니다.
          */
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1601,6 +1661,15 @@ export interface components {
             code: string;
             redirectUri: string;
             state?: string;
+        };
+        GenerationQuotaAdjustmentRequest: {
+            /** Format: int32 */
+            delta: number;
+            reason?: string;
+        };
+        GenerationQuotaAdjustmentResponse: {
+            /** Format: int32 */
+            rewardRemaining: number;
         };
         UpdateProfileRequest: {
             /** Format: int32 */
@@ -2068,6 +2137,70 @@ export interface components {
         };
         CartItemsResponse: {
             items: components["schemas"]["CartItemResponse"][];
+        };
+        AdminUserPage: {
+            content: components["schemas"]["AdminUserSummary"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            hasNext: boolean;
+        };
+        AdminUserSanctionSummary: {
+            type: string;
+            /** Format: date-time */
+            endsAt: string;
+        };
+        AdminUserSummary: {
+            /** Format: int64 */
+            userId: number;
+            provider: string;
+            /** Format: date */
+            joinedAt: string;
+            plan: string;
+            /** Format: int64 */
+            violationCount: number;
+            sanction: components["schemas"]["AdminUserSanctionSummary"];
+            /** Format: date-time */
+            deletedAt: string;
+        };
+        AdminUserCurrentSanction: {
+            /** Format: int32 */
+            level: number;
+            type: string;
+            /** Format: date-time */
+            endsAt: string;
+        };
+        AdminUserDetail: {
+            /** Format: int64 */
+            userId: number;
+            provider: string;
+            /** Format: date */
+            joinedAt: string;
+            /** Format: date-time */
+            deletedAt: string;
+            quota: components["schemas"]["AdminUserQuota"];
+            currentSanction: components["schemas"]["AdminUserCurrentSanction"];
+            sanctions: components["schemas"]["AdminUserSanction"][];
+        };
+        AdminUserQuota: {
+            /** Format: int32 */
+            todayRemaining: number;
+            /** Format: int32 */
+            rewardRemaining: number;
+            blocked: boolean;
+        };
+        AdminUserSanction: {
+            /** Format: int32 */
+            level: number;
+            type: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            sharedRecipeTitle: string;
         };
         AdminReportItem: {
             /** Format: int64 */
@@ -3707,6 +3840,48 @@ export interface operations {
             };
         };
     };
+    adjustQuota: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerationQuotaAdjustmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GenerationQuotaAdjustmentResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getProfile: {
         parameters: {
             query?: never;
@@ -4935,6 +5110,85 @@ export interface operations {
         };
     };
     list_5: {
+        parameters: {
+            query?: {
+                filter?: "ALL" | "SANCTIONED";
+                userId?: number;
+                page?: number;
+                size?: number;
+            };
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminUserPage"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    detail_4: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminUserDetail"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_6: {
         parameters: {
             query?: {
                 status?: "PENDING" | "DONE";

@@ -321,7 +321,7 @@ export const ADMIN_STATES: PreviewState[] = [
         "users",
         <UserManagementContainer
           users={SAMPLE_USERS.map((user) =>
-            user.userId === 10087
+            user.userId === 10087 && user.quota
               ? { ...user, quota: { ...user.quota, rewardRemaining: 8 } }
               : user,
           )}
