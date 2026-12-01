@@ -18,7 +18,7 @@ public enum ErrorCode {
 	UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
 	TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "로그인이 만료되었습니다. 다시 로그인해 주세요."),
 	FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
-	/** 계정 정지(ACCOUNT_BAN) 제재 중인 회원이 로그인·토큰 갱신을 시도할 때(#231). 이미 발급된 액세스 토큰의 요청은 막지 않는다. */
+	/** 계정 정지(ACCOUNT_BAN) 제재 중인 회원이 로그인·토큰 갱신을 시도할 때(#231). 이미 발급된 액세스 토큰의 요청은 막지 않는다(공유 글 올리기는 SHARE_SUSPENDED로 막는다). */
 	ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "이용이 제한된 계정입니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 주소를 찾을 수 없습니다."),
 	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
@@ -37,7 +37,7 @@ public enum ErrorCode {
 	ALREADY_SHARED(HttpStatus.CONFLICT, "이번 주에 이미 공유한 레시피예요"),
 	SHARED_RECIPE_NOT_FOUND(HttpStatus.NOT_FOUND, "삭제되었거나 볼 수 없는 레시피예요"),
 	REPORT_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 신고한 레시피예요"),
-	// 공유 정지(SHARE_BAN) 제재 중인 회원이 공유 글을 올릴 때(#231). 코드명·HTTP 상태는 제안값이라 이슈에서 확인 중
+	// 공유 정지(SHARE_BAN) 또는 계정 정지(ACCOUNT_BAN) 제재 중인 회원이 공유 글을 올릴 때(#231). 코드명·HTTP 상태는 제안값이라 이슈에서 확인 중
 	SHARE_SUSPENDED(HttpStatus.FORBIDDEN, "지금은 레시피를 공유할 수 없어요"),
 	// 운영자 신고 처리 (API 66·67)
 	REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "신고를 찾을 수 없어요"),

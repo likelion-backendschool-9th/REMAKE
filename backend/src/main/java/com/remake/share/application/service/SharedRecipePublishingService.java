@@ -39,7 +39,8 @@ class SharedRecipePublishingService implements PublishSharedRecipeUseCase {
 				|| title.length() > SharedRecipe.TITLE_MAX_LENGTH) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
-		if (sanctions.isShareSuspended(userId)) {
+		// 계정 정지(3·4차)는 계정 이용 정지다. 이미 발급된 액세스 토큰(30분)으로도 글을 올리지 못하게 같이 막는다.
+		if (sanctions.isShareSuspended(userId) || sanctions.isAccountSuspended(userId)) {
 			throw new BusinessException(ErrorCode.SHARE_SUSPENDED);
 		}
 		recipes.getForPublishing(userId, recipeId);

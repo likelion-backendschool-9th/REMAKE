@@ -274,7 +274,7 @@ The 15 admin APIs that were on hold in the previous plan. Do not implement the r
 ## Open questions (do not decide in code; ask the PO)
 
 - Subscription cancellation screen details and integration: #170 (2026-11-27) confirms using the Figma cancellation screen; follow #169 rather than treating the screen choice as undecided.
-- What a sanctioned member sees in the app (sharing ban, account ban). Storage is decided (`user_sanctions`, 11/26); the app screens are on hold as "added page 15". Blocking is implemented as a proposal in #231 (`SHARE_SUSPENDED` 403 on API 51; `ACCOUNT_SUSPENDED` 403 on APIs 1 and 2); confirmation of those code names/statuses and of whether already-issued access tokens must also be blocked is still open.
+- What a sanctioned member sees in the app (sharing ban, account ban). Storage is decided (`user_sanctions`, 11/26); the app screens are on hold as "added page 15". Blocking is implemented as a proposal in #231 (`SHARE_SUSPENDED` 403 on API 51 for both sharing and account bans; `ACCOUNT_SUSPENDED` 403 on APIs 1 and 2); confirmation of those code names/statuses and of whether already-issued access tokens must also be blocked is still open.
 - Which E88 `end_reason` value marks an auto-payment failure ending?
 
 ## Decided (do not reopen in code)

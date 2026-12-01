@@ -96,6 +96,36 @@ class UserSanctionEnforcementApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 계정_정지_중에는_이미_발급된_토큰으로도_공유_글을_올릴_수_없다() throws Exception {
+		Long user = createUser();
+		Long recipe = createRecipe(user);
+		sanction(user, 3, LocalDateTime.now(clock).plusDays(30));
+		long posts = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shared_recipes", Long.class);
+
+		mockMvc.perform(multipart(SHARE_URL)
+				.file(new MockMultipartFile("payload", "", "application/json",
+						("{\"recipeId\":" + recipe + ",\"title\":\"제목\"}").getBytes(StandardCharsets.UTF_8)))
+				.file(new MockMultipartFile("image", "a.jpg", "image/jpeg", JPEG))
+				.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.code").value("SHARE_SUSPENDED"));
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shared_recipes", Long.class)).isEqualTo(posts);
+
+		clock.advance(Duration.ofDays(30).plusMinutes(1));
+		assertThat(publishStatus(user, recipe)).isEqualTo(201);
+	}
+
+	@Test
+	void 영구_정지는_시간이_지나도_공유_글을_올릴_수_없다() throws Exception {
+		Long user = createUser();
+		Long recipe = createRecipe(user);
+		sanction(user, 4, null);
+
+		clock.advance(Duration.ofDays(365));
+		assertThat(publishStatus(user, recipe)).isEqualTo(403);
+	}
+
+	@Test
 	void 공유_정지는_다른_회원의_게시를_막지_않는다() throws Exception {
 		Long sanctioned = createUser();
 		sanction(sanctioned, 1, LocalDateTime.now(clock).plusDays(7));
