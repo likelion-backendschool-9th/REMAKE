@@ -70,9 +70,17 @@ export function RatingDoneContainer({ kind }: RatingDoneContainerProps) {
     <div className={styles.page}>
       <SubHeader title="과제 리스트로 돌아가기" onBack={() => router.push(TEST_PATH)} />
       <div className={styles.body}>{content}</div>
-      <BottomBar>
-        <Button onClick={() => router.push(`${TEST_RATING_PATH}/view`)}>내가 준 평가 보기</Button>
-      </BottomBar>
+      {/* 이미 마친 계정 안내는 평가를 불러온 뒤에만 켠다. 불러오지 못했으면 볼 평가가 없으니 숨긴다 */}
+      {!(kind === "finished" && saved.isError) && (
+        <BottomBar>
+          <Button
+            disabled={kind === "finished" && !(saved.data && finishedAll)}
+            onClick={() => router.push(`${TEST_RATING_PATH}/view`)}
+          >
+            내가 준 평가 보기
+          </Button>
+        </BottomBar>
+      )}
     </div>
   );
 }
