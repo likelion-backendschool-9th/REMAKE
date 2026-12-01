@@ -53,7 +53,7 @@
 
 /* 표: 화면이 좁으면 옆으로 넘긴다. 글은 Remake/content(14), 머리줄 bg/section */
 .tableWrap {
-  overflow-x: auto;
+  width: 100%;
 }
 
 .table {

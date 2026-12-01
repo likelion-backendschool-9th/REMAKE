@@ -14,17 +14,19 @@
 }
 
 .drawer {
-  display: flex;
-  flex-direction: column;
   width: 100%;
   max-width: var(--layout-max-width);
   height: 100dvh;
-  padding-top: 0.125rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   background: var(--color-bg-surface);
   outline: 0;
   animation: slide-in 0.25s ease-out;
+}
+
+.scrollBody {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding-top: 0.125rem;
 }
 
 .content {

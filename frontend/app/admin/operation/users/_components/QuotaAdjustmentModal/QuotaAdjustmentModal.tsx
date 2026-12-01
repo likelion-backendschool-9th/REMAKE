@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
+import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
 import { Stepper } from "@/components/Stepper/Stepper";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { TextField } from "@/components/TextField/TextField";
@@ -58,8 +59,10 @@ export function QuotaAdjustmentModal({
   return createPortal(
     <div className={styles.layer} ref={layerRef}>
       <div className={styles.dim} aria-hidden="true" onClick={onClose} />
-      <form
+      <OverlayScroll
+        as="form"
         className={styles.modal}
+        contentClassName={styles.scrollBody}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -122,7 +125,7 @@ export function QuotaAdjustmentModal({
             조정하기
           </TextButton>
         </div>
-      </form>
+      </OverlayScroll>
     </div>,
     document.body,
   );

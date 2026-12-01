@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/Button/Button";
 import { Logo } from "@/components/Logo/Logo";
+import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
 import { ResultState } from "@/components/ResultState/ResultState";
 
 import { SERVICE_HOME_PATH } from "../../_lib/admin-menu";
@@ -18,7 +19,7 @@ export function AdminForbidden() {
   const router = useRouter();
 
   return (
-    <main className={styles.page}>
+    <OverlayScroll as="main" className={styles.page} contentClassName={styles.scrollBody}>
       <Logo className={styles.logo} />
       <div className={styles.content}>
         <ResultState
@@ -28,6 +29,6 @@ export function AdminForbidden() {
           action={<Button onClick={() => router.push(SERVICE_HOME_PATH)}>서비스로 돌아가기</Button>}
         />
       </div>
-    </main>
+    </OverlayScroll>
   );
 }

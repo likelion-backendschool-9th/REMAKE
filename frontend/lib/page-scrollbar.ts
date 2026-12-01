@@ -5,6 +5,8 @@
 
 import { OverlayScrollbars } from "overlayscrollbars";
 
+import { overlayScrollbarOptions } from "@/lib/overlay-scrollbar";
+
 let instance: OverlayScrollbars | null = null;
 let savedOverflow = "";
 
@@ -13,13 +15,7 @@ export function initPageScrollbar(): () => void {
   const created = OverlayScrollbars(
     { target: document.body },
     {
-      scrollbars: {
-        // 모양은 globals.css의 .os-theme-remake(피그마 스크롤)
-        theme: "os-theme-remake",
-        // 스크롤할 때만 보인다. 처음 스크롤하기 전에는 숨긴다
-        autoHide: "scroll",
-        autoHideSuspend: true,
-      },
+      ...overlayScrollbarOptions,
     },
   );
   instance = created;

@@ -24,7 +24,7 @@
   overflow: hidden;
 }
 .tableScroll {
-  overflow-x: auto;
+  width: 100%;
 }
 .table {
   width: 100%;

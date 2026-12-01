@@ -8,6 +8,7 @@ import { Badge } from "@/components/Badge/Badge";
 import { Chip } from "@/components/Chip/Chip";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { InfoBox } from "@/components/InfoBox/InfoBox";
+import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
 import { SearchField } from "@/components/SearchField/SearchField";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { TextButton } from "@/components/TextButton/TextButton";
@@ -105,7 +106,7 @@ export function UserManagementContainer({
       ) : (
         <div className={styles.content}>
           <AdminCard className={styles.list} aria-label="사용자 목록">
-            <div className={styles.tableScroll}>
+            <OverlayScroll axis="x" className={styles.tableScroll}>
               <table className={styles.table}>
                 <caption className={styles.srOnly}>
                   회원 목록. 회원 번호를 선택하면 상세 정보를 확인합니다.
@@ -196,7 +197,7 @@ export function UserManagementContainer({
                   )}
                 </tbody>
               </table>
-            </div>
+            </OverlayScroll>
           </AdminCard>
           {selected && (
             <AdminCard

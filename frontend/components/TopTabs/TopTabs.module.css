@@ -1,14 +1,19 @@
 /* 피그마 1. 앱 틀 > 상단 탭: 높이 56, 여백 0/16, 간격 15, 아래 선 border/chip
    항목: 선택=Remake/subheader·text/body, 아님=Remake/title·text/disabled */
 .tabs {
+  height: 3.5rem;
+  border-bottom: 1px solid var(--color-border-chip);
+  background: var(--color-bg-surface);
+}
+
+.track {
   display: flex;
   align-items: center;
   gap: 0.9375rem;
-  height: 3.5rem;
+  height: 100%;
+  min-width: 100%;
+  width: max-content;
   padding: 0 var(--space-16);
-  border-bottom: 1px solid var(--color-border-chip);
-  background: var(--color-bg-surface);
-  overflow-x: auto;
 }
 
 .tab {

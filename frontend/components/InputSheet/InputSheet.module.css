@@ -24,18 +24,20 @@
 
 .sheet {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-16);
   width: 100%;
   max-height: 90dvh;
-  overflow-y: auto;
-  padding: var(--space-12) var(--space-14) var(--space-14);
   border-radius: var(--radius-lg);
   background: var(--color-bg-surface);
   box-shadow: var(--shadow-modal);
   outline: 0;
   animation: slide-up 0.25s ease-out;
+}
+
+.scrollBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  padding: var(--space-12) var(--space-14) var(--space-14);
 }
 
 @keyframes fade-in {
