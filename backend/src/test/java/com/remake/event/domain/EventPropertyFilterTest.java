@@ -112,6 +112,19 @@ class EventPropertyFilterTest {
 				Map.of("filter_type", "storage", "filter_value", "FRIDGE"))).isEmpty();
 	}
 	@Test
+	void 숫자_속성에_불리언이나_문자열이면_거절한다() {
+		assertThat(EventPropertyFilter.filter(EventName.RECEIPT_RESULT_ABANDONED,
+				Map.of("edited_item_count", true, "deleted_item_count", 0, "ocr_item_count", 4))).isEmpty();
+		assertThat(EventPropertyFilter.filter(EventName.RECEIPT_RESULT_ABANDONED,
+				Map.of("edited_item_count", "abc", "ocr_item_count", 4))).isEmpty();
+		assertThat(EventPropertyFilter.filter(EventName.RECEIPT_RESULT_ABANDONED,
+				Map.of("edited_item_count", 1, "deleted_item_count", 0, "ocr_item_count", 4))).isPresent();
+		assertThat(EventPropertyFilter.filter(EventName.INGREDIENT_ADDED,
+				Map.of("add_source", "manual", "category_code", "VEGETABLE", "storage", "FRIDGE", "has_price", 1)))
+						.isEmpty();
+	}
+
+	@Test
 	void 레시피저장과_취소는_명세의_소문자출처만_허용한다() {
 		for (EventName event : new EventName[]{EventName.RECIPE_SAVED, EventName.RECIPE_UNSAVED}) {
 			for (String source : new String[]{"own", "shared"}) {
