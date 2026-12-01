@@ -119,7 +119,7 @@ Reading the numbers:
 | Rule | Value |
 | --- | --- |
 | Accounts | `users.provider = 'TEST'`, `provider_user_id` `tester01`–`tester20` only. Group developer = 01–10, general = 11–20. `tester21`–`tester24` are never counted |
-| Round | `round_no` in each block, default 1 (12/2). 2 is the 12/7 test. The server decides the round from the date |
+| Round | `round_no` in each block, default 1 (12/2). 2 is the 12/7 test. The server decides the round from the date. S6 also has `period_from`·`period_to`: for round 2 change them to 2026-12-07 ~ 2026-12-08 as well |
 | Blocks | S0 rows tester01–20 already have before the test (should be 0), S1 answered users, average, and 1–5 distribution per question and group, S2 questions answered per tester (find who skipped the form), S3 average per task and group (testers who answered all 4 questions of the task), S4 rows with a question code outside the 12 (should be empty), S5 per-task review text with the tester and group, S6 scores next to the three task success events per tester |
 
 Reading the numbers:

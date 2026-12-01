@@ -8,7 +8,7 @@
 -- - One round per block: set `round_no` (1 = 12/2, 2 = 12/7 onward). The server decides the round from the date.
 --
 -- How to run
--- 1. In every block, edit round_no (default 1).
+-- 1. In every block, edit round_no (default 1). S6 also has period_from / period_to: for round 2 set them to 2026-12-07 ~ 2026-12-08 too.
 -- 2. Run one block at a time (psql, DBeaver). Write results as "N명 중 평균 X.X점" (10 per group, small gaps mean nothing).
 --
 -- Reading the numbers
@@ -167,6 +167,7 @@ ORDER BY CASE r.task_key WHEN 'recipe' THEN 1 WHEN 'receipt' THEN 2 ELSE 3 END, 
 -- so use this to separate scores from testers who finished all three tasks (all_tasks_succeeded = true) from the rest.
 -- Task success events come from usability_test_tasks.sql: recipe_generated, receipt_saved, meal_plan_generated (is_seed = false, inside the window).
 -- =============================================================================
+-- When round_no = 2, also change the period to 2026-12-07 ~ 2026-12-08, or round-2 scores get round-1 task results.
 WITH params AS (
 	SELECT 1 AS round_no,
 	       TIMESTAMP '2026-12-02 00:00:00' AS period_from,

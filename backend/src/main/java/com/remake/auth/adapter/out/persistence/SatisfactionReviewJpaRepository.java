@@ -24,6 +24,9 @@ interface SatisfactionReviewJpaRepository extends JpaRepository<SatisfactionRevi
 	void upsert(@Param("userId") Long userId, @Param("round") short round, @Param("taskKey") String taskKey,
 			@Param("content") String content, @Param("now") LocalDateTime now);
 
+	/** 행을 하나씩 조회해 지우는 파생 delete 대신 DELETE 한 번으로 지운다. */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
-	void deleteByUserIdAndRoundAndTaskKeyIn(Long userId, short round, Collection<String> taskKeys);
+	@Query("DELETE FROM SatisfactionReviewJpaEntity r WHERE r.userId = :userId AND r.round = :round AND r.taskKey IN :taskKeys")
+	void deleteByUserIdAndRoundAndTaskKeyIn(@Param("userId") Long userId, @Param("round") short round,
+			@Param("taskKeys") Collection<String> taskKeys);
 }
