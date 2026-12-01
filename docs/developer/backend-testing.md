@@ -34,7 +34,7 @@
 | 외부 API 어댑터의 요청·응답 변환 | `adapter/out/ai`, `ocr`, `oauth` | Spring 없이 `MockRestServiceServer.bindTo(RestClient.Builder)` | 안 뜸 |
 | 저장 어댑터의 쿼리와 엔티티 변환 | `adapter/out/persistence` | `IntegrationTestSupport` 상속. 어댑터를 `transactionTemplate` 안에서 호출 | 공유 |
 | API 요청·응답, 검증 오류, 전체 흐름 | `adapter/in/web` | `IntegrationTestSupport` 상속. `mockMvc`로 호출 | 공유 |
-| 커밋·롤백에 따라 결과가 달라지는 흐름 (AI가 실패해도 `FAILED` 사용 기록은 남아야 함) | 서비스와 어댑터 | `IntegrationTestSupport` 상속. 부모의 외부 어댑터 가짜가 예외를 던지게 한 뒤 DB를 확인 | 공유 |
+| 커밋·롤백에 따라 결과가 달라지는 흐름 (AI가 실패하면 `usage_logs` 행이 남지 않아야 함. 성공만 기록) | 서비스와 어댑터 | `IntegrationTestSupport` 상속. 부모의 외부 어댑터 가짜가 예외를 던지게 한 뒤 DB를 확인 | 공유 |
 | 스케줄 작업 | `adapter/in/scheduler` | `IntegrationTestSupport` 상속. 작업이 부르는 `UseCase`를 직접 호출한다. 두 번 불러도 결과가 바뀌지 않는지 확인 | 공유 |
 
 - `@WebMvcTest`, `@DataJpaTest`, `@RestClientTest`는 쓰지 않는다. 셋 다 앱을 따로 하나 더 띄운다. `@DataJpaTest`는 어댑터(`@Component`)도 불러오지 않고, 기본으로 롤백한다.
@@ -84,7 +84,7 @@ class IngredientApiTest extends IntegrationTestSupport {
 
 ## 기준 데이터
 
-- 기준 데이터(재료 카테고리, 재료 사전. 알레르기 항목은 재료 사전에 포함)는 Flyway 마이그레이션으로만 넣는다. 그 테이블은 `IntegrationTestSupport.REFERENCE_TABLES`에 적혀 있고, `TestDatabase`는 이 테이블을 비우지 않는다.
+- 기준 데이터(재료 카테고리, 재료 사전)는 Flyway 마이그레이션으로만 넣는다. 알레르기는 칩 코드 19개(`allergen_code`)이고 재료 사전 행이 아니다. 그 테이블은 `IntegrationTestSupport.REFERENCE_TABLES`에 적혀 있고, `TestDatabase`는 이 테이블을 비우지 않는다.
 - 마이그레이션으로 기준 데이터 테이블을 추가하면 같은 PR에서 이 목록에도 추가한다. 빠뜨리면 앱이 뜰 때 `앱이 뜬 직후 행이 있는 테이블: [...]`로 실패한다.
 - 테이블을 비울 때 `CASCADE`를 붙이지 않는다. `cannot truncate a table referenced in a foreign key constraint`로 실패하면 기준 데이터 테이블이 사용자 데이터를 참조하고 있는 것이다. 스키마를 고친다.
 

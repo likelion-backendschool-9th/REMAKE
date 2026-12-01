@@ -527,7 +527,7 @@ One fridge ingredient. The row is deleted when the amount reaches 0. Owner ê¹€ìž
 | `name` | varchar |  |  | no |  | Ingredient name (not the product name) |
 | `storage` | varchar |  |  | no |  | FRIDGE/FREEZER/PANTRY |
 | `expiration_date` | date |  |  | no |  | Expiry date |
-| `amount` | numeric(10,3) |  |  | no |  | Remaining amount. Decimals only for kg/L in 0.5 steps |
+| `amount` | numeric(10,3) |  |  | no |  | Remaining amount. Up to 3 decimal places for every unit (#150) |
 | `initial_amount` | numeric(10,3) |  |  | no |  | Initial amount (for the discarded cost). Same as `amount` at registration. An amount edit changes both; it is rejected once a use/discard log exists (#128) |
 | `unit` | varchar |  |  | no |  | Unit code (Appendix C). The backend picks it from the ingredient name and picks it again when the name changes, also when logs exist (logs keep their own unit) |
 | `price` | bigint |  |  | yes |  | Price (KRW). Empty when not entered or when it came from the cart |
@@ -1006,12 +1006,12 @@ These values appear on screens but have no column. They are computed from the so
 
 ## Differences from the current code
 
-Tables already in `dev` Flyway V1-V4 and in open PR #140 (V5). Never edit merged migrations; match this ERD with new numbered migrations. `ingredient_categories` and `ingredients` already match (V11, #71).
+Tables already in `dev` Flyway. Never edit merged migrations; match this ERD with new numbered migrations. `ingredient_categories` and `ingredients` already match (V11, #71). `ingredient_catalog` matches V5 (#140): it has `unit`, and there is no autocomplete API.
 
 | Table | Current code | To match this ERD |
 | --- | --- | --- |
 | `users` / `refresh_tokens` | Matched in #171 (V32): no `users.status`, no `refresh_tokens.revoked_at`; logout deletes the refresh row. `ACCOUNT_SUSPENDED` stays in `ErrorCode` but is not returned. Blocking `ACCOUNT_BAN` members (`user_sanctions`) in the app is still on hold as "added page 15" | Nothing left for these two columns |
-| `ingredient_catalog` | PR #140 (V5): no `unit`, has autocomplete API `GET /user/ingredient-catalog` | Add `unit`, remove the autocomplete API |
+| `ingredient_catalog` | V5 (#140, merged): has `unit`. No autocomplete API | Nothing to change |
 | `events` | Same | Nothing to change |
 | `user_sanctions` | Not in code | Create the table with `UK(user_id + level)` and its FKs in a new migration |
 | `shared_recipe_reports` | V14: no `result`, `handled_by`, `handled_at` | Add the three nullable columns in a new migration |
