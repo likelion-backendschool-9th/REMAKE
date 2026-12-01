@@ -1,5 +1,7 @@
 package com.remake.share.adapter.out.persistence;
 
+import java.time.LocalDateTime;
+
 import com.remake.global.common.BaseTimeEntity;
 import com.remake.share.domain.SharedRecipe;
 import jakarta.persistence.Column;
@@ -31,6 +33,8 @@ class SharedRecipeJpaEntity extends BaseTimeEntity {
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
 	private SharedRecipe.Status status;
+	@Column
+	private LocalDateTime editedAt;
 
 	static SharedRecipeJpaEntity create(Long recipeId, String title, String imageKey) {
 		SharedRecipeJpaEntity e = new SharedRecipeJpaEntity();
@@ -41,6 +45,6 @@ class SharedRecipeJpaEntity extends BaseTimeEntity {
 		return e;
 	}
 	SharedRecipe toDomain() {
-		return new SharedRecipe(id, recipeId, title, imageKey, status, getCreatedAt());
+		return new SharedRecipe(id, recipeId, title, imageKey, status, getCreatedAt(), editedAt);
 	}
 }

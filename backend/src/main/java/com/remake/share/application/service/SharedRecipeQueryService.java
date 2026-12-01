@@ -14,6 +14,7 @@ import com.remake.recipe.application.port.in.GetRecipeForSharingUseCase;
 import com.remake.recipe.application.port.in.GetRecipeSaveStateUseCase;
 import com.remake.recipe.domain.Recipe;
 import com.remake.share.application.port.in.GetSharedRecipeUseCase;
+import com.remake.share.application.port.in.CheckUserSanctionUseCase;
 import com.remake.share.application.port.out.LoadSharedRecipePort;
 import com.remake.share.domain.SharedRecipe;
 
@@ -28,6 +29,7 @@ class SharedRecipeQueryService implements GetSharedRecipeUseCase {
 	private final GetRecipeForSharingUseCase recipes;
 	private final GetRecipeSaveStateUseCase saves;
 	private final GetFridgeUseCase fridge;
+	private final CheckUserSanctionUseCase sanctions;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -46,12 +48,15 @@ class SharedRecipeQueryService implements GetSharedRecipeUseCase {
 				.filter(i -> i.dDay() >= 0)
 				.map(i -> i.ingredient().name()).collect(Collectors.toSet());
 		return new Detail(post.id(), post.title(), post.status() == SharedRecipe.Status.VISIBLE
-				? "/api/v1/user/shared-recipe-photos/" + post.id() : null,
+				? SharedRecipe.imageUrl(post.id(), post.imageKey(), post.editedAt()) : null,
 				recipe.servings(), recipe.cookMinutes(), recipe.tips(),
 				recipe.ingredients().stream().map(i -> new Ingredient(i.name(), i.amount(), i.unit(),
 						WATER.equals(i.name()) || ownedNames.contains(i.name()))).toList(),
 				IntStream.range(0, recipe.steps().size())
 						.mapToObj(i -> new Step(i + 1, recipe.steps().get(i))).toList(),
-				state.saveCount(), state.saved(), canDelete);
+				state.saveCount(), state.saved(), canDelete,
+				canDelete && post.status() == SharedRecipe.Status.VISIBLE
+						&& !sanctions.isAccountSuspended(userId) && !sanctions.isShareSuspended(userId),
+				post.createdAt(), post.editedAt());
 	}
 }

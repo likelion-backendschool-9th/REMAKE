@@ -167,6 +167,17 @@ Cart items cannot be added manually. Author-deletion contracts (#230 decided, #2
 
 Deletion nulls the shared title/photo key but retains the row, original recipe/week identity, others' saves/favorites/cart/edited amounts and report/final-rank/reward relationships. The physical photo is removed after DB commit through a durable retry queue; failure keeps access blocked and retries every minute. No new public retry endpoint or deletion event. See [ERD](../erd.md#20-shared_recipes-shared-recipes) and `domain-rules.md` for V33, errors and lock order. #297 makes the weekly job take the same deletion/settlement transaction lock before claiming the week or reading ranks, with commit/rollback race tests. It preserves settled ranks/rewards without historical reranking or replacement grants. Public ranking excludes deleted posts and retains the unchanged previous-rank comparison for remaining posts; no public history or admin execution API is added. Design/FE remain #298/#299.
 
+Author-editing contract (#455; FE #299), added without inventing source API numbers:
+
+| Function | Request | Response / errors |
+| --- | --- | --- |
+| Edit shared title/photo — `PATCH /api/v1/user/shared-recipes/{id}` | multipart/form-data; required application/json `payload: { title }`; optional single image. Omitted image keeps it; empty image is not removal | 200 `{ id, title, imageUrl, sharedAt, editedAt }`; nullable editedAt. Owner VISIBLE only; login 401, invalid ID/title/multiple files 400 INVALID_INPUT, absent/foreign/HIDDEN/DELETED 404 SHARED_RECIPE_NOT_FOUND, account/share ban 403 ACCOUNT_SUSPENDED/SHARE_SUSPENDED. Reuse PHOTO_REQUIRED/UNSUPPORTED_FILE_TYPE/FILE_TOO_LARGE/SERVICE_UNAVAILABLE |
+| Shared detail — `GET /api/v1/user/shared-recipes/{id}` | Existing path | Adds canEdit, sharedAt and nullable editedAt. canEdit is independent of canDelete and excludes active bans and hidden posts |
+| My posts — `GET /api/v1/user/shared-recipes/mine` | Existing paging/sort | Adds canEdit and nullable editedAt to each row. Preserve sharedAt ordering |
+| Shared photo — `GET /api/v1/user/shared-recipe-photos/{id}` | Optional v from the server-provided imageUrl | Current-key version mismatch returns 404 SHARED_RECIPE_NOT_FOUND; unversioned legacy requests still serve the current photo; login/VISIBLE checks and no-store remain |
+
+Editing preserves originals, saves/favorites/cart, reports, ranking/rewards and weekly sharing identity. An unchanged stripped title with no file returns the existing editedAt and does not write; a supplied valid file is replacement. Status changes do not set editedAt. Reuse transactional photo rollback cleanup and post-commit durable old-file cleanup. No new event. FE #299 refreshes detail/mine/search/ranking/TOP 3 and image caches; exact UI text/placement remains design work.
+
 Cart contract for APIs 34, 35, 38, 41, 45, 48, 53 and 54 (#57 and the subsequent approvals cited in the domain rules):
 
 - API 45 returns flat `items`, with non-null positive `amount` (`numeric(10,3)`). Source-slot metadata does not require a new response field; keep the documented response shape.

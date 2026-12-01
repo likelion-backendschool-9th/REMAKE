@@ -10,6 +10,7 @@ import com.remake.global.common.PageResponse;
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.share.application.port.in.DeleteSharedRecipeUseCase;
+import com.remake.share.application.port.in.CheckUserSanctionUseCase;
 import com.remake.share.application.port.in.GetMySharedRecipesUseCase;
 import com.remake.share.application.port.out.ManageSharedRecipePort;
 import com.remake.share.application.port.out.SharedRecipePhotoDeletionPort;
@@ -25,6 +26,7 @@ class SharedRecipeManagementService implements DeleteSharedRecipeUseCase, GetMyS
 	private final SharedRecipePhotoDeletionPort pending;
 	private final SharedRecipePhotoDeletionService cleanup;
 	private final Clock clock;
+	private final CheckUserSanctionUseCase sanctions;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -32,9 +34,12 @@ class SharedRecipeManagementService implements DeleteSharedRecipeUseCase, GetMyS
 		if (userId == null || userId <= 0 || page < 0 || size < 1 || size > 100) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
+		boolean editable = !sanctions.isAccountSuspended(userId) && !sanctions.isShareSuspended(userId);
 		return PageResponse.from(posts.loadMine(userId, page, size), post -> new Item(post.id(), post.title(),
-				post.status() == SharedRecipe.Status.VISIBLE ? "/api/v1/user/shared-recipe-photos/" + post.id() : null,
-				post.status(), post.createdAt(), true));
+				post.status() == SharedRecipe.Status.VISIBLE
+						? SharedRecipe.imageUrl(post.id(), post.imageKey(), post.editedAt()) : null,
+				post.status(), post.createdAt(), true, editable && post.status() == SharedRecipe.Status.VISIBLE,
+				post.editedAt()));
 	}
 
 	@Override

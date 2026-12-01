@@ -47,9 +47,15 @@ class SharedRecipeManagementPersistenceAdapter implements ManageSharedRecipePort
 		jdbc.update("UPDATE shared_recipes SET status = 'DELETED', title = NULL, image_key = NULL, updated_at = ? WHERE id = ?", now, id);
 	}
 
+	@Override
+	public void updateContent(Long id, String title, String imageKey, LocalDateTime now) {
+		jdbc.update("UPDATE shared_recipes SET title = ?, image_key = ?, edited_at = ?, updated_at = ? WHERE id = ?",
+				title, imageKey, now, now, id);
+	}
+
 	private SharedRecipe row(ResultSet rs) throws SQLException {
 		return new SharedRecipe(rs.getLong("id"), rs.getLong("recipe_id"), rs.getString("title"),
 				rs.getString("image_key"), SharedRecipe.Status.valueOf(rs.getString("status")),
-				rs.getTimestamp("created_at").toLocalDateTime());
+				rs.getTimestamp("created_at").toLocalDateTime(), rs.getObject("edited_at", LocalDateTime.class));
 	}
 }

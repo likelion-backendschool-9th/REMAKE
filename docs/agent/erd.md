@@ -319,6 +319,7 @@ erDiagram
     varchar status
     timestamp created_at
     timestamp updated_at
+    timestamp edited_at
   }
   shared_recipe_reports {
     bigint id PK
@@ -715,15 +716,18 @@ Posts in the shared space (fully anonymous). Owner 최유리 (7 sharing/cart).
 | `image_key` | varchar(255) |  |  | yes |  | V33: NULL iff DELETED; old key is retained temporarily in the deletion queue until physical cleanup succeeds |
 | `status` | varchar |  |  | no | VISIBLE | VISIBLE/HIDDEN/DELETED supported by V33 and Java enum. Author deletion nulls title/key and preserves the row |
 | `created_at` | timestamp |  |  | no |  | Shared time |
-| `updated_at` | timestamp |  |  | no |  | Status change time |
+| `updated_at` | timestamp |  |  | no |  | Status/content change time |
+| `edited_at` | timestamp |  |  | yes | NULL | V37: last author title/photo edit; null until first edit; separate from status updates |
 
 Author-deletion storage (#296, V33; settlement integration #297):
 
-- The seven-column post table retains id, recipe_id, created_at, updated_at and the unique `(recipe_id, date_trunc('week', created_at))` index. V33 adds DELETED, drops title/image_key NOT NULL and replaces the checks with a state-dependent rule: DELETED requires both NULL; VISIBLE/HIDDEN require nonblank title and a non-null photo key. JPA matches these nullable columns; original migrations remain unchanged.
+- The original V33 post columns retain id, recipe_id, created_at, updated_at and the unique `(recipe_id, date_trunc('week', created_at))` index. V33 adds DELETED, drops title/image_key NOT NULL and replaces the checks with a state-dependent rule: DELETED requires both NULL; VISIBLE/HIDDEN require nonblank title and a non-null photo key. JPA matches these nullable columns; original migrations remain unchanged.
 - Preserve original recipes, others' saved/favorite rows, cart edited quantities and report/rank/reward links. Existing V14/V23 CASCADE and V13/V26 SET NULL FK actions remain unchanged; author deletion never physically deletes the shared row. Same-week sharing still rejects DELETED history with ALREADY_SHARED. Withdrawal cannot restore it.
 - Enqueue the photo key in the same transaction as the tombstone, then delete the physical file only after commit in a new transaction. `shared_recipe_photo_deletions` survives file errors and process restarts; workers use SKIP LOCKED, defer failures and remove successful/missing-file keys. DB rollback preserves the photo. The deleted post no longer carries its title/photo key and public access is blocked independently of worker success.
 - Lock order: `pg_advisory_xact_lock(230, 1)` → owned shared-post row → enqueue/tombstone. Save/unsave take the post row before saved/cart writes. #297 makes weekly settlement take the same advisory lock as its first DB operation, before claiming the week, reading eligible ranks or granting rewards. Hold it until transaction completion: deletion commits first → exclude it; settlement commits first → preserve its final rank/reward on later deletion; rollback releases the lock without partial effects. A single global key serializes participating deletions and settlements, including different weeks. No extra post-row lock is needed in settlement because deletion cannot pass this lock. Preserve final rows/grants, omit deleted posts from public history without reranking/replacements and keep the historical-save limitation.
 - V33 expands the schema and status enum. Old application versions cannot interpret DELETED; deployment/rollback review must account for this. The schema change alone does not implement operator moderation. The #297 protocol requires all active settlement workers to use this lock; old workers do not participate, including during version overlap or rollback.
+
+Author-editing storage (#455, V37): add nullable `edited_at` with no default/backfill. Set it from the injected Clock only for a changed stripped title or an explicit photo replacement, alongside updated_at; no-op requests change neither. created_at, recipe/week identity and status remain unchanged. Map the column in JPA and JDBC reads. Lock the owned shared row before checking VISIBLE and updating title/image_key; preserve required content checks. Reuse the photo deletion queue for replaced keys in the same transaction, old-file cleanup after commit and new-file cleanup on rollback. No new table, FK, environment variable or reference data is needed. The nullable addition is compatible with the previous application schema; recheck migration numbering against latest dev before merge.
 
 ### 21. `shared_recipe_reports` (Shared recipe reports)
 

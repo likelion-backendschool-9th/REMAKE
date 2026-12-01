@@ -305,3 +305,11 @@ Withdrawal codes from the previous version (`OAUTH_STATE_INVALID`, `ACCOUNT_PROV
 - Login is required. Invalid/nonpositive path IDs, malformed numbers, page < 0 or size outside 1–100 return existing `INVALID_INPUT` (400). Missing/foreign deletion targets return existing `SHARED_RECIPE_NOT_FOUND` (404), including foreign deleted rows; successful/repeated deletion of an owned row returns 204. No new error code or API number is introduced.
 - DELETED detail/photo return 404. HIDDEN detail is owner-only with null imageUrl and canDelete=true; other users get 404. HIDDEN photos remain 404 for every user. `canDelete` is not authorization.
 - The durable photo deletion queue is committed with the tombstone. A DB failure rolls both back and leaves the physical file. A physical-file failure after commit leaves the queue key for minute retries and still returns 204; access stays blocked. Existing filesystem failures are contained by the worker, not mapped to a new API error. Missing files are successful cleanup.
+
+
+## Author editing (#455)
+
+- PATCH /api/v1/user/shared-recipes/{id}: login required (401). Invalid/nonpositive/malformed ID, missing/blank/overlong/NUL title or multiple image parts -> INVALID_INPUT (400). Foreign/missing/HIDDEN/DELETED targets -> SHARED_RECIPE_NOT_FOUND (404), checked before sanctions.
+- For an owned VISIBLE target, active account ban -> ACCOUNT_SUSPENDED (403), otherwise active share ban -> SHARE_SUSPENDED (403), including no-op requests. Deletion remains permitted under its existing contract.
+- Omitted image means retain; an empty supplied image -> PHOTO_REQUIRED (400). Reuse UNSUPPORTED_FILE_TYPE (415), FILE_TOO_LARGE (413) and SERVICE_UNAVAILABLE (503). No removal mode and no new error code. Photo version mismatch -> SHARED_RECIPE_NOT_FOUND (404).
+- Failed updates roll back DB content and pending old-photo cleanup, preserving the old photo. New-file rollback cleanup follows the existing storage guarantees; old-file cleanup failure after commit is retried without turning 200 into failure.

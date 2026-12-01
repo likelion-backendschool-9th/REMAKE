@@ -11,4 +11,5 @@ public interface ManageSharedRecipePort {
 	void lockDeletionAndSettlement();
 	Optional<SharedRecipe> lockOwned(Long userId, Long id);
 	void markDeleted(Long id, LocalDateTime now);
+	void updateContent(Long id, String title, String imageKey, LocalDateTime now);
 }
