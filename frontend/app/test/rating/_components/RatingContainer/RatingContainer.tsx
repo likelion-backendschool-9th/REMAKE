@@ -16,7 +16,7 @@ import {
   useSatisfactionScoresQuery,
   useSaveSatisfactionScoresMutation,
 } from "@/lib/queries/satisfaction-scores";
-import { TEST_PATH } from "@/lib/test-session";
+import { dismissTestRatingPrompt, TEST_PATH, TEST_RATING_PATH } from "@/lib/test-session";
 
 import {
   SATISFACTION_GROUPS,
@@ -69,6 +69,11 @@ export function RatingContainer({ mode }: RatingContainerProps) {
   const [sending, setSending] = useState(false);
   const isView = mode === "view";
 
+  // 별점 페이지에 들어왔으면 "평가 하기" 토스트는 할 일을 다 했다
+  useEffect(() => {
+    if (!isView) dismissTestRatingPrompt();
+  }, [isView]);
+
   const { register, handleSubmit, control, reset } = useForm<RatingFormValues>({
     resolver: zodResolver(schema),
     defaultValues: EMPTY_VALUES,
@@ -81,7 +86,7 @@ export function RatingContainer({ mode }: RatingContainerProps) {
   const savedReviews = saved.data?.reviews;
   const hasSavedAll = (savedScores?.length ?? 0) >= SATISFACTION_QUESTION_COUNT;
 
-  // 저장한 점수가 있으면 그 값으로 채운다. 이미 모두 보냈다면 입력 화면 대신 읽기 화면으로 보낸다
+  // 저장한 점수가 있으면 그 값으로 채운다. 이미 모두 보냈다면 입력 화면 대신 평가를 마친 안내(Frame 7539, #472)로 보낸다
   useEffect(() => {
     if (!savedScores) return;
     reset({
@@ -91,7 +96,7 @@ export function RatingContainer({ mode }: RatingContainerProps) {
         (savedReviews ?? []).map((review) => [reviewKey(review.taskKey), review.content]),
       ),
     });
-    if (!isView && hasSavedAll && !sending) router.replace("/test/rating/view");
+    if (!isView && hasSavedAll && !sending) router.replace(`${TEST_RATING_PATH}/finished`);
   }, [savedScores, savedReviews, hasSavedAll, isView, sending, reset, router]);
 
   const onSubmit = async (formValues: RatingFormValues) => {

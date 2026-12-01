@@ -33,11 +33,13 @@ export type TestTaskId = (typeof TEST_TASKS)[number]["id"];
 
 // done = 체크된 과제 전부, auto = 그중 시스템이 과제 성공을 보고 켠 것(잠겨서 풀 수 없다, #453). auto에 없는 것은 테스터가 직접 체크한 것
 // startedOn = 이 체크를 시작한 날(한국 날짜). 날짜가 바뀌면 체크를 새로 시작한다(2차 테스트 때 1차의 잠긴 체크가 남지 않게, #453)
+// ratingPrompt = 자동 체크로 과제 3개가 다 찼을 때 켜는 "평가 하기" 토스트 표시. "평가 하기"를 누르거나 별점 페이지에 들어갈 때까지 남는다(#472)
 type TestSession = {
   loginId: string;
   done: TestTaskId[];
   auto: TestTaskId[];
   startedOn: string;
+  ratingPrompt: boolean;
 };
 
 const KEY = "remake.test.session";
@@ -75,6 +77,7 @@ function read(): TestSession | null {
             // 옛 저장값에는 startedOn이 없다. 빈 값이면 오늘과 달라서 다음에 새로 시작한다
             startedOn:
               "startedOn" in parsed && typeof parsed.startedOn === "string" ? parsed.startedOn : "",
+            ratingPrompt: "ratingPrompt" in parsed && parsed.ratingPrompt === true,
           }
         : null;
   } catch {
@@ -117,6 +120,7 @@ export function startTestSession(loginId: string) {
     done: keep ? current.done : [],
     auto: keep ? current.auto : [],
     startedOn: today,
+    ratingPrompt: keep ? current.ratingPrompt : false,
   });
 }
 
@@ -129,7 +133,13 @@ function readFresh(): TestSession | null {
   if (!current) return null;
   const today = todayInKst();
   if (current.startedOn === today) return current;
-  const fresh = { loginId: current.loginId, done: [], auto: [], startedOn: today };
+  const fresh = {
+    loginId: current.loginId,
+    done: [],
+    auto: [],
+    startedOn: today,
+    ratingPrompt: false,
+  };
   write(fresh);
   return fresh;
 }
@@ -158,11 +168,22 @@ export function toggleTestTaskDone(taskId: TestTaskId) {
 export function markTestTaskAuto(taskId: TestTaskId) {
   const current = readFresh();
   if (!current || current.auto.includes(taskId)) return;
+  const done = current.done.includes(taskId) ? current.done : [...current.done, taskId];
+  // 이 자동 체크로 과제 3개가 처음 다 찼을 때만 "평가 하기" 토스트를 띄운다. 직접 체크로 다 찬 경우는 /test에 이미 "테스트 완료"가 있다
+  const completedNow = current.done.length < TEST_TASKS.length && done.length === TEST_TASKS.length;
   write({
     ...current,
-    done: current.done.includes(taskId) ? current.done : [...current.done, taskId],
+    done,
     auto: [...current.auto, taskId],
+    ratingPrompt: current.ratingPrompt || completedNow,
   });
+}
+
+/** "평가 하기" 토스트를 닫는다("평가 하기"를 눌렀거나 별점 페이지에 들어왔을 때) */
+export function dismissTestRatingPrompt() {
+  const current = read();
+  if (!current?.ratingPrompt) return;
+  write({ ...current, ratingPrompt: false });
 }
 
 /** 이 기기에서 테스트를 진행 중인지(로그인이 풀렸을 때 /test로 돌려보낼지 정할 때 쓴다) */

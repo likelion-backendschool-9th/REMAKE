@@ -20,7 +20,7 @@
 
 -- =============================================================================
 -- S0. Before the test: rows tester01-20 already have (should be 0 before 12/2)
--- If someone opened the rating screen early, that score counts as round 1 and the real tester is sent to the read-only screen.
+-- If someone opened the rating screen early, that score counts as round 1 and the real tester is sent to the "already finished" notice (/test/rating/finished, #472) instead of the input screen.
 -- Check this on the production DB before the test starts, and delete those rows only after the team agrees (see the cleanup note in metrics-sql.md).
 -- =============================================================================
 SELECT 'scores' AS kind, u.provider_user_id, COUNT(*) AS saved_rows, MIN(s.created_at) AS first_saved_at, MAX(s.updated_at) AS last_saved_at

@@ -23,6 +23,7 @@
 | [`backend/sql/metrics/usability_test_tasks.sql`](../../backend/sql/metrics/usability_test_tasks.sql) | 사용성 테스트 과제 결과(#378), [사용성 테스트 과제](#사용성-테스트-과제-378) 참고 |
 | [`backend/sql/metrics/usability_test_satisfaction.sql`](../../backend/sql/metrics/usability_test_satisfaction.sql) | 사용성 테스트 만족도 점수(#441), [사용성 테스트 만족도](#사용성-테스트-만족도-441) 참고 |
 | [`backend/sql/metrics/usability_test_bug_reports.sql`](../../backend/sql/metrics/usability_test_bug_reports.sql) | 사용성 테스트 버그 신고(#460), [사용성 테스트 버그 신고](#사용성-테스트-버그-신고-460) 참고 |
+| [`backend/sql/ops/usability_test_round2_cleanup.sql`](../../backend/sql/ops/usability_test_round2_cleanup.sql) | 지표가 아님: 2차 전에 tester01~20의 데이터를 지움(쓰기, 끝은 ROLLBACK), [2차 전: 테스터 데이터 정리](#2차-전-테스터-데이터-정리) 참고 |
 
 ## 실행 방법
 
@@ -130,7 +131,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 - 결과는 "N명 평균 X.X점"으로 적습니다. 그룹당 10명이라 작은 차이는 의미를 두지 않습니다.
 - 후기 글(S5)은 자유 입력입니다. 테스터가 실수로 개인정보를 쓸 수 있으니 SQL 도구에서만 읽고, 이슈나 채팅에 그대로 붙여 넣지 않습니다.
 - 화면은 테스터가 과제를 끝냈는지 확인하지 않고 점수를 저장합니다("완료"는 테스터가 직접 누르는 체크이고, `/test/rating`은 주소로 바로 열 수 있습니다). S6의 `all_tasks_succeeded`로 과제 3개를 모두 끝낸 테스터의 점수와 나머지를 나누고, 결과를 적을 때 어느 쪽을 쓴 값인지 밝힙니다.
-- 테스트 전(12/2 전)에 운영 DB에서 S0을 실행합니다. 서버는 12/7 전 날짜를 모두 1차로 저장하므로, 그전에 누가 `tester01`~`tester20`으로 점수를 저장해 두면 1차 결과에 들어가고 그 테스터는 입력 화면 대신 읽기 화면으로 넘어갑니다. S0에 행이 나오면 팀이 합의한 뒤에만 지웁니다: `DELETE FROM test_satisfaction_scores WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`, `test_satisfaction_reviews`도 같은 방식입니다. `tester21`~`tester24`는 세지 않으므로 이 계정으로 하는 스모크는 안전합니다.
+- 테스트 전(12/2 전)에 운영 DB에서 S0을 실행합니다. 서버는 12/7 전 날짜를 모두 1차로 저장하므로, 그전에 누가 `tester01`~`tester20`으로 점수를 저장해 두면 1차 결과에 들어가고 그 테스터는 입력 화면 대신 평가를 마친 안내(`/test/rating/finished`, #472)로 넘어갑니다. S0에 행이 나오면 팀이 합의한 뒤에만 지웁니다: `DELETE FROM test_satisfaction_scores WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`, `test_satisfaction_reviews`도 같은 방식입니다. `tester21`~`tester24`는 세지 않으므로 이 계정으로 하는 스모크는 안전합니다.
 
 ## 사용성 테스트 버그 신고 (#460)
 
@@ -149,3 +150,28 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 - 보낼 때마다 한 행이라 같은 문제가 두 번 나올 수 있습니다. B1은 테스터·시각 순으로 나란히 보여 줍니다.
 - 서버 저장이 실패한 신고는 그 기기의 `/test` 목록에만 "서버 저장 안 됨"으로 남습니다. 기기를 초기화하기 전에 그 기기에서 `/test`를 열어 표시된 신고만 옮겨 적습니다. 나머지는 이미 테이블에 있습니다.
 - 테스트 전(12/2 전)에 운영 DB에서 B0을 실행합니다. 행이 나오면 팀이 합의한 뒤에만 지웁니다: `DELETE FROM test_bug_reports WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`.
+
+## 2차 전: 테스터 데이터 정리
+
+`backend/sql/ops/usability_test_round2_cleanup.sql`은 tester01~20이 1차(12/2)에 만든 데이터를 지우고 냉장고 시드 재료 10개를 다시 넣습니다. 같은 계정으로 2차(12/7)를 같은 상태에서 시작하려는 것입니다. 이 폴더에서 유일하게 데이터를 바꾸는 파일이라 `metrics/`가 아니라 `backend/sql/ops/`에 둡니다.
+
+| 항목 | 내용 |
+| --- | --- |
+| 지우는 것 | 레시피(저장·공유 포함, 다른 사용자가 저장한 테스터 레시피도), 식단표, 영수증과 같은 영수증 재등록 방지 기록(`receipt_first_applications`), 재료와 재료 기록, 직접 입력 지출, 장바구니, 알림, 생성 횟수 기록(`usage_logs`) |
+| 남기는 것 | `users`, `events`, 만족도 점수·후기, 버그 신고(`round`로 나뉨), 온보딩, 요금제, 관리자 지급 횟수 |
+| 이미지 | 영수증·공유 레시피 이미지는 앱처럼 삭제 대기열(`receipt_image_deletions`, `shared_recipe_photo_deletions`)에 넣습니다 |
+| 시드 | `TestAccountFridgeSeed`와 같은 재료 10개. 소비기한은 `seed_base_date`(기본 2026-12-07)부터 셉니다 |
+
+필요한 이유:
+
+- `/test`의 식단표 과제는 달력에 식단이 보이면 바로 자동 체크됩니다(#453). 1차 식단표가 남아 있으면 2차 테스터가 새 식단표를 만들기도 전에 체크와 "평가 하기" 토스트(#472)를 받습니다.
+- 식단표 횟수는 한 달 단위이고 같은 영수증 이미지는 두 번째 등록이 막히므로, 정리하지 않으면 2차가 1차와 같은 조건이 되지 않습니다.
+
+실행 방법:
+
+1. 1차 결과(`usability_test_tasks.sql`, `usability_test_satisfaction.sql`, `usability_test_bug_reports.sql`)를 먼저 뽑아 저장합니다.
+2. `SHOW timezone;`이 `Asia/Seoul`인지 확인합니다.
+3. 운영 DB에서 파일 전체를 실행합니다. 끝이 `ROLLBACK`이라 바뀌지 않습니다. 0번의 막힘 확인 두 줄이 0이고, 마지막 결과가 테스터마다 재료 10, 나머지 0인지 봅니다. 그다음 `ROLLBACK`을 `COMMIT`으로 바꿔 다시 실행합니다. 커밋 전에 팀의 합의를 받습니다.
+4. 테스터 기기의 `/test`(브라우저 저장소 `remake.test.session`)도 정리합니다.
+
+로컬 DB에서 롤백되는 트랜잭션으로 확인했습니다(실제 사용자 4명을 tester01~04로 바꿔 실행). 모든 테스터가 재료 10개, 나머지 0이 되었고 `events`, `users`, 다른 사용자의 레시피·재료는 바뀌지 않았습니다.
