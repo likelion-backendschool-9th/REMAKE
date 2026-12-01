@@ -34,7 +34,7 @@ export type ScanItem = {
 export type ScanResult = {
   /** OCR이 못 읽으면 빈 값. 등록할 때는 둘 다 필요(domain-rules 3) */
   storeName: string | null;
-  storeCode: string | null;
+  storeCode: components["schemas"]["ReceiptCreateRequest"]["storeCode"] | null;
   purchasedOn: string | null;
   purchasedTime: string | null;
   receiptNumber: string | null;
@@ -79,21 +79,21 @@ export function toReceiptPayload(result: ScanResult) {
     return null;
   return {
     storeName: result.storeName,
-    storeCode: result.storeCode,
+    ...(result.storeCode && { storeCode: result.storeCode }),
     purchasedOn: result.purchasedOn,
-    purchasedTime: result.purchasedTime,
-    receiptNumber: result.receiptNumber,
+    ...(result.purchasedTime && { purchasedTime: result.purchasedTime }),
+    ...(result.receiptNumber && { receiptNumber: result.receiptNumber }),
     items: result.items.map((item) => ({
       name: item.name,
       categoryCode: item.categoryCode,
       storage: item.storage,
-      amount: item.amount,
+      amount: item.amount!,
       confirmedUnit: item.unit,
-      purchaseQuantity: item.purchaseQuantity,
-      packageUnit: item.packageUnit,
-      unitsPerPackage: item.unitsPerPackage,
-      volume: item.volume,
-      price: item.price,
+      ...(item.purchaseQuantity != null && { purchaseQuantity: item.purchaseQuantity }),
+      ...(item.packageUnit != null && { packageUnit: item.packageUnit }),
+      ...(item.unitsPerPackage != null && { unitsPerPackage: item.unitsPerPackage }),
+      ...(item.volume != null && { volume: item.volume }),
+      ...(item.price != null && { price: item.price }),
       expirationDate: item.expirationDate,
     })),
   };

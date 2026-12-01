@@ -23,6 +23,8 @@ export const ReceiptScanContext = createContext<{
     deletedItemCount: number;
     addedItemCount: number;
   } | null;
+  isSubmitting: boolean;
+  register: () => void;
   editItem: (index: number, item: ScanItem) => void;
   deleteItem: (index: number) => void;
   addItem: (item: ScanItem) => void;

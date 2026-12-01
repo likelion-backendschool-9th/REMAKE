@@ -19,7 +19,7 @@ import styles from "./ReceiptScanResultContainer.module.css";
 /** 실제 경로의 OCR 요청·로딩·실패 연결. 마크업 미리보기는 기존 ReceiptResultContainer를 쓴다. */
 export function ReceiptScanResultContainer() {
   const { capture } = useScanCapture();
-  const { scan, startScan, result } = useReceiptScan();
+  const { scan, startScan, result, register, isSubmitting } = useReceiptScan();
   const router = useRouter();
   const loading = capture !== null && (scan.status === "idle" || scan.status === "pending");
 
@@ -32,7 +32,10 @@ export function ReceiptScanResultContainer() {
 
   if (loading) return <ReceiptResultContainer />;
 
-  if (capture && result) return <ReceiptResultContainer result={result} />;
+  if (capture && result)
+    return (
+      <ReceiptResultContainer result={result} onRegister={register} isSubmitting={isSubmitting} />
+    );
 
   const retake = <Button onClick={() => router.replace(SCAN_PATH)}>영수증 다시 찍기</Button>;
 
