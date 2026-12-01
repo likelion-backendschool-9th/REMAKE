@@ -22,6 +22,8 @@ type LoadMoreProps = {
   /** 다음 페이지를 못 받았을 때 문구 */
   errorMessage?: string;
   className?: string;
+  /** false면 자동 조회 대신 더 보기 버튼을 표시한다. */
+  automatic?: boolean;
 };
 
 /**
@@ -35,13 +37,14 @@ export function LoadMore({
   query,
   errorMessage = "목록을 더 불러오지 못했어요",
   className,
+  automatic = true,
 }: LoadMoreProps) {
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
   const sentinelRef = useInfiniteScroll({
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
-    disabled: isFetchNextPageError,
+    disabled: !automatic || isFetchNextPageError,
   });
 
   if (!hasNextPage) return null;
@@ -56,10 +59,18 @@ export function LoadMore({
             다시 불러오기
           </TextButton>
         </div>
-      ) : (
-        // 받기 전(화면 끝에 닿기 전)에도 자리를 잡아 두어, 받기 시작할 때 목록 높이가 덜 출렁이게 한다
-        isFetchingNextPage && <Spinner label={null} />
-      )}
+      ) : // 받기 전(화면 끝에 닿기 전)에도 자리를 잡아 두어, 받기 시작할 때 목록 높이가 덜 출렁이게 한다
+      isFetchingNextPage ? (
+        <Spinner label={null} />
+      ) : !automatic ? (
+        <TextButton
+          tone="neutral"
+          disabled={isFetchingNextPage}
+          onClick={() => void fetchNextPage()}
+        >
+          더 보기
+        </TextButton>
+      ) : null}
       <span className={styles.srOnly} role="status">
         {isFetchingNextPage ? "불러오는 중" : ""}
       </span>

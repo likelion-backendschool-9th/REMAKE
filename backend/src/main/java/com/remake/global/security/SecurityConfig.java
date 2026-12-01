@@ -1,5 +1,7 @@
 package com.remake.global.security;
 
+import java.time.Clock;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,6 +14,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import com.remake.global.config.RateLimitProperties;
 import com.remake.global.error.ErrorCode;
 
 import lombok.RequiredArgsConstructor;
@@ -24,6 +27,8 @@ public class SecurityConfig {
 	private final AuthCookieFilter authCookieFilter;
 	private final SecurityErrorWriter securityErrorWriter;
 	private final ObjectProvider<OptionalAuthPreFilter> optionalAuthPreFilter;
+	private final RateLimitProperties rateLimitProperties;
+	private final Clock clock;
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -52,7 +57,10 @@ public class SecurityConfig {
 						})
 						.accessDeniedHandler((request, response, accessDeniedException) ->
 								securityErrorWriter.write(response, ErrorCode.FORBIDDEN)))
-				.addFilterBefore(authCookieFilter, UsernamePasswordAuthenticationFilter.class);
+				.addFilterBefore(authCookieFilter, UsernamePasswordAuthenticationFilter.class)
+				// 회원 기준으로 세려면 로그인 사용자가 정해진 뒤여야 한다(#444)
+				.addFilterAfter(new RateLimitFilter(rateLimitProperties, securityErrorWriter, clock),
+						AuthCookieFilter.class);
 		optionalAuthPreFilter.ifAvailable(filter ->
 				http.addFilterBefore(filter, AuthCookieFilter.class));
 		return http.build();

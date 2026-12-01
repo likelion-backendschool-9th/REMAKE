@@ -1,11 +1,13 @@
 "use client";
 
-import { useId, useState, useSyncExternalStore } from "react";
+import { useId, useSyncExternalStore } from "react";
 import Image from "next/image";
+import Link from "next/link";
 
-import { Drawer } from "@/components/Drawer/Drawer";
-import { LegalDocument } from "@/components/LegalDocument/LegalDocument";
 import { SocialLoginButton } from "@/components/SocialLoginButton/SocialLoginButton";
+import { PRIVACY_POLICY_PATH, TERMS_OF_SERVICE_PATH } from "@/lib/legal/paths";
+import { PRIVACY_POLICY } from "@/lib/legal/privacy-policy";
+import { TERMS_OF_SERVICE } from "@/lib/legal/terms-of-service";
 
 import {
   getRecentProvider,
@@ -13,27 +15,24 @@ import {
   type SocialProvider,
   subscribeRecentProvider,
 } from "../../_lib/recent-provider";
-import { TERMS, type TermsKind } from "../../_lib/terms";
 
 import styles from "./LoginContainer.module.css";
 
 type LoginContainerProps = {
   /** 최근 로그인 제공자. 기본(undefined)은 기기에 저장된 값을 읽는다. 미리보기에서 상태를 정할 때 넘긴다 */
   recentProvider?: SocialProvider | null;
-  /** 처음부터 열어 둘 약관 드로워. 미리보기용, 기본 닫힘 */
-  initialOpenTerms?: TermsKind | null;
 };
 
 /**
- * p1 로그인 화면. 화면 가운데에 로고, 소셜 로그인 버튼(최근 로그인 말풍선), 약관 링크·드로워.
- * 상태: 기본 / 최근 로그인(p1-로그인-최근 로그인) / 이용 약관 드로워 / 개인정보 처리 방침 드로워.
+ * p1 로그인 화면. 화면 가운데에 로고, 소셜 로그인 버튼(최근 로그인 말풍선), 약관 링크.
+ * 이용 약관·개인정보 처리방침은 공개 페이지로 연다(구글 로그인 동의 화면에 그 주소를 넣는다).
+ * 상태: 기본 / 최근 로그인(p1-로그인-최근 로그인).
  */
-export function LoginContainer({ recentProvider, initialOpenTerms = null }: LoginContainerProps) {
+export function LoginContainer({ recentProvider }: LoginContainerProps) {
   const bubbleId = useId();
   // 서버 렌더링에서는 말풍선 없이 그리고, 브라우저에서 저장된 값을 읽는다
   const storedRecent = useSyncExternalStore(subscribeRecentProvider, getRecentProvider, () => null);
   const recent = recentProvider === undefined ? storedRecent : recentProvider;
-  const [openTerms, setOpenTerms] = useState<TermsKind | null>(initialOpenTerms);
 
   return (
     <main className={styles.main}>
@@ -64,22 +63,14 @@ export function LoginContainer({ recentProvider, initialOpenTerms = null }: Logi
         </div>
 
         <div className={styles.links}>
-          <button type="button" className={styles.link} onClick={() => setOpenTerms("terms")}>
-            {TERMS.terms.title}
-          </button>
-          <button type="button" className={styles.link} onClick={() => setOpenTerms("privacy")}>
-            {TERMS.privacy.title}
-          </button>
+          <Link href={TERMS_OF_SERVICE_PATH} className={styles.link}>
+            {TERMS_OF_SERVICE.title}
+          </Link>
+          <Link href={PRIVACY_POLICY_PATH} className={styles.link}>
+            {PRIVACY_POLICY.title}
+          </Link>
         </div>
       </div>
-
-      <Drawer
-        isOpen={openTerms !== null}
-        onClose={() => setOpenTerms(null)}
-        title={openTerms ? TERMS[openTerms].title : ""}
-      >
-        {openTerms && <LegalDocument document={TERMS[openTerms]} />}
-      </Drawer>
     </main>
   );
 }

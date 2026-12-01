@@ -66,7 +66,7 @@ public enum EventName {
 	RECIPE_GENERATE_FAILED("recipe_generate_failed", EventSource.SERVER, Set.of("recipe_mode", "is_regenerated", "error_code", "duration_ms")), // E41
 	RECIPE_REGENERATED("recipe_regenerated", EventSource.CLIENT, Set.of("recipe_mode")), // E42
 	RECIPE_DETAIL_VIEWED("recipe_detail_viewed", EventSource.CLIENT, Set.of("recipe_id", "detail_origin")), // E43
-	RECIPE_SAVED("recipe_saved", EventSource.SERVER, Set.of("recipe_id", "save_source", "cart_added_count")), // E44
+	RECIPE_SAVED("recipe_saved", EventSource.SERVER, Set.of("recipe_id", "save_source", "cart_added_count", "shared_recipe_id")), // E44
 	RECIPE_UNSAVED("recipe_unsaved", EventSource.CLIENT, Set.of("save_source")), // E45
 	RECIPE_FAVORITED("recipe_favorited", EventSource.CLIENT, Set.of("is_favorite")), // E77
 	RECIPE_SAVED_LIST_VIEWED("recipe_saved_list_viewed", EventSource.CLIENT, Set.of("saved_count", "list_filter", "list_sort")), // E46

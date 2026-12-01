@@ -127,7 +127,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | E41 | `recipe_generate_failed` | SERVER | P0 | recipe_mode, is_regenerated, error_code, duration_ms | M09, M10, M16, M20 | 28 `POST /user/recipes/generate`<br>29 `POST /user/recipes/{id}/regenerate` | 김종수 |
 | E42 | `recipe_regenerated` | CLIENT | P1 | recipe_mode | M09 | 56 (frontend) | frontend (assigned by 이준호) |
 | E43 | `recipe_detail_viewed` | CLIENT | P0 | recipe_id, detail_origin | M08, M11 | 56 (frontend) | frontend (assigned by 이준호) |
-| E44 | `recipe_saved` | SERVER | P0 | recipe_id, save_source, cart_added_count | M14, M17 | 34 `PUT /user/saved-recipes/{recipeId}`<br>53 `PUT /user/shared-recipes/{id}/save` | 김종수 (34), 최유리 (53) |
+| E44 | `recipe_saved` | SERVER | P0 | recipe_id, save_source, cart_added_count, shared_recipe_id | M14, M17 | 34 `PUT /user/saved-recipes/{recipeId}`<br>53 `PUT /user/shared-recipes/{id}/save` | 김종수 (34), 최유리 (53) |
 | E45 | `recipe_unsaved` | CLIENT | P1 | save_source | - | 56 (frontend) | frontend (assigned by 이준호) |
 | E46 | `recipe_saved_list_viewed` | CLIENT | P1 | saved_count, list_filter, list_sort | - | 56 (frontend) | frontend (assigned by 이준호) |
 | E47 | `step_play_started` | CLIENT | P2 | recipe_id | - | 56 (frontend) | frontend (assigned by 이준호) |
@@ -277,7 +277,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | `ranking_view` | string | top3 / full | E69 |
 | `ranking_sort` | string | popular / latest | E69 |
 | `query_used` | boolean | true / false | E69 |
-| `shared_recipe_id` | number | internal shared recipe id | E70, E72, E74 |
+| `shared_recipe_id` | number | internal shared recipe id. On E44 only when `save_source=shared` | E44, E70, E72, E74 |
 | `view_from` | string | top3 / ranking / search | E70 |
 | `rank_bucket` | string | 1-3 / 4-10 / 11-100 / none | E70 |
 | `report_reason` | string | offensive_image / ad_title / dangerous_recipe / other | E74 |

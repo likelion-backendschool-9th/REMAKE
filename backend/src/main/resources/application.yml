@@ -15,6 +15,16 @@ remake:
     second-round-start: 2026-12-07
   upload:
     root-directory: ${REMAKE_UPLOAD_ROOT_DIRECTORY:${java.io.tmpdir}/remake-uploads}
+  rate-limit:
+    # 짧은 시간 과다 호출 제한(#444). 1분 동안의 호출 수. 넘으면 429 RATE_LIMITED와 Retry-After(초)를 준다.
+    # 로컬·운영이 같은 값을 쓴다(환경 변수 없음). 통합 테스트는 application-test.yml에서 끈다.
+    enabled: true
+    # 로그인 전 공개 API(/api/v1/public/**), IP 기준
+    public-per-minute: 20
+    # 로그인 후 사용자·운영자 API, 회원 기준(이벤트 전송 /api/v1/user/events는 세지 않음)
+    user-per-minute: 120
+    # AI 생성·다시 받기·식단 생성·식단 칸 교체·영수증 OCR, 회원 기준(위 한도와 따로 센다)
+    heavy-per-minute: 5
 
 logging:
   pattern:

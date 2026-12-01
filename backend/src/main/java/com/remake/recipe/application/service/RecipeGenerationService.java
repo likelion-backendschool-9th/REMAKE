@@ -191,6 +191,12 @@ class RecipeGenerationService implements GenerateRecipeUseCase, RegenerateRecipe
 			trackFailure(userId, screen, mode, regenerated, e.getErrorCode(), start);
 			throw e;
 		}
+		// 알레르기는 AI 지시로만 가서, AI가 고른 재료를 빼면 실제로 쓴 재료가 모자랄 수 있다. 결과로 다시 센다(저장·차감 전)
+		if (!request.supplementEnabled()
+				&& !GenerationIngredients.usesEnoughWithoutSupplement(draft, request.fridgeIngredients())) {
+			trackFailure(userId, screen, mode, regenerated, ErrorCode.NO_INGREDIENTS, start);
+			throw new BusinessException(ErrorCode.NO_INGREDIENTS);
+		}
 
 		Saved result;
 		try {

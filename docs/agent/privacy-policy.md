@@ -1,6 +1,6 @@
 # Privacy Policy
 
-> English translation of [`../developer/privacy-policy.md`](../developer/privacy-policy.md). The Korean document is the original and the text users see (login screen privacy policy drawer). When either changes, update both and `frontend/lib/legal/privacy-policy.ts`.
+> English translation of [`../developer/privacy-policy.md`](../developer/privacy-policy.md). The Korean document is the original and the text users see (`/public/legal/privacy-policy`, linked from the login screen). When either changes, update both and `frontend/lib/legal/privacy-policy.ts`.
 
 Remake (the "Service") keeps this privacy policy under the Personal Information Protection Act to protect users' personal information and to handle related complaints smoothly.
 

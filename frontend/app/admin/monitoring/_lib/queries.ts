@@ -147,10 +147,11 @@ const TABLE_COPY: Record<
     ],
   },
   topViewed: {
-    title: "이번 주 조회 상위",
-    meta: "조회 수 기준",
+    title: "이번 주 저장 수 상위",
+    meta: "저장 이벤트 수. 취소 후 다시 저장하면 다시 센다",
     columns: [
       { key: "sharedRecipeId", label: "글 번호" },
+      { key: "saves", label: "저장", align: "right" },
       { key: "views", label: "조회", align: "right" },
       { key: "reports", label: "신고", align: "right" },
     ],
@@ -300,9 +301,10 @@ function toDashboard(data: DashboardResponse): DashboardData {
   }));
   const [first, second] = data.anomalies;
   const discarded = Number(data.discardedAmount.amount ?? 0);
+  // D7(M15)은 고른 기간이 아니라 최근 30일이라, 그 값만 있어도 이 기간이 빈 것으로 본다.
   const isEmpty =
     data.northStar.rate === null &&
-    data.kpis.every((kpi) => kpi.value === null) &&
+    data.kpis.every((kpi) => kpi.metricId === "M15" || kpi.value === null) &&
     data.pendingReportCount === 0 &&
     discarded === 0 &&
     data.discardedAmount.noPriceCount === 0;

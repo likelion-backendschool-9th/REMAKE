@@ -8,10 +8,13 @@
 
   position: fixed;
   inset: 0;
+  background: var(--color-bg-subtle);
+}
+
+.layoutBody {
   display: flex;
   align-items: flex-start;
-  overflow-y: auto;
-  background: var(--color-bg-subtle);
+  min-height: 100%;
 }
 
 /* 사이드 메뉴: 폭 232, bg/surface, 오른쪽 선 border/default, 여백 28/16/24, 항목 간격 4.
@@ -19,16 +22,19 @@
 .side {
   position: sticky;
   top: 0;
-  display: flex;
   flex: none;
-  flex-direction: column;
-  gap: var(--space-4);
   width: 14.5rem;
   height: 100dvh;
-  padding: 1.75rem var(--space-16) var(--space-24);
   border-right: 1px solid var(--color-border-default);
   background: var(--color-bg-surface);
-  overflow-y: auto;
+}
+
+.sideBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 100%;
+  padding: 1.75rem var(--space-16) var(--space-24);
 }
 
 /* 로고 + "운영자" 배지: 간격 8, 아래 20, 왼쪽 8 */

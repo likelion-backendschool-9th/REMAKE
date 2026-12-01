@@ -1047,7 +1047,7 @@ V38에서 `UNIQUE (user_id, round, task_key)`와 회차(1, 2)·과제·공백 �
 
 | 테이블 | 지금 코드 | 이 ERD에 맞추려면 |
 | --- | --- | --- |
-| `users` / `refresh_tokens` | #171(V32)로 맞춤: `users.status`·`refresh_tokens.revoked_at` 없음, 로그아웃은 리프레시 행 삭제. `ACCOUNT_SUSPENDED`는 `ErrorCode`에만 남기고 반환하지 않음. `ACCOUNT_BAN`(user_sanctions) 앱 차단은 추가될 페이지 15로 보류 | 이 두 컬럼은 남은 작업 없음 |
+| `users` / `refresh_tokens` | #171(V32)로 맞춤: `users.status`·`refresh_tokens.revoked_at` 없음, 로그아웃은 리프레시 행 삭제. 유효한 `ACCOUNT_BAN`(user_sanctions)이 있는 회원은 로그인·토큰 갱신·공유 글 올리기(51)에서 `ACCOUNT_SUSPENDED`(#231). 이미 발급된 액세스 토큰은 막지 않고, 제재 중인 회원이 보는 화면은 추가될 페이지 15로 보류 | 이 두 컬럼은 남은 작업 없음 |
 | `ingredient_catalog` | V5(#140, 머지됨): `unit` 있음. 자동완성 API 없음 | 바꿀 것 없음 |
 | `events` | 같음 | 바꿀 것 없음 |
 | `user_sanctions` | 코드에 없음 | 새 마이그레이션으로 테이블 생성(UK(user_id+level)·FK 포함) |

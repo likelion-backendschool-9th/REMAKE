@@ -12,6 +12,7 @@ import com.remake.event.domain.Screen;
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.recipe.application.port.in.GetRecipeForSharingUseCase;
+import com.remake.share.application.port.in.CheckUserSanctionUseCase;
 import com.remake.share.application.port.in.PublishSharedRecipeUseCase;
 import com.remake.share.application.port.in.SharedRecipePhotoUpload;
 import com.remake.share.application.port.in.StoreSharedRecipePhotoUseCase;
@@ -24,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class SharedRecipePublishingService implements PublishSharedRecipeUseCase {
 	private final GetRecipeForSharingUseCase recipes;
+	private final CheckUserSanctionUseCase sanctions;
 	private final LoadSharedRecipePort sharedRecipes;
 	private final SaveSharedRecipePort saveSharedRecipe;
 	private final StoreSharedRecipePhotoUseCase photos;
@@ -36,6 +38,14 @@ class SharedRecipePublishingService implements PublishSharedRecipeUseCase {
 		if (recipeId == null || recipeId <= 0 || title == null || title.isBlank()
 				|| title.length() > SharedRecipe.TITLE_MAX_LENGTH) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
+		}
+		// 계정 정지(3·4차)는 이미 발급된 액세스 토큰(30분)으로도 글을 올리지 못하게 막는다. 로그인과 같은 ACCOUNT_SUSPENDED로 응답한다.
+		if (sanctions.isAccountSuspended(userId)) {
+			throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
+		}
+		// 공유 정지(1·2차)는 공유 기능만 막는다.
+		if (sanctions.isShareSuspended(userId)) {
+			throw new BusinessException(ErrorCode.SHARE_SUSPENDED);
 		}
 		recipes.getForPublishing(userId, recipeId);
 		LocalDateTime start = SharedRecipe.weekStart(clock);

@@ -209,7 +209,7 @@ export function RecipesContainer({
           </div>
         </section>
 
-        <WeeklyTopSection items={weeklyTop} />
+        <WeeklyTopSection items={weeklyTop} live={live} />
         {live && !savedRecipes ? (
           <LiveSavedRecipeSection onErrorToast={toast.show} />
         ) : (

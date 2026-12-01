@@ -134,7 +134,7 @@ function NorthStarCard({ northStar }: { northStar: DashboardData["northStar"] })
         <p className={styles.bigNumber}>{value === null ? "-" : `${value}%`}</p>
         {deltaPoint !== null && deltaPoint !== 0 && (
           <p className={styles.delta} data-tone={deltaPoint > 0 ? "up" : "down"}>
-            지난주보다 {Math.abs(deltaPoint)}%p {deltaPoint > 0 ? "올랐어요" : "내렸어요"}
+            이전 기간보다 {Math.abs(deltaPoint)}%p {deltaPoint > 0 ? "올랐어요" : "내렸어요"}
           </p>
         )}
       </div>

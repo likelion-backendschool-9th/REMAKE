@@ -1,21 +1,88 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, isApiError, unwrap } from "@/lib/api/client";
+import { FIRST_PAGE, flattenPages, getNextPageParam } from "@/lib/api/paging";
 import type { components } from "@/lib/api/schema";
+import { env } from "@/lib/env";
 
 import { cartKeys } from "./cart";
 import { type RecipeDetailData, recipeKeys } from "./recipes";
 
 export type SharedRecipeData = components["schemas"]["SharedRecipeDetail"];
 export type SharedReportReason = components["schemas"]["ReportSharedRecipeRequest"]["reason"];
+type SharedRankingData = components["schemas"]["Ranking"];
+export type SharedRankingSort = "popular" | "latest";
+/** 랭킹은 정렬에 관계없이 10개씩 더 불러온다. */
+const RANKING_PAGE_SIZE = 10;
+
+/** 공유 사진도 로컬에서는 API 서버(8080), 운영에서는 같은 도메인으로 요청한다. */
+function sharedPhotoUrl(imageUrl: string): string {
+  return imageUrl.startsWith("/api/")
+    ? `${env.apiBaseUrl.replace(/\/$/, "")}${imageUrl}`
+    : imageUrl;
+}
 
 // 랭킹(#113)·내 공유 글(#299)에서도 같은 목록 키를 사용한다.
 export const sharedRecipeKeys = {
   all: ["shared-recipes"] as const,
   lists: () => ["shared-recipes", "list"] as const,
+  weeklyTop: () => [...sharedRecipeKeys.lists(), "weekly-top"] as const,
+  ranking: (sort: SharedRankingSort, q: string) =>
+    [...sharedRecipeKeys.lists(), "ranking", { sort, q }] as const,
   details: () => ["shared-recipes", "detail"] as const,
   detail: (id: number) => ["shared-recipes", "detail", id] as const,
 };
+
+export function useWeeklyTopQuery() {
+  return useQuery({
+    queryKey: sharedRecipeKeys.weeklyTop(),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/v1/user/shared-recipes/weekly-top", { signal })),
+    staleTime: 5 * 60 * 1000,
+    select: (data) => ({
+      ...data,
+      items: data.items.map((item) => ({ ...item, imageUrl: sharedPhotoUrl(item.imageUrl) })),
+    }),
+  });
+}
+
+/** 현재 page/size 계약을 사용한다. cursor 전환 검토는 #398에서 진행한다. */
+export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
+  return useInfiniteQuery({
+    queryKey: sharedRecipeKeys.ranking(sort, q),
+    initialPageParam: FIRST_PAGE,
+    getNextPageParam,
+    staleTime: 0,
+    queryFn: async ({ pageParam, signal }): Promise<SharedRankingData> =>
+      unwrap(
+        await api.GET("/api/v1/user/shared-recipes/ranking", {
+          params: {
+            query: {
+              sort,
+              q,
+              page: pageParam,
+              size: RANKING_PAGE_SIZE,
+            },
+          },
+          signal,
+        }),
+      ),
+    select: (data) => ({
+      weekLabel: data.pages[0].weekLabel,
+      content: flattenPages(
+        data.pages,
+        (page) =>
+          page.content.map((item) => ({
+            ...item,
+            imageUrl: sharedPhotoUrl(item.imageUrl),
+            rank: item.rank ?? null,
+            rankChange: item.rankChange ?? null,
+          })),
+        (item) => item.id,
+      ),
+    }),
+  });
+}
 
 export function useSharedRecipeQuery(id: number | null, options?: { enabled?: boolean }) {
   return useQuery({

@@ -569,7 +569,16 @@ class EventMetricsPersistenceAdapter implements LoadEventMetricsPort {
 	@Override
 	public List<SharedTop> topViewed(LocalDateTime from, LocalDateTime to, boolean excludeSeed, int limit) {
 		return jdbc.query("""
-				WITH views AS (
+				WITH saves AS (
+				    SELECT e.properties->>'shared_recipe_id' AS shared_recipe_id, COUNT(*) AS saves
+				    FROM events e
+				    WHERE e.event_name = 'recipe_saved'
+				      AND e.properties->>'save_source' = 'shared'
+				      AND e.properties->>'shared_recipe_id' IS NOT NULL
+				      AND %s
+				    GROUP BY 1
+				),
+				views AS (
 				    SELECT e.properties->>'shared_recipe_id' AS shared_recipe_id, COUNT(*) AS views
 				    FROM events e
 				    WHERE e.event_name = 'shared_recipe_viewed'
@@ -585,14 +594,16 @@ class EventMetricsPersistenceAdapter implements LoadEventMetricsPort {
 				      AND %s
 				    GROUP BY 1
 				)
-				SELECT v.shared_recipe_id, v.views, COALESCE(r.reports, 0) AS reports
-				FROM views v
-				LEFT JOIN reports r ON r.shared_recipe_id = v.shared_recipe_id
-				ORDER BY v.views DESC, v.shared_recipe_id
+				SELECT s.shared_recipe_id, s.saves, COALESCE(v.views, 0) AS views,
+				       COALESCE(r.reports, 0) AS reports
+				FROM saves s
+				LEFT JOIN views v ON v.shared_recipe_id = s.shared_recipe_id
+				LEFT JOIN reports r ON r.shared_recipe_id = s.shared_recipe_id
+				ORDER BY s.saves DESC, s.shared_recipe_id
 				LIMIT :limit
-				""".formatted(PERIOD, PERIOD), period(from, to, excludeSeed).addValue("limit", limit),
-				(rs, row) -> new SharedTop(rs.getString("shared_recipe_id"), rs.getLong("views"),
-						rs.getLong("reports")));
+				""".formatted(PERIOD, PERIOD, PERIOD), period(from, to, excludeSeed).addValue("limit", limit),
+				(rs, row) -> new SharedTop(rs.getString("shared_recipe_id"), rs.getLong("saves"),
+						rs.getLong("views"), rs.getLong("reports")));
 	}
 
 	@Override
