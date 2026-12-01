@@ -641,7 +641,7 @@ CROSS JOIN (VALUES
 	 '{"shared_recipe_id":1,"view_from":"ranking","rank_bucket":"1-3"}', 'PWA',
 	 CURRENT_DATE - 1 + TIME '16:05'),
 	('recipe_saved', 'demo-seed-s7', 'SERVER', 'shared_detail',
-	 '{"recipe_id":2,"save_source":"shared","cart_added_count":0}', 'PWA',
+	 '{"recipe_id":2,"save_source":"shared","cart_added_count":0,"shared_recipe_id":1}', 'PWA',
 	 CURRENT_DATE - 1 + TIME '16:08'),
 	('shared_recipe_reported', 'demo-seed-s7', 'SERVER', 'shared_report',
 	 '{"shared_recipe_id":1,"report_reason":"ad_title"}', 'PWA',

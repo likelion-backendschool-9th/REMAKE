@@ -1,5 +1,6 @@
 package com.remake.event.domain;
 
+import java.util.Collection;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -49,10 +50,44 @@ final class EventPropertyValues {
 			Map.entry("list_sort", Set.of("saved_desc", "saved_asc")),
 			Map.entry("report_reason", Set.of("offensive_image", "ad_title", "dangerous_recipe", "other")));
 
+	private static final Set<String> BOOLEAN_PROPERTIES = Set.of(
+			"is_standalone", "is_recent_provider", "is_new_user", "new_value_bool", "has_price", "has_comparison",
+			"supplement_enabled", "recommended", "is_regenerated", "from_meal_plan", "is_favorite", "was_overwritten",
+			"has_plan", "was_select_all", "query_used", "is_renewal");
+
+	private static final Set<String> NUMBER_PROPERTIES = Set.of(
+			"http_status", "limit_total", "used_count", "excluded_count", "tenure_days", "total_count", "danger_count",
+			"soon_count", "ok_count", "duration_sec", "used_ratio", "cost_amount", "item_count", "food_item_count",
+			"duration_ms", "receipt_id", "item_index", "registered_count", "ocr_item_count", "edited_item_count",
+			"deleted_item_count", "added_item_count", "food_total_amount", "cart_removed_count", "month_offset",
+			"servings", "option_count", "recipe_id", "expiring_used_count", "shortage_count", "remaining_quota",
+			"cart_added_count", "saved_count", "deduct_item_count", "deducted_count", "adjusted_count",
+			"meal_type_count", "start_offset_days", "overlap_day_count", "meal_plan_id", "generated_days", "slot_count",
+			"deleted_count", "moved_count", "batch_count", "unread_count", "shared_recipe_id", "reward_rank",
+			"reward_amount", "payment_amount", "renewal_count", "subscribed_days", "refund_amount");
+
 	private static final Set<String> CODE_PROPERTIES = Set.of("error_code", "category_code");
 	private static final Set<String> SCREEN_PROPERTIES = Set.of("screen_name", "previous_screen");
 
 	private EventPropertyValues() {
+	}
+
+	/** 정의서의 타입과 맞는 값만 통과한다. 숫자 속성에 불리언이나 문자열을 넣으면 거절한다. */
+	static boolean isAllowedValue(String property, Object value) {
+		if (value == null || value instanceof Map<?, ?> || value instanceof Collection<?>
+				|| value.getClass().isArray()) {
+			return false;
+		}
+		if (BOOLEAN_PROPERTIES.contains(property)) {
+			return value instanceof Boolean;
+		}
+		if (NUMBER_PROPERTIES.contains(property)) {
+			return value instanceof Number;
+		}
+		if (value instanceof String stringValue) {
+			return isAllowedString(property, stringValue);
+		}
+		return false;
 	}
 
 	static boolean isAllowedString(String property, String value) {

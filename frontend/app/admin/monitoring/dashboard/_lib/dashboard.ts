@@ -34,7 +34,7 @@ export type DashboardData = {
   /** M00 소비기한 내 소진율 */
   northStar: {
     value: number | null;
-    /** 지난주 대비 %p. 양수=올랐어요, 음수=내렸어요 */
+    /** 같은 길이의 바로 앞 기간 대비 %p. 오늘이면 어제와 비교한다. 양수=올랐어요, 음수=내렸어요 */
     deltaPoint: number | null;
     /** 주별 값(오래된 주 → 이번 주) */
     weekly: BarChartItem[];

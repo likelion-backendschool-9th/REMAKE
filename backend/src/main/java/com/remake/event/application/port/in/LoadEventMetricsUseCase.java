@@ -124,7 +124,7 @@ public interface LoadEventMetricsUseCase {
 	record NamedCount(String name, long count) {
 	}
 
-	record SharedTop(String sharedRecipeId, long views, long reports) {
+	record SharedTop(String sharedRecipeId, long saves, long views, long reports) {
 	}
 
 	/** d1·d7·d14는 각 확인할 날이 지난 가입 가운데 다시 연 수다. */

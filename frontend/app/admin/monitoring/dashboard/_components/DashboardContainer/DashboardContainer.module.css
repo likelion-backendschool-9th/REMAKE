@@ -50,7 +50,7 @@
   white-space: nowrap;
 }
 
-/* 지난주 대비: Remake/content. 올랐어요=text/safe, 내렸어요=text/danger */
+/* 이전 기간 대비: Remake/content. 올랐어요=text/safe, 내렸어요=text/danger */
 .delta {
   font: var(--font-content);
 }

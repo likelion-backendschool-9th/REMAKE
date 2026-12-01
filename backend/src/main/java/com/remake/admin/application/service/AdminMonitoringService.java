@@ -155,7 +155,10 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 	private List<Kpi> kpis(AdminTimeRange range, boolean excludeSeed) {
 		LocalDateTime from = range.from();
 		LocalDateTime to = range.to();
-		RetentionStats retention = metrics.retention(from, to, excludeSeed, LocalDate.now(clock));
+		// 최근 7일에는 확인할 D7이 아직 안 지나 카드가 항상 빈다. 대시보드 카드만 최근 30일을 본다.
+		AdminTimeRange retentionWindow = AdminPeriod.LAST_30_DAYS.range(clock);
+		RetentionStats retention = metrics.retention(retentionWindow.from(), retentionWindow.to(), excludeSeed,
+				retentionWindow.to().toLocalDate());
 		return List.of(
 				kpi("M01", "온보딩 완료율", rate(metrics.onboarding(from, to, excludeSeed)), T70, false),
 				kpi("M02", "가입 24시간 내 첫 재료", rate(metrics.firstIngredient(from, to, excludeSeed)), T60, false),
@@ -164,7 +167,8 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 				kpi("M06", "소비기한 알림 확인율", rate(metrics.notificationView(from, to, excludeSeed)), T25, false),
 				kpi("M08", "레시피 요리 전환율", rate(metrics.cookRate(from, to, excludeSeed)), T30, false),
 				kpi("M09", "AI 생성 성공률", rate(metrics.aiSuccess(from, to, excludeSeed)), T95, false),
-				kpi("M15", "D7 리텐션", MetricValue.rate(retention.d7Retained(), retention.d7Eligible()), T25, false));
+				kpi("M15", "D7 리텐션 · 최근 30일", MetricValue.rate(retention.d7Retained(), retention.d7Eligible()), T25,
+						false));
 	}
 
 	private List<Anomaly> anomalies(boolean excludeSeed) {
@@ -173,7 +177,7 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 		addRateAnomaly(anomalies, "ocrFailRate", "최근 1시간 OCR 실패율이 직전 7일 같은 시간대 평균의 2배 이상입니다.",
 				metrics.ocrFailByWindow(windows(hours), excludeSeed));
 		addCountAnomaly(anomalies, "reportCount", "최근 1시간 신고 수가 직전 7일 같은 시간대 평균의 2배 이상입니다.",
-				metrics.countByWindow(windows(hours), excludeSeed, "shared_recipe_reported"));
+				metrics.countByWindow(windows(hours), excludeSeed, "shared_recipe_reported"), 3);
 		return anomalies;
 	}
 
@@ -195,14 +199,16 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 		}
 	}
 
-	private void addCountAnomaly(List<Anomaly> anomalies, String metric, String message, List<Long> counts) {
+	private void addCountAnomaly(List<Anomaly> anomalies, String metric, String message, List<Long> counts,
+			long minimum) {
 		long recent = counts.get(0);
 		BigDecimal sum = BigDecimal.ZERO;
 		for (int i = 1; i < counts.size(); i++) {
 			sum = sum.add(BigDecimal.valueOf(counts.get(i)));
 		}
 		BigDecimal usual = MetricValue.average(sum, counts.size() - 1);
-		if (recent > 0 && usual != null && BigDecimal.valueOf(recent).compareTo(usual.multiply(MetricValue.TWO)) >= 0) {
+		if (recent >= minimum && usual != null
+				&& BigDecimal.valueOf(recent).compareTo(usual.multiply(MetricValue.TWO)) >= 0) {
 			anomalies.add(new Anomaly(metric, BigDecimal.valueOf(recent), MetricValue.scale(usual), message));
 		}
 	}
@@ -298,7 +304,8 @@ class AdminMonitoringService implements GetAdminDashboardUseCase, GetAdminFunnel
 		AdminTimeRange week = weeks(1).get(0);
 		List<Map<String, Object>> rows = new ArrayList<>();
 		for (SharedTop top : metrics.topViewed(week.from(), week.to(), excludeSeed, TOP_SHARED)) {
-			rows.add(row("sharedRecipeId", top.sharedRecipeId(), "views", top.views(), "reports", top.reports()));
+			rows.add(row("sharedRecipeId", top.sharedRecipeId(), "saves", top.saves(), "views", top.views(), "reports",
+					top.reports()));
 		}
 		return new Metrics(List.of(
 				card("M13", "공유 글 작성 완료율", rate(metrics.sharedWrite(range.from(), range.to(), excludeSeed)), T50, false),
