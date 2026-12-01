@@ -53,7 +53,6 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
     initialPageParam: FIRST_PAGE,
     getNextPageParam,
     staleTime: 0,
-    gcTime: 0,
     queryFn: async ({ pageParam, signal }): Promise<SharedRankingData> =>
       unwrap(
         await api.GET("/api/v1/user/shared-recipes/ranking", {
