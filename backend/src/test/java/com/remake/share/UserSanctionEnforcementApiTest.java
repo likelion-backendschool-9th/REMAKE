@@ -108,7 +108,7 @@ class UserSanctionEnforcementApiTest extends IntegrationTestSupport {
 				.file(new MockMultipartFile("image", "a.jpg", "image/jpeg", JPEG))
 				.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user))
 				.andExpect(status().isForbidden())
-				.andExpect(jsonPath("$.code").value("SHARE_SUSPENDED"));
+				.andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
 		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shared_recipes", Long.class)).isEqualTo(posts);
 
 		clock.advance(Duration.ofDays(30).plusMinutes(1));
