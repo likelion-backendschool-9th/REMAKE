@@ -131,7 +131,7 @@ com.remake
 | 수량 / 단위 | `amount` / `unit` |
 | 영수증 | `receipt` |
 | 레시피 | `recipe` |
-| 요리했어요 | `recipe_cook_logs` 테이블 없음. 차감은 `ingredient_logs`(`USED`), 완료는 `cook_completed` 이벤트, 오늘 식단 칸은 `cooked_at` |
+| 요리했어요 | `cook` (`CookRecipeUseCase`, `POST /user/recipes/{id}/cook`). `recipe_cook_logs` 테이블은 없음. 차감은 `ingredient_logs`(`USED`), 완료는 `cook_completed` 이벤트, 오늘 식단 칸은 `cooked_at` |
 | 식단표 / 식단 칸 | `mealPlan` / `mealPlanSlot` |
 | 장바구니 | `cart` |
 | 공유 레시피 | `sharedRecipe` |

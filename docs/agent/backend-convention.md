@@ -131,7 +131,7 @@ Use the same word in code, DB, and API.
 | 수량 / 단위 (quantity / unit) | `amount` / `unit` |
 | 영수증 (receipt) | `receipt` |
 | 레시피 (recipe) | `recipe` |
-| 요리했어요 (cooked) | no `recipe_cook_logs` table. Deduction is `ingredient_logs` (`USED`), completion is the `cook_completed` event, and today's meal slot stores `cooked_at` |
+| 요리했어요 (cooked) | `cook` (`CookRecipeUseCase`, `POST /user/recipes/{id}/cook`). No `recipe_cook_logs` table. Deduction is `ingredient_logs` (`USED`), completion is the `cook_completed` event, and today's meal slot stores `cooked_at` |
 | 식단표 / 식단 칸 (meal plan / meal plan slot) | `mealPlan` / `mealPlanSlot` |
 | 장바구니 (cart) | `cart` |
 | 공유 레시피 (shared recipe) | `sharedRecipe` |
