@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, isApiError, unwrap } from "@/lib/api/client";
-import { FIRST_PAGE, flattenPages, getNextPageParam, PAGE_SIZE } from "@/lib/api/paging";
+import { FIRST_PAGE, flattenPages, getNextPageParam } from "@/lib/api/paging";
 import type { components } from "@/lib/api/schema";
 import { env } from "@/lib/env";
 
@@ -12,8 +12,8 @@ export type SharedRecipeData = components["schemas"]["SharedRecipeDetail"];
 export type SharedReportReason = components["schemas"]["ReportSharedRecipeRequest"]["reason"];
 type SharedRankingData = components["schemas"]["Ranking"];
 export type SharedRankingSort = "popular" | "latest";
-/** 인기순 화면·검색은 1~10위만 표시한다(2026-12-01 사용자 결정). */
-export const POPULAR_RANKING_LIMIT = 10;
+/** 랭킹은 정렬에 관계없이 10개씩 더 불러온다. */
+const RANKING_PAGE_SIZE = 10;
 
 /** 공유 사진도 로컬에서는 API 서버(8080), 운영에서는 같은 도메인으로 요청한다. */
 function sharedPhotoUrl(imageUrl: string): string {
@@ -51,8 +51,7 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
   return useInfiniteQuery({
     queryKey: sharedRecipeKeys.ranking(sort, q),
     initialPageParam: FIRST_PAGE,
-    getNextPageParam: (lastPage: SharedRankingData) =>
-      sort === "popular" ? undefined : getNextPageParam(lastPage),
+    getNextPageParam,
     staleTime: 0,
     gcTime: 0,
     queryFn: async ({ pageParam, signal }): Promise<SharedRankingData> =>
@@ -63,7 +62,7 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
               sort,
               q,
               page: pageParam,
-              size: sort === "popular" ? POPULAR_RANKING_LIMIT : PAGE_SIZE,
+              size: RANKING_PAGE_SIZE,
             },
           },
           signal,
@@ -74,18 +73,12 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
       content: flattenPages(
         data.pages,
         (page) =>
-          page.content
-            .filter(
-              (item) =>
-                sort !== "popular" ||
-                (item.rank != null && item.rank >= 1 && item.rank <= POPULAR_RANKING_LIMIT),
-            )
-            .map((item) => ({
-              ...item,
-              imageUrl: sharedPhotoUrl(item.imageUrl),
-              rank: item.rank ?? null,
-              rankChange: item.rankChange ?? null,
-            })),
+          page.content.map((item) => ({
+            ...item,
+            imageUrl: sharedPhotoUrl(item.imageUrl),
+            rank: item.rank ?? null,
+            rankChange: item.rankChange ?? null,
+          })),
         (item) => item.id,
       ),
     }),

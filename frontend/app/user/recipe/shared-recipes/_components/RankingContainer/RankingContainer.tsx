@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 
@@ -21,7 +22,7 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { useSharedRankingQuery } from "@/lib/queries/shared-recipes";
 
-import { formatIngredientSummary, sharedRecipePath } from "../../../_lib/recipe";
+import { formatIngredientSummary, RECIPE_HOME_PATH, sharedRecipePath } from "../../../_lib/recipe";
 import {
   formatSharedAgo,
   RANKING_SORT_LABEL,
@@ -51,7 +52,7 @@ type RankingContainerProps = {
 
 /**
  * p4.1.4 금주의 인기 레시피. 주차("11월 셋째 주"), 정렬(인기순 기본·최신순), 검색, 줄(순위·사진·제목·재료 요약 +N·순위 변동).
- * 인기순은 이번 주 유효 저장 순 1~10위, 최신순은 공유 시각순이고 순위 대신 "—"·오른쪽에 공유한 시간(domain-rules 7).
+ * 인기순은 이번 주 유효 저장 순이며 10개씩 추가 조회, 최신순은 공유 시각순이고 순위 대신 "—"·오른쪽에 공유한 시간(domain-rules 7).
  * 줄을 누르면 공유 레시피 상세(p4.1.4.1).
  * 상태: 기본 / 인풋 포커스(검색) / 최신순 / 스켈레톤(실제 라우트 처음 상태) / 검색 결과 없음.
  */
@@ -105,7 +106,7 @@ function LiveRankingContainer() {
       }
       onRetry={() => void rankingQuery.refetch()}
       isFetching={rankingQuery.isFetching}
-      loadMore={rankingQuery.data && <LoadMore query={rankingQuery} />}
+      loadMore={rankingQuery.data && <LoadMore query={rankingQuery} automatic={false} />}
     />
   );
 }
@@ -166,9 +167,10 @@ function RankingView({
   loadMore?: ReactNode;
 }) {
   const [isSortOpen, setIsSortOpen] = useState(false);
+  const router = useRouter();
   return (
     <>
-      <SubHeader />
+      <SubHeader onBack={() => router.push(RECIPE_HOME_PATH)} />
       <main className={styles.main}>
         <div className={styles.heading}>
           <div className={styles.titleBlock}>
