@@ -6,6 +6,7 @@
 import { OverlayScrollbars } from "overlayscrollbars";
 
 import { overlayScrollbarOptions } from "@/lib/overlay-scrollbar";
+import { setSmoothScrollStopped } from "@/lib/smooth-scroll";
 
 let instance: OverlayScrollbars | null = null;
 let savedOverflow = "";
@@ -28,8 +29,10 @@ export function initPageScrollbar(): () => void {
 /**
  * 뒤 화면 스크롤을 막거나 푼다(useDialogLayer). OverlayScrollbars가 붙어 있으면 그 overflow 옵션으로 막아
  * 화면 폭이 그대로다. 붙지 않았으면(초기화 전·취소) html overflow로 막는다.
+ * PC 휠 스크롤(Lenis, lib/smooth-scroll)도 함께 멈춘다. 멈추지 않으면 막힌 뒤 화면을 코드로 계속 굴린다.
  */
 export function setPageScrollLocked(locked: boolean) {
+  setSmoothScrollStopped(locked);
   if (instance && !instance.state().destroyed) {
     const overflow = locked ? "hidden" : "scroll";
     instance.options({ overflow: { x: overflow, y: overflow } });

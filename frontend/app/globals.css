@@ -39,6 +39,14 @@ body {
   height: 100%;
 }
 
+/* 문서 스크롤을 코드로 옮길 때(맨 위로, scrollTo·앵커) 부드럽게 움직인다. 화면 이동 때는 끊고 바로 맨 위로 간다
+   (layout.tsx의 data-scroll-behavior). PC 휠은 Lenis가 부드럽게 하고(lib/smooth-scroll), 터치는 OS 관성 스크롤 그대로다 */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 body {
   display: flex;
   flex-direction: column;
