@@ -17,7 +17,7 @@ v3에서 사라진 것: `Idempotency-Key`, `OCR_LIMIT_EXCEEDED`, 푸시 알림 �
 | COM-03 | 전체 | 서버가 모르는 예외(목) | 호출 | 500 `INTERNAL_ERROR`, `traceId`가 있고 같은 값이 서버 로그에 있다. 저장·차감이 롤백된다. **동시 요청이 500으로 새지 않는지**(ING-43 유형)를 영역별로 대조한다 | A, D | 확정 | P0 | #209 |
 | COM-04 | 전체 | 없는 경로·잘못된 메서드·`Accept`·`Content-Type` | 호출 | 404 `NOT_FOUND`, 405 `METHOD_NOT_ALLOWED`, 406 `NOT_ACCEPTABLE`, 415 `UNSUPPORTED_MEDIA_TYPE`. 모두 같은 응답 모양 | A | 확정 | P1 | |
 | COM-05 | 전체 | 점검·배포·DB 연결 불가 | 호출 | 503 `SERVICE_UNAVAILABLE`. 프론트는 30초 뒤 자동 재시도하고 공통 토스트 | A, E | 확정 | P1 | |
-| COM-06 | 전체 | 한 사용자·IP가 짧은 시간에 다량 호출 | 반복 호출 | 429 `RATE_LIMITED`와 `Retry-After`, 재시도는 그 시간 뒤. 한도를 어디에 두었는지(회원/IP) 확인 | A | 확정/확인 | P1 | |
+| COM-06 | 전체 | 한 사용자·IP가 짧은 시간에 다량 호출 | 반복 호출 | 429 `RATE_LIMITED`와 `Retry-After`, 재시도는 그 시간 뒤. 한도(1분): 공개 API IP당 20회, 로그인 API 회원당 120회, AI·OCR API 회원당 5회(따로 셈). 이벤트 전송은 세지 않음 | A | 확정 | P1 | #444 |
 | COM-07 | 전체 | 성공 상태 코드 | 영역별 대표 API | 생성 201, 본문 없음 204, 이벤트 수집 202, 식단표 생성 접수 202, 나머지 200. 래퍼 없이 리소스 그대로 | A | 확정 | P0 | |
 | COM-08 | 전체 | 페이징 API(33·44·50) | 첫·마지막·범위 밖 페이지 | `{content, page, size, totalElements, hasNext}`. 범위 밖은 빈 `content`. 냉장고·장바구니·월 목록은 페이징이 없다 | A | 확정 | P0 | |
 | COM-09 | 전체 | 금액·날짜·시각 | 영역별 응답 | 금액은 원 단위 정수, 날짜 `2026-11-19`, 시각 ISO 8601 `+09:00`(KST). 수량은 소수 3자리까지 | A | 확정 | P0 | |
