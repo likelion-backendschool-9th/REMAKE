@@ -213,7 +213,7 @@ class AdminMonitoringApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.cards[1].value").value(1));
 		mockMvc.perform(get("/api/v1/admin/dashboard").cookie(admin))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.kpis[7].value").value(nullValue()));
+				.andExpect(jsonPath("$.kpis[7].value").value(1));
 	}
 
 	private Cookie adminCookie() {
