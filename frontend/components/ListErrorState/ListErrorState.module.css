@@ -1,0 +1,17 @@
+/* 피그마 네트워크 에러-요청 실패: 문구 Remake/title·text/assist 가운데, 아래 12에 작은 버튼(파랑) "다시 시도".
+   자리는 빈 상태(EmptyState)와 같다: 폭 100%, 위아래 space/30, 가운데.
+   :where로 우선순위를 0으로 둬서 화면이 넘긴 빈 상태 className(여백·최소 높이)이 항상 이기게 한다 */
+:where(.root) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-12);
+  width: 100%;
+  padding: var(--space-30) 0;
+}
+
+.message {
+  color: var(--color-text-assist);
+  font: var(--font-title);
+  text-align: center;
+}

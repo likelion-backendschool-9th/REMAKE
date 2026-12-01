@@ -40,11 +40,12 @@
   list-style: none;
 }
 
+/* 피그마 p7-장바구니-스켈레톤: "전체 선택" 줄 아래 28, 줄 사이 24 */
 .skeletons {
   display: flex;
   flex-direction: column;
-  gap: 0.9375rem;
-  margin-top: 1.5625rem;
+  gap: 1.5rem;
+  margin-top: 1.75rem;
   padding: 0 var(--layout-gutter);
 }
 

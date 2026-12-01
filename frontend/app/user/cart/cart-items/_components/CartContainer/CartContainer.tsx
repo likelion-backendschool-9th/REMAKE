@@ -6,6 +6,7 @@ import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { Checkbox } from "@/components/Checkbox/Checkbox";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
+import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SmallButton } from "@/components/SmallButton/SmallButton";
@@ -214,17 +215,17 @@ export function CartContainer({
         </div>
 
         {hasError ? (
-          <EmptyState className={styles.empty}>
-            <span role="alert">{getErrorMessage(query.error)}</span>
-            <br />
-            <SmallButton onClick={() => void query.refetch()} disabled={query.isFetching}>
-              다시 시도
-            </SmallButton>
-          </EmptyState>
+          <ListErrorState
+            className={styles.empty}
+            message={getErrorMessage(query.error)}
+            onRetry={() => void query.refetch()}
+            isRetrying={query.isFetching}
+          />
         ) : isLoading ? (
+          // 피그마 p7-장바구니-스켈레톤: "전체 선택" 줄 아래 28에 회색 줄 두 개(44, 간격 24)
           <div className={styles.skeletons}>
-            <Skeleton width="100%" height="2.4375rem" />
-            <Skeleton width="100%" height="2.4375rem" />
+            <Skeleton width="100%" height="2.75rem" />
+            <Skeleton width="100%" height="2.75rem" />
           </div>
         ) : isEmpty ? (
           <EmptyState className={styles.empty}>장바구니가 비어있습니다</EmptyState>

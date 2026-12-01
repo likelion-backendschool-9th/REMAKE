@@ -133,21 +133,3 @@
   padding: 0 var(--layout-gutter);
   pointer-events: none;
 }
-
-/* 달력을 못 받았을 때: 헤더 아래 가운데 */
-.state {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  padding: var(--space-24) var(--layout-gutter);
-}
-
-/* 하루 식단을 못 받았을 때: 빈 목록 문구 + 다시 시도 */
-.dayError {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-8);
-}
