@@ -1,5 +1,5 @@
 // "최근 로그인" 말풍선: 마지막으로 로그인에 성공한 제공자. 기기(localStorage)에 두고 로그아웃해도 남긴다(정책 "최근 로그인").
-// 이 화면은 값을 읽어 보여 주기만 한다. 값은 로그인 연동(API 1)을 붙일 때 로그인 성공 뒤에 저장한다.
+// 로그인 화면은 값을 읽어 보여 주고, 소셜 인증이 돌아오는 화면(callback)이 로그인 API(API 1) 성공 뒤에만 저장한다(#95).
 // 개발 중 확인: 브라우저 콘솔에서 localStorage.setItem("remake.recentLoginProvider", "kakao") 후 새로 고침
 
 export const SOCIAL_PROVIDERS = ["kakao", "naver", "google"] as const;
@@ -7,8 +7,17 @@ export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 
 export const RECENT_PROVIDER_KEY = "remake.recentLoginProvider";
 
-function isSocialProvider(value: unknown): value is SocialProvider {
+export function isSocialProvider(value: unknown): value is SocialProvider {
   return typeof value === "string" && (SOCIAL_PROVIDERS as readonly string[]).includes(value);
+}
+
+/** 로그인에 성공한 제공자를 남긴다. 저장소를 못 쓰면(사생활 보호 모드 등) 말풍선만 안 뜨고 로그인은 그대로 된다 */
+export function saveRecentProvider(provider: SocialProvider) {
+  try {
+    localStorage.setItem(RECENT_PROVIDER_KEY, provider);
+  } catch {
+    // 남기지 못해도 로그인에는 영향이 없다
+  }
 }
 
 /** useSyncExternalStore용. 저장소를 못 쓰거나 값이 이상하면 null(말풍선 없음) */
