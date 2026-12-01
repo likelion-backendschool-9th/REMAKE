@@ -220,6 +220,8 @@ API 63 tabs (metric IDs are `events.md` section 5):
 | 70 | POST | `/admin/users/{userId}/generation-quota-adjustments` | Increase or decrease a member's reward generation count. Reason required. A decrease cannot exceed the remaining reward | `{ delta, reason }` | `201 { rewardRemaining }` |
 | 71 | GET | `/admin/weekly-rewards` | a7 weekly top 3 and reward history. Without `week`, last week | `?week=2026-11-17` | `200 { weeks: [weekStart], week: { weekStart, weekEnd, grantedAt?, top: [{ rank, sharedRecipeId, title, saveCount, authorId, reward, granted }] }, history: [{ weekStart, winners: [{ rank, userId }], totalReward }] }` |
 
+API 71 response standard (agreed in review of #431): a week whose result is not confirmed yet returns `200` with an empty ranking (`top: []`), and it appears in `history` with empty `winners`. A withdrawn author stays in the ranking with `granted: false`. A deleted post keeps its rank with `title: null`. `grantedAt` is the first grant time. The ranking reads the confirmed ranking table, while `granted` and `reward` are read only from `WEEKLY_REWARD` records.
+
 ## Admin: changes from the previous admin APIs
 
 The 15 admin APIs that were on hold in the previous plan. Do not implement the removed ones.
