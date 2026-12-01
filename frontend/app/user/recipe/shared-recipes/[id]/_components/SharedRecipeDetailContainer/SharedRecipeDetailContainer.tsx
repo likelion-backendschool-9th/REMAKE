@@ -27,7 +27,7 @@ import {
 } from "@/lib/queries/shared-recipes";
 
 import { RecipeBody } from "../../../../_components/RecipeBody/RecipeBody";
-import { sharedRecipeEditPath } from "../../../../_lib/recipe";
+import { SHARED_RECIPES_PATH, sharedRecipeEditPath } from "../../../../_lib/recipe";
 import { getSharedErrorMessage } from "../../../_lib/shared-feedback";
 import {
   DELETE_SHARED_RECIPE_MESSAGE,
@@ -57,6 +57,8 @@ type SharedRecipeDetailContainerProps = {
    * 작성자면 신고 대신 "내 공유 레시피" 시트이고, 아래 저장 버튼은 없다.
    */
   canDelete?: boolean;
+  /** 미리보기 수정 권한. 실제 라우트는 canEdit를 사용한다. */
+  canEdit?: boolean;
   /** 작성자 메뉴를 처음부터 연다. 미리보기용(p4.1.4.2-삭제) */
   initialOwnerMenuOpen?: boolean;
   /** 미리보기에서 "수정" 다음으로 갈 주소. 실제 라우트는 그 글의 수정 화면으로 간다 */
@@ -87,6 +89,7 @@ export function SharedRecipeDetailContainer({
   initialReportOpen = false,
   initialCartAddedCount,
   canDelete: previewCanDelete = false,
+  canEdit: previewCanEdit = previewCanDelete,
   initialOwnerMenuOpen = false,
   editHref,
   onDelete,
@@ -94,8 +97,11 @@ export function SharedRecipeDetailContainer({
   const router = useRouter();
   const query = useSharedRecipeQuery(sharedRecipeId, { enabled: live });
   const error = live && (sharedRecipeId === null || query.isError);
-  const recipe =
-    previewRecipe ?? (!error && query.data ? toSharedRecipeDetail(query.data) : undefined);
+  const recipe = live
+    ? !error && query.data
+      ? toSharedRecipeDetail(query.data)
+      : undefined
+    : previewRecipe;
   const saveMutation = useSharedRecipeSaveMutation(sharedRecipeId ?? 0);
   const reportMutation = useReportSharedRecipeMutation(sharedRecipeId ?? 0);
   const busy = saveMutation.isPending || reportMutation.isPending;
@@ -103,7 +109,8 @@ export function SharedRecipeDetailContainer({
   const [isReportOpen, setIsReportOpen] = useState(initialReportOpen);
   const [isOwnerMenuOpen, setIsOwnerMenuOpen] = useState(initialOwnerMenuOpen);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const canDelete = live ? query.data?.canDelete === true : previewCanDelete;
+  const canDelete = live ? Boolean(recipe && query.data?.canDelete === true) : previewCanDelete;
+  const canEdit = live ? Boolean(recipe && query.data?.canEdit === true) : previewCanEdit;
   useScreen("shared_report", live && isReportOpen);
   const [savedOverride, setSavedOverride] = useState<boolean | null>(null);
   const toast = useTimedToast<{ variant: "success" | "error"; message: string }>(
@@ -161,7 +168,8 @@ export function SharedRecipeDetailContainer({
   };
 
   const handleOwnerConfirm = ([action]: OwnerMenuAction[]) => {
-    if (!action || busy) return;
+    if (!action || busy || !recipe) return;
+    if ((action === "edit" && !canEdit) || (action === "delete" && !canDelete)) return;
     setIsOwnerMenuOpen(false);
     if (action === "delete") {
       setIsDeleteOpen(true);
@@ -193,20 +201,22 @@ export function SharedRecipeDetailContainer({
   return (
     <>
       <SubHeader
-        title={recipe?.title}
-        isTitleLoading={!recipe}
+        title={recipe?.title ?? (error ? "공유 레시피" : undefined)}
+        isTitleLoading={!recipe && !error}
         right={
-          <IconButton
-            icon={<MenuDotsVerticalIcon />}
-            iconSize={16}
-            label={canDelete ? "내 공유 레시피" : "신고하기"}
-            aria-haspopup="dialog"
-            disabled={!recipe || busy}
-            onClick={() => {
-              if (canDelete) setIsOwnerMenuOpen(true);
-              else setIsReportOpen(true);
-            }}
-          />
+          !error && recipe ? (
+            <IconButton
+              icon={<MenuDotsVerticalIcon />}
+              iconSize={16}
+              label={canDelete ? "내 공유 레시피" : "신고하기"}
+              aria-haspopup="dialog"
+              disabled={!recipe || busy}
+              onClick={() => {
+                if (canDelete) setIsOwnerMenuOpen(true);
+                else setIsReportOpen(true);
+              }}
+            />
+          ) : undefined
         }
       />
 
@@ -223,9 +233,14 @@ export function SharedRecipeDetailContainer({
                 : getSharedErrorMessage(query.error)}
             </span>
             <br />
-            {sharedRecipeId !== null && (
+            {sharedRecipeId !== null && !query.isHidden && (
               <SmallButton onClick={() => void query.refetch()} disabled={query.isFetching}>
                 다시 시도
+              </SmallButton>
+            )}
+            {query.isHidden && (
+              <SmallButton onClick={() => router.replace(SHARED_RECIPES_PATH)}>
+                공유 레시피로 돌아가기
               </SmallButton>
             )}
           </EmptyState>
@@ -273,7 +288,7 @@ export function SharedRecipeDetailContainer({
       </main>
 
       {/* 작성자 상세(p4.1.4.2)에는 하트와 하단 저장 바가 없다 */}
-      {!canDelete && (
+      {!canDelete && !error && (
         <BottomBar
           bottomNotice="레시피 저장 시 부족한 재료는 장바구니로 들어가요"
           className={styles.bottom}
@@ -304,14 +319,17 @@ export function SharedRecipeDetailContainer({
           disabled={busy}
           onClose={() => setIsOwnerMenuOpen(false)}
           title="내 공유 레시피"
-          options={OWNER_MENU_ACTIONS}
+          options={OWNER_MENU_ACTIONS.map((option) => ({
+            ...option,
+            disabled: option.value === "edit" ? !canEdit : !canDelete,
+          }))}
           defaultValues={[]}
           confirmLabel="다음"
           onConfirm={handleOwnerConfirm}
         />
       ) : (
         <SelectSheet<ReportReason>
-          isOpen={isReportOpen}
+          isOpen={isReportOpen && Boolean(recipe) && !error}
           disabled={busy}
           onClose={() => setIsReportOpen(false)}
           title="레시피 신고하기"
@@ -324,9 +342,10 @@ export function SharedRecipeDetailContainer({
       )}
 
       <ConfirmModal
-        isOpen={isDeleteOpen}
+        isOpen={isDeleteOpen && canDelete && Boolean(recipe) && !error}
         onClose={() => setIsDeleteOpen(false)}
         onConfirm={() => {
+          if (!canDelete || !recipe || busy) return;
           setIsDeleteOpen(false);
           onDelete?.();
         }}

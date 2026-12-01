@@ -387,3 +387,12 @@ Contract: [`docs/agent/spec/events.md`](../docs/agent/spec/events.md). Backend s
 - Every route has `loading.tsx` (skeleton) and `error.tsx`; there is one global `not-found.tsx`. Split large regions with `Suspense` so they stream.
 - Long lists (e.g. ranking TOP 100): infinite scroll, and consider virtualization.
 - Bundle size: `pnpm next analyze` (Turbopack Bundle Analyzer, Next 16.1+). `@next/bundle-analyzer` works only with webpack builds.
+
+## Hidden shared-post access (#465, API #464 / PR #476)
+
+- Reuse existing shared detail/edit routes and EmptyState/SubHeader/SmallButton. Add no owner-list screen/entry, notification or route. Keep public DELETE/PATCH mutation integration in #299.
+- Identify an owner HIDDEN response only by 403 FORBIDDEN with details.status=HIDDEN, canEdit=false and canDelete=false. Do not infer it from messages/author IDs or treat generic FORBIDDEN as hidden. Show the notice only, without title/photo/body/edit/delete/save/report controls. Foreign 404 must not disclose hidden status.
+- Use canEdit for the owner edit option and edit route; keep canDelete separate. Visible owner deletion stays available during sanctions, while editing is disabled. Title/photo PATCH is supplied separately by #455/PR #459 and integrated in #299.
+- Shared detail uses staleTime=0, gcTime=0, refetchOnMount=always and a no-store request. Do not display a prior success during re-entry/permission revalidation. Cache hidden/unavailable responses as content-free states. Remove the known inaccessible row/photo from public ranking/TOP 3 caches immediately, then invalidate the lists. Do not remove original/others' saved/favorite/cart caches. The existing photo API is no-store and the screen stops requesting it.
+- Unmount the edit form on access denial, revoking its temporary photo URL and discarding pending photo-processing results. Owner notice stays the same after 30-day purge; withdrawal/sanction expiry never imply automatic restoration.
+- Regenerate OpenAPI with pnpm gen:api from the local PR #476 server's /v3/api-docs. Actual policy activation, notice and public legal-text changes remain the separate #473 process; FE implementation does not activate them.

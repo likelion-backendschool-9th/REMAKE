@@ -1,12 +1,20 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  type QueryClient,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
-import { api, isApiError, unwrap } from "@/lib/api/client";
+import { api, unwrap } from "@/lib/api/client";
 import { FIRST_PAGE, flattenPages, getNextPageParam } from "@/lib/api/paging";
 import type { components } from "@/lib/api/schema";
 import { env } from "@/lib/env";
 
 import { cartKeys } from "./cart";
 import { type RecipeDetailData, recipeKeys } from "./recipes";
+import { deniedSharedRecipeAccess, type SharedRecipeAccess } from "./shared-recipe-access";
 
 export type SharedRecipeData = components["schemas"]["SharedRecipeDetail"];
 export type SharedReportReason = components["schemas"]["ReportSharedRecipeRequest"]["reason"];
@@ -22,7 +30,7 @@ function sharedPhotoUrl(imageUrl: string): string {
     : imageUrl;
 }
 
-// 랭킹(#113)·내 공유 글(#299)에서도 같은 목록 키를 사용한다.
+// 공개 랭킹·TOP 3가 같은 목록 키를 사용한다. 별도 내 공유 글 목록은 추가하지 않는다.
 export const sharedRecipeKeys = {
   all: ["shared-recipes"] as const,
   lists: () => ["shared-recipes", "list"] as const,
@@ -84,18 +92,78 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
   });
 }
 
+/** 이미 숨김/접근 불가로 확인된 행·사진은 이전 공개 목록 캐시에서도 즉시 제거한다. */
+function removeUnavailableSharedRecipe(queryClient: QueryClient, id: number) {
+  queryClient.setQueryData<components["schemas"]["WeeklyTop"]>(
+    sharedRecipeKeys.weeklyTop(),
+    (prev) => (prev ? { ...prev, items: prev.items.filter((item) => item.id !== id) } : prev),
+  );
+  queryClient.setQueriesData<InfiniteData<SharedRankingData>>(
+    { queryKey: [...sharedRecipeKeys.lists(), "ranking"] },
+    (prev) =>
+      prev
+        ? {
+            ...prev,
+            pages: prev.pages.map((page) => ({
+              ...page,
+              content: page.content.filter((item) => item.id !== id),
+            })),
+          }
+        : prev,
+  );
+  void queryClient.invalidateQueries({ queryKey: sharedRecipeKeys.lists() });
+}
+
+/** 접근 거절 시 상세 내용과 공개 목록만 갱신한다. 원본·저장·장바구니는 제거하지 않는다. */
+async function cacheSharedRecipeDenial(queryClient: QueryClient, id: number, error: unknown) {
+  const denial = deniedSharedRecipeAccess(error);
+  if (!denial) return;
+  await queryClient.cancelQueries({ queryKey: sharedRecipeKeys.detail(id), exact: true });
+  queryClient.setQueryData<SharedRecipeAccess<SharedRecipeData>>(
+    sharedRecipeKeys.detail(id),
+    denial,
+  );
+  removeUnavailableSharedRecipe(queryClient, id);
+}
+
 export function useSharedRecipeQuery(id: number | null, options?: { enabled?: boolean }) {
-  return useQuery({
+  const queryClient = useQueryClient();
+  const query = useQuery({
     queryKey: sharedRecipeKeys.detail(id ?? 0),
-    queryFn: async ({ signal }): Promise<SharedRecipeData> =>
-      unwrap(
-        await api.GET("/api/v1/user/shared-recipes/{id}", {
-          params: { path: { id: id ?? 0 } },
-          signal,
-        }),
-      ),
+    queryFn: async ({ signal }): Promise<SharedRecipeAccess<SharedRecipeData>> => {
+      try {
+        const recipe = unwrap(
+          await api.GET("/api/v1/user/shared-recipes/{id}", {
+            params: { path: { id: id ?? 0 } },
+            signal,
+            cache: "no-store",
+          }),
+        );
+        return { state: "visible", recipe };
+      } catch (error) {
+        const denial = deniedSharedRecipeAccess(error);
+        if (!denial) throw error;
+        // 상세 자신은 재조회하지 않는다. 공개 목록만 갱신해 접근 거절 재조회 루프를 막는다.
+        removeUnavailableSharedRecipe(queryClient, id ?? 0);
+        return denial;
+      }
+    },
     enabled: id !== null && (options?.enabled ?? true),
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: "always",
   });
+  // 재진입·권한 확인 중에는 캐시에 남은 이전 성공 내용을 그리지 않는다.
+  const checked = query.isFetchedAfterMount && !query.isFetching ? query.data : undefined;
+  const denial = checked && checked.state !== "visible" ? checked : undefined;
+  return {
+    ...query,
+    data: !query.isError && checked?.state === "visible" ? checked.recipe : undefined,
+    error: query.error ?? denial?.error ?? null,
+    isError: query.isError || denial !== undefined,
+    isHidden: denial?.state === "hidden",
+    isChecking: !query.isError && checked === undefined,
+  };
 }
 
 export function usePublishSharedRecipeMutation() {
@@ -151,20 +219,19 @@ export function useSharedRecipeSaveMutation(id: number) {
           };
     },
     onError: (error) => {
-      if (isApiError(error) && error.code === "SHARED_RECIPE_NOT_FOUND") {
-        void queryClient.invalidateQueries({ queryKey: sharedRecipeKeys.detail(id) });
-      }
+      return cacheSharedRecipeDenial(queryClient, id, error);
     },
     onSuccess: async (result) => {
       await queryClient.cancelQueries({ queryKey: sharedRecipeKeys.detail(id) });
-      queryClient.setQueryData<SharedRecipeData>(sharedRecipeKeys.detail(id), (prev) =>
-        prev
-          ? {
-              ...prev,
-              saved: result.saved,
-              saveCount: result.saveCount,
-            }
-          : prev,
+      queryClient.setQueryData<SharedRecipeAccess<SharedRecipeData>>(
+        sharedRecipeKeys.detail(id),
+        (prev) =>
+          prev?.state === "visible"
+            ? {
+                ...prev,
+                recipe: { ...prev.recipe, saved: result.saved, saveCount: result.saveCount },
+              }
+            : prev,
       );
       void queryClient.invalidateQueries({ queryKey: recipeKeys.all });
       void queryClient.invalidateQueries({ queryKey: sharedRecipeKeys.all });
@@ -178,9 +245,7 @@ export function useReportSharedRecipeMutation(id: number) {
   return useMutation({
     networkMode: "always",
     onError: (error) => {
-      if (isApiError(error) && error.code === "SHARED_RECIPE_NOT_FOUND") {
-        void queryClient.invalidateQueries({ queryKey: sharedRecipeKeys.detail(id) });
-      }
+      return cacheSharedRecipeDenial(queryClient, id, error);
     },
     mutationFn: async (reason: SharedReportReason): Promise<void> => {
       unwrap(
