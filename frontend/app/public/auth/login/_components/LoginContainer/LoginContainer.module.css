@@ -102,9 +102,7 @@
 
 .link {
   padding: 0.25rem var(--space-8);
-  border: 0;
   border-radius: var(--radius-xs);
-  background: none;
   color: var(--color-text-assist);
   font: var(--font-assist);
 }

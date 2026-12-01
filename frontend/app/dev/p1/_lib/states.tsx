@@ -1,8 +1,12 @@
 // p1(로그인·온보딩·설정) 화면 상태 목록. /dev/p1이 이 순서로 목록을 보이고, /dev/p1/[state]가 하나를 그린다.
 // 상태를 더하면 여기에 한 줄 추가한다(blueprint §3.1 7번). 실제 라우트는 컨테이너 기본값(빈 값·불러오는 중)을 쓰고, 마크업 확인용 값은 여기서만 넘긴다.
 
+import { PRIVACY_POLICY } from "@/lib/legal/privacy-policy";
+import { TERMS_OF_SERVICE } from "@/lib/legal/terms-of-service";
+
 import { SplashContainer } from "../../../_components/SplashContainer/SplashContainer";
 import { LoginContainer } from "../../../public/auth/login/_components/LoginContainer/LoginContainer";
+import { LegalPageContainer } from "../../../public/legal/_components/LegalPageContainer/LegalPageContainer";
 import { AllergiesContainer } from "../../../user/onboarding/allergies/_components/AllergiesContainer/AllergiesContainer";
 import { HouseholdContainer } from "../../../user/onboarding/household/_components/HouseholdContainer/HouseholdContainer";
 import { AccountDeletionContainer } from "../../../user/setting/account-deletion/_components/AccountDeletionContainer/AccountDeletionContainer";
@@ -47,15 +51,15 @@ export const P1_STATES: PreviewState[] = [
   },
   {
     slug: "login-terms",
-    label: "common-약관드로워 (이용 약관)",
-    route: "/public/auth/login",
-    render: () => <LoginContainer recentProvider={null} initialOpenTerms="terms" />,
+    label: "이용 약관",
+    route: "/public/legal/terms-of-service",
+    render: () => <LegalPageContainer document={TERMS_OF_SERVICE} />,
   },
   {
     slug: "login-privacy",
-    label: "common-약관드로워 (개인정보 처리 방침)",
-    route: "/public/auth/login",
-    render: () => <LoginContainer recentProvider={null} initialOpenTerms="privacy" />,
+    label: "개인정보 처리방침",
+    route: "/public/legal/privacy-policy",
+    render: () => <LegalPageContainer document={PRIVACY_POLICY} />,
   },
   {
     slug: "onboarding-household",

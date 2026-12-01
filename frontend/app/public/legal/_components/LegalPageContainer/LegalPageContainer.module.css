@@ -1,0 +1,4 @@
+/* 피그마 common-약관드로워 본문과 같은 여백: 위 15, 옆 16, 아래 안전 영역 */
+.main {
+  padding: 0.9375rem var(--layout-gutter) calc(var(--space-16) + env(safe-area-inset-bottom));
+}

@@ -25,7 +25,7 @@ Source: PRD v4 and policy doc v4 (Figma-based, 2026-11-22; Korean, kept in Notio
 - Toasts use the design-system component `토스트` with three types: default, success, error (decided 11/22).
 - Excluded ingredients (allergies) from settings are always applied to recipe and meal-plan generation: they are sent to the AI as ingredients to avoid and never appear in a generated recipe.
 - No health or medical information is collected. Settings values are visible to the owner only.
-- Terms: no separate consent screen or checkbox. Logging in with a social account means agreeing to the terms of service and having checked the privacy policy (11/24 terms decision). The login screen shows one line "로그인하면 이용 약관에 동의하는 것으로 봅니다" (final wording per Figma). Login screen links open the terms drawer (common-약관드로워) with three documents: terms of service, privacy policy, payment terms; text from the docs terms md. All three: operator 이준호, effective 2026-12-01, service URL https://remake.newlecture.com/.
+- Terms: no separate consent screen or checkbox. Logging in with a social account means agreeing to the terms of service and having checked the privacy policy (11/24 terms decision). The login screen shows one line "로그인하면 이용 약관에 동의하는 것으로 봅니다" (final wording per Figma). Login screen links go to public pages: terms of service `/public/legal/terms-of-service`, privacy policy `/public/legal/privacy-policy` (the Google OAuth consent screen needs those URLs). Payment terms stay in the terms drawer on the subscription screen. Text from the docs terms md. All three: operator 이준호, effective 2026-12-01, service URL https://remake.newlecture.com/.
 
 ## Plans and quota
 

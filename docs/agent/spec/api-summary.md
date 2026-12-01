@@ -250,7 +250,7 @@ The 15 admin APIs that were on hold in the previous plan. Do not implement the r
 | --- | --- |
 | p1 "recent login" bubble | Last provider stored on the device (localStorage) |
 | p1.2, p1.3.2 allergy chips (19) | Frontend constants (ERD Appendix B codes) |
-| Terms drawer (terms of service, privacy policy, payment terms) | Static text from the docs terms md (11/24 terms decision) |
+| Terms of service and privacy policy (public pages); payment terms drawer | Static text from the docs terms md (11/24 terms decision). Public URLs: `/public/legal/terms-of-service`, `/public/legal/privacy-policy` |
 | p4.1.1 "play steps" | Device speech synthesis reads the step text |
 | p3.4 month tabs | The frontend builds the last 6 months from today |
 | p3.3.1, p3.3.2 OCR item edit/add | Not stored before registration; screen state only, sent with API 21 |
