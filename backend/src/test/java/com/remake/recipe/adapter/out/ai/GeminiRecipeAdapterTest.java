@@ -116,6 +116,10 @@ class GeminiRecipeAdapterTest {
 						containsString("\"responseMimeType\":\"application/json\""),
 						containsString("\"responseSchema\""),
 						containsString("systemInstruction"),
+						containsString("불 세기"),
+						containsString("조리 시간"),
+						// 퓨샷 예시 대화와 실제 사용자 요청이 함께 담긴다
+						containsString("콩나물 대파국"),
 						// 사용자 메시지(JSON 문자열) 안의 값
 						containsString("계란"),
 						containsString("SPICY"),
@@ -129,6 +133,30 @@ class GeminiRecipeAdapterTest {
 		adapter.generate(request());
 
 		server.verify();
+	}
+
+	@Test
+	void 요청_contents는_퓨샷_예시_대화_뒤에_실제_사용자_요청이_온다() {
+		Map<String, Object> body = adapter.requestBody(request());
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> contents = (List<Map<String, Object>>) body.get("contents");
+
+		// 6개 예시(user+model 12건) + 실제 요청(user 1건) = 13건
+		assertThat(contents).hasSize(13);
+		for (int i = 0; i < 12; i += 2) {
+			assertThat(contents.get(i).get("role")).isEqualTo("user");
+			assertThat(contents.get(i + 1).get("role")).isEqualTo("model");
+			@SuppressWarnings("unchecked")
+			List<Map<String, Object>> modelParts = (List<Map<String, Object>>) contents.get(i + 1).get("parts");
+			GeneratedRecipe parsed = adapter.parse((String) modelParts.get(0).get("text"));
+			assertThat(parsed.title()).isNotBlank();
+			assertThat(parsed.ingredients()).isNotEmpty();
+			assertThat(parsed.steps()).hasSizeGreaterThanOrEqualTo(4);
+		}
+		assertThat(contents.get(12).get("role")).isEqualTo("user");
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> lastParts = (List<Map<String, Object>>) contents.get(12).get("parts");
+		assertThat((String) lastParts.get(0).get("text")).contains("계란").contains("SPICY");
 	}
 
 	@Test
