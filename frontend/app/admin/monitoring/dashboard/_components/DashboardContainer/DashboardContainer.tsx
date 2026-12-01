@@ -14,6 +14,7 @@ import { BarChart } from "../../../../_components/BarChart/BarChart";
 import { useAdminPeriodQuery } from "../../../../_hooks/useAdminPeriodQuery";
 import { ADMIN_PATHS } from "../../../../_lib/admin-menu";
 import { type AdminPeriod, DEFAULT_ADMIN_PERIOD, getPeriodLabel } from "../../../../_lib/period";
+import { useAdminDashboardQuery } from "../../../_lib/queries";
 import type { DashboardAnomaly, DashboardData, DashboardKpi } from "../../_lib/dashboard";
 
 import styles from "./DashboardContainer.module.css";
@@ -40,6 +41,9 @@ export function DashboardContainer({
 }: DashboardContainerProps) {
   // 기간·"실제 데이터만"은 주소에 둔다(새로고침·주소 공유해도 유지). 미리보기는 initialPeriod로 기본값만 바꾼다
   const { period, excludeSeed, setPeriod, setExcludeSeed } = useAdminPeriodQuery(initialPeriod);
+  const remote = useAdminDashboardQuery(period, excludeSeed, dashboard === undefined && !hasError);
+  const data = dashboard ?? remote.data;
+  const failed = hasError || remote.isError;
 
   return (
     <>
@@ -55,23 +59,23 @@ export function DashboardContainer({
           />
         }
       />
-      {hasError ? (
-        <AdminLoadError title="지표를 불러오지 못했어요" />
-      ) : !dashboard ? (
+      {failed ? (
+        <AdminLoadError title="지표를 불러오지 못했어요" onRetry={() => void remote.refetch()} />
+      ) : !data ? (
         <DashboardSkeleton />
-      ) : dashboard.isEmpty ? (
+      ) : data.isEmpty ? (
         <AdminCard title={getPeriodLabel(period)} className={styles.emptyCard}>
           <EmptyState>이 기간에 쌓인 이벤트가 없어요</EmptyState>
         </AdminCard>
       ) : (
         <>
-          {dashboard.anomaly && <AnomalyBanner anomaly={dashboard.anomaly} />}
+          {data.anomaly && <AnomalyBanner anomaly={data.anomaly} />}
           <div className={styles.topRow}>
-            <NorthStarCard northStar={dashboard.northStar} />
+            <NorthStarCard northStar={data.northStar} />
             <div className={styles.sideColumn}>
               <AdminCard title="처리 대기 신고">
                 <p className={styles.bigNumber} data-tone="danger">
-                  {dashboard.pendingReportCount}건
+                  {data.pendingReportCount}건
                 </p>
                 <p className={styles.assist}>자동으로 숨기지 않아요. 운영자가 확인해 처리해요.</p>
                 <TextButton withArrow href={ADMIN_PATHS.reports} className={styles.link}>
@@ -80,20 +84,18 @@ export function DashboardContainer({
               </AdminCard>
               <AdminCard title="이번 달 버린 식재료 금액" meta="M18">
                 <p className={styles.mediumNumber}>
-                  {dashboard.discardedCost.amount === null
-                    ? "-"
-                    : formatWon(dashboard.discardedCost.amount)}
+                  {data.discardedCost.amount === null ? "-" : formatWon(data.discardedCost.amount)}
                 </p>
-                {dashboard.discardedCost.unpricedCount > 0 && (
+                {data.discardedCost.unpricedCount > 0 && (
                   <p className={styles.assist}>
-                    가격 없는 재료 {dashboard.discardedCost.unpricedCount}건은 따로 세요
+                    가격 없는 재료 {data.discardedCost.unpricedCount}건은 따로 세요
                   </p>
                 )}
               </AdminCard>
             </div>
           </div>
           <ul className={styles.kpiGrid}>
-            {dashboard.kpis.map((kpi) => (
+            {data.kpis.map((kpi) => (
               <li key={kpi.code}>
                 <KpiCard kpi={kpi} />
               </li>

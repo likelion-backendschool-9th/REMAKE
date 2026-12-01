@@ -15,6 +15,7 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
 import { useCartItemsQuery, useCartMutation } from "@/lib/queries/cart";
+import { useNoticeBarQuery } from "@/lib/queries/notifications";
 
 import type { CartItem } from "../../_lib/cart";
 import { CartAmountSheet } from "../CartAmountSheet/CartAmountSheet";
@@ -64,6 +65,12 @@ export function CartContainer({
   const isBusy = mutation.isPending;
   const hasError = live && query.isError;
   const isDisabled = isLoading || isBusy || hasError;
+
+  const noticeBar = useNoticeBarQuery({
+    enabled: live && notice === undefined,
+  });
+  const bannerNotice = notice ?? noticeBar.notice;
+
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<number>>(
     () => new Set(initialSelectedIds),
   );
@@ -177,7 +184,8 @@ export function CartContainer({
         tabs={MAIN_TABS}
         activeHref={CART_PATH}
         settingsHref={SETTINGS_HREF}
-        notice={notice && { ...notice, href: NOTIFICATIONS_HREF }}
+        notice={bannerNotice && { ...bannerNotice, href: NOTIFICATIONS_HREF }}
+        isNoticeLoading={noticeBar.isLoading}
       />
       <main className={styles.main} aria-busy={isLoading || isBusy || undefined}>
         <div className={styles.band} aria-hidden="true" />

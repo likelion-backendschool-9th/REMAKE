@@ -309,7 +309,7 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
     - 그 함수는 `cacheLife("max")`를 호출합니다. `sw.js`는 빌드할 때만 바뀌는데, 기본 프로필(15분마다 다시 생성)을 쓰면 운영 서버가 뒤에서 번들링을 다시 시도합니다. esbuild가 없어 실패하고, 시도할 때마다 에러 로그가 남습니다. 어느 경우든 기존 `sw.js`는 계속 응답됩니다.
     - 그 결과 `sw.js`에는 `Cache-Control: s-maxage=2592000`(30일)이 붙습니다. 브라우저는 `s-maxage`를 무시하지만, 앱 앞에 공유 캐시(CDN이나 프록시 캐시)를 두면 배포 뒤에도 예전 서비스 워커가 나갈 수 있습니다. `/serwist/` 경로는 공유 캐시에서 제외합니다.
     - 서비스 워커나 이 라우트를 바꾼 뒤에는 `pnpm build` 결과에 `/serwist/sw.js`가 `●`로 나오는지, `.next/server/app/serwist/sw.js.body` 파일이 있는지 확인합니다.
-- 기기 푸시는 없습니다. 알림은 앱 안에서만 보여 줍니다: 모든 탭 화면 상단의 알림 띠(API 43)와 알림 화면(API 44). `app/sw.ts`의 Web Push 처리와 `NEXT_PUBLIC_VAPID_PUBLIC_KEY`는 지워야 할 남은 코드입니다.
+- 기기 푸시는 없습니다. 알림은 앱 안에서만 보여 줍니다: 모든 탭 화면 상단의 알림 띠(API 43)와 알림 화면(API 44). 서비스 워커는 푸시와 알림 클릭을 처리하지 않습니다.
 - TWA 배포 전 준비물: 192/512 PNG 아이콘, `public/.well-known/assetlinks.json`(앱 서명 SHA-256), HTTPS 도메인
 
 ### 7.1 뒤로가기로 시트 닫기

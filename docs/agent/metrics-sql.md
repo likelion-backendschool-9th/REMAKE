@@ -20,12 +20,13 @@ Formulas and event names come only from `spec/events.md`. Do not invent alternat
 | Path | Role |
 | --- | --- |
 | [`backend/sql/metrics/core_metrics_m00_m20.sql`](../../backend/sql/metrics/core_metrics_m00_m20.sql) | One file, one SELECT (or small group) per metric |
+| [`backend/sql/metrics/usability_test_tasks.sql`](../../backend/sql/metrics/usability_test_tasks.sql) | Usability test task results (#378), see [Usability test tasks](#usability-test-tasks-378) |
 
 ## How to run
 
 1. Connect to the app PostgreSQL (local: `backend/docker-compose.yml` + `backend/.env`).
 2. Open `backend/sql/metrics/core_metrics_m00_m20.sql`.
-3. Set `period_from` / `period_to` in the `params` CTE of the block you run (Korea local timestamps, half-open interval).
+3. Set `period_from` / `period_to` in the `params` CTE of the block you run (Korea local timestamps, half-open interval). M15 also has `as_of`: only signups whose confirmation day is before that date are in the denominator.
 4. Run **one metric block at a time** (the file is not a single script).
 
 Period presets (same meaning as admin APIs 61–63):
@@ -62,7 +63,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 | M12 | Cart → fridge | E34, E62, E65, E82 | User deletes secondary |
 | M13 | Shared write completion | E71, E72 | |
 | M14 | Shared save / report | E44, E70, E74 | `save_source=shared` |
-| M15 | D1, D7, WAU | E01, E11 | Cohort by signup day |
+| M15 | D1, D7, WAU | E01, E11 | Cohort by signup day. Denominator is signups whose confirmation day is before `as_of`; rate is `NULL` if none |
 | M16 | Calls + quota | E07, E30/31, E40/41, E53/54, E75, E80/81 | |
 | M17 | Core + receipt funnel | E09, E11, E13, E22, E40, E49, E28, E34 | Unique users |
 | M18 | Discarded cost | E26 | `has_price=true` sum |
@@ -84,3 +85,28 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 Finishing this file means the **queries** match the contract. It does **not** mean every CLIENT event is already emitted (#332) or that a demo DB already ran the seed. To load `is_seed = true` rows for a talk, follow [`demo-seed.md`](demo-seed.md) (#187). Link missing emitters to their issues; do not weaken filters or rename events to make charts look full.
 
 Admin APIs 61–63 should reuse the same formulas later; this work does not implement those endpoints.
+
+## Usability test tasks (#378)
+
+`usability_test_tasks.sql` counts the 12/2 first-round tasks (① receipt registration, ② AI recipe, ③ AI meal plan) per group. Unlike M00–M20 it is limited to test accounts.
+
+| Rule | Value |
+| --- | --- |
+| Accounts | `users.provider = 'TEST'`, `provider_user_id` `tester01`–`tester20` only. Group developer = 01–10, general = 11–20. `tester21`–`tester24` (smoke, spare) and real users are never counted |
+| Seed | `is_seed = false` only |
+| Window | `[period_from, period_to)` in each block, default 12/2 whole day (Korea local time). Run once per window if groups start at different times |
+| Blocks | U1 attempted / success / abandoned / elapsed seconds per task and group, U2 failure reasons by `error_code`, U3 per-tester detail, U4 check that the task events exist |
+
+Task events: start `receipt_scan_started` / `recipe_generate_started` / `meal_plan_generate_started` (CLIENT), success `receipt_saved` / `recipe_generated` / `meal_plan_generated`, failure `receipt_scan_failed` / `recipe_generate_failed` / `meal_plan_generate_failed` (SERVER). Task ① also reports `receipt_scan_succeeded` (E30) as a mid step.
+
+Reading the numbers:
+
+- Attempted = the user has a start event. If CLIENT start events are missing, attempted is 0; use `result_users` (users with any success or fail event).
+- Abandoned = started without a success event. `abandoned_with_fail` means a failure was shown; `abandoned_no_result` means no result event at all.
+- Elapsed seconds = first start to first success. The start is the device clock and the success is the server clock, so negative values (clock skew) are left out of median / min / max and counted in `clock_skew_users` (start to success) and `mid_clock_skew_users` (start to E30).
+- A user who retried counts once.
+- If `receipt_saved` (E34) is not deployed, task ① has 0 successes and every user who started shows as abandoned. Read the scan success (E30) as the success: `mid_step_users`, `mid_among_attempted`, and `mid_median_sec` / `mid_min_sec` / `mid_max_sec` (start to E30).
+- `success_among_attempted` = users with both a start and a success event. Write "M of the N who attempted" with `attempted_users` and this column; `success_users` can exceed `attempted_users` when a CLIENT start event is lost.
+- For a smoke run on `tester21`–`tester24`, the group label shows "일반인" (general); ignore it, the counts are right.
+- Failure reasons (U2): `OCR_UPSTREAM_ERROR`, `OCR_TIMEOUT`, `AI_UPSTREAM_ERROR`, `AI_TIMEOUT`, `INTERNAL_ERROR` (the meal-plan job's unexpected exception), `SERVICE_UNAVAILABLE` are "server / upstream failure", `AI_INVALID_RESPONSE` is "AI response validation failure", everything else is "user / business rejection".
+- Write results as "M of N people". With 10 per group, small gaps mean nothing.

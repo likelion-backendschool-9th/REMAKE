@@ -33,6 +33,8 @@ import {
   STORAGES,
 } from "@/lib/ingredients";
 
+import { amountAfterUnitLookup } from "./unit-amount";
+
 import styles from "./IngredientForm.module.css";
 
 export type IngredientSheet = "name" | "category" | "storage" | "expiry" | "price";
@@ -54,6 +56,8 @@ type IngredientFormProps = {
   resolveUnit?: (name: string, categoryCode: CategoryCode | null) => Promise<FridgeUnit>;
   /** 단위를 다시 받지 않고 지금 단위를 그대로 둔다. 장바구니·옛 영수증 예외 단위처럼 사전과 다른 단위(unitFollowsName=false)일 때 */
   keepUnit?: boolean;
+  /** 등록 전 OCR 결과: 단위가 바뀌면 이전 숫자를 재사용하지 않고 전체 수량을 다시 확인한다. */
+  resetAmountOnUnitChange?: boolean;
   /** 단위를 받지 못했을 때(네트워크 오류 등). 화면이 토스트로 알린다 */
   onUnitError?: (error: unknown) => void;
 };
@@ -70,6 +74,7 @@ export function IngredientForm({
   initialSheet = null,
   resolveUnit,
   keepUnit = false,
+  resetAmountOnUnitChange = false,
   onUnitError,
 }: IngredientFormProps) {
   const [sheet, setSheet] = useState<IngredientSheet | null>(initialSheet);
@@ -77,6 +82,7 @@ export function IngredientForm({
   // 단위 응답이 늦게 와도 그때의 최신 입력 값에 합치고, 더 새로 보낸 요청이 있으면 옛 응답은 버린다
   const latestDraft = useRef(draft);
   const unitRequest = useRef(0);
+  const resolvedUnit = useRef(draft.unit);
   useEffect(() => {
     latestDraft.current = draft;
   });
@@ -103,10 +109,12 @@ export function IngredientForm({
       (unit) => {
         if (requestId !== unitRequest.current) return;
         const current = latestDraft.current;
+        const changedUnit = resolvedUnit.current !== null && resolvedUnit.current !== unit;
+        resolvedUnit.current = unit;
         onChange({
           ...current,
           unit,
-          amount: current.amount > 0 ? current.amount : firstAmount(unit),
+          amount: amountAfterUnitLookup(current.amount, unit, changedUnit, resetAmountOnUnitChange),
         });
       },
       (error: unknown) => {

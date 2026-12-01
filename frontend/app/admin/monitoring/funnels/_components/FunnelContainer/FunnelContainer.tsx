@@ -9,6 +9,7 @@ import { AdminPeriodFilter } from "../../../../_components/AdminPeriodFilter/Adm
 import { FunnelChart } from "../../../../_components/FunnelChart/FunnelChart";
 import { useAdminPeriodQuery } from "../../../../_hooks/useAdminPeriodQuery";
 import { type AdminPeriod, DEFAULT_ADMIN_PERIOD } from "../../../../_lib/period";
+import { useAdminFunnelsQuery } from "../../../_lib/queries";
 import type { FunnelData } from "../../_lib/funnel";
 
 import styles from "./FunnelContainer.module.css";
@@ -32,6 +33,9 @@ export function FunnelContainer({
 }: FunnelContainerProps) {
   // 기간·"실제 데이터만"은 주소에 둔다(새로고침·주소 공유해도 유지). 미리보기는 initialPeriod로 기본값만 바꾼다
   const { period, excludeSeed, setPeriod, setExcludeSeed } = useAdminPeriodQuery(initialPeriod);
+  const remote = useAdminFunnelsQuery(period, excludeSeed, funnel === undefined && !hasError);
+  const data = funnel ?? remote.data;
+  const failed = hasError || remote.isError;
 
   return (
     <>
@@ -47,9 +51,9 @@ export function FunnelContainer({
           />
         }
       />
-      {hasError ? (
-        <AdminLoadError title="퍼널을 불러오지 못했어요" />
-      ) : !funnel ? (
+      {failed ? (
+        <AdminLoadError title="퍼널을 불러오지 못했어요" onRetry={() => void remote.refetch()} />
+      ) : !data ? (
         <div className={styles.cards} aria-busy="true">
           <FunnelSkeletonCard rows={6} />
           <FunnelSkeletonCard rows={3} />
@@ -57,10 +61,10 @@ export function FunnelContainer({
       ) : (
         <div className={styles.cards}>
           <AdminCard title="핵심 흐름" meta="로그인 → 요리 완료">
-            <FunnelChart steps={funnel.core} />
+            <FunnelChart steps={data.core} />
           </AdminCard>
           <AdminCard title="영수증 경로" meta="영수증 스캔 → 재료 등록">
-            <FunnelChart steps={funnel.receipt} />
+            <FunnelChart steps={data.receipt} />
           </AdminCard>
         </div>
       )}

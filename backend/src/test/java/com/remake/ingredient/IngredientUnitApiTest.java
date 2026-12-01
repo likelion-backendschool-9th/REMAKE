@@ -26,6 +26,15 @@ class IngredientUnitApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 이름에_NUL_문자가_있으면_INVALID_INPUT이다() throws Exception {
+		// NUL 문자는 PostgreSQL이 문자열로 저장하지 못해 검사하지 않으면 500이 된다
+		mockMvc.perform(login(get(URL).param("name", "양" + (char) 0 + "파")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.fieldErrors[?(@.field == 'name')]").exists());
+	}
+
+	@Test
 	void 사전_이름과_같으면_사전_단위를_준다() throws Exception {
 		mockMvc.perform(login(get(URL).param("name", "대파")))
 				.andExpect(status().isOk())

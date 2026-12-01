@@ -10,6 +10,7 @@ import { AdminTableCard } from "../../../../_components/AdminTableCard/AdminTabl
 import { useAdminPeriodQuery } from "../../../../_hooks/useAdminPeriodQuery";
 import type { MetricsTab } from "../../../../_lib/admin-menu";
 import { type AdminPeriod, DEFAULT_ADMIN_PERIOD } from "../../../../_lib/period";
+import { useAdminMetricsQuery } from "../../../_lib/queries";
 import type { MetricsTabData } from "../../_lib/metrics";
 import { MetricCard } from "../MetricCard/MetricCard";
 import { MetricChartCard } from "../MetricChartCard/MetricChartCard";
@@ -39,6 +40,9 @@ export function MetricsContainer({
   initialPeriod = DEFAULT_ADMIN_PERIOD,
 }: MetricsContainerProps) {
   const { period, excludeSeed, setPeriod, setExcludeSeed } = useAdminPeriodQuery(initialPeriod);
+  const remote = useAdminMetricsQuery(tab, period, excludeSeed, metrics === undefined && !hasError);
+  const data = metrics ?? remote.data;
+  const failed = hasError || remote.isError;
 
   return (
     <>
@@ -55,12 +59,12 @@ export function MetricsContainer({
         }
       />
       <MetricsTabs activeTab={tab} />
-      {hasError ? (
-        <AdminLoadError title="지표를 불러오지 못했어요" />
-      ) : !metrics ? (
+      {failed ? (
+        <AdminLoadError title="지표를 불러오지 못했어요" onRetry={() => void remote.refetch()} />
+      ) : !data ? (
         <MetricsSkeleton hasCards={tab !== "ai"} />
       ) : (
-        <MetricsContent metrics={metrics} />
+        <MetricsContent metrics={data} />
       )}
     </>
   );

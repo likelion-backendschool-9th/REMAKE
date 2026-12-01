@@ -1,5 +1,8 @@
 // 공유 레시피 상세(p4.1.4.1) 값. 모양은 API 52(GET /user/shared-recipes/{id}) 응답을 따랐다.
-// 완전 익명이라 작성자 정보는 없다(domain-rules 7). TODO: API 52를 붙이면 서버 값을 쓴다.
+// 완전 익명이라 작성자 정보는 없다(domain-rules 7). 서버 응답은 toSharedRecipeDetail로 화면 값에 맞춘다.
+
+import { env } from "@/lib/env";
+import type { SharedRecipeData } from "@/lib/queries/shared-recipes";
 
 import { type RecipeContent, SAMPLE_RECIPE_CONTENT } from "../../../_lib/recipe";
 
@@ -7,7 +10,7 @@ export type SharedRecipeDetail = RecipeContent & {
   /** 공유 글 ID */
   id: number;
   /** 공유 사진 주소(/api/v1/user/shared-recipe-photos/{id}, 로그인 쿠키 필요) */
-  imageUrl: string;
+  imageUrl: string | null;
   saveCount: number;
   /** 내가 저장했는지 */
   saved: boolean;
@@ -38,3 +41,12 @@ export const SAMPLE_SHARED_RECIPE: SharedRecipeDetail = {
   saveCount: 30,
   saved: false,
 };
+
+export function toSharedRecipeDetail(data: SharedRecipeData): SharedRecipeDetail {
+  return {
+    ...data,
+    imageUrl: data.imageUrl ? `${env.apiBaseUrl}${data.imageUrl}` : null,
+    tips: data.tips ?? null,
+    ingredients: data.ingredients.map((item) => ({ ...item, amount: item.amount ?? null })),
+  };
+}

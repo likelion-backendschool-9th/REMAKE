@@ -20,12 +20,13 @@
 | 경로 | 역할 |
 | --- | --- |
 | [`backend/sql/metrics/core_metrics_m00_m20.sql`](../../backend/sql/metrics/core_metrics_m00_m20.sql) | 지표마다 SELECT 블록이 있는 단일 파일 |
+| [`backend/sql/metrics/usability_test_tasks.sql`](../../backend/sql/metrics/usability_test_tasks.sql) | 사용성 테스트 과제 결과(#378), [사용성 테스트 과제](#사용성-테스트-과제-378) 참고 |
 
 ## 실행 방법
 
 1. 앱 PostgreSQL에 접속합니다(로컬: `backend/docker-compose.yml` + `backend/.env`).
 2. `backend/sql/metrics/core_metrics_m00_m20.sql`을 엽니다.
-3. 실행할 블록의 `params` CTE에서 `period_from` / `period_to`를 맞춥니다(한국 로컬 시각, 반개구간).
+3. 실행할 블록의 `params` CTE에서 `period_from` / `period_to`를 맞춥니다(한국 로컬 시각, 반개구간). M15에는 `as_of`도 있습니다. 확인할 날이 그 날짜보다 이전인 가입만 분모에 넣습니다.
 4. **지표 블록을 하나씩** 실행합니다(파일 전체를 한 번에 돌리는 스크립트가 아닙니다).
 
 기간 프리셋(어드민 API 61–63과 같은 의미):
@@ -62,7 +63,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 | M12 | 장바구니 → 냉장고 | E34, E62, E65, E82 | 사용자 삭제는 보조 |
 | M13 | 공유 작성 완료율 | E71, E72 | |
 | M14 | 공유 저장율·신고율 | E44, E70, E74 | `save_source=shared` |
-| M15 | D1·D7·WAU | E01, E11 | 가입일 코호트 |
+| M15 | D1·D7·WAU | E01, E11 | 가입일 코호트. 분모는 확인할 날이 `as_of`보다 이전인 가입만. 없으면 rate는 `NULL` |
 | M16 | 호출 수·한도 소진 | E07, E30/31, E40/41, E53/54, E75, E80/81 | |
 | M17 | 핵심·영수증 퍼널 | E09, E11, E13, E22, E40, E49, E28, E34 | 고유 사용자 |
 | M18 | 버린 식재료 금액 | E26 | `has_price=true` 합 |
@@ -84,3 +85,28 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 이 파일이 끝났다 = **조회 계약**이 맞춰진 것입니다. CLIENT 배치 전송(#332)이나 데모 DB에 시드를 이미 넣었다는 뜻은 아닙니다. 시연용 `is_seed = true` 행은 [`demo-seed.md`](demo-seed.md)(#187)를 따릅니다. 부족한 발행은 해당 이슈에 연결하고, 차트를 채우려고 필터를 약하게 하거나 이벤트 이름을 바꾸지 마세요.
 
 어드민 API 61–63은 같은 계산식을 나중에 쓰면 됩니다. 이 작업은 그 엔드포인트를 만들지 않습니다.
+
+## 사용성 테스트 과제 (#378)
+
+`usability_test_tasks.sql`은 12/2 1차 사용성 테스트의 과제(① 영수증 등록, ② AI 레시피, ③ AI 식단표) 결과를 그룹별로 셉니다. M00–M20과 달리 테스트 계정만 대상으로 합니다.
+
+| 규칙 | 값 |
+| --- | --- |
+| 계정 | `users.provider = 'TEST'`, `provider_user_id`가 `tester01`~`tester20`만. 그룹은 개발자=01~10, 일반인=11~20. `tester21`~`tester24`(스모크·예비)와 실제 사용자는 세지 않음 |
+| 시드 | `is_seed = false`만 |
+| 기간 | 블록마다 `[period_from, period_to)`, 기본값은 12/2 하루(한국 시각). 그룹이 다른 시각에 시작하면 시간대마다 따로 실행 |
+| 블록 | U1 과제·그룹별 시도·성공·이탈·걸린 시간(초), U2 `error_code`별 실패 이유, U3 테스터별 상세, U4 과제 이벤트가 쌓였는지 확인 |
+
+과제 이벤트: 시작은 `receipt_scan_started` / `recipe_generate_started` / `meal_plan_generate_started`(CLIENT), 성공은 `receipt_saved` / `recipe_generated` / `meal_plan_generated`, 실패는 `receipt_scan_failed` / `recipe_generate_failed` / `meal_plan_generate_failed`(SERVER)입니다. 과제 ①은 중간 단계로 `receipt_scan_succeeded`(E30)도 함께 셉니다.
+
+숫자 읽는 법:
+
+- 시도 = 시작 이벤트가 있는 사용자. CLIENT 시작 이벤트가 없으면 시도는 0이므로 `result_users`(성공 또는 실패 이벤트가 있는 사용자)를 봅니다.
+- 이탈 = 시작했지만 성공 이벤트가 없는 사용자. `abandoned_with_fail`은 실패 화면까지 본 경우, `abandoned_no_result`는 결과 이벤트가 전혀 없는 경우입니다.
+- 걸린 시간 = 첫 시작부터 첫 성공까지(초). 시작은 기기 시계, 성공은 서버 시계라 음수(시계 어긋남)는 중앙값·최솟값·최댓값에서 빼고 `clock_skew_users`(시작~성공)와 `mid_clock_skew_users`(시작~E30)로 셉니다.
+- 다시 시도한 사용자도 한 명으로 셉니다.
+- `receipt_saved`(E34)가 배포되지 않았으면 과제 ①은 성공이 0명이고 시작한 사람이 모두 이탈로 나옵니다. 이때는 스캔 성공(E30)을 성공으로 읽습니다: `mid_step_users`, `mid_among_attempted`, `mid_median_sec`·`mid_min_sec`·`mid_max_sec`(시작부터 E30까지).
+- `success_among_attempted`는 시작 이벤트도 있고 성공 이벤트도 있는 사용자 수입니다. `attempted_users`와 이 열로 "시도한 N명 중 M명"을 적습니다. CLIENT 시작 이벤트가 유실되면 `success_users`가 `attempted_users`보다 클 수 있습니다.
+- `tester21`~`tester24`로 스모크를 돌리면 그룹 이름은 "일반인"으로 찍힙니다. 무시해도 됩니다. 숫자는 맞습니다.
+- 실패 이유(U2): `OCR_UPSTREAM_ERROR`, `OCR_TIMEOUT`, `AI_UPSTREAM_ERROR`, `AI_TIMEOUT`, `INTERNAL_ERROR`(식단표 생성 작업의 예상 못 한 예외), `SERVICE_UNAVAILABLE`은 "서버·외부 장애", `AI_INVALID_RESPONSE`는 "AI 응답 검증 실패", 그 밖은 "사용자·업무 거절"로 나눕니다.
+- 결과는 "N명 중 M명"으로 적습니다. 그룹당 10명이라 작은 차이는 의미를 두지 않습니다.

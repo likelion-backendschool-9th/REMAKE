@@ -141,6 +141,31 @@ class IngredientApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 이름에_NUL_문자가_있으면_INVALID_INPUT이고_저장하지_않는다() throws Exception {
+		// NUL 문자는 PostgreSQL이 문자열로 저장하지 못해 검사하지 않으면 500이 된다
+		String body = createBody("양\\u0000파", "VEGETABLE");
+
+		mockMvc.perform(json(as(me, post(URL)), body))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.fieldErrors[?(@.field == 'name')]").exists());
+
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM ingredients WHERE user_id = ?", Integer.class, me))
+				.isZero();
+		// 거절된 요청은 이벤트도 남기지 않는다
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM events", Integer.class)).isZero();
+	}
+
+	@Test
+	void 이모지_영문_공백이_든_이름은_NUL_규칙에_걸리지_않고_저장된다() throws Exception {
+		for (String name : new String[] { "🥬", "Green Onion", "양파 (국산) 1" }) {
+			mockMvc.perform(json(as(me, post(URL)), createBody(name, "VEGETABLE")))
+					.andExpect(status().isCreated())
+					.andExpect(jsonPath("$.name").value(name));
+		}
+	}
+
+	@Test
 	void 필수값이_빠지면_INVALID_INPUT이다() throws Exception {
 		mockMvc.perform(json(as(me, post(URL)), "{ \"name\": \"우유\" }"))
 				.andExpect(status().isBadRequest())
@@ -205,6 +230,19 @@ class IngredientApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
 				.andExpect(jsonPath("$.fieldErrors[?(@.field == 'name')]").exists())
 				.andExpect(jsonPath("$.fieldErrors[?(@.field == 'price')]").exists());
+
+		assertThat(jdbcTemplate.queryForObject("SELECT name FROM ingredients WHERE id = ?", String.class, id))
+				.isEqualTo("우유");
+	}
+
+	@Test
+	void 수정에서도_이름에_NUL_문자가_있으면_INVALID_INPUT이고_값이_바뀌지_않는다() throws Exception {
+		Long id = createMilk(me);
+
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"name\": \"우\\u0000유\" }"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.fieldErrors[?(@.field == 'name')]").exists());
 
 		assertThat(jdbcTemplate.queryForObject("SELECT name FROM ingredients WHERE id = ?", String.class, id))
 				.isEqualTo("우유");

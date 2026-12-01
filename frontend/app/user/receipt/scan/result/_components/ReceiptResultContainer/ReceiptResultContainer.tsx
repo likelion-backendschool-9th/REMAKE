@@ -25,6 +25,7 @@ import {
   scanItemEditHref,
   type ScanResult,
   sumScanPrice,
+  toReceiptPayload,
 } from "../../../_lib/scan";
 
 import styles from "./ReceiptResultContainer.module.css";
@@ -32,6 +33,8 @@ import styles from "./ReceiptResultContainer.module.css";
 type ReceiptResultContainerProps = {
   /** OCR 결과(API 20). 없으면 분석 중(최대 30초). 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
   result?: ScanResult;
+  isSubmitting?: boolean;
+  onRegister?: () => void;
   /** 오늘("2026-11-24"). 미리보기용, 기본은 화면을 연 날(소비기한 D-N 계산) */
   today?: string;
 };
@@ -42,7 +45,12 @@ type ReceiptResultContainerProps = {
  * 등록 전에는 아무것도 저장하지 않는다. 등록하지 않고 나가면 결과를 버린다(blueprint Receipt flow).
  * 상태: 기본(p3.3-ocr 결과) / 분석 중(p3.3-ocr 결과-스켈레톤). 피그마 11/27 개편으로 ⋮ 시트는 없어졌다.
  */
-export function ReceiptResultContainer({ result, today }: ReceiptResultContainerProps) {
+export function ReceiptResultContainer({
+  result,
+  today,
+  isSubmitting = false,
+  onRegister,
+}: ReceiptResultContainerProps) {
   const router = useRouter();
   const titleId = useId();
   const itemCount = result?.items.length ?? 0;
@@ -50,7 +58,13 @@ export function ReceiptResultContainer({ result, today }: ReceiptResultContainer
   return (
     <>
       <div className={styles.summaryArea}>
-        <SubHeader title="영수증" className={styles.header} />
+        <SubHeader
+          title="영수증"
+          className={styles.header}
+          onBack={() => {
+            if (!isSubmitting) router.replace("/user/receipt/receipts");
+          }}
+        />
         {result ? <ScanSummary result={result} /> : <ScanSummarySkeleton />}
       </div>
 
@@ -65,12 +79,12 @@ export function ReceiptResultContainer({ result, today }: ReceiptResultContainer
               icon={<AddIcon />}
               iconSize={20}
               label="식재료 추가"
-              disabled={!result}
+              disabled={!result || isSubmitting}
               onClick={() => router.push(SCAN_ITEM_NEW_PATH)}
             />
           </div>
           {result ? (
-            <ResultItems result={result} today={today} />
+            <ResultItems result={result} today={today} isSubmitting={isSubmitting} />
           ) : (
             // 피그마 p3.3-ocr 결과-스켈레톤: 재료 줄 자리 2개(높이 42, 사이 5)
             <div className={styles.skeletons}>
@@ -83,14 +97,22 @@ export function ReceiptResultContainer({ result, today }: ReceiptResultContainer
 
       <div className={styles.footer}>
         {/* TODO(#250): 재촬영은 지금 OCR 결과를 버린다(receipt_result_abandoned). 확인 모달을 띄울지는 #250에서 정한다 */}
-        <button type="button" className={styles.rescan} onClick={() => router.replace(SCAN_PATH)}>
+        <button
+          type="button"
+          disabled={isSubmitting}
+          className={styles.rescan}
+          onClick={() => router.replace(SCAN_PATH)}
+        >
           영수증 다시 찍기
         </button>
-        {/* TODO: 장바구니 차감 시트(#57) → API 21 등록.
-            TODO(#102·#330): "수량 측정 불가" 품목(amount null, requiresQuantityConfirmation)이 남아 있으면 등록을 막는다
-            (버튼을 끄거나, 누르면 그 품목 수정 화면으로). 서버도 400 INVALID_INPUT(items[i].amount)으로 막는다(#371).
-            amount를 보낼 때 confirmedUnit도 함께 보낸다 */}
-        <Button disabled={!result || itemCount === 0}>식재료 {itemCount}개 등록 하기</Button>
+        {/* 수량 미확정·필수 영수증 정보 누락 시 등록을 막는다. */}
+        <Button
+          disabled={!result || !toReceiptPayload(result)}
+          isLoading={isSubmitting}
+          onClick={onRegister}
+        >
+          식재료 {itemCount}개 등록 하기
+        </Button>
       </div>
     </>
   );
@@ -150,7 +172,15 @@ function ScanSummarySkeleton() {
 }
 
 /** 값이 온 뒤의 목록. D-N을 셀 오늘 날짜는 이때 읽는다(cacheComponents) */
-function ResultItems({ result, today: todayProp }: { result: ScanResult; today?: string }) {
+function ResultItems({
+  result,
+  today: todayProp,
+  isSubmitting,
+}: {
+  result: ScanResult;
+  today?: string;
+  isSubmitting: boolean;
+}) {
   const [today] = useState(() => todayProp ?? todayInKst());
 
   return (
@@ -168,7 +198,7 @@ function ResultItems({ result, today: todayProp }: { result: ScanResult; today?:
                   <>
                     {getStorage(item.storage).place}
                     <Separator />
-                    {item.amount === null ? (
+                    {item.amount === null || item.requiresQuantityConfirmation ? (
                       // 양을 못 읽은 품목(api-summary #173). 수정 화면에서 넣는다
                       <span className={styles.unmeasured}>수량 측정 불가</span>
                     ) : (
@@ -183,7 +213,7 @@ function ResultItems({ result, today: todayProp }: { result: ScanResult; today?:
                   </>
                 }
                 trailing={<ExpiryLabel status={expiry.status} text={expiry.text} />}
-                editHref={scanItemEditHref(index)}
+                editHref={isSubmitting ? undefined : scanItemEditHref(index)}
                 className={styles.item}
               />
             </li>

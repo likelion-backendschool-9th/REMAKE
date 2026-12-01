@@ -34,7 +34,7 @@ Choose the lightest type that can actually verify what you test. Do not replace 
 | External API adapter request and response mapping | `adapter/out/ai`, `ocr`, `oauth` | No Spring. `MockRestServiceServer.bindTo(RestClient.Builder)` | None |
 | Persistence adapter queries and entity mapping | `adapter/out/persistence` | Extend `IntegrationTestSupport`. Call the adapter inside `transactionTemplate` | Shared |
 | API requests and responses, validation errors, whole flows | `adapter/in/web` | Extend `IntegrationTestSupport`. Call through `mockMvc` | Shared |
-| Flows whose result depends on commit or rollback (a `FAILED` usage log must remain when AI fails) | Service and adapters | Extend `IntegrationTestSupport`. Make the parent's external adapter mock throw, then check the DB | Shared |
+| Flows whose result depends on commit or rollback (an AI failure leaves no `usage_logs` row; successes only) | Service and adapters | Extend `IntegrationTestSupport`. Make the parent's external adapter mock throw, then check the DB | Shared |
 | Scheduled jobs | `adapter/in/scheduler` | Extend `IntegrationTestSupport`. Call the `UseCase` the job calls. Call it twice and check that the result does not change | Shared |
 
 - Do not use `@WebMvcTest`, `@DataJpaTest`, or `@RestClientTest`. Each starts a separate application. `@DataJpaTest` also does not load adapters (`@Component`) and rolls back by default.
@@ -84,7 +84,7 @@ class IngredientApiTest extends IntegrationTestSupport {
 
 ## Reference data
 
-- Reference data (ingredient categories, ingredient catalog; allergy items are part of the ingredient catalog) is inserted only by Flyway migrations. Its tables are listed in `IntegrationTestSupport.REFERENCE_TABLES`, and `TestDatabase` never truncates them.
+- Reference data (ingredient categories and the ingredient catalog) is inserted only by Flyway migrations. Allergies are the 19 `allergen_code` chips, not catalog rows. The reference tables are listed in `IntegrationTestSupport.REFERENCE_TABLES`, and `TestDatabase` never truncates them.
 - When a migration adds a reference table, add the table to the list in the same PR. If you forget, the application fails at startup with `앱이 뜬 직후 행이 있는 테이블: [...]`.
 - Do not add `CASCADE` to the truncate. If it fails with `cannot truncate a table referenced in a foreign key constraint`, a reference table references user data. Fix the schema.
 

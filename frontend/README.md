@@ -37,7 +37,7 @@ pnpm dev                 # http://localhost:3000
 | API 연동        | openapi-typescript + openapi-fetch     |
 | 폼              | React Hook Form + Zod                  |
 | 날짜            | dayjs                                  |
-| PWA·푸시        | Serwist + Web Push                     |
+| PWA             | Serwist. 알림은 앱 안에서만            |
 | 스토어 배포     | PWABuilder (TWA)                       |
 | 코드 품질       | ESLint + Prettier, Husky + lint-staged |
 | API 목업        | MSW                                    |

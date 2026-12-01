@@ -155,7 +155,7 @@ CROSS JOIN (VALUES ('PEANUT'), ('SHELLFISH')) AS a(code);
 INSERT INTO receipts (
 	user_id, purchased_on, purchased_time, receipt_number, store_name, store_code, image_key, created_at
 )
-SELECT main_id, CURRENT_DATE - 3, TIME '18:42', 'DEMO-RCPT-001', '데모마트', 'DEMO01',
+SELECT main_id, CURRENT_DATE - 3, TIME '18:42', 'DEMO-RCPT-001', '데모마트', 'EMART',
        'demo/seed/receipt-001.jpg', CURRENT_DATE - 3 + TIME '19:05'
 FROM demo_ids;
 

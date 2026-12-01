@@ -128,7 +128,13 @@ function RankingList({
     <ol className={styles.rows}>
       {rows.map((item) => (
         <li key={item.id}>
-          <Link href={sharedRecipePath(item.id)} className={styles.row}>
+          <Link
+            href={sharedRecipePath(item.id, {
+              from: keyword ? "search" : "ranking",
+              rank: item.rank,
+            })}
+            className={styles.row}
+          >
             <RankCell item={item} />
             <span className={styles.photo}>
               {/* 공유 사진 API는 로그인 쿠키가 필요해 Next 이미지 최적화를 거치지 않는다 */}
