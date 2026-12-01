@@ -23,6 +23,7 @@ Formulas and event names come only from `spec/events.md`. Do not invent alternat
 | [`backend/sql/metrics/usability_test_tasks.sql`](../../backend/sql/metrics/usability_test_tasks.sql) | Usability test task results (#378), see [Usability test tasks](#usability-test-tasks-378) |
 | [`backend/sql/metrics/usability_test_satisfaction.sql`](../../backend/sql/metrics/usability_test_satisfaction.sql) | Usability test satisfaction scores (#441), see [Usability test satisfaction](#usability-test-satisfaction-441) |
 | [`backend/sql/metrics/usability_test_bug_reports.sql`](../../backend/sql/metrics/usability_test_bug_reports.sql) | Usability test bug reports (#460), see [Usability test bug reports](#usability-test-bug-reports-460) |
+| [`backend/sql/ops/usability_test_round2_cleanup.sql`](../../backend/sql/ops/usability_test_round2_cleanup.sql) | Not a metric: deletes tester01–20 data before the 2nd round (writes, ends in ROLLBACK), see [Before the 2nd round: tester cleanup](#before-the-2nd-round-tester-cleanup) |
 
 ## How to run
 
@@ -149,3 +150,28 @@ Reading the results:
 - Every send is a row, so the same problem may appear twice. B1 lists them by tester and time.
 - If the server save failed, the report stays only on that device's `/test` list, marked "서버 저장 안 됨". Before a device is reset, open `/test` on it and copy only those reports; the others are already in the table.
 - Before the test (before 12/2), run B0 on the production DB. If it shows rows, delete them only after the team agrees: `DELETE FROM test_bug_reports WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`.
+
+## Before the 2nd round: tester cleanup
+
+`backend/sql/ops/usability_test_round2_cleanup.sql` deletes what tester01–20 made in the 1st round (12/2) and puts back the 10 seed fridge ingredients, so the 2nd round (12/7) starts from the same state with the same accounts. It is the only file here that writes, so it lives in `backend/sql/ops/`, not `metrics/`.
+
+| Rule | Value |
+| --- | --- |
+| Deletes | Recipes (with saved and shared copies, including other users' saves of a tester recipe), meal plans, receipts and the same-receipt guard (`receipt_first_applications`), ingredients and their logs, manual expenses, cart, notifications, generation usage (`usage_logs`) |
+| Keeps | `users`, `events`, satisfaction scores and reviews, bug reports (split by `round`), onboarding, plans, admin grants |
+| Images | Receipt and shared-recipe images go to the deletion queues (`receipt_image_deletions`, `shared_recipe_photo_deletions`), as the app does |
+| Seed | Same 10 ingredients as `TestAccountFridgeSeed`; expiry dates count from `seed_base_date` (default 2026-12-07) |
+
+Why:
+
+- The /test meal-plan task is checked automatically as soon as the calendar shows a meal (#453). If the 1st-round plan is still there, a 2nd-round tester gets the check and the "평가 하기" toast (#472) before making a new plan.
+- The meal-plan quota is monthly, and the same receipt image is refused a second time, so without the cleanup the 2nd round would not match the 1st.
+
+Running it:
+
+1. Save the 1st-round results first (`usability_test_tasks.sql`, `usability_test_satisfaction.sql`, `usability_test_bug_reports.sql`).
+2. Check `SHOW timezone;` is `Asia/Seoul`.
+3. Run the whole file on the production DB. It ends in `ROLLBACK`. Step 0 must show 0 for both blockers, and the last result must show 10 ingredients and 0 for everything else per tester. Then change `ROLLBACK` to `COMMIT` and run it again. Get the team's agreement before committing.
+4. Clear `/test` on the testers' devices (browser storage `remake.test.session`).
+
+Checked on the local DB in a rolled-back transaction (4 real users relabeled as tester01–04): every tester ended with 10 ingredients and 0 other rows, and `events`, `users`, and other users' recipes and ingredients did not change.
