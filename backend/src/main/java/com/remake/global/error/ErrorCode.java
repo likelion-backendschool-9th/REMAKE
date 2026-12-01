@@ -37,7 +37,7 @@ public enum ErrorCode {
 	ALREADY_SHARED(HttpStatus.CONFLICT, "이번 주에 이미 공유한 레시피예요"),
 	SHARED_RECIPE_NOT_FOUND(HttpStatus.NOT_FOUND, "삭제되었거나 볼 수 없는 레시피예요"),
 	REPORT_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 신고한 레시피예요"),
-	// 공유 정지(SHARE_BAN) 제재 중인 회원이 공유 글을 올릴 때(#231). 계정 정지는 ACCOUNT_SUSPENDED. 코드명·HTTP 상태는 제안값이라 이슈에서 확인 중
+	// 공유 정지(SHARE_BAN) 제재 중인 회원이 공유 글을 올릴 때(#231). 계정 정지는 ACCOUNT_SUSPENDED. 코드명·HTTP 상태는 #231에서 공유 담당이 확정
 	SHARE_SUSPENDED(HttpStatus.FORBIDDEN, "지금은 레시피를 공유할 수 없어요"),
 	// 운영자 신고 처리 (API 66·67)
 	REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "신고를 찾을 수 없어요"),
