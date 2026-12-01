@@ -1,8 +1,15 @@
+"use client";
+
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
+import { SmallButton } from "@/components/SmallButton/SmallButton";
+import { getErrorMessage } from "@/lib/error-messages";
+import { track, trackErrorShown } from "@/lib/events";
+import { useWeeklyTopQuery } from "@/lib/queries/shared-recipes";
 
 import {
   formatIngredientSummary,
@@ -20,7 +27,55 @@ const SKELETON_CARDS = 3;
  * 금주의 레시피(API 49): 제목·전체 보기(→ p4.1.4), 카드 최대 3장(순위·사진·제목·재료 요약 +N)을 옆으로 넘긴다.
  * items가 없으면 불러오는 중(사진 자리 회색), 0장이면 빈 상태(피그마 p4.1-레시피-빈 리스트).
  */
-export function WeeklyTopSection({ items }: { items?: WeeklyTopItem[] }) {
+export function WeeklyTopSection({
+  items,
+  live = false,
+}: {
+  items?: WeeklyTopItem[];
+  live?: boolean;
+}) {
+  return live && items === undefined ? (
+    <LiveWeeklyTopSection />
+  ) : (
+    <WeeklyTopContent items={items} />
+  );
+}
+
+function LiveWeeklyTopSection() {
+  const query = useWeeklyTopQuery();
+  const viewed = useRef(false);
+  const trackedError = useRef<unknown>(null);
+  useEffect(() => {
+    if (!query.data || viewed.current) return;
+    viewed.current = true;
+    track("ranking_viewed", { ranking_view: "top3", ranking_sort: "popular", query_used: false });
+  }, [query.data]);
+  useEffect(() => {
+    if (!query.error || trackedError.current === query.error) return;
+    trackedError.current = query.error;
+    trackErrorShown(query.error);
+  }, [query.error]);
+  return (
+    <WeeklyTopContent
+      items={query.data?.items}
+      errorMessage={query.isError ? getErrorMessage(query.error) : undefined}
+      onRetry={() => void query.refetch()}
+      isFetching={query.isFetching}
+    />
+  );
+}
+
+function WeeklyTopContent({
+  items,
+  errorMessage,
+  onRetry,
+  isFetching = false,
+}: {
+  items?: WeeklyTopItem[];
+  errorMessage?: string;
+  onRetry?: () => void;
+  isFetching?: boolean;
+}) {
   return (
     <section className={styles.section} aria-labelledby="weekly-top-title">
       <div className={styles.header}>
@@ -32,7 +87,15 @@ export function WeeklyTopSection({ items }: { items?: WeeklyTopItem[] }) {
         </Link>
       </div>
 
-      {!items ? (
+      {errorMessage && (
+        <EmptyState className={styles.empty}>
+          <span role="alert">{errorMessage}</span>
+          <SmallButton onClick={onRetry} disabled={isFetching}>
+            다시 시도
+          </SmallButton>
+        </EmptyState>
+      )}
+      {!items && errorMessage ? null : !items ? (
         <div className={styles.cards} aria-busy="true">
           {Array.from({ length: SKELETON_CARDS }, (_, index) => (
             <Skeleton key={index} width="8.75rem" height="8.75rem" className={styles.skeleton} />
