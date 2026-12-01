@@ -89,7 +89,7 @@ Admin APIs 61–63 should reuse the same formulas later; this work does not impl
 
 ## Usability test tasks (#378)
 
-`usability_test_tasks.sql` counts the 12/2 first-round tasks (① receipt registration, ② AI recipe, ③ AI meal plan) per group. Unlike M00–M20 it is limited to test accounts.
+`usability_test_tasks.sql` counts the 12/2 first-round tasks (① AI recipe, ② receipt registration, ③ AI meal plan, the order testers do them since 2026-12-01) per group. Unlike M00–M20 it is limited to test accounts.
 
 | Rule | Value |
 | --- | --- |
@@ -98,7 +98,7 @@ Admin APIs 61–63 should reuse the same formulas later; this work does not impl
 | Window | `[period_from, period_to)` in each block, default 12/2 whole day (Korea local time). Run once per window if groups start at different times |
 | Blocks | U1 attempted / success / abandoned / elapsed seconds per task and group, U2 failure reasons by `error_code`, U3 per-tester detail, U4 check that the task events exist |
 
-Task events: start `receipt_scan_started` / `recipe_generate_started` / `meal_plan_generate_started` (CLIENT), success `receipt_saved` / `recipe_generated` / `meal_plan_generated`, failure `receipt_scan_failed` / `recipe_generate_failed` / `meal_plan_generate_failed` (SERVER). Task ① also reports `receipt_scan_succeeded` (E30) as a mid step.
+Task events: start `receipt_scan_started` / `recipe_generate_started` / `meal_plan_generate_started` (CLIENT), success `receipt_saved` / `recipe_generated` / `meal_plan_generated`, failure `receipt_scan_failed` / `recipe_generate_failed` / `meal_plan_generate_failed` (SERVER). Task ② (receipt) also reports `receipt_scan_succeeded` (E30) as a mid step.
 
 Reading the numbers:
 
@@ -106,7 +106,7 @@ Reading the numbers:
 - Abandoned = started without a success event. `abandoned_with_fail` means a failure was shown; `abandoned_no_result` means no result event at all.
 - Elapsed seconds = first start to first success. The start is the device clock and the success is the server clock, so negative values (clock skew) are left out of median / min / max and counted in `clock_skew_users` (start to success) and `mid_clock_skew_users` (start to E30).
 - A user who retried counts once.
-- If `receipt_saved` (E34) is not deployed, task ① has 0 successes and every user who started shows as abandoned. Read the scan success (E30) as the success: `mid_step_users`, `mid_among_attempted`, and `mid_median_sec` / `mid_min_sec` / `mid_max_sec` (start to E30).
+- If `receipt_saved` (E34) is not deployed, task ② (receipt) has 0 successes and every user who started shows as abandoned. Read the scan success (E30) as the success: `mid_step_users`, `mid_among_attempted`, and `mid_median_sec` / `mid_min_sec` / `mid_max_sec` (start to E30).
 - `success_among_attempted` = users with both a start and a success event. Write "M of the N who attempted" with `attempted_users` and this column; `success_users` can exceed `attempted_users` when a CLIENT start event is lost.
 - For a smoke run on `tester21`–`tester24`, the group label shows "일반인" (general); ignore it, the counts are right.
 - Failure reasons (U2): `OCR_UPSTREAM_ERROR`, `OCR_TIMEOUT`, `AI_UPSTREAM_ERROR`, `AI_TIMEOUT`, `INTERNAL_ERROR` (the meal-plan job's unexpected exception), `SERVICE_UNAVAILABLE` are "server / upstream failure", `AI_INVALID_RESPONSE` is "AI response validation failure", everything else is "user / business rejection".
@@ -120,11 +120,13 @@ Reading the numbers:
 | --- | --- |
 | Accounts | `users.provider = 'TEST'`, `provider_user_id` `tester01`–`tester20` only. Group developer = 01–10, general = 11–20. `tester21`–`tester24` are never counted |
 | Round | `round_no` in each block, default 1 (12/2). 2 is the 12/7 test. The server decides the round from the date |
-| Blocks | S1 answered users, average, and 1–5 distribution per question and group, S2 questions answered per tester (find who skipped the form), S3 average per task and group (testers who answered all 4 questions of the task), S4 rows with a question code outside the 12 (should be empty), S5 per-task review text with the tester and group |
+| Blocks | S0 rows tester01–20 already have before the test (should be 0), S1 answered users, average, and 1–5 distribution per question and group, S2 questions answered per tester (find who skipped the form), S3 average per task and group (testers who answered all 4 questions of the task), S4 rows with a question code outside the 12 (should be empty), S5 per-task review text with the tester and group, S6 scores next to the three task success events per tester |
 
 Reading the numbers:
 
-- Scale 1 (not at all) to 5 (very much). A higher average is better. Questions are grouped by task: `receipt_*` ① receipt, `recipe_*` ② AI recipe, `meal_*` ③ AI meal plan.
+- Scale 1 (not at all) to 5 (very much). A higher average is better. Questions are grouped by task in the order testers do them: `recipe_*` ① AI recipe, `receipt_*` ② receipt, `meal_*` ③ AI meal plan.
 - Run S2 first. A tester who did not open the form has no rows, so S1 averages count only the people who answered.
 - Write results as "average X.X from N people". With 10 per group, small gaps mean nothing.
 - Review text (S5) is free text. A tester may type personal data by mistake, so read it in the SQL client and do not paste it into issues or chats as it is.
+- The screen does not check that the tester finished the tasks before saving scores (the "완료" check is the tester's own tap, and `/test/rating` can be opened by address). Use S6 (`all_tasks_succeeded`) to separate scores from testers who finished all three tasks from the rest, and say which set a result uses.
+- Before the test (before 12/2), run S0 on the production DB. The server saves every date before 12/7 as round 1, so a score saved earlier by anyone using `tester01`–`tester20` counts as round 1, and that tester is sent to the read-only screen instead of the input screen. If S0 shows rows, delete them only after the team agrees: `DELETE FROM test_satisfaction_scores WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`, and the same for `test_satisfaction_reviews`. `tester21`–`tester24` are never counted, so smoke runs with them are safe.

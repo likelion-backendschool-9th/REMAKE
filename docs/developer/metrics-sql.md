@@ -89,7 +89,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 
 ## 사용성 테스트 과제 (#378)
 
-`usability_test_tasks.sql`은 12/2 1차 사용성 테스트의 과제(① 영수증 등록, ② AI 레시피, ③ AI 식단표) 결과를 그룹별로 셉니다. M00–M20과 달리 테스트 계정만 대상으로 합니다.
+`usability_test_tasks.sql`은 12/2 1차 사용성 테스트의 과제(① AI 레시피, ② 영수증 등록, ③ AI 식단표, 2026-12-01부터 테스터가 하는 순서) 결과를 그룹별로 셉니다. M00–M20과 달리 테스트 계정만 대상으로 합니다.
 
 | 규칙 | 값 |
 | --- | --- |
@@ -98,7 +98,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 | 기간 | 블록마다 `[period_from, period_to)`, 기본값은 12/2 하루(한국 시각). 그룹이 다른 시각에 시작하면 시간대마다 따로 실행 |
 | 블록 | U1 과제·그룹별 시도·성공·이탈·걸린 시간(초), U2 `error_code`별 실패 이유, U3 테스터별 상세, U4 과제 이벤트가 쌓였는지 확인 |
 
-과제 이벤트: 시작은 `receipt_scan_started` / `recipe_generate_started` / `meal_plan_generate_started`(CLIENT), 성공은 `receipt_saved` / `recipe_generated` / `meal_plan_generated`, 실패는 `receipt_scan_failed` / `recipe_generate_failed` / `meal_plan_generate_failed`(SERVER)입니다. 과제 ①은 중간 단계로 `receipt_scan_succeeded`(E30)도 함께 셉니다.
+과제 이벤트: 시작은 `receipt_scan_started` / `recipe_generate_started` / `meal_plan_generate_started`(CLIENT), 성공은 `receipt_saved` / `recipe_generated` / `meal_plan_generated`, 실패는 `receipt_scan_failed` / `recipe_generate_failed` / `meal_plan_generate_failed`(SERVER)입니다. 과제 ②(영수증)는 중간 단계로 `receipt_scan_succeeded`(E30)도 함께 셉니다.
 
 숫자 읽는 법:
 
@@ -106,7 +106,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 - 이탈 = 시작했지만 성공 이벤트가 없는 사용자. `abandoned_with_fail`은 실패 화면까지 본 경우, `abandoned_no_result`는 결과 이벤트가 전혀 없는 경우입니다.
 - 걸린 시간 = 첫 시작부터 첫 성공까지(초). 시작은 기기 시계, 성공은 서버 시계라 음수(시계 어긋남)는 중앙값·최솟값·최댓값에서 빼고 `clock_skew_users`(시작~성공)와 `mid_clock_skew_users`(시작~E30)로 셉니다.
 - 다시 시도한 사용자도 한 명으로 셉니다.
-- `receipt_saved`(E34)가 배포되지 않았으면 과제 ①은 성공이 0명이고 시작한 사람이 모두 이탈로 나옵니다. 이때는 스캔 성공(E30)을 성공으로 읽습니다: `mid_step_users`, `mid_among_attempted`, `mid_median_sec`·`mid_min_sec`·`mid_max_sec`(시작부터 E30까지).
+- `receipt_saved`(E34)가 배포되지 않았으면 과제 ②(영수증)는 성공이 0명이고 시작한 사람이 모두 이탈로 나옵니다. 이때는 스캔 성공(E30)을 성공으로 읽습니다: `mid_step_users`, `mid_among_attempted`, `mid_median_sec`·`mid_min_sec`·`mid_max_sec`(시작부터 E30까지).
 - `success_among_attempted`는 시작 이벤트도 있고 성공 이벤트도 있는 사용자 수입니다. `attempted_users`와 이 열로 "시도한 N명 중 M명"을 적습니다. CLIENT 시작 이벤트가 유실되면 `success_users`가 `attempted_users`보다 클 수 있습니다.
 - `tester21`~`tester24`로 스모크를 돌리면 그룹 이름은 "일반인"으로 찍힙니다. 무시해도 됩니다. 숫자는 맞습니다.
 - 실패 이유(U2): `OCR_UPSTREAM_ERROR`, `OCR_TIMEOUT`, `AI_UPSTREAM_ERROR`, `AI_TIMEOUT`, `INTERNAL_ERROR`(식단표 생성 작업의 예상 못 한 예외), `SERVICE_UNAVAILABLE`은 "서버·외부 장애", `AI_INVALID_RESPONSE`는 "AI 응답 검증 실패", 그 밖은 "사용자·업무 거절"로 나눕니다.
@@ -120,11 +120,13 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 | --- | --- |
 | 계정 | `users.provider = 'TEST'`, `provider_user_id`가 `tester01`~`tester20`만. 그룹은 개발자=01~10, 일반인=11~20. `tester21`~`tester24`는 세지 않음 |
 | 회차 | 블록마다 `round_no`, 기본값 1(12/2). 2는 12/7 테스트. 회차는 서버가 날짜로 정함 |
-| 블록 | S1 질문·그룹별 응답 인원·평균·1~5점 분포, S2 테스터별 답한 질문 수(폼을 건너뛴 사람 찾기), S3 과제·그룹별 평균(그 과제 질문 4개에 모두 답한 테스터), S4 12개 밖의 질문 코드가 있는지(비어 있어야 함), S5 과제별 후기 글(테스터·그룹 포함) |
+| 블록 | S0 테스트 전에 tester01~20이 이미 가진 행(0이어야 함), S1 질문·그룹별 응답 인원·평균·1~5점 분포, S2 테스터별 답한 질문 수(폼을 건너뛴 사람 찾기), S3 과제·그룹별 평균(그 과제 질문 4개에 모두 답한 테스터), S4 12개 밖의 질문 코드가 있는지(비어 있어야 함), S5 과제별 후기 글(테스터·그룹 포함), S6 테스터별 점수와 과제 3개 성공 이벤트 나란히 보기 |
 
 숫자 읽는 법:
 
-- 척도는 1(전혀 아니에요)~5(아주 그래요). 평균이 높을수록 좋습니다. 질문은 과제별로 묶여 있습니다: `receipt_*` ① 영수증, `recipe_*` ② AI 레시피, `meal_*` ③ AI 식단표.
+- 척도는 1(전혀 아니에요)~5(아주 그래요). 평균이 높을수록 좋습니다. 질문은 테스터가 하는 순서대로 과제별로 묶여 있습니다: `recipe_*` ① AI 레시피, `receipt_*` ② 영수증, `meal_*` ③ AI 식단표.
 - S2를 먼저 실행합니다. 폼을 열지 않은 테스터는 행이 없으므로 S1 평균은 답한 사람만 셉니다.
 - 결과는 "N명 평균 X.X점"으로 적습니다. 그룹당 10명이라 작은 차이는 의미를 두지 않습니다.
 - 후기 글(S5)은 자유 입력입니다. 테스터가 실수로 개인정보를 쓸 수 있으니 SQL 도구에서만 읽고, 이슈나 채팅에 그대로 붙여 넣지 않습니다.
+- 화면은 테스터가 과제를 끝냈는지 확인하지 않고 점수를 저장합니다("완료"는 테스터가 직접 누르는 체크이고, `/test/rating`은 주소로 바로 열 수 있습니다). S6의 `all_tasks_succeeded`로 과제 3개를 모두 끝낸 테스터의 점수와 나머지를 나누고, 결과를 적을 때 어느 쪽을 쓴 값인지 밝힙니다.
+- 테스트 전(12/2 전)에 운영 DB에서 S0을 실행합니다. 서버는 12/7 전 날짜를 모두 1차로 저장하므로, 그전에 누가 `tester01`~`tester20`으로 점수를 저장해 두면 1차 결과에 들어가고 그 테스터는 입력 화면 대신 읽기 화면으로 넘어갑니다. S0에 행이 나오면 팀이 합의한 뒤에만 지웁니다: `DELETE FROM test_satisfaction_scores WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`, `test_satisfaction_reviews`도 같은 방식입니다. `tester21`~`tester24`는 세지 않으므로 이 계정으로 하는 스모크는 안전합니다.
