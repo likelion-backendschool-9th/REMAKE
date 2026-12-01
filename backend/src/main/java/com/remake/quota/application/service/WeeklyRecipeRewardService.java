@@ -14,6 +14,7 @@ import com.remake.event.application.port.in.EventTracker;
 import com.remake.event.domain.EventName;
 import com.remake.quota.application.port.in.GrantWeeklyRecipeRewardUseCase;
 import com.remake.quota.application.port.out.RecipeRewardPort;
+import com.remake.quota.domain.WeeklyRewardPolicy;
 import com.remake.user.application.port.in.GetUserUseCase;
 
 import lombok.RequiredArgsConstructor;
@@ -31,12 +32,7 @@ class WeeklyRecipeRewardService implements GrantWeeklyRecipeRewardUseCase {
 	@Override
 	@Transactional
 	public boolean grant(Long userId, Long sharedRecipeId, LocalDate weekStart, int rank) {
-		int amount = switch (rank) {
-			case 1 -> 10;
-			case 2 -> 6;
-			case 3 -> 3;
-			default -> throw new IllegalArgumentException("보상 순위는 1~3위입니다.");
-		};
+		int amount = WeeklyRewardPolicy.amountOf(rank);
 		// 제안: 탈퇴자만 제외한다. 정지 상태를 탈퇴와 동일 취급하지 않는다.
 		var author = users.getUser(userId);
 		if (author.isEmpty() || (EXCLUDE_WITHDRAWN_AUTHORS && author.get().deletedAt() != null)) {
