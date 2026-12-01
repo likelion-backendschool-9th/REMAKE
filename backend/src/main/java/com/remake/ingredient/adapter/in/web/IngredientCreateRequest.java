@@ -11,6 +11,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
@@ -19,7 +20,8 @@ import jakarta.validation.constraints.Size;
  * 단위는 받지 않는다. 서버가 재료명과 카테고리로 정하고, 요청에 unit이 들어와도 읽지 않는다.
  */
 public record IngredientCreateRequest(
-		@NotBlank @Size(max = 50) String name,
+		@NotBlank @Size(max = 50)
+		@Pattern(regexp = IngredientNameRules.NO_NUL_REGEX, message = IngredientNameRules.NO_NUL_MESSAGE) String name,
 		@NotNull IngredientCategoryCode categoryCode,
 		@NotNull StorageLocation storage,
 		@NotNull LocalDate expirationDate,
