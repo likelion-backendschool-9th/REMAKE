@@ -18,6 +18,7 @@ import { api, createApiFetch, TIMEOUT_MS, unwrap } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 import type { ClientEventProperties } from "@/lib/events";
+import { markTestTaskAuto } from "@/lib/test-session";
 
 import { cartKeys } from "./cart";
 import { ingredientKeys } from "./ingredients";
@@ -318,6 +319,8 @@ export function useSaveRecipeMutation() {
         prev ? { ...prev, saved: data.saved } : prev,
       );
       void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+      // 사용성 테스트(#453): 레시피를 저장하면 AI 레시피 과제를 자동 체크한다. 테스트 중이 아니면 아무 일도 하지 않는다
+      if (data.saved) markTestTaskAuto("recipe");
       if (data.cartAddedCount > 0) {
         void queryClient.invalidateQueries({ queryKey: cartKeys.all });
       }

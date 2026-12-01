@@ -1,6 +1,8 @@
 // 1·2차 테스트 진행 상태(/test). 이 기기에서 어떤 테스트 계정으로 시작했는지와 테스터가 "완료"로 표시한 과제를 둔다.
 // 화면 안내용일 뿐이고, 과제 성공·실패 수치는 서버 이벤트(E34·E40·E53 등)로 센다. 테스트가 끝나면 /test와 함께 지운다.
 
+import { todayInKst } from "@/lib/dayjs";
+
 export const TEST_PATH = "/test";
 
 export const TEST_RATING_PATH = "/test/rating";
@@ -29,7 +31,14 @@ export const TEST_TASKS = [
 
 export type TestTaskId = (typeof TEST_TASKS)[number]["id"];
 
-type TestSession = { loginId: string; done: TestTaskId[] };
+// done = 체크된 과제 전부, auto = 그중 시스템이 과제 성공을 보고 켠 것(잠겨서 풀 수 없다, #453). auto에 없는 것은 테스터가 직접 체크한 것
+// startedOn = 이 체크를 시작한 날(한국 날짜). 날짜가 바뀌면 체크를 새로 시작한다(2차 테스트 때 1차의 잠긴 체크가 남지 않게, #453)
+type TestSession = {
+  loginId: string;
+  done: TestTaskId[];
+  auto: TestTaskId[];
+  startedOn: string;
+};
 
 const KEY = "remake.test.session";
 // 이 탭에서 /test를 열었는지. 탭을 닫으면 사라지고, 일반 화면으로 바로 들어온 경우에는 없다.
@@ -60,6 +69,12 @@ function read(): TestSession | null {
             loginId: parsed.loginId,
             done:
               "done" in parsed && Array.isArray(parsed.done) ? (parsed.done as TestTaskId[]) : [],
+            // 옛 저장값에는 auto가 없다. 그때 체크된 것은 모두 직접 체크로 읽는다
+            auto:
+              "auto" in parsed && Array.isArray(parsed.auto) ? (parsed.auto as TestTaskId[]) : [],
+            // 옛 저장값에는 startedOn이 없다. 빈 값이면 오늘과 달라서 다음에 새로 시작한다
+            startedOn:
+              "startedOn" in parsed && typeof parsed.startedOn === "string" ? parsed.startedOn : "",
           }
         : null;
   } catch {
@@ -94,16 +109,60 @@ export function subscribeTestSession(listener: () => void) {
 /** 테스트 계정으로 로그인했을 때. 다른 계정이면 완료 표시를 새로 시작한다 */
 export function startTestSession(loginId: string) {
   const current = read();
-  write({ loginId, done: current?.loginId === loginId ? current.done : [] });
+  const today = todayInKst();
+  // 같은 계정이어도 날짜가 바뀌었으면(1차 → 2차) 체크를 새로 시작한다
+  const keep = current?.loginId === loginId && current.startedOn === today;
+  write({
+    loginId,
+    done: keep ? current.done : [],
+    auto: keep ? current.auto : [],
+    startedOn: today,
+  });
+}
+
+/**
+ * 저장된 세션을 읽되, 날짜가 바뀌었으면 체크를 비우고 오늘부터 새로 시작한다(로그인은 그대로).
+ * /test를 열 때와 자동 체크를 켜기 전에 부른다.
+ */
+function readFresh(): TestSession | null {
+  const current = read();
+  if (!current) return null;
+  const today = todayInKst();
+  if (current.startedOn === today) return current;
+  const fresh = { loginId: current.loginId, done: [], auto: [], startedOn: today };
+  write(fresh);
+  return fresh;
+}
+
+/** /test 화면이 열릴 때 호출한다. 날짜가 바뀌었으면 지난 체크를 지운다. */
+export function refreshTestSessionDate() {
+  readFresh();
 }
 
 export function toggleTestTaskDone(taskId: TestTaskId) {
   const current = read();
   if (!current) return;
+  // 시스템이 켠 체크는 풀 수 없다
+  if (current.auto.includes(taskId)) return;
   const done = current.done.includes(taskId)
     ? current.done.filter((id) => id !== taskId)
     : [...current.done, taskId];
   write({ ...current, done });
+}
+
+/**
+ * 과제 성공이 확인됐을 때 그 과제의 체크를 켜고 잠근다(#453). 켜기만 한다: 이미 자동이면 아무 일도 하지 않고,
+ * 직접 체크였으면 자동으로 바꾼다. 테스트 세션이 없으면(일반 사용자) 아무 일도 하지 않는다.
+ * 과제 성공 수치는 서버 이벤트로 세므로 이 체크는 화면 안내용이다.
+ */
+export function markTestTaskAuto(taskId: TestTaskId) {
+  const current = readFresh();
+  if (!current || current.auto.includes(taskId)) return;
+  write({
+    ...current,
+    done: current.done.includes(taskId) ? current.done : [...current.done, taskId],
+    auto: [...current.auto, taskId],
+  });
 }
 
 /** 이 기기에서 테스트를 진행 중인지(로그인이 풀렸을 때 /test로 돌려보낼지 정할 때 쓴다) */
