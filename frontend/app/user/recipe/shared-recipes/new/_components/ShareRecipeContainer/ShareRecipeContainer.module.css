@@ -118,3 +118,12 @@
   padding: 0 var(--layout-gutter);
   pointer-events: none;
 }
+
+.photoProcessing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-8);
+  color: #e5e5e5;
+  font: var(--font-content);
+}
