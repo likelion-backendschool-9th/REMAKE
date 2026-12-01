@@ -1,22 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
+import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
+
 import { Dropdown } from "@/components/Dropdown/Dropdown";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
+import { LoadMore } from "@/components/LoadMore/LoadMore";
 import { RankChange } from "@/components/RankChange/RankChange";
 import { SearchField } from "@/components/SearchField/SearchField";
+import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
+import { SmallButton } from "@/components/SmallButton/SmallButton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { useDebounce } from "@/hooks/useDebounce";
 import { dayjs } from "@/lib/dayjs";
+import { getErrorMessage } from "@/lib/error-messages";
+import { track, trackErrorShown } from "@/lib/events";
+import { useSharedRankingQuery } from "@/lib/queries/shared-recipes";
 
 import { formatIngredientSummary, sharedRecipePath } from "../../../_lib/recipe";
 import {
   formatSharedAgo,
   RANKING_SORT_LABEL,
+  RANKING_SORT_VALUES,
   type RankingItem,
   type RankingPage,
   type RankingSort,
@@ -28,6 +37,8 @@ import styles from "./RankingContainer.module.css";
 const TOP_RANKS = 3;
 
 type RankingContainerProps = {
+  /** 실제 라우트만 API·URL 상태·이벤트를 사용한다. */
+  live?: boolean;
   /** 랭킹(API 50). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
   ranking?: RankingPage;
   /** 처음 정렬. 미리보기용(피그마 p4.1.4-최신순), 기본 인기순 */
@@ -40,24 +51,121 @@ type RankingContainerProps = {
 
 /**
  * p4.1.4 금주의 인기 레시피. 주차("11월 셋째 주"), 정렬(인기순 기본·최신순), 검색, 줄(순위·사진·제목·재료 요약 +N·순위 변동).
- * 인기순은 이번 주 유효 저장 순 TOP 100, 최신순은 공유 시각순이고 순위 대신 "—"·오른쪽에 공유한 시간(domain-rules 7).
+ * 인기순은 이번 주 유효 저장 순 1~10위, 최신순은 공유 시각순이고 순위 대신 "—"·오른쪽에 공유한 시간(domain-rules 7).
  * 줄을 누르면 공유 레시피 상세(p4.1.4.1).
  * 상태: 기본 / 인풋 포커스(검색) / 최신순 / 스켈레톤(실제 라우트 처음 상태) / 검색 결과 없음.
  */
-export function RankingContainer({
+export function RankingContainer({ live = false, ...props }: RankingContainerProps) {
+  return live ? <LiveRankingContainer /> : <PreviewRankingContainer {...props} />;
+}
+
+function LiveRankingContainer() {
+  const [sort, setSort] = useQueryState(
+    "sort",
+    parseAsStringLiteral(RANKING_SORT_VALUES).withDefault("popular"),
+  );
+  const [query, setQuery] = useQueryState("q", parseAsString.withDefault(""));
+  const typedKeyword = query.trim();
+  const debouncedKeyword = useDebounce(typedKeyword);
+  const keyword = typedKeyword === "" ? "" : debouncedKeyword;
+  const rankingQuery = useSharedRankingQuery(sort, keyword);
+  const trackedKey = useRef<string | null>(null);
+  const trackedError = useRef<unknown>(null);
+
+  useEffect(() => {
+    if (!rankingQuery.data) return;
+    const key = JSON.stringify([sort, keyword]);
+    if (trackedKey.current === key) return;
+    trackedKey.current = key;
+    track("ranking_viewed", {
+      ranking_view: "full",
+      ranking_sort: sort,
+      query_used: keyword !== "",
+    });
+  }, [rankingQuery.data, sort, keyword]);
+
+  useEffect(() => {
+    if (!rankingQuery.error || trackedError.current === rankingQuery.error) return;
+    trackedError.current = rankingQuery.error;
+    trackErrorShown(rankingQuery.error);
+  }, [rankingQuery.error]);
+
+  return (
+    <RankingView
+      ranking={rankingQuery.data}
+      sort={sort}
+      query={query}
+      keyword={keyword}
+      onQueryChange={(value) => void setQuery(value)}
+      onSortChange={(value) => void setSort(value)}
+      errorMessage={
+        rankingQuery.isError && !rankingQuery.isFetchNextPageError
+          ? getErrorMessage(rankingQuery.error)
+          : undefined
+      }
+      onRetry={() => void rankingQuery.refetch()}
+      isFetching={rankingQuery.isFetching}
+      loadMore={rankingQuery.data && <LoadMore query={rankingQuery} />}
+    />
+  );
+}
+
+function PreviewRankingContainer({
   ranking,
   initialSort = "popular",
   initialQuery = "",
   now,
-}: RankingContainerProps) {
-  const [sort] = useState<RankingSort>(initialSort);
+}: Omit<RankingContainerProps, "live">) {
+  const [sort, setSort] = useState<RankingSort>(initialSort);
   const [query, setQuery] = useState(initialQuery);
-  // 검색은 글자를 치는 동안 기다렸다가 멈추면 반영한다(나중에 API 50 ?q= 요청이 글자마다 나가지 않게).
-  // 지우면(빈 값) 기다리지 않고 바로 전체 목록으로 돌아간다
   const typedKeyword = query.trim();
   const debouncedKeyword = useDebounce(typedKeyword);
   const keyword = typedKeyword === "" ? "" : debouncedKeyword;
+  const preview = ranking && {
+    ...ranking,
+    content: keyword
+      ? ranking.content.filter((item) => item.title.toLowerCase().includes(keyword.toLowerCase()))
+      : ranking.content,
+  };
+  return (
+    <RankingView
+      ranking={preview}
+      sort={sort}
+      query={query}
+      keyword={keyword}
+      onQueryChange={setQuery}
+      onSortChange={setSort}
+      now={now}
+    />
+  );
+}
 
+function RankingView({
+  ranking,
+  sort,
+  query,
+  keyword,
+  onQueryChange,
+  onSortChange,
+  now,
+  errorMessage,
+  onRetry,
+  isFetching = false,
+  loadMore,
+}: {
+  ranking?: RankingPage;
+  sort: RankingSort;
+  query: string;
+  keyword: string;
+  onQueryChange: (value: string) => void;
+  onSortChange: (value: RankingSort) => void;
+  now?: string;
+  errorMessage?: string;
+  onRetry?: () => void;
+  isFetching?: boolean;
+  loadMore?: ReactNode;
+}) {
+  const [isSortOpen, setIsSortOpen] = useState(false);
   return (
     <>
       <SubHeader />
@@ -71,20 +179,42 @@ export function RankingContainer({
             )}
             <h1 className={styles.title}>금주의 인기 레시피</h1>
           </div>
-          {/* TODO: 정렬 시트(인기순·최신순)는 디자인 v2에 없어 보류. 디자인이 나오면 SelectSheet를 연다(API 50 ?sort=) */}
-          <Dropdown className={styles.sort}>{RANKING_SORT_LABEL[sort]}</Dropdown>
+          <Dropdown
+            className={styles.sort}
+            onClick={() => setIsSortOpen(true)}
+            aria-expanded={isSortOpen}
+          >
+            {RANKING_SORT_LABEL[sort]}
+          </Dropdown>
         </div>
 
         <SearchField
           aria-label="레시피 검색"
           placeholder="레시피를 검색해 주세요"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => onQueryChange(event.target.value)}
           className={styles.search}
         />
 
         {ranking ? (
-          <RankingList ranking={ranking} sort={sort} keyword={keyword} now={now} />
+          <>
+            {errorMessage && <div role="alert">{errorMessage}</div>}
+            <RankingList
+              key={`${sort}:${keyword}`}
+              ranking={ranking}
+              sort={sort}
+              keyword={keyword}
+              now={now}
+            />
+            {loadMore}
+          </>
+        ) : errorMessage ? (
+          <EmptyState className={styles.empty}>
+            <span role="alert">{errorMessage}</span>
+            <SmallButton onClick={onRetry} disabled={isFetching}>
+              다시 시도
+            </SmallButton>
+          </EmptyState>
         ) : (
           // 피그마 p4.1.4-이번 주 레시피 랭킹-스켈레톤: 줄 자리 2개
           <div className={styles.skeletons} aria-busy="true">
@@ -93,6 +223,17 @@ export function RankingContainer({
           </div>
         )}
       </main>
+      <SelectSheet
+        isOpen={isSortOpen}
+        onClose={() => setIsSortOpen(false)}
+        title="레시피 정렬"
+        options={RANKING_SORT_VALUES.map((value) => ({ value, label: RANKING_SORT_LABEL[value] }))}
+        defaultValues={[sort]}
+        onConfirm={([value]) => {
+          if (value) onSortChange(value);
+          setIsSortOpen(false);
+        }}
+      />
     </>
   );
 }
@@ -110,10 +251,7 @@ function RankingList({
   now?: string;
 }) {
   const [now] = useState(() => nowProp ?? dayjs().format());
-  // TODO: 검색어(디바운스된 keyword)는 API 50(?q=)으로 보낸다. 인기순은 TOP 100 안에서 제목 검색, 전체 순위를 유지한다
-  const rows = keyword
-    ? ranking.content.filter((item) => item.title.toLowerCase().includes(keyword.toLowerCase()))
-    : ranking.content;
+  const rows = ranking.content;
 
   if (rows.length === 0) {
     // 피그마 p4.1.4-이번 주 레시피 랭킹-검색 결과 없음. 검색 없이 비었을 때 문구는 피그마에 없어 따로 둔다

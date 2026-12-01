@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, isApiError, unwrap } from "@/lib/api/client";
+import { FIRST_PAGE, flattenPages, getNextPageParam, PAGE_SIZE } from "@/lib/api/paging";
 import type { components } from "@/lib/api/schema";
 
 import { cartKeys } from "./cart";
@@ -8,14 +9,75 @@ import { type RecipeDetailData, recipeKeys } from "./recipes";
 
 export type SharedRecipeData = components["schemas"]["SharedRecipeDetail"];
 export type SharedReportReason = components["schemas"]["ReportSharedRecipeRequest"]["reason"];
+type SharedRankingData = components["schemas"]["Ranking"];
+export type SharedRankingSort = "popular" | "latest";
+/** 인기순 화면·검색은 1~10위만 표시한다(2026-12-01 사용자 결정). */
+export const POPULAR_RANKING_LIMIT = 10;
 
 // 랭킹(#113)·내 공유 글(#299)에서도 같은 목록 키를 사용한다.
 export const sharedRecipeKeys = {
   all: ["shared-recipes"] as const,
   lists: () => ["shared-recipes", "list"] as const,
+  weeklyTop: () => [...sharedRecipeKeys.lists(), "weekly-top"] as const,
+  ranking: (sort: SharedRankingSort, q: string) =>
+    [...sharedRecipeKeys.lists(), "ranking", { sort, q }] as const,
   details: () => ["shared-recipes", "detail"] as const,
   detail: (id: number) => ["shared-recipes", "detail", id] as const,
 };
+
+export function useWeeklyTopQuery() {
+  return useQuery({
+    queryKey: sharedRecipeKeys.weeklyTop(),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/v1/user/shared-recipes/weekly-top", { signal })),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** 현재 page/size 계약을 사용한다. cursor 전환 검토는 #398에서 진행한다. */
+export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
+  return useInfiniteQuery({
+    queryKey: sharedRecipeKeys.ranking(sort, q),
+    initialPageParam: FIRST_PAGE,
+    getNextPageParam: (lastPage: SharedRankingData) =>
+      sort === "popular" ? undefined : getNextPageParam(lastPage),
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: async ({ pageParam, signal }): Promise<SharedRankingData> =>
+      unwrap(
+        await api.GET("/api/v1/user/shared-recipes/ranking", {
+          params: {
+            query: {
+              sort,
+              q,
+              page: pageParam,
+              size: sort === "popular" ? POPULAR_RANKING_LIMIT : PAGE_SIZE,
+            },
+          },
+          signal,
+        }),
+      ),
+    select: (data) => ({
+      weekLabel: data.pages[0].weekLabel,
+      content: flattenPages(
+        data.pages,
+        (page) =>
+          page.content
+            .filter(
+              (item) =>
+                sort !== "popular" ||
+                (item.rank != null && item.rank >= 1 && item.rank <= POPULAR_RANKING_LIMIT),
+            )
+            .map((item) => ({
+              ...item,
+              rank: item.rank ?? null,
+              rankChange: item.rankChange ?? null,
+            })),
+        (item) => item.id,
+      ),
+    }),
+  });
+}
 
 export function useSharedRecipeQuery(id: number | null, options?: { enabled?: boolean }) {
   return useQuery({
