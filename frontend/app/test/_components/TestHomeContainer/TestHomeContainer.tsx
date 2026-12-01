@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,9 +10,17 @@ import { Button } from "@/components/Button/Button";
 import { Checkbox } from "@/components/Checkbox/Checkbox";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { api, unwrap } from "@/lib/api/client";
+import { dayjs } from "@/lib/dayjs";
 import { flushEvents, setEventsAuthenticated } from "@/lib/events";
 import {
+  bugSeverityLabel,
+  getTestBugReports,
+  subscribeTestBugReports,
+  type TestBugReport,
+} from "@/lib/test-bug-reports";
+import {
   getTestSession,
+  markTestEntered,
   startTestSession,
   subscribeTestSession,
   TEST_RATING_PATH,
@@ -25,6 +33,7 @@ import { TestAccountLoginForm } from "../TestAccountLoginForm/TestAccountLoginFo
 import styles from "./TestHomeContainer.module.css";
 
 const PROFILE_KEY = ["test", "profile"] as const;
+const NO_BUG_REPORTS: TestBugReport[] = [];
 
 /**
  * 1·2차 테스트 진입(/test, 피그마에 없는 임시 화면). 테스트 계정으로 로그인하면 과제 3개를 순서대로 보여 준다.
@@ -35,7 +44,15 @@ const PROFILE_KEY = ["test", "profile"] as const;
 export function TestHomeContainer() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  useEffect(() => {
+    markTestEntered();
+  }, []);
   const session = useSyncExternalStore(subscribeTestSession, getTestSession, () => null);
+  const bugReports = useSyncExternalStore(
+    subscribeTestBugReports,
+    getTestBugReports,
+    () => NO_BUG_REPORTS,
+  );
   // 테스트 계정(provider TEST)으로 로그인돼 있는지 본다. 401이면 로그인 입력란을 보인다
   const profile = useQuery({
     queryKey: PROFILE_KEY,
@@ -86,7 +103,7 @@ export function TestHomeContainer() {
         </h1>
         <p className={styles.lead}>
           {loggedIn
-            ? "막히면 그 자리에서 멈추고 진행자에게 알려 주세요. 과제를 마치면 화면 아래 '과제 목록'으로 돌아와요."
+            ? "막히면 화면 오른쪽 아래 '버그 신고'를 눌러 주세요. 과제를 마치면 화면 왼쪽 아래 '과제 목록'으로 돌아와요."
             : "안내받은 아이디와 비밀번호를 넣어 주세요."}
         </p>
       </header>
@@ -132,6 +149,28 @@ export function TestHomeContainer() {
           <TextButton tone="neutral" className={styles.switch} onClick={handleSwitchAccount}>
             다른 계정으로 로그인
           </TextButton>
+
+          {bugReports.length > 0 && (
+            <section className={styles.reports} aria-labelledby="test-bug-reports-title">
+              <h2 id="test-bug-reports-title" className={styles.reportsTitle}>
+                이 기기에서 보낸 버그 신고
+              </h2>
+              <ul className={styles.reportList}>
+                {bugReports.map((report) => (
+                  <li key={report.id} className={styles.report}>
+                    <p className={styles.reportMeta}>
+                      <span>{bugSeverityLabel(report.severity)}</span>
+                      <time dateTime={report.createdAt}>
+                        {dayjs(report.createdAt).format("M/D HH:mm")}
+                      </time>
+                    </p>
+                    <p className={styles.reportPath}>{report.path}</p>
+                    <p className={styles.reportMessage}>{report.message}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <BottomBar>
             <Button onClick={handleStart}>{allDone ? "테스트 완료" : "시작하기"}</Button>
