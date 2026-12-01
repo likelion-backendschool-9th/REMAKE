@@ -161,10 +161,16 @@ class AdminSharedRecipeReportApiTest extends IntegrationTestSupport {
 	@Test
 	void 위반이_네번이면_1차부터_4차까지_단계와_기간이_맞고_5차는_글만_숨긴다() throws Exception {
 		Long author = createUser(); Long adminId = admin();
+		// 1차 공유 정지가 걸리면 같은 회원은 글을 올릴 수 없으므로(#231) 다섯 글을 제재 전에 모두 올려 두고 처리만 순서대로 한다.
+		Long[] posts = new Long[5];
+		for (int i = 0; i < posts.length; i++) {
+			posts[i] = reported(author);
+		}
 		String[][] expected = {{"1", "SHARE_BAN", "7"}, {"2", "SHARE_BAN", "30"},
 				{"3", "ACCOUNT_BAN", "30"}, {"4", "ACCOUNT_BAN", null}};
-		for (String[] step : expected) {
-			Long id = reported(author);
+		for (int i = 0; i < expected.length; i++) {
+			String[] step = expected[i];
+			Long id = posts[i];
 			mockMvc.perform(handle(adminId, id, "{\"result\":\"VIOLATION\"}"))
 					.andExpect(status().isOk())
 					.andExpect(jsonPath("$.sanction.level").value(Integer.parseInt(step[0])))
@@ -175,7 +181,7 @@ class AdminSharedRecipeReportApiTest extends IntegrationTestSupport {
 				FROM user_sanctions ORDER BY level
 				""", String.class))
 				.containsExactly("1:SHARE_BAN:7", "2:SHARE_BAN:30", "3:ACCOUNT_BAN:30", "4:ACCOUNT_BAN:permanent");
-		Long fifth = reported(author);
+		Long fifth = posts[4];
 		mockMvc.perform(handle(adminId, fifth, "{\"result\":\"VIOLATION\"}"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.result").value("VIOLATION"))

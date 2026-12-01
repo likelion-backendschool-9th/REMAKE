@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -37,7 +38,7 @@ public class CorsConfig implements WebMvcConfigurer {
 				.allowedOrigins(allowedOrigins.toArray(String[]::new))
 				.allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
 				.allowedHeaders("*")
-				.exposedHeaders(TraceIdFilter.HEADER)
+				.exposedHeaders(TraceIdFilter.HEADER, HttpHeaders.RETRY_AFTER)
 				.allowCredentials(true);
 	}
 
@@ -51,7 +52,7 @@ public class CorsConfig implements WebMvcConfigurer {
 		config.setAllowedOrigins(allowedOrigins);
 		config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 		config.setAllowedHeaders(List.of("*"));
-		config.setExposedHeaders(List.of(TraceIdFilter.HEADER));
+		config.setExposedHeaders(List.of(TraceIdFilter.HEADER, HttpHeaders.RETRY_AFTER));
 		config.setAllowCredentials(true);
 		source.registerCorsConfiguration("/api/**", config);
 		return source;

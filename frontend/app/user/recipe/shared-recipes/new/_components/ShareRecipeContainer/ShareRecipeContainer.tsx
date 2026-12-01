@@ -13,11 +13,11 @@ import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { SmallButton } from "@/components/SmallButton/SmallButton";
+import { Spinner } from "@/components/Spinner/Spinner";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { TextField } from "@/components/TextField/TextField";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
-import { ApiError } from "@/lib/api/client";
 import { getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { useRecipeDetailQuery } from "@/lib/queries/recipes";
@@ -27,6 +27,7 @@ import { RecipeBody } from "../../../../_components/RecipeBody/RecipeBody";
 import type { RecipeContent } from "../../../../_lib/recipe";
 import { sharedRecipePath } from "../../../../_lib/recipe";
 import { getSharedErrorMessage } from "../../../_lib/shared-feedback";
+import { PhotoProcessingError, processSharedPhoto } from "../../_lib/process-photo";
 
 import styles from "./ShareRecipeContainer.module.css";
 
@@ -70,10 +71,16 @@ export function ShareRecipeContainer({
   const mutation = usePublishSharedRecipeMutation();
   const requestLock = useRef(false);
   const mounted = useRef(false);
+  const photoAttempt = useRef(0);
+  const processing = useRef(false);
+  const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      photoAttempt.current += 1;
+      processing.current = false;
+      setIsProcessingPhoto(false);
     };
   }, []);
   const hasError = live && (recipeId === null || query.isError);
@@ -105,7 +112,13 @@ export function ShareRecipeContainer({
   });
   const title = useWatch({ control, name: "title" });
   const canShare = Boolean(
-    recipe && photoUrl && title.trim() && canPublish && (!live || image) && !mutation.isPending,
+    recipe &&
+    photoUrl &&
+    title.trim() &&
+    canPublish &&
+    (!live || image) &&
+    !mutation.isPending &&
+    !isProcessingPhoto,
   );
   const toast = useTimedToast<string>();
   const started = useRef(false);
@@ -134,23 +147,44 @@ export function ShareRecipeContainer({
     [photoUrl],
   );
 
-  const handlePhotoChange = (file: File | undefined) => {
-    if (!file || mutation.isPending) return;
-    // #329는 압축·HEIC 변환 후 이 경계에 서버 수신 가능한 파일을 전달한다.
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      showError(new ApiError({ code: "UNSUPPORTED_FILE_TYPE", status: null }));
-      return;
+  const handlePhotoChange = async (file: File | undefined) => {
+    if (!file || mutation.isPending || processing.current) return;
+    processing.current = true;
+    const attempt = ++photoAttempt.current;
+    setIsProcessingPhoto(true);
+    setImage(null);
+    setPhotoUrl(undefined);
+    try {
+      const processed = await processSharedPhoto(file);
+      if (!mounted.current || attempt !== photoAttempt.current) return;
+      setImage(processed);
+      setPhotoUrl(URL.createObjectURL(processed));
+    } catch (error) {
+      if (mounted.current && attempt === photoAttempt.current) {
+        toast.show(
+          error instanceof PhotoProcessingError
+            ? error.message
+            : "사진을 처리하지 못했어요. 다른 사진을 선택해 주세요",
+        );
+      }
+    } finally {
+      if (mounted.current && attempt === photoAttempt.current) {
+        processing.current = false;
+        setIsProcessingPhoto(false);
+      }
     }
-    if (file.size > 5 * 1024 * 1024) {
-      showError(new ApiError({ code: "FILE_TOO_LARGE", status: null }));
-      return;
-    }
-    setImage(file);
-    setPhotoUrl(URL.createObjectURL(file));
   };
 
   const handleShare = async ({ title }: { title: string }) => {
-    if (!live || !image || recipeId === null || !canShare || requestLock.current) return;
+    if (
+      !live ||
+      !image ||
+      recipeId === null ||
+      !canShare ||
+      processing.current ||
+      requestLock.current
+    )
+      return;
     requestLock.current = true;
     try {
       const result = await mutation.mutateAsync({ recipeId, title, image });
@@ -167,7 +201,7 @@ export function ShareRecipeContainer({
       <SubHeader title="레시피 공유하기" />
       <main
         className={styles.main}
-        aria-busy={mutation.isPending || (!recipe && !hasError) || undefined}
+        aria-busy={mutation.isPending || isProcessingPhoto || (!recipe && !hasError) || undefined}
       >
         {hasError ? (
           <EmptyState>
@@ -193,11 +227,11 @@ export function ShareRecipeContainer({
             <input
               id={photoInputId}
               type="file"
-              accept="image/*"
-              disabled={mutation.isPending || !recipe || !canPublish}
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+              disabled={mutation.isPending || isProcessingPhoto || !recipe || !canPublish}
               className={styles.srOnly}
               onChange={(event) => {
-                handlePhotoChange(event.target.files?.[0]);
+                void handlePhotoChange(event.target.files?.[0]);
                 event.target.value = "";
               }}
             />
@@ -206,7 +240,12 @@ export function ShareRecipeContainer({
               className={styles.photo}
               data-empty={!photoUrl || undefined}
             >
-              {photoUrl ? (
+              {isProcessingPhoto ? (
+                <span className={styles.photoProcessing} role="status">
+                  <Spinner label={null} />
+                  사진을 처리하고 있어요
+                </span>
+              ) : photoUrl ? (
                 <>
                   <Image
                     src={photoUrl}
@@ -246,7 +285,7 @@ export function ShareRecipeContainer({
                 placeholder="레시피 제목을 작성해 주세요"
                 maxLength={TITLE_MAX_LENGTH}
                 {...register("title")}
-                disabled={mutation.isPending || !recipe || !canPublish}
+                disabled={mutation.isPending || isProcessingPhoto || !recipe || !canPublish}
                 errorMessage={errors.title?.message}
                 required
                 clearLabel="레시피 제목 지우기"

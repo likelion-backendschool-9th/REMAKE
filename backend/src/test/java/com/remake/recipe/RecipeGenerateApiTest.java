@@ -203,6 +203,25 @@ class RecipeGenerateApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 재료_보충이_꺼져_있을_때_AI가_양념_밖_냉장고_재료를_2개_미만_쓰면_저장과_차감_없이_NO_INGREDIENTS다() throws Exception {
+		// 12/1 화면 테스트: 커스텀에서 돼지고기·감자를 고르고 알레르기로 돼지고기를 고르면 AI가 돼지고기를 빼고 감자 하나로만 만들었다.
+		// 고른 재료는 2개라 미리 하는 검사는 통과하므로, AI 결과로 다시 센다.
+		Long pork = fridge("MEAT", "돼지고기", 5);
+		Long potato = fridge("VEGETABLE", "감자", 5);
+		when(geminiRecipeAdapter.generate(any())).thenReturn(aiRecipe(potato));
+
+		generate("{\"mode\":\"CUSTOM\",\"servings\":2,\"ingredientIds\":[" + pork + "," + potato
+				+ "],\"allergenCodes\":[\"PORK\"]}")
+				.andExpect(status().isUnprocessableContent())
+				.andExpect(jsonPath("$.code").value("NO_INGREDIENTS"));
+
+		verify(geminiRecipeAdapter, times(1)).generate(any());
+		assertThat(recipeRows()).isZero();
+		assertThat(usageRows()).isZero();
+		assertThat(eventProperties("recipe_generate_failed")).contains("\"error_code\": \"NO_INGREDIENTS\"");
+	}
+
+	@Test
 	void 재료_보충이_켜져_있으면_냉장고가_비어도_만든다() throws Exception {
 		jdbcTemplate.update("UPDATE users SET recipe_supplement_enabled = true WHERE id = ?", userId);
 		when(geminiRecipeAdapter.generate(any())).thenReturn(aiRecipeWithSalt(null));

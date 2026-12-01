@@ -1,6 +1,5 @@
 package com.remake.event.domain;
 
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -86,18 +85,6 @@ public final class EventPropertyFilter {
 	}
 
 	private static boolean isAllowedValue(String property, Object value) {
-		if (value == null) {
-			return false;
-		}
-		if (value instanceof Map<?, ?> || value instanceof Collection<?> || value.getClass().isArray()) {
-			return false;
-		}
-		if (value instanceof Boolean || value instanceof Number) {
-			return true;
-		}
-		if (value instanceof String stringValue) {
-			return EventPropertyValues.isAllowedString(property, stringValue);
-		}
-		return false;
+		return EventPropertyValues.isAllowedValue(property, value);
 	}
 }

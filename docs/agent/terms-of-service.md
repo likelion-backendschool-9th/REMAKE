@@ -1,6 +1,6 @@
 # Terms of Service
 
-> English translation of [`../developer/terms-of-service.md`](../developer/terms-of-service.md). The Korean document is the original and the text users see (login screen terms drawer). When either changes, update both and `frontend/lib/legal/terms-of-service.ts`. Do not change the policy values here without the Korean original.
+> English translation of [`../developer/terms-of-service.md`](../developer/terms-of-service.md). The Korean document is the original and the text users see (`/public/legal/terms-of-service`, linked from the login screen). When either changes, update both and `frontend/lib/legal/terms-of-service.ts`. Do not change the policy values here without the Korean original.
 
 ## Article 1. Purpose
 

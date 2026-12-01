@@ -1,9 +1,10 @@
 // 금주의 인기 레시피(p4.1.4) 값. 모양은 API 50(GET /user/shared-recipes/ranking) 응답을 따랐다.
-// TODO: API 50을 붙이면 서버 값을 쓴다. 순위·순위 변동·주차 문구·검색은 서버가 정해 준다.
+// 실제 라우트의 순위·순위 변동·주차 문구·검색은 서버가 정해 준다.
 
 import { dayjs } from "@/lib/dayjs";
 
-export type RankingSort = "popular" | "latest";
+export const RANKING_SORT_VALUES = ["popular", "latest"] as const;
+export type RankingSort = (typeof RANKING_SORT_VALUES)[number];
 
 export const RANKING_SORT_LABEL: Record<RankingSort, string> = {
   popular: "인기순",

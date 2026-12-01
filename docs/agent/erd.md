@@ -1010,7 +1010,7 @@ Tables already in `dev` Flyway. Never edit merged migrations; match this ERD wit
 
 | Table | Current code | To match this ERD |
 | --- | --- | --- |
-| `users` / `refresh_tokens` | Matched in #171 (V32): no `users.status`, no `refresh_tokens.revoked_at`; logout deletes the refresh row. `ACCOUNT_SUSPENDED` stays in `ErrorCode` but is not returned. Blocking `ACCOUNT_BAN` members (`user_sanctions`) in the app is still on hold as "added page 15" | Nothing left for these two columns |
+| `users` / `refresh_tokens` | Matched in #171 (V32): no `users.status`, no `refresh_tokens.revoked_at`; logout deletes the refresh row. Members with an active `ACCOUNT_BAN` (`user_sanctions`) get `ACCOUNT_SUSPENDED` at login, token refresh, and sharing (51) (#231); already-issued access tokens are not blocked, and the suspended-member screen is still on hold as "added page 15" | Nothing left for these two columns |
 | `ingredient_catalog` | V5 (#140, merged): has `unit`. No autocomplete API | Nothing to change |
 | `events` | Same | Nothing to change |
 | `user_sanctions` | Not in code | Create the table with `UK(user_id + level)` and its FKs in a new migration |

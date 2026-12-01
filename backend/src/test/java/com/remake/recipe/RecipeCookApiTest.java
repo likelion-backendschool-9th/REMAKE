@@ -10,6 +10,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -274,5 +278,32 @@ class RecipeCookApiTest extends IntegrationTestSupport {
 		assertThat(amountOf(onion)).isEqualByComparingTo("2");
 		assertThat(cookedAt(othersSlot)).isNull();
 		assertThat(cookedAt(otherRecipeSlot)).isNull();
+	}
+
+	@Test
+	void 같은_재료로_요리_완료를_동시에_보내도_두_번_모두_차감된다() throws Exception {
+		// #192 AI-53·COM-52: 동시에 두 번 보내면 둘 다 200이고 기록은 2건인데 수량은 1회분만 줄던 문제.
+		// 경합이라 한 번에 안 걸릴 수 있어 여러 번 돌린다.
+		Long recipeId = recipe(userId, line("양파", "3", RecipeUnit.EA));
+		for (int round = 0; round < 8; round++) {
+			Long onion = ingredient(userId, "양파", "10", "EA", TODAY.plusDays(5));
+			String body = "{\"items\":[{\"ingredientId\":" + onion + ",\"amount\":3}]}";
+			CountDownLatch start = new CountDownLatch(1);
+			Callable<Integer> action = () -> {
+				start.await(10, TimeUnit.SECONDS);
+				return cook(recipeId, body).andReturn().getResponse().getStatus();
+			};
+			try (var executor = Executors.newFixedThreadPool(2)) {
+				var first = executor.submit(action);
+				var second = executor.submit(action);
+				start.countDown();
+				assertThat(List.of(first.get(30, TimeUnit.SECONDS), second.get(30, TimeUnit.SECONDS)))
+						.as("round %d", round).containsOnly(200);
+			}
+			assertThat(amountOf(onion)).as("round %d: 10 - 3 - 3", round).isEqualByComparingTo("4");
+			assertThat(jdbcTemplate.queryForObject(
+					"SELECT count(*) FROM ingredient_logs WHERE ingredient_id = ? AND type = 'USED'", Integer.class, onion))
+					.as("round %d", round).isEqualTo(2);
+		}
 	}
 }
