@@ -25,6 +25,7 @@ import {
   scanItemEditHref,
   type ScanResult,
   sumScanPrice,
+  toReceiptPayload,
 } from "../../../_lib/scan";
 
 import styles from "./ReceiptResultContainer.module.css";
@@ -50,7 +51,11 @@ export function ReceiptResultContainer({ result, today }: ReceiptResultContainer
   return (
     <>
       <div className={styles.summaryArea}>
-        <SubHeader title="영수증" className={styles.header} />
+        <SubHeader
+          title="영수증"
+          className={styles.header}
+          onBack={() => router.replace("/user/receipt/receipts")}
+        />
         {result ? <ScanSummary result={result} /> : <ScanSummarySkeleton />}
       </div>
 
@@ -86,11 +91,11 @@ export function ReceiptResultContainer({ result, today }: ReceiptResultContainer
         <button type="button" className={styles.rescan} onClick={() => router.replace(SCAN_PATH)}>
           영수증 다시 찍기
         </button>
-        {/* TODO: 장바구니 차감 시트(#57) → API 21 등록.
-            TODO(#102·#330): "수량 측정 불가" 품목(amount null, requiresQuantityConfirmation)이 남아 있으면 등록을 막는다
-            (버튼을 끄거나, 누르면 그 품목 수정 화면으로). 서버도 400 INVALID_INPUT(items[i].amount)으로 막는다(#371).
-            amount를 보낼 때 confirmedUnit도 함께 보낸다 */}
-        <Button disabled={!result || itemCount === 0}>식재료 {itemCount}개 등록 하기</Button>
+        {/* #102에서 등록 API를 연결한다. 수량 미확정·필수 영수증 정보 누락 시 등록을 막는다.
+            최종 payload와 원본 파일은 ReceiptScanContext.registration으로 전달한다. */}
+        <Button disabled={!result || !toReceiptPayload(result)}>
+          식재료 {itemCount}개 등록 하기
+        </Button>
       </div>
     </>
   );
@@ -168,7 +173,7 @@ function ResultItems({ result, today: todayProp }: { result: ScanResult; today?:
                   <>
                     {getStorage(item.storage).place}
                     <Separator />
-                    {item.amount === null ? (
+                    {item.amount === null || item.requiresQuantityConfirmation ? (
                       // 양을 못 읽은 품목(api-summary #173). 수정 화면에서 넣는다
                       <span className={styles.unmeasured}>수량 측정 불가</span>
                     ) : (
