@@ -37,6 +37,9 @@ public enum ErrorCode {
 	ALREADY_SHARED(HttpStatus.CONFLICT, "이번 주에 이미 공유한 레시피예요"),
 	SHARED_RECIPE_NOT_FOUND(HttpStatus.NOT_FOUND, "삭제되었거나 볼 수 없는 레시피예요"),
 	REPORT_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 신고한 레시피예요"),
+	// 운영자 신고 처리 (API 66·67)
+	REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "신고를 찾을 수 없어요"),
+	REPORT_ALREADY_HANDLED(HttpStatus.CONFLICT, "다른 운영자가 이미 처리한 신고예요"),
 	// 공유 사진
 	PHOTO_REQUIRED(HttpStatus.BAD_REQUEST, "실제로 요리한 사진을 올려 주세요"),
 	UNSUPPORTED_FILE_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 파일 형식이에요"),
