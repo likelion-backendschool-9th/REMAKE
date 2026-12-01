@@ -98,7 +98,7 @@
 - 30일 지난 알림은 매일 새벽 정리 작업이 지워요.
 - 신고 처리(API 67)는 글 단위예요. 그 글의 PENDING 신고를 모두 DONE으로 하고 `result`·`handled_by`·`handled_at`을 기록해요. VIOLATION이면 `shared_recipes.status = HIDDEN`, DELETED면 `DELETED`이고 둘 다 `user_sanctions`에 다음 단계 한 행(1차 SHARE_BAN 7일·2차 SHARE_BAN 30일·3차 ACCOUNT_BAN 30일·4차 ACCOUNT_BAN 영구)을 넣어요. NO_ISSUE면 글·제재 그대로예요. 대기 신고가 없으면 409 `REPORT_ALREADY_HANDLED`예요.
 - 생성 횟수 조정(API 70)은 늘리면 ADMIN_ADJUST 행(`remaining` = `amount`, 한 달 유효)을 만들어요. 줄이면 `amount` 음수·`remaining` 0 행을 남기고, 남은 보상 행에서 기한 가까운 것부터 빼요(남은 보상보다 많이 줄일 수 없음).
-- 운영자가 계정을 직접 정지·해제하는 API는 없어요. 제재 중인 사용자가 앱에서 보는 화면과 앱 API 차단(`ACCOUNT_SUSPENDED`, 공유 정지 오류)은 추가될 페이지 15로 보류라 지금은 만들지 않아요.
+- 운영자가 계정을 직접 정지·해제하는 API는 없어요. 제재가 유효한 동안(종료 시각 전이거나 영구) 공유 정지는 공유 글 올리기(51)를 `SHARE_SUSPENDED`(403)로, 계정 정지는 로그인·토큰 갱신·공유 글 올리기(51)를 `ACCOUNT_SUSPENDED`(403)로 막아요(#231, 공유 글 올리기(51)의 코드명·403은 공유 담당이 확정했고, 계정 정지의 전체 적용 범위는 로그인 담당 확인 대기). 이미 발급된 액세스 토큰의 다른 API 요청은 막지 않아요(후속 #448). 제재 중인 사용자가 앱에서 보는 화면은 추가될 페이지 15로 보류라 지금은 만들지 않아요.
 
 ## 지금 코드와 다른 점
 

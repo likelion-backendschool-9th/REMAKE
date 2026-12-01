@@ -26,6 +26,7 @@ import com.remake.event.domain.EventName;
 import com.remake.event.domain.Screen;
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
+import com.remake.share.application.port.in.CheckUserSanctionUseCase;
 import com.remake.user.application.port.in.FindOrCreateSocialUserUseCase;
 import com.remake.user.application.port.in.GetUserUseCase;
 import com.remake.user.domain.AuthProvider;
@@ -45,6 +46,7 @@ public class AuthService implements SocialLoginUseCase, RefreshAccessTokenUseCas
 	private final OAuthClientPort oAuthClientPort;
 	private final FindOrCreateSocialUserUseCase findOrCreateSocialUserUseCase;
 	private final GetUserUseCase getUserUseCase;
+	private final CheckUserSanctionUseCase sanctions;
 	private final JwtTokenPort jwtTokenPort;
 	private final TokenHasherPort tokenHasherPort;
 	private final LoadRefreshTokenPort loadRefreshTokenPort;
@@ -81,6 +83,9 @@ public class AuthService implements SocialLoginUseCase, RefreshAccessTokenUseCas
 		User user = userResult.user();
 		if (!user.isActive()) {
 			throw new BusinessException(ErrorCode.OAUTH_FAILED);
+		}
+		if (sanctions.isAccountSuspended(user.id())) {
+			throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
 		}
 
 		JwtTokenPort.IssuedTokens tokens = jwtTokenPort.issue(user.id(), user.role());
@@ -122,6 +127,9 @@ public class AuthService implements SocialLoginUseCase, RefreshAccessTokenUseCas
 				.orElseThrow(() -> new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID));
 		if (!user.isActive()) {
 			throw new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID);
+		}
+		if (sanctions.isAccountSuspended(user.id())) {
+			throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
 		}
 		// 로테이션하지 않음: 액세스 쿠키만 다시 발급하고 리프레시 행·쿠키는 유지한다.
 		return new RefreshAccessTokenUseCase.Result(jwtTokenPort.issueAccessToken(user.id(), user.role()));
