@@ -96,14 +96,6 @@
   gap: var(--space-10);
 }
 
-.questionHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-4) var(--space-8);
-}
-
 /* 질문: 14 Medium · text/body */
 .questionText {
   color: var(--color-text-body);
@@ -114,12 +106,28 @@
   color: var(--color-text-assist);
 }
 
-/* 고른 점수의 뜻(예: 그래요) */
+/* 고른 점수의 뜻(예: 그래요). 문항과 별 사이 한 줄, 고르기 전에는 비어 있어도 높이를 둔다 */
 .picked {
-  flex-shrink: 0;
-  margin-left: auto;
+  min-height: 1.2em;
+  margin: 0;
   color: var(--color-text-warning);
   font: var(--font-assist-strong);
+}
+
+/* 필수 응답 표시(*) */
+.required {
+  color: var(--color-text-danger);
+}
+
+.requiredNote {
+  color: var(--color-text-assist);
+  font: var(--font-assist);
+}
+
+/* 후기 소제목(비워도 되는 항목) */
+.reviewTitle {
+  color: var(--color-text-title);
+  font: 700 0.875rem/1.4 var(--font-family-base);
 }
 
 .hint {

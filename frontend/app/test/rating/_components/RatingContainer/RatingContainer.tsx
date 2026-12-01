@@ -139,6 +139,14 @@ export function RatingContainer({ mode }: RatingContainerProps) {
             )}
           </p>
           {!isView && (
+            <p className={styles.requiredNote}>
+              <span className={styles.required} aria-hidden="true">
+                *
+              </span>{" "}
+              필수 응답
+            </p>
+          )}
+          {!isView && (
             <ul className={styles.scale} aria-label="점수 뜻">
               {SATISFACTION_SCALE.map((item) => (
                 <li key={item.score} className={styles.scaleItem}>
@@ -181,15 +189,23 @@ export function RatingContainer({ mode }: RatingContainerProps) {
                     className={styles.question}
                     role="radiogroup"
                     aria-label={question.text}
+                    aria-required={!isView || undefined}
                   >
-                    <div className={styles.questionHead}>
-                      <p className={styles.questionText}>
-                        <span className={styles.questionNumber}>{questionIndex + 1}.</span>{" "}
-                        {question.text}
-                      </p>
-                      {selectedLabel && <span className={styles.picked}>{selectedLabel}</span>}
-                    </div>
+                    <p className={styles.questionText}>
+                      <span className={styles.questionNumber}>{questionIndex + 1}.</span>{" "}
+                      {question.text}
+                      {!isView && (
+                        <span className={styles.required} aria-hidden="true">
+                          {" "}
+                          *
+                        </span>
+                      )}
+                    </p>
                     {question.hint && !isView && <p className={styles.hint}>{question.hint}</p>}
+                    {/* 고른 점수의 뜻은 문항과 별 사이에 둔다. 고르기 전에도 줄 높이를 잡아 화면이 밀리지 않게 한다 */}
+                    <p className={styles.picked} aria-hidden="true">
+                      {selectedLabel}
+                    </p>
                     <div className={styles.stars}>
                       {SATISFACTION_SCALE.map((item) => (
                         <label
@@ -215,17 +231,22 @@ export function RatingContainer({ mode }: RatingContainerProps) {
               })}
 
               {/* 후기는 비워도 된다(500자) */}
-              {isView && values[reviewKey(group.id)] && (
-                <p className={styles.reviewText}>{values[reviewKey(group.id)]}</p>
+              {(!isView || values[reviewKey(group.id)]) && (
+                <h3 id={`rating-review-${group.id}`} className={styles.reviewTitle}>
+                  후기
+                </h3>
               )}
               {!isView && (
                 <textarea
                   className={styles.review}
                   placeholder="해당 기능에 대한 솔직한 리뷰를 남겨주세요"
                   maxLength={REVIEW_MAX_LENGTH}
-                  aria-label={`${group.title} 후기`}
+                  aria-labelledby={`rating-group-${group.id} rating-review-${group.id}`}
                   {...register(reviewKey(group.id))}
                 />
+              )}
+              {isView && values[reviewKey(group.id)] && (
+                <p className={styles.reviewText}>{values[reviewKey(group.id)]}</p>
               )}
               {!isView && (
                 <p className={styles.reviewNotice}>이름·연락처 같은 개인정보는 쓰지 말아 주세요</p>
