@@ -41,6 +41,8 @@ Korean translation for developers: [`docs/developer/frontend-blueprint.md`](../d
 | Code quality    | ESLint + Prettier, Husky + lint-staged                                              | Unified code style for 7 people; automatic checks before commit                                                                                                                          |
 | API mocking     | MSW                                                                                 | Build screens against dummy responses before the backend is ready                                                                                                                        |
 
+Shared-photo preprocessing (#329, user-approved dependency): use browser Canvas for resize/compression and dynamically import `heic-to/csp` only when native HEIC decoding fails. Processing stays on the device. Output is JPEG/PNG/WebP at most 5 MiB; do not upload raw HEIC. The initial long edge of 2000px and quality 0.8 are implementation starting values, not new server limits. Preserve alpha and never enlarge small images. `heic-to` ships under LGPL-3.0; retain its package license.
+
 ## 3. Folder structure
 
 ```
