@@ -13,7 +13,7 @@ public interface GetSharedRecipeUseCase {
 	@Schema(name = "SharedRecipeDetail")
 	record Detail(Long id, String title, @Schema(nullable = true) String imageUrl, int servings, int cookMinutes,
 			@Schema(nullable = true) String tips,
-			List<Ingredient> ingredients, List<Step> steps, long saveCount, boolean saved, boolean canDelete) { }
+			List<Ingredient> ingredients, List<Step> steps, long saveCount, boolean saved, boolean canDelete, boolean canEdit) { }
 	@Schema(name = "SharedRecipeIngredient")
 	record Ingredient(String name, @Schema(nullable = true) BigDecimal amount, RecipeUnit unit, boolean have) { }
 	@Schema(name = "SharedRecipeStep")
