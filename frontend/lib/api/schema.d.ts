@@ -77,6 +77,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/user/satisfaction-scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 저장한 만족도 점수 조회
+         * @description 이번 회차에 저장한 점수와 과제별 후기만 돌려줍니다. 테스트 계정이 아니면 NOT_FOUND입니다.
+         */
+        get: operations["getSatisfactionScores"];
+        /**
+         * 만족도 점수 저장
+         * @description 보낸 질문의 점수와 과제의 후기만 이번 회차의 값으로 덮어씁니다(후기가 비어 있으면 그 과제의 후기를 지움). 회차는 서버가 오늘 날짜로 정합니다. 테스트 계정이 아니면 NOT_FOUND입니다.
+         */
+        put: operations["saveSatisfactionScores"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/user/onboarding": {
         parameters: {
             query?: never;
@@ -597,6 +621,26 @@ export interface paths {
          *     지원하지 않는 provider면 OAUTH_PROVIDER_UNSUPPORTED입니다.
          */
         post: operations["oauthLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{userId}/generation-quota-adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 보상 생성 횟수 조정
+         * @description 보상 생성 횟수를 늘리거나 줄입니다. 사유는 필수이고 delta는 0이 아니어야 합니다. 감소는 보상 잔여를 넘을 수 없습니다. 조정 행은 처리자와 사유와 함께 남깁니다. ADMIN 권한이 필요합니다.
+         */
+        post: operations["adjustQuota"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1129,6 +1173,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 사용자 목록
+         * @description 회원 번호 순(최신 가입 먼저)으로 보여 줍니다. filter=SANCTIONED는 지금 유효한 제재가 있는 회원만, userId는 회원 번호 정확히 일치 검색입니다. 이메일·소셜 ID는 반환하지 않습니다. ADMIN 권한이 필요합니다.
+         */
+        get: operations["list_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 사용자 상세
+         * @description 오늘·보상 잔여 생성 횟수, 현재 제재와 제재 이력을 보여 줍니다. blocked는 유효한 계정 정지가 있다는 뜻입니다. 없는 회원 번호는 404입니다. ADMIN 권한이 필요합니다.
+         */
+        get: operations["detail_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reports": {
         parameters: {
             query?: never;
@@ -1140,7 +1224,7 @@ export interface paths {
          * 신고 목록
          * @description 글 단위로 묶은 신고 목록입니다. status=PENDING은 대기 신고가 있는 글, DONE은 처리가 끝난 글입니다. 신고 많은 순으로 정렬합니다. pendingCount는 대기 신고가 있는 글 수로 메뉴 숫자와 같습니다. ADMIN 권한이 필요합니다.
          */
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1268,6 +1352,73 @@ export interface components {
         };
         FavoriteResponse: {
             favorite: boolean;
+        };
+        SatisfactionAnswerRequest: {
+            /**
+             * @description 질문 코드
+             * @example receipt_read
+             */
+            questionCode: string;
+            /**
+             * @description 점수 1(전혀 아니에요)~5(아주 그래요)
+             * @example 4
+             */
+            score: number;
+        };
+        SatisfactionReviewRequest: {
+            /**
+             * @description 과제 키(recipe·receipt·meal)
+             * @example recipe
+             */
+            taskKey: string;
+            /**
+             * @description 후기 글. 최대 500자. 비워 보내면 이 과제의 후기를 지운다
+             * @example 결과가 빨리 나와서 좋았어요
+             */
+            content: string;
+        };
+        SatisfactionScoreSaveRequest: {
+            /** @description 저장할 점수. 보낸 질문만 이번 회차의 값으로 덮어쓴다(질문 12개) */
+            answers?: components["schemas"]["SatisfactionAnswerRequest"][];
+            /** @description 저장할 과제별 후기(recipe·receipt·meal). 보낸 과제만 덮어쓰고, 글이 비어 있으면 그 과제의 후기를 지운다 */
+            reviews?: components["schemas"]["SatisfactionReviewRequest"][];
+        };
+        SatisfactionReviewItem: {
+            /**
+             * @description 과제 키(recipe·receipt·meal)
+             * @example recipe
+             */
+            taskKey: string;
+            /**
+             * @description 후기 글
+             * @example 결과가 빨리 나와서 좋았어요
+             */
+            content: string;
+        };
+        SatisfactionScoreItem: {
+            /**
+             * @description 질문 코드
+             * @example receipt_read
+             */
+            questionCode: string;
+            /**
+             * Format: int32
+             * @description 점수 1~5
+             * @example 4
+             */
+            score: number;
+        };
+        SatisfactionScoreResponse: {
+            /**
+             * Format: int32
+             * @description 회차. 서버가 한국 날짜로 정한다(1차 12/2, 2차 12/7부터)
+             * @example 1
+             */
+            round: number;
+            /** @description 저장한 점수. 질문 코드 순 */
+            scores: components["schemas"]["SatisfactionScoreItem"][];
+            /** @description 저장한 과제별 후기. 과제 키 순. 비워 둔 과제는 나오지 않는다 */
+            reviews: components["schemas"]["SatisfactionReviewItem"][];
         };
         OnboardingRequest: {
             /** Format: int32 */
@@ -1601,6 +1752,15 @@ export interface components {
             code: string;
             redirectUri: string;
             state?: string;
+        };
+        GenerationQuotaAdjustmentRequest: {
+            /** Format: int32 */
+            delta: number;
+            reason?: string;
+        };
+        GenerationQuotaAdjustmentResponse: {
+            /** Format: int32 */
+            rewardRemaining: number;
         };
         UpdateProfileRequest: {
             /** Format: int32 */
@@ -2069,6 +2229,70 @@ export interface components {
         CartItemsResponse: {
             items: components["schemas"]["CartItemResponse"][];
         };
+        AdminUserPage: {
+            content: components["schemas"]["AdminUserSummary"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            hasNext: boolean;
+        };
+        AdminUserSanctionSummary: {
+            type: string;
+            /** Format: date-time */
+            endsAt: string;
+        };
+        AdminUserSummary: {
+            /** Format: int64 */
+            userId: number;
+            provider: string;
+            /** Format: date */
+            joinedAt: string;
+            plan: string;
+            /** Format: int64 */
+            violationCount: number;
+            sanction: components["schemas"]["AdminUserSanctionSummary"];
+            /** Format: date-time */
+            deletedAt: string;
+        };
+        AdminUserCurrentSanction: {
+            /** Format: int32 */
+            level: number;
+            type: string;
+            /** Format: date-time */
+            endsAt: string;
+        };
+        AdminUserDetail: {
+            /** Format: int64 */
+            userId: number;
+            provider: string;
+            /** Format: date */
+            joinedAt: string;
+            /** Format: date-time */
+            deletedAt: string;
+            quota: components["schemas"]["AdminUserQuota"];
+            currentSanction: components["schemas"]["AdminUserCurrentSanction"];
+            sanctions: components["schemas"]["AdminUserSanction"][];
+        };
+        AdminUserQuota: {
+            /** Format: int32 */
+            todayRemaining: number;
+            /** Format: int32 */
+            rewardRemaining: number;
+            blocked: boolean;
+        };
+        AdminUserSanction: {
+            /** Format: int32 */
+            level: number;
+            type: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            sharedRecipeTitle: string;
+        };
         AdminReportItem: {
             /** Format: int64 */
             sharedRecipeId: number;
@@ -2525,6 +2749,82 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["FavoriteResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getSatisfactionScores: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SatisfactionScoreResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    saveSatisfactionScores: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SatisfactionScoreSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SatisfactionScoreResponse"];
                 };
             };
             /** @description 오류 응답 */
@@ -3694,6 +3994,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["OAuthLoginResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adjustQuota: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerationQuotaAdjustmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GenerationQuotaAdjustmentResponse"];
                 };
             };
             /** @description 오류 응답 */
@@ -4935,6 +5277,85 @@ export interface operations {
         };
     };
     list_5: {
+        parameters: {
+            query?: {
+                filter?: "ALL" | "SANCTIONED";
+                userId?: number;
+                page?: number;
+                size?: number;
+            };
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminUserPage"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    detail_4: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminUserDetail"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_6: {
         parameters: {
             query?: {
                 status?: "PENDING" | "DONE";

@@ -1,11 +1,12 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 
-import { CheckCircleIcon } from "@solar-icons/react/bold";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { BottomBar } from "@/components/BottomBar/BottomBar";
+import { Button } from "@/components/Button/Button";
 import { Checkbox } from "@/components/Checkbox/Checkbox";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { api, unwrap } from "@/lib/api/client";
@@ -14,6 +15,7 @@ import {
   getTestSession,
   startTestSession,
   subscribeTestSession,
+  TEST_RATING_PATH,
   TEST_TASKS,
   toggleTestTaskDone,
 } from "@/lib/test-session";
@@ -26,10 +28,12 @@ const PROFILE_KEY = ["test", "profile"] as const;
 
 /**
  * 1·2차 테스트 진입(/test, 피그마에 없는 임시 화면). 테스트 계정으로 로그인하면 과제 3개를 순서대로 보여 준다.
- * 과제를 누르면 실제 화면으로 가고, 화면 아래 "과제 목록" 버튼(TestTaskReturnButton)으로 돌아온다.
- * "완료했어요" 표시는 테스터 안내용이고, 성공·실패 수치는 서버 이벤트로 센다.
+ * 아래 큰 버튼 하나("시작하기")로 과제를 차례로 진행하고(AI 레시피 → 영수증 → 식단표), 화면 아래 "과제 목록" 버튼(TestTaskReturnButton)으로 돌아온다.
+ * 3개를 모두 마치면 버튼이 "테스트 완료"로 바뀌고 별점 페이지(/test/rating)로 간다(피그마 테스트 페이지 Frame 7535·7536).
+ * 체크 표시는 테스터 안내용이고, 성공·실패 수치는 서버 이벤트로 센다.
  */
 export function TestHomeContainer() {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const session = useSyncExternalStore(subscribeTestSession, getTestSession, () => null);
   // 테스트 계정(provider TEST)으로 로그인돼 있는지 본다. 401이면 로그인 입력란을 보인다
@@ -66,6 +70,12 @@ export function TestHomeContainer() {
   const doneCount = session
     ? TEST_TASKS.filter((task) => session.done.includes(task.id)).length
     : 0;
+  const allDone = doneCount === TEST_TASKS.length;
+  // "시작하기"는 아직 안 한 첫 과제로 간다(순서: AI 레시피 → 영수증 → 식단표). 3개를 모두 마치면 "테스트 완료"로 별점 페이지에 간다
+  const nextTask = session ? TEST_TASKS.find((task) => !session.done.includes(task.id)) : undefined;
+  const handleStart = () => {
+    router.push(nextTask ? nextTask.href : TEST_RATING_PATH);
+  };
 
   return (
     <main className={styles.main}>
@@ -102,26 +112,18 @@ export function TestHomeContainer() {
               const checkboxId = `test-task-${task.id}`;
               return (
                 <li key={task.id} className={styles.card} data-done={done || undefined}>
-                  <span className={styles.number} aria-hidden="true">
-                    {done ? <CheckCircleIcon /> : index + 1}
-                  </span>
-                  <div className={styles.body}>
-                    <h3 className={styles.taskTitle}>{task.title}</h3>
-                    <p className={styles.taskDescription}>{task.description}</p>
-                    <div className={styles.actions}>
-                      <Link href={task.href} className={styles.start}>
-                        시작하기
-                      </Link>
-                      <label htmlFor={checkboxId} className={styles.doneLabel}>
-                        <Checkbox
-                          id={checkboxId}
-                          checked={done}
-                          onChange={() => toggleTestTaskDone(task.id)}
-                        />
-                        완료했어요
-                      </label>
-                    </div>
-                  </div>
+                  <Checkbox
+                    id={checkboxId}
+                    checked={done}
+                    onChange={() => toggleTestTaskDone(task.id)}
+                    aria-label={`${task.title} 완료`}
+                  />
+                  <label htmlFor={checkboxId} className={styles.body}>
+                    <span className={styles.taskTitle}>
+                      {index + 1}. {task.title}
+                    </span>
+                    <span className={styles.taskDescription}>{task.description}</span>
+                  </label>
                 </li>
               );
             })}
@@ -130,6 +132,10 @@ export function TestHomeContainer() {
           <TextButton tone="neutral" className={styles.switch} onClick={handleSwitchAccount}>
             다른 계정으로 로그인
           </TextButton>
+
+          <BottomBar>
+            <Button onClick={handleStart}>{allDone ? "테스트 완료" : "시작하기"}</Button>
+          </BottomBar>
         </section>
       ) : (
         <TestAccountLoginForm onLoggedIn={handleLoggedIn} />
