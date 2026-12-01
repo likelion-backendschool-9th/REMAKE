@@ -65,6 +65,8 @@ export function RatingContainer({ mode }: RatingContainerProps) {
   const saved = useSatisfactionScoresQuery();
   const save = useSaveSatisfactionScoresMutation();
   const [failure, setFailure] = useState<string | null>(null);
+  // 보내는 중에 저장 결과로 조회 캐시가 12개로 바뀌어도 "이미 보냈으면 읽기 화면으로" 이동이 완료 안내(done) 이동을 덮어쓰지 않게 표시해 둔다
+  const [sending, setSending] = useState(false);
   const isView = mode === "view";
 
   const { register, handleSubmit, control, reset } = useForm<RatingFormValues>({
@@ -89,11 +91,12 @@ export function RatingContainer({ mode }: RatingContainerProps) {
         (savedReviews ?? []).map((review) => [reviewKey(review.taskKey), review.content]),
       ),
     });
-    if (!isView && hasSavedAll) router.replace("/test/rating/view");
-  }, [savedScores, savedReviews, hasSavedAll, isView, reset, router]);
+    if (!isView && hasSavedAll && !sending) router.replace("/test/rating/view");
+  }, [savedScores, savedReviews, hasSavedAll, isView, sending, reset, router]);
 
   const onSubmit = async (formValues: RatingFormValues) => {
     setFailure(null);
+    setSending(true);
     try {
       await save.mutateAsync({
         answers: QUESTION_CODES.map((code) => ({
@@ -108,6 +111,7 @@ export function RatingContainer({ mode }: RatingContainerProps) {
       });
       router.replace("/test/rating/done");
     } catch (error) {
+      setSending(false);
       setFailure(getErrorMessage(error));
     }
   };
