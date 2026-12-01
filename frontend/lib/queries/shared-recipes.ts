@@ -3,6 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { api, isApiError, unwrap } from "@/lib/api/client";
 import { FIRST_PAGE, flattenPages, getNextPageParam, PAGE_SIZE } from "@/lib/api/paging";
 import type { components } from "@/lib/api/schema";
+import { env } from "@/lib/env";
 
 import { cartKeys } from "./cart";
 import { type RecipeDetailData, recipeKeys } from "./recipes";
@@ -13,6 +14,13 @@ type SharedRankingData = components["schemas"]["Ranking"];
 export type SharedRankingSort = "popular" | "latest";
 /** 인기순 화면·검색은 1~10위만 표시한다(2026-12-01 사용자 결정). */
 export const POPULAR_RANKING_LIMIT = 10;
+
+/** 공유 사진도 로컬에서는 API 서버(8080), 운영에서는 같은 도메인으로 요청한다. */
+function sharedPhotoUrl(imageUrl: string): string {
+  return imageUrl.startsWith("/api/")
+    ? `${env.apiBaseUrl.replace(/\/$/, "")}${imageUrl}`
+    : imageUrl;
+}
 
 // 랭킹(#113)·내 공유 글(#299)에서도 같은 목록 키를 사용한다.
 export const sharedRecipeKeys = {
@@ -31,6 +39,10 @@ export function useWeeklyTopQuery() {
     queryFn: async ({ signal }) =>
       unwrap(await api.GET("/api/v1/user/shared-recipes/weekly-top", { signal })),
     staleTime: 5 * 60 * 1000,
+    select: (data) => ({
+      ...data,
+      items: data.items.map((item) => ({ ...item, imageUrl: sharedPhotoUrl(item.imageUrl) })),
+    }),
   });
 }
 
@@ -70,6 +82,7 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
             )
             .map((item) => ({
               ...item,
+              imageUrl: sharedPhotoUrl(item.imageUrl),
               rank: item.rank ?? null,
               rankChange: item.rankChange ?? null,
             })),
