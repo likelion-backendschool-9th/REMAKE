@@ -14,11 +14,6 @@
   font: var(--font-assist);
 }
 
-/* 내용-버튼 간격 space/20(내용 안 간격 4에 16을 더한다) */
-.confirm {
-  margin-top: var(--space-16);
-}
-
 .srOnly {
   position: absolute;
   width: 1px;

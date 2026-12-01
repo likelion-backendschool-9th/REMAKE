@@ -34,6 +34,7 @@ type SelectSheetProps<T extends string> = {
 /**
  * 피그마 디자인 시스템 > 6. 겹쳐 뜨는 것 > 바텀시트/선택.
  * 단일(재료 위치·종류·식단 목적·커스텀 옵션), 복수(넣을 끼니), 위험(신고).
+ * 확인 버튼은 시트 아래에 고정하고 항목 목록만 스크롤한다(BottomSheet footer).
  */
 export function SelectSheet<T extends string>({
   isOpen,
@@ -48,45 +49,13 @@ export function SelectSheet<T extends string>({
   notice,
   disabled = false,
 }: SelectSheetProps<T>) {
-  return (
-    <BottomSheet isOpen={isOpen} onClose={onClose} title={title}>
-      {/* 열 때마다 고른 값을 처음 상태로 되돌리려고 isOpen일 때만 그린다 */}
-      {isOpen && (
-        <SelectSheetBody
-          disabled={disabled}
-          options={options}
-          defaultValues={defaultValues}
-          onConfirm={onConfirm}
-          multiple={multiple}
-          tone={tone}
-          confirmLabel={confirmLabel}
-          notice={notice}
-          title={title}
-        />
-      )}
-    </BottomSheet>
-  );
-}
-
-function SelectSheetBody<T extends string>({
-  options,
-  defaultValues,
-  onConfirm,
-  multiple,
-  tone,
-  confirmLabel,
-  notice,
-  title,
-  disabled,
-}: Pick<
-  SelectSheetProps<T>,
-  "options" | "defaultValues" | "onConfirm" | "notice" | "title" | "disabled"
-> & {
-  multiple: boolean;
-  tone: "primary" | "danger";
-  confirmLabel: string;
-}) {
   const [selected, setSelected] = useState<T[]>(() => [...defaultValues]);
+  // 열 때마다 고른 값을 처음 상태(defaultValues)로 되돌린다. 열림이 바뀐 렌더에서 바로 맞춘다
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) setSelected([...defaultValues]);
+  }
   const name = useId();
   const isEmpty = selected.length === 0;
   // 피그마 신고 시트(위험)는 아무것도 안 골라도 버튼이 빨갛다. 누를 수 없다는 건 aria-disabled로만 알린다
@@ -100,7 +69,23 @@ function SelectSheetBody<T extends string>({
   };
 
   return (
-    <>
+    <BottomSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      title={title}
+      footer={
+        <Button
+          tone={tone}
+          disabled={disabled || (isEmpty && !keepsColorWhenEmpty)}
+          aria-disabled={(isEmpty && keepsColorWhenEmpty) || undefined}
+          onClick={() => {
+            if (!disabled && !isEmpty) onConfirm(selected);
+          }}
+        >
+          {confirmLabel}
+        </Button>
+      }
+    >
       <fieldset className={styles.options}>
         <legend className={styles.srOnly}>{title}</legend>
         {options.map((option) => (
@@ -119,17 +104,6 @@ function SelectSheetBody<T extends string>({
         ))}
       </fieldset>
       {notice && <p className={styles.notice}>{notice}</p>}
-      <Button
-        tone={tone}
-        className={styles.confirm}
-        disabled={disabled || (isEmpty && !keepsColorWhenEmpty)}
-        aria-disabled={(isEmpty && keepsColorWhenEmpty) || undefined}
-        onClick={() => {
-          if (!disabled && !isEmpty) onConfirm(selected);
-        }}
-      >
-        {confirmLabel}
-      </Button>
-    </>
+    </BottomSheet>
   );
 }
