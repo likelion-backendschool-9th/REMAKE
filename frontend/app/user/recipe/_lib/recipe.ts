@@ -103,8 +103,22 @@ export function recipeResultPath(recipeId: number): string {
 }
 
 /** 공유 레시피 상세 주소(p4.1.4.1) */
-export function sharedRecipePath(sharedRecipeId: number): string {
-  return `${SHARED_RECIPES_PATH}/${sharedRecipeId}`;
+export function sharedRecipePath(
+  sharedRecipeId: number,
+  context?: { from: "top3" | "ranking" | "search"; rank: number | null },
+): string {
+  const path = `${SHARED_RECIPES_PATH}/${sharedRecipeId}`;
+  if (!context) return path;
+  const rank = context.rank;
+  const bucket =
+    rank !== null && rank > 0 && rank <= 100
+      ? rank <= 3
+        ? "1-3"
+        : rank <= 10
+          ? "4-10"
+          : "11-100"
+      : "none";
+  return `${path}?from=${context.from}&rankBucket=${bucket}`;
 }
 
 /**

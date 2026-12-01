@@ -698,12 +698,16 @@ export interface paths {
     };
     /**
      * 익명 공유 상세
-     * @description 공개 게시글의 조리 내용과 내 냉장고 재료명 기준 보유 여부를 조회합니다. 작성자 식별정보는 반환하지 않습니다.
+     * @description 공개 게시글과 본인의 숨김 글을 조회합니다. canDelete는 작성자 메뉴 표시용이며 작성자 식별정보는 반환하지 않습니다. 숨김 글의 imageUrl은 null입니다.
      */
     get: operations["detail"];
     put?: never;
     post?: never;
-    delete?: never;
+    /**
+     * 내 공유 글 삭제
+     * @description 공유 제목·사진을 제거하고 원본·타인 저장·장바구니·최소 이력을 보존합니다. 본인 삭제 글 재호출도 204, 타인·없는 글은 404입니다.
+     */
+    delete: operations["delete_3"];
     options?: never;
     head?: never;
     patch?: never;
@@ -741,6 +745,26 @@ export interface paths {
      * @description popular는 이번 주 유효 저장이 1건 이상인 공개 글의 TOP 100 안에서 제목을 검색하며 전체 순위를 유지합니다. latest는 저장 수와 관계없이 전체 공개 글의 공유 시각순이며 rank·rankChange는 null입니다. rankChange는 지난주 순위 - 현재 순위입니다.
      */
     get: operations["ranking"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/user/shared-recipes/mine": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * 내 공유 글 목록
+     * @description 본인의 공개·숨김 글을 최신 공유 시각·ID 내림차순으로 반환합니다. 삭제 글은 제외하고 숨김 글의 imageUrl은 null입니다.
+     */
+    get: operations["mine"];
     put?: never;
     post?: never;
     delete?: never;
@@ -844,7 +868,7 @@ export interface paths {
     put?: never;
     post?: never;
     /** 영수증 삭제 */
-    delete: operations["delete_3"];
+    delete: operations["delete_4"];
     options?: never;
     head?: never;
     patch?: never;
@@ -1096,7 +1120,7 @@ export interface paths {
      * @description 오늘부터의 내 식단 칸 하나를 지웁니다. 칸의 레시피와 장바구니 항목은 남습니다.
      *     거절: 지난 날짜 PAST_DATE_NOT_ALLOWED, 없거나 내 칸이 아님(덮어쓰기로 지워진 칸 포함) SLOT_NOT_FOUND.
      */
-    delete: operations["delete_4"];
+    delete: operations["delete_5"];
     options?: never;
     head?: never;
     patch?: never;
@@ -1310,6 +1334,11 @@ export interface components {
       expirationDate?: string;
       purchaseQuantity?: number;
       volume?: components["schemas"]["ReceiptCreateVolume"];
+      /** @enum {string} */
+      packageUnit?: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET";
+      unitsPerPackage?: number;
+      /** @enum {string} */
+      confirmedUnit?: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET";
     };
     ReceiptCreateRequest: {
       /** Format: date */
@@ -1360,6 +1389,10 @@ export interface components {
       price: number;
       purchaseQuantity?: number | null;
       volume?: components["schemas"]["Volume"];
+      /** @enum {string|null} */
+      packageUnit?: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET" | null;
+      unitsPerPackage?: number | null;
+      requiresQuantityConfirmation: boolean;
       /** @enum {string} */
       categoryCode:
         | "VEGETABLE"
@@ -1679,7 +1712,7 @@ export interface components {
       /** Format: int64 */
       id: number;
       title: string;
-      imageUrl: string;
+      imageUrl?: string | null;
       /** Format: int32 */
       servings: number;
       /** Format: int32 */
@@ -1690,6 +1723,7 @@ export interface components {
       /** Format: int64 */
       saveCount: number;
       saved: boolean;
+      canDelete: boolean;
     };
     SharedRecipeIngredient: {
       name: string;
@@ -1756,6 +1790,27 @@ export interface components {
       extraIngredientCount: number;
       /** Format: date-time */
       sharedAt: string;
+    };
+    MySharedRecipeItem: {
+      /** Format: int64 */
+      id: number;
+      title: string;
+      imageUrl?: string | null;
+      /** @enum {string} */
+      status: "VISIBLE" | "HIDDEN" | "DELETED";
+      /** Format: date-time */
+      sharedAt: string;
+      canDelete: boolean;
+    };
+    PageResponseMySharedRecipeItem: {
+      content: components["schemas"]["MySharedRecipeItem"][];
+      /** Format: int32 */
+      page: number;
+      /** Format: int32 */
+      size: number;
+      /** Format: int64 */
+      totalElements: number;
+      hasNext: boolean;
     };
     SavedRecipeItemResponse: {
       /** Format: int64 */
@@ -3914,6 +3969,42 @@ export interface operations {
       };
     };
   };
+  delete_3: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description 클라이언트 플랫폼 */
+        "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+        /** @description 앱 버전 */
+        "X-App-Version"?: string;
+        /** @description 현재 화면 코드 */
+        "X-Screen"?: string;
+      };
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description 오류 응답 */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
   weeklyTop: {
     parameters: {
       query?: never;
@@ -3978,6 +4069,45 @@ export interface operations {
         };
         content: {
           "*/*": components["schemas"]["Ranking"];
+        };
+      };
+      /** @description 오류 응답 */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  mine: {
+    parameters: {
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      header?: {
+        /** @description 클라이언트 플랫폼 */
+        "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+        /** @description 앱 버전 */
+        "X-App-Version"?: string;
+        /** @description 현재 화면 코드 */
+        "X-Screen"?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["PageResponseMySharedRecipeItem"];
         };
       };
       /** @description 오류 응답 */
@@ -4184,7 +4314,7 @@ export interface operations {
       };
     };
   };
-  delete_3: {
+  delete_4: {
     parameters: {
       query?: never;
       header?: {
@@ -4690,7 +4820,7 @@ export interface operations {
       };
     };
   };
-  delete_4: {
+  delete_5: {
     parameters: {
       query?: never;
       header?: {
