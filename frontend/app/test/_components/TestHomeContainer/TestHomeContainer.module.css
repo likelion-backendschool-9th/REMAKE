@@ -116,32 +116,52 @@
 .reportList {
   display: flex;
   flex-direction: column;
-  gap: var(--space-8);
+  gap: var(--space-16);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* 피그마 Frame 7535: 내용 한 줄, 그 아래 주소(왼쪽)·심각도(오른쪽). 계정·시각은 그 아래 덧붙임 */
 .report {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-12);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-sm);
+}
+
+.reportMessage {
+  color: var(--color-text-title);
+  font: var(--font-content);
+  overflow-wrap: anywhere;
 }
 
 .reportMeta {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: var(--space-8);
-  color: var(--color-text-primary);
-  font: var(--font-assist-strong);
+  font: var(--font-assist);
 }
 
-.reportPath,
-.reportMessage {
+.reportPath {
+  min-width: 0;
   color: var(--color-text-body);
-  font: var(--font-assist);
   overflow-wrap: anywhere;
+}
+
+.reportSeverity {
+  flex-shrink: 0;
+  color: var(--color-text-body);
+}
+
+.reportSub {
+  color: var(--color-text-sub);
+  font: var(--font-assist);
+}
+
+/* 서버 저장에 실패한 신고. 진행자가 이 기기에서 옮겨 적을 대상 */
+.reportUnsent {
+  margin-left: var(--space-8);
+  color: var(--color-text-danger);
+  font: var(--font-assist-strong);
 }

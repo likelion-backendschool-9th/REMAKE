@@ -9,8 +9,11 @@ import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import {
   addTestBugReport,
+  BUG_REPORT_PATH_MAX,
   BUG_SEVERITIES,
   type BugSeverity,
+  formatBugReportAddress,
+  markTestBugReportSent,
 } from "@/lib/test-bug-reports";
 import {
   getTestSession,
@@ -19,25 +22,39 @@ import {
   subscribeTestSession,
 } from "@/lib/test-session";
 
+import { useReportTestBugMutation } from "./queries";
+
 import styles from "./BugReportButton.module.css";
 
 const MESSAGE_MAX = 500;
 
+type ToastMessage = { text: string; variant: "success" | "error" };
+
 /**
- * 1·2차 테스트 중 /user 화면 오른쪽 아래 "버그 신고" 버튼. 누르면 설명과 심각도 4단계를 받는 바텀 시트.
- * 이 탭에서 /test를 연 뒤에만 보인다. 신고는 이 기기에만 남고, 이용 기록 이벤트에는 넣지 않는다.
+ * 1·2차 테스트 중 /user 화면 왼쪽 아래 "버그 신고" 버튼("과제 리스트" 위). 누르면 지금 페이지 주소, 설명, 심각도 4단계를 받는 바텀 시트.
+ * 이 탭에서 /test를 연 뒤에만 보인다. "보내기"는 먼저 이 기기에 남기고 서버에 저장한다(#460).
+ * 서버 저장이 실패해도 이 기기의 /test 목록에 "서버 저장 안 됨"으로 남는다. 내용은 이용 기록 이벤트에 넣지 않는다.
  */
 export function BugReportButton() {
   const session = useSyncExternalStore(subscribeTestSession, getTestSession, () => null);
   const enteredFromTest = useSyncExternalStore(subscribeTestEntered, hasTestEntered, () => false);
   const [isOpen, setIsOpen] = useState(false);
+  const [path, setPath] = useState("");
   const [message, setMessage] = useState("");
   const [severity, setSeverity] = useState<BugSeverity | null>(null);
-  const toast = useTimedToast<string>();
+  const report = useReportTestBugMutation();
+  const toast = useTimedToast<ToastMessage>();
 
   if (!session || !enteredFromTest) return null;
 
+  const open = () => {
+    // 시트를 연 순간의 페이지를 신고한다(시트가 열린 동안 주소가 바뀌어도 그대로)
+    setPath(`${window.location.pathname}${window.location.search}`.slice(0, BUG_REPORT_PATH_MAX));
+    setIsOpen(true);
+  };
+
   const close = () => {
+    if (report.isPending) return;
     setIsOpen(false);
     setMessage("");
     setSeverity(null);
@@ -45,20 +62,32 @@ export function BugReportButton() {
 
   const submit = () => {
     const text = message.trim();
-    if (!text || !severity) return;
-    addTestBugReport({
-      loginId: session.loginId,
-      path: `${window.location.pathname}${window.location.search}`,
-      severity,
-      message: text,
-    });
-    close();
-    toast.show("버그 신고를 남겼어요");
+    if (!text || !severity || report.isPending) return;
+    const localId = addTestBugReport({ loginId: session.loginId, path, severity, message: text });
+    report.mutate(
+      { severity, pagePath: path, content: text },
+      {
+        onSuccess: () => {
+          markTestBugReportSent(localId);
+          toast.show({ text: "버그 신고를 보냈어요", variant: "success" });
+        },
+        onError: () =>
+          toast.show({
+            text: "서버에 보내지 못했어요. 이 기기에는 남겨 뒀어요",
+            variant: "error",
+          }),
+        onSettled: () => {
+          setIsOpen(false);
+          setMessage("");
+          setSeverity(null);
+        },
+      },
+    );
   };
 
   return (
     <>
-      <button type="button" className={styles.button} onClick={() => setIsOpen(true)}>
+      <button type="button" className={styles.button} onClick={open}>
         버그 신고
       </button>
 
@@ -67,7 +96,12 @@ export function BugReportButton() {
         onClose={close}
         title="버그 신고"
         footer={
-          <Button size="md" disabled={!message.trim() || !severity} onClick={submit}>
+          <Button
+            size="md"
+            disabled={!message.trim() || !severity}
+            isLoading={report.isPending}
+            onClick={submit}
+          >
             보내기
           </Button>
         }
@@ -79,6 +113,10 @@ export function BugReportButton() {
             submit();
           }}
         >
+          <div className={styles.field}>
+            <span className={styles.label}>지금 페이지</span>
+            <p className={styles.address}>{formatBugReportAddress(path)}</p>
+          </div>
           <label className={styles.field}>
             <span className={styles.label}>무슨 일이 있었나요?</span>
             <textarea
@@ -109,8 +147,8 @@ export function BugReportButton() {
 
       {toast.value && (
         <div className={styles.toastArea}>
-          <Toast variant="success" isLeaving={toast.isLeaving} onLeft={toast.remove}>
-            {toast.value}
+          <Toast variant={toast.value.variant} isLeaving={toast.isLeaving} onLeft={toast.remove}>
+            {toast.value.text}
           </Toast>
         </div>
       )}
