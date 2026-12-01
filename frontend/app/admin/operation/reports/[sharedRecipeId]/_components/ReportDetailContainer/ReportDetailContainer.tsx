@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -13,6 +13,8 @@ import { InfoBox } from "@/components/InfoBox/InfoBox";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
+import { isApiError } from "@/lib/api/errors";
+import { getErrorMessage } from "@/lib/error-messages";
 
 import { AdminCard } from "../../../../../_components/AdminCard/AdminCard";
 import { AdminLoadError } from "../../../../../_components/AdminLoadError/AdminLoadError";
@@ -28,6 +30,7 @@ import {
   REPORT_RESULT_TONE,
   type ReportAction,
   type ReportDetail,
+  type SanctionLevel,
   summarizeReasons,
 } from "../../../_lib/reports";
 
@@ -56,20 +59,28 @@ type ReportDetailContainerProps = {
   initialAction?: ReportAction;
   /** 미리보기에서 토스트를 바로 띄울 때 쓴다(처리 완료 / 이미 처리됨) */
   initialToast?: "handled" | "alreadyHandled";
+  /** 확인창에서 고른 처리를 보낸다(API 67). 실패하면 던진다. 없으면(미리보기) 토스트만 띄운다 */
+  onAction?: (action: ReportAction) => Promise<unknown>;
+  /** 처리 요청 중이면 처리 버튼과 확인창을 막는다(중복 클릭 방지) */
+  isActionPending?: boolean;
 };
 
 /**
  * a4.1 신고 상세. 왼쪽은 글 내용, 오른쪽은 신고 내역과 작성자 제재 상태.
  * 처리 대기면 위반(숨김)·문제 없음·글 삭제 중 하나를 확인창을 거쳐 고르고, 처리 끝난 글은 처리 결과만 보인다.
- * 처리 API(67)는 아직 붙이지 않아 확인 뒤에는 토스트만 띄운다
+ * 처리 성공은 결과 토스트, 이미 처리된 글(409)은 안내 토스트 뒤 목록을 새로 받는다(onAction이 캐시를 갱신)
  */
 export function ReportDetailContainer({
   report,
   hasError = false,
   initialAction,
   initialToast,
+  onAction,
+  isActionPending = false,
 }: ReportDetailContainerProps) {
   const [action, setAction] = useState<ReportAction | null>(initialAction ?? null);
+  // 같은 틱의 연속 클릭은 다시 그려지기 전이라 상태로 막지 못하므로, 보내는 중인지를 ref로도 본다
+  const submittingRef = useRef(false);
   const toast = useTimedToast<ToastMessage>(
     initialToast === "handled"
       ? RESULT_TOAST.VIOLATION
@@ -78,10 +89,28 @@ export function ReportDetailContainer({
         : null,
   );
 
-  const handleConfirm = () => {
-    if (!action) return;
-    setAction(null);
-    toast.show(RESULT_TOAST[action]);
+  const handleConfirm = async () => {
+    if (!action || isActionPending || submittingRef.current) return;
+    if (!onAction) {
+      setAction(null);
+      toast.show(RESULT_TOAST[action]);
+      return;
+    }
+    submittingRef.current = true;
+    try {
+      await onAction(action);
+      setAction(null);
+      toast.show(RESULT_TOAST[action]);
+    } catch (error) {
+      setAction(null);
+      toast.show(
+        isApiError(error) && error.code === "REPORT_ALREADY_HANDLED"
+          ? ALREADY_HANDLED_TOAST
+          : { variant: "error", message: getErrorMessage(error) },
+      );
+    } finally {
+      submittingRef.current = false;
+    }
   };
 
   return (
@@ -104,16 +133,21 @@ export function ReportDetailContainer({
 
             <div className={styles.side}>
               <ReportListCard report={report} />
-              <AuthorCard report={report} onChoose={(next) => setAction(next)} />
+              <AuthorCard
+                report={report}
+                isPending={isActionPending}
+                onChoose={(next) => setAction(next)}
+              />
             </div>
           </div>
 
           {action && (
             <ActionConfirm
               action={action}
-              violationCount={report.author.violationCount}
+              nextLevel={report.nextSanctionLevel}
+              isPending={isActionPending}
               onClose={() => setAction(null)}
-              onConfirm={handleConfirm}
+              onConfirm={() => void handleConfirm()}
             />
           )}
         </>
@@ -248,6 +282,7 @@ function ReportListCard({ report }: { report: ReportDetail }) {
 
 type AuthorCardProps = {
   report: ReportDetail;
+  isPending: boolean;
   onChoose: (action: ReportAction) => void;
 };
 
@@ -255,7 +290,7 @@ type AuthorCardProps = {
  * 오른쪽 아래 카드: 작성자의 확정된 위반·현재 제재와 처리 영역.
  * 처리 대기면 안내 문구와 처리 버튼, 처리 끝났으면 처리 결과만 보인다
  */
-function AuthorCard({ report, onChoose }: AuthorCardProps) {
+function AuthorCard({ report, isPending, onChoose }: AuthorCardProps) {
   const { author, handled } = report;
 
   return (
@@ -285,18 +320,23 @@ function AuthorCard({ report, onChoose }: AuthorCardProps) {
         </div>
       ) : (
         <>
-          <InfoBox variant="gray">{getNextSanctionNotice(author.violationCount)}</InfoBox>
+          <InfoBox variant="gray">{getNextSanctionNotice(report.nextSanctionLevel)}</InfoBox>
 
           <div className={styles.actions}>
-            <Button tone="danger" size="lg" onClick={() => onChoose("VIOLATION")}>
+            <Button
+              tone="danger"
+              size="lg"
+              disabled={isPending}
+              onClick={() => onChoose("VIOLATION")}
+            >
               위반으로 처리하기
             </Button>
 
             <div className={styles.secondary}>
-              <TextButton tone="neutral" onClick={() => onChoose("NO_ISSUE")}>
+              <TextButton tone="neutral" disabled={isPending} onClick={() => onChoose("NO_ISSUE")}>
                 문제 없음으로 처리하기
               </TextButton>
-              <TextButton tone="danger" onClick={() => onChoose("DELETED")}>
+              <TextButton tone="danger" disabled={isPending} onClick={() => onChoose("DELETED")}>
                 글 삭제하기
               </TextButton>
             </div>
@@ -309,14 +349,15 @@ function AuthorCard({ report, onChoose }: AuthorCardProps) {
 
 type ActionConfirmProps = {
   action: ReportAction;
-  violationCount: number;
+  nextLevel: SanctionLevel | null;
+  isPending: boolean;
   onClose: () => void;
   onConfirm: () => void;
 };
 
 /** 처리 확인창. 위험한 처리(위반·삭제)는 빨강, 문제 없음은 파랑 */
-function ActionConfirm({ action, violationCount, onClose, onConfirm }: ActionConfirmProps) {
-  const copy = getActionCopy(action, violationCount);
+function ActionConfirm({ action, nextLevel, isPending, onClose, onConfirm }: ActionConfirmProps) {
+  const copy = getActionCopy(action, nextLevel);
 
   return (
     <ConfirmModal
@@ -328,6 +369,7 @@ function ActionConfirm({ action, violationCount, onClose, onConfirm }: ActionCon
       message={copy.message}
       confirmLabel={copy.confirmLabel}
       tone={copy.tone}
+      isPending={isPending}
     />
   );
 }
