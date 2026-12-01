@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { CheckIcon } from "@solar-icons/react/linear";
 
+import { todayInKst } from "@/lib/dayjs";
 import {
   dismissTestRatingPrompt,
   getTestSession,
@@ -22,7 +23,8 @@ import styles from "./TestRatingPrompt.module.css";
  */
 export function TestRatingPrompt() {
   const session = useSyncExternalStore(subscribeTestSession, getTestSession, () => null);
-  const visible = session?.ratingPrompt === true;
+  // 날짜가 바뀐 세션(1차에 받고 평가하지 않은 토스트)은 /test를 열거나 자동 체크가 켜지기 전이라도 보이지 않게 한다(#453 startedOn)
+  const visible = session?.ratingPrompt === true && session.startedOn === todayInKst();
 
   return (
     <div className={styles.area} role="status" aria-live="polite">

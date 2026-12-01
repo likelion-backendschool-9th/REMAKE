@@ -130,7 +130,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 - 결과는 "N명 평균 X.X점"으로 적습니다. 그룹당 10명이라 작은 차이는 의미를 두지 않습니다.
 - 후기 글(S5)은 자유 입력입니다. 테스터가 실수로 개인정보를 쓸 수 있으니 SQL 도구에서만 읽고, 이슈나 채팅에 그대로 붙여 넣지 않습니다.
 - 화면은 테스터가 과제를 끝냈는지 확인하지 않고 점수를 저장합니다("완료"는 테스터가 직접 누르는 체크이고, `/test/rating`은 주소로 바로 열 수 있습니다). S6의 `all_tasks_succeeded`로 과제 3개를 모두 끝낸 테스터의 점수와 나머지를 나누고, 결과를 적을 때 어느 쪽을 쓴 값인지 밝힙니다.
-- 테스트 전(12/2 전)에 운영 DB에서 S0을 실행합니다. 서버는 12/7 전 날짜를 모두 1차로 저장하므로, 그전에 누가 `tester01`~`tester20`으로 점수를 저장해 두면 1차 결과에 들어가고 그 테스터는 입력 화면 대신 읽기 화면으로 넘어갑니다. S0에 행이 나오면 팀이 합의한 뒤에만 지웁니다: `DELETE FROM test_satisfaction_scores WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`, `test_satisfaction_reviews`도 같은 방식입니다. `tester21`~`tester24`는 세지 않으므로 이 계정으로 하는 스모크는 안전합니다.
+- 테스트 전(12/2 전)에 운영 DB에서 S0을 실행합니다. 서버는 12/7 전 날짜를 모두 1차로 저장하므로, 그전에 누가 `tester01`~`tester20`으로 점수를 저장해 두면 1차 결과에 들어가고 그 테스터는 입력 화면 대신 평가를 마친 안내(`/test/rating/finished`, #472)로 넘어갑니다. S0에 행이 나오면 팀이 합의한 뒤에만 지웁니다: `DELETE FROM test_satisfaction_scores WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`, `test_satisfaction_reviews`도 같은 방식입니다. `tester21`~`tester24`는 세지 않으므로 이 계정으로 하는 스모크는 안전합니다.
 
 ## 사용성 테스트 버그 신고 (#460)
 
