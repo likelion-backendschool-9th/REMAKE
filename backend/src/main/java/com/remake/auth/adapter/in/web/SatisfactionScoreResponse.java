@@ -13,11 +13,13 @@ public record SatisfactionScoreResponse(
 		@Schema(description = "저장한 점수. 질문 코드 순") List<Score> scores,
 		@Schema(description = "저장한 과제별 후기. 과제 키 순. 비워 둔 과제는 나오지 않는다") List<Review> reviews) {
 
+	@Schema(name = "SatisfactionScoreItem")
 	public record Score(
 			@Schema(description = "질문 코드", example = "receipt_read") String questionCode,
 			@Schema(description = "점수 1~5", example = "4") int score) {
 	}
 
+	@Schema(name = "SatisfactionReviewItem")
 	public record Review(
 			@Schema(description = "과제 키(recipe·receipt·meal)", example = "recipe") String taskKey,
 			@Schema(description = "후기 글", example = "결과가 빨리 나와서 좋았어요") String content) {

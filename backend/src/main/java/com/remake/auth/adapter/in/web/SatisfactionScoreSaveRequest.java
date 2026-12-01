@@ -28,6 +28,7 @@ public record SatisfactionScoreSaveRequest(
 	/** NUL 문자(\u0000)는 PostgreSQL이 문자열로 저장하지 못해 검사 없이 DB까지 가면 500이 된다 */
 	private static final String NO_NUL_REGEX = "[^\\u0000]*";
 
+	@Schema(name = "SatisfactionAnswerRequest")
 	public record Answer(
 			@Schema(description = "질문 코드", example = "receipt_read")
 			@NotBlank @Size(max = 30) String questionCode,
@@ -36,6 +37,7 @@ public record SatisfactionScoreSaveRequest(
 			@NotNull @DecimalMin("1") @DecimalMax("5") @Digits(integer = 1, fraction = 0) BigDecimal score) {
 	}
 
+	@Schema(name = "SatisfactionReviewRequest")
 	public record Review(
 			@Schema(description = "과제 키(recipe·receipt·meal)", example = "recipe")
 			@NotBlank @Size(max = 10) String taskKey,
