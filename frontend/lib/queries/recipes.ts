@@ -1,5 +1,6 @@
-// AI 레시피 생성·다시 받기·상세·저장 목록·저장·저장 취소·즐겨찾기
+// AI 레시피 생성·다시 받기·상세·요리 차감 미리보기·요리 완료·저장 목록·저장·저장 취소·즐겨찾기
 // (API 28 POST /user/recipes/generate, 29 POST /user/recipes/{id}/regenerate, 30 GET /user/recipes/{id},
+// 31 GET /user/recipes/{id}/cook-preview, 32 POST /user/recipes/{id}/cook,
 // 33 GET /user/saved-recipes, 34 PUT /user/saved-recipes/{recipeId}, 35 DELETE /user/saved-recipes/{recipeId},
 // 36 PUT /user/saved-recipes/{recipeId}/favorite, 37 DELETE /user/saved-recipes/{recipeId}/favorite).
 // 생성은 동기 응답(서버 최대 60초)이라 TIMEOUT_MS.ai(120초) fetch를 쓴다.
@@ -19,10 +20,17 @@ import type { components } from "@/lib/api/schema";
 import type { ClientEventProperties } from "@/lib/events";
 
 import { cartKeys } from "./cart";
+import { ingredientKeys } from "./ingredients";
+import { mealPlanKeys } from "./meal-plans";
 import { usageQuotaKeys } from "./usage-quotas";
 
 export type RecipeDetailData = components["schemas"]["RecipeDetailResponse"];
 export type GenerateRecipeRequestBody = components["schemas"]["GenerateRecipeRequest"];
+export type CookPreviewItemData = components["schemas"]["CookPreviewItem"];
+export type CookPreviewData = components["schemas"]["CookPreviewResponse"];
+export type CookRequestItemData = components["schemas"]["CookRequestItem"];
+export type CookRequestBody = components["schemas"]["CookRequest"];
+export type CookResponseData = components["schemas"]["CookResponse"];
 export type SavedRecipeItemData = components["schemas"]["SavedRecipeItemResponse"];
 export type SavedRecipesPageData = components["schemas"]["SavedRecipesResponse"];
 export type SaveRecipeResponseData = components["schemas"]["SaveRecipeResponse"];
@@ -47,6 +55,11 @@ export type RegenerateRecipeVariables = {
   signal?: AbortSignal;
 };
 
+export type CookRecipeVariables = {
+  recipeId: number;
+  body: CookRequestBody;
+};
+
 export type SaveRecipeVariables = {
   recipeId: number;
 };
@@ -64,6 +77,7 @@ export type ToggleFavoriteVariables = {
 export const recipeKeys = {
   all: ["recipes"] as const,
   detail: (id: number) => ["recipes", "detail", id] as const,
+  cookPreview: (id: number) => ["recipes", "cook-preview", id] as const,
   savedAll: () => ["recipes", "saved"] as const,
   savedList: (
     filter: SavedRecipeFilterParam,
@@ -192,6 +206,65 @@ export function useRegenerateRecipeMutation() {
       const prevMode = getRecipeMode(variables.recipeId);
       if (prevMode) setRecipeMode(data.id, prevMode);
       void queryClient.invalidateQueries({ queryKey: usageQuotaKeys.all });
+    },
+  });
+}
+
+/**
+ * 요리 후 차감 미리보기(API 31 GET /user/recipes/{id}/cook-preview).
+ * 레시피 재료와 짝지어진 내 냉장고 재료·차감 예정량(냉장고 단위, 단위 종류 불일치 시 null)을 돌려준다.
+ */
+export function useCookPreviewQuery(recipeId: number | null, options?: { enabled?: boolean }) {
+  const validId = recipeId !== null && Number.isInteger(recipeId) && recipeId > 0;
+  return useQuery({
+    queryKey: recipeKeys.cookPreview(recipeId ?? 0),
+    queryFn: async (): Promise<CookPreviewData> =>
+      unwrap(
+        await api.GET("/api/v1/user/recipes/{id}/cook-preview", {
+          params: { path: { id: recipeId ?? 0 } },
+        }),
+      ),
+    enabled: validId && (options?.enabled ?? true),
+  });
+}
+
+/**
+ * 선택 재료 차감·요리 완료(API 32 POST /user/recipes/{id}/cook).
+ * E25 ingredient_used·E49 cook_completed는 SERVER 이벤트라 프론트에서 중복 발행하지 않는다.
+ * 성공 시 냉장고 목록·요약·상세·미리보기·저장 목록(바로 가능)과 식단 칸 진입 시 식단표 캐시를 무효화한다.
+ */
+export function useCookRecipeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (variables: CookRecipeVariables): Promise<CookResponseData> =>
+      unwrap(
+        await api.POST("/api/v1/user/recipes/{id}/cook", {
+          params: { path: { id: variables.recipeId } },
+          body: variables.body,
+        }),
+      ),
+    onSuccess: (_data, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ingredientKeys.lists() });
+      void queryClient.invalidateQueries({ queryKey: ingredientKeys.summary() });
+      void queryClient.invalidateQueries({ queryKey: ingredientKeys.details() });
+      void queryClient.invalidateQueries({ queryKey: recipeKeys.cookPreview(variables.recipeId) });
+      void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+      if (variables.body.mealPlanSlotId !== undefined) {
+        void queryClient.invalidateQueries({ queryKey: mealPlanKeys.all });
+      }
+    },
+    onError: (error, variables) => {
+      if (!isApiError(error)) return;
+      if (error.code === "COOK_ITEM_INVALID" || error.code === "INSUFFICIENT_QUANTITY") {
+        void queryClient.invalidateQueries({
+          queryKey: recipeKeys.cookPreview(variables.recipeId),
+        });
+        void queryClient.invalidateQueries({ queryKey: ingredientKeys.lists() });
+        void queryClient.invalidateQueries({ queryKey: ingredientKeys.summary() });
+        void queryClient.invalidateQueries({ queryKey: ingredientKeys.details() });
+      } else if (error.code === "RECIPE_NOT_FOUND") {
+        void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+      }
     },
   });
 }

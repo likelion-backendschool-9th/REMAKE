@@ -12,6 +12,9 @@ import com.remake.ingredient.domain.IngredientCatalogItem;
  */
 public interface GetIngredientCatalogUseCase {
 
+	/** OCR 분류 후보로 제시할 기준 재료명 목록. */
+	List<String> getCatalogNames();
+
 	/** id로 읽는다. 없는 id는 결과에 없으니 호출한 쪽이 개수를 비교해 알맞은 오류로 바꾼다. */
 	List<IngredientCatalogItem> getCatalogItemsByIds(Collection<Long> ids);
 

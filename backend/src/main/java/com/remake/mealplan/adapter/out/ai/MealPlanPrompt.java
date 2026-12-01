@@ -9,14 +9,29 @@ import com.remake.recipe.domain.RecipeUnit;
 /**
  * 식단표 생성 시스템 지시문. 공통 지시문 4번 자리에 고른 목적 블록 하나만 넣는다.
  * <p>
- * 우선순위: 안전 → 재료 규칙 → 끼니별 규칙 → 목적 → 다양성 → 레시피 품질. 금지는 안전·문서 규칙·재료 계산만 두고,
- * 나머지는 메뉴가 너무 좁아지지 않게 "되도록·피한다"로 쓴다. 목적 규칙은 서버가 검사하지 않는다(지시만 한다).
+ * 우선순위: 안전 → 재료 규칙 → 끼니별 규칙 → 목적 → 다양성 → 레시피 품질. 금지는 안전·문서 규칙·재료 계산과
+ * "재료 1가지뿐인 요리"만 두고, 나머지는 메뉴가 너무 좁아지지 않게 "되도록·피한다"로 쓴다. 목적 규칙은 서버가 검사하지 않는다(지시만 한다).
  * 숫자는 아래 상수로 두고 실측 뒤 고친다. 문서에 목적별 기준이 없어 정한 제안이다(가이드 05 "제안은 상수로 분리").
+ * <p>
+ * 끼니 완성도(11-30): 냉장고 재료를 칸마다 하나씩 나눠 일수를 채우던 것을, 끼니마다 냉장고 재료 2~3가지와 흔한 곁재료로
+ * 제대로 된 한 끼를 만들고 주재료가 떨어지면 뒤쪽 날을 비우게 바꿨다(일수보다 완성도, 사야 할 재료는 끼니당·식단표 전체 한도 안).
+ * 재료 수는 양념·물과 쌀·면·빵을 빼고 센다(쌀과 돼지고기만 넣은 볶음밥을 1가지로 보려는 것).
  */
 final class MealPlanPrompt {
 
 	/** 아침 조리 시간(분, 되도록) */
 	static final int BREAKFAST_COOK_MINUTES = 15;
+	/** 끼니당 쓸 냉장고 재료 수(되도록 이 범위). 11-30 실측: 2로만 두면 재료 1가지 요리가 다시 늘어 2~3으로 둠 */
+	static final int FRIDGE_PER_MEAL_MIN = 2;
+	static final int FRIDGE_PER_MEAL_MAX = 3;
+	/** 끼니당 냉장고에 없는 재료 수(양념·쌀·물 빼고, 목적이 따로 정하지 않을 때) */
+	static final int PURCHASE_PER_MEAL = 2;
+	/** 식단표 전체에서 냉장고에 없는 재료 종류 수(양념·쌀·물 빼고, 목적이 따로 정하지 않을 때) */
+	static final int PURCHASE_KINDS = 8;
+	/** 한 끼 재료 수(양념·물과 쌀·면·빵 빼고, 되도록 이상) */
+	static final int MIN_CORE_INGREDIENTS = 3;
+	/** 아침 재료 수(양념·물과 쌀·면·빵 빼고, 되도록 이상) */
+	static final int BREAKFAST_MIN_CORE_INGREDIENTS = 2;
 	/** 다이어트: 1인분 기름(큰술 안팎) */
 	static final int DIET_OIL_TBSP_PER_SERVING = 1;
 	/** 다이어트: 1인분 설탕·물엿(작은술 안팎) */
@@ -27,8 +42,10 @@ final class MealPlanPrompt {
 	static final int SIMPLE_MAX_STEPS = 5;
 	/** 간편: 재료 가짓수(양념 빼고, 되도록) */
 	static final int SIMPLE_MAX_INGREDIENTS = 6;
-	/** 재료 절약: 끼니당 냉장고에 없는 재료 수(양념 빼고, 되도록) */
-	static final int SAVING_MAX_MISSING_PER_MEAL = 2;
+	/** 재료 절약: 끼니당 냉장고에 없는 재료 수(양념·쌀·물 빼고, 되도록) */
+	static final int SAVING_PURCHASE_PER_MEAL = 1;
+	/** 재료 절약: 식단표 전체에서 냉장고에 없는 재료 종류 수(양념·쌀·물 빼고, 되도록) */
+	static final int SAVING_PURCHASE_KINDS = 4;
 	/** 단계 수 범위(11-24 실측에서 모든 칸이 2단계라 넣음) */
 	static final int MIN_STEPS = 3;
 	static final int MAX_STEPS = 6;
@@ -50,15 +67,28 @@ final class MealPlanPrompt {
 			- 냉장고에 없는 재료(물 제외)는 categoryCode를 다음 코드 중 하나로 고른다: %s.
 			  애매하면 ETC를 쓴다. 냉장고 재료와 물의 categoryCode는 null로 둔다.
 			- 냉장고 재료는 fridgeIngredients의 unit과 같은 단위로 쓴다. 0.3처럼 소수도 된다(예: BUNCH 재료는 BUNCH로).
-			- fridgePlan에는 냉장고 재료마다 어느 칸(day·mealType)에 얼마를 쓸지 uses에 나누고,
-			  uses를 모두 더한 total이 그 재료의 amount를 넘지 않게 한다. 넘으면 뒤쪽 날의 칸에서 양을 줄이거나 다른 냉장고 재료로 바꾼다.
-			  그다음 slots를 쓰고, 각 칸의 냉장고 재료 양은 fridgePlan과 같게 쓴다. fridgePlan에 없는 냉장고 재료는 쓰지 않는다.
+			- fridgePlan에는 냉장고 재료마다 stock에 그 재료의 amount를 적고, 어느 칸(day·mealType)에 얼마를 쓸지 uses에
+			  1일째 칸부터 순서대로 나눈다. uses마다 그 칸에 쓴 뒤 남은 양을 remainingAfter에 적는다
+			  (첫 칸은 stock - amount, 그다음은 바로 앞 remainingAfter - amount).
+			  remainingAfter가 0보다 작아지는 칸에는 그 재료를 쓰지 않는다. remainingAfter가 0이 되면 그 뒤 칸에서는 그 재료를 쓰지 않는다.
+			  usableUntilDay가 지난 날의 칸도 uses에 넣지 않는다. total은 uses의 amount 합이고 stock을 넘지 않는다.
+			  그다음 slots를 쓰고, 각 칸의 냉장고 재료와 양은 fridgePlan의 uses와 똑같이 쓴다.
+			  fridgePlan의 uses에 없는 칸에서는 그 냉장고 재료를 쓰지 않는다. 한 칸이라도 넘치면 그날부터 식단이 모두 잘린다.
 			- 냉장고 재료는 usableUntilDay일째까지의 칸에서만 쓴다. usableUntilDay가 작은 재료일수록 앞쪽 날에 먼저 쓴다.
 			- 모든 칸에 냉장고 재료를 하나 이상 쓰고, 그 재료는 양을 정해서 쓴다(TO_TASTE·PINCH로만 쓰면 세지 않는다).
-			- 냉장고 재료가 모든 칸에 나눠 줄 만큼 없으면 1일째 칸부터 차례로 냉장고 재료를 배정한다.
-			  배정할 재료가 다 떨어져 냉장고 재료를 쓸 수 없는 칸은 slots에서 빼지 말고 skipped=true로 보낸다
+			- 칸마다 주재료(가장 많이 쓰는 재료)는 냉장고 재료로 하고, 냉장고 재료를 되도록 %d~%d가지 쓴다.
+			  일수를 채우려고 냉장고 재료를 칸마다 하나씩만 나눠 주지 않는다. 1일째 칸부터 차례로 제대로 된 한 끼를 만들고,
+			  그러다 뒤쪽 날에 주재료로 쓸 냉장고 재료가 남지 않으면 그 칸은 slots에서 빼지 말고 skipped=true로 보낸다
 			  (title은 빈 문자열, cookMinutes는 0, ingredients·steps는 빈 배열). 레시피가 있는 칸은 skipped=false다.
 			  앞쪽 날에 skipped 칸이나 냉장고 재료 없는 칸을 끼워 넣지 않는다.
+			- 곁재료가 냉장고에 없으면 냉장고에 없는 재료로 넣는다. 동네 마트에서 쉽게 사는 흔한 재료만 쓴다
+			  (마늘·대파·양파 같은 향채, 버섯·애호박·당근·양배추·콩나물·시금치·파프리카 같은 채소, 계란·두부).
+			- 냉장고에 없는 재료는 양념·쌀·물을 빼고 끼니당 %d가지 안, 식단표 전체에서 %d종류 안으로 한다
+			  (4번 목적에서 따로 정하면 그 기준을 따른다). 한 번 사는 재료는 여러 끼니에 나눠 써서 남기지 않게 한다.
+			- fridgeIngredients에 있는 재료와 이름이 같은 재료를 냉장고에 없는 재료(fridgeIngredientId가 null)로 쓰지 않는다.
+			  그 재료가 fridgePlan에서 다 떨어졌으면(remainingAfter가 0) 그 뒤 칸에서는 냉장고 재료로도, 사야 할 재료로도 다시 쓰지 않는다.
+			  예: 냉장고 돼지고기 600G를 fridgePlan에서 다 썼으면 그 뒤 칸에는 돼지고기를 넣지 않고 다른 냉장고 재료를 주재료로 쓴다.
+			  서버는 같은 이름의 재료를 냉장고 재료로 다시 계산하므로, 이렇게 쓰면 양이 넘쳐 그날부터 식단이 잘린다.
 			- 재료가 바닥난 칸에 양을 0으로 적지 않는다. 다른 냉장고 재료로 바꾸거나, 쓸 냉장고 재료가 없으면 skipped=true로 보낸다.
 			- 물(이름은 "물")은 냉장고에 없어도 쓸 수 있다.
 			- 밥이 필요하면 재료 이름은 "쌀"로, 양은 쌀 기준으로 쓴다(1인분 쌀 0.5CUP 안팎). 냉장고에 쌀이 있으면 그 재료를 쓰고,
@@ -87,6 +117,18 @@ final class MealPlanPrompt {
 
 			6. 레시피 품질
 			- 칸마다 반찬 여러 개가 아니라 레시피 하나를 한국어로 만든다. 양은 servings인분에 맞춘다.
+			- 사람들이 집에서 실제로 해 먹는 완성된 한 끼로 만든다. 양념·물과 쌀·면·빵을 빼고 재료가 1가지뿐인 요리는 만들지 않는다
+			  (예: 요거트만, 대파구이만, 달걀프라이만, 쌀과 돼지고기만 넣은 볶음밥).
+			- 되도록 양념·물과 쌀·면·빵을 빼고 재료 %d가지 이상(아침은 %d가지 이상)을 쓴다. 요리 유형별로 되도록 다음을 지킨다.
+			  볶음밥·덮밥·비빔밥: 주재료 외에 채소 2가지 이상. 국·찌개: 건더기 채소 1가지 이상과 대파·양파·마늘 같은 향채.
+			  조림·볶음·구이: 주재료 외에 곁재료 1가지 이상. 계란 요리: 채소 1가지 이상. 샐러드: 채소 2가지 이상이 중심.
+			  죽: 주재료 외에 채소 1가지 이상. 곁재료는 냉장고 재료를 먼저 쓰고, 없으면 2번 규칙의 냉장고에 없는 재료로 넣는다.
+			- 재료 양은 1인분 기준량에 servings를 곱한 정도로 쓴다(되도록 기준량의 0.5~2배 안).
+			  1인분 기준량: 고기·생선 100~150G, 계란 1~2EA, 두부 0.3~0.5EA, 쌀 0.5CUP, 면 100G, 김치 100~150G,
+			  양파 0.25~0.5EA, 감자 0.5~1EA, 당근·애호박 0.25~0.5EA, 대파 1/3~1대(BUNCH 재료면 0.05~0.1BUNCH), 국·찌개 물 300~400ML.
+			  목록에 없는 재료도 집에서 실제로 쓰는 양으로 정한다.
+			  고기·생선은 1인분 150G를 넘기지 않는다(servings인분이면 150G × servings까지).
+			- 냉장고 재료를 다 쓰려고 한 칸에 양을 몰아넣지 않는다. 남는 재료는 다른 칸에 나눠 쓰거나 남겨 둔다.
 			- 냉장고 재료를 아끼려고 양을 비현실적으로 줄이지 않는다(예: 2인분 달걀찜에 계란 0.2개).
 			  현실적인 양을 쓸 만큼 냉장고 재료가 남지 않으면 그 칸은 skipped=true로 보낸다.
 			- unit은 다음 코드 중 하나만 쓴다: %s. TO_TASTE는 amount를 null로 둔다.
@@ -98,6 +140,7 @@ final class MealPlanPrompt {
 			  ingredients에 없는 재료(냉장고 재료가 떨어져 뺀 재료 포함)는 이름에서 뺀다(예: 계란만 쓴 "양파계란국" → "계란국").
 			- 밥이 들어가는 요리(볶음밥·덮밥·비빔밥·죽 등)는 재료에 쌀을 넣는다.
 			  예: 2인분 김치볶음밥 → 재료 "쌀 1CUP", 첫 단계 "쌀을 씻어 밥을 짓는다."
+			- 국·찌개·조림·구이처럼 밥과 곁들여 먹는 요리는 재료에 쌀을 넣지 않고, tips에 밥과 곁들여 먹으라고 쓴다.
 			- tips는 한두 문장, 없으면 null.
 			- 칼로리·영양소 수치나 건강·체중 효과를 단정하는 문장은 어디에도 쓰지 않는다.
 			""";
@@ -106,7 +149,7 @@ final class MealPlanPrompt {
 			균형 잡힌 한국 가정식.
 			- 끼니마다 단백질·채소·탄수화물을 고르게 넣는다.
 			- 같은 날 끼니끼리 조리법(볶음·국·찌개·구이·무침·조림)이 겹치는 것은 피한다.
-			- 단백질이나 채소 재료가 냉장고에 없으면 냉장고에 없는 재료로 넣어도 된다.""";
+			- 단백질이나 채소가 냉장고에 없으면 곁재료로 냉장고에 없는 재료를 넣어도 된다(2번 규칙의 범위 안).""";
 
 	// 지시문에서는 "다이어트" 대신 "가벼운 식단"으로 쓴다(체중 효과를 약속하지 않게).
 	private static final String DIET = """
@@ -135,7 +178,8 @@ final class MealPlanPrompt {
 	private static final String SAVING = """
 			냉장고 재료를 최대한 써서 장보기를 줄이는 식단.
 			- 냉장고 재료를 최대한 쓰고, usableUntilDay가 작은 재료는 특히 앞쪽 날에 쓴다.
-			- 냉장고에 없는 재료는 되도록 끼니당 %d개 안으로 한다. 간장·소금·설탕·식용유·참기름 같은 양념은 세지 않는다.
+			- 냉장고에 없는 재료는 2번 규칙의 기준 대신 끼니당 %d가지 안, 식단표 전체에서 %d종류 안으로 한다.
+			  간장·소금·설탕·식용유·참기름 같은 양념과 쌀·물은 세지 않는다.
 			- 균형이 덜 맞더라도 냉장고에 없는 재료를 줄이는 것을 먼저 한다.""";
 
 	private MealPlanPrompt() {
@@ -163,8 +207,10 @@ final class MealPlanPrompt {
 			""";
 
 	static String systemInstruction(MealPurpose purpose) {
-		return COMMON.formatted(Arrays.toString(IngredientCategoryCode.values()), BREAKFAST_COOK_MINUTES,
-				purposeBlock(purpose), Arrays.toString(RecipeUnit.values()), MIN_STEPS, MAX_STEPS, LONG_DISH_MIN_STEPS);
+		return COMMON.formatted(Arrays.toString(IngredientCategoryCode.values()), FRIDGE_PER_MEAL_MIN,
+				FRIDGE_PER_MEAL_MAX, PURCHASE_PER_MEAL, PURCHASE_KINDS, BREAKFAST_COOK_MINUTES, purposeBlock(purpose),
+				MIN_CORE_INGREDIENTS, BREAKFAST_MIN_CORE_INGREDIENTS, Arrays.toString(RecipeUnit.values()), MIN_STEPS,
+				MAX_STEPS, LONG_DISH_MIN_STEPS);
 	}
 
 	/** 식단 칸 교체: 생성과 같은 지시문 + 교체 규칙. */
@@ -178,7 +224,7 @@ final class MealPlanPrompt {
 			case DIET -> DIET.formatted(DIET_OIL_TBSP_PER_SERVING, DIET_SUGAR_TSP_PER_SERVING);
 			case HIGH_PROTEIN -> HIGH_PROTEIN;
 			case SIMPLE -> SIMPLE.formatted(SIMPLE_COOK_MINUTES, SIMPLE_MAX_STEPS, SIMPLE_MAX_INGREDIENTS);
-			case SAVING -> SAVING.formatted(SAVING_MAX_MISSING_PER_MEAL);
+			case SAVING -> SAVING.formatted(SAVING_PURCHASE_PER_MEAL, SAVING_PURCHASE_KINDS);
 		};
 	}
 }

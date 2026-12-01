@@ -13,7 +13,7 @@ public final class ReceiptPackaging {
 	private static final Pattern PACKAGE_SUFFIX = Pattern.compile(
 			"(?<=[^\\d\\s])(?:\\h+(?:" + COUNT + ")?|" + COUNT + ")" + LABEL + "$");
 	private static final Pattern CONTENT_SUFFIX = Pattern.compile(
-			"(?<![0-9.,])(" + COUNT + ")\\h*구$");
+			"(?<![0-9.,])(" + COUNT + ")\\h*(?:구|(?:개\\h*)?입)$");
 
 	private ReceiptPackaging() {
 	}

@@ -22,6 +22,11 @@ public class IngredientCatalogService implements GetIngredientCatalogUseCase {
 	private final LoadIngredientCatalogPort loadIngredientCatalogPort;
 
 	@Override
+	public List<String> getCatalogNames() {
+		return loadIngredientCatalogPort.loadNames();
+	}
+
+	@Override
 	public List<IngredientCatalogItem> getCatalogItemsByIds(Collection<Long> ids) {
 		if (ids == null || ids.isEmpty()) {
 			return List.of();

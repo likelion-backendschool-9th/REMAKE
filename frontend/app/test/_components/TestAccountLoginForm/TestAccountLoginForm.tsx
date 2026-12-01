@@ -10,6 +10,7 @@ import { Button } from "@/components/Button/Button";
 import { TextField } from "@/components/TextField/TextField";
 import { api, isApiError, unwrap } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/error-messages";
+import { setEventsAuthenticated } from "@/lib/events";
 
 import styles from "./TestAccountLoginForm.module.css";
 
@@ -59,6 +60,8 @@ export function TestAccountLoginForm({ onLoggedIn }: TestAccountLoginFormProps) 
     setFailure(null);
     try {
       unwrap(await api.POST("/api/v1/public/auth/test-account", { body: values }));
+      // 로그인 직후 첫 이동·새로고침에서도 keepalive가 큐를 먼저 빼게 한다(수집 API 2xx를 기다리면 중복). 소셜(#95) 성공 때도 같은 줄이 필요하다
+      setEventsAuthenticated(true);
       // 이전 계정의 조회 결과 정리와 다시 불러오기는 부른 쪽(onLoggedIn)이 한다
       onLoggedIn(values.loginId);
     } catch (error) {
