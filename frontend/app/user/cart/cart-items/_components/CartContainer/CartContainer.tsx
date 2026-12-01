@@ -12,6 +12,7 @@ import { SmallButton } from "@/components/SmallButton/SmallButton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
+import { useNoticeBarQuery } from "@/lib/queries/notifications";
 
 import type { CartItem } from "../../_lib/cart";
 import { CartAmountSheet } from "../CartAmountSheet/CartAmountSheet";
@@ -48,6 +49,8 @@ export function CartContainer({
 }: CartContainerProps) {
   const selectAllId = useId();
   const isLoading = initialItems === undefined;
+  const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
+  const bannerNotice = notice ?? noticeBar.notice;
   // TODO: API 45를 붙이면 서버 값(쿼리)을 쓰고, 수량 변경·삭제·냉장고 넣기 뒤에는 쿼리를 무효화한다
   const [items, setItems] = useState(initialItems ?? []);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<number>>(
@@ -104,7 +107,8 @@ export function CartContainer({
         tabs={MAIN_TABS}
         activeHref={CART_PATH}
         settingsHref={SETTINGS_HREF}
-        notice={notice && { ...notice, href: NOTIFICATIONS_HREF }}
+        notice={bannerNotice && { ...bannerNotice, href: NOTIFICATIONS_HREF }}
+        isNoticeLoading={noticeBar.isLoading}
       />
       <main className={styles.main} aria-busy={isLoading || undefined}>
         <div className={styles.band} aria-hidden="true" />

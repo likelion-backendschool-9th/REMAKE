@@ -29,6 +29,7 @@ import {
   useMealPlanCalendarQuery,
   useMealPlanDayQuery,
 } from "@/lib/queries/meal-plans";
+import { useNoticeBarQuery } from "@/lib/queries/notifications";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
 import { MealPlanQuotaNotice } from "../../../_components/MealPlanQuotaNotice/MealPlanQuotaNotice";
@@ -114,13 +115,16 @@ export function MealPlanContainer({
   focusMealPlanId = null,
   ...rest
 }: MealPlanContainerProps) {
+  const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
+  const bannerNotice = notice ?? noticeBar.notice;
   return (
     <>
       <MainHeader
         tabs={MAIN_TABS}
         activeHref={CALENDAR_PATH}
         settingsHref={SETTINGS_HREF}
-        notice={notice && { ...notice, href: NOTIFICATIONS_HREF }}
+        notice={bannerNotice && { ...bannerNotice, href: NOTIFICATIONS_HREF }}
+        isNoticeLoading={noticeBar.isLoading}
       />
       {live ? (
         <LiveMealPlan focusMealPlanId={focusMealPlanId} {...rest} />
