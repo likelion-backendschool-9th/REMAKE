@@ -51,11 +51,18 @@ export function recentMonths(today: string): string[] {
   );
 }
 
-/** 평균 차이 문구. 0이면 "내 평균과 같게 썼어요"(피그마 없음, 제안) */
-export function formatAverageDiff(diff: number): string {
-  if (diff === 0) return "내 평균과 같게 썼어요";
-  const amount = formatNumber(Math.abs(diff));
-  return diff > 0 ? `내 평균보다 ${amount}원 더 썼어요` : `내 평균보다 ${amount}원 덜 썼어요`;
+/**
+ * 평균 차이 문구 조각. 화면은 "내 평균보다 {amount} {더|덜} 썼어요"로 그리고 금액만 강조한다.
+ * 0이면 null("내 평균과 같게 썼어요", 피그마 없음, 제안)
+ */
+export function averageDiffParts(diff: number): { amount: string; isOver: boolean } | null {
+  if (diff === 0) return null;
+  return { amount: `${formatNumber(Math.abs(diff))}원`, isOver: diff > 0 };
+}
+
+/** 월 버튼 이름. "2026-11" → "26년 11월 영수증"(피그마 p3-영수증) */
+export function formatReceiptMonthLabel(month: string): string {
+  return `${dayjs(`${month}-01`).format("YY년 M월")} 영수증`;
 }
 
 /** 영수증 상세(API 23) */

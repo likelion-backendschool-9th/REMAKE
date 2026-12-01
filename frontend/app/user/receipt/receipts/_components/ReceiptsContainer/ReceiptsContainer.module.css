@@ -119,42 +119,29 @@
   text-align: center;
 }
 
-/* 전체 영수증: 흰 영역(위 선 border/default), 여백 30/16 */
+/* 전체 영수증: 흰 영역(위 선 border/default), 여백 위 29·옆 16·아래 30. 제목 없이 월 버튼부터 */
 .list {
   display: flex;
   flex: 1;
   flex-direction: column;
-  padding: 1.875rem var(--layout-gutter) calc(1.875rem + env(safe-area-inset-bottom));
+  padding: 1.8125rem var(--layout-gutter) calc(1.875rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-border-default);
   background: var(--color-bg-surface);
 }
 
-/* "전체 영수증": Remake/header·text/title + 영수증 그림 20 */
-.listTitle {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  color: var(--color-text-title);
-  font: var(--font-header);
-}
-
-.listTitleIcon {
-  flex: none;
-}
-
-/* 월·합계·평균: 제목 아래 26, 줄 사이 3 */
+/* 월·합계·평균: 줄 사이 3 */
 .summary {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 0.1875rem;
-  margin-top: 1.625rem;
 }
 
-/* "2026년 11월 ∨": Remake/assist·text/body + 화살표 14 */
+/* "26년 11월 영수증 ∨": Remake/assist·text/body(피그마 text/content) + 간격 2 + 화살표 14 */
 .monthButton {
   display: inline-flex;
   align-items: center;
+  gap: 0.125rem;
   padding: 0;
   border: 0;
   background: none;
@@ -174,28 +161,38 @@
   height: 0.875rem;
 }
 
-/* 월 합계: Remake/display(Bold 22)·text/title + "원" Bold 14 */
+/* 월 합계: Remake/display(Bold 22)·text/title + 간격 3 + "원" Remake/content-strong(피그마 검정, 가장 가까운 text/strong) */
 .total {
   color: var(--color-text-title);
   font: var(--font-display);
 }
 
 .totalUnit {
-  margin-left: 0.125rem;
+  margin-left: 0.1875rem;
+  color: var(--color-text-strong);
   font: var(--font-content-strong);
 }
 
+/* 평균 차이: Remake/assist·text/assist, 금액만 색 */
 .average {
   color: var(--color-text-assist);
   font: var(--font-assist);
 }
 
-/* 주차 묶음: 합계 아래 25, 묶음 사이 30 */
+.averageAmount {
+  color: var(--color-text-primary);
+}
+
+.averageAmount[data-over] {
+  color: var(--color-text-danger);
+}
+
+/* 주차 묶음: 합계 아래 30, 묶음 사이 30 */
 .weeks {
   display: flex;
   flex-direction: column;
   gap: 1.875rem;
-  margin-top: 1.5625rem;
+  margin-top: 1.875rem;
 }
 
 .week {
@@ -279,12 +276,11 @@
   margin-top: 1.875rem;
 }
 
-/* 스켈레톤(피그마 p3-영수증-스켈레톤): 제목 아래 30에 월 자리, 그 아래 14에 합계 자리(22·13, 간격 4), 그 아래 25에 주차 자리, 그 아래 24에 줄 자리 44 */
+/* 스켈레톤(피그마 p3-영수증-스켈레톤): 맨 위 월 자리, 그 아래 14에 합계 자리(22·13, 간격 4), 그 아래 25에 주차 자리, 그 아래 24에 줄 자리 44 */
 .skeleton {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  margin-top: 1.625rem;
 }
 
 .skeletonSummary {
@@ -307,9 +303,4 @@
 
 .loading > :last-child {
   margin-top: 1.5rem;
-}
-
-/* 목록을 못 받았을 때 오류 안내(월 버튼 아래) */
-.state {
-  margin-top: 2.5rem;
 }
