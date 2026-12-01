@@ -223,7 +223,7 @@ class GeminiMealPlanAdapterTest {
 						containsString("\"responseSchema\""),
 						containsString("\"propertyOrdering\":[\"menuPlan\",\"fridgePlan\",\"slots\"]"),
 						containsString("장보기를 줄이는 식단"),
-						containsString("끼니당 2개"),
+						containsString("끼니당 1가지 안, 식단표 전체에서 4종류 안"),
 						not(containsString("가벼운 식단")),
 						containsString("usableUntilDay"),
 						containsString("SHRIMP"),
@@ -245,6 +245,21 @@ class GeminiMealPlanAdapterTest {
 					.doesNotContain(MealPlanPrompt.purposeBlock(other).lines().findFirst().orElseThrow()));
 			assertThat(instruction).contains("excludedAllergenCodes", "TO_TASTE", "조리 15분 안", "steps는 3~6개",
 					"unit과 같은 단위", "menuPlan → fridgePlan → slots", "mainIngredient", "fridgeIngredientIds", "1일째 칸부터", "비현실적으로 줄이지 않는다", "\"쌀\"");
+		}
+	}
+
+	@Test
+	void 지시문에는_끼니_완성도와_사야_할_재료_한도와_1인분_기준량이_들어간다() {
+		String instruction = MealPlanPrompt.systemInstruction(MealPurpose.BALANCED);
+
+		assertThat(instruction).contains("냉장고 재료를 되도록 2~3가지", "하나씩만 나눠 주지 않는다",
+				"끼니당 2가지 안, 식단표 전체에서 8종류 안", "사야 할 재료로도 다시 쓰지 않는다",
+				"재료가 1가지뿐인 요리는 만들지 않는다", "재료 3가지 이상(아침은 2가지 이상)", "1인분 기준량",
+				"기준량의 0.5~2배", "한 칸에 양을 몰아넣지 않는다", "밥과 곁들여 먹으라고",
+				"remainingAfter가 0보다 작아지는 칸에는 그 재료를 쓰지 않는다", "고기·생선은 1인분 150G를 넘기지 않는다");
+		assertThat(GeminiMealPlanAdapter.RESPONSE_SCHEMA.toString()).contains("stock", "remainingAfter");
+		for (MealPurpose purpose : MealPurpose.values()) {
+			assertThat(MealPlanPrompt.systemInstruction(purpose)).doesNotContain("%d", "%s");
 		}
 	}
 
