@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 
 import { BottomSheet } from "@/components/BottomSheet/BottomSheet";
 import { Button } from "@/components/Button/Button";
@@ -13,7 +14,6 @@ import {
   BUG_SEVERITIES,
   type BugSeverity,
   formatBugReportAddress,
-  markTestBugReportSent,
 } from "@/lib/test-bug-reports";
 import {
   getTestSession,
@@ -65,12 +65,9 @@ export function BugReportButton() {
     if (!text || !severity || report.isPending) return;
     const localId = addTestBugReport({ loginId: session.loginId, path, severity, message: text });
     report.mutate(
-      { severity, pagePath: path, content: text },
+      { localId, body: { severity, pagePath: path, content: text } },
       {
-        onSuccess: () => {
-          markTestBugReportSent(localId);
-          toast.show({ text: "버그 신고를 보냈어요", variant: "success" });
-        },
+        onSuccess: () => toast.show({ text: "버그 신고를 보냈어요", variant: "success" }),
         onError: () =>
           toast.show({
             text: "서버에 보내지 못했어요. 이 기기에는 남겨 뒀어요",
@@ -145,13 +142,17 @@ export function BugReportButton() {
         </form>
       </BottomSheet>
 
-      {toast.value && (
-        <div className={styles.toastArea}>
-          <Toast variant={toast.value.variant} isLeaving={toast.isLeaving} onLeft={toast.remove}>
-            {toast.value.text}
-          </Toast>
-        </div>
-      )}
+      {/* TestFloatingTools(.tools)가 z-index 100의 쌓임 맥락이라, 안에 두면 하단 고정 버튼(--z-fixed 200)에 가려진다.
+          바텀시트처럼 body에 그린다. toast.value는 브라우저에서만 생기므로 document를 써도 된다 */}
+      {toast.value &&
+        createPortal(
+          <div className={styles.toastArea}>
+            <Toast variant={toast.value.variant} isLeaving={toast.isLeaving} onLeft={toast.remove}>
+              {toast.value.text}
+            </Toast>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
