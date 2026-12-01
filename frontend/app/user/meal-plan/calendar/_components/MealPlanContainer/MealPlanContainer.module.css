@@ -1,11 +1,10 @@
 /* 피그마 p5-식단표: 메인 헤더 아래 달력 영역 bg/section. "2026년 11월 ∨" 줄은 헤더 아래 25(높이 22),
-   달력은 그 아래 17. 아래 드래그 시트(접힘 251)에 가리지 않게 아래 여백 */
+   달력은 그 아래 17, 달력 아래 30부터 드래그 시트. 아래 여백은 접힌 시트 높이(컴포넌트가 재서 넣는다) */
 .main {
   display: flex;
   flex-direction: column;
   width: 100%;
   min-height: 100%;
-  padding-bottom: calc(15.6875rem + env(safe-area-inset-bottom));
   background: var(--color-bg-section);
 }
 
@@ -122,11 +121,10 @@
   font: var(--font-header);
 }
 
-/* 지난 날 ⋮ 토스트: 시트(접힘 251) 위에 16 */
+/* 지난 날 ⋮, 삭제·교체 실패, 장바구니 담음 토스트: 접힌 시트 위 16(bottom은 컴포넌트가 재서 넣는다) */
 .toastArea {
   position: fixed;
   right: 0;
-  bottom: calc(16.6875rem + env(safe-area-inset-bottom));
   left: 0;
   z-index: var(--z-toast);
   width: 100%;
