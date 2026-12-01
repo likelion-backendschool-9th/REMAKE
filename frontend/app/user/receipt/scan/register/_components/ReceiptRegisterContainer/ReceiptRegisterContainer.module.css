@@ -1,0 +1,81 @@
+/* 피그마 테스트 페이지 영수증 등록하기: 사진 328×399(둥글기 md, 위 여백 0), 안내 박스 위 10, 옆 16 */
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  /* 하단 고정 버튼이 가리지 않게 아래 여백을 둔다 */
+  padding: 0 var(--layout-gutter) calc(6.5rem + env(safe-area-inset-bottom));
+  background: var(--color-bg-surface);
+}
+
+.photo {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 328 / 399;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  cursor: zoom-in;
+}
+
+.photo:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
+.image {
+  object-fit: cover;
+}
+
+/* 안내 박스: bg/subtle, 둥글기 md, 안쪽 12·14, 글 14 Medium text/assist */
+.notice {
+  padding: var(--space-12) var(--space-14);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-assist);
+  font: var(--font-content);
+}
+
+/* 크게 보기: 화면 전체(바깥 회색 배경은 덮지 않는다) */
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  width: 100%;
+  max-width: var(--layout-max-width);
+  margin: 0 auto;
+  background: var(--color-bg-surface);
+}
+
+.viewer {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  outline: 0;
+}
+
+.scroller {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+}
+
+/* 사진 높이를 화면에 맞춘다(피그마 600×800). 가로가 넘치면 밀어서 본다 */
+.large {
+  display: block;
+  width: auto;
+  max-width: none;
+  height: 100%;
+}
+
+/* 닫기: 44×44 원, 어두운 반투명 바탕에 흰 X (피그마 Frame 7567, 오른쪽 위 15·15) */
+button.close {
+  position: absolute;
+  top: calc(var(--space-16) + env(safe-area-inset-top));
+  right: var(--space-16);
+  border-radius: var(--radius-full);
+  background: rgb(64 64 64 / 80%);
+  color: #fff;
+}
