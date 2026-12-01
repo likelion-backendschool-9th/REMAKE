@@ -309,7 +309,7 @@ Refer to the [Google SEO Starter Guide](https://developers.google.com/search/doc
   - That function calls `cacheLife("max")`. `sw.js` only changes per build; with the default profile (revalidate 15 minutes) the production server would retry bundling in the background, fail without esbuild, and log an error on every retry. The old `sw.js` keeps being served either way.
   - As a result `sw.js` is sent with `Cache-Control: s-maxage=2592000` (30 days). Browsers ignore `s-maxage`, but a shared cache (CDN or proxy cache) in front of the app would keep an old service worker after a deploy. Exclude `/serwist/` from any shared cache.
   - After changing the service worker or this route, check that `pnpm build` lists `/serwist/sw.js` as `●` and that `.next/server/app/serwist/sw.js.body` exists.
-- No device push. Notifications are in-app only: the top banner on every tab screen (API 43) and the notification screen (API 44). The Web Push handlers in `app/sw.ts` and `NEXT_PUBLIC_VAPID_PUBLIC_KEY` are leftovers to remove.
+- No device push. Notifications are in-app only: the top banner on every tab screen (API 43) and the notification screen (API 44). The service worker does not handle push or notification clicks.
 - Needed before the TWA release: 192/512 PNG icons, `public/.well-known/assetlinks.json` (app signing SHA-256), an HTTPS domain.
 
 ### 7.1 Back button closes sheets
