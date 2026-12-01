@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { TrashBinTrashIcon } from "@solar-icons/react/linear";
@@ -25,6 +25,7 @@ import {
   toDraft,
 } from "@/lib/ingredient-form";
 import { getCategoryImage } from "@/lib/ingredients";
+import { useIngredientUnitResolver } from "@/lib/queries/ingredients";
 
 import {
   draftToScanItem,
@@ -33,12 +34,14 @@ import {
   type ScanItem,
   scanItemToDetail,
 } from "../../../../../_lib/scan";
+import { ReceiptScanContext } from "../../../../../_lib/scan-state";
 
 import styles from "./ReceiptItemEditContainer.module.css";
 
 type ReceiptItemEditContainerProps = {
   /** 고칠 OCR 품목(화면 상태). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
   item?: ScanItem;
+  live?: boolean;
   /** 품목 순서(주소의 [index]) */
   index?: number;
   /** 처음 입력 값. 미리보기용, 기본은 OCR 값 그대로 */
@@ -84,11 +87,14 @@ function ReceiptItemEditLoading() {
 function ReceiptItemEditBody({
   item,
   index,
+  live = false,
   initialDraft,
   initialSheet = null,
   initialDeleteOpen = false,
 }: ReceiptItemEditContainerProps & { item: ScanItem; index: number }) {
   const router = useRouter();
+  const context = useContext(ReceiptScanContext);
+  const resolveUnit = useIngredientUnitResolver();
   const detail = scanItemToDetail(item, index);
   const [draft, setDraft] = useState(() => initialDraft ?? toDraft(detail));
   const [isDeleteOpen, setIsDeleteOpen] = useState(initialDeleteOpen);
@@ -98,14 +104,14 @@ function ReceiptItemEditBody({
   const handleSubmit = () => {
     const next = draftToScanItem(draft);
     if (!next) return;
-    // TODO: OCR 결과 화면 상태의 index번째 품목을 next로 바꾼다(상태를 둘 곳은 API 연동 때 정함)
+    if (live) context?.editItem(index, next);
     router.replace(SCAN_RESULT_PATH);
   };
 
   const handleDelete = () => {
     // 다른 화면으로 가기 전에 먼저 닫는다(blueprint §7.1)
     setIsDeleteOpen(false);
-    // TODO: OCR 결과 화면 상태에서 index번째 품목을 뺀다
+    if (live) context?.deleteItem(index);
     router.replace(SCAN_RESULT_PATH);
   };
 
@@ -132,6 +138,9 @@ function ReceiptItemEditBody({
           <IngredientForm
             draft={draft}
             onChange={setDraft}
+            resetAmountOnUnitChange={live}
+            resolveUnit={live ? resolveUnit : undefined}
+            onUnitError={context?.showError}
             textSheetCopy={RECEIPT_TEXT_SHEET_COPY}
             initialSheet={initialSheet}
           />

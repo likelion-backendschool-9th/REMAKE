@@ -1,9 +1,11 @@
-// 영수증 목록(p3) 값. 모양은 API 22(GET /user/receipts?month=) 응답을 따랐다.
-// TODO: 영수증 목록 API를 붙이면 서버 값을 쓴다. 월 합계·평균 차이·주차 묶음은 서버가 계산해 준다.
+// 영수증 목록(p3)·상세(p3.2) 값. 모양은 API 22(GET /user/receipts?month=)·23 응답을 따랐다.
+// 월 합계·평균 차이·주차 묶음은 서버가 계산한 값을 그대로 쓴다(화면에서 다시 계산하지 않음).
 
 import { dayjs } from "@/lib/dayjs";
+import { env } from "@/lib/env";
 import { formatNumber } from "@/lib/format";
 import type { CategoryCode, FridgeUnit, StorageCode } from "@/lib/ingredients";
+import type { MonthlyReceiptsData, ReceiptDetailData } from "@/lib/queries/receipts";
 
 export type ReceiptRow = {
   id: number;
@@ -63,7 +65,7 @@ export type ReceiptDetail = {
   storeName: string;
   /** "2026-11-21". 구매 시각은 보이지 않는다(API 23에 없음, 11/25 결정으로 피그마의 시각 표시를 뺌) */
   purchasedOn: string;
-  /** 영수증 원본 이미지. 없으면 원본 칸을 그리지 않는다 */
+  /** 영수증 원본 이미지 주소. 없으면 원본 칸을 그리지 않는다 */
   imageUrl: string | null;
   items: ReceiptItem[];
   totalAmount: number;
@@ -77,8 +79,32 @@ export type ReceiptItem = {
   storage: StorageCode;
   amount: number;
   unit: FridgeUnit;
-  price: number;
+  /** 품목 가격(원). 서버가 모르면 null이고 금액을 그리지 않는다 */
+  price: number | null;
 };
+
+/** API 22 응답 → 화면 값. 평균 차이가 없으면(비교할 기록 없음) null로 통일한다 */
+export function toReceiptMonth(data: MonthlyReceiptsData): ReceiptMonth {
+  return { ...data, averageDiffAmount: data.averageDiffAmount ?? null };
+}
+
+/**
+ * API 23 응답 → 화면 값. 원본 사진 주소는 로그인 쿠키가 필요한 API 주소("/api/v1/user/receipts/{id}/image")라서
+ * API 서버 주소를 붙여 브라우저가 쿠키와 함께 직접 받게 한다(운영은 같은 도메인이라 주소가 비어 있다).
+ * 품목 그림은 서버의 imageUrl 대신 카테고리 기본 그림을 쓴다(다른 화면과 같게).
+ */
+export function toReceiptDetail(data: ReceiptDetailData): ReceiptDetail {
+  return {
+    ...data,
+    imageUrl: data.imageUrl ? `${env.apiBaseUrl}${data.imageUrl}` : null,
+    items: data.items.map((item) => ({ ...item, imageUrl: null, price: item.price ?? null })),
+  };
+}
+
+/** 오늘이 속한 달("2026-11")을 0으로 본 달 차이. 이번 달 0, 지난달 -1 … (이벤트 month_offset) */
+export function monthOffset(month: string, today: string): number {
+  return dayjs(`${month}-01`).diff(dayjs(today).startOf("month"), "month");
+}
 
 /** "2026-11-21" → "2026. 11. 21.(토)" */
 export function formatPurchaseDate(date: string): string {

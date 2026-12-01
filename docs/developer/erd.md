@@ -527,7 +527,7 @@ erDiagram
 | `name` | varchar |  |  | 아니오 |  | 재료명(제품명 말고 재료명) |
 | `storage` | varchar |  |  | 아니오 |  | FRIDGE/FREEZER/PANTRY(냉장·냉동·실온) |
 | `expiration_date` | date |  |  | 아니오 |  | 소비기한 |
-| `amount` | numeric(10,3) |  |  | 아니오 |  | 남은 수량 |
+| `amount` | numeric(10,3) |  |  | 아니오 |  | 남은 수량. 모든 단위 소수 셋째 자리까지(#150) |
 | `initial_amount` | numeric(10,3) |  |  | 아니오 |  | 처음 수량(버린 금액 계산용). 등록할 때 `amount`와 같음. 수량을 수정하면 둘 다 바뀌고, 사용·버림 기록이 있으면 수정 불가(#128) |
 | `unit` | varchar |  |  | 아니오 |  | 단위 코드(PRD 부록 A). 백엔드가 재료에 맞춰 정함. 재료명을 바꾸면 다시 정함(기록이 있어도 같음, 기록은 당시 단위를 따로 가짐) |
 | `price` | bigint |  |  | 예 |  | 재료 가격(원). 안 넣거나 장바구니에서 오면 비움 |
@@ -1006,12 +1006,12 @@ V33에서 만드는 내부 큐이며 공개 API·created_at 컬럼은 없어요.
 
 ## 지금 코드와 다른 점
 
-레포 `dev`의 Flyway V1~V4와 열린 PR #140(V5)에 이미 있는 테이블이에요. 머지된 마이그레이션 파일은 고치지 않고, 새 번호의 마이그레이션으로 이 ERD에 맞춰요. `ingredient_categories`와 `ingredients`는 이미 맞췄어요(V11, #71).
+레포 `dev`의 Flyway에 이미 있는 테이블이에요. 머지된 마이그레이션 파일은 고치지 않고, 새 번호의 마이그레이션으로 이 ERD에 맞춰요. `ingredient_categories`와 `ingredients`는 이미 맞췄어요(V11, #71). `ingredient_catalog`도 V5(#140)에 맞아요. `unit`이 있고 자동완성 API는 없어요.
 
 | 테이블 | 지금 코드 | 이 ERD에 맞추려면 |
 | --- | --- | --- |
 | `users` / `refresh_tokens` | #171(V32)로 맞춤: `users.status`·`refresh_tokens.revoked_at` 없음, 로그아웃은 리프레시 행 삭제. `ACCOUNT_SUSPENDED`는 `ErrorCode`에만 남기고 반환하지 않음. `ACCOUNT_BAN`(user_sanctions) 앱 차단은 추가될 페이지 15로 보류 | 이 두 컬럼은 남은 작업 없음 |
-| `ingredient_catalog` | PR #140(V5): `unit` 없음, 자동완성 API `GET /user/ingredient-catalog` 있음 | `unit` 추가, 자동완성 API는 빼기 |
+| `ingredient_catalog` | V5(#140, 머지됨): `unit` 있음. 자동완성 API 없음 | 바꿀 것 없음 |
 | `events` | 같음 | 바꿀 것 없음 |
 | `user_sanctions` | 코드에 없음 | 새 마이그레이션으로 테이블 생성(UK(user_id+level)·FK 포함) |
 | `shared_recipe_reports` | V14: `result`·`handled_by`·`handled_at` 없음 | 새 마이그레이션으로 NULL 허용 컬럼 3개 추가 |

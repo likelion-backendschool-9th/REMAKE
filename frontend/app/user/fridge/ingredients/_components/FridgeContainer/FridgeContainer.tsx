@@ -37,6 +37,7 @@ import {
   useIngredientsQuery,
   useIngredientSummaryQuery,
 } from "@/lib/queries/ingredients";
+import { useNoticeBarQuery } from "@/lib/queries/notifications";
 
 import {
   type FridgeIngredient,
@@ -123,6 +124,9 @@ export function FridgeContainer({
   simulateUseFailure = false,
 }: FridgeContainerProps) {
   const [localIngredients, setIngredients] = useState(initialIngredients ?? []);
+  // 알림 띠는 재료 목록·요약과 따로 받는다. 요약이 실패해도 띠는 기본 문구로 그린다
+  const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
+  const bannerNotice = notice ?? noticeBar.notice;
   const toast = useTimedToast<UseToast>();
   const [statusFilter, setStatusFilter] = useState<ExpiryStatus | null>(null);
   const [placeFilter, setPlaceFilter] = useState<PlaceFilter | null>(null);
@@ -261,8 +265,8 @@ export function FridgeContainer({
         tabs={MAIN_TABS}
         activeHref={LIST_PATH}
         settingsHref={SETTINGS_HREF}
-        notice={isLoading || !notice ? undefined : { ...notice, href: NOTIFICATIONS_HREF }}
-        isNoticeLoading={showSkeleton}
+        notice={bannerNotice && { ...bannerNotice, href: NOTIFICATIONS_HREF }}
+        isNoticeLoading={noticeBar.isLoading}
       />
       <main className={styles.main} aria-busy={showSkeleton || undefined}>
         <FridgeHero

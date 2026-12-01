@@ -1,6 +1,6 @@
 # API summary
 
-Source: API definition v4 (Figma-based, Korean, kept in Notion; not in the repo). 72 APIs in the repo: 1-60 from v4, the 11 admin APIs 61-71 added on 11/26 from the Figma "운영자 페이지" (operator page), and API 72 (discarded food, #248), added in the repo after v4. The planning inventory before that repo addition contains 71 APIs. Compared with v3 (before API 72): 21 kept, 36 changed, 18 removed, 14 added. The 15 admin APIs that were on hold were resolved as 2 kept, 7 changed, 6 removed (see "Admin: changes from the previous admin APIs"). Other spec files refer to APIs by these numbers. Error codes per API are in `errors.md`; events are in `events.md`.
+Source: API definition v4 (Figma-based, Korean, kept in Notion; not in the repo). 73 APIs in the repo: 1-60 from v4, the 11 admin APIs 61-71 added on 11/26 from the Figma "운영자 페이지" (operator page), API 72 (discarded food, #248), and API 73 (7-day full refund, #318), added in the repo after v4. The planning inventory before those repo additions contains 71 APIs. Compared with v3 (before API 72): 21 kept, 36 changed, 18 removed, 14 added. The 15 admin APIs that were on hold were resolved as 2 kept, 7 changed, 6 removed (see "Admin: changes from the previous admin APIs"). Other spec files refer to APIs by these numbers. Error codes per API are in `errors.md`; events are in `events.md`.
 
 ## Common
 
@@ -22,7 +22,7 @@ Source: API definition v4 (Figma-based, Korean, kept in Notion; not in the repo)
 | Admin personal data | Members appear only as member numbers (`users.id`). Responses never include email or social IDs |
 | Admin empty values | When the denominator is 0 or there is no data, the value is null (the frontend shows "-" and hides the target badge). An empty list returns an empty `content`, not an error |
 | Payments (Toss Payments) | Card auto-billing. The frontend only opens the card registration window with the client key. The server issues the billingKey (`POST /v1/billing/authorizations/issue`) and charges (`POST /v1/billing/{billingKey}`) with the secret key. Never send the billingKey or secret key to the frontend. The server makes the `orderId` |
-| Numbering | Subscription APIs (57-60) belong to area 1 but are numbered last so other documents keep their API numbers. Admin APIs (61-71) are also numbered last for the same reason. API 72 (discarded food) was added in the repo after them |
+| Numbering | Subscription APIs (57-60) belong to area 1 but are numbered last so other documents keep their API numbers. Admin APIs (61-71) are also numbered last for the same reason. API 72 (discarded food) and API 73 (7-day full refund) were added in the repo after them |
 | Removed | No `Idempotency-Key` header rule (the duplicate-request key table was removed) |
 
 ## 1. Login, onboarding, settings (owner: 이준호)

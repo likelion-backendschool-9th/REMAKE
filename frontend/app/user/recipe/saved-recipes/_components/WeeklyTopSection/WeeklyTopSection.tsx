@@ -44,7 +44,10 @@ export function WeeklyTopSection({ items }: { items?: WeeklyTopItem[] }) {
         <ol className={styles.cards}>
           {items.map((item) => (
             <li key={item.id} className={styles.cardItem}>
-              <Link href={sharedRecipePath(item.id)} className={styles.card}>
+              <Link
+                href={sharedRecipePath(item.id, { from: "top3", rank: item.rank })}
+                className={styles.card}
+              >
                 <span className={styles.photo}>
                   {/* 공유 사진 API는 로그인 쿠키가 필요해 Next 이미지 최적화(서버에서 받아 옴)를 거치지 않는다 */}
                   <Image

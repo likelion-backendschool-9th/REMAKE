@@ -363,6 +363,8 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 	/**
 	 * 냉장고 재료 배분표. 칸을 쓰기 전에 재료별로 어느 칸에 얼마를 쓸지 먼저 쓰게 해 합계 초과를 줄인다
 	 * (11-24 실측: 지시 문장만으로는 계란 12~19개/10개처럼 합계가 넘쳐 3일 안팎에서 잘림). 서버는 읽지 않는다(자르기가 최종 판단).
+	 * 11-30: 가진 양(stock)과 칸마다 쓴 뒤 남은 양(remainingAfter)을 적게 했다. 끼니당 냉장고 재료를 늘리자 재료 양이
+	 * 넘쳐 잘리는 일이 많아(실측 9조합 중 7개), 남은 양을 직접 계산해 적게 해 넘침을 줄이려는 것이다.
 	 */
 	private static final Map<String, Object> FRIDGE_PLAN_SCHEMA = Map.of(
 			"type", "ARRAY",
@@ -370,6 +372,7 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 					"type", "OBJECT",
 					"properties", Map.of(
 							"ingredientId", Map.of("type", "INTEGER"),
+							"stock", Map.of("type", "NUMBER", "description", "그 재료의 amount(가진 양)"),
 							"uses", Map.of(
 									"type", "ARRAY",
 									"items", Map.of(
@@ -377,11 +380,14 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 											"properties", Map.of(
 													"day", Map.of("type", "INTEGER"),
 													"mealType", Map.of("type", "STRING", "enum", MEAL_TYPES),
-													"amount", Map.of("type", "NUMBER")),
-											"required", List.of("day", "mealType", "amount"))),
+													"amount", Map.of("type", "NUMBER"),
+													"remainingAfter", Map.of("type", "NUMBER", "description",
+															"이 칸에 쓴 뒤 남은 양(바로 앞의 남은 양 - amount). 0보다 작으면 안 된다")),
+											"propertyOrdering", List.of("day", "mealType", "amount", "remainingAfter"),
+											"required", List.of("day", "mealType", "amount", "remainingAfter"))),
 							"total", Map.of("type", "NUMBER")),
-					"propertyOrdering", List.of("ingredientId", "uses", "total"),
-					"required", List.of("ingredientId", "uses", "total")));
+					"propertyOrdering", List.of("ingredientId", "stock", "uses", "total"),
+					"required", List.of("ingredientId", "stock", "uses", "total")));
 
 	/**
 	 * 메뉴 목록. 칸마다 이름·주재료·조리법만 먼저 쓰게 해 같은 요리 반복을 줄인다

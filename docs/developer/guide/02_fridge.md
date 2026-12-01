@@ -88,7 +88,6 @@
 
 ## 지금 코드와 다른 점
 
-- `ingredient_catalog`(PR #140, V5): `unit` 추가, 자동완성 API는 빼기.
 - `GET /user/ingredients`의 `q`(검색)는 없어요(피그마에 검색 없음).
 
 ## 에러 코드
