@@ -115,6 +115,26 @@ class RecipeRegenerateAndDetailApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 재료_보충이_꺼져_있을_때_다시_받기_결과가_냉장고_재료를_2개_미만_쓰면_저장과_차감_없이_NO_INGREDIENTS다() throws Exception {
+		// 12/1 화면 테스트: 돼지고기·감자 + 알레르기 PORK로 만든 커스텀을 다시 받기하면 감자 하나로만 만들어 횟수가 깎였다
+		Long pork = fridge("MEAT", "돼지고기");
+		Long potato = fridge("VEGETABLE", "감자");
+		CustomOptions options = new CustomOptions(3, List.of(pork, potato), null, null, null, null, null,
+				List.of(AllergenCode.PORK));
+		Recipe original = saveRecipe(userId, RecipeSource.CUSTOM, options);
+		when(geminiRecipeAdapter.generate(any())).thenReturn(aiRecipe(potato));
+
+		mockMvc.perform(as(userId, post(URL + original.id() + "/regenerate")))
+				.andExpect(status().isUnprocessableContent())
+				.andExpect(jsonPath("$.code").value("NO_INGREDIENTS"));
+
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM recipes WHERE user_id = ?", Integer.class,
+				userId)).as("원래 레시피만 남는다").isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM usage_logs WHERE user_id = ?", Integer.class,
+				userId)).isZero();
+	}
+
+	@Test
 	void 커스텀_다시_받기는_저장해_둔_선택값으로_만들고_없어진_재료는_뺀다() throws Exception {
 		Long egg = fridge("DAIRY_EGG", "계란");
 		Long onion = fridge("VEGETABLE", "양파");

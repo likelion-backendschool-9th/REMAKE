@@ -12,6 +12,8 @@ import com.remake.ingredient.domain.ExpiryStatus;
 import com.remake.ingredient.domain.FridgeIngredient;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.recipe.application.port.out.RecipeAiRequest.FridgeItem;
+import com.remake.recipe.domain.Recipe;
+import com.remake.recipe.domain.RecipeIngredient;
 
 /**
  * 생성에 쓸 냉장고 재료를 고르고, 재료 보충이 꺼져 있을 때 재료가 충분한지 판단한다.
@@ -19,6 +21,7 @@ import com.remake.recipe.application.port.out.RecipeAiRequest.FridgeItem;
  * <li>소비기한이 지난 재료는 생성에 쓰지 않는다</li>
  * <li>커스텀에서 재료를 골랐으면 고른 재료만, 아니면 냉장고 전체를 쓴다. 내 진행 중 재료가 아니면 INGREDIENT_NOT_FOUND</li>
  * <li>재료 보충 OFF: 양념(SEASONING)을 뺀 재료가 {@link #MIN_MAIN_INGREDIENTS}개 미만이면 NO_INGREDIENTS(AI를 부르지 않음, 차감 없음)</li>
+ * <li>재료 보충 OFF: AI 결과가 양념 밖 냉장고 재료를 {@link #MIN_MAIN_INGREDIENTS}개 미만 쓰면 NO_INGREDIENTS(저장·차감 없음)</li>
  * </ul>
  * 기준 2개는 레시피 영역 담당이 정한 값이다(정책 문서의 "너무 적으면"에 숫자가 없음).
  */
@@ -68,6 +71,25 @@ final class GenerationIngredients {
 				.filter(f -> f.category().code() != IngredientCategoryCode.SEASONING)
 				.count();
 		return main >= MIN_MAIN_INGREDIENTS;
+	}
+
+	/**
+	 * 재료 보충 OFF일 때 AI가 만든 레시피가 양념 밖 냉장고 재료를 {@link #MIN_MAIN_INGREDIENTS}개 이상 썼는지.
+	 * 미리 하는 검사({@link #enoughWithoutSupplement})는 고른 재료 수만 센다. 알레르기(설정·커스텀 칩)는 AI에 지시로만 가므로
+	 * AI가 고른 재료 일부를 빼면 실제로 쓴 재료가 모자랄 수 있다(예: 돼지고기·감자 + PORK → 감자만). 그래서 결과로 다시 센다.
+	 * 줄은 냉장고 재료 id로 센다(같은 재료를 두 줄로 써도 1개). 물·보충 재료(id 없음)와 양념은 세지 않는다.
+	 */
+	static boolean usesEnoughWithoutSupplement(Recipe draft, List<FridgeItem> fridgeItems) {
+		Set<Long> mainIds = fridgeItems.stream()
+				.filter(f -> f.categoryCode() != IngredientCategoryCode.SEASONING)
+				.map(FridgeItem::ingredientId)
+				.collect(Collectors.toSet());
+		long used = draft.ingredients().stream()
+				.map(RecipeIngredient::ingredientId)
+				.filter(mainIds::contains)
+				.distinct()
+				.count();
+		return used >= MIN_MAIN_INGREDIENTS;
 	}
 
 	static List<FridgeItem> toAiItems(List<FridgeIngredient> selected) {
