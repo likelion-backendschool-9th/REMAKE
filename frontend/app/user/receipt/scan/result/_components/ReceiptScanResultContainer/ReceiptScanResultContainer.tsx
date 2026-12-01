@@ -19,7 +19,7 @@ import styles from "./ReceiptScanResultContainer.module.css";
 /** 실제 경로의 OCR 요청·로딩·실패 연결. 마크업 미리보기는 기존 ReceiptResultContainer를 쓴다. */
 export function ReceiptScanResultContainer() {
   const { capture } = useScanCapture();
-  const { scan, startScan } = useReceiptScan();
+  const { scan, startScan, result, register, isSubmitting } = useReceiptScan();
   const router = useRouter();
   const loading = capture !== null && (scan.status === "idle" || scan.status === "pending");
 
@@ -31,6 +31,11 @@ export function ReceiptScanResultContainer() {
   }, [capture, startScan]);
 
   if (loading) return <ReceiptResultContainer />;
+
+  if (capture && result)
+    return (
+      <ReceiptResultContainer result={result} onRegister={register} isSubmitting={isSubmitting} />
+    );
 
   const retake = <Button onClick={() => router.replace(SCAN_PATH)}>영수증 다시 찍기</Button>;
 
@@ -47,14 +52,6 @@ export function ReceiptScanResultContainer() {
           />
         ) : scan.status === "error" ? (
           <ResultState variant="error" title={getErrorMessage(scan.error)} action={retake} />
-        ) : scan.status === "success" ? (
-          // #101에서 scan.data를 결과·편집 화면에 바인딩한다. 성공 후 스켈레톤에 멈추지 않게 한다.
-          <ResultState
-            variant="info"
-            title="영수증을 읽었어요"
-            description={`식재료 ${scan.data.items.length}개를 확인했어요.`}
-            action={retake}
-          />
         ) : null}
       </main>
     </>

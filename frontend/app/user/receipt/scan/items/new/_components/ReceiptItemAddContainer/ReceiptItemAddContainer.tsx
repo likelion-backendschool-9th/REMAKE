@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { BottomBar } from "@/components/BottomBar/BottomBar";
@@ -12,14 +12,17 @@ import {
 } from "@/components/IngredientForm/IngredientForm";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { EMPTY_DRAFT, type IngredientDraft, isDraftComplete } from "@/lib/ingredient-form";
+import { useIngredientUnitResolver } from "@/lib/queries/ingredients";
 
 import { draftToScanItem, RECEIPT_TEXT_SHEET_COPY, SCAN_RESULT_PATH } from "../../../../_lib/scan";
+import { ReceiptScanContext } from "../../../../_lib/scan-state";
 
 import styles from "./ReceiptItemAddContainer.module.css";
 
 type ReceiptItemAddContainerProps = {
   /** 불러오는 중(OCR 결과 화면 상태를 아직 못 읽음). 미리보기용 */
   isLoading?: boolean;
+  live?: boolean;
   /** 처음 값. 미리보기용, 기본 빈 값(피그마 p3.3.2-재료 추가) */
   initialDraft?: IngredientDraft;
   /** 처음부터 열어 둘 값 시트. 미리보기용 */
@@ -33,16 +36,19 @@ type ReceiptItemAddContainerProps = {
  */
 export function ReceiptItemAddContainer({
   isLoading = false,
+  live = false,
   initialDraft = EMPTY_DRAFT,
   initialSheet = null,
 }: ReceiptItemAddContainerProps) {
   const router = useRouter();
+  const context = useContext(ReceiptScanContext);
+  const resolveUnit = useIngredientUnitResolver();
   const [draft, setDraft] = useState(initialDraft);
 
   const handleSubmit = () => {
     const item = draftToScanItem(draft);
     if (!item) return;
-    // TODO: OCR 결과 화면 상태의 품목 끝에 item을 더한다(상태를 둘 곳은 API 연동 때 정함)
+    if (live) context?.addItem(item);
     router.replace(SCAN_RESULT_PATH);
   };
 
@@ -56,6 +62,8 @@ export function ReceiptItemAddContainer({
           <IngredientForm
             draft={draft}
             onChange={setDraft}
+            resolveUnit={live ? resolveUnit : undefined}
+            onUnitError={context?.showError}
             textSheetCopy={RECEIPT_TEXT_SHEET_COPY}
             initialSheet={initialSheet}
           />

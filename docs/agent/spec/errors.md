@@ -51,7 +51,7 @@ Same shape as [`../backend-convention.md`](../backend-convention.md) §Responses
 ## How screens show errors
 
 - Input errors: red text under the input (font system "error mobile" 12px), color `#DC2626`. Many screens block first by disabling the button (p1.1, p1.3.1, p1.3.2, p2.2, p4.1.1.1, p4.1.2 sheets).
-- Errors with their own screen (all in "pages to be added"): OCR failure (no. 4; not recognized, no food items, older than 6 months differ only in text), generation failure (no. 8; too few ingredients, AI failure, meal-plan shortage differ only in text), meal-plan overlap modal (no. 10), quota exhausted (no. 12, shared by recipes and meal plans).
+- Errors with their own screen (all in "pages to be added"): OCR failure (no. 4; not recognized, no food items, older than 6 months differ only in text), generation failure (no. 8; too few ingredients and AI failure differ only in text), meal-plan overlap modal (no. 10), quota exhausted (no. 12, shared by recipes and meal plans). Meal-plan ingredient shortage (`MEAL_PLAN_NO_INGREDIENTS`, no. 48) has no screen of its own: generation (API 38) is an in-app failure notification, and slot replace (API 42) uses the common toast.
 - Everything else (server errors, network, files, camera unavailable, login failure, past-date changes) uses the common toast (no. 13).
 
 ## Codes

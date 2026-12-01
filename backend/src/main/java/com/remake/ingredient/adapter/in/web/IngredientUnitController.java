@@ -12,6 +12,7 @@ import com.remake.ingredient.domain.IngredientCategoryCode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Pattern;
 import lombok.RequiredArgsConstructor;
 
 /** 재료명에 맞는 단위를 서버가 정해 알려 주는 API 14. 단위를 저장하지 않고 조회만 한다. */
@@ -30,7 +31,8 @@ public class IngredientUnitController {
 			+ "카테고리를 넣으면 저장될 단위와 같고, 없으면 사전 이름과 정확히 같을 때만 사전 단위, 아니면 EA입니다. "
 			+ "이름이나 카테고리가 바뀌면 다시 부릅니다.")
 	@GetMapping
-	public IngredientUnitResponse getUnit(@RequestParam(required = false) String name,
+	public IngredientUnitResponse getUnit(
+			@RequestParam(required = false) @Pattern(regexp = IngredientNameRules.NO_NUL_REGEX, message = IngredientNameRules.NO_NUL_MESSAGE) String name,
 			@RequestParam(required = false) IngredientCategoryCode categoryCode) {
 		return new IngredientUnitResponse(resolveIngredientUnitUseCase.resolveUnit(name, categoryCode));
 	}
