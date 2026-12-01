@@ -249,6 +249,14 @@ class GeminiMealPlanAdapterTest {
 	}
 
 	@Test
+	void 지시문에는_조리_단계를_불_세기와_시간과_양까지_구체적으로_쓰라는_규칙이_들어간다() {
+		for (MealPurpose purpose : MealPurpose.values()) {
+			assertThat(MealPlanPrompt.systemInstruction(purpose)).contains("모양이나 크기를", "불 세기(약불·중불·센불)와 시간, 익은 정도",
+					"steps에서 양은 양념과 물에만 쓰고", "큰술·작은술·컵·꼬집·약간·g·ml로만", "양 없이 이름만 쓴다", "소금의 unit은 PINCH나 TSP만", "단계에 쓴 시간의 합은 cookMinutes를 넘지 않게");
+		}
+	}
+
+	@Test
 	void 지시문에는_끼니_완성도와_사야_할_재료_한도와_1인분_기준량이_들어간다() {
 		String instruction = MealPlanPrompt.systemInstruction(MealPurpose.BALANCED);
 

@@ -77,6 +77,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/user/satisfaction-scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 저장한 만족도 점수 조회
+         * @description 이번 회차에 저장한 점수와 과제별 후기만 돌려줍니다. 테스트 계정이 아니면 NOT_FOUND입니다.
+         */
+        get: operations["getSatisfactionScores"];
+        /**
+         * 만족도 점수 저장
+         * @description 보낸 질문의 점수와 과제의 후기만 이번 회차의 값으로 덮어씁니다(후기가 비어 있으면 그 과제의 후기를 지움). 회차는 서버가 오늘 날짜로 정합니다. 테스트 계정이 아니면 NOT_FOUND입니다.
+         */
+        put: operations["saveSatisfactionScores"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/user/onboarding": {
         parameters: {
             query?: never;
@@ -1328,6 +1352,73 @@ export interface components {
         };
         FavoriteResponse: {
             favorite: boolean;
+        };
+        SatisfactionAnswerRequest: {
+            /**
+             * @description 질문 코드
+             * @example receipt_read
+             */
+            questionCode: string;
+            /**
+             * @description 점수 1(전혀 아니에요)~5(아주 그래요)
+             * @example 4
+             */
+            score: number;
+        };
+        SatisfactionReviewRequest: {
+            /**
+             * @description 과제 키(recipe·receipt·meal)
+             * @example recipe
+             */
+            taskKey: string;
+            /**
+             * @description 후기 글. 최대 500자. 비워 보내면 이 과제의 후기를 지운다
+             * @example 결과가 빨리 나와서 좋았어요
+             */
+            content: string;
+        };
+        SatisfactionScoreSaveRequest: {
+            /** @description 저장할 점수. 보낸 질문만 이번 회차의 값으로 덮어쓴다(질문 12개) */
+            answers?: components["schemas"]["SatisfactionAnswerRequest"][];
+            /** @description 저장할 과제별 후기(recipe·receipt·meal). 보낸 과제만 덮어쓰고, 글이 비어 있으면 그 과제의 후기를 지운다 */
+            reviews?: components["schemas"]["SatisfactionReviewRequest"][];
+        };
+        SatisfactionReviewItem: {
+            /**
+             * @description 과제 키(recipe·receipt·meal)
+             * @example recipe
+             */
+            taskKey: string;
+            /**
+             * @description 후기 글
+             * @example 결과가 빨리 나와서 좋았어요
+             */
+            content: string;
+        };
+        SatisfactionScoreItem: {
+            /**
+             * @description 질문 코드
+             * @example receipt_read
+             */
+            questionCode: string;
+            /**
+             * Format: int32
+             * @description 점수 1~5
+             * @example 4
+             */
+            score: number;
+        };
+        SatisfactionScoreResponse: {
+            /**
+             * Format: int32
+             * @description 회차. 서버가 한국 날짜로 정한다(1차 12/2, 2차 12/7부터)
+             * @example 1
+             */
+            round: number;
+            /** @description 저장한 점수. 질문 코드 순 */
+            scores: components["schemas"]["SatisfactionScoreItem"][];
+            /** @description 저장한 과제별 후기. 과제 키 순. 비워 둔 과제는 나오지 않는다 */
+            reviews: components["schemas"]["SatisfactionReviewItem"][];
         };
         OnboardingRequest: {
             /** Format: int32 */
@@ -2658,6 +2749,82 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["FavoriteResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getSatisfactionScores: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SatisfactionScoreResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    saveSatisfactionScores: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SatisfactionScoreSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SatisfactionScoreResponse"];
                 };
             };
             /** @description 오류 응답 */
