@@ -114,16 +114,17 @@ Reading the numbers:
 
 ## Usability test satisfaction (#441)
 
-`usability_test_satisfaction.sql` reads the scores testers saved after finishing the three tasks (`test_satisfaction_scores`, see the ERD). Like `usability_test_tasks.sql` it is limited to test accounts.
+`usability_test_satisfaction.sql` reads the scores and per-task reviews testers saved after finishing the three tasks (`test_satisfaction_scores`, `test_satisfaction_reviews`, see the ERD). Like `usability_test_tasks.sql` it is limited to test accounts.
 
 | Rule | Value |
 | --- | --- |
 | Accounts | `users.provider = 'TEST'`, `provider_user_id` `tester01`–`tester20` only. Group developer = 01–10, general = 11–20. `tester21`–`tester24` are never counted |
 | Round | `round_no` in each block, default 1 (12/2). 2 is the 12/7 test. The server decides the round from the date |
-| Blocks | S1 answered users, average, and 1–5 distribution per question and group, S2 questions answered per tester (find who skipped the form), S3 average per task and group (testers who answered all 4 questions of the task), S4 rows with a question code outside the 12 (should be empty) |
+| Blocks | S1 answered users, average, and 1–5 distribution per question and group, S2 questions answered per tester (find who skipped the form), S3 average per task and group (testers who answered all 4 questions of the task), S4 rows with a question code outside the 12 (should be empty), S5 per-task review text with the tester and group |
 
 Reading the numbers:
 
 - Scale 1 (not at all) to 5 (very much). A higher average is better. Questions are grouped by task: `receipt_*` ① receipt, `recipe_*` ② AI recipe, `meal_*` ③ AI meal plan.
 - Run S2 first. A tester who did not open the form has no rows, so S1 averages count only the people who answered.
 - Write results as "average X.X from N people". With 10 per group, small gaps mean nothing.
+- Review text (S5) is free text. A tester may type personal data by mistake, so read it in the SQL client and do not paste it into issues or chats as it is.

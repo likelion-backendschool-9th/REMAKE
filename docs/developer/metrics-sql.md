@@ -114,16 +114,17 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 
 ## 사용성 테스트 만족도 (#441)
 
-`usability_test_satisfaction.sql`은 테스터가 과제 3개를 끝낸 뒤 저장한 점수(`test_satisfaction_scores`, ERD 참고)를 읽습니다. `usability_test_tasks.sql`처럼 테스트 계정만 대상으로 합니다.
+`usability_test_satisfaction.sql`은 테스터가 과제 3개를 끝낸 뒤 저장한 점수와 과제별 후기(`test_satisfaction_scores`, `test_satisfaction_reviews`, ERD 참고)를 읽습니다. `usability_test_tasks.sql`처럼 테스트 계정만 대상으로 합니다.
 
 | 규칙 | 값 |
 | --- | --- |
 | 계정 | `users.provider = 'TEST'`, `provider_user_id`가 `tester01`~`tester20`만. 그룹은 개발자=01~10, 일반인=11~20. `tester21`~`tester24`는 세지 않음 |
 | 회차 | 블록마다 `round_no`, 기본값 1(12/2). 2는 12/7 테스트. 회차는 서버가 날짜로 정함 |
-| 블록 | S1 질문·그룹별 응답 인원·평균·1~5점 분포, S2 테스터별 답한 질문 수(폼을 건너뛴 사람 찾기), S3 과제·그룹별 평균(그 과제 질문 4개에 모두 답한 테스터), S4 12개 밖의 질문 코드가 있는지(비어 있어야 함) |
+| 블록 | S1 질문·그룹별 응답 인원·평균·1~5점 분포, S2 테스터별 답한 질문 수(폼을 건너뛴 사람 찾기), S3 과제·그룹별 평균(그 과제 질문 4개에 모두 답한 테스터), S4 12개 밖의 질문 코드가 있는지(비어 있어야 함), S5 과제별 후기 글(테스터·그룹 포함) |
 
 숫자 읽는 법:
 
 - 척도는 1(전혀 아니에요)~5(아주 그래요). 평균이 높을수록 좋습니다. 질문은 과제별로 묶여 있습니다: `receipt_*` ① 영수증, `recipe_*` ② AI 레시피, `meal_*` ③ AI 식단표.
 - S2를 먼저 실행합니다. 폼을 열지 않은 테스터는 행이 없으므로 S1 평균은 답한 사람만 셉니다.
 - 결과는 "N명 평균 X.X점"으로 적습니다. 그룹당 10명이라 작은 차이는 의미를 두지 않습니다.
+- 후기 글(S5)은 자유 입력입니다. 테스터가 실수로 개인정보를 쓸 수 있으니 SQL 도구에서만 읽고, 이슈나 채팅에 그대로 붙여 넣지 않습니다.

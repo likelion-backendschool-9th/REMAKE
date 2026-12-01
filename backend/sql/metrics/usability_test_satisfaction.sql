@@ -1,5 +1,5 @@
 -- Usability test satisfaction scores (issue #441, 1st and 2nd round).
--- Read-only SELECTs on `test_satisfaction_scores` + `users`. Question codes come from SatisfactionQuestion (12 codes, scale 1-5).
+-- Read-only SELECTs on `test_satisfaction_scores`, `test_satisfaction_reviews` + `users`. Question codes come from SatisfactionQuestion (12 codes, scale 1-5).
 -- This file does not replace usability_test_tasks.sql (#378, task success from events).
 --
 -- Who is counted
@@ -114,3 +114,29 @@ WHERE s.question_code NOT IN ('receipt_read', 'receipt_amount', 'receipt_fix', '
                               'recipe_start', 'recipe_fridge', 'recipe_steps', 'recipe_wait',
                               'meal_setup', 'meal_notice', 'meal_fit', 'meal_open')
 GROUP BY s.question_code;
+
+-- =============================================================================
+-- S5. Per-task reviews (free text) with the tester and group, newest first within a task
+-- (reviews can contain personal data a tester typed by mistake: read them, do not paste them into issues or chats as they are)
+-- =============================================================================
+WITH params AS (
+	SELECT 1 AS round_no
+),
+testers AS (
+	SELECT u.id AS user_id, u.provider_user_id,
+	       CASE WHEN substring(u.provider_user_id FROM 7)::int <= 10 THEN '개발자' ELSE '일반인' END AS grp
+	FROM users u
+	WHERE u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester[0-9]{2}$'
+	  AND substring(u.provider_user_id FROM 7)::int BETWEEN 1 AND 20
+)
+SELECT CASE r.task_key WHEN 'recipe' THEN '② AI 레시피' WHEN 'receipt' THEN '① 영수증' ELSE '③ AI 식단표' END AS task,
+       t.provider_user_id,
+       t.grp,
+       r.content,
+       r.updated_at
+FROM test_satisfaction_reviews r
+JOIN testers t ON t.user_id = r.user_id
+CROSS JOIN params p
+WHERE r.round = p.round_no
+ORDER BY r.task_key, r.updated_at DESC;
