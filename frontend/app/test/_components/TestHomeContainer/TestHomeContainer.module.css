@@ -145,3 +145,13 @@
   font: var(--font-assist);
   overflow-wrap: anywhere;
 }
+
+/* 체크가 어떻게 켜졌는지: 직접 체크는 회색, 시스템이 확인해 잠근 것은 파랑 */
+.taskStatus {
+  color: var(--color-text-assist);
+  font: var(--font-assist-strong);
+}
+
+.taskStatus[data-auto] {
+  color: var(--color-text-primary);
+}
