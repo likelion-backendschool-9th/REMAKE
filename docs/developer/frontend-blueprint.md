@@ -141,45 +141,46 @@ components/Button/
 - 온보딩은 첫 로그인 직후 필수입니다. 건너뛰기 버튼은 없습니다. 가구원 수는 입력해야 넘어가고, 알레르기는 0개여도 됩니다.
 - QA 테스트 라우트 `/test`(1·2차 테스트 기간에만, 피그마·WBS 화면 목록에 없음, 스플래시처럼 `/{역할자}/{기능}/{자원}` 형식의 예외): 테스터가 테스트 계정(API T1, 아이디 `tester01`~`tester24`와 공용 비밀번호)으로 로그인하면 과제 3개를 순서대로 보여 줍니다. 영수증 등록(`/user/receipt/receipts`), AI 레시피 만들기(`/user/recipe/saved-recipes`), AI 식단표 만들기(`/user/meal-plan/calendar`)입니다. 이 계정은 서버가 온보딩을 끝내고 냉장고 재료를 채워 둡니다. `lib/test-session.ts`는 로그인한 테스트 아이디와 테스터가 "완료"로 표시한 과제를 `localStorage`에 둡니다(안내용이고, 성공·실패는 서버 이벤트로 셉니다). 테스트 진행 중에는 `app/user/layout.tsx`가 `/test`로 돌아가는 "과제 목록" 버튼을 보이고, 로그인이 풀리면 소셜 로그인 화면 대신 `/test`로 보냅니다. 기능이 꺼져 있으면 서버가 `NOT_FOUND`로 답합니다. 테스트가 끝나면 `/test`, 버튼, `app/user/layout.tsx`, `lib/test-session.ts`, API T1을 함께 지웁니다.
 
-| 라우트                                       | 화면(피그마)                      | 비고                                                                     |
-| -------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------ |
-| `/`                                          | 스플래시                          | 로그인 여부를 보고 로그인 또는 냉장고로                                  |
+| 라우트                                       | 화면(피그마)                      | 비고                                                                       |
+| -------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------- |
+| `/`                                          | 스플래시                          | 로그인 여부를 보고 로그인 또는 냉장고로                                    |
 | `/public/auth/login`                         | p1 로그인                         | 카카오·네이버·구글, "최근 로그인" 말풍선, 이용 약관·개인정보 처리방침 링크 |
 | `/public/legal/terms-of-service`             | 이용 약관                         | 로그인 없이 여는 공개 페이지. 구글 로그인 동의 화면에 넣는 주소            |
 | `/public/legal/privacy-policy`               | 개인정보 처리방침                 | 로그인 없이 여는 공개 페이지. 구글 로그인 동의 화면에 넣는 주소            |
-| `/public/auth/callback/[provider]`           | (화면 없음)                       | 소셜 인증 되돌아오는 주소. API 1(로그인) 또는 API 10(네이버 재인증) 호출 |
-| `/user/onboarding/household`                 | p1.1 가구원 수                    | 1~50, 숫자만. 입력 전 "다음" 비활성                                      |
-| `/user/onboarding/allergies`                 | p1.2 알레르기 선택                | 칩 19개, 0개 가능. 온보딩 값 두 개를 한 번에 저장(API 4)                 |
-| `/user/setting/profile`                      | p1.3 설정                         | 로그아웃 모달, 계정 삭제 모달이 이 화면 안                               |
-| `/user/setting/household`                    | p1.3.1 가구원 설정                |                                                                          |
-| `/user/setting/excluded-ingredients`         | p1.3.2 알레르기 재료 제외         | 0개 가능                                                                 |
-| `/user/setting/subscription`                 | p1.3.4 구독 관리(구독 전·구독 중) | 토스페이먼츠 카드 등록                                                   |
-| `/user/setting/subscription/billing-success` | (화면 없음)                       | 토스가 돌려보내는 주소. 구독 시작(API 59) 후 구독 관리로                 |
-| `/user/setting/subscription/billing-fail`    | (화면 없음)                       | 토스 실패·취소 때 돌아오는 주소. 토스트 후 구독 관리로                   |
-| `/user/setting/account-deletion`             | p1.3.3 이메일 인증번호            | 카카오·구글만. 네이버는 재인증                                           |
-| `/user/fridge/ingredients`                   | p2 냉장고(인덱스)                 | 상태 카드, 위치·종류 시트, 사용 여부 시트                                |
-| `/user/fridge/ingredients/new`               | p2.2 재료 추가                    |                                                                          |
-| `/user/fridge/ingredients/[id]/edit`         | p2.1 재료 수정                    | 값 변경 시트, 삭제 아이콘                                                |
-| `/user/receipt/receipts`                     | p3 영수증                         | 월 선택, 주차 묶음                                                       |
-| `/user/receipt/receipts/[id]`                | p3.2 영수증 상세                  | 삭제 모달이 이 화면 안                                                   |
-| `/user/receipt/scan`                         | p3.1 카메라·이미지 업로드         | 파일 입력으로 기본 카메라 앱, 앱 안 카메라 없음(domain-rules 3)          |
-| `/user/receipt/scan/result`                  | p3.3 OCR 결과                     | 기다리는 동안 스켈레톤. OCR 실패는 이 주소 안의 상태                     |
-| `/user/receipt/scan/items/new`               | p3.3.2 OCR 재료 추가              |                                                                          |
-| `/user/receipt/scan/items/[index]/edit`      | p3.3.1 OCR 재료 수정              | 고친 값은 등록할 때까지 화면 상태로만 둠                                 |
-| `/user/receipt/patterns`                     | p3.4 나의 소비                    |                                                                          |
-| `/user/receipt/patterns/discarded`           | p3.4.1 이번 달 버린 식재료        | p3.4 "N월 버린 식비"를 누르면 들어옴. `?month=2026-11`                   |
-| `/user/recipe/saved-recipes`                 | p4.1 레시피(메인)                 | 금주 TOP 3, 저장 목록, 빠른 생성 모달이 이 화면 안                       |
-| `/user/recipe/custom`                        | p4.1.2 커스텀 레시피              | 선택식만, 자유 입력 없음                                                 |
-| `/user/recipe/results/[id]`                  | p4.1.3 생성 결과                  | 로딩·실패·횟수 소진은 이 주소 안의 상태                                  |
-| `/user/recipe/recipes/[id]`                  | p4.1.1 레시피 상세                |                                                                          |
-| `/user/recipe/recipes/[id]/cook`             | p4.1.1.2 요리 완료 재료 차감      |                                                                          |
-| `/user/recipe/shared-recipes`                | p4.1.4 금주의 인기 레시피         | 랭킹, 검색                                                               |
-| `/user/recipe/shared-recipes/new`            | p4.1.1.1 레시피 공유 작성         |                                                                          |
-| `/user/recipe/shared-recipes/[id]`           | p4.1.4.1 공유 레시피 상세         | 신고 시트가 이 화면 안                                                   |
-| `/user/meal-plan/calendar`                   | p5 식단표                         | 빈 화면, 월 달력, 날짜 시트, ⋮ 시트(삭제·교체)                           |
-| `/user/meal-plan/meal-plans/new`             | p5 식단표 생성 설정               | 겹침 모달, 횟수 소진이 이 화면 안. 생성은 비동기(§5)                     |
-| `/user/notification/notifications`           | p6 알림                           |                                                                          |
-| `/user/cart/cart-items`                      | p7 장바구니                       | 수량 시트, 삭제 모드                                                     |
+| `/public/auth/callback/[provider]`           | (화면 없음)                       | 소셜 인증 되돌아오는 주소. API 1(로그인) 또는 API 10(네이버 재인증) 호출   |
+| `/user/onboarding/household`                 | p1.1 가구원 수                    | 1~50, 숫자만. 입력 전 "다음" 비활성                                        |
+| `/user/onboarding/allergies`                 | p1.2 알레르기 선택                | 칩 19개, 0개 가능. 온보딩 값 두 개를 한 번에 저장(API 4)                   |
+| `/user/setting/profile`                      | p1.3 설정                         | 로그아웃 모달, 계정 삭제 모달이 이 화면 안                                 |
+| `/user/setting/household`                    | p1.3.1 가구원 설정                |                                                                            |
+| `/user/setting/excluded-ingredients`         | p1.3.2 알레르기 재료 제외         | 0개 가능                                                                   |
+| `/user/setting/subscription`                 | p1.3.4 구독 관리(구독 전·구독 중) | 토스페이먼츠 카드 등록                                                     |
+| `/user/setting/subscription/billing-success` | (화면 없음)                       | 토스가 돌려보내는 주소. 구독 시작(API 59) 후 구독 관리로                   |
+| `/user/setting/subscription/billing-fail`    | (화면 없음)                       | 토스 실패·취소 때 돌아오는 주소. 토스트 후 구독 관리로                     |
+| `/user/setting/account-deletion`             | p1.3.3 이메일 인증번호            | 카카오·구글만. 네이버는 재인증                                             |
+| `/user/fridge/ingredients`                   | p2 냉장고(인덱스)                 | 상태 카드, 위치·종류 시트, 사용 여부 시트                                  |
+| `/user/fridge/ingredients/new`               | p2.2 재료 추가                    |                                                                            |
+| `/user/fridge/ingredients/[id]/edit`         | p2.1 재료 수정                    | 값 변경 시트, 삭제 아이콘                                                  |
+| `/user/receipt/receipts`                     | p3 영수증                         | 월 선택, 주차 묶음                                                         |
+| `/user/receipt/receipts/[id]`                | p3.2 영수증 상세                  | 삭제 모달이 이 화면 안                                                     |
+| `/user/receipt/scan`                         | p3.1 카메라·이미지 업로드         | 파일 입력으로 기본 카메라 앱, 앱 안 카메라 없음(domain-rules 3)            |
+| `/user/receipt/scan/register`                | 영수증 등록하기(테스트, #467)     | 첨부하기로 고른 사진, 탭하면 크게 보기. 사진이 없으면 목록으로             |
+| `/user/receipt/scan/result`                  | p3.3 OCR 결과                     | 기다리는 동안 스켈레톤. OCR 실패는 이 주소 안의 상태                       |
+| `/user/receipt/scan/items/new`               | p3.3.2 OCR 재료 추가              |                                                                            |
+| `/user/receipt/scan/items/[index]/edit`      | p3.3.1 OCR 재료 수정              | 고친 값은 등록할 때까지 화면 상태로만 둠                                   |
+| `/user/receipt/patterns`                     | p3.4 나의 소비                    |                                                                            |
+| `/user/receipt/patterns/discarded`           | p3.4.1 이번 달 버린 식재료        | p3.4 "N월 버린 식비"를 누르면 들어옴. `?month=2026-11`                     |
+| `/user/recipe/saved-recipes`                 | p4.1 레시피(메인)                 | 금주 TOP 3, 저장 목록, 빠른 생성 모달이 이 화면 안                         |
+| `/user/recipe/custom`                        | p4.1.2 커스텀 레시피              | 선택식만, 자유 입력 없음                                                   |
+| `/user/recipe/results/[id]`                  | p4.1.3 생성 결과                  | 로딩·실패·횟수 소진은 이 주소 안의 상태                                    |
+| `/user/recipe/recipes/[id]`                  | p4.1.1 레시피 상세                |                                                                            |
+| `/user/recipe/recipes/[id]/cook`             | p4.1.1.2 요리 완료 재료 차감      |                                                                            |
+| `/user/recipe/shared-recipes`                | p4.1.4 금주의 인기 레시피         | 랭킹, 검색                                                                 |
+| `/user/recipe/shared-recipes/new`            | p4.1.1.1 레시피 공유 작성         |                                                                            |
+| `/user/recipe/shared-recipes/[id]`           | p4.1.4.1 공유 레시피 상세         | 신고 시트가 이 화면 안                                                     |
+| `/user/meal-plan/calendar`                   | p5 식단표                         | 빈 화면, 월 달력, 날짜 시트, ⋮ 시트(삭제·교체)                             |
+| `/user/meal-plan/meal-plans/new`             | p5 식단표 생성 설정               | 겹침 모달, 횟수 소진이 이 화면 안. 생성은 비동기(§5)                       |
+| `/user/notification/notifications`           | p6 알림                           |                                                                            |
+| `/user/cart/cart-items`                      | p7 장바구니                       | 수량 시트, 삭제 모드                                                       |
 
 아직 위치가 정해지지 않은 화면(화면 대기): 이번 달 버린 식재료 금액, 레시피 추천 여부.
 
