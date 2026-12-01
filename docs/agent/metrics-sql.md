@@ -21,6 +21,7 @@ Formulas and event names come only from `spec/events.md`. Do not invent alternat
 | --- | --- |
 | [`backend/sql/metrics/core_metrics_m00_m20.sql`](../../backend/sql/metrics/core_metrics_m00_m20.sql) | One file, one SELECT (or small group) per metric |
 | [`backend/sql/metrics/usability_test_tasks.sql`](../../backend/sql/metrics/usability_test_tasks.sql) | Usability test task results (#378), see [Usability test tasks](#usability-test-tasks-378) |
+| [`backend/sql/metrics/usability_test_satisfaction.sql`](../../backend/sql/metrics/usability_test_satisfaction.sql) | Usability test satisfaction scores (#441), see [Usability test satisfaction](#usability-test-satisfaction-441) |
 
 ## How to run
 
@@ -110,3 +111,19 @@ Reading the numbers:
 - For a smoke run on `tester21`–`tester24`, the group label shows "일반인" (general); ignore it, the counts are right.
 - Failure reasons (U2): `OCR_UPSTREAM_ERROR`, `OCR_TIMEOUT`, `AI_UPSTREAM_ERROR`, `AI_TIMEOUT`, `INTERNAL_ERROR` (the meal-plan job's unexpected exception), `SERVICE_UNAVAILABLE` are "server / upstream failure", `AI_INVALID_RESPONSE` is "AI response validation failure", everything else is "user / business rejection".
 - Write results as "M of N people". With 10 per group, small gaps mean nothing.
+
+## Usability test satisfaction (#441)
+
+`usability_test_satisfaction.sql` reads the scores testers saved after finishing the three tasks (`test_satisfaction_scores`, see the ERD). Like `usability_test_tasks.sql` it is limited to test accounts.
+
+| Rule | Value |
+| --- | --- |
+| Accounts | `users.provider = 'TEST'`, `provider_user_id` `tester01`–`tester20` only. Group developer = 01–10, general = 11–20. `tester21`–`tester24` are never counted |
+| Round | `round_no` in each block, default 1 (12/2). 2 is the 12/7 test. The server decides the round from the date |
+| Blocks | S1 answered users, average, and 1–5 distribution per question and group, S2 questions answered per tester (find who skipped the form), S3 average per task and group (testers who answered all 4 questions of the task), S4 rows with a question code outside the 12 (should be empty) |
+
+Reading the numbers:
+
+- Scale 1 (not at all) to 5 (very much). A higher average is better. Questions are grouped by task: `receipt_*` ① receipt, `recipe_*` ② AI recipe, `meal_*` ③ AI meal plan.
+- Run S2 first. A tester who did not open the form has no rows, so S1 averages count only the people who answered.
+- Write results as "average X.X from N people". With 10 per group, small gaps mean nothing.
