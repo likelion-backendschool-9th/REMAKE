@@ -252,6 +252,24 @@ class AdminUserApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 조정_횟수는_한_번에_100까지만_받고_범위_밖은_400이다() throws Exception {
+		Long adminId = admin();
+		Long user = createUser();
+		// 범위 밖: 101·-101, int 최솟값(부호 반전해도 음수로 남는 값), int 최댓값
+		for (String delta : new String[] {"101", "-101", "-2147483648", "2147483647"}) {
+			mockMvc.perform(post("/api/v1/admin/users/" + user + "/generation-quota-adjustments")
+							.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
+							.content("{\"delta\":" + delta + ",\"reason\":\"보상\"}"))
+					.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+		}
+		// 경계값 100은 통과하고 보상 잔여가 100이 된다
+		mockMvc.perform(post("/api/v1/admin/users/" + user + "/generation-quota-adjustments")
+						.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
+						.content("{\"delta\":100,\"reason\":\"보상\"}"))
+				.andExpect(status().isCreated()).andExpect(jsonPath("$.rewardRemaining").value(100));
+	}
+
+	@Test
 	void 없는_회원은_조정할_수_없고_델타가_없으면_400이다() throws Exception {
 		Long adminId = admin();
 		mockMvc.perform(post("/api/v1/admin/users/999999999/generation-quota-adjustments")
