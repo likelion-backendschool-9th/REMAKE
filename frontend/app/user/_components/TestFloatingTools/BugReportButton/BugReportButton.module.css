@@ -1,19 +1,17 @@
-/* 과제 목록 버튼과 같은 높이, 앱 폭 안 오른쪽. 시트보다 아래 깔린다 */
+/* 위치는 TestFloatingTools가 정한다("과제 리스트" 위). 피그마: 어두운 알약, Medium 12px, 위아래 6 좌우 10 */
 .button {
-  position: fixed;
-  right: max(
-    var(--layout-gutter),
-    calc((100vw - var(--layout-max-width)) / 2 + var(--layout-gutter))
-  );
-  bottom: calc(6.25rem + env(safe-area-inset-bottom));
-  z-index: var(--z-sticky);
-  padding: var(--space-8) var(--space-12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6) var(--space-10);
   border: 0;
   border-radius: var(--radius-full);
   background: var(--color-bg-toast);
   color: var(--color-text-on-color);
-  font: var(--font-assist-strong);
-  opacity: 0.92;
+  font: var(--font-assist);
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 .button:focus-visible {
@@ -40,6 +38,17 @@
 .label {
   color: var(--color-text-title);
   font: var(--font-content-strong);
+}
+
+/* 읽기 전용 주소. 길면 줄을 바꿔 다 보여 준다 */
+.address {
+  margin: 0;
+  padding: var(--space-12);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-body);
+  font: var(--font-assist);
+  overflow-wrap: anywhere;
 }
 
 .textarea {

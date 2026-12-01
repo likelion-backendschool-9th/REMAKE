@@ -53,6 +53,7 @@
 | 31 | `shared_recipe_photo_deletions` | Photo deletion queue | Durable after-commit physical photo cleanup and retries (#296) | 7 sharing/cart | 최유리 | 2 |
 | 32 | `test_satisfaction_scores` | Test satisfaction scores | 1-5 score per question code for the 1st and 2nd usability tests. Test accounts only (#441) | 1 login/settings | 김재연 | 7 |
 | 33 | `test_satisfaction_reviews` | Test satisfaction reviews | One short free-text review per task (recipe, receipt, meal) for the 1st and 2nd usability tests. Test accounts only (#441) | 1 login/settings | 김재연 | 7 |
+| 34 | `test_bug_reports` | Test bug reports | Bug reports testers send from the screen during the 1st and 2nd usability tests (severity, page, text). Test accounts only (#460) | 1 login/settings | 김재연 | 7 |
 
 ## ERD diagram
 
@@ -80,6 +81,7 @@ erDiagram
   users ||--o{ receipt_first_applications : "user_id"
   users ||--o{ test_satisfaction_scores : "user_id"
   users ||--o{ test_satisfaction_reviews : "user_id"
+  users ||--o{ test_bug_reports : "user_id"
   users ||--o{ recipes : "user_id"
   recipes ||--o{ recipe_ingredients : "recipe_id"
   ingredients |o--o{ recipe_ingredients : "ingredient_id"
@@ -933,6 +935,22 @@ Short free-text reviews from the 1st (12/2) and 2nd (12/7) usability tests, one 
 
 V38 creates it with `UNIQUE (user_id, round, task_key)` and CHECKs for round (1, 2), task, and a non-blank text. The save query is an upsert (`ON CONFLICT DO UPDATE`). The text is trimmed at both ends and newlines stay. A text over 500 characters or containing the NUL character (`\u0000`, which PostgreSQL cannot store) is `INVALID_INPUT`. The result SQL is `usability_test_satisfaction.sql` ([metrics-sql](metrics-sql.md#usability-test-satisfaction-441)).
 
+### 34. `test_bug_reports` (Test bug reports, #460)
+
+Bug reports testers leave from the screen during the 1st (12/2) and 2nd (12/7) usability tests, so the facilitator can collect them from the DB. Only test accounts can save. Every send adds a row; rows are never updated. The text goes only into this table: not into `events`, and never into an AI prompt. The text is free input and may contain personal data, so do not paste results into issues or chat.
+
+| Column | Type | Key | Ref | Null | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | bigint | PK |  | no |  | ID |
+| `user_id` | bigint | FK | users | no |  | Test account (ON DELETE CASCADE) |
+| `round` | smallint |  |  | no |  | Round, 1 or 2, decided by the server from the Korea date (same rule as `test_satisfaction_scores`) |
+| `severity` | varchar(10) |  |  | no |  | `critical` (can't use the app), `high` (couldn't finish this feature), `medium` (works but looks wrong), `low` (text or layout looks wrong). Same criteria as #369 |
+| `page_path` | varchar(300) |  |  | no |  | Page the tester was on, path and query (starts with `/`) |
+| `content` | varchar(500) |  |  | no |  | What happened, at most 500 characters, never blank (CHECK) |
+| `created_at` | timestamp |  |  | no |  | Saved time |
+
+V39 creates it with CHECKs for round (1, 2), severity, a path starting with `/`, and a non-blank text, plus an index on `user_id`. The text and path are trimmed at both ends and newlines stay. An unknown severity, a blank text, a text over 500 characters, a path not starting with `/` or over 300 characters, or a NUL character (`\u0000`, which PostgreSQL cannot store) is `INVALID_INPUT`. The result SQL is `usability_test_bug_reports.sql` ([metrics-sql](metrics-sql.md#usability-test-bug-reports-460)).
+
 ## Relationships
 
 | Parent | Child | Column | Relation | Parent optional | On parent delete |
@@ -955,6 +973,7 @@ V38 creates it with `UNIQUE (user_id, round, task_key)` and CHECKs for round (1,
 | `users` | `receipt_first_applications` | user_id | 1:N | no | CASCADE (the app deletes on withdrawal) |
 | `users` | `test_satisfaction_scores` | user_id | 1:N | no | CASCADE (users rows are never deleted, so rows stay after withdrawal; test accounts only, no personal data) |
 | `users` | `test_satisfaction_reviews` | user_id | 1:N | no | CASCADE (same as `test_satisfaction_scores`) |
+| `users` | `test_bug_reports` | user_id | 1:N | no | CASCADE (same as `test_satisfaction_scores`) |
 | `receipts` | `receipt_items` | receipt_id | 1:N | no | CASCADE (deleted together by the 6-month cleanup) |
 | `ingredient_categories` | `receipt_items` | category_id | 1:N | no | RESTRICT |
 | `users` | `recipes` | user_id | 1:N | no | - (users rows are never deleted; see withdrawal) |
@@ -1060,7 +1079,7 @@ Tables already in `dev` Flyway. Never edit merged migrations; match this ERD wit
 
 Summary: 17 changed, 7 kept, 8 removed, 3 added -> 27 tables in the new ERD. The new tables are `subscriptions` and `subscription_payments` (subscription, 11/22) and `user_sanctions` (operator page, 11/26); `admin_audit_logs` moved from on hold to removed (11/26). The planning ERD writes "16 changed, 7 kept, 9 removed, 3 added -> 26" because it does not list `ingredient_catalog`.
 
-Later additions in #73 (`manual_ingredient_expenses`), #92 (`shared_recipe_weekly_settlements`), #266 (`receipt_first_applications`), and `user_sanctions` (11/26) bring the table inventory documented above to 30; the #296 shared-photo deletion queue brings it to 31, and the #441 `test_satisfaction_scores` and `test_satisfaction_reviews` bring it to 33.
+Later additions in #73 (`manual_ingredient_expenses`), #92 (`shared_recipe_weekly_settlements`), #266 (`receipt_first_applications`), and `user_sanctions` (11/26) bring the table inventory documented above to 30; the #296 shared-photo deletion queue brings it to 31, the #441 `test_satisfaction_scores` and `test_satisfaction_reviews` bring it to 33, and the #460 `test_bug_reports` brings it to 34.
 
 | Previous table | Status | Added columns | Removed columns | Reason |
 | --- | --- | --- | --- | --- |

@@ -22,6 +22,7 @@ Formulas and event names come only from `spec/events.md`. Do not invent alternat
 | [`backend/sql/metrics/core_metrics_m00_m20.sql`](../../backend/sql/metrics/core_metrics_m00_m20.sql) | One file, one SELECT (or small group) per metric |
 | [`backend/sql/metrics/usability_test_tasks.sql`](../../backend/sql/metrics/usability_test_tasks.sql) | Usability test task results (#378), see [Usability test tasks](#usability-test-tasks-378) |
 | [`backend/sql/metrics/usability_test_satisfaction.sql`](../../backend/sql/metrics/usability_test_satisfaction.sql) | Usability test satisfaction scores (#441), see [Usability test satisfaction](#usability-test-satisfaction-441) |
+| [`backend/sql/metrics/usability_test_bug_reports.sql`](../../backend/sql/metrics/usability_test_bug_reports.sql) | Usability test bug reports (#460), see [Usability test bug reports](#usability-test-bug-reports-460) |
 
 ## How to run
 
@@ -130,3 +131,21 @@ Reading the numbers:
 - Review text (S5) is free text. A tester may type personal data by mistake, so read it in the SQL client and do not paste it into issues or chats as it is.
 - The screen does not check that the tester finished the tasks before saving scores (the "완료" check is the tester's own tap, and `/test/rating` can be opened by address). Use S6 (`all_tasks_succeeded`) to separate scores from testers who finished all three tasks from the rest, and say which set a result uses.
 - Before the test (before 12/2), run S0 on the production DB. The server saves every date before 12/7 as round 1, so a score saved earlier by anyone using `tester01`–`tester20` counts as round 1, and that tester is sent to the read-only screen instead of the input screen. If S0 shows rows, delete them only after the team agrees: `DELETE FROM test_satisfaction_scores WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`, and the same for `test_satisfaction_reviews`. `tester21`–`tester24` are never counted, so smoke runs with them are safe.
+
+## Usability test bug reports (#460)
+
+`usability_test_bug_reports.sql` reads the bug reports testers send from the "버그 신고" sheet during the test (`test_bug_reports`, see the ERD). Like the other usability test files it is limited to test accounts.
+
+| Rule | Value |
+| --- | --- |
+| Accounts | `users.provider = 'TEST'`, `provider_user_id` `tester01`–`tester20` only. Group developer = 01–10, general = 11–20. `tester21`–`tester24` are never counted |
+| Round | `round_no` in each block, default 1 (12/2). 2 is the 12/7 test. The server decides the round from the date |
+| Blocks | B0 reports tester01–20 already have before the test (should be 0), B1 every report of the round (severity, page, text, tester, group), most severe first, B2 reports and testers per severity and group, B3 reports per page (path without the query) and severity |
+
+Reading the results:
+
+- The tester picks the severity (`critical` can't use the app, `high` couldn't finish this feature, `medium` works but looks wrong, `low` text or layout looks wrong, #369). Re-check it as a team before filing an issue.
+- The text is free input. A tester may type personal data by mistake, so read it in the SQL client and do not paste it into issues or chats as it is. Write the symptom in your own words when filing an issue.
+- Every send is a row, so the same problem may appear twice. B1 lists them by tester and time.
+- If the server save failed, the report stays only on that device's `/test` list, marked "서버 저장 안 됨". Before a device is reset, open `/test` on it and copy only those reports; the others are already in the table.
+- Before the test (before 12/2), run B0 on the production DB. If it shows rows, delete them only after the team agrees: `DELETE FROM test_bug_reports WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`.

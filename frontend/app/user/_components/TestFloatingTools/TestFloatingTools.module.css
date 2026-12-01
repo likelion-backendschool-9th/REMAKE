@@ -1,0 +1,16 @@
+/* 화면 아래 고정 버튼(높이 약 89)보다 위, 앱 폭(--layout-max-width) 안 왼쪽에 둔다.
+   시트·모달(--z-sheet 이상)이 열리면 그 아래로 가려진다. 빈 영역은 아래 화면을 누를 수 있게 비운다 */
+.tools {
+  position: fixed;
+  bottom: calc(6.25rem + env(safe-area-inset-bottom));
+  left: max(
+    var(--layout-gutter),
+    calc((100vw - var(--layout-max-width)) / 2 + var(--layout-gutter))
+  );
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3125rem;
+  pointer-events: none;
+}
