@@ -256,12 +256,12 @@ function MealPlanBody({
   const replaceSlot = useReplaceMealSlotMutation();
   // 칸 삭제·교체는 한 번에 하나만 보낸다(blueprint §5 중복 제출, #444). 시트가 닫힌 뒤 요청이 시작돼 ref로도 막는다
   const slotRequestLock = useRef(false);
-  const pendingSlotId = deleteSlot.isPending
-    ? deleteSlot.variables
+  const pendingSlot: { slotId: number; action: SlotAction } | null = deleteSlot.isPending
+    ? { slotId: deleteSlot.variables, action: "DELETE" }
     : replaceSlot.isPending
-      ? replaceSlot.variables
+      ? { slotId: replaceSlot.variables, action: "REPLACE" }
       : null;
-  const isSlotBusy = pendingSlotId !== null;
+  const isSlotBusy = pendingSlot !== null;
 
   // 실제 화면: 고른 달·고른 날을 그때그때 받는다. 처음 달은 LiveMealPlan이 받아 둔 캐시를 쓴다
   const monthQuery = useMealPlanCalendarQuery(month, { enabled: live });
@@ -496,7 +496,9 @@ function MealPlanBody({
                     <MealSlotRow
                       slot={slot}
                       onMore={() => handleMore(slot.slotId)}
-                      isPending={pendingSlotId === slot.slotId}
+                      pendingAction={
+                        pendingSlot?.slotId === slot.slotId ? pendingSlot.action : null
+                      }
                       isMoreDisabled={isSlotBusy}
                       onOpen={
                         live

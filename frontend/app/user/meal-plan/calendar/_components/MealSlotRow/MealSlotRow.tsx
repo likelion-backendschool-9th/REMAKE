@@ -16,8 +16,11 @@ type MealSlotRowProps = {
   onMore?: () => void;
   /** 줄을 눌러 레시피 상세로 갈 때(이벤트 meal_slot_opened) */
   onOpen?: () => void;
-  /** 이 칸을 지우거나 레시피를 바꾸는 중(API 41·42). ⋮ 자리에 같은 크기(24) 스피너를 그린다 */
-  isPending?: boolean;
+  /**
+   * 이 칸을 지우는 중(DELETE, API 41)이거나 레시피를 바꾸는 중(REPLACE, API 42). ⋮ 자리에 같은 크기(24) 스피너를 그리고,
+   * 화면 낭독기는 하는 일에 맞춰 읽는다
+   */
+  pendingAction?: "DELETE" | "REPLACE" | null;
   /** ⋮를 잠시 끈다. 다른 칸을 지우거나 바꾸는 중이면 끝날 때까지 하나씩만 보낸다 */
   isMoreDisabled?: boolean;
 };
@@ -30,11 +33,11 @@ export function MealSlotRow({
   slot,
   onMore,
   onOpen,
-  isPending = false,
+  pendingAction = null,
   isMoreDisabled = false,
 }: MealSlotRowProps) {
   return (
-    <div className={styles.row} aria-busy={isPending || undefined}>
+    <div className={styles.row} aria-busy={pendingAction !== null || undefined}>
       <Link href={`/user/recipe/recipes/${slot.recipeId}`} className={styles.main} onClick={onOpen}>
         <span className={styles.chip} data-meal={slot.mealType}>
           {getMealLabel(slot.mealType)}
@@ -56,9 +59,9 @@ export function MealSlotRow({
           </span>
         </span>
       </Link>
-      {isPending ? (
+      {pendingAction !== null ? (
         <span className={styles.pending}>
-          <Spinner label="식단을 바꾸는 중" />
+          <Spinner label={pendingAction === "DELETE" ? "식단을 지우는 중" : "레시피를 바꾸는 중"} />
         </span>
       ) : (
         onMore && (
