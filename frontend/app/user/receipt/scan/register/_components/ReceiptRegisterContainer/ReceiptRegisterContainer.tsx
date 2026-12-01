@@ -24,7 +24,7 @@ const RECEIPTS_PATH = "/user/receipt/receipts";
 
 /**
  * 영수증 등록하기(피그마 테스트 페이지 6201:5789·6229:5175, #467). 영수증 목록의 "첨부하기"로 고른 사진을 보여 준다.
- * 사진을 누르면 크게 보기가 열리고 X로 닫는다. "영수증 등록 하기"를 누르면 같은 사진으로 스캔 결과 화면이 이어진다.
+ * 사진을 누르면 크게 보기가 열리고 X로 닫는다. "영수증 등록하기"를 누르면 같은 사진으로 스캔 결과 화면이 이어진다.
  * 사진은 Provider의 메모리에만 있어서, 새로고침으로 사라졌으면 영수증 목록으로 돌려보낸다.
  */
 export function ReceiptRegisterContainer() {
@@ -60,13 +60,13 @@ export function ReceiptRegisterContainer() {
           </button>
         )}
         <p className={styles.notice}>
-          이번 테스트에서는 저희 측에서 영수증 이미지를 제공 하고 있습니다. 해당 이미지를 사용해서
+          이번 테스트에서는 저희 측에서 영수증 이미지를 제공하고 있습니다. 해당 이미지를 사용해서
           테스트를 진행해 주세요.
         </p>
       </main>
       <BottomBar>
         <Button disabled={!photoUrl} onClick={() => router.push(RECEIPT_SCAN_RESULT_PATH)}>
-          영수증 등록 하기
+          영수증 등록하기
         </Button>
       </BottomBar>
       {photoUrl && (

@@ -21,6 +21,7 @@ import {
   RECEIPT_SCAN_PATH,
   RECEIPT_SCAN_RESULT_PATH,
 } from "../../_lib/paths";
+import { revokeObjectUrl } from "../../scan/register/_lib/object-url";
 
 import styles from "./ReceiptCaptureProvider.module.css";
 
@@ -37,6 +38,12 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const toast = useTimedToast<string>();
   const clearCapture = useCallback(() => setCapture(null), []);
+  const capturedImage = capture?.image;
+  // 사진이 바뀌거나 지워지면(또는 영수증 화면을 떠나면) 등록하기 화면이 만든 blob 주소를 해제한다.
+  useEffect(() => {
+    if (!capturedImage) return;
+    return () => revokeObjectUrl(capturedImage);
+  }, [capturedImage]);
   const handlePathChange = useCallback(
     (pathname: string) => {
       const previousPath = previousPathRef.current;

@@ -163,7 +163,7 @@ components/Button/
 | `/user/receipt/receipts`                     | p3 영수증                         | 월 선택, 주차 묶음                                                         |
 | `/user/receipt/receipts/[id]`                | p3.2 영수증 상세                  | 삭제 모달이 이 화면 안                                                     |
 | `/user/receipt/scan`                         | p3.1 카메라·이미지 업로드         | 파일 입력으로 기본 카메라 앱, 앱 안 카메라 없음(domain-rules 3)            |
-| `/user/receipt/scan/register`                | 영수증 등록하기(테스트, #467)     | 첨부하기로 고른 사진, 탭하면 크게 보기                                     |
+| `/user/receipt/scan/register`                | 영수증 등록하기(테스트, #467)     | 첨부하기로 고른 사진, 탭하면 크게 보기. 사진이 없으면 목록으로             |
 | `/user/receipt/scan/result`                  | p3.3 OCR 결과                     | 기다리는 동안 스켈레톤. OCR 실패는 이 주소 안의 상태                       |
 | `/user/receipt/scan/items/new`               | p3.3.2 OCR 재료 추가              |                                                                            |
 | `/user/receipt/scan/items/[index]/edit`      | p3.3.1 OCR 재료 수정              | 고친 값은 등록할 때까지 화면 상태로만 둠                                   |
