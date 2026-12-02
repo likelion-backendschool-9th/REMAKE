@@ -1,0 +1,101 @@
+/* 크게 보기: 화면 전체(바깥 회색 배경은 덮지 않는다) */
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  width: 100%;
+  max-width: var(--layout-max-width);
+  margin: 0 auto;
+  background: var(--color-bg-surface);
+}
+
+.viewer {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  outline: 0;
+}
+
+/* 사진을 끌어 옮기는 무대. 스크롤바 없이 넘치는 부분은 잘라 두고, 터치는 이 화면이 직접 받는다(브라우저 확대·스크롤 막음) */
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.stage:active {
+  cursor: grabbing;
+}
+
+/* 크기와 위치는 usePanZoom이 정한다(가운데 기준으로 옮김) */
+.photo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  max-width: none;
+  pointer-events: none;
+}
+
+/* 닫기: 44×44 원, 어두운 반투명 바탕에 흰 X (피그마 Frame 7567, 오른쪽 위 15·15) */
+button.close {
+  position: absolute;
+  top: calc(var(--space-16) + env(safe-area-inset-top));
+  right: var(--space-16);
+  border-radius: var(--radius-full);
+  background: rgb(64 64 64 / 80%);
+  color: #fff;
+}
+
+/* 아래 가운데 확대 막대: 닫기 버튼과 같은 어두운 반투명 알약(피그마에 없어 제안) */
+.zoomBar {
+  position: absolute;
+  bottom: calc(var(--space-24) + env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-full);
+  background: rgb(64 64 64 / 80%);
+  transform: translateX(-50%);
+}
+
+button.zoomButton {
+  border-radius: var(--radius-full);
+  color: #fff;
+}
+
+button.zoomButton:disabled {
+  opacity: 0.4;
+}
+
+.zoomValue {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 4.5rem;
+  justify-content: center;
+  padding: var(--space-8);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: #fff;
+  font: var(--font-content);
+  cursor: pointer;
+}
+
+.zoomValue:focus-visible,
+button.zoomButton:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+.resetIcon {
+  width: 1rem;
+  height: 1rem;
+}

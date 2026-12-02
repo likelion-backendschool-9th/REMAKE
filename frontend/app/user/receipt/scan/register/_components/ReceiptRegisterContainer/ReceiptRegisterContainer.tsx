@@ -1,22 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 
-import { CloseIcon } from "@solar-icons/react/linear";
-
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
-import { IconButton } from "@/components/IconButton/IconButton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
-import { useDialogLayer } from "@/hooks/useDialogLayer";
-import { useIsClient } from "@/hooks/useIsClient";
 
 import { RECEIPT_SCAN_RESULT_PATH } from "../../../../_lib/paths";
 import { useScanCapture } from "../../../_lib/capture";
 import { getObjectUrl } from "../../_lib/object-url";
+import { ReceiptViewer } from "../ReceiptViewer/ReceiptViewer";
 
 import styles from "./ReceiptRegisterContainer.module.css";
 
@@ -77,52 +72,5 @@ export function ReceiptRegisterContainer() {
         />
       )}
     </>
-  );
-}
-
-type ReceiptViewerProps = { photoUrl: string; isOpen: boolean; onClose: () => void };
-
-/** 영수증 크게 보기(피그마 6229:5175). 화면 높이에 맞춘 사진이 가로로 넘치면 좌우로 밀어 볼 수 있고, 처음에는 가운데를 보여 준다. */
-function ReceiptViewer({ photoUrl, isOpen, onClose }: ReceiptViewerProps) {
-  const layerRef = useRef<HTMLDivElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const isClient = useIsClient();
-  useDialogLayer(isOpen && isClient, onClose, layerRef);
-
-  if (!isOpen || !isClient) return null;
-
-  const centerPhoto = () => {
-    const scroller = scrollRef.current;
-    if (scroller) scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) / 2;
-  };
-
-  return createPortal(
-    <div ref={layerRef} className={styles.layer}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="영수증 크게 보기"
-        tabIndex={-1}
-        className={styles.viewer}
-      >
-        <div ref={scrollRef} className={styles.scroller}>
-          {/* 사진 크기가 사진마다 달라 Image의 고정 크기를 쓸 수 없다. 로컬 blob 주소라 최적화할 것도 없다 */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={photoUrl}
-            alt="고른 영수증 사진"
-            className={styles.large}
-            onLoad={centerPhoto}
-          />
-        </div>
-        <IconButton
-          icon={<CloseIcon strokeWidth={1.5} />}
-          label="닫기"
-          onClick={onClose}
-          className={styles.close}
-        />
-      </div>
-    </div>,
-    document.body,
   );
 }
