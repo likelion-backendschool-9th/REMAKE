@@ -23,7 +23,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   // 문서 스크롤바를 겹쳐 그리는 스크롤바로 바꾼다(시트가 열려도 화면이 좌우로 움직이지 않게, lib/page-scrollbar)
   useEffect(() => initPageScrollbar(), []);
 
-  // PC 마우스 휠 스크롤을 부드럽게 이어 준다. 터치는 기본 스크롤 그대로(lib/smooth-scroll)
+  // PC 마우스 휠과 폰 터치 스크롤을 부드럽게 이어 준다(lib/smooth-scroll)
   useEffect(() => initSmoothScroll(), []);
 
   // 로그인이 풀리면(refresh 실패·로그인 없음) 쿼리 캐시를 비우고 로그인 화면으로 보낸다(blueprint §5)
