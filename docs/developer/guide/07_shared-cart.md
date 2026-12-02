@@ -251,7 +251,7 @@ int added = addCartItemsUseCase.add(userId, source, commands);
 
 ## 공유 글 제목·사진 수정 (#455, FE 연동 #299)
 
-- 2026-12-01 작업 요청자의 결정으로 작성자 본인의 공개(VISIBLE) 글만 제목·사진을 수정할 수 있어요. 삭제·타인·없는 글은 404 SHARED_RECIPE_NOT_FOUND로 거절해요. 본인 숨김 글의 PATCH는 숨김 정책 활성화 또는 내용 정리 후 GET/DELETE와 같은 403 FORBIDDEN·HIDDEN details를 반환해요. 설정이 꺼져 있고 내용이 남은 숨김 글은 기존대로 PATCH 404이며 GET/DELETE만 #296 계약을 유지해요. 공유 정지·계정 정지 중 수정은 게시와 동일하게 막으며 ACCOUNT_SUSPENDED를 SHARE_SUSPENDED보다 우선해요(403). 공개 글 삭제는 계속 허용해요.
+- 2026-12-01 작업 요청자의 결정으로 작성자 본인의 공개(VISIBLE) 글만 제목·사진을 수정할 수 있어요. 삭제·타인·없는 글은 404 SHARED_RECIPE_NOT_FOUND로 거절해요. 본인 숨김 글의 PATCH는 `restrictions-effective-on` 이후(또는 내용 정리 후) GET/DELETE와 같은 403 FORBIDDEN·HIDDEN details를 반환해요. 그 전에 내용이 남은 숨김 글은 PATCH 404이며 GET/DELETE는 #296 계약을 유지해요. 공유 정지·계정 정지 중 수정은 게시와 동일하게 막으며 ACCOUNT_SUSPENDED를 SHARE_SUSPENDED보다 우선해요(403). 공개 글 삭제는 계속 허용해요.
 - 수정 API는 `PATCH /api/v1/user/shared-recipes/{id}`예요. multipart/form-data의 필수 JSON payload는 `{ title }`이며 image는 사진 교체 시에만 보내요. 사진을 안 보내면 현재 사진을 유지하고 빈 파일을 보내면 PHOTO_REQUIRED예요. 사진 제거는 허용하지 않아요. 제목은 필수·공백 불가·정리 전 UTF-16 100자 이내이며 NUL을 거절해요. 사진은 게시와 같은 1장·5MiB·JPEG/PNG/WebP 기준이고 HEIC는 FE에서 변환해요.
 - 200 응답은 `{ id, title, imageUrl, sharedAt, editedAt }`예요. 공유일은 유지하고 마지막 실제 수정일시 editedAt만 갱신해요. 최초에는 NULL이며 공백 정리 후 같은 제목이고 교체 파일이 없으면 edited_at·updated_at을 바꾸지 않아요. 파일을 제출하면 내용이 같아도 교체로 봐요. 시각은 공통 +09:00 형식이에요. 수정일자 표시 위치·문구는 디자인에서 확정해요.
 - 상세에는 sharedAt·editedAt·canEdit, 내 목록에는 editedAt·canEdit을 추가해요. canEdit은 작성자·공개·제재 없음 조건이며 canDelete와 달라요. FE가 작성자 ID를 추정하지 않으며 서버도 PATCH마다 검사해요.
@@ -265,7 +265,7 @@ int added = addCartItemsUseCase.add(userId, source, commands);
 
 별도 내 공유 글 목록 화면·진입점은 만들지 않아요. 기존 BE mine API는 유지해요. 병합된 제목·사진 수정 PATCH(#455 / PR #459)도 GET/DELETE와 같은 숨김 안내 계약을 사용해요. 위 #296 표도 현재 정책 설정과 정리 여부를 구분해 읽어 주세요.
 
-- `remake.share.hidden-post-policy.enabled`는 #473 포트폴리오 테스트 적용 합의에 따라 기본 true로 전환해요(문서상 시행일 2026-12-01, 실제 활성화는 이 변경 배포 후). false는 과거 호환 동작을 설명하는 값이에요. true이면 본인 HIDDEN 상세 GET/수정 PATCH/삭제 DELETE는 403 `FORBIDDEN`, 문구 `운영자가 숨긴 공유 글입니다. 이 글은 수정하거나 삭제할 수 없습니다.`, `details: { status: "HIDDEN", canEdit: false, canDelete: false }`만 반환해요. 공유 제목·사진·본문은 없어요. 타인 HIDDEN과 사진 접근은 기존 404예요. #465는 문구 대신 details.status를 사용해 안내를 구분해요.
+- `remake.share.hidden-post-policy.enabled`는 #473 포트폴리오 테스트 적용 합의에 따라 기본 true로 전환해요(약관·처리방침 문서 시행일 2026-12-02). 작성자 제한·30일 정리는 `restrictions-effective-on: 2027-01-01`부터 적용해요. 그 전에는 내용이 남은 본인 HIDDEN이 #296 호환 계약을 유지해요. 제한 시행 후 본인 HIDDEN 상세 GET/수정 PATCH/삭제 DELETE는 403 `FORBIDDEN`, 문구 `운영자가 숨긴 공유 글입니다. 이 글은 수정하거나 삭제할 수 없습니다.`, `details: { status: "HIDDEN", canEdit: false, canDelete: false }`만 반환해요. 타인 HIDDEN과 사진 접근은 기존 404예요. #465는 문구 대신 details.status를 사용해 안내를 구분해요.
 - true일 때 mine HIDDEN은 title/imageUrl=null, canEdit/canDelete=false이며 정리 후에도 같아요. 공개 글 canDelete는 작성자 여부이며 제재와 독립적이에요. 상세/mine에 추가한 canEdit는 본인 VISIBLE이고 공유·계정 정지 중이 아닐 때만 true예요. 수정 요청은 병합된 #455/PR #459의 PATCH API를 사용하며 #299에서 FE에 연결해요.
 - V40의 hidden_at은 최초 운영자 위반 확인·숨김 시각이에요. 신고 접수만으로 권한을 막지 않아요. 기존 HIDDEN은 최초 DONE/VIOLATION handled_at 근거로만 보정하고 근거 없는 행은 활성화 전에 운영 이력으로 확인해야 해요. 활성화한 앱은 미보정 행이 있으면 시작을 거절해요.
 - 시행 후 1분마다 최대 50개를 확인해 최초 숨김+30일 경계부터 제목·사진 키를 NULL로 비우고 content_purged_at을 기록해요. 상태 HIDDEN과 원본·타인 저장/즐겨찾기·장바구니 수정 수량·신고/처리/제재/확정 순위/보상/주간 공유 이력은 유지해요. 사진은 커밋 후 기존 영속 큐로 삭제·재시도해요. 실패해도 공개되지 않고 롤백 시 내용과 파일을 유지해요. 새 이벤트는 없어요.
@@ -290,6 +290,6 @@ int added = addCartItemsUseCase.add(userId, source, commands);
 | 제목·사진 수정 API | #455/병합된 PR #459, V41 edited_at. 새 API 번호·이벤트 없음 |
 | 숨김 FE·캐시 | #465/병합된 PR #477. 일반 FORBIDDEN을 숨김으로 취급하지 않음 |
 | 공개 글 DELETE/PATCH FE 연결 | #299 후속: 스키마 생성·요청·오류·캐시·실제 API 검증 |
-| 개정안·실제 시행 | #466 / PR #490에서 대응 문서·비활성 약관 데이터를 준비. #473 / PR #501에서 테스트 적용 합의에 따라 공개 본문·기본 true 설정 반영(문서상 시행일 2026-12-01) |
+| 개정안·실제 시행 | #466 / PR #490에서 대응 문서·비활성 약관 데이터를 준비. #473 / PR #501에서 공개 본문·기본 true·`restrictions-effective-on` 2027-01-01 반영(문서 시행일 2026-12-02) |
 
 병합만으로 배포 설정이나 공지·시행 완료를 추정하지 않아요. #466 준비 단계의 기본값은 false였고 #473에서 기본 true와 개정 공개 데이터를 적용해요. 실제 서버 배포는 별도로 확인해요. #466은 라우트·마이그레이션·오류·이벤트를 추가하거나 #299·#473을 완료한 작업이 아니에요. 적용한 공개 본문과 전환 전 이력은 [이용 약관](../terms-of-service.md)·[개인정보 처리방침](../privacy-policy.md)에 보관해요.

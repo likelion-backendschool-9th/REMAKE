@@ -400,5 +400,5 @@ Contract: [`docs/agent/spec/events.md`](../docs/agent/spec/events.md). Backend s
 
 ## Portfolio-test legal policy application (#473)
 
-- The requester relayed the Operator’s oral agreement on 2026-12-02: use the #463 revision for the portfolio test with document effective date 2026-12-01, replacing the prior advance-notice waiting prerequisite for this change. This does not establish actual notice/deployment on that date. The requester updates Notion separately.
+- The requester relayed the Operator’s oral agreement on 2026-12-02: use the #463 revision for the portfolio test with document effective date 2026-12-02 (deployment). Unfavorable owner restrictions and 30-day cleanup take effect 2027-01-01 via `restrictions-effective-on`, announced in the public revision (30-day notice). The requester updates Notion separately.
 - Public legal pages keep the stable TERMS_OF_SERVICE and PRIVACY_POLICY exports; their contents now include hidden-post restrictions/30-day retention. No route or consent UI is added. Backend application.yml enables the policy; verify compatible deployment and original hide timestamps before rollout.

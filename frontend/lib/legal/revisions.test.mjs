@@ -28,17 +28,29 @@ function section(document, title) {
   return matches[0];
 }
 
-test("공개 약관은 탈퇴·숨김 제한·30일 보관·재공개 금지를 표시한다", () => {
+test("공개 약관은 탈퇴·숨김 유예·30일 보관·재공개 금지·30일 전 고지를 표시한다", () => {
   const account = section(TERMS_OF_SERVICE, "제3조 가입과 계정");
   const withdrawal = account.blocks.find((block) => block.type === "ordered").items[2];
-  assert.match(withdrawal, /최초 숨김 시점부터의 30일 정리 기한을 유지/);
+  assert.match(withdrawal, /2027년 1월 1일 이후 시행되는 숨김 글 보관·정리 기준/);
   const sharing = section(TERMS_OF_SERVICE, "제6조 공유 공간");
   const items = sharing.blocks.find((block) => block.type === "ordered").items;
-  assert.equal(items.length, 7);
+  assert.equal(items.length, 8);
   assert.match(items[3], /신고 접수만으로 작성자의 수정·삭제를 제한하지 않습니다/);
-  assert.match(items[4], /숨긴 글은 작성자가 수정하거나 삭제할 수 없습니다/);
-  assert.match(items[5], /최초 운영자 숨김 처리 시점부터 30일/);
-  assert.match(items[6], /자동으로 다시 공개되지 않습니다/);
+  assert.match(items[4], /2027년 1월 1일 전까지는 작성자가 삭제할 수 있습니다/);
+  assert.match(
+    items[5],
+    /2027년 1월 1일부터 운영자가 위반을 확인해 숨긴 글은 작성자가 수정하거나 삭제할 수 없습니다/,
+  );
+  assert.match(
+    items[6],
+    /2027년 1월 1일부터 적용되는 숨김 글에 대해.*최초 운영자 숨김 처리 시점부터 30일/,
+  );
+  assert.match(items[7], /자동으로 다시 공개되지 않습니다/);
+  const changes = section(TERMS_OF_SERVICE, "제10조 약관 변경");
+  assert.match(
+    changes.blocks[0].text,
+    /제6조 제6·7항은 2026년 12월 2일 공지.*2027년 1월 1일부터 시행/,
+  );
 });
 
 test("공개 처리방침은 보관 행을 구분하고 최소 이력을 표 바로 뒤에 한 번 표시한다", () => {
@@ -50,7 +62,7 @@ test("공개 처리방침은 보관 행을 구분하고 최소 이력을 표 바
   assert.equal(rows.filter((row) => row[0] === "공개 공유 글·조리 사진").length, 1);
   const hidden = rows.filter((row) => row[0] === "운영자가 숨긴 공유 글의 제목·조리 사진");
   assert.equal(hidden.length, 1);
-  assert.match(hidden[0][1], /최초 숨김 처리 시점부터 30일간 비공개 보관/);
+  assert.match(hidden[0][1], /2027년 1월 1일 시행.*최초 숨김 처리 시점부터 30일간 비공개 보관/);
   assert.equal(blocks[tableIndex + 1].type, "paragraph");
   assert.match(blocks[tableIndex + 1].text, /기존 최소 이력은 기존 보존 기준을 유지/);
   assert.equal(
@@ -67,10 +79,10 @@ test("공개 문서는 확정 시행일을 사용하고 비활성 개정안 expo
     ["terms-of-service", TERMS_OF_SERVICE],
     ["privacy-policy", PRIVACY_POLICY],
   ]) {
-    assert.equal(document.effectiveDate, "2026년 12월 1일");
+    assert.equal(document.effectiveDate, "2026년 12월 2일");
     for (const [lang, date] of [
-      ["developer", "- 시행일: 2026년 12월 1일"],
-      ["agent", "- Effective date: December 1, 2026"],
+      ["developer", "- 시행일: 2026년 12월 2일"],
+      ["agent", "- Effective date: December 2, 2026"],
     ]) {
       const markdown = await readFile(
         new URL(`../../../docs/${lang}/${name}.md`, import.meta.url),

@@ -302,7 +302,7 @@ The 15 admin APIs that were on hold in the previous plan. Do not implement the r
 
 ### Hidden-post contract (#464; activation via #473)
 
-`remake.share.hidden-post-policy.enabled` defaults to true in #473 under the requester-reported portfolio-test agreement; public legal documents use 2026-12-01 as their document effective date. Actual activation begins on deployment, not retroactively. The disabled branch below describes historical compatibility behavior. Title/photo PATCH (#455 / PR #459) shares the owner HIDDEN denial contract after integration; with the flag off and content retained it stays 404.
+`remake.share.hidden-post-policy.enabled` defaults to true in #473; public legal documents use 2026-12-02 as their effective date. Owner HIDDEN denial and 30-day cleanup follow `restrictions-effective-on` (2027-01-01). The disabled branch below describes historical compatibility behavior. Title/photo PATCH (#455 / PR #459) shares the owner HIDDEN denial contract when `restrictionsActive()`; before that date with the flag on and content retained, PATCH stays 404.
 
 | Surface | Policy enabled | Policy disabled |
 | --- | --- | --- |
