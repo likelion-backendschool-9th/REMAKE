@@ -31,6 +31,7 @@ Formulas and event names come only from `spec/events.md`. Do not invent alternat
 2. Open `backend/sql/metrics/core_metrics_m00_m20.sql`.
 3. Set `period_from` / `period_to` in the `params` CTE of the block you run (Korea local timestamps, half-open interval). M15 also has `as_of`: only signups whose confirmation day is before that date are in the denominator.
 4. Run **one metric block at a time** (the file is not a single script).
+5. `testers_only` in the same `params` CTE: `false` (default) counts every user, same as admin APIs 61–63. Set it to `true` to count only usability test accounts tester01–20 (`users.provider = 'TEST'`, the same accounts as the `usability_test_*.sql` files). Use `true` for the test days (12/2 round 1, 12/7 round 2), so real accounts used that day (production login checks) and the smoke/spare accounts tester21–24 are left out. A one-day test leaves long-window metrics such as M15 retention empty.
 
 Period presets (same meaning as admin APIs 61–63):
 
