@@ -27,6 +27,11 @@ export const notificationSummaryOptions = queryOptions({
   queryFn: async () => unwrap(await api.GET("/api/v1/user/notifications/summary")),
 });
 
+/** 알림 요약을 비교용 문자열(안 읽은 수|최근 문구)로 만든다. 식단표 생성 기다리기(#480)의 기준과 비교에 쓴다 */
+export function noticeSignature(summary: { unreadCount: number; latestMessage?: string | null }) {
+  return `${summary.unreadCount}|${summary.latestMessage ?? ""}`;
+}
+
 /** 식단표 생성을 기다리는 동안 알림 요약을 다시 받는 간격(#480) */
 const MEAL_PLAN_WATCH_INTERVAL_MS = 5000;
 
@@ -49,9 +54,7 @@ export function useNoticeBarQuery({ enabled }: { enabled: boolean }) {
     // 받을 때마다 다시 묻는다: 10분이 지나 기다리기가 끝나면 화면이 다시 그려지지 않아도 멈춘다
     refetchInterval: () => (getMealPlanWatch() ? MEAL_PLAN_WATCH_INTERVAL_MS : false),
   });
-  const signature = query.data
-    ? `${query.data.unreadCount}|${query.data.latestMessage ?? ""}`
-    : null;
+  const signature = query.data ? noticeSignature(query.data) : null;
   useEffect(() => {
     if (!enabled || !watch || signature === null) return;
     if (watch.baseline === null) {

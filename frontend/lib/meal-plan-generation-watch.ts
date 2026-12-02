@@ -66,9 +66,12 @@ export function subscribeMealPlanWatch(listener: () => void) {
   };
 }
 
-/** 식단표 생성이 접수됐을 때 부른다. 기준(baseline)은 알림 띠가 처음 본 요약으로 채운다 */
-export function startMealPlanWatch() {
-  write({ until: Date.now() + WATCH_MS, baseline: null });
+/**
+ * 식단표 생성이 접수됐을 때 부른다. baseline에는 접수 직전에 받아 둔 알림 요약(noticeSignature)을 넘긴다.
+ * 받아 둔 요약이 없으면 null을 넘기고, 그때는 알림 띠가 처음 받은 요약을 기준으로 삼는다
+ */
+export function startMealPlanWatch(baseline: string | null) {
+  write({ until: Date.now() + WATCH_MS, baseline });
 }
 
 /** 생성 전 알림 요약을 기준으로 남긴다(이미 있으면 그대로) */
