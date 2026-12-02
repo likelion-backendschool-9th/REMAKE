@@ -6,11 +6,13 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadPoolExecutor;
 
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,9 +24,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -34,6 +38,7 @@ import com.remake.cart.application.service.CartDeductionService;
 import com.remake.global.config.AsyncConfig;
 import com.remake.global.config.RateLimitProperties;
 import com.remake.global.config.UploadProperties;
+import com.remake.global.security.RateLimitFilter;
 import com.remake.global.security.TestLoginAttributeFilter;
 import com.remake.mealplan.adapter.out.ai.GeminiMealPlanAdapter;
 import com.remake.receipt.adapter.out.ocr.GeminiReceiptTextAdapter;
@@ -108,6 +113,10 @@ public abstract class IntegrationTestSupport {
 	@Autowired
 	private UploadProperties uploadProperties;
 
+	// 요청 제한 필터(RateLimitFilter)의 호출 횟수 기록을 테스트마다 지우려고 보안 필터 목록을 받는다.
+	@Autowired
+	private FilterChainProxy filterChainProxy;
+
 	// 이벤트 비동기 적재가 truncate 전에 끝나게 기다린다. SyncTaskExecutor로 바꾸지 않는다.
 	@Autowired
 	@Qualifier(AsyncConfig.EVENT_TASK_EXECUTOR)
@@ -149,7 +158,8 @@ public abstract class IntegrationTestSupport {
 	protected CartDeductionService cartDeductionService;
 
 	// 짧은 시간 과다 호출 제한 설정. test 프로필은 꺼 두고(application-test.yml) RateLimitApiTest만 enabled()를 stub해 켠다.
-	// 설정값을 테스트 클래스에서 바꾸면(@TestPropertySource) 앱이 하나 더 뜨므로 여기서 바꾼다. stub은 테스트마다 풀린다.
+	// 설정값을 테스트 클래스에서 바꾸면(@TestPropertySource) 앱이 하나 더 뜨므로 여기서 바꾼다.
+	// 켠 채로 다음 테스트로 넘어가면 다른 테스트가 429로 실패하므로, Spring의 자동 되돌림에 기대지 않고 cleanUp에서 직접 되돌린다.
 	@MockitoSpyBean
 	protected RateLimitProperties rateLimitProperties;
 
@@ -251,11 +261,29 @@ public abstract class IntegrationTestSupport {
 				""", Long.class, receiptId, categoryId(categoryCode), name, now);
 	}
 
+	/*
+	 * 요청 제한의 호출 횟수는 앱 메모리에 남는다. DB를 비우면 회원 id가 다시 1부터 시작하고 시계도 처음으로 돌아가므로,
+	 * 지우지 않으면 다음 테스트가 앞 테스트의 횟수(user:1 등)를 이어받아 429를 받을 수 있다.
+	 * 기록은 RateLimitFilter 안의 비공개 필드(limiter.windows)라서 운영 코드를 바꾸지 않고 이름으로 꺼내 지운다.
+	 * 운영 코드에서 필드 이름을 바꾸면 여기서 IllegalArgumentException이 나므로 같이 고친다.
+	 */
+	private void clearRateLimitCounts() {
+		filterChainProxy.getFilterChains().stream()
+				.flatMap(chain -> chain.getFilters().stream())
+				.filter(RateLimitFilter.class::isInstance)
+				.forEach(filter -> {
+					Object limiter = ReflectionTestUtils.getField(filter, "limiter");
+					((Map<?, ?>) ReflectionTestUtils.getField(limiter, "windows")).clear();
+				});
+	}
+
 	@AfterEach
 	void cleanUp() throws IOException {
 		awaitMealPlanJobs();
 		awaitEventWrites();
 		clock.reset();
+		Mockito.reset(rateLimitProperties);
+		clearRateLimitCounts();
 		testDatabase.cleanUp();
 		// 파일 저장 어댑터는 가짜로 바꾸지 않는다. 테스트 전용 폴더의 파일만 지운다.
 		Path root = Path.of(uploadProperties.rootDirectory());
