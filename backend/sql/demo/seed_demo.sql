@@ -256,7 +256,7 @@ FROM demo_ids;
 INSERT INTO recipes (user_id, source, title, servings, cook_minutes, tips, custom_options, created_at)
 SELECT main_id, 'CUSTOM', '데모 두부 된장찌개', 2, 25,
        '커스텀 생성·공유·랭킹 시연용.',
-       '{"servings":2,"taste":"mild"}'::jsonb,
+       '{"servings":2,"taste":"MILD"}'::jsonb,
        (date_trunc('week', CURRENT_DATE)::date - 13) + TIME '16:00'
 FROM demo_ids;
 
