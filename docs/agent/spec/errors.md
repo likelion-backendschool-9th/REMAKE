@@ -184,7 +184,7 @@ Every `user` and `admin` API can also return the common codes (`UNAUTHORIZED`, `
 | 49 | `GET /user/shared-recipes/weekly-top` | common only |
 | 50 | `GET /user/shared-recipes/ranking` | INVALID_INPUT |
 | 51 | `POST /user/shared-recipes` | INVALID_INPUT, FILE_TOO_LARGE, UNSUPPORTED_FILE_TYPE, RECIPE_NOT_FOUND, RECIPE_NOT_SHAREABLE, ALREADY_SHARED, PHOTO_REQUIRED, SHARE_SUSPENDED, ACCOUNT_SUSPENDED |
-| 52 | `GET /user/shared-recipes/{id}` | SHARED_RECIPE_NOT_FOUND |
+| 52 | `GET /user/shared-recipes/{id}` | SHARED_RECIPE_NOT_FOUND, FORBIDDEN (owner HIDDEN after #464 activation) |
 | 53 | `PUT /user/shared-recipes/{id}/save` | INVALID_INPUT (eligible cart shortage without an exact catalog category or persisted recipe category; whole save/cart rollback, #245), SHARED_RECIPE_NOT_FOUND |
 | 54 | `DELETE /user/shared-recipes/{id}/save` | SHARED_RECIPE_NOT_FOUND |
 | 55 | `POST /user/shared-recipes/{id}/reports` | INVALID_INPUT, SHARED_RECIPE_NOT_FOUND, REPORT_ALREADY_EXISTS |
@@ -281,7 +281,7 @@ Errors are also recorded as events (see `events.md`).
 
 On hold: none. `ACCOUNT_SUSPENDED` was on hold until #231 and is now returned by login (1), token refresh (2), and sharing (51) for members with an active `ACCOUNT_BAN`; sharing (51) returns `SHARE_SUSPENDED` for members with an active `SHARE_BAN`. Only these checks exist: already-issued access tokens are not blocked for other APIs, and the app screen a suspended member sees is still not in Figma ("added page 15", 11/26).
 
-Restored on 11/26 for the operator page: `FORBIDDEN` (a0 no permission), `USER_NOT_FOUND` (a5), `REPORT_NOT_FOUND` (a4.1), `ADMIN_REASON_REQUIRED` (a5 empty reason). `FORBIDDEN` is returned only by admin APIs (61-71); for others' resources in `user` APIs keep returning 404. `REPORT_ALREADY_HANDLED` was added (a4.1 already handled).
+Restored on 11/26 for the operator page: `FORBIDDEN` (a0 no permission), `USER_NOT_FOUND` (a5), `REPORT_NOT_FOUND` (a4.1), `ADMIN_REASON_REQUIRED` (a5 empty reason). `FORBIDDEN` also covers owner-only HIDDEN notice/denial in #464 after policy activation; keep returning 404 for others' resources in `user` APIs. `REPORT_ALREADY_HANDLED` was added (a4.1 already handled).
 
 Removed (do not use in new code; remove from `ErrorCode` when the related code is changed):
 
@@ -305,3 +305,9 @@ Withdrawal codes from the previous version (`OAUTH_STATE_INVALID`, `ACCOUNT_PROV
 - Login is required. Invalid/nonpositive path IDs, malformed numbers, page < 0 or size outside 1–100 return existing `INVALID_INPUT` (400). Missing/foreign deletion targets return existing `SHARED_RECIPE_NOT_FOUND` (404), including foreign deleted rows; successful/repeated deletion of an owned row returns 204. No new error code or API number is introduced.
 - DELETED detail/photo return 404. HIDDEN detail is owner-only with null imageUrl and canDelete=true; other users get 404. HIDDEN photos remain 404 for every user. `canDelete` is not authorization.
 - The durable photo deletion queue is committed with the tombstone. A DB failure rolls both back and leaves the physical file. A physical-file failure after commit leaves the queue key for minute retries and still returns 204; access stays blocked. Existing filesystem failures are contained by the worker, not mapped to a new API error. Missing files are successful cleanup.
+
+## Hidden owner access (#464)
+
+Reuse `FORBIDDEN` (403) for the token owner's HIDDEN detail GET or deletion DELETE only when the hidden-post policy is enabled. Use message `운영자가 숨긴 공유 글입니다. 이 글은 수정하거나 삭제할 수 없습니다.` and `details: { status: "HIDDEN", canEdit: false, canDelete: false }`. Foreign/missing posts still return SHARED_RECIPE_NOT_FOUND (404). The standard traceId/fieldErrors envelope remains; no shared content is included. Flag false preserves the #296 contract. FE #465 binds this contract; do not parse the message to identify the state. No new error code is added.
+
+Compatibility safeguard (#464): an already-purged HIDDEN post remains owner-denied/content-free even if the flag is accidentally disabled. This does not make disabling the flag safe for other unpurged HIDDEN posts. The expiry scheduler waits for ApplicationReadyEvent, after the legacy-time startup validation succeeds, before running.

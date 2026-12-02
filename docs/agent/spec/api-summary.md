@@ -149,7 +149,7 @@ In-app only: no push subscription APIs.
 | 49 | GET | `/user/shared-recipes/weekly-top` | Up to 3 visible posts with at least one valid save this week; return 0–2 if fewer qualify, never fill with zero-save posts | - | `200 { items: [{ rank, id, title, imageUrl, ingredientSummary, extraIngredientCount }] }` | |
 | 50 | GET | `/user/shared-recipes/ranking` | Popular = up to 100 posts with at least one valid save this week, rank change vs last week's rank. Latest = all visible posts regardless of save count, by shared time, "—" instead of a rank | `?sort=popular\|latest &q= &page=0&size=20` | `200 { weekLabel, content: [{ id, rank?, rankChange?, title, imageUrl, ingredientSummary, extraIngredientCount, sharedAt }], page, size, totalElements, hasNext }` | |
 | 51 | POST | `/user/shared-recipes` | Share. Title (1–100 UTF-16 code units, nonblank) and one photo required, no confirm modal. #174 final policy: image must be JPEG/PNG/WebP and <= 5 MiB (5,242,880 bytes). FE converts HEIC to JPEG/WebP before upload (#329 preprocessing, #112 API integration); raw HEIC is rejected. FE conversion implementation/verification remains separate. The same recipe once per week | multipart `image` + `payload { recipeId, title }` | `201 { id }` | shared_recipe_published |
-| 52 | GET | `/user/shared-recipes/{id}` | Shared detail. Fully anonymous (no author info). `have` per ingredient (red border when I do not have it); author-aware canDelete and hidden-post access (#296) | - | `200 { id, title, imageUrl, servings, cookMinutes, tips, ingredients: [{ name, amount, unit, have }], steps: [{ stepNo, content }], saveCount, saved, canDelete }` | |
+| 52 | GET | `/user/shared-recipes/{id}` | Shared detail. Fully anonymous (no author info). `have` per ingredient (red border when I do not have it); author-aware canDelete and hidden-post access (#296) | - | `200 { id, title, imageUrl, servings, cookMinutes, tips, ingredients: [{ name, amount, unit, have }], steps: [{ stepNo, content }], saveCount, saved, canDelete, canEdit }` | |
 | 53 | PUT | `/user/shared-recipes/{id}/save` | Save (the original goes into my list, no copy). Missing ingredients go to the cart using the recipe line's category as fallback after an exact catalog match. An eligible shortage without either category fails the whole save with `INVALID_INPUT` (#245) | no body | `200 { saveCount, saved: true, cartAddedCount }` | recipe_saved, cart_item_added |
 | 54 | DELETE | `/user/shared-recipes/{id}/save` | Unsave (cart items stay) | - | `200 { saveCount, saved: false }` | |
 | 55 | POST | `/user/shared-recipes/{id}/reports` | Report. No text input even for OTHER; an operator reviews. One report per post per member | `{ reason: "OFFENSIVE_IMAGE"\|"AD_TITLE"\|"DANGEROUS_RECIPE"\|"OTHER" }` | `201` | shared_recipe_reported |
@@ -160,7 +160,7 @@ Receipt integration contract (#57 automatic policy, #314): call `DeductCartItems
 
 Shared-save category contract (agreed by the recipe owner in [#245](https://github.com/likelion-backendschool-9th/REMAKE/issues/245#issuecomment-7182102063), 2026-11-26): pass the persisted recipe line's `categoryCode` to the common add UseCase without reclassifying it. Exact catalog categories take precedence. After excluding water, null amounts, PINCH and TO_TASTE, no catalog category and no fallback means `INVALID_INPUT`: roll back the save and cart changes and emit no success events. Do not silently omit eligible shortages or invent ETC. Pre-#277 rows and invalid/missing AI categories can remain null; do not backfill them in #245. My-recipe saves currently skip unclassified lines; aligning the two save policies is separate follow-up work.
 
-Cart items cannot be added manually. Author-deletion contracts (#230 decided, #296 implemented). Keep existing API-definition numbering; the two new routes are listed separately without invented source API numbers.
+Cart items cannot be added manually. Author-deletion contracts (#230 decided, #296 implemented; #464 changes below require explicit #473 activation). Keep existing API-definition numbering; the two new routes are listed separately without invented source API numbers.
 
 | Contract | Request | Response / access |
 | --- | --- | --- |
@@ -287,3 +287,20 @@ The 15 admin APIs that were on hold in the previous plan. Do not implement the r
 - **Author deletion** (#230): "내 공유 글" → detail menu → delete; owner-only list/delete APIs and `canDelete` as described above. Preserve originals, others' saves/cart and settled rewards; block/remove shared title/photo and public access. Decision complete; #296 implements list/delete/detail and durable photo cleanup. #297 implements weekly-settlement integration; #298/#299 implement design/FE.
 
 - **7-day full refund** (#228, docs #318, #343): request from the Figma refund page via `POST /user/subscription/refund` (API 73). Eligible when, since payment, meal-plan generation = 0 and AI recipe generation above BASIC daily limit = 0. On success: Toss payment cancel, subscription ENDED, `users.plan` BASIC, billingKey cleared; keep payment rows (no in-app history screen). Server event E89 `subscription_refunded` only (not E88).
+
+### Hidden-post contract (#464; activation via #473)
+
+`remake.share.hidden-post-policy.enabled` defaults to false. Until activation, existing owner HIDDEN reads/deletion remain unchanged. Title/photo PATCH is separate (#455 / PR #459), not supplied by #464.
+
+| Surface | Policy enabled | Policy disabled |
+| --- | --- | --- |
+| Owner GET `/api/v1/user/shared-recipes/{id}` for HIDDEN | 403 FORBIDDEN; no content; notice-only details below | Existing 200 detail with null imageUrl and canDelete=true |
+| Owner DELETE on HIDDEN | Same 403; no mutation | Existing 204 author deletion |
+| Foreign HIDDEN, any photo read of HIDDEN | 404 SHARED_RECIPE_NOT_FOUND | Same |
+| GET mine HIDDEN item | title/imageUrl=null, canDelete/canEdit=false, status=HIDDEN; also after purge | Existing title, null imageUrl, canDelete=true, canEdit=false |
+| VISIBLE detail/mine | Add boolean canEdit: owner and no active sharing/account sanction. Keep canDelete independent | Same additive canEdit field |
+| Missing/DELETED detail; missing/foreign deletion; repeated owned DELETED deletion | Existing 404 / 404 / 204 | Same |
+
+The owner-only 403 uses the existing error envelope, message `운영자가 숨긴 공유 글입니다. 이 글은 수정하거나 삭제할 수 없습니다.`, and `details: { status: "HIDDEN", canEdit: false, canDelete: false }`. No shared title/photo/ingredients/steps or author identifier is included. Mine title is now nullable in OpenAPI. Do not add a dedicated list route/UI; #465 consumes the notice and permissions. Automatic cleanup has no public endpoint and emits no event. See domain-rules and ERD for V40/30-day expiry and deployment preparation.
+
+Compatibility safeguard (#464): an already-purged HIDDEN post remains owner-denied/content-free even if the flag is accidentally disabled. This does not make disabling the flag safe for other unpurged HIDDEN posts. The expiry scheduler waits for ApplicationReadyEvent, after the legacy-time startup validation succeeds, before running.

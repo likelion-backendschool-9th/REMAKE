@@ -39,7 +39,7 @@
 | 17 | `meal_plans` | 식단표 | 식단표 생성 요청 한 번과 그 결과(진행 중·완료·실패) | 5 주간 식단표 | 한윤수 | 10 |
 | 18 | `meal_plan_slots` | 식단 칸 | 날짜·끼니별 레시피 한 칸 | 5 주간 식단표 | 한윤수 | 8 |
 | 19 | `cart_items` | 장바구니 | 부족 재료 목록(공유 레시피 저장, 재료 보충으로 부족 재료가 들어간 내 레시피 저장, 식단표 생성 때 자동으로 담김) | 7 공유 공간·장바구니 | 최유리 | 10 |
-| 20 | `shared_recipes` | 공유 레시피 | 공유 공간에 올린 글(완전 익명) | 7 공유 공간·장바구니 | 최유리 | 7 |
+| 20 | `shared_recipes` | 공유 레시피 | 공유 공간에 올린 글(완전 익명) | 7 공유 공간·장바구니 | 최유리 | 9 |
 | 21 | `shared_recipe_reports` | 공유 레시피 신고 | 신고 한 건과 운영자 처리 결과 | 7 공유 공간·장바구니 | 최유리 | 9 |
 | 22 | `shared_recipe_weekly_ranks` | 주간 순위 기록 | 지난주 최종 순위(순위 변동 ↑↓ 계산용) | 7 공유 공간·장바구니 | 최유리 | 6 |
 | 23 | `generation_quota_grants` | 보상 생성 횟수 | 금주의 레시피 1~3위 보상과 운영자 조정으로 준 추가 레시피 생성 횟수 | 7 공유 공간·장바구니 | 최유리 | 12 |
@@ -325,6 +325,8 @@ erDiagram
     varchar status
     timestamp created_at
     timestamp updated_at
+    timestamp hidden_at
+    timestamp content_purged_at
   }
   shared_recipe_reports {
     bigint id PK
@@ -717,11 +719,13 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | 아니오 |  | 고유 번호 |
 | `recipe_id` | bigint | FK | recipes | 아니오 |  | 공유한 레시피(같은 레시피는 한 주에 한 번) |
-| `title` | text |  |  | 예 |  | V33: DELETED일 때만 NULL, 그 외에는 공백이 아닌 필수 값 |
-| `image_key` | varchar(255) |  |  | 예 |  | V33: DELETED일 때만 NULL. 이전 키는 실제 파일 정리 성공까지 삭제 큐에 임시 보관 |
+| `title` | text |  |  | 예 |  | V40: DELETED 또는 내용 정리가 끝난 HIDDEN은 NULL, 그 외에는 공백이 아닌 필수 값 |
+| `image_key` | varchar(255) |  |  | 예 |  | V40: DELETED 또는 내용 정리가 끝난 HIDDEN은 NULL. 이전 키는 실제 파일 정리 성공까지 삭제 큐에 임시 보관 |
 | `status` | varchar |  |  | 아니오 | VISIBLE | V33·Java enum에서 VISIBLE/HIDDEN/DELETED 지원. 작성자 삭제는 제목·키를 NULL로 비우고 행 보존 |
 | `created_at` | timestamp |  |  | 아니오 |  | 공유 시각 |
 | `updated_at` | timestamp |  |  | 아니오 |  | 상태 변경 시각 |
+| `hidden_at` | timestamp |  |  | 예 |  | 최초 운영자 숨김 시각(KST); 근거 없는 기존 행은 NULL |
+| `content_purged_at` | timestamp |  |  | 예 |  | HIDDEN 내용의 시스템 정리 시각(최초 숨김+30일 이상) |
 
 작성자 삭제 저장 계약(#296, V33; 주간 확정 연동 #297):
 
@@ -730,6 +734,13 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 - 삭제 상태와 같은 트랜잭션에서 사진 키를 큐에 넣고, 커밋 후 새 트랜잭션에서 실제 파일을 지워요. `shared_recipe_photo_deletions`는 파일 오류·프로세스 재시작 뒤에도 남아요. 작업자는 SKIP LOCKED를 사용해 실패를 뒤로 미루고 성공/이미 없는 파일의 키는 지워요. DB 롤백이면 사진은 유지돼요. 삭제된 공유 행에는 제목·사진 키가 남지 않으며 작업자 성공과 무관하게 공개 접근을 차단해요.
 - 잠금 순서는 `pg_advisory_xact_lock(230, 1)` → 본인 공유 글 행 → 큐/삭제 상태예요. 저장/취소도 공유 행을 먼저 잠근 뒤 저장·장바구니를 써요. #297에서 주간 확정의 첫 DB 작업으로 같은 권고 잠금을 받아 주 완료 기록 선점·대상 순위 조회·보상보다 앞서도록 했어요. 트랜잭션 종료까지 유지해 삭제가 먼저 커밋되면 제외하고, 확정이 먼저 커밋되면 이후 삭제해도 확정 순위·보상을 보존해요. 롤백은 부분 반영 없이 잠금을 해제해요. 전역 키 하나로 참여하는 삭제·확정을 다른 주까지 직렬화해요. 삭제가 이 잠금을 통과할 수 없으므로 확정 측에 추가 공유 글 행 잠금은 필요 없어요. 확정 행·보상 보존, 공개 과거 조회의 삭제 제외·재순위/대체 지급 금지, 과거 저장 복원 한계를 유지해요.
 - V33은 스키마와 상태 enum을 확장해요. 이전 앱 버전은 DELETED를 해석하지 못하므로 배포·롤백 검토에 반영해야 해요. 스키마 변경만으로 운영자 제재를 구현한 것은 아니에요. #297의 경합 보장은 활성 확정 작업자 모두가 이 잠금을 써야 성립하며 버전 공존·롤백 중 이전 작업자는 참여하지 않아요.
+
+숨김 보관·정리 저장 계약(#464, V40; 시행 #473):
+
+- `hidden_at timestamp NULL`: 최초 운영자 숨김 시각(KST). VISIBLE→HIDDEN 때 COALESCE로 한 번만 기록해요. 기존 HIDDEN은 DONE/VIOLATION 신고의 최초 handled_at으로만 보정하며, 근거 없는 행은 NULL로 두고 활성화를 차단해요. updated_at·배포·탈퇴·제재 종료 시각을 대신 쓰지 않아요.
+- `content_purged_at timestamp NULL`: 시스템이 공유 제목·사진 키를 정리한 시각. HIDDEN 상태를 유지하고 두 내용을 NULL로 비워요. 체크 제약은 hidden_at+30일 이상인 정리 시각을 요구해요. VISIBLE은 내용 필수·정리 시각 NULL, 미정리 HIDDEN은 내용 필수, DELETED는 두 내용 NULL이에요. 두 컬럼이 추가되어 공유 테이블은 9개 컬럼이에요. 아래 과거 V33 계약의 HIDDEN 내용 필수 규칙은 미정리 행에만 적용돼요.
+- `(hidden_at, id)` 부분 인덱스는 HIDDEN·미정리 행만 포함해요. 1분 작업이 정확한 30일 경계 이후 최대 50개를 공통 권고 잠금→글 행 SKIP LOCKED 순서로 정리하고 사진 키를 기존 영속 큐에 남겨요. 파일은 커밋 후 지우며 롤백·중복 실행·실패 재시도에 안전해요. 공유 행·원본·타인 저장/즐겨찾기·장바구니 수정 수량·신고/제재/확정 순위/보상 연결과 주간 고유 키는 유지해요.
+- application.yml의 `remake.share.hidden-post-policy.enabled`는 기본 false예요. #473 공지·시행, #465 준비, 구버전 종료 및 기존 숨김 시각 보정을 마친 뒤 true로 바꿔요. 새 환경 변수는 없어요. 활성화 후에는 설정을 끄거나 미호환 구버전으로 되돌리지 않아요. 자동 복원·새 공개 정리 API·원문 복제는 추가하지 않아요.
 
 ### 21. `shared_recipe_reports` 공유 레시피 신고
 
@@ -1187,3 +1198,5 @@ p1.2 칩 순서 그대로예요.
 | notifications.type | EXPIRY_SOON 소비기한 임박 / EXPIRED 기한 지남 / MEAL_PLAN_COMPLETED 식단표 완성 / MEAL_PLAN_FAILED 식단표 생성 실패 |
 | receipts.store_code | CU / GS25 / SEVEN_ELEVEN / EMART24 / EMART / HOMEPLUS / LOTTE_MART / COSTCO / TRADERS / HANARO / GS_FRESH / LOTTE_SUPER / EMART_EVERYDAY / HOMEPLUS_EXPRESS(못 맞추면 비움) |
 | unit | PRD 부록 A: 냉장고 9개(G·KG·ML·L·EA·PACK·BUNCH·PIECE·SHEET), 레시피는 TBSP·TSP·CUP·PINCH·TO_TASTE 추가. 값은 백엔드가 재료에 맞춰 정함 |
+
+호환 보호(#464): 이미 내용이 정리된 HIDDEN은 설정이 실수로 꺼져도 작성자 접근·삭제를 거절하고 내용을 반환하지 않아요. 아직 정리되지 않은 HIDDEN까지 안전해지는 것은 아니므로 설정 해제를 허용하는 의미는 아니에요. 정리 스케줄러는 기존 숨김 시각의 시작 검증을 통과한 뒤 ApplicationReadyEvent를 받은 후에만 실행해요.

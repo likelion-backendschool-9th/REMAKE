@@ -67,8 +67,9 @@ class SharedRecipeReportHandlingService implements HandleSharedRecipeReportUseCa
 		if (result == SharedRecipeReportResult.DELETED && post.status() != SharedRecipe.Status.DELETED) {
 			// 작성자 삭제와 같은 방식: 키를 같은 트랜잭션에 남기고 커밋 후 파일을 지운다.
 			String key = post.imageKey();
-			pending.enqueue(key);
+			if (key != null) { pending.enqueue(key); }
 			posts.markDeleted(post.id(), now);
+			if (key == null) { return; }
 			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 				@Override
 				public void afterCommit() {

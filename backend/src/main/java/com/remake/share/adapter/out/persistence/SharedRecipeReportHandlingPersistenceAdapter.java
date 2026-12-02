@@ -65,8 +65,8 @@ class SharedRecipeReportHandlingPersistenceAdapter implements ManageSharedRecipe
 
 	@Override
 	public void hidePost(Long sharedRecipeId, LocalDateTime now) {
-		jdbc.sql("UPDATE shared_recipes SET status = 'HIDDEN', updated_at = ? WHERE id = ? AND status = 'VISIBLE'")
-				.param(now).param(sharedRecipeId).update();
+		jdbc.sql("UPDATE shared_recipes SET status = 'HIDDEN', hidden_at = COALESCE(hidden_at, ?), updated_at = ? WHERE id = ? AND status = 'VISIBLE'")
+				.param(now).param(now).param(sharedRecipeId).update();
 	}
 
 	private long count(String sql, Object... params) {
