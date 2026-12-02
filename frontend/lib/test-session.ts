@@ -14,7 +14,7 @@ export const TEST_TASKS = [
     id: "recipe",
     title: "AI 레시피 만들기",
     description:
-      "냉장고 재료로 AI 레시피를 만들고, 마음에 드는 레시피를 저장해 주세요. 저장하면 완료돼요.",
+      "냉장고 재료로 AI 레시피를 만들고, 요리를 마친 뒤 재료 차감까지 해 주세요. 재료를 차감하면 완료돼요.",
   },
   {
     id: "receipt",
