@@ -67,13 +67,14 @@ class AccountBanAccessTokenApiTest extends IntegrationTestSupport {
 	void 계정_정지_기간이_끝나면_같은_액세스_토큰으로_다시_통과한다() throws Exception {
 		Long user = createUser();
 		Cookie access = new Cookie("ACCESS_TOKEN", jwtTokens.issueAccessToken(user, UserRole.USER));
-		accountBan(user, LocalDateTime.now(clock).plusDays(30));
+		// 액세스 토큰 TTL(30분) 안에서 제재만 끝나게 한다. 30일을 넘기면 토큰이 먼저 만료된다.
+		accountBan(user, LocalDateTime.now(clock).plusMinutes(10));
 
 		mockMvc.perform(get(USER_API).cookie(access))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
 
-		clock.advance(Duration.ofDays(30).plusMinutes(1));
+		clock.advance(Duration.ofMinutes(11));
 		mockMvc.perform(get(USER_API).cookie(access))
 				.andExpect(status().isOk());
 	}

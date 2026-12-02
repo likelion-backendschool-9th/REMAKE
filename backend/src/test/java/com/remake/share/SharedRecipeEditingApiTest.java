@@ -217,19 +217,30 @@ class SharedRecipeEditingApiTest extends IntegrationTestSupport {
 
 	@Test
 	void 제재는_수정메뉴와_서버수정을_차단하되_삭제는_유지한다() throws Exception {
-		for (String type : List.of("SHARE_BAN", "ACCOUNT_BAN")) {
-			Long owner = createUser(); Long admin = createUser(); Long id = post(owner);
-			LocalDateTime now = LocalDateTime.now(clock);
-			jdbcTemplate.update("INSERT INTO user_sanctions(user_id,shared_recipe_id,level,type,starts_at,ends_at,admin_id,created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-					owner, id, type.equals("SHARE_BAN") ? 1 : 3, type, now, now.plusDays(7), admin, now);
-			mockMvc.perform(request(id, "수정", null).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, owner))
-					.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(type.equals("SHARE_BAN") ? "SHARE_SUSPENDED" : "ACCOUNT_SUSPENDED"));
-			mockMvc.perform(get(ROOT + "/" + id).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, owner))
-					.andExpect(jsonPath("$.canEdit").value(false)).andExpect(jsonPath("$.canDelete").value(true));
-			mockMvc.perform(get(ROOT + "/mine").requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, owner))
-					.andExpect(jsonPath("$.content[0].canEdit").value(false));
-			deletion.delete(owner, id);
-		}
+		Long shareOwner = createUser(); Long shareAdmin = createUser(); Long shareId = post(shareOwner);
+		LocalDateTime shareNow = LocalDateTime.now(clock);
+		jdbcTemplate.update("INSERT INTO user_sanctions(user_id,shared_recipe_id,level,type,starts_at,ends_at,admin_id,created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+				shareOwner, shareId, 1, "SHARE_BAN", shareNow, shareNow.plusDays(7), shareAdmin, shareNow);
+		mockMvc.perform(request(shareId, "수정", null).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, shareOwner))
+				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("SHARE_SUSPENDED"));
+		mockMvc.perform(get(ROOT + "/" + shareId).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, shareOwner))
+				.andExpect(jsonPath("$.canEdit").value(false)).andExpect(jsonPath("$.canDelete").value(true));
+		mockMvc.perform(get(ROOT + "/mine").requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, shareOwner))
+				.andExpect(jsonPath("$.content[0].canEdit").value(false));
+		deletion.delete(shareOwner, shareId);
+
+		// #448: 계정 정지는 보호 API 전체가 ACCOUNT_SUSPENDED라 상세·목록도 막힌다. 삭제 UseCase는 HTTP 밖이라 그대로 된다.
+		Long accountOwner = createUser(); Long accountAdmin = createUser(); Long accountId = post(accountOwner);
+		LocalDateTime accountNow = LocalDateTime.now(clock);
+		jdbcTemplate.update("INSERT INTO user_sanctions(user_id,shared_recipe_id,level,type,starts_at,ends_at,admin_id,created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+				accountOwner, accountId, 3, "ACCOUNT_BAN", accountNow, accountNow.plusDays(7), accountAdmin, accountNow);
+		mockMvc.perform(request(accountId, "수정", null).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, accountOwner))
+				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
+		mockMvc.perform(get(ROOT + "/" + accountId).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, accountOwner))
+				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
+		mockMvc.perform(get(ROOT + "/mine").requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, accountOwner))
+				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
+		deletion.delete(accountOwner, accountId);
 	}
 
 	@Test
