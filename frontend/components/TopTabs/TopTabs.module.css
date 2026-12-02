@@ -1,9 +1,20 @@
 /* 피그마 1. 앱 틀 > 상단 탭: 높이 56, 여백 0/16, 간격 15, 아래 선 border/chip
-   항목: 선택=Remake/subheader·text/body, 아님=Remake/title·text/disabled */
+   항목: 선택=Remake/subheader·text/body, 아님=Remake/title·text/disabled
+   화면마다 헤더를 새로 그려서 탭을 누를 때마다 OverlayScrollbars가 다시 붙는다. 붙은 뒤에는 이 영역을 flex로 바꿔
+   안쪽 뷰포트를 탭 줄 높이로 늘리는데, 붙기 전에는 뷰포트가 탭 높이(44)라 글자가 약 6px 위에 있다가 내려앉았다(덜그럭).
+   붙기 전에도 붙은 뒤와 같은 배치(flex·늘림)로 그려 위치가 바뀌지 않게 한다 */
 .tabs {
+  display: flex;
+  align-items: stretch;
   height: 3.5rem;
   border-bottom: 1px solid var(--color-border-chip);
   background: var(--color-bg-surface);
+}
+
+.tabs > * {
+  flex: auto;
+  width: 100%;
+  min-width: 0;
 }
 
 .track {
@@ -24,6 +35,22 @@
   color: var(--color-text-disabled);
   font: var(--font-title);
   white-space: nowrap;
+}
+
+.label {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+/* 굵은 글자(선택) 너비를 미리 잡는 보이지 않는 복사본. 높이 0, 화면 읽기에서는 읽지 않는다 */
+.label::after {
+  content: attr(data-label) / "";
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font: var(--font-subheader);
+  pointer-events: none;
+  user-select: none;
 }
 
 .tab[aria-current="page"] {

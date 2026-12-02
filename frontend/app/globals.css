@@ -39,6 +39,20 @@ body {
   height: 100%;
 }
 
+/* 문서 스크롤을 코드로 옮길 때(맨 위로, scrollTo·앵커) 부드럽게 움직인다. 화면 이동 때는 끊고 바로 맨 위로 간다
+   (layout.tsx의 data-scroll-behavior). 휠·터치 스크롤은 Lenis가 부드럽게 한다(lib/smooth-scroll) */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Lenis가 켜져 있으면(html.lenis) CSS 부드러운 스크롤을 끈다. Lenis가 매 프레임 옮긴 위치를 브라우저가 한 번 더
+   부드럽게 이으면 스크롤이 늦게 따라온다. 코드로 문서를 부드럽게 옮길 때는 behavior: "smooth"를 직접 준다 */
+html.lenis {
+  scroll-behavior: auto;
+}
+
 body {
   display: flex;
   flex-direction: column;

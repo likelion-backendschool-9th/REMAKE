@@ -9,12 +9,12 @@ import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { Dropdown } from "@/components/Dropdown/Dropdown";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
+import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { LoadMore } from "@/components/LoadMore/LoadMore";
 import { RankChange } from "@/components/RankChange/RankChange";
 import { SearchField } from "@/components/SearchField/SearchField";
 import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
-import { SmallButton } from "@/components/SmallButton/SmallButton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { useDebounce } from "@/hooks/useDebounce";
 import { dayjs } from "@/lib/dayjs";
@@ -211,12 +211,12 @@ function RankingView({
             {loadMore}
           </>
         ) : errorMessage ? (
-          <EmptyState className={styles.empty}>
-            <span role="alert">{errorMessage}</span>
-            <SmallButton onClick={onRetry} disabled={isFetching}>
-              다시 시도
-            </SmallButton>
-          </EmptyState>
+          <ListErrorState
+            className={styles.empty}
+            message={errorMessage}
+            onRetry={onRetry}
+            isRetrying={isFetching}
+          />
         ) : (
           // 피그마 p4.1.4-이번 주 레시피 랭킹-스켈레톤: 줄 자리 2개
           <div className={styles.skeletons} aria-busy="true">

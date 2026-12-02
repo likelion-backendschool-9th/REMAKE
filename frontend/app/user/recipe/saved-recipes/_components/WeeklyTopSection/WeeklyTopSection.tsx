@@ -5,8 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/EmptyState/EmptyState";
+import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
-import { SmallButton } from "@/components/SmallButton/SmallButton";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { useWeeklyTopQuery } from "@/lib/queries/shared-recipes";
@@ -88,12 +88,12 @@ function WeeklyTopContent({
       </div>
 
       {errorMessage && (
-        <EmptyState className={styles.empty}>
-          <span role="alert">{errorMessage}</span>
-          <SmallButton onClick={onRetry} disabled={isFetching}>
-            다시 시도
-          </SmallButton>
-        </EmptyState>
+        <ListErrorState
+          className={styles.empty}
+          message={errorMessage}
+          onRetry={onRetry}
+          isRetrying={isFetching}
+        />
       )}
       {!items && errorMessage ? null : !items ? (
         <div className={styles.cards} aria-busy="true">

@@ -12,13 +12,13 @@ import { DraggableSheet } from "@/components/DraggableSheet/DraggableSheet";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { IconButton } from "@/components/IconButton/IconButton";
 import { InputSheet } from "@/components/InputSheet/InputSheet";
+import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
-import { ResultState } from "@/components/ResultState/ResultState";
 import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
-import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
 import { type WheelOption, WheelPicker } from "@/components/WheelPicker/WheelPicker";
+import { useIsClient } from "@/hooks/useIsClient";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { dayjs, todayInKst } from "@/lib/dayjs";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
@@ -151,7 +151,29 @@ export function MealPlanContainer({
   );
 }
 
+/**
+ * 불러오는 중(피그마 p5-식단표-스켈레톤): 이번 달 달력은 그대로(식단 띠 없이), 하루 식단 시트에는 회색 줄 하나.
+ * 오늘 날짜가 필요해서 브라우저에서만 그린다. 미리 그리는 화면(cacheComponents)에서는 시계를 읽지 않고 회색 자리만 둔다
+ */
 function MealPlanSkeleton() {
+  const isClient = useIsClient();
+  if (!isClient) return <MealPlanShellSkeleton />;
+  return <MealPlanCalendarSkeleton />;
+}
+
+function MealPlanCalendarSkeleton() {
+  const [today] = useState(() => todayInKst());
+  return (
+    <MealPlanBody
+      calendar={{ month: today.slice(0, 7), periods: [], datesWithMeals: [] }}
+      today={today}
+      isSkeleton
+    />
+  );
+}
+
+/** 오늘 날짜를 읽기 전(서버에서 미리 그리는 화면) 자리 */
+function MealPlanShellSkeleton() {
   return (
     <main className={styles.main} aria-busy="true">
       <div className={styles.monthRow}>
@@ -198,16 +220,20 @@ function LiveMealPlan({
       : calendars.find((query) => query.data?.periods.some((period) => period.mealPlanId === focus))
           ?.data;
 
-  if (current.isError) {
+  // 전에 받아 둔 값이 있으면 다시 받기에 실패해도 그 값(식단표 또는 빈 화면)을 그대로 보인다
+  if (current.isError && !current.data) {
+    // 처음부터 받지 못했으면 식단표가 있는지 모른다. 달력 칸은 날짜만으로 그릴 수 있어 이번 달 달력(식단 띠 없이)은 그대로 두고,
+    // 하루 식단 시트에만 피그마 네트워크 에러-요청 실패(6263-5162) 문구 + 다시 시도를 둔다
     return (
-      <main className={styles.state}>
-        <ResultState
-          variant="error"
-          title="식단표를 불러오지 못했어요"
-          description={getErrorMessage(current.error)}
-          action={<Button onClick={() => void current.refetch()}>다시 시도</Button>}
-        />
-      </main>
+      <MealPlanBody
+        calendar={{ month: currentMonth, periods: [], datesWithMeals: [] }}
+        today={today}
+        loadError={{
+          message: getErrorMessage(current.error),
+          onRetry: () => void current.refetch(),
+          isRetrying: current.isFetching,
+        }}
+      />
     );
   }
   // 알림 진입은 찾는 달이 모두 올 때까지 기다린다(못 찾으면 오늘로 연다)
@@ -243,7 +269,15 @@ function MealPlanBody({
   initialSlotMenuId,
   initialExpanded = false,
   live = false,
-}: Omit<MealPlanContainerProps, "notice" | "focusMealPlanId"> & { calendar: MealPlanCalendar }) {
+  isSkeleton = false,
+  loadError,
+}: Omit<MealPlanContainerProps, "notice" | "focusMealPlanId"> & {
+  calendar: MealPlanCalendar;
+  /** 불러오는 중(피그마 p5-식단표-스켈레톤). 달력만 그리고 시트는 회색 줄 하나, 누를 수 없다 */
+  isSkeleton?: boolean;
+  /** 달력(API 39)을 받지 못했을 때. 달력만 그리고 시트에 문구 + 다시 시도. 다시 시도 말고는 누를 수 없다 */
+  loadError?: { message: string; onRetry: () => void; isRetrying: boolean };
+}) {
   const router = useRouter();
   const [today] = useState(() => todayProp ?? todayInKst());
   const [month, setMonth] = useState(calendar.month);
@@ -267,7 +301,9 @@ function MealPlanBody({
   const monthQuery = useMealPlanCalendarQuery(month, { enabled: live });
   const dayQuery = useMealPlanDayQuery(selectedDate, { enabled: live });
   const monthView = live ? monthQuery.data : month === calendar.month ? calendar : undefined;
-  const isDayLoading = live && dayQuery.isPending;
+  const isDayLoading = isSkeleton || (live && dayQuery.isPending);
+  // 값이 오기 전(불러오는 중·실패)에는 달력과 시트 제목 줄(+)을 누를 수 없게 둔다
+  const isPlaceholder = isSkeleton || loadError !== undefined;
   const isDayError = live && dayQuery.isError;
 
   const daySlots: MealSlot[] = live
@@ -429,6 +465,8 @@ function MealPlanBody({
         className={styles.main}
         // 화면이 낮아 접힌 시트가 달력을 덮으면 그만큼 스크롤해서 달력 끝을 볼 수 있게 한다
         style={{ paddingBottom: sheetHeight.collapsed }}
+        aria-busy={isSkeleton || undefined}
+        inert={isPlaceholder}
       >
         <div className={styles.monthRow}>
           <button
@@ -463,7 +501,7 @@ function MealPlanBody({
           defaultExpanded={initialExpanded}
         >
           <div className={styles.day}>
-            <div className={styles.dayTitleRow}>
+            <div className={styles.dayTitleRow} inert={isPlaceholder}>
               <h2 className={styles.dayTitle}>{formatDayTitle(selectedDate)}</h2>
               <IconButton
                 icon={<AddIcon strokeWidth={1.8} />}
@@ -473,18 +511,23 @@ function MealPlanBody({
                 className={styles.add}
               />
             </div>
-            {isDayLoading ? (
+            {loadError ? (
+              <ListErrorState
+                message={loadError.message}
+                onRetry={loadError.onRetry}
+                isRetrying={loadError.isRetrying}
+              />
+            ) : isDayLoading ? (
+              // 피그마 p5-식단표-스켈레톤: 제목 아래 회색 줄 하나(44)
               <div className={styles.slots} aria-busy="true">
-                <Skeleton width="100%" height="3.5rem" />
-                <Skeleton width="100%" height="3.5rem" />
+                <Skeleton width="100%" height="2.75rem" />
               </div>
             ) : isDayError ? (
-              <div className={styles.dayError}>
-                <EmptyState>식단을 불러오지 못했어요</EmptyState>
-                <TextButton tone="neutral" onClick={() => void dayQuery.refetch()}>
-                  다시 시도
-                </TextButton>
-              </div>
+              <ListErrorState
+                message={getErrorMessage(dayQuery.error)}
+                onRetry={() => void dayQuery.refetch()}
+                isRetrying={dayQuery.isFetching}
+              />
             ) : daySlots.length === 0 ? (
               // 피그마 p5-식단표-바텀 시트-빈 리스트
               <EmptyState>이 날은 식단이 없어요</EmptyState>

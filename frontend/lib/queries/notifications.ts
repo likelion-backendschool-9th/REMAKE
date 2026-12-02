@@ -21,18 +21,21 @@ export const EMPTY_NOTICE_MESSAGE = "새로운 알림이 없어요";
 
 /**
  * 상단 알림 띠에 넣을 값(API 43). 띠는 알림이 없어도 그린다(알림 화면으로 가는 길, 헤더 높이 유지).
- * 알림이 없거나(latestMessage 없음) 요약 요청이 실패하면 기본 문구와 안 읽은 수 0(배지 없음)으로 그린다.
+ * 알림이 없거나(latestMessage 없음) 요약 요청이 실패하면 기본 문구와 안 읽은 수 0(배지 없음)으로 그린다(isEmpty, 글자 text/placeholder).
  * 미리보기처럼 notice를 직접 넘기는 화면은 enabled를 false로 두어 요청을 보내지 않는다(notice는 undefined).
  */
 export function useNoticeBarQuery({ enabled }: { enabled: boolean }) {
   const query = useQuery({ ...notificationSummaryOptions, enabled });
-  const isLoading = enabled && query.isPending;
+  // 스켈레톤은 처음 받을 때만. 화면마다 헤더를 새로 그려 마운트마다 다시 받는데, 받아 둔 값이 있으면 그 값을 보이고,
+  // 한 번 실패해 값이 없을 때(다시 받는 동안 pending으로 돌아감)도 탭을 옮길 때마다 스켈레톤이 깜빡이지 않게 기본 문구를 둔다
+  const isLoading = enabled && query.isPending && query.errorUpdateCount === 0;
   return {
     notice:
       enabled && !isLoading
         ? {
             message: query.data?.latestMessage || EMPTY_NOTICE_MESSAGE,
             unreadCount: query.data?.unreadCount ?? 0,
+            isEmpty: !query.data?.latestMessage,
           }
         : undefined,
     isLoading,

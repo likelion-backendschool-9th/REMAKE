@@ -10,6 +10,7 @@ import { Button } from "@/components/Button/Button";
 import { Checkbox } from "@/components/Checkbox/Checkbox";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { api, unwrap } from "@/lib/api/client";
+import { HOME_PATH } from "@/lib/auth/login-redirect";
 import { dayjs } from "@/lib/dayjs";
 import { flushEvents, setEventsAuthenticated } from "@/lib/events";
 import {
@@ -91,10 +92,11 @@ export function TestHomeContainer() {
     ? TEST_TASKS.filter((task) => session.done.includes(task.id)).length
     : 0;
   const allDone = doneCount === TEST_TASKS.length;
-  // "시작하기"는 아직 안 한 첫 과제로 간다(순서: AI 레시피 → 영수증 → 식단표). 3개를 모두 마치면 "테스트 완료"로 별점 페이지에 간다
-  const nextTask = session ? TEST_TASKS.find((task) => !session.done.includes(task.id)) : undefined;
+  // "시작하기"는 남은 과제가 있으면 앱의 첫 화면(냉장고)으로 간다. 로그인한 사용자가 처음 보는 화면과 같게 두고,
+  // 과제 화면까지 가는 길은 테스터가 직접 찾게 한다(질문 recipe_start 등이 그 길을 잰다). 3개를 모두 마치면 "테스트 완료"로 별점 페이지에 간다
+  const hasNextTask = session ? TEST_TASKS.some((task) => !session.done.includes(task.id)) : false;
   const handleStart = () => {
-    router.push(nextTask ? nextTask.href : TEST_RATING_PATH);
+    router.push(hasNextTask ? HOME_PATH : TEST_RATING_PATH);
   };
 
   return (

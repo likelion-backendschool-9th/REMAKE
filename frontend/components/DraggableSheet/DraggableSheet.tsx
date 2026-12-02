@@ -93,11 +93,13 @@ export function DraggableSheet({
         style={{ height: collapsedHeight }}
         aria-hidden="true"
       />
+      {/* data-lenis-prevent-touch: 시트를 손가락으로 끌거나 시트 안을 밀 때 Lenis가 뒤 화면을 굴리지 않게 한다(lib/smooth-scroll) */}
       <section
         ref={sheetRef}
         className={cx(styles.sheet, className)}
         style={{ height: expandedHeight, transform }}
         data-dragging={dragOffset !== null || undefined}
+        data-lenis-prevent-touch=""
         aria-label={label}
       >
         <button
