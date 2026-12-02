@@ -1,21 +1,35 @@
 // 설정 화면 값. 모양은 API 5(GET /user/profile) 응답에서 화면이 쓰는 것만 따랐다.
-// TODO: API 5를 붙이면 SAMPLE_PROFILE 대신 서버 값을 쓴다.
 
-export type Provider = "KAKAO" | "NAVER" | "GOOGLE";
+import type { UserProfileData } from "@/lib/queries/profile";
 
-export type Profile = {
-  provider: Provider;
-  householdSize: number;
-  excludedIngredientCount: number;
-  recipeSupplementEnabled: boolean;
-  notificationEnabled: boolean;
-};
+export type Provider = UserProfileData["provider"];
 
+export type Profile = Pick<
+  UserProfileData,
+  | "provider"
+  | "householdSize"
+  | "excludedIngredientCount"
+  | "recipeSupplementEnabled"
+  | "notificationEnabled"
+>;
+
+/** 계정 카드의 로그인 방법. 테스트 계정은 화면이 이 기기의 테스트 아이디(예: tester01)로 바꿔 보여 준다 */
 export const PROVIDER_LABEL: Record<Provider, string> = {
   KAKAO: "카카오 로그인",
   NAVER: "네이버 로그인",
   GOOGLE: "구글 로그인",
+  TEST: "테스트 계정",
 };
+
+/** 가구원 수. 온보딩 전(값 없음)이면 빈칸 */
+export function formatHouseholdSize(householdSize: Profile["householdSize"]): string {
+  return householdSize ? `${householdSize}명` : "";
+}
+
+/** 알레르기(제외 재료) 수. 0개면 "없음" */
+export function formatExcludedCount(count: number): string {
+  return count > 0 ? `${count}개` : "없음";
+}
 
 /** 마크업 확인용 값(피그마 p1.3-설정과 같음). 미리보기(app/dev)에서만 쓴다 */
 export const SAMPLE_PROFILE: Profile = {

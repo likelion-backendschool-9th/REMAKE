@@ -1,27 +1,57 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { AltArrowRightIcon } from "@solar-icons/react/linear";
 
+import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
+import { ResultState } from "@/components/ResultState/ResultState";
 import { SettingRow } from "@/components/SettingRow/SettingRow";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { Switch } from "@/components/Switch/Switch";
 import { useScreen } from "@/hooks/useScreen";
+import { LOGIN_PATH } from "@/lib/auth/login-redirect";
+import { logout } from "@/lib/auth/logout";
+import { getErrorMessage } from "@/lib/error-messages";
+import { track, trackErrorShown } from "@/lib/events";
+import { showFlashToast } from "@/lib/flash-toast";
+import { SETTINGS_HREF } from "@/lib/navigation";
+import { useProfileQuery, useUpdateProfileMutation } from "@/lib/queries/profile";
+import {
+  getTestSession,
+  hasTestSession,
+  subscribeTestSession,
+  TEST_PATH,
+} from "@/lib/test-session";
 
-import { type Profile, PROVIDER_LABEL } from "../../_lib/profile";
+import {
+  formatExcludedCount,
+  formatHouseholdSize,
+  type Profile,
+  PROVIDER_LABEL,
+} from "../../_lib/profile";
 
 import styles from "./SettingContainer.module.css";
 
 type SettingModal = "logout" | "delete";
 
+/** 토글 두 개. API 6 필드 이름과 E14 setting_key */
+const TOGGLES = {
+  recipeSupplementEnabled: "recipe_supplement",
+  notificationEnabled: "notification",
+} as const;
+
+type ToggleField = keyof typeof TOGGLES;
+
 type SettingContainerProps = {
-  /** 화면 값(API 5). 없으면 불러오는 중으로 그린다. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
+  /** 실제 화면. API 5로 값을 받고 토글·로그아웃을 서버에 저장한다. 미리보기(/dev)는 끈다 */
+  live?: boolean;
+  /** 미리보기 값. 없으면 불러오는 중으로 그린다(live면 쓰지 않는다) */
   profile?: Profile;
   /** 처음부터 열어 둘 모달. 미리보기용, 기본 닫힘 */
   initialModal?: SettingModal | null;
@@ -29,26 +59,69 @@ type SettingContainerProps = {
 
 /**
  * p1.3 설정. 계정 카드, 프리미엄 이용권, 설정 행(가구원 수·알레르기 관리·토글 2개·로그아웃·계정 삭제).
- * 상태: 기본(p1.3-설정) / 로그아웃 모달(p1.3-설정-로그아웃) / 계정 삭제 모달(p1.3-설정-계정 삭제).
+ * 상태: 불러오는 중 / 기본(p1.3-설정) / 불러오기 실패 / 로그아웃 모달(p1.3-설정-로그아웃) / 계정 삭제 모달(p1.3-설정-계정 삭제).
+ * 값은 API 5, 토글은 API 6으로 바로 저장하고 E14 setting_changed를 보낸다(#97). 저장 중에는 누른 값을 먼저 보여 준다.
+ * 테스트 계정(provider TEST)은 계정 카드에 이 기기의 테스트 아이디를 보여 준다(테스트가 끝나면 /test와 함께 지운다).
  */
-export function SettingContainer({ profile, initialModal = null }: SettingContainerProps) {
+export function SettingContainer({
+  live = false,
+  profile: previewProfile,
+  initialModal = null,
+}: SettingContainerProps) {
   const router = useRouter();
   const [modal, setModal] = useState<SettingModal | null>(initialModal);
-  // TODO: 토글은 API 6(PATCH /user/profile)으로 저장하고 E14 setting_changed를 보낸다
-  const [recipeSupplement, setRecipeSupplement] = useState(
-    profile?.recipeSupplementEnabled ?? false,
-  );
-  const [notification, setNotification] = useState(profile?.notificationEnabled ?? false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  // 미리보기에서 누른 토글 값. 실제 화면은 서버 값을 쓴다
+  const [previewToggles, setPreviewToggles] = useState<Partial<Record<ToggleField, boolean>>>({});
+  const query = useProfileQuery({ enabled: live });
+  const updateProfile = useUpdateProfileMutation();
+  const testSession = useSyncExternalStore(subscribeTestSession, getTestSession, () => null);
   // 모달은 주소가 없는 화면이라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
   useScreen("logout_modal", modal === "logout");
   useScreen("account_delete_modal", modal === "delete");
 
+  const profile: Profile | undefined = live ? query.data : previewProfile;
+
   const closeModal = () => setModal(null);
 
-  const handleLogout = () => {
-    // TODO: API 3 로그아웃 순서: track("logout_confirmed")(E16) → await flushEvents("logout")(남은 이벤트를 로그인 쿠키가 있을 때 보냄) → setEventsAuthenticated(false) → 로그아웃 API
-    //       → API 3 → 로그인 화면. 이동하기 전에 먼저 닫는다
+  const showError = (error: unknown) => {
+    trackErrorShown(error);
+    showFlashToast(getErrorMessage(error), "error", SETTINGS_HREF);
+  };
+
+  const toggleValue = (field: ToggleField): boolean => {
+    const pending = updateProfile.isPending ? updateProfile.variables?.[field] : undefined;
+    return pending ?? previewToggles[field] ?? profile?.[field] ?? false;
+  };
+
+  const changeToggle = (field: ToggleField, value: boolean) => {
+    if (!live) {
+      setPreviewToggles((prev) => ({ ...prev, [field]: value }));
+      return;
+    }
+    updateProfile.mutate(
+      { [field]: value },
+      {
+        onSuccess: () =>
+          track("setting_changed", { setting_key: TOGGLES[field], new_value_bool: value }),
+        onError: showError,
+      },
+    );
+  };
+
+  const handleLogout = async () => {
     closeModal();
+    if (!live || isLoggingOut) return;
+    setIsLoggingOut(true);
+    try {
+      await logout();
+    } catch (error) {
+      setIsLoggingOut(false);
+      showError(error);
+      return;
+    }
+    // 이전 계정의 화면 값이 남지 않게 페이지를 새로 연다. 테스트 중인 기기는 테스트 계정 로그인(/test)으로 간다
+    window.location.replace(hasTestSession() ? TEST_PATH : LOGIN_PATH);
   };
 
   const handleDelete = () => {
@@ -57,6 +130,29 @@ export function SettingContainer({ profile, initialModal = null }: SettingContai
     // TODO: 카카오·구글은 API 9로 인증번호를 보낸 뒤 이동. 네이버는 이 화면 대신 재인증(auth_type=reauthenticate)
     router.push("/user/setting/account-deletion");
   };
+
+  if (live && query.isError && !query.data) {
+    return (
+      <>
+        <SubHeader title="설정" />
+        <main className={styles.state}>
+          <ResultState
+            variant="error"
+            title="설정을 불러오지 못했어요"
+            description={getErrorMessage(query.error)}
+            action={<Button onClick={() => void query.refetch()}>다시 시도</Button>}
+          />
+        </main>
+      </>
+    );
+  }
+
+  const accountLabel =
+    profile?.provider === "TEST" && testSession
+      ? testSession.loginId
+      : profile && PROVIDER_LABEL[profile.provider];
+  const householdLabel = profile && formatHouseholdSize(profile.householdSize);
+  const excludedLabel = profile && formatExcludedCount(profile.excludedIngredientCount);
 
   return (
     <>
@@ -72,7 +168,7 @@ export function SettingContainer({ profile, initialModal = null }: SettingContai
           </h2>
           <div className={styles.accountBody}>
             {profile ? (
-              <p className={styles.accountLabel}>{PROVIDER_LABEL[profile.provider]}</p>
+              <p className={styles.accountLabel}>{accountLabel}</p>
             ) : (
               <Skeleton width="5.5rem" height="1.25rem" />
             )}
@@ -80,21 +176,13 @@ export function SettingContainer({ profile, initialModal = null }: SettingContai
               <div className={styles.accountRow}>
                 <dt className={styles.accountLabel}>가구원</dt>
                 <dd className={styles.accountValue}>
-                  {profile ? (
-                    `${profile.householdSize}명`
-                  ) : (
-                    <Skeleton width="2rem" height="1.25rem" />
-                  )}
+                  {profile ? householdLabel : <Skeleton width="2rem" height="1.25rem" />}
                 </dd>
               </div>
               <div className={styles.accountRow}>
                 <dt className={styles.accountLabel}>알레르기</dt>
                 <dd className={styles.accountValue}>
-                  {profile ? (
-                    `${profile.excludedIngredientCount}개`
-                  ) : (
-                    <Skeleton width="2rem" height="1.25rem" />
-                  )}
+                  {profile ? excludedLabel : <Skeleton width="2rem" height="1.25rem" />}
                 </dd>
               </div>
             </dl>
@@ -113,13 +201,13 @@ export function SettingContainer({ profile, initialModal = null }: SettingContai
         <div className={styles.rows}>
           <SettingRow
             label="가구원 수"
-            value={profile && `${profile.householdSize}명`}
+            value={householdLabel}
             placeholder=""
             href="/user/setting/household"
           />
           <SettingRow
             label="알레르기 관리"
-            value={profile && `${profile.excludedIngredientCount}개`}
+            value={excludedLabel}
             placeholder=""
             href="/user/setting/excluded-ingredients"
           />
@@ -128,8 +216,10 @@ export function SettingContainer({ profile, initialModal = null }: SettingContai
             control={(labelId) => (
               <Switch
                 aria-labelledby={labelId}
-                checked={recipeSupplement}
-                onCheckedChange={setRecipeSupplement}
+                checked={toggleValue("recipeSupplementEnabled")}
+                // 값을 받기 전이나 저장 중에는 누르지 못한다(요청이 겹치지 않게)
+                disabled={(live && !profile) || updateProfile.isPending}
+                onCheckedChange={(value) => changeToggle("recipeSupplementEnabled", value)}
               />
             )}
           />
@@ -138,8 +228,9 @@ export function SettingContainer({ profile, initialModal = null }: SettingContai
             control={(labelId) => (
               <Switch
                 aria-labelledby={labelId}
-                checked={notification}
-                onCheckedChange={setNotification}
+                checked={toggleValue("notificationEnabled")}
+                disabled={(live && !profile) || updateProfile.isPending}
+                onCheckedChange={(value) => changeToggle("notificationEnabled", value)}
               />
             )}
           />
@@ -151,7 +242,7 @@ export function SettingContainer({ profile, initialModal = null }: SettingContai
       <ConfirmModal
         isOpen={modal === "logout"}
         onClose={closeModal}
-        onConfirm={handleLogout}
+        onConfirm={() => void handleLogout()}
         title="로그아웃"
         message="로그아웃을 하시면 서비스를 이어서 사용하실 수 없습니다. 로그아웃하시겠습니까?"
         confirmLabel="로그아웃"
