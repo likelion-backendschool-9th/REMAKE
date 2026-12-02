@@ -23,6 +23,7 @@
 | [`backend/sql/metrics/usability_test_tasks.sql`](../../backend/sql/metrics/usability_test_tasks.sql) | 사용성 테스트 과제 결과(#378), [사용성 테스트 과제](#사용성-테스트-과제-378) 참고 |
 | [`backend/sql/metrics/usability_test_satisfaction.sql`](../../backend/sql/metrics/usability_test_satisfaction.sql) | 사용성 테스트 만족도 점수(#441), [사용성 테스트 만족도](#사용성-테스트-만족도-441) 참고 |
 | [`backend/sql/metrics/usability_test_bug_reports.sql`](../../backend/sql/metrics/usability_test_bug_reports.sql) | 사용성 테스트 버그 신고(#460), [사용성 테스트 버그 신고](#사용성-테스트-버그-신고-460) 참고 |
+| [`backend/sql/metrics/usability_test_event_check.sql`](../../backend/sql/metrics/usability_test_event_check.sql) | 사용성 테스트 이벤트 점검: 이벤트 80개 전체와 공통 필드(#196), [사용성 테스트 이벤트 점검](#사용성-테스트-이벤트-점검-196) 참고 |
 | [`backend/sql/ops/usability_test_round2_cleanup.sql`](../../backend/sql/ops/usability_test_round2_cleanup.sql) | 지표가 아님: 2차 전에 tester01~20의 데이터를 지움(쓰기, 끝은 ROLLBACK), [2차 전: 테스터 데이터 정리](#2차-전-테스터-데이터-정리) 참고 |
 
 ## 실행 방법
@@ -150,6 +151,26 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 - 보낼 때마다 한 행이라 같은 문제가 두 번 나올 수 있습니다. B1은 테스터·시각 순으로 나란히 보여 줍니다.
 - 서버 저장이 실패한 신고는 그 기기의 `/test` 목록에만 "서버 저장 안 됨"으로 남습니다. 기기를 초기화하기 전에 그 기기에서 `/test`를 열어 표시된 신고만 옮겨 적습니다. 나머지는 이미 테이블에 있습니다.
 - 테스트 전(12/2 전)에 운영 DB에서 B0을 실행합니다. 행이 나오면 팀이 합의한 뒤에만 지웁니다: `DELETE FROM test_bug_reports WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`.
+
+## 사용성 테스트 이벤트 점검 (#196)
+
+`usability_test_event_check.sql`은 테스트에서 나와야 할 이벤트가 제대로 쌓였는지 확인합니다. 빠지거나 두 번 쌓인 이벤트를 2차(12/7) 전에 고쳐서 배포하기 위한 파일입니다. `usability_test_tasks.sql`의 U4는 과제 이벤트 10개만 보고, 이 파일은 [`spec/events.md`](../agent/spec/events.md)의 이벤트 80개 전체와 공통 필드를 봅니다. 계정·시드 조건·기간은 `usability_test_tasks.sql`과 같습니다.
+
+| 규칙 | 값 |
+| --- | --- |
+| 계정 | `users.provider = 'TEST'`, `provider_user_id`가 `tester01`~`tester20`인 계정만. `tester21`~`tester24`로 사전 점검할 때는 `testers` 조건(주석 줄)을 바꿉니다 |
+| 시드·기간 | `is_seed = false`, 블록마다 `[period_from, period_to)`, 기본값은 12/2 하루 전체(한국 시간). `user_id`가 없는 이벤트(로그인 전)는 세지 않습니다 |
+| 블록 | V1 이벤트별 행 수와 사용자 수(80개 전체와 계약에 없는 이름), V2 이벤트별 중복 의심, V3 중복 의심 한 건씩(테스터·시각·간격), V4 이벤트별 비어 있는 공통 필드, V5 속성의 개인정보 의심, V6 출처별 전송 지연 |
+
+결과 읽는 법:
+
+- V1: 테스터가 거치는 흐름의 이벤트가 0행이면 그 이벤트가 빠진 것입니다. 화면의 `track()`(CLIENT)이나 서버 발행 지점(SERVER)을 확인합니다. 테스트에서 쓰지 않는 화면(구독, 계정 삭제, 공유, 신고)의 이벤트는 0일 수 있습니다. `wrong_source_rows`는 0이어야 하고, `not in contract` 행이 없어야 합니다.
+- V2·V3: `exact_dup_rows`는 앞 행과 `occurred_at`까지 같은 행으로, 보통 CLIENT 묶음이 두 번 전송된 경우입니다. `near_dup_rows`는 같은 이벤트·속성이 2초 안에 다시 쌓인 행으로, SERVER라면 한 행동이 두 번 기록된 것입니다. 실제로 반복된 경우(두 번 누름, 같은 화면을 다시 엶)도 있으니 이슈를 올리기 전에 V3에서 한 건씩 봅니다.
+- V4: 지금 서버 코드는 SERVER 이벤트를 `session_id`·`platform`·`app_version` 없이 기록합니다(`EventTrackCommand.ofUser`). 계약은 `platform`·`app_version`을 `X-Client-Platform`·`X-App-Version` 헤더에서 받게 되어 있습니다. `core_metrics_m00_m20.sql`의 지표 중 이 열을 쓰는 것은 없습니다. `screen_null_unexpected`는 화면 없이 기록된 SERVER 행 수에서, 코드가 원래 화면 없이 기록하는 이벤트(스케줄·비동기 작업과 E89)를 뺀 값입니다.
+- V5: 모든 열이 0이어야 합니다. 속성 키와 행 수만 보여 줍니다. 필요할 때만 `first_event_id`로 행을 열어 보고, 속성 값을 이슈나 채팅에 붙여 넣지 않습니다.
+- V6: CLIENT 이벤트는 묶어서 보내므로 몇 초 늦는 것은 정상입니다. `negative_rows`는 기기 시계가 서버보다 빠른 경우이고, `over_10min_rows`는 기기에 남아 있다가(오프라인, 탭 닫음) 나중에 보내진 이벤트입니다.
+
+로컬 DB에서 `tester01`의 12/2 이벤트로 확인했습니다. 모든 블록이 실행되고, V4에서 SERVER 이벤트 3개(E09, E11, E13)가 `session_id`·`platform`·`app_version` 없이 나왔습니다. 롤백하는 트랜잭션에 가짜 행을 넣어 보니 V1은 계약에 없는 이름을, V2·V3는 같은 시각 중복과 1초 간격 중복을, V5는 `@`·한글이 든 값과 중첩된 값을 잡았습니다.
 
 ## 2차 전: 테스터 데이터 정리
 
