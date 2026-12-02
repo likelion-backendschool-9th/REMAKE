@@ -39,7 +39,7 @@ When a user deletes the account, data is destroyed without delay except as liste
 | Login session data | Deleted on logout or after 14 days |
 | Usage records | 180 days. After account deletion only the member number remains, not linked to email or social ID |
 | VISIBLE shared posts and cooking photos | Until author deletion; undeleted posts stay anonymous after withdrawal |
-| Operator-hidden shared title and cooking photo | Effective 1 January 2027. Privately for 30 days from the original hide time, then system cleanup. Withdrawal/sanction expiry neither extends the deadline nor republishes the post |
+| Operator-hidden shared title and cooking photo | Before 1 January 2027, retain until author deletion. From 1 January 2027, the system removes content once 30 days have elapsed since the first hide time; posts hidden before that date follow the same rule. Withdrawal/sanction expiry neither extends the deadline nor republishes the post |
 
 Existing minimum report-result/sanction/weekly-sharing/ranking/reward/relational history follows its existing retention rules. This revision does not permit indefinite additional content retention or a separate content snapshot when a report is submitted.
 

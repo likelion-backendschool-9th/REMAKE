@@ -52,7 +52,7 @@ Generation limits by plan are below. Receipt scans have no limit.
 4. Users may report once per post. The Operator may hide a post after confirming a violation. Report submission alone does not restrict author editing/deletion.
 5. Rights remain with the author, who agrees to display within the Service. Authors may delete their VISIBLE posts. Operator-hidden posts leave the public list; authors may delete them until 1 January 2027.
 6. From 1 January 2027, operator-hidden posts cannot be edited or deleted by the author.
-7. For hidden posts under rules effective from 1 January 2027, retain title/photo privately for 30 days from the first operator hide time, then remove them through system cleanup. Retain the existing minimum report-result/sanction/weekly-sharing/ranking/reward and relational history. Withdrawal neither republishes the post nor extends the deadline.
+7. From 1 January 2027, the system removes hidden shared titles/photos once 30 days have elapsed since the first operator hide time. Posts hidden before that date follow the same rule. Retain the existing minimum report-result/sanction/weekly-sharing/ranking/reward and relational history. Withdrawal neither republishes the post nor extends the deadline.
 8. Operator-confirmed violations incur the unchanged sanctions in the following table. After a finite sanction ends, eligible new sharing is allowed again unless another restriction applies, but the offending post is not automatically republished. Permanent account suspension has no automatic end.
 
 | Violation | Restriction |

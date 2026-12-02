@@ -43,8 +43,10 @@ test("공개 약관은 탈퇴·숨김 유예·30일 보관·재공개 금지·30
   );
   assert.match(
     items[6],
-    /2027년 1월 1일부터 적용되는 숨김 글에 대해.*최초 운영자 숨김 처리 시점부터 30일/,
+    /2027년 1월 1일부터, 숨김 글의 제목·사진은 최초 운영자 숨김 처리 시점부터 30일이 지나면 시스템이 삭제/,
   );
+  assert.match(items[6], /그 전에 숨긴 글도 같은 기준을 따릅니다/);
+  assert.doesNotMatch(items[6], /2027년 1월 1일부터 적용되는 숨김 글/);
   assert.match(items[7], /자동으로 다시 공개되지 않습니다/);
   const changes = section(TERMS_OF_SERVICE, "제10조 약관 변경");
   assert.match(
@@ -62,7 +64,12 @@ test("공개 처리방침은 보관 행을 구분하고 최소 이력을 표 바
   assert.equal(rows.filter((row) => row[0] === "공개 공유 글·조리 사진").length, 1);
   const hidden = rows.filter((row) => row[0] === "운영자가 숨긴 공유 글의 제목·조리 사진");
   assert.equal(hidden.length, 1);
-  assert.match(hidden[0][1], /2027년 1월 1일 시행.*최초 숨김 처리 시점부터 30일간 비공개 보관/);
+  assert.match(hidden[0][1], /2027년 1월 1일 전까지는 작성자가 지울 때까지 보관/);
+  assert.match(
+    hidden[0][1],
+    /2027년 1월 1일부터는 최초 숨김 처리 시점부터 30일이 지나면 시스템이 삭제/,
+  );
+  assert.match(hidden[0][1], /그 전에 숨긴 글도 같은 기준 적용/);
   assert.equal(blocks[tableIndex + 1].type, "paragraph");
   assert.match(blocks[tableIndex + 1].text, /기존 최소 이력은 기존 보존 기준을 유지/);
   assert.equal(
