@@ -59,7 +59,7 @@ class TestAccountLoginApiTest extends IntegrationTestSupport {
 		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM user_excluded_ingredients", Integer.class))
 				.isZero();
 
-		// 냉장고 시드 10개. 단위는 재료 사전 값이고, 산 것이 아니라 직접 등록 지출이 없다
+		// 냉장고 시드 15개. 단위는 재료 사전 값이고, 산 것이 아니라 직접 등록 지출이 없다
 		Map<String, String> units = new HashMap<>();
 		jdbcTemplate.query("SELECT name, unit FROM ingredients", rs -> {
 			units.put(rs.getString("name"), rs.getString("unit"));
@@ -68,7 +68,8 @@ class TestAccountLoginApiTest extends IntegrationTestSupport {
 				.containsEntry("돼지고기", "G")
 				.containsEntry("대파", "BUNCH")
 				.containsEntry("달걀", "EA")
-				.containsEntry("김치", "G");
+				.containsEntry("김치", "G")
+				.containsEntry("식용유", "ML");
 		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM manual_ingredient_expenses", Integer.class))
 				.isZero();
 
