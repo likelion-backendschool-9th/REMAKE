@@ -81,3 +81,27 @@ Changes are announced in the Service 7 days before they take effect (30 days for
 These terms follow the laws of the Republic of Korea. Contact: sjsk3358@gmail.com
 
 - Effective date: December 1, 2026
+
+## Approved revision — hidden shared posts (#463, 2026-12-01)
+
+This is an approved revision awaiting activation, not the currently effective public terms. Preserve the current text above and the current public frontend export. After #464/#465 implementation, the existing Article 10 notice process and an effective date are confirmed, activate this wording and frontend/lib/legal/terms-of-service.ts TERMS_OF_SERVICE_REVISION. Do not backdate activation to the decision date.
+
+### Replacement for Article 3, paragraph 3
+
+Users may withdraw in Settings > Delete account. Fridge ingredients, receipts, meal plans, cart, notifications and similar data are deleted; undeleted VISIBLE shared posts stay anonymous. Operator-hidden posts remain nonpublic with their original 30-day cleanup deadline. Active premium subscriptions end immediately.
+
+### Replace Article 6, paragraphs 1–6 with paragraphs 1–7 below
+
+1. Only Service-generated recipes may be shared, with one cooking photo and a title.
+2. Author information is not shown.
+3. Offensive images, advertising titles, dangerous recipes and content infringing others' rights are prohibited.
+4. Users may report once per post. The Operator may hide a post after confirming a violation. Report submission alone does not restrict author editing/deletion.
+5. Rights remain with the author, who agrees to display within the Service. Authors may delete their VISIBLE posts; after operator hiding they cannot edit or delete the hidden post.
+6. Retain the hidden shared title/photo privately for 30 days from the first operator hide time, then remove them through system cleanup. Retain the existing minimum report-result/sanction/weekly-sharing/ranking/reward and relational history. Withdrawal neither republishes the post nor extends the deadline.
+7. Operator-confirmed violations incur the unchanged sanction table above. After a finite sanction ends, eligible new sharing is allowed again unless another restriction applies, but the offending post is not automatically republished. Permanent account suspension has no automatic end.
+
+The existing sanction levels and durations are unchanged.
+
+- Revision effective date: pending notice and effective-date scheduling.
+
+Implementation status checked on 2026-12-02 (#466): backend #464 / PR #476, title/photo PATCH #455 / PR #459, and hidden FE #465 / PR #477 are merged into dev. Public mutation integration remains #299. Merge completion does not prove production activation or notice completion. #473 owns notice/effective dates, public-export switching and explicit policy activation; no effective date is assigned here.

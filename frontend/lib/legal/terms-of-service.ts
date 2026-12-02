@@ -1,6 +1,6 @@
 // 이용 약관. 원문: docs/developer/terms-of-service.md (영문 요약 docs/agent/terms-of-service.md). 원문과 같이 바꾼다.
 
-import type { LegalDocumentData } from "./types";
+import type { LegalDocumentData, LegalSection } from "./types";
 
 export const TERMS_OF_SERVICE: LegalDocumentData = {
   title: "이용 약관",
@@ -157,4 +157,46 @@ export const TERMS_OF_SERVICE: LegalDocumentData = {
     },
   ],
   effectiveDate: "2026년 12월 1일",
+};
+
+const WITHDRAWAL_REVISION =
+  "이용자는 설정 > 계정 삭제에서 언제든지 탈퇴할 수 있습니다. 탈퇴하면 냉장고 재료·영수증·식단표·장바구니·알림 등은 삭제되고, 공개 상태로 남긴 공유 글은 익명으로 남습니다. 운영자가 숨긴 공유 글은 비공개 상태와 최초 숨김 시점부터의 30일 정리 기한을 유지합니다. 프리미엄 구독 중이면 구독은 바로 끝납니다.";
+const SHARING_REVISION = [
+  "공유 공간에는 서비스에서 만든 레시피만 올릴 수 있고, 조리 사진 1장과 제목이 필요합니다.",
+  "공유 글에는 작성자 정보가 보이지 않습니다.",
+  "아래 내용은 올릴 수 없습니다: 불쾌한 이미지, 광고성 제목, 위험한 조리법, 타인의 권리를 침해하는 사진·글.",
+  "이용자는 깃발 버튼으로 신고할 수 있고(같은 글은 한 번), 운영자가 위반을 확인하면 게시물을 숨길 수 있습니다. 신고 접수만으로 작성자의 수정·삭제를 제한하지 않습니다.",
+  "올린 사진·글의 권리는 작성자에게 있으며, 작성자는 서비스 안에서 이를 보여 주는 데 동의합니다. 작성자는 공개 상태인 자기 공유 글을 삭제할 수 있습니다. 운영자가 위반을 확인해 숨긴 글은 작성자가 수정하거나 삭제할 수 없습니다.",
+  "숨김 글의 제목·사진은 최초 운영자 숨김 처리 시점부터 30일 동안 비공개로 보관한 뒤 시스템이 삭제합니다. 신고 처리 결과·제재·주간 공유 제한·순위·보상 및 관계 유지에 필요한 기존 최소 이력은 보존합니다. 탈퇴해도 숨김 글을 다시 공개하거나 이 기한을 연장하지 않습니다.",
+  "신고가 운영자 확인을 거쳐 규칙 위반으로 판단되면, 위반 횟수에 따라 아래와 같이 이용을 제한합니다. 제재 기간이 끝나면 다른 제한이 없는 한 새 공유가 가능하지만, 해당 숨김 글은 자동으로 다시 공개되지 않습니다. 영구 계정 정지는 자동으로 종료되지 않습니다.",
+];
+
+// #463 확정 개정안. 구현·공지·시행일 확정 전 공개 라우트는 TERMS_OF_SERVICE를 유지한다.
+export const TERMS_OF_SERVICE_REVISION: LegalDocumentData = {
+  ...TERMS_OF_SERVICE,
+  effectiveDate: "시행일 미정",
+  sections: TERMS_OF_SERVICE.sections.map<LegalSection>((section) => {
+    if (section.title === "제3조 가입과 계정") {
+      return {
+        ...section,
+        blocks: section.blocks.map((block) =>
+          block.type === "ordered"
+            ? {
+                ...block,
+                items: block.items.map((item, index) => (index === 2 ? WITHDRAWAL_REVISION : item)),
+              }
+            : block,
+        ),
+      };
+    }
+    if (section.title === "제6조 공유 공간") {
+      return {
+        ...section,
+        blocks: section.blocks.map((block) =>
+          block.type === "ordered" ? { ...block, items: SHARING_REVISION } : block,
+        ),
+      };
+    }
+    return section;
+  }),
 };
