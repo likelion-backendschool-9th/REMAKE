@@ -35,6 +35,26 @@ class AllergenIngredientsTest {
 		assertThat(of(AllergenCode.SHRIMP).matches("새우젓")).isTrue();
 		assertThat(of(AllergenCode.CHICKEN).matches("닭가슴살")).isTrue();
 		assertThat(of(AllergenCode.SHELLFISH).matches("바지락")).isTrue();
+		assertThat(of(AllergenCode.EGG).matches("수란")).isTrue();
+		assertThat(of(AllergenCode.MILK).matches("요플레")).isTrue();
+		assertThat(of(AllergenCode.SOYBEAN).matches("서리태")).isTrue();
+		assertThat(of(AllergenCode.SOYBEAN).matches("데리야끼소스")).isTrue();
+		assertThat(of(AllergenCode.WHEAT).matches("바게트")).isTrue();
+		assertThat(of(AllergenCode.WHEAT).matches("된장")).isTrue();
+		assertThat(of(AllergenCode.WHEAT).matches("쿠스쿠스")).isTrue();
+		assertThat(of(AllergenCode.CRAB).matches("크래비")).isTrue();
+		assertThat(of(AllergenCode.SQUID).matches("진미채")).isTrue();
+		assertThat(of(AllergenCode.SHELLFISH).matches("해물육수")).isTrue();
+		assertThat(of(AllergenCode.BEEF).matches("불고기")).isTrue();
+	}
+
+	@Test
+	void 무엇인지_이름만으로_모르는_고기는_소고기와_돼지고기_둘_다_막는다() {
+		assertThat(of(AllergenCode.BEEF).matches("다짐육")).isTrue();
+		assertThat(of(AllergenCode.PORK).matches("다짐육")).isTrue();
+		assertThat(of(AllergenCode.PORK).matches("소고기 다짐육")).isFalse();
+		assertThat(of(AllergenCode.BEEF).matches("돼지고기 다짐육")).isFalse();
+		assertThat(of(AllergenCode.BEEF).matches("돼지불고기")).isFalse();
 	}
 
 	@Test
@@ -53,6 +73,24 @@ class AllergenIngredientsTest {
 		assertThat(of(AllergenCode.WHEAT).matches("밀크티")).isFalse();
 		assertThat(of(AllergenCode.SOYBEAN).matches("완두콩")).isFalse();
 		assertThat(of(AllergenCode.SOYBEAN).matches("땅콩")).isFalse();
+		// 리뷰(PR #502)에서 찾은 것: 한 글자 말이 다른 재료 이름에 들어 있는 경우
+		assertThat(of(AllergenCode.CRUSTACEAN, AllergenCode.CRAB).matches("스파게티면")).isFalse();
+		assertThat(of(AllergenCode.CRUSTACEAN, AllergenCode.CRAB).matches("바게트")).isFalse();
+		assertThat(of(AllergenCode.CRAB).matches("잘게 다진 새우젓")).isFalse();
+		assertThat(of(AllergenCode.PINE_NUT).matches("겨잣가루")).isFalse();
+		assertThat(of(AllergenCode.PORK).matches("돼지감자가루")).isFalse();
+		assertThat(of(AllergenCode.WHEAT).matches("곤약국수")).isFalse();
+		assertThat(of(AllergenCode.WHEAT).matches("쌀파스타면")).isFalse();
+		assertThat(of(AllergenCode.WHEAT).matches("튀김기름")).isFalse();
+		assertThat(of(AllergenCode.WHEAT).matches("오트밀")).isFalse();
+		// 재료 이름에 붙는 손질 말(얇게·곱게·~하게)과 그 밖에 찾은 것
+		assertThat(of(AllergenCode.CRAB).matches("얇게 썬 양파")).isFalse();
+		assertThat(of(AllergenCode.CRAB).matches("납작하게 썬 애호박")).isFalse();
+		assertThat(of(AllergenCode.PORK).matches("돈가스소스")).isFalse();
+		assertThat(of(AllergenCode.WHEAT).matches("치커리")).isFalse();
+		assertThat(of(AllergenCode.WHEAT).matches("피자치즈")).isFalse();
+		assertThat(of(AllergenCode.MILK).matches("아몬드밀크")).isFalse();
+		assertThat(of(AllergenCode.SHELLFISH).matches("우렁쉥이")).isFalse();
 	}
 
 	@Test
@@ -60,6 +98,8 @@ class AllergenIngredientsTest {
 		assertThat(of(AllergenCode.OYSTER).matches("굴비와 생굴")).isTrue();
 		assertThat(of(AllergenCode.BEEF).matches("우삼겹")).isTrue();
 		assertThat(of(AllergenCode.PEANUT).matches("땅콩버터")).isTrue();
+		assertThat(of(AllergenCode.CRAB).matches("잘게 다진 게살")).isTrue();
+		assertThat(of(AllergenCode.CRAB).matches("게살 스파게티")).isTrue();
 	}
 
 	@Test

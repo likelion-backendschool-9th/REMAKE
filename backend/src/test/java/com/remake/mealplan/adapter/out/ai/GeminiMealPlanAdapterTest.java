@@ -202,7 +202,7 @@ class GeminiMealPlanAdapterTest {
 
 		assertThat(data).containsEntry("purpose", "SAVING").containsEntry("servings", 2)
 				.containsEntry("excludedAllergenCodes", List.of("SHRIMP"))
-				.containsEntry("excludedIngredientNames", List.of("새우", "대하", "쉬림프", "크릴"));
+				.containsEntry("excludedIngredientNames", List.of("새우", "대하", "쉬림프", "크릴", "해물", "해산물"));
 		// 남기는 칸(첫날 아침)은 빼고, 시작일이 1일째
 		assertThat(data.get("slots")).isEqualTo(List.of(
 				Map.of("day", 1L, "date", "2026-03-04", "mealType", "DINNER"),
