@@ -178,7 +178,7 @@ Source: WBS v2 §3 "Frontend URL" (2026-11-22). Format `/{role}/{feature}/{resou
 | `/user/recipe/shared-recipes`                | p4.1.4 Weekly popular recipes             | Ranking, search                                                                  |
 | `/user/recipe/shared-recipes/new`            | p4.1.1.1 Share recipe                     |                                                                                  |
 | `/user/recipe/shared-recipes/[id]`           | p4.1.4.1 Shared recipe detail             | Report sheet. Owner (`canDelete`): p4.1.4.2 menu (delete / edit), no save bar    |
-| `/user/recipe/shared-recipes/[id]/edit`      | p4.1.4.2.1 Edit my shared recipe          | Title and photo only. No update API yet                                          |
+| `/user/recipe/shared-recipes/[id]/edit`      | p4.1.4.2.1 Edit my shared recipe          | Title/photo only. PATCH API merged (#459); FE mutation pending #299              |
 | `/user/meal-plan/calendar`                   | p5 Meal plan                              | Empty state, month calendar, day sheet, ⋮ sheet (delete / replace)               |
 | `/user/meal-plan/meal-plans/new`             | p5 Meal-plan setup                        | Overlap modal and quota-used-up inside. Generation is async (§5)                 |
 | `/user/notification/notifications`           | p6 Notifications                          |                                                                                  |
@@ -393,10 +393,10 @@ Contract: [`docs/agent/spec/events.md`](../docs/agent/spec/events.md). Backend s
 
 - Reuse existing shared detail/edit routes and EmptyState/SubHeader/SmallButton. Add no owner-list screen/entry, notification or route. Keep public DELETE/PATCH mutation integration in #299.
 - Identify an owner HIDDEN response only by 403 FORBIDDEN with details.status=HIDDEN, canEdit=false and canDelete=false. Do not infer it from messages/author IDs or treat generic FORBIDDEN as hidden. Show the notice only, without title/photo/body/edit/delete/save/report controls. Foreign 404 must not disclose hidden status.
-- Use canEdit for the owner edit option and edit route; keep canDelete separate. Visible owner deletion stays available during sanctions, while editing is disabled. Title/photo PATCH is supplied separately by #455/PR #459 and integrated in #299.
+- Use canEdit for the owner edit option and edit route; keep canDelete separate. Visible owner deletion stays available during sanctions, while editing is disabled. Title/photo PATCH is merged in #455/PR #459; its FE mutation integration remains #299.
 - Shared detail uses staleTime=0, gcTime=0, refetchOnMount=always and a no-store request. Do not display a prior success during re-entry/permission revalidation. Cache hidden/unavailable responses as content-free states. Remove the known inaccessible row/photo from public ranking/TOP 3 caches immediately, then invalidate the lists. Do not remove original/others' saved/favorite/cart caches. The existing photo API is no-store and the screen stops requesting it.
 - Unmount the edit form on access denial, revoking its temporary photo URL and discarding pending photo-processing results. Owner notice stays the same after 30-day purge; withdrawal/sanction expiry never imply automatic restoration.
-- Regenerate OpenAPI with pnpm gen:api from the local PR #476 server's /v3/api-docs. The original #465 FE implementation did not activate the policy. #473 now prepares public legal-text switching and enabled backend configuration under the portfolio-test agreement below; actual deployment must still be verified.
+- Regenerate OpenAPI with pnpm gen:api from a local backend including merged #476 and #459 at /v3/api-docs; schema regeneration and public mutations remain #299. The original #465 FE implementation did not activate the policy. #473 now prepares public legal-text switching and enabled backend configuration under the portfolio-test agreement below; actual deployment must still be verified.
 
 ## Portfolio-test legal policy application (#473)
 
