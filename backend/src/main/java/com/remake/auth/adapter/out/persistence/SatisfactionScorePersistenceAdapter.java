@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 import com.remake.auth.application.port.out.SatisfactionScorePort;
@@ -17,6 +18,12 @@ class SatisfactionScorePersistenceAdapter implements SatisfactionScorePort {
 
 	private final SatisfactionScoreJpaRepository repository;
 	private final SatisfactionReviewJpaRepository reviewRepository;
+	private final JdbcClient jdbc;
+
+	@Override
+	public void lockUser(Long userId) {
+		jdbc.sql("SELECT id FROM users WHERE id = ? FOR UPDATE").param(userId).query(Long.class).single();
+	}
 
 	@Override
 	public Map<String, Integer> findScores(Long userId, int round) {
@@ -50,10 +57,5 @@ class SatisfactionScorePersistenceAdapter implements SatisfactionScorePort {
 		for (TaskReview review : reviews) {
 			reviewRepository.upsert(userId, (short) round, review.taskKey(), review.content(), now);
 		}
-	}
-
-	@Override
-	public void deleteReviews(Long userId, int round, List<String> taskKeys) {
-		reviewRepository.deleteByUserIdAndRoundAndTaskKeyIn(userId, (short) round, taskKeys);
 	}
 }

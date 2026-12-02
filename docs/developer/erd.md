@@ -931,7 +931,7 @@ V33에서 만드는 내부 큐이며 공개 API·created_at 컬럼은 없어요.
 | `created_at` | timestamp |  |  | 아니오 |  | 처음 저장한 시각 |
 | `updated_at` | timestamp |  |  | 아니오 |  | 마지막으로 덮어쓴 시각 |
 
-V37에서 `UNIQUE (user_id, round, question_code)`와 회차(1, 2)·점수(1~5) CHECK와 함께 만들어요. 저장 쿼리는 upsert(`ON CONFLICT DO UPDATE`)라 동시에 요청이 와도 한 행만 남아요. 보낸 질문만 덮어쓰고 나머지는 그대로 둬요. 서버는 12개 질문을 모두 요구하지는 않지만(화면이 막음), 없는 질문 코드·1~5 밖의 점수·같은 코드의 중복은 `INVALID_INPUT`으로 거절해요. 결과 SQL은 `backend/sql/metrics/usability_test_satisfaction.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-만족도-441)).
+V37에서 `UNIQUE (user_id, round, question_code)`와 회차(1, 2)·점수(1~5) CHECK와 함께 만들어요. 저장 쿼리는 upsert(`ON CONFLICT DO UPDATE`)라 동시에 요청이 와도 한 행만 남아요. 계정마다 회차당 한 번만 보낼 수 있어요. 이번 회차에 점수나 후기가 하나라도 있으면 덮어쓰지 않고 `SATISFACTION_ALREADY_SUBMITTED`(409)로 거절해요(확인 전에 `users` 행을 잠가서 두 번 눌러도 한 번만 저장돼요). 서버도 화면처럼 질문 12개를 한 요청에 모두 받아야 저장하고(#494), 빠진 질문·없는 질문 코드·1~5 밖의 점수·같은 코드의 중복은 `INVALID_INPUT`으로 거절해요. 결과 SQL은 `backend/sql/metrics/usability_test_satisfaction.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-만족도-441)).
 
 ### 33. `test_satisfaction_reviews` 테스트 만족도 후기 (#441)
 
@@ -947,7 +947,7 @@ V37에서 `UNIQUE (user_id, round, question_code)`와 회차(1, 2)·점수(1~5) 
 | `created_at` | timestamp |  |  | 아니오 |  | 처음 저장한 시각 |
 | `updated_at` | timestamp |  |  | 아니오 |  | 마지막으로 덮어쓴 시각 |
 
-V38에서 `UNIQUE (user_id, round, task_key)`와 회차(1, 2)·과제·공백 아님 CHECK와 함께 만들어요. 저장 쿼리는 upsert(`ON CONFLICT DO UPDATE`)예요. 글은 앞뒤 공백을 자르고 줄바꿈은 그대로 둬요. 500자를 넘거나 NUL 문자(`\u0000`, PostgreSQL이 저장하지 못함)가 들어 있으면 `INVALID_INPUT`이에요. 결과 SQL은 `usability_test_satisfaction.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-만족도-441)).
+V38에서 `UNIQUE (user_id, round, task_key)`와 회차(1, 2)·과제·공백 아님 CHECK와 함께 만들어요. 저장 쿼리는 upsert(`ON CONFLICT DO UPDATE`)예요. 회차당 한 번만 보내는 규칙은 `test_satisfaction_scores`와 같고, 빈 글은 저장하지 않아요. 글은 앞뒤 공백을 자르고 줄바꿈은 그대로 둬요. 500자를 넘거나 NUL 문자(`\u0000`, PostgreSQL이 저장하지 못함)가 들어 있으면 `INVALID_INPUT`이에요. 결과 SQL은 `usability_test_satisfaction.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-만족도-441)).
 
 ### 34. `test_bug_reports` 테스트 버그 신고 (#460)
 

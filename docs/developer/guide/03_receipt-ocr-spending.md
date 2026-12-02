@@ -97,6 +97,8 @@ API 25의 월을 생략하면 한국 시간 기준 이번 달을 조회해요. A
 
 - 흐름: 스캔 → `POST /user/receipts/scan`(동기, 최대 30초, 저장 안 함) → OCR 결과 화면에서 수정·추가·삭제(화면 상태로만, 뺀 품목은 등록 요청에 넣지 않음) → `POST /user/receipts`로 영수증·품목·냉장고 재료를 한 트랜잭션에 저장.
 - 등록 전 OCR 결과는 서버에 저장하지 않아요. 등록하지 않고 나가면 `receipt_result_abandoned` 이벤트만 남아요.
+- #424의 API 21은 `payload.ocrStats`를 선택으로 받아요. 보낼 때 `ocrItemCount`, `editedItemCount`, `deletedItemCount`, `addedItemCount`, `durationSec`를 모두 0 이상의 32비트 JSON 정수로 보내요. 원본은 수정과 삭제에 동시에 세지 않으며, 직접 추가한 품목은 최종 등록에 남은 것만 세요. 처음 OCR 품목 수에서 삭제를 빼고 추가를 더하면 최종 품목 수와 같아야 해요.
+- `durationSec`는 결과가 처음 편집 가능해진 시점부터 성공한 요청을 보낸 시점까지 내림한 초예요. 재시도는 시작 시각을 유지하고 재촬영은 새 결과부터 측정해요. 서버는 성공 후 E34에 전달된 값만 기록해요. 통계가 없는 기존 요청도 저장되며 이벤트에 임의로 0을 추가하지 않아요.
 - 결과에는 식재료만 남겨요. 비식재료(수세미·냄비 등)는 응답에 나오지 않아요. 소비기한이 없으면 카테고리 기본 보관 일수로 채워요(별도 추정 표시 없음, 안내 문구만).
 - 단위는 서버가 재료명으로 정해요(02의 재료 사전).
 - OCR 실패 화면 하나에 문구만 달라요: `RECEIPT_NOT_RECOGNIZED`·`OCR_UPSTREAM_ERROR`·`OCR_TIMEOUT`, `RECEIPT_NO_FOOD_ITEMS`, `RECEIPT_TOO_OLD`, `RECEIPT_DUPLICATE`. OCR은 재시도하지 않아요.

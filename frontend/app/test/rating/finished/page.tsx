@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { RatingDoneContainer } from "../_components/RatingDoneContainer/RatingDoneContainer";
+import { RatingDoneContainer } from "../../_components/RatingDoneContainer/RatingDoneContainer";
 
 export const metadata: Metadata = {
   title: "테스트 완료",

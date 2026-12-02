@@ -318,6 +318,8 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 
 ### M05: receipt re-registration (open)
 
+API 21 may include `ocrStats` in its JSON payload (#424). After a successful commit, E34 records the five supplied values, including actual zeros. Omit the five properties when the payload omits `ocrStats`. Count each edited original that remains in the request once, count only deleted originals as deletions, and count only retained manually added items as additions. Measure `duration_sec` from the first editable OCR result until the request that succeeds is sent, rounded down to integer seconds. Preserve the start across retries and reset it after a new scan. Only the server emits E34.
+
 Receipt re-registration of the same numbered purchase restores the receipt and spending without a second stock/cart apply (#266). It can therefore emit `receipt_saved` with `registered_count=0`; this is a successful registration, not an OCR failure. The M05 formula above divides by that count and does not yet define how to handle these events. The planning and metric owner must confirm whether to exclude them from M05 or measure re-registration separately, including the comparison population and zero-denominator display. Track the decision in [#186](https://github.com/likelion-backendschool-9th/REMAKE/issues/186); do not infer an approved exclusion rule or change the event contract from this note.
 
 ## Screen codes

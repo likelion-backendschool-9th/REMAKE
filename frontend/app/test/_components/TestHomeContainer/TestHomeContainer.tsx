@@ -13,6 +13,7 @@ import { api, unwrap } from "@/lib/api/client";
 import { HOME_PATH } from "@/lib/auth/login-redirect";
 import { dayjs } from "@/lib/dayjs";
 import { flushEvents, setEventsAuthenticated } from "@/lib/events";
+import { useSatisfactionScoresQuery } from "@/lib/queries/satisfaction-scores";
 import {
   bugSeverityLabel,
   formatBugReportAddress,
@@ -31,6 +32,8 @@ import {
   toggleTestTaskDone,
 } from "@/lib/test-session";
 
+import { hasSentRating } from "../../_lib/rating";
+import { RatingDoneContainer } from "../RatingDoneContainer/RatingDoneContainer";
 import { TestAccountLoginForm } from "../TestAccountLoginForm/TestAccountLoginForm";
 
 import styles from "./TestHomeContainer.module.css";
@@ -42,6 +45,7 @@ const NO_BUG_REPORTS: TestBugReport[] = [];
  * 1·2차 테스트 진입(/test, 피그마에 없는 임시 화면). 테스트 계정으로 로그인하면 과제 3개를 순서대로 보여 준다.
  * 아래 큰 버튼 하나("시작하기")로 과제를 차례로 진행하고(AI 레시피 → 영수증 → 식단표), 화면 왼쪽 아래 "과제 리스트" 버튼(TestTaskReturnButton)으로 돌아온다.
  * 3개를 모두 마치면 버튼이 "테스트 완료"로 바뀌고 별점 페이지(/test/rating)로 간다(피그마 테스트 페이지 Frame 7535·7536).
+ * 이번 회차 평가까지 보낸 계정은 과제 목록 대신 평가를 마친 안내(Frame 7539)를 보여 준다(#494).
  * 체크 표시는 테스터 안내용이고, 성공·실패 수치는 서버 이벤트로 센다.
  */
 export function TestHomeContainer() {
@@ -64,6 +68,9 @@ export function TestHomeContainer() {
     retry: false,
   });
   const loggedIn = profile.isSuccess && profile.data.provider === "TEST" && session !== null;
+  // 이번 회차 평가를 이미 보냈는지. 불러오지 못하면 과제 목록을 그대로 보여 준다
+  const rating = useSatisfactionScoresQuery({ enabled: loggedIn });
+  const ratingSent = hasSentRating(rating.data);
 
   /**
    * 계정이 바뀌었을 때(로그인·로그아웃). 이전 계정의 조회 결과는 지우고, 이 화면의 프로필 조회는 처음 상태로 되돌려 다시 부른다.
@@ -99,6 +106,10 @@ export function TestHomeContainer() {
     router.push(hasNextTask ? HOME_PATH : TEST_RATING_PATH);
   };
 
+  if (loggedIn && ratingSent) {
+    return <RatingDoneContainer kind="finished" onSwitchAccount={handleSwitchAccount} />;
+  }
+
   return (
     <main className={styles.main}>
       <header className={styles.header}>
@@ -113,7 +124,7 @@ export function TestHomeContainer() {
         </p>
       </header>
 
-      {profile.isPending ? (
+      {profile.isPending || (loggedIn && rating.isPending) ? (
         <p className={styles.status} role="status">
           확인하고 있어요
         </p>
