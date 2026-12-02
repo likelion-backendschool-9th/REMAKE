@@ -4,7 +4,7 @@
 
 2026-11-22 · 이준호. Source: Notion "ERD v4" (Figma-based, with a screen-evidence column). This file carries the same content for development; see the source for the Figma node evidence.
 
-- Tables documented here: 31 — 26 Figma-based tables (including `user_sanctions`, added 11/26), the unit dictionary `ingredient_catalog`, manual ingredient expense history added in #73, the internal weekly settlement record added in #92, receipt first applications added in #266, and the photo deletion queue added in #296.
+- Tables documented here: **36** — the previous 34 plus two internal popular-ranking paging tables from #398. The original planning ERD has 26 tables; the inventory below includes subsequent additions.
 - 11/26, from the Figma "운영자 페이지" (operator page): added `user_sanctions`, report handling results (`result`, `handled_by`, `handled_at`), operator quota adjustments (`grant_type`, `reason`, `admin_id`), and the shared post status `DELETED`. The planning ERD counts 26 tables, 219 columns, and 42 relationships; it numbers `user_sanctions` 26, while this file keeps the repo numbering (30).
 - Notifications are in-app only (no device push).
 
@@ -54,6 +54,8 @@
 | 32 | `test_satisfaction_scores` | Test satisfaction scores | 1-5 score per question code for the 1st and 2nd usability tests. Test accounts only (#441) | 1 login/settings | 김재연 | 7 |
 | 33 | `test_satisfaction_reviews` | Test satisfaction reviews | One short free-text review per task (recipe, receipt, meal) for the 1st and 2nd usability tests. Test accounts only (#441) | 1 login/settings | 김재연 | 7 |
 | 34 | `test_bug_reports` | Test bug reports | Bug reports testers send from the screen during the 1st and 2nd usability tests (severity, page, text). Test accounts only (#460) | 1 login/settings | 김재연 | 7 |
+| 35  | `shared_ranking_snapshots`         | Popular paging sessions          | Frozen week and search fingerprint, 24-hour retention                                                                                           | 7 sharing        | —      | 5       |
+| 36  | `shared_ranking_snapshot_items`    | Frozen popular order             | IDs and ranks without copied content                                                                                                            | 7 sharing        | —      | 4       |
 
 ## ERD diagram
 
@@ -969,6 +971,31 @@ Bug reports testers leave from the screen during the 1st (12/2) and 2nd (12/7) u
 
 V39 creates it with CHECKs for round (1, 2), severity, a path starting with `/`, and a non-blank text, plus an index on `user_id`. The text and path are trimmed at both ends and newlines stay. An unknown severity, a blank text, a text over 500 characters, a path not starting with `/` or over 300 characters, or a NUL character (`\u0000`, which PostgreSQL cannot store) is `INVALID_INPUT`. The result SQL is `usability_test_bug_reports.sql` ([metrics-sql](metrics-sql.md#usability-test-bug-reports-460)).
 
+### 35. `shared_ranking_snapshots` (Popular ranking paging sessions, #398)
+
+V43, user-approved snapshot paging decision (2026-12-02). Internal JDBC rows; no JPA entity or copied recipe content.
+
+| Column     | Type        | Constraints / meaning                                             |
+| ---------- | ----------- | ----------------------------------------------------------------- |
+| id         | uuid        | PK, random session ID                                             |
+| user_id    | bigint      | NOT NULL, FK users(id), ON DELETE CASCADE                         |
+| query_hash | varchar(64) | NOT NULL, SHA-256 of the stripped search string; no original text |
+| week_start | timestamp   | NOT NULL, first query's KST week start                            |
+| created_at | timestamp   | NOT NULL, injected Clock; expires after 24 hours                  |
+
+Index: `created_at`. Create only when another page exists. Bind cursors to the owner and search fingerprint. Reject expired sessions with INVALID_INPUT, and delete them hourly at minute 15 (KST), cascading items. Concurrent cleanup is idempotent. Store in PostgreSQL so sessions survive backend restarts and slot switches.
+
+### 36. `shared_ranking_snapshot_items` (Frozen popular order, #398)
+
+| Column           | Type    | Constraints / meaning                                        |
+| ---------------- | ------- | ------------------------------------------------------------ |
+| snapshot_id      | uuid    | NOT NULL, FK shared_ranking_snapshots(id), ON DELETE CASCADE |
+| shared_recipe_id | bigint  | NOT NULL, FK shared_recipes(id), ON DELETE CASCADE           |
+| rank_no          | integer | NOT NULL, 1..100, global rank from the first query           |
+| previous_rank    | integer | Nullable, previous week's rank at first query                |
+
+PK `(snapshot_id, rank_no)`; UNIQUE `(snapshot_id, shared_recipe_id)`. These are immutable session members, without auditing columns (like join rows). Read strictly after the cursor's frozen rank and join current VISIBLE posts; skip hidden/deleted rows and fill from later members. Do not reapply save eligibility or title search to an existing snapshot. Titles, image keys and recipe content are never copied. Latest paging uses a stateless created_at/id cursor and creates no snapshot rows.
+
 ## Relationships
 
 | Parent | Child | Column | Relation | Parent optional | On parent delete |
@@ -1025,6 +1052,10 @@ V39 creates it with CHECKs for round (1, 2), severity, a path starting with `/`,
 | `shared_recipes` | `user_sanctions` | shared_recipe_id | 1:N | no | RESTRICT (shared posts stay with the DELETED status) |
 | `users` | `shared_recipe_reports` | handled_by | 1:N | yes | - (users rows are never deleted) |
 | `users` | `generation_quota_grants` | admin_id | 1:N | yes | - (users rows are never deleted) |
+| `users` | `shared_ranking_snapshots` | user_id | 1:N | no | CASCADE |
+| `shared_ranking_snapshots` | `shared_ranking_snapshot_items` | snapshot_id | 1:N | no | CASCADE |
+| `shared_recipes` | `shared_ranking_snapshot_items` | shared_recipe_id | 1:N | no | CASCADE |
+
 
 ## Screen values computed instead of stored
 

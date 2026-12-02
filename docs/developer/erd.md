@@ -4,7 +4,7 @@
 
 2026-11-22 · 이준호. 원본은 노션 "ERD v4"(피그마 기준, 화면 근거 칸 포함)이고, 이 문서는 그 내용을 개발용으로 옮긴 것이에요. 화면 근거(피그마 노드)는 원본에서 보세요.
 
-- 이 문서의 테이블 31개: 피그마 기준 26개(11/26에 추가한 `user_sanctions` 포함), 단위 사전 `ingredient_catalog`, #73의 직접 등록 재료 지출 기록, #92의 내부 주간 확정 완료 기록, #266의 영수증 최초 반영 기록, #296의 사진 삭제 큐를 포함해요.
+- 이 문서의 테이블은 **36개**예요. 기존 34개에 #398의 내부 인기 랭킹 페이징 세션·고정 항목 테이블 2개를 추가했어요. 원본 기획 ERD의 26개 테이블과 이후 확장 이력은 아래 목록을 따릅니다.
 - 11/26 피그마 '운영자 페이지' 기준으로 `user_sanctions`를 추가하고, 신고 처리 결과(`result`·`handled_by`·`handled_at`), 운영자 횟수 조정(`grant_type`·`reason`·`admin_id`), 공유 글 `DELETED` 상태를 넣었어요. 기획 ERD는 테이블 26개·컬럼 219개·관계 42개로 세고 `user_sanctions`를 26번으로 매기지만, 이 문서는 레포 번호(30번)를 유지해요.
 - 알림은 앱 안에서만 보여요(휴대폰 푸시 없음).
 
@@ -54,6 +54,8 @@
 | 32 | `test_satisfaction_scores` | 테스트 만족도 점수 | 1·2차 사용성 테스트의 질문 코드별 1~5점. 테스트 계정만 저장(#441) | 1 로그인·설정 | 김재연 | 7 |
 | 33 | `test_satisfaction_reviews` | 테스트 만족도 후기 | 1·2차 사용성 테스트의 과제(레시피·영수증·식단표)별 짧은 후기 글 하나. 테스트 계정만 저장(#441) | 1 로그인·설정 | 김재연 | 7 |
 | 34 | `test_bug_reports` | 테스트 버그 신고 | 1·2차 사용성 테스트 중 테스터가 화면에서 보낸 버그 신고(심각도, 페이지, 내용). 테스트 계정만 저장(#460) | 1 로그인·설정 | 김재연 | 7 |
+| 35   | `shared_ranking_snapshots`         | 인기순 페이징 세션  | 고정 주차·검색 지문, 24시간 보관                                                                                        | 7 공유               | —      | 5       |
+| 36   | `shared_ranking_snapshot_items`    | 인기순 고정 목록    | 본문 사본 없이 ID·순위 보관                                                                                             | 7 공유               | —      | 4       |
 
 ## 관계도
 
@@ -410,6 +412,7 @@ erDiagram
         timestamp requested_at
     }
 ```
+
 
 ## 테이블별 컬럼
 
@@ -968,6 +971,31 @@ V38에서 `UNIQUE (user_id, round, task_key)`와 회차(1, 2)·과제·공백 �
 
 V39에서 회차(1, 2)·심각도·`/`로 시작하는 주소·공백 아님 CHECK, `user_id` 인덱스와 함께 만들어요. 글과 주소는 앞뒤 공백을 자르고 줄바꿈은 그대로 둬요. 없는 심각도, 빈 글, 500자를 넘는 글, `/`로 시작하지 않거나 300자를 넘는 주소, NUL 문자(`\u0000`, PostgreSQL이 저장하지 못함)는 `INVALID_INPUT`이에요. 결과 SQL은 `usability_test_bug_reports.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-버그-신고-460)).
 
+### 35. `shared_ranking_snapshots` (인기 랭킹 페이징 세션, #398)
+
+V43, 2026-12-02 사용자가 승인한 스냅샷 페이징 결정이에요. 내부 JDBC 행이며 JPA 엔티티나 레시피 내용 사본은 만들지 않아요.
+
+| 컬럼       | 타입        | 제약 / 의미                                                         |
+| ---------- | ----------- | ------------------------------------------------------------------- |
+| id         | uuid        | PK, 무작위 세션 ID                                                  |
+| user_id    | bigint      | NOT NULL, FK users(id), ON DELETE CASCADE                           |
+| query_hash | varchar(64) | NOT NULL, 앞뒤 공백을 제거한 검색어의 SHA-256, 원문은 저장하지 않음 |
+| week_start | timestamp   | NOT NULL, 첫 조회의 KST 주 시작 시각                                |
+| created_at | timestamp   | NOT NULL, 주입한 Clock 사용, 생성 후 24시간 만료                    |
+
+created_at 인덱스를 둬요. 다음 페이지가 있을 때만 만들고 cursor를 소유자·검색 지문에 연결해요. 만료 시 INVALID_INPUT으로 거부하며 매시 15분(KST)에 만료 행과 항목을 함께 지워요. 동시 정리는 멱등적이에요. PostgreSQL에 저장해 백엔드 재시작·슬롯 전환 후에도 세션을 유지해요.
+
+### 36. `shared_ranking_snapshot_items` (인기순 고정 목록, #398)
+
+| 컬럼             | 타입    | 제약 / 의미                                                  |
+| ---------------- | ------- | ------------------------------------------------------------ |
+| snapshot_id      | uuid    | NOT NULL, FK shared_ranking_snapshots(id), ON DELETE CASCADE |
+| shared_recipe_id | bigint  | NOT NULL, FK shared_recipes(id), ON DELETE CASCADE           |
+| rank_no          | integer | NOT NULL, 1~100, 첫 조회의 전체 순위                         |
+| previous_rank    | integer | NULL 허용, 첫 조회 때의 지난주 순위                          |
+
+PK는 (snapshot_id, rank_no), UNIQUE는 (snapshot_id, shared_recipe_id)예요. 변경하지 않는 세션 구성 행으로 조인 행처럼 감사 컬럼을 두지 않아요. cursor의 고정 순위 뒤에서 현재 VISIBLE 글만 조인하고 숨김·삭제 행은 건너뛰어 뒤의 항목으로 채워요. 기존 스냅샷에는 저장 자격·제목 검색을 재적용하지 않아요. 제목·사진 키·레시피 내용은 복사하지 않아요. 최신순은 상태를 저장하지 않는 created_at/id cursor를 사용하며 스냅샷 행을 만들지 않아요.
+
 ## 관계 목록
 
 | 부모 | 자식 | 연결 컬럼 | 관계 | 부모가 없어도 됨 | 부모 삭제 시 |
@@ -1024,6 +1052,10 @@ V39에서 회차(1, 2)·심각도·`/`로 시작하는 주소·공백 아님 CHE
 | `shared_recipes` | `user_sanctions` | shared_recipe_id | 1:N | 아니오 | RESTRICT(공유 글은 DELETED 상태로 남김) |
 | `users` | `shared_recipe_reports` | handled_by | 1:N | 예 | -(users 행은 지우지 않음) |
 | `users` | `generation_quota_grants` | admin_id | 1:N | 예 | -(users 행은 지우지 않음) |
+| `users` | `shared_ranking_snapshots` | user_id | 1:N | 아니요 | CASCADE |
+| `shared_ranking_snapshots` | `shared_ranking_snapshot_items` | snapshot_id | 1:N | 아니요 | CASCADE |
+| `shared_recipes` | `shared_ranking_snapshot_items` | shared_recipe_id | 1:N | 아니요 | CASCADE |
+
 
 ## 화면 값 중 저장하지 않고 계산하는 것
 
