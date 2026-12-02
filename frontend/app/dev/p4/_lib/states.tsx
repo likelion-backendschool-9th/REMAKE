@@ -360,6 +360,12 @@ export const P4_STATES: PreviewState[] = [
     render: () => <CookContainer preview={SAMPLE_COOK_PREVIEW} initialCheckedIds={[11, 13]} />,
   },
   {
+    slug: "cook-none",
+    label: "p4.1.1.2-레시피 사용 후 재료 차감-모두 해제 (차감 없이 요리 완료)",
+    route: COOK_ROUTE,
+    render: () => <CookContainer preview={SAMPLE_COOK_PREVIEW} initialCheckedIds={[]} />,
+  },
+  {
     slug: "cook-amount",
     label: "p4.1.1.2-레시피 사용 후 재료 차감-사용 재료 수량 수정 (쪽파 뺄 양 시트)",
     route: COOK_ROUTE,
