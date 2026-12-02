@@ -16,7 +16,7 @@ import styles from "./ReceiptViewer.module.css";
 type ReceiptViewerProps = { photoUrl: string; isOpen: boolean; onClose: () => void };
 
 /**
- * 영수증 크게 보기(피그마 6229:5175). 처음에는 화면 높이에 맞춰 가운데를 보여 준다.
+ * 영수증 크게 보기(피그마 6229:5175). 처음에는 사진 전체가 화면에 한 번에 들어오게 보여 주고, 사용자가 키워서 확인한다.
  * 사진을 끌어 원하는 곳으로 옮기고(스크롤바 없음), 두 손가락·마우스 휠·아래 +/− 버튼·두 번 누르기로 확대·축소한다(#480).
  * 키보드: +/− 확대·축소, 0 처음 배율, Esc 닫기.
  */

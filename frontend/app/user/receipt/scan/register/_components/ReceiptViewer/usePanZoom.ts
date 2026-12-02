@@ -21,7 +21,7 @@ type Bounds = {
   naturalHeight: number;
 };
 
-/** 처음 보이는 배율(화면 높이에 맞춤, 피그마 6229:5175)의 몇 배까지 키울 수 있는지 */
+/** 화면 높이에 맞춘 배율(피그마 6229:5175)의 몇 배까지 키울 수 있는지 */
 const MAX_ZOOM = 4;
 /** + / − 버튼 한 번에 바뀌는 비율 */
 export const ZOOM_STEP = 1.5;
@@ -43,7 +43,8 @@ function clampView(view: PanZoomView, bounds: Bounds): PanZoomView {
 
 /**
  * 영수증 크게 보기의 확대·이동(#480). 스크롤바 없이 사진을 끌어 옮기고, 두 손가락·마우스 휠·버튼·두 번 누르기로 확대한다.
- * 처음에는 화면 높이에 맞춰 가운데를 보여 준다. 가장 작게는 사진 전체가 화면에 들어오는 배율, 가장 크게는 처음 배율의 4배다.
+ * 처음에는 사진 전체가 화면에 한 번에 들어오는 배율로 보여 주고(가장 작은 배율), 사용자가 키워서 본다.
+ * 가장 크게는 화면 높이에 맞춘 배율(피그마 6229:5175)의 4배다.
  * stageRef에 포인터·휠을 받을 무대를, 사진이 읽히면 onImageLoad에 원래 크기를 넘긴다.
  */
 export function usePanZoom(stageRef: RefObject<HTMLElement | null>) {
@@ -79,11 +80,12 @@ export function usePanZoom(stageRef: RefObject<HTMLElement | null>) {
       const stageWidth = stage.clientWidth;
       const stageHeight = stage.clientHeight;
       boundsRef.current = { stageWidth, stageHeight, naturalWidth, naturalHeight };
-      const initial = stageHeight / naturalHeight;
-      const contain = Math.min(stageWidth / naturalWidth, initial);
+      const fitHeight = stageHeight / naturalHeight;
+      // 처음 배율 = 사진 전체가 화면에 들어오는 배율(가로·세로 중 더 작은 쪽에 맞춤)
+      const initial = Math.min(stageWidth / naturalWidth, fitHeight);
       setLimits({
-        min: contain,
-        max: Math.max(initial, contain) * MAX_ZOOM,
+        min: initial,
+        max: fitHeight * MAX_ZOOM,
         initial,
         naturalWidth,
         naturalHeight,
