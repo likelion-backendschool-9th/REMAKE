@@ -113,7 +113,12 @@ class ReceiptScanApiTest extends IntegrationTestSupport {
 		"355ml*6팩, 1, 8220, 6",
 		"355ml*6입, 1, 8220, 6",
 		"355ml*6ea, 1, 8220, 6",
-		"355ml*6p, 1, 8220, 6"
+		"355ml*6p, 1, 8220, 6",
+		"355ml* 6, 1, 8220, 6",
+		"355ml * 6, 1, 8220, 6",
+		"355ml x 6, 1, 8220, 6",
+		"355ml*6 캔, 1, 8220, 6",
+		"355ml*6 EA, 1, 8220, 6"
 	})
 	void 맥주_묶음_내부_개수와_구매_수량을_곱한다(String packageLabel, int purchased, int price, int amount)
 			throws Exception {
@@ -147,12 +152,13 @@ class ReceiptScanApiTest extends IntegrationTestSupport {
 				카스후레쉬캔355m1*6*2 1 8220
 				카스후레쉬캔355ml*6 - 8220
 				카스후레쉬캔355ml*6XYZ 1 8220
+				카스후레쉬캔355ml * 6XYZ 1 8220
 				카스후레쉬캔355ml 1 2500
 				""");
 		var result = mockMvc.perform(multipart(SCAN_PATH).file(receiptImage()).cookie(accessToken()))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.items.length()").value(5));
-		for (int index = 0; index < 4; index++) {
+				.andExpect(jsonPath("$.items.length()").value(6));
+		for (int index = 0; index < 5; index++) {
 			String item = "$.items[" + index + "]";
 			result.andExpect(jsonPath(item + ".amount").doesNotExist())
 					.andExpect(jsonPath(item + ".packageUnit").value("PACK"))
@@ -163,9 +169,10 @@ class ReceiptScanApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.items[2].unitsPerPackage").value(6))
 				.andExpect(jsonPath("$.items[2].purchaseQuantity").doesNotExist())
 				.andExpect(jsonPath("$.items[3].unitsPerPackage").doesNotExist())
-				.andExpect(jsonPath("$.items[4].amount").value(1))
-				.andExpect(jsonPath("$.items[4].packageUnit").doesNotExist())
-				.andExpect(jsonPath("$.items[4].requiresQuantityConfirmation").value(false));
+				.andExpect(jsonPath("$.items[4].unitsPerPackage").doesNotExist())
+				.andExpect(jsonPath("$.items[5].amount").value(1))
+				.andExpect(jsonPath("$.items[5].packageUnit").doesNotExist())
+				.andExpect(jsonPath("$.items[5].requiresQuantityConfirmation").value(false));
 	}
 
 	@Test
