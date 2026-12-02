@@ -75,6 +75,8 @@ public class GeminiRecipeAdapter implements GenerateRecipeAiPort {
 			   요리에 어울리지 않는 재료는 빼도 된다. ingredients의 모든 재료는 steps 어딘가에 나와야 한다.
 			10. fridgeIngredientId가 null인 재료(냉장고에 없는 재료, 물 포함)는 categoryCode를 다음 코드 중 하나로 고른다: %s.
 			    애매하면 ETC를 쓴다. 냉장고 재료(fridgeIngredientId가 있는 재료)의 categoryCode는 null로 둔다.
+			11. previousTitles가 있으면 "다시 받기" 요청이다. previousTitles에 있는 요리나 이름만 살짝 바꾼 비슷한 요리(예: "두부 김치찌개" → "김치 두부 찌개")는
+			    모두 피하고, 조리 방식이나 주메뉴가 다른 새로운 요리를 만든다.
 			""".formatted(Arrays.toString(RecipeUnit.values()),
 			Arrays.toString(IngredientCategoryCode.values()));
 
@@ -198,7 +200,7 @@ public class GeminiRecipeAdapter implements GenerateRecipeAiPort {
 							   {"fridgeIngredientId": null, "name": "참기름", "amount": 1, "unit": "TSP", "categoryCode": "SEASONING"},
 							   {"fridgeIngredientId": null, "name": "통깨", "amount": null, "unit": "TO_TASTE", "categoryCode": "SEASONING"}],
 							 "steps": [
-							   "오이 2개는 소금으로 문질러 씻고 0.5cm 두께로 동글게 썬다.",
+							   "오이 2개는 흐르는 물에 씻고 0.5cm 두께로 동글게 썬다.",
 							   "썬 오이 2개에 소금 1작은술을 뿌려 10분간 절인 뒤 손으로 꼭 짜서 물기를 뺀다.",
 							   "볼에 고춧가루 1큰술, 식초 1큰술, 설탕 1작은술, 다진 마늘 0.5작은술을 섞어 양념을 만든다.",
 							   "물기를 뺀 오이 2개를 넣고 손으로 가볍게 무쳐 양념이 고루 묻게 한다.",
@@ -411,6 +413,9 @@ public class GeminiRecipeAdapter implements GenerateRecipeAiPort {
 			custom.put("method", options.method());
 			custom.put("cuisine", options.cuisine());
 			data.put("customOptions", custom);
+		}
+		if (!request.previousTitles().isEmpty()) {
+			data.put("previousTitles", request.previousTitles());
 		}
 		return data;
 	}

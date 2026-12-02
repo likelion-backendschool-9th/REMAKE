@@ -19,6 +19,7 @@ import com.remake.user.domain.AllergenCode;
  * @param fridgeIngredients     쓸 수 있는 내 냉장고 재료. 소비기한이 빠른 순
  * @param customOptions         커스텀 생성의 선택값. 빠른 생성은 null
  * @param excludedAllergenCodes 빼야 할 알레르기 칩 코드(설정의 제외 재료 + 커스텀에서 고른 칩). 없으면 빈 목록
+ * @param previousTitles        다시 받기 시 피해야 할 최근 AI 생성 레시피 제목 목록(A→B→A 반복 방지용). 첫 생성은 빈 목록
  */
 public record RecipeAiRequest(
 		RecipeSource source,
@@ -26,11 +27,25 @@ public record RecipeAiRequest(
 		boolean supplementEnabled,
 		List<FridgeItem> fridgeIngredients,
 		CustomOptions customOptions,
-		List<AllergenCode> excludedAllergenCodes) {
+		List<AllergenCode> excludedAllergenCodes,
+		List<String> previousTitles) {
 
 	public RecipeAiRequest {
 		fridgeIngredients = fridgeIngredients == null ? List.of() : List.copyOf(fridgeIngredients);
 		excludedAllergenCodes = excludedAllergenCodes == null ? List.of() : List.copyOf(excludedAllergenCodes);
+		previousTitles = previousTitles == null ? List.of()
+				: previousTitles.stream()
+						.filter(t -> t != null && !t.isBlank())
+						.map(String::strip)
+						.distinct()
+						.toList();
+	}
+
+	/** 첫 생성이나 이전 제목이 없는 요청용 생성자. */
+	public RecipeAiRequest(RecipeSource source, int servings, boolean supplementEnabled,
+			List<FridgeItem> fridgeIngredients, CustomOptions customOptions,
+			List<AllergenCode> excludedAllergenCodes) {
+		this(source, servings, supplementEnabled, fridgeIngredients, customOptions, excludedAllergenCodes, List.of());
 	}
 
 	/**

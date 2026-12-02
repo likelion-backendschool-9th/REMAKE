@@ -156,7 +156,24 @@ class GeminiRecipeAdapterTest {
 		assertThat(contents.get(12).get("role")).isEqualTo("user");
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> lastParts = (List<Map<String, Object>>) contents.get(12).get("parts");
-		assertThat((String) lastParts.get(0).get("text")).contains("계란").contains("SPICY");
+		assertThat((String) lastParts.get(0).get("text")).contains("계란").contains("SPICY")
+				.doesNotContain("previousTitles");
+	}
+
+	@Test
+	void 다시_받기_요청에는_이전_레시피_제목_목록이_포함된다() {
+		RecipeAiRequest regenerateRequest = new RecipeAiRequest(RecipeSource.QUICK, 2, true,
+				List.of(new RecipeAiRequest.FridgeItem(10L, "두부", new BigDecimal("1"), "PACK",
+						LocalDate.of(2026, 3, 6), true)),
+				null, List.of(), List.of("대파 두부 계란국", "두부 김치찌개"));
+
+		Map<String, Object> body = adapter.requestBody(regenerateRequest);
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> contents = (List<Map<String, Object>>) body.get("contents");
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> lastParts = (List<Map<String, Object>>) contents.get(contents.size() - 1).get("parts");
+		assertThat((String) lastParts.get(0).get("text"))
+				.contains("\"previousTitles\":[\"대파 두부 계란국\",\"두부 김치찌개\"]");
 	}
 
 	@Test

@@ -166,13 +166,20 @@ class RecipeQualityEvalTest {
 			if (!only.isEmpty() && only.stream().noneMatch(evalCase.name()::startsWith)) {
 				continue;
 			}
+			List<String> previousTitles = new ArrayList<>();
 			for (int run = 1; run <= runs; run++) {
 				total++;
+				RecipeAiRequest base = evalCase.request();
+				RecipeAiRequest current = previousTitles.isEmpty() ? base
+						: new RecipeAiRequest(base.source(), base.servings(), base.supplementEnabled(),
+								base.fridgeIngredients(), base.customOptions(), base.excludedAllergenCodes(),
+								previousTitles);
 				String title = runs > 1 ? evalCase.name() + " (#" + run + ")" : evalCase.name();
-				body.append("\n## ").append(title).append("\n\n").append(describeInput(evalCase.request())).append("\n");
+				body.append("\n## ").append(title).append("\n\n").append(describeInput(current)).append("\n");
 				try {
-					GeneratedRecipe recipe = adapter.generate(evalCase.request());
-					List<String> problems = check(evalCase.request(), recipe);
+					GeneratedRecipe recipe = adapter.generate(current);
+					previousTitles.add(0, recipe.title());
+					List<String> problems = check(current, recipe);
 					if (!problems.isEmpty()) {
 						flagged++;
 					}
