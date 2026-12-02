@@ -11,5 +11,5 @@ public interface LoadSharedRecipeRankingPort {
 	Page<Row> latest(String query, int page, int size);
 
 	record Row(Long id, Long recipeId, String title, LocalDateTime sharedAt, Integer rank,
-			Integer previousRank) { }
+			Integer previousRank, String imageKey, LocalDateTime editedAt) { }
 }

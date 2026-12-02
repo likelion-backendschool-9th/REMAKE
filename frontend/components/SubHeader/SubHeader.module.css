@@ -1,5 +1,7 @@
-/* 피그마 1. 앱 틀 > 서브 헤더: 높이 56, 여백 0/6, bg/surface, 제목 Remake/header·text/strong, 오른쪽 글자 영역 여백 0/10 */
-.header {
+/* 피그마 1. 앱 틀 > 서브 헤더: 높이 56, 여백 0/6, bg/surface, 제목 Remake/header·text/strong, 오른쪽 글자 영역 여백 0/10
+   기본값은 :where로 우선순위를 0으로 둔다. 화면이 className으로 넘긴 배경·높이(예: 영수증 상세의 bg/section·60)가
+   CSS 파일 로드 순서와 상관없이 항상 이기게 한다 */
+:where(.header) {
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);

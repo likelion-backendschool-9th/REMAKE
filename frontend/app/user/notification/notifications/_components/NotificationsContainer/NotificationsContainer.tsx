@@ -4,9 +4,9 @@ import { type ReactNode, useState } from "react";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/EmptyState/EmptyState";
+import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
-import { TextButton } from "@/components/TextButton/TextButton";
 
 import { getNotificationHref, groupByDay, type NotificationItem } from "../../_lib/notifications";
 
@@ -17,6 +17,8 @@ type NotificationsContainerProps = {
   notifications?: NotificationItem[];
   /** 목록을 불러오지 못했을 때 */
   isError?: boolean;
+  /** 실패 문구(getErrorMessage). 인터넷이 끊겼으면 "인터넷 연결을 확인해 주세요". 없으면 기본 문구 */
+  errorMessage?: string;
   /** 실패 화면의 "다시 시도" */
   onRetry?: () => void;
   /** 목록 아래(알림이 있을 때만). 실제 화면은 다음 페이지를 받는 공용 LoadMore를 넘긴다 */
@@ -27,12 +29,13 @@ type NotificationsContainerProps = {
  * p6 알림. "오늘", "1일 전" … 묶음으로 보인다(domain-rules 6).
  * 소비기한 알림은 누르는 동작이 없고, 식단표 완성·실패 알림은 식단표 화면으로 간다.
  * 화면을 열면 서버가 모두 읽음 처리한다(개별·모두 읽음 버튼 없음).
- * 상태: 목록(p6-알람) / 불러오는 중(p6-알람-스켈레톤) / 빈 목록(피그마 없음) / 불러오기 실패(피그마 없음, 문구는 임시).
+ * 상태: 목록(p6-알람) / 불러오는 중(p6-알람-스켈레톤) / 빈 목록(피그마 없음) / 불러오기 실패(피그마 네트워크 에러-요청 실패).
  * 20개가 넘으면 목록 끝(footer, 공용 LoadMore)에서 이어 받는다(무한 스크롤: 받는 중 스피너, 실패하면 "다시 불러오기", 피그마 없음).
  */
 export function NotificationsContainer({
   notifications,
   isError = false,
+  errorMessage = "알림을 불러오지 못했어요",
   onRetry,
   footer,
 }: NotificationsContainerProps) {
@@ -43,14 +46,7 @@ export function NotificationsContainer({
       <SubHeader title="알림" />
       <main className={styles.main} aria-busy={isLoading || undefined}>
         {isError ? (
-          <div className={styles.error}>
-            <EmptyState>알림을 불러오지 못했어요</EmptyState>
-            {onRetry && (
-              <TextButton onClick={onRetry} tone="neutral">
-                다시 시도
-              </TextButton>
-            )}
-          </div>
+          <ListErrorState message={errorMessage} onRetry={onRetry} />
         ) : !notifications ? (
           <section className={styles.group}>
             {/* 피그마 p6-알람-스켈레톤: "오늘" 제목 아래 줄 자리 2개 */}

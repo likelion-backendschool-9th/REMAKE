@@ -1,38 +1,88 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/Button/Button";
 import type { AllergenCode } from "@/lib/allergens";
+import { HOME_PATH, ONBOARDING_PATH } from "@/lib/auth/login-redirect";
+import { getErrorMessage } from "@/lib/error-messages";
+import { track, trackErrorShown } from "@/lib/events";
+import { showFlashToast } from "@/lib/flash-toast";
+import { useCompleteOnboardingMutation } from "@/lib/queries/profile";
 
 import {
   AllergenSelector,
   toggleAllergen,
 } from "../../../../_components/AllergenSelector/AllergenSelector";
 import { QuestionLayout } from "../../../../_components/QuestionLayout/QuestionLayout";
+import { clearOnboardingDraft, readHouseholdDraft } from "../../../_lib/onboarding-draft";
+
+const ALLERGIES_PATH = "/user/onboarding/allergies";
 
 type AllergiesContainerProps = {
   /** 처음 선택된 재료. 미리보기용, 기본 없음 */
   defaultSelected?: AllergenCode[];
+  /** 실제 화면. 1단계 값과 함께 API 4로 저장한다. 미리보기(/dev)는 끈다 */
+  live?: boolean;
 };
 
 /**
  * p1.2 알레르기 선택(온보딩 2단계). 칩 19개 중 여러 개를 고른다. 0개여도 "완료"할 수 있다(정책).
  * 상태: 0개(p1.2-알러지 선택) / N개 선택(p1.2-알러지 선택 포커스).
+ * "완료"는 1단계 가구원 수와 고른 코드를 API 4(PUT /user/onboarding)로 한 번에 저장하고 냉장고로 간다(#96).
+ * 1단계 값이 없으면(주소로 바로 들어옴) 1단계로 돌려보낸다.
  */
-export function AllergiesContainer({ defaultSelected = [] }: AllergiesContainerProps) {
+export function AllergiesContainer({
+  defaultSelected = [],
+  live = false,
+}: AllergiesContainerProps) {
+  const router = useRouter();
   const [selected, setSelected] = useState<ReadonlySet<AllergenCode>>(
     () => new Set(defaultSelected),
   );
+  const completeOnboarding = useCompleteOnboardingMutation();
+
+  useEffect(() => {
+    if (live && readHouseholdDraft() === null) router.replace(ONBOARDING_PATH);
+  }, [live, router]);
 
   const handleComplete = () => {
-    // TODO: 가구원 수와 고른 코드(allergenCodes)를 API 4(PUT /user/onboarding)로 한 번에 저장한 뒤 냉장고로 이동
+    if (!live) return;
+    const householdSize = readHouseholdDraft();
+    if (householdSize === null) {
+      router.replace(ONBOARDING_PATH);
+      return;
+    }
+    completeOnboarding.mutate(
+      { householdSize, allergenCodes: [...selected] },
+      {
+        onSuccess: () => {
+          track("onboarding_step_completed", { onboarding_step: "allergy" });
+          clearOnboardingDraft();
+          // 뒤로 가기로 다시 완료 화면에 오지 않게 바꿔 끼운다
+          router.replace(HOME_PATH);
+        },
+        onError: (error) => {
+          trackErrorShown(error);
+          showFlashToast(getErrorMessage(error), "error", ALLERGIES_PATH);
+        },
+      },
+    );
   };
 
   return (
     <QuestionLayout
       title="레시피에서 제외할 재료를 선택해 주세요!"
-      footer={<Button onClick={handleComplete}>완료</Button>}
+      footer={
+        <Button
+          onClick={handleComplete}
+          // 성공 뒤 냉장고로 옮겨 갈 때까지 다시 누르지 못하게 한다
+          isLoading={completeOnboarding.isPending || completeOnboarding.isSuccess}
+        >
+          완료
+        </Button>
+      }
     >
       <AllergenSelector
         selected={selected}

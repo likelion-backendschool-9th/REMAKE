@@ -23,7 +23,7 @@ class SharedRecipeRankingPersistenceAdapter implements LoadSharedRecipeRankingPo
 	private static final String POPULAR_ORDER = "weekly_save_count DESC, created_at ASC, id ASC";
 	private static final String POPULAR = """
 			WITH counts AS (
-				SELECT p.id, p.recipe_id, p.title, p.created_at, COUNT(s.id) AS weekly_save_count
+				SELECT p.id, p.recipe_id, p.title, p.created_at, p.image_key, p.edited_at, COUNT(s.id) AS weekly_save_count
 				FROM shared_recipes p
 				JOIN recipes r ON r.id = p.recipe_id
 				LEFT JOIN saved_recipes s ON s.shared_recipe_id = p.id
@@ -64,7 +64,7 @@ class SharedRecipeRankingPersistenceAdapter implements LoadSharedRecipeRankingPo
 		var params = parameters(query, page, size);
 		String from = " FROM shared_recipes WHERE status = 'VISIBLE' AND " + SEARCH;
 		Long total = jdbc.queryForObject("SELECT COUNT(*)" + from, params, Long.class);
-		var rows = jdbc.query("SELECT id, recipe_id, title, created_at" + from
+		var rows = jdbc.query("SELECT id, recipe_id, title, created_at, image_key, edited_at" + from
 				+ " ORDER BY created_at DESC, id DESC LIMIT :size OFFSET :offset", params,
 				(rs, number) -> row(rs, null, null));
 		return new PageImpl<>(rows, PageRequest.of(page, size), total);
@@ -77,6 +77,7 @@ class SharedRecipeRankingPersistenceAdapter implements LoadSharedRecipeRankingPo
 
 	private Row row(ResultSet rs, Integer rank, Integer previousRank) throws SQLException {
 		return new Row(rs.getLong("id"), rs.getLong("recipe_id"), rs.getString("title"),
-				rs.getTimestamp("created_at").toLocalDateTime(), rank, previousRank);
+				rs.getTimestamp("created_at").toLocalDateTime(), rank, previousRank,
+				rs.getString("image_key"), rs.getObject("edited_at", LocalDateTime.class));
 	}
 }

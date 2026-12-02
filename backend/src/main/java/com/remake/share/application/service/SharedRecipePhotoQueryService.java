@@ -19,9 +19,10 @@ class SharedRecipePhotoQueryService implements GetSharedRecipePhotoUseCase {
 
 	@Override
 	@Transactional(readOnly = true)
-	public SharedRecipePhotoContent getPhoto(Long id) {
+	public SharedRecipePhotoContent getPhoto(Long id, String version) {
 		SharedRecipe post = sharedRecipes.findById(id)
 				.filter(p -> p.status() == SharedRecipe.Status.VISIBLE)
+				.filter(p -> version == null || version.equals(SharedRecipe.photoVersion(p.imageKey())))
 				.orElseThrow(() -> new BusinessException(ErrorCode.SHARED_RECIPE_NOT_FOUND));
 		return photos.load(post.imageKey())
 				.orElseThrow(() -> new BusinessException(ErrorCode.SHARED_RECIPE_NOT_FOUND));

@@ -149,7 +149,7 @@ In-app only: no push subscription APIs.
 | 49 | GET | `/user/shared-recipes/weekly-top` | Up to 3 visible posts with at least one valid save this week; return 0–2 if fewer qualify, never fill with zero-save posts | - | `200 { items: [{ rank, id, title, imageUrl, ingredientSummary, extraIngredientCount }] }` | |
 | 50 | GET | `/user/shared-recipes/ranking` | Popular = up to 100 posts with at least one valid save this week, rank change vs last week's rank. Latest = all visible posts regardless of save count, by shared time, "—" instead of a rank | `?sort=popular\|latest &q= &page=0&size=20` | `200 { weekLabel, content: [{ id, rank?, rankChange?, title, imageUrl, ingredientSummary, extraIngredientCount, sharedAt }], page, size, totalElements, hasNext }` | |
 | 51 | POST | `/user/shared-recipes` | Share. Title (1–100 UTF-16 code units, nonblank) and one photo required, no confirm modal. #174 final policy: image must be JPEG/PNG/WebP and <= 5 MiB (5,242,880 bytes). FE converts HEIC to JPEG/WebP before upload (#329 preprocessing, #112 API integration); raw HEIC is rejected. FE conversion implementation/verification remains separate. The same recipe once per week | multipart `image` + `payload { recipeId, title }` | `201 { id }` | shared_recipe_published |
-| 52 | GET | `/user/shared-recipes/{id}` | Shared detail. Fully anonymous (no author info). `have` per ingredient (red border when I do not have it); author-aware canDelete and hidden-post access (#296) | - | `200 { id, title, imageUrl, servings, cookMinutes, tips, ingredients: [{ name, amount, unit, have }], steps: [{ stepNo, content }], saveCount, saved, canDelete }` | |
+| 52 | GET | `/user/shared-recipes/{id}` | Shared detail. Fully anonymous (no author info). `have` per ingredient (red border when I do not have it); author-aware canDelete and hidden-post access (#296) | - | `200 { id, title, imageUrl, servings, cookMinutes, tips, ingredients: [{ name, amount, unit, have }], steps: [{ stepNo, content }], saveCount, saved, canDelete, canEdit }` | |
 | 53 | PUT | `/user/shared-recipes/{id}/save` | Save (the original goes into my list, no copy). Missing ingredients go to the cart using the recipe line's category as fallback after an exact catalog match. An eligible shortage without either category fails the whole save with `INVALID_INPUT` (#245) | no body | `200 { saveCount, saved: true, cartAddedCount }` | recipe_saved, cart_item_added |
 | 54 | DELETE | `/user/shared-recipes/{id}/save` | Unsave (cart items stay) | - | `200 { saveCount, saved: false }` | |
 | 55 | POST | `/user/shared-recipes/{id}/reports` | Report. No text input even for OTHER; an operator reviews. One report per post per member | `{ reason: "OFFENSIVE_IMAGE"\|"AD_TITLE"\|"DANGEROUS_RECIPE"\|"OTHER" }` | `201` | shared_recipe_reported |
@@ -160,7 +160,7 @@ Receipt integration contract (#57 automatic policy, #314): call `DeductCartItems
 
 Shared-save category contract (agreed by the recipe owner in [#245](https://github.com/likelion-backendschool-9th/REMAKE/issues/245#issuecomment-7182102063), 2026-11-26): pass the persisted recipe line's `categoryCode` to the common add UseCase without reclassifying it. Exact catalog categories take precedence. After excluding water, null amounts, PINCH and TO_TASTE, no catalog category and no fallback means `INVALID_INPUT`: roll back the save and cart changes and emit no success events. Do not silently omit eligible shortages or invent ETC. Pre-#277 rows and invalid/missing AI categories can remain null; do not backfill them in #245. My-recipe saves currently skip unclassified lines; aligning the two save policies is separate follow-up work.
 
-Cart items cannot be added manually. Author-deletion contracts (#230 decided, #296 implemented). Keep existing API-definition numbering; the two new routes are listed separately without invented source API numbers.
+Cart items cannot be added manually. Author-deletion contracts (#230 decided, #296 implemented; #464 changes below require explicit #473 activation). Keep existing API-definition numbering; the two new routes are listed separately without invented source API numbers.
 
 | Contract | Request | Response / access |
 | --- | --- | --- |
@@ -169,6 +169,17 @@ Cart items cannot be added manually. Author-deletion contracts (#230 decided, #2
 | `GET /api/v1/user/shared-recipes/{id}` (52) | Existing detail path | `canDelete` is true for the original author, false for other readers. HIDDEN is readable only by the author with imageUrl null; DELETED remains 404. Photo delivery is still VISIBLE-only. No author identifiers returned |
 
 Deletion nulls the shared title/photo key but retains the row, original recipe/week identity, others' saves/favorites/cart/edited amounts and report/final-rank/reward relationships. The physical photo is removed after DB commit through a durable retry queue; failure keeps access blocked and retries every minute. No new public retry endpoint or deletion event. See [ERD](../erd.md#20-shared_recipes-shared-recipes) and `domain-rules.md` for V33, errors and lock order. #297 makes the weekly job take the same deletion/settlement transaction lock before claiming the week or reading ranks, with commit/rollback race tests. It preserves settled ranks/rewards without historical reranking or replacement grants. Public ranking excludes deleted posts and retains the unchanged previous-rank comparison for remaining posts; no public history or admin execution API is added. Design/FE remain #298/#299.
+
+Author-editing contract (#455; FE #299), added without inventing source API numbers:
+
+| Function | Request | Response / errors |
+| --- | --- | --- |
+| Edit shared title/photo — `PATCH /api/v1/user/shared-recipes/{id}` | multipart/form-data; required application/json `payload: { title }`; optional single image. Omitted image keeps it; empty image is not removal | 200 `{ id, title, imageUrl, sharedAt, editedAt }`; nullable editedAt. Owner VISIBLE only; login 401, invalid ID/title/multiple files 400 INVALID_INPUT, absent/foreign/DELETED 404 SHARED_RECIPE_NOT_FOUND, owned HIDDEN 403 FORBIDDEN with HIDDEN details when the hidden policy is enabled or content is already purged (otherwise 404), account/share ban 403 ACCOUNT_SUSPENDED/SHARE_SUSPENDED. Reuse PHOTO_REQUIRED/UNSUPPORTED_FILE_TYPE/FILE_TOO_LARGE/SERVICE_UNAVAILABLE |
+| Shared detail — `GET /api/v1/user/shared-recipes/{id}` | Existing path | Adds canEdit, sharedAt and nullable editedAt. canEdit is independent of canDelete and excludes active bans and hidden posts |
+| My posts — `GET /api/v1/user/shared-recipes/mine` | Existing paging/sort | Adds canEdit and nullable editedAt to each row. Preserve sharedAt ordering |
+| Shared photo — `GET /api/v1/user/shared-recipe-photos/{id}` | Optional v from the server-provided imageUrl | Current-key version mismatch returns 404 SHARED_RECIPE_NOT_FOUND; unversioned legacy requests still serve the current photo; login/VISIBLE checks and no-store remain |
+
+Editing preserves originals, saves/favorites/cart, reports, ranking/rewards and weekly sharing identity. An unchanged stripped title with no file returns the existing editedAt and does not write; a supplied valid file is replacement. Status changes do not set editedAt. Reuse transactional photo rollback cleanup and post-commit durable old-file cleanup. No new event. FE #299 refreshes detail/mine/search/ranking/TOP 3 and image caches; exact UI text/placement remains design work.
 
 Cart contract for APIs 34, 35, 38, 41, 45, 48, 53 and 54 (#57 and the subsequent approvals cited in the domain rules):
 
@@ -222,6 +233,8 @@ API 63 tabs (metric IDs are `events.md` section 5):
 | 69 | GET | `/admin/users/{userId}` | a5 user detail panel (no sanction, permanent ban, withdrawn) | - | `200 { userId, provider, joinedAt, deletedAt?, quota: { todayRemaining, rewardRemaining, blocked }, currentSanction?, sanctions: [{ level, type, startsAt, endsAt, sharedRecipeTitle }] }` |
 | 70 | POST | `/admin/users/{userId}/generation-quota-adjustments` | Increase or decrease a member's reward generation count. Reason required. A decrease cannot exceed the remaining reward | `{ delta, reason }` | `201 { rewardRemaining }` |
 | 71 | GET | `/admin/weekly-rewards` | a7 weekly top 3 and reward history. Without `week`, last week | `?week=2026-11-17` | `200 { weeks: [weekStart], week: { weekStart, weekEnd, grantedAt?, top: [{ rank, sharedRecipeId, title, saveCount, authorId, reward, granted }] }, history: [{ weekStart, winners: [{ rank, userId }], totalReward }] }` |
+
+API 71 response standard (agreed in review of #431): a week whose result is not confirmed yet (this week, a future week, or before the batch runs) returns `200` with an empty ranking (`top: []`) and `grantedAt: null`, and it is not listed in `weeks` or `history`. Only confirmed weeks appear in `weeks` and `history`; a confirmed week with no ranking appears in `history` with empty `winners` and `totalReward: 0`. The ranking (`top`) is read from the confirmed ranking table. `reward` is the amount the reward policy sets for the rank (10/6/3, `WeeklyRewardPolicy`), whether or not it was granted. `granted`, `history.winners`, `totalReward` and `grantedAt` (the first grant time, `null` if nothing was granted) are read only from `WEEKLY_REWARD` records. A withdrawn author stays in the ranking with the policy `reward` but `granted: false` (for example `reward: 10, granted: false`). A deleted post keeps its rank with `title: null`.
 
 ## Admin: changes from the previous admin APIs
 
@@ -285,3 +298,21 @@ The 15 admin APIs that were on hold in the previous plan. Do not implement the r
 - **Author deletion** (#230): "내 공유 글" → detail menu → delete; owner-only list/delete APIs and `canDelete` as described above. Preserve originals, others' saves/cart and settled rewards; block/remove shared title/photo and public access. Decision complete; #296 implements list/delete/detail and durable photo cleanup. #297 implements weekly-settlement integration; #298/#299 implement design/FE.
 
 - **7-day full refund** (#228, docs #318, #343): request from the Figma refund page via `POST /user/subscription/refund` (API 73). Eligible when, since payment, meal-plan generation = 0 and AI recipe generation above BASIC daily limit = 0. On success: Toss payment cancel, subscription ENDED, `users.plan` BASIC, billingKey cleared; keep payment rows (no in-app history screen). Server event E89 `subscription_refunded` only (not E88).
+
+### Hidden-post contract (#464; activation via #473)
+
+`remake.share.hidden-post-policy.enabled` defaults to false. Until activation, existing owner HIDDEN reads/deletion remain unchanged. Title/photo PATCH (#455 / PR #459) shares the owner HIDDEN denial contract after integration; with the flag off and content retained it stays 404.
+
+| Surface | Policy enabled | Policy disabled |
+| --- | --- | --- |
+| Owner GET `/api/v1/user/shared-recipes/{id}` for HIDDEN | 403 FORBIDDEN; no content; notice-only details below | Existing 200 detail with null imageUrl and canDelete=true |
+| Owner PATCH on HIDDEN | Same 403; no content/photo mutation | Existing 404; no editing |
+| Owner DELETE on HIDDEN | Same 403; no mutation | Existing 204 author deletion |
+| Foreign HIDDEN, any photo read of HIDDEN | 404 SHARED_RECIPE_NOT_FOUND | Same |
+| GET mine HIDDEN item | title/imageUrl=null, canDelete/canEdit=false, status=HIDDEN; also after purge | Existing title, null imageUrl, canDelete=true, canEdit=false |
+| VISIBLE detail/mine | Add boolean canEdit: owner and no active sharing/account sanction. Keep canDelete independent | Same additive canEdit field |
+| Missing/DELETED detail; missing/foreign deletion; repeated owned DELETED deletion | Existing 404 / 404 / 204 | Same |
+
+The owner-only GET/PATCH/DELETE 403 uses the existing error envelope, message `운영자가 숨긴 공유 글입니다. 이 글은 수정하거나 삭제할 수 없습니다.`, and `details: { status: "HIDDEN", canEdit: false, canDelete: false }`. No shared title/photo/ingredients/steps or author identifier is included. Mine title is now nullable in OpenAPI. Do not add a dedicated list route/UI; #465 consumes the notice and permissions. Automatic cleanup has no public endpoint and emits no event. See domain-rules and ERD for V40/30-day expiry and deployment preparation.
+
+Compatibility safeguard (#464): an already-purged HIDDEN post remains owner-denied/content-free even if the flag is accidentally disabled. This does not make disabling the flag safe for other unpurged HIDDEN posts. The expiry scheduler waits for ApplicationReadyEvent, after the legacy-time startup validation succeeds, before running.

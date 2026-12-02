@@ -383,3 +383,9 @@ Values for `screen`, `screen_name`, and `previous_screen`. Screens marked "scree
 - No author-delete event, property or new screen code is defined in the current catalog. Keep the catalog counts unchanged. Do not reuse `recipe_unsaved`, `cart_items_deleted` or report-handling events: author deletion preserves others' saves/cart and is a distinct action.
 - #297 keeps E75 `weekly_reward_granted` on actual reward grants only. Deleted posts excluded before settlement receive no grant/E75; deleting after settlement or repeating the job does not retract rewards or issue replacement/duplicate E75 events. Rollback of a settlement transaction emits no E75; a subsequent successful retry emits once per actual grant. Tracking remains best effort after commit and a settled-week retry does not resend failed event writes.
 - #299 must check the existing event/screen contract before adding tracking for the owner's list/deletion UI. Any new tracking decision must be documented explicitly; never log author identifiers, shared titles/photos or other free text as event properties.
+
+- Author editing (#455) does not publish SHARED_RECIPE_PUBLISHED or introduce an edit event/screen code. Editing is not a new share. FE #299 must not send titles, photos, filenames or other free text as event properties.
+
+## Hidden-content expiry (#464)
+
+Internal 30-day hidden-content cleanup emits no new event. Do not emit share publication/deletion or reward-grant events for expiry; preserve existing history/settled rewards. No free text, content snapshot, title or image key enters an analytics event.

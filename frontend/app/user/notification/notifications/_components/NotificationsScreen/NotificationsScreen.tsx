@@ -1,6 +1,7 @@
 "use client";
 
 import { LoadMore } from "@/components/LoadMore/LoadMore";
+import { getErrorMessage } from "@/lib/error-messages";
 
 import { useNotificationListQuery } from "../../_lib/queries";
 import { NotificationsContainer } from "../NotificationsContainer/NotificationsContainer";
@@ -17,6 +18,7 @@ export function NotificationsScreen() {
     <NotificationsContainer
       notifications={query.data}
       isError={query.isError && query.data === undefined}
+      errorMessage={getErrorMessage(query.error)}
       onRetry={() => void query.refetch()}
       footer={<LoadMore query={query} errorMessage="알림을 더 불러오지 못했어요" />}
     />

@@ -5,6 +5,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,6 +30,7 @@ import com.remake.share.application.port.in.PublishSharedRecipeUseCase;
 import com.remake.share.application.port.in.ReportSharedRecipeUseCase;
 import com.remake.share.application.port.in.SaveSharedRecipeUseCase;
 import com.remake.share.application.port.in.SharedRecipePhotoUpload;
+import com.remake.share.application.port.in.UpdateSharedRecipeUseCase;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -47,6 +49,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class SharedRecipeController {
 	private final GetMySharedRecipesUseCase mySharedRecipes;
+	private final UpdateSharedRecipeUseCase updateSharedRecipe;
 	private final DeleteSharedRecipeUseCase deleteSharedRecipe;
 	private final PublishSharedRecipeUseCase publishSharedRecipe;
 	private final GetSharedRecipeUseCase getSharedRecipe;
@@ -54,18 +57,31 @@ public class SharedRecipeController {
 	private final SaveSharedRecipeUseCase saveSharedRecipe;
 	private final GetSharedRecipeRankingUseCase rankings;
 
-	@Operation(summary = "내 공유 글 목록", description = "본인의 공개·숨김 글을 최신 공유 시각·ID 내림차순으로 반환합니다. 삭제 글은 제외하고 숨김 글의 imageUrl은 null입니다.")
+	@Operation(summary = "내 공유 글 목록", description = "본인의 공개·숨김 글을 최신 공유 시각·ID 내림차순으로 반환합니다. 삭제 글은 제외합니다. 숨김 정책 시행 후 HIDDEN은 title/imageUrl=null, canDelete/canEdit=false입니다.")
 	@GetMapping("/mine")
 	public PageResponse<GetMySharedRecipesUseCase.Item> mine(@LoginUserId Long userId,
 			@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
 		return mySharedRecipes.getMine(userId, page, size);
 	}
 
-	@Operation(summary = "내 공유 글 삭제", description = "공유 제목·사진을 제거하고 원본·타인 저장·장바구니·최소 이력을 보존합니다. 본인 삭제 글 재호출도 204, 타인·없는 글은 404입니다.")
+	@Operation(summary = "내 공유 글 삭제", description = "공유 제목·사진을 제거하고 원본·타인 저장·장바구니·최소 이력을 보존합니다. 본인 삭제 글 재호출도 204, 타인·없는 글은 404입니다. 숨김 정책 시행 후 본인 HIDDEN 삭제는 403 FORBIDDEN과 안내용 details를 반환합니다.")
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void delete(@LoginUserId Long userId, @PathVariable Long id) {
 		deleteSharedRecipe.delete(userId, id);
+	}
+
+	@Operation(summary = "내 공유 글 수정", description = "본인 공개 글의 제목·사진만 수정합니다. payload.title은 필수이며 image 미전송은 유지, 새 파일은 교체입니다. 사진 제거는 불가합니다. 제재 중 수정은 차단하며 실제 변경에만 editedAt을 갱신합니다. 숨김 정책 시행 후 본인 HIDDEN 수정은 GET/DELETE와 같은 403 FORBIDDEN과 안내용 details를 반환하며 타인은 404입니다.")
+	@PatchMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	public UpdateSharedRecipeUseCase.Result update(@LoginUserId Long userId, @PathVariable Long id,
+			@Valid @RequestPart("payload") UpdateSharedRecipeRequest payload,
+			@RequestPart(value = "image", required = false) MultipartFile image, MultipartHttpServletRequest request) {
+		if (request.getFiles("image").size() > 1) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT);
+		}
+		SharedRecipePhotoUpload photo = image == null ? null
+				: new SharedRecipePhotoUpload(image.getContentType(), image.getSize(), image::getInputStream);
+		return updateSharedRecipe.update(userId, id, payload.title(), photo);
 	}
 
 	@Operation(summary = "이번 주 공유 레시피 TOP 3", description = "KST 월요일부터 현재까지 유효 저장이 1건 이상인 공개 글을 최대 3개 반환합니다. 순위 변동은 반환하지 않습니다.")
@@ -110,7 +126,7 @@ public class SharedRecipeController {
 		return new PublishedResponse(publishSharedRecipe.publish(userId, payload.recipeId(), payload.title(), photo));
 	}
 
-	@Operation(summary = "익명 공유 상세", description = "공개 게시글과 본인의 숨김 글을 조회합니다. canDelete는 작성자 메뉴 표시용이며 작성자 식별정보는 반환하지 않습니다. 숨김 글의 imageUrl은 null입니다.")
+	@Operation(summary = "익명 공유 상세", description = "공개 글은 canDelete·canEdit로 작성자 권한을 반환하며 작성자 식별정보는 포함하지 않습니다. 숨김 정책 시행 후 본인 HIDDEN은 본문 없이 403 FORBIDDEN과 숨김 안내용 details를 반환합니다. 타인 HIDDEN은 404입니다.")
 	@GetMapping("/{id}")
 	public GetSharedRecipeUseCase.Detail detail(@LoginUserId Long userId, @PathVariable Long id) {
 		return getSharedRecipe.getDetail(userId, id);

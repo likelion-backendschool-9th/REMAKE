@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Button } from "@/components/Button/Button";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
+import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { ResultState } from "@/components/ResultState/ResultState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
@@ -197,12 +198,12 @@ function PatternsBody({
             )}
           </div>
           {live && dailyQuery.isError && !items ? (
-            <ResultState
-              variant="error"
-              title="그 날 소비를 불러오지 못했어요"
-              description={getErrorMessage(dailyQuery.error)}
-              action={<Button onClick={() => void dailyQuery.refetch()}>다시 시도</Button>}
-              className={styles.state}
+            // 피그마 네트워크 에러-요청 실패(6263-5162): 그 날 목록 자리(빈 리스트와 같은 곳)에 문구 + 다시 시도
+            <ListErrorState
+              className={styles.empty}
+              message={getErrorMessage(dailyQuery.error)}
+              onRetry={() => void dailyQuery.refetch()}
+              isRetrying={dailyQuery.isFetching}
             />
           ) : !items ? (
             // 피그마 p3.4-소비 패턴-스켈레톤: 품목 자리 2개
