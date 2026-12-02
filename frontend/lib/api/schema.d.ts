@@ -1333,6 +1333,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/weekly-rewards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 주간 랭킹·보상 조회
+         * @description 선택한 주의 상위 3개와 보상 이력입니다. week를 생략하면 지난주입니다. weeks는 확정을 마친 주(최신순)이고, history는 그 주들의 지급 결과입니다. ADMIN 권한이 필요합니다.
+         */
+        get: operations["getAdminWeeklyRewards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/user/meal-plan-slots/{slotId}": {
         parameters: {
             query?: never;
@@ -2295,6 +2315,48 @@ export interface components {
             /** Format: int64 */
             totalElements: number;
             hasNext: boolean;
+        };
+        AdminWeeklyRewards: {
+            /** Format: date */
+            weeks: string[];
+            week: components["schemas"]["AdminRewardWeek"];
+            history: components["schemas"]["AdminRewardHistory"][];
+        };
+        AdminRewardWeek: {
+            /** Format: date */
+            weekStart: string;
+            /** Format: date */
+            weekEnd: string;
+            /** Format: date-time */
+            grantedAt: string | null;
+            top: components["schemas"]["AdminRewardTop"][];
+        };
+        AdminRewardTop: {
+            /** Format: int32 */
+            rank: number;
+            /** Format: int64 */
+            sharedRecipeId: number;
+            title: string | null;
+            /** Format: int32 */
+            saveCount: number;
+            /** Format: int64 */
+            authorId: number;
+            /** Format: int32 */
+            reward: number;
+            granted: boolean;
+        };
+        AdminRewardHistory: {
+            /** Format: date */
+            weekStart: string;
+            winners: components["schemas"]["AdminRewardWinner"][];
+            /** Format: int32 */
+            totalReward: number;
+        };
+        AdminRewardWinner: {
+            /** Format: int32 */
+            rank: number;
+            /** Format: int64 */
+            userId: number;
         };
         AdminUserSanctionSummary: {
             type: string;
@@ -5439,6 +5501,45 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AdminUserDetail"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getAdminWeeklyRewards: {
+        parameters: {
+            query?: {
+                /** 주 시작일(월요일), YYYY-MM-DD. 생략하면 지난주 */
+                week?: string;
+            };
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminWeeklyRewards"];
                 };
             };
             /** @description 오류 응답 */
