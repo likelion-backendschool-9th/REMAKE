@@ -1,0 +1,13 @@
+/* "평가 하기" 토스트(TestRatingPrompt)와 같은 자리: 화면 위 20, 앱 폭 안 좌우 16. 둘이 함께 뜨는 일은 없다(3개째는 평가 하기만) */
+.area {
+  position: fixed;
+  top: calc(1.25rem + env(safe-area-inset-top));
+  right: 0;
+  left: 0;
+  z-index: var(--z-toast);
+  width: 100%;
+  max-width: var(--layout-max-width);
+  margin: 0 auto;
+  padding: 0 var(--layout-gutter);
+  pointer-events: none;
+}

@@ -6,9 +6,11 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 
 import { api, isApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { startMealPlanWatch } from "@/lib/meal-plan-generation-watch";
 import { markTestTaskAuto } from "@/lib/test-session";
 
 import { cartKeys } from "./cart";
+import { noticeSignature, notificationSummaryOptions } from "./notifications";
 import { usageQuotaKeys } from "./usage-quotas";
 
 export type MealPlanCalendarData = components["schemas"]["MealPlanCalendarResponse"];
@@ -101,7 +103,14 @@ export function useGenerateMealPlanMutation() {
   return useMutation({
     mutationFn: async (body: GenerateMealPlanBody) =>
       unwrap(await api.POST("/api/v1/user/meal-plans/generate", { body })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: mealPlanKeys.all }),
+    onSuccess: () => {
+      // 완료·실패 알림이 올 때까지 알림 띠가 알림 요약을 자주 다시 받는다(#480).
+      // 기준은 접수 직후 받아 둔 요약으로 바로 잡는다: 띠가 나중에 받은 값을 기준으로 삼으면
+      // 그 사이 온 완성 알림을 놓쳐 10분 동안 계속 묻거나, 다른 알림에 일찍 멈출 수 있다
+      const summary = queryClient.getQueryData(notificationSummaryOptions.queryKey);
+      startMealPlanWatch(summary ? noticeSignature(summary) : null);
+      return queryClient.invalidateQueries({ queryKey: mealPlanKeys.all });
+    },
   });
 }
 

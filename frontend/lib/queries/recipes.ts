@@ -244,7 +244,13 @@ export function useCookRecipeMutation() {
           body: variables.body,
         }),
       ),
-    onSuccess: (_data, variables) => {
+    onSuccess: (data, variables) => {
+      // 사용성 테스트(#453·#480): 요리 후 재료를 1개 이상 차감하면 AI 레시피 과제를 자동 체크한다(12/2 결정).
+      // 저장, 차감 없는 "요리 완료"(items: []), 식단표 칸에서 한 요리(mealPlanSlotId 있음)는 치지 않는다.
+      // 테스트 중이 아니면 아무 일도 하지 않는다
+      if (data.deductedCount > 0 && variables.body.mealPlanSlotId === undefined) {
+        markTestTaskAuto("recipe");
+      }
       void queryClient.invalidateQueries({ queryKey: ingredientKeys.lists() });
       void queryClient.invalidateQueries({ queryKey: ingredientKeys.summary() });
       void queryClient.invalidateQueries({ queryKey: ingredientKeys.details() });
@@ -319,8 +325,6 @@ export function useSaveRecipeMutation() {
         prev ? { ...prev, saved: data.saved } : prev,
       );
       void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
-      // 사용성 테스트(#453): 레시피를 저장하면 AI 레시피 과제를 자동 체크한다. 테스트 중이 아니면 아무 일도 하지 않는다
-      if (data.saved) markTestTaskAuto("recipe");
       if (data.cartAddedCount > 0) {
         void queryClient.invalidateQueries({ queryKey: cartKeys.all });
       }

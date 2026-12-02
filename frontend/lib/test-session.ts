@@ -13,12 +13,14 @@ export const TEST_TASKS = [
   {
     id: "recipe",
     title: "AI 레시피 만들기",
-    description: "냉장고에 있는 재료로 AI 레시피를 만들어 주세요.",
+    description:
+      "냉장고 재료로 AI 레시피를 만들고, 요리를 마친 뒤 재료 차감까지 해 주세요. 재료를 차감하면 완료돼요.",
   },
   {
     id: "receipt",
     title: "영수증으로 재료 등록하기",
-    description: "받은 영수증 이미지를 올려서 냉장고에 재료를 등록해 주세요.",
+    description:
+      "영수증 화면에서 영수증을 첨부해 냉장고에 재료를 등록해 주세요. 테스트 영수증이 자동으로 첨부돼요.",
   },
   {
     id: "meal-plan",
@@ -44,6 +46,8 @@ const KEY = "remake.test.session";
 // 이 탭에서 /test를 열었는지. 탭을 닫으면 사라지고, 일반 화면으로 바로 들어온 경우에는 없다.
 const ENTERED_KEY = "remake.test.entered";
 const listeners = new Set<() => void>();
+// 자동 체크로 과제가 새로 완료됐을 때 알릴 곳(과제별 완료 토스트, #480). 저장하지 않는 일회성 알림이라 새로고침 뒤에는 다시 오지 않는다
+const completedListeners = new Set<(taskId: TestTaskId) => void>();
 
 // useSyncExternalStore는 같은 값이면 같은 참조를 받아야 해서, 읽은 문자열이 같으면 이전 객체를 돌려준다
 let cachedRaw: string | null = null;
@@ -175,6 +179,18 @@ export function markTestTaskAuto(taskId: TestTaskId) {
     auto: [...current.auto, taskId],
     ratingPrompt: current.ratingPrompt || completedNow,
   });
+  // 과제별 완료 토스트: 직접 체크해 둔 과제가 자동으로 바뀐 경우와 3개째(위 "평가 하기" 토스트가 대신한다)는 알리지 않는다
+  if (!current.done.includes(taskId) && !completedNow) {
+    for (const listener of completedListeners) listener(taskId);
+  }
+}
+
+/** 자동 체크로 과제가 새로 완료될 때마다 불린다(3개째 제외). 돌려준 함수로 그만 듣는다 */
+export function subscribeTestTaskCompleted(listener: (taskId: TestTaskId) => void) {
+  completedListeners.add(listener);
+  return () => {
+    completedListeners.delete(listener);
+  };
 }
 
 /** "평가 하기" 토스트를 닫는다("평가 하기"를 눌렀거나 별점 페이지에 들어왔을 때) */
@@ -211,4 +227,13 @@ export function hasTestEntered(): boolean {
 export function subscribeTestEntered(listener: () => void) {
   window.addEventListener("storage", listener);
   return () => window.removeEventListener("storage", listener);
+}
+
+/**
+ * 이 탭에서 테스트를 진행 중인지: 테스트 세션이 있고(localStorage) 이 탭에서 /test를 열었다(sessionStorage).
+ * 테스트 세션은 지우는 곳이 없어 남으므로, 테스트 중에만 화면 동작을 바꾸는 곳(테스트 영수증 첨부, 과제 토스트 등)은
+ * 이 값을 본다. 한 번 /test를 써 본 브라우저로 나중에 일반 계정을 써도 바뀌지 않게 한다(#480 리뷰).
+ */
+export function isTestingInThisTab(): boolean {
+  return hasTestSession() && hasTestEntered();
 }
