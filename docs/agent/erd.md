@@ -39,7 +39,7 @@
 | 17 | `meal_plans` | Meal plans | One meal-plan generation request and its result (generating, done, failed) | 5 meal plan | 한윤수 | 10 |
 | 18 | `meal_plan_slots` | Meal plan slots | One recipe per date and meal | 5 meal plan | 한윤수 | 8 |
 | 19 | `cart_items` | Cart | Missing ingredients (added automatically by saving a shared recipe, saving my recipe with supplemented ingredients, and meal-plan generation) | 7 sharing/cart | 최유리 | 10 |
-| 20 | `shared_recipes` | Shared recipes | Posts in the shared space (fully anonymous) | 7 sharing/cart | 최유리 | 7 |
+| 20 | `shared_recipes` | Shared recipes | Posts in the shared space (fully anonymous) | 7 sharing/cart | 최유리 | 9 |
 | 21 | `shared_recipe_reports` | Shared recipe reports | One report and the operator's handling result | 7 sharing/cart | 최유리 | 9 |
 | 22 | `shared_recipe_weekly_ranks` | Weekly ranking records | Last week's final ranks (for rank change arrows) | 7 sharing/cart | 최유리 | 6 |
 | 23 | `generation_quota_grants` | Reward generation grants | Extra recipe generations from the weekly top 1-3 reward and from operator adjustments | 7 sharing/cart | 최유리 | 12 |
@@ -51,6 +51,9 @@
 | 29 | `shared_recipe_weekly_settlements` | Weekly settlement completion | One completion record per week, including empty weeks; prevents duplicate rank/reward settlement | 7 sharing/cart | 최유리 | 2 |
 | 30 | `user_sanctions` | Sanctions | One row per violation confirmed by report handling (1st-4th sanction) | admin operations | 이상호 | 9 |
 | 31 | `shared_recipe_photo_deletions` | Photo deletion queue | Durable after-commit physical photo cleanup and retries (#296) | 7 sharing/cart | 최유리 | 2 |
+| 32 | `test_satisfaction_scores` | Test satisfaction scores | 1-5 score per question code for the 1st and 2nd usability tests. Test accounts only (#441) | 1 login/settings | 김재연 | 7 |
+| 33 | `test_satisfaction_reviews` | Test satisfaction reviews | One short free-text review per task (recipe, receipt, meal) for the 1st and 2nd usability tests. Test accounts only (#441) | 1 login/settings | 김재연 | 7 |
+| 34 | `test_bug_reports` | Test bug reports | Bug reports testers send from the screen during the 1st and 2nd usability tests (severity, page, text). Test accounts only (#460) | 1 login/settings | 김재연 | 7 |
 
 ## ERD diagram
 
@@ -76,6 +79,9 @@ erDiagram
   users ||--o{ manual_ingredient_expenses : "user_id"
   ingredient_categories ||--o{ manual_ingredient_expenses : "category_id"
   users ||--o{ receipt_first_applications : "user_id"
+  users ||--o{ test_satisfaction_scores : "user_id"
+  users ||--o{ test_satisfaction_reviews : "user_id"
+  users ||--o{ test_bug_reports : "user_id"
   users ||--o{ recipes : "user_id"
   recipes ||--o{ recipe_ingredients : "recipe_id"
   ingredients |o--o{ recipe_ingredients : "ingredient_id"
@@ -320,6 +326,8 @@ erDiagram
     timestamp created_at
     timestamp updated_at
     timestamp edited_at
+    timestamp hidden_at
+    timestamp content_purged_at
   }
   shared_recipe_reports {
     bigint id PK
@@ -712,12 +720,14 @@ Posts in the shared space (fully anonymous). Owner 최유리 (7 sharing/cart).
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | no |  | ID |
 | `recipe_id` | bigint | FK | recipes | no |  | Shared recipe (the same recipe once per week) |
-| `title` | text |  |  | yes |  | V33: NULL iff DELETED; otherwise nonblank and required |
-| `image_key` | varchar(255) |  |  | yes |  | V33: NULL iff DELETED; old key is retained temporarily in the deletion queue until physical cleanup succeeds |
+| `title` | text |  |  | yes |  | V40: NULL for DELETED or purged HIDDEN; otherwise nonblank and required |
+| `image_key` | varchar(255) |  |  | yes |  | V40: NULL for DELETED or purged HIDDEN; old key stays in the deletion queue until physical cleanup succeeds |
 | `status` | varchar |  |  | no | VISIBLE | VISIBLE/HIDDEN/DELETED supported by V33 and Java enum. Author deletion nulls title/key and preserves the row |
 | `created_at` | timestamp |  |  | no |  | Shared time |
 | `updated_at` | timestamp |  |  | no |  | Status/content change time |
-| `edited_at` | timestamp |  |  | yes | NULL | V37: last author title/photo edit; null until first edit; separate from status updates |
+| `edited_at` | timestamp |  |  | yes | NULL | V41: last author title/photo edit; null until first edit; separate from status updates |
+| `hidden_at` | timestamp |  |  | yes |  | First operator hide time (KST); unsupported historical rows stay NULL |
+| `content_purged_at` | timestamp |  |  | yes |  | System purge time for HIDDEN content (at least first hide+30 days) |
 
 Author-deletion storage (#296, V33; settlement integration #297):
 
@@ -727,7 +737,14 @@ Author-deletion storage (#296, V33; settlement integration #297):
 - Lock order: `pg_advisory_xact_lock(230, 1)` → owned shared-post row → enqueue/tombstone. Save/unsave take the post row before saved/cart writes. #297 makes weekly settlement take the same advisory lock as its first DB operation, before claiming the week, reading eligible ranks or granting rewards. Hold it until transaction completion: deletion commits first → exclude it; settlement commits first → preserve its final rank/reward on later deletion; rollback releases the lock without partial effects. A single global key serializes participating deletions and settlements, including different weeks. No extra post-row lock is needed in settlement because deletion cannot pass this lock. Preserve final rows/grants, omit deleted posts from public history without reranking/replacements and keep the historical-save limitation.
 - V33 expands the schema and status enum. Old application versions cannot interpret DELETED; deployment/rollback review must account for this. The schema change alone does not implement operator moderation. The #297 protocol requires all active settlement workers to use this lock; old workers do not participate, including during version overlap or rollback.
 
-Author-editing storage (#455, V37): add nullable `edited_at` with no default/backfill. Set it from the injected Clock only for a changed stripped title or an explicit photo replacement, alongside updated_at; no-op requests change neither. created_at, recipe/week identity and status remain unchanged. Map the column in JPA and JDBC reads. Lock the owned shared row before checking VISIBLE and updating title/image_key; preserve required content checks. Reuse the photo deletion queue for replaced keys in the same transaction, old-file cleanup after commit and new-file cleanup on rollback. No new table, FK, environment variable or reference data is needed. The nullable addition is compatible with the previous application schema; recheck migration numbering against latest dev before merge.
+Author-editing storage (#455, V41): add nullable `edited_at` with no default/backfill. Set it from the injected Clock only for a changed stripped title or an explicit photo replacement, alongside updated_at; no-op requests change neither. created_at, recipe/week identity and status remain unchanged. Map the column in JPA and JDBC reads. Lock the owned shared row before checking VISIBLE and updating title/image_key; preserve required content checks. Reuse the photo deletion queue for replaced keys in the same transaction, old-file cleanup after commit and new-file cleanup on rollback. No new table, FK, environment variable or reference data is needed. The nullable addition is compatible with the previous application schema; recheck migration numbering against latest dev before merge.
+
+Hidden retention storage (#464, V40; activation #473):
+
+- `hidden_at timestamp NULL`: first operator hide time in KST. VISIBLE→HIDDEN sets it once with COALESCE. Backfill existing HIDDEN rows only from their earliest DONE/VIOLATION report handled_at. Leave unsupported rows NULL and block activation. Never substitute updated_at/deploy/withdrawal/sanction-expiry time.
+- `content_purged_at timestamp NULL`: system removal time of shared title/photo key. Keep HIDDEN with both contents NULL. The check requires purge time >= hidden_at+30 days. VISIBLE requires content and no purge time; unpurged HIDDEN requires content; DELETED requires both contents NULL. V40 adds two columns; with V41 edited_at the table has ten columns. The historical V33 HIDDEN content requirement below applies only to unpurged rows.
+- A partial `(hidden_at, id)` index covers HIDDEN/unpurged rows. The one-minute worker handles up to 50 at/after the exact 30-day boundary under the common advisory lock then SKIP LOCKED post rows; enqueue photos atomically and delete after commit through the existing durable retry queue. Rollback, repeated/concurrent execution and file failure are safe. Preserve the post/original/others' saved/favorite/cart edited amounts/report/sanction/settled-rank/reward links and the weekly unique identity.
+- `remake.share.hidden-post-policy.enabled` in application.yml defaults to false. Enable only after #473 notice/activation, #465 readiness, stopping incompatible versions and reconciling legacy hide times. No new environment variable. After activation do not turn it off or roll back to incompatible code. Add no auto-restore, public cleanup API or content snapshot.
 
 ### 21. `shared_recipe_reports` (Shared recipe reports)
 
@@ -901,6 +918,54 @@ One row per violation confirmed by report handling (1st-4th sanction). Owner 이
 
 V33 creates this internal queue. There is no public API or created_at column. After-commit cleanup uses REQUIRES_NEW; the minute scheduler retries up to 50 rows in requested_at/key order with FOR UPDATE SKIP LOCKED. Success (including an absent file) deletes the queue row; failure defers requested_at. Multiple app slots can run safely. Queue keys remain until cleanup succeeds, including after author withdrawal.
 
+### 32. `test_satisfaction_scores` (Test satisfaction scores, #441)
+
+Scores from the 1st (12/2) and 2nd (12/7) usability tests. Only test accounts (`users.provider = 'TEST'`) can save. One row per account, round, and question. Saving again overwrites the same row. Not an event: it is not sent to `events`.
+
+| Column | Type | Key | Ref | Null | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | bigint | PK |  | no |  | ID |
+| `user_id` | bigint | FK | users | no |  | Test account (ON DELETE CASCADE) |
+| `round` | smallint |  |  | no |  | Round, 1 or 2. The server decides it from the Korea date: before 12/7 is 1, from 12/7 is 2 (`remake.test-account.second-round-start`) |
+| `question_code` | varchar(30) | UK |  | no |  | One of 12 codes: `receipt_read`, `receipt_amount`, `receipt_fix`, `receipt_fridge`, `recipe_start`, `recipe_fridge`, `recipe_steps`, `recipe_wait`, `meal_setup`, `meal_notice`, `meal_fit`, `meal_open` |
+| `score` | smallint |  |  | no |  | 1 (not at all) to 5 (very much) |
+| `created_at` | timestamp |  |  | no |  | First saved time |
+| `updated_at` | timestamp |  |  | no |  | Last overwritten time |
+
+V37 creates it with `UNIQUE (user_id, round, question_code)` and CHECKs for round (1, 2) and score (1-5). The save query is an upsert (`ON CONFLICT DO UPDATE`), so concurrent requests leave one row. Only the questions sent are overwritten; the rest stay. The server does not require all 12 questions (the screen does) but rejects unknown codes, scores outside 1-5, and duplicate codes with `INVALID_INPUT`. The result SQL is `backend/sql/metrics/usability_test_satisfaction.sql` ([metrics-sql](metrics-sql.md#usability-test-satisfaction-441)).
+
+### 33. `test_satisfaction_reviews` (Test satisfaction reviews, #441)
+
+Short free-text reviews from the 1st (12/2) and 2nd (12/7) usability tests, one per task. Only test accounts can save. One row per account, round, and task; saving again overwrites it, and an empty text deletes the row (no empty rows). The text goes only into this table: not into `events`, and never into an AI prompt. The screen tells testers not to write personal data.
+
+| Column | Type | Key | Ref | Null | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | bigint | PK |  | no |  | ID |
+| `user_id` | bigint | FK | users | no |  | Test account (ON DELETE CASCADE) |
+| `round` | smallint |  |  | no |  | Round, 1 or 2, decided by the server from the Korea date (same rule as `test_satisfaction_scores`) |
+| `task_key` | varchar(10) | UK |  | no |  | Task: `recipe`, `receipt`, or `meal` |
+| `content` | varchar(500) |  |  | no |  | Review text, at most 500 characters, never blank (CHECK) |
+| `created_at` | timestamp |  |  | no |  | First saved time |
+| `updated_at` | timestamp |  |  | no |  | Last overwritten time |
+
+V38 creates it with `UNIQUE (user_id, round, task_key)` and CHECKs for round (1, 2), task, and a non-blank text. The save query is an upsert (`ON CONFLICT DO UPDATE`). The text is trimmed at both ends and newlines stay. A text over 500 characters or containing the NUL character (`\u0000`, which PostgreSQL cannot store) is `INVALID_INPUT`. The result SQL is `usability_test_satisfaction.sql` ([metrics-sql](metrics-sql.md#usability-test-satisfaction-441)).
+
+### 34. `test_bug_reports` (Test bug reports, #460)
+
+Bug reports testers leave from the screen during the 1st (12/2) and 2nd (12/7) usability tests, so the facilitator can collect them from the DB. Only test accounts can save. Every send adds a row; rows are never updated. The text goes only into this table: not into `events`, and never into an AI prompt. The text is free input and may contain personal data, so do not paste results into issues or chat.
+
+| Column | Type | Key | Ref | Null | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | bigint | PK |  | no |  | ID |
+| `user_id` | bigint | FK | users | no |  | Test account (ON DELETE CASCADE) |
+| `round` | smallint |  |  | no |  | Round, 1 or 2, decided by the server from the Korea date (same rule as `test_satisfaction_scores`) |
+| `severity` | varchar(10) |  |  | no |  | `critical` (can't use the app), `high` (couldn't finish this feature), `medium` (works but looks wrong), `low` (text or layout looks wrong). Same criteria as #369 |
+| `page_path` | varchar(300) |  |  | no |  | Page the tester was on, path and query (starts with `/`) |
+| `content` | varchar(500) |  |  | no |  | What happened, at most 500 characters, never blank (CHECK) |
+| `created_at` | timestamp |  |  | no |  | Saved time |
+
+V39 creates it with CHECKs for round (1, 2), severity, a path starting with `/`, and a non-blank text, plus an index on `user_id`. The text and path are trimmed at both ends and newlines stay. An unknown severity, a blank text, a text over 500 characters, a path not starting with `/` or over 300 characters, or a NUL character (`\u0000`, which PostgreSQL cannot store) is `INVALID_INPUT`. The result SQL is `usability_test_bug_reports.sql` ([metrics-sql](metrics-sql.md#usability-test-bug-reports-460)).
+
 ## Relationships
 
 | Parent | Child | Column | Relation | Parent optional | On parent delete |
@@ -921,6 +986,9 @@ V33 creates this internal queue. There is no public API or created_at column. Af
 | `users` | `manual_ingredient_expenses` | user_id | 1:N | no | CASCADE (the app deletes on withdrawal) |
 | `ingredient_categories` | `manual_ingredient_expenses` | category_id | 1:N | no | RESTRICT |
 | `users` | `receipt_first_applications` | user_id | 1:N | no | CASCADE (the app deletes on withdrawal) |
+| `users` | `test_satisfaction_scores` | user_id | 1:N | no | CASCADE (users rows are never deleted, so rows stay after withdrawal; test accounts only, no personal data) |
+| `users` | `test_satisfaction_reviews` | user_id | 1:N | no | CASCADE (same as `test_satisfaction_scores`) |
+| `users` | `test_bug_reports` | user_id | 1:N | no | CASCADE (same as `test_satisfaction_scores`) |
 | `receipts` | `receipt_items` | receipt_id | 1:N | no | CASCADE (deleted together by the 6-month cleanup) |
 | `ingredient_categories` | `receipt_items` | category_id | 1:N | no | RESTRICT |
 | `users` | `recipes` | user_id | 1:N | no | - (users rows are never deleted; see withdrawal) |
@@ -1026,7 +1094,7 @@ Tables already in `dev` Flyway. Never edit merged migrations; match this ERD wit
 
 Summary: 17 changed, 7 kept, 8 removed, 3 added -> 27 tables in the new ERD. The new tables are `subscriptions` and `subscription_payments` (subscription, 11/22) and `user_sanctions` (operator page, 11/26); `admin_audit_logs` moved from on hold to removed (11/26). The planning ERD writes "16 changed, 7 kept, 9 removed, 3 added -> 26" because it does not list `ingredient_catalog`.
 
-Later additions in #73 (`manual_ingredient_expenses`), #92 (`shared_recipe_weekly_settlements`), #266 (`receipt_first_applications`), and `user_sanctions` (11/26) bring the table inventory documented above to 30; the #296 shared-photo deletion queue brings it to 31.
+Later additions in #73 (`manual_ingredient_expenses`), #92 (`shared_recipe_weekly_settlements`), #266 (`receipt_first_applications`), and `user_sanctions` (11/26) bring the table inventory documented above to 30; the #296 shared-photo deletion queue brings it to 31, the #441 `test_satisfaction_scores` and `test_satisfaction_reviews` bring it to 33, and the #460 `test_bug_reports` brings it to 34.
 
 | Previous table | Status | Added columns | Removed columns | Reason |
 | --- | --- | --- | --- | --- |
@@ -1135,3 +1203,5 @@ In the p1.2 chip order.
 | notifications.type | EXPIRY_SOON / EXPIRED / MEAL_PLAN_COMPLETED meal plan done / MEAL_PLAN_FAILED meal plan failed |
 | receipts.store_code | CU / GS25 / SEVEN_ELEVEN / EMART24 / EMART / HOMEPLUS / LOTTE_MART / COSTCO / TRADERS / HANARO / GS_FRESH / LOTTE_SUPER / EMART_EVERYDAY / HOMEPLUS_EXPRESS (empty when not matched) |
 | unit | PRD appendix A: 9 fridge units (G, KG, ML, L, EA, PACK, BUNCH, PIECE, SHEET); recipes add TBSP, TSP, CUP, PINCH, TO_TASTE. The backend picks the value per ingredient |
+
+Compatibility safeguard (#464): an already-purged HIDDEN post remains owner-denied/content-free even if the flag is accidentally disabled. This does not make disabling the flag safe for other unpurged HIDDEN posts. The expiry scheduler waits for ApplicationReadyEvent, after the legacy-time startup validation succeeds, before running.

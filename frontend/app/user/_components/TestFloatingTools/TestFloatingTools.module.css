@@ -1,0 +1,22 @@
+/* 앱 폭(--layout-max-width) 안 왼쪽 아래(아래 20·왼쪽 16)에 둔다.
+   테스트 중에는 어디서든 누를 수 있게 토스트(--z-toast)보다도 위에 둔다(가장 위).
+   시트·모달이 열려 있으면 그 버튼을 가리지 않게 숨긴다(html[data-dialog-open], hooks/useDialogLayer).
+   빈 영역은 아래 화면을 누를 수 있게 비운다 */
+.tools {
+  position: fixed;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  left: max(
+    var(--layout-gutter),
+    calc((100vw - var(--layout-max-width)) / 2 + var(--layout-gutter))
+  );
+  z-index: calc(var(--z-toast) + 1);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3125rem;
+  pointer-events: none;
+}
+
+:global(html[data-dialog-open]) .tools {
+  display: none;
+}

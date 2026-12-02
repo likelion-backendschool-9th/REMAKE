@@ -1,13 +1,20 @@
-// 식단표 서버 상태(API 38 생성 접수, 39 달력, 40 하루 식단). 식단표 화면·생성 화면이 같이 쓴다(blueprint §5 queryKey 위치).
+// 식단표 서버 상태(API 38 생성 접수, 39 달력, 40 하루 식단, 41 칸 삭제, 42 칸 레시피 교체). 식단표 화면·생성 화면이 같이 쓴다(blueprint §5 queryKey 위치).
+
+import { useEffect } from "react";
 
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api, unwrap } from "@/lib/api/client";
+import { api, isApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { markTestTaskAuto } from "@/lib/test-session";
+
+import { cartKeys } from "./cart";
+import { usageQuotaKeys } from "./usage-quotas";
 
 export type MealPlanCalendarData = components["schemas"]["MealPlanCalendarResponse"];
 export type MealPlanDayData = components["schemas"]["MealPlanDayResponse"];
 export type GenerateMealPlanBody = components["schemas"]["GenerateMealPlanRequest"];
+export type ReplaceMealSlotData = components["schemas"]["ReplaceMealSlotResponse"];
 
 export const mealPlanKeys = {
   all: ["meal-plans"] as const,
@@ -35,10 +42,26 @@ export function mealPlanCalendarQueryOptions(month: string) {
  * 두 곳이 함께 읽을 때(처음 달·알림 진입) 한 번만 받게 0이 아니라 30초로 둔다. 생성 접수 뒤에는 무효화한다
  */
 export function useMealPlanCalendarQuery(month: string | null, options?: { enabled?: boolean }) {
-  return useQuery({
+  const query = useQuery({
     ...mealPlanCalendarQueryOptions(month ?? ""),
     enabled: (options?.enabled ?? true) && month !== null,
   });
+  useAutoCheckMealPlan(hasMeals(query.data));
+  return query;
+}
+
+function hasMeals(data: MealPlanCalendarData | undefined) {
+  return (data?.datesWithMeals.length ?? 0) > 0;
+}
+
+/**
+ * 사용성 테스트(#453): 식단이 들어 있는 달력이 화면에 들어오면(알림으로 들어와도 같은 달력을 읽는다) 식단표 과제를 자동 체크한다.
+ * 테스트 중이 아니면 아무 일도 하지 않는다.
+ */
+function useAutoCheckMealPlan(seen: boolean) {
+  useEffect(() => {
+    if (seen) markTestTaskAuto("meal-plan");
+  }, [seen]);
 }
 
 /**
@@ -46,9 +69,11 @@ export function useMealPlanCalendarQuery(month: string | null, options?: { enabl
  * months 순서대로 받으며, 같은 옵션을 useMealPlanCalendarQuery와 공유한다
  */
 export function useMealPlanCalendarQueries(months: string[]) {
-  return useQueries({
+  const queries = useQueries({
     queries: months.map((month) => mealPlanCalendarQueryOptions(month)),
   });
+  useAutoCheckMealPlan(queries.some((query) => hasMeals(query.data)));
+  return queries;
 }
 
 /** 날짜별 끼니(API 40). date는 "2026-11-17". 칸이 없으면 slots가 빈 목록 */
@@ -77,5 +102,64 @@ export function useGenerateMealPlanMutation() {
     mutationFn: async (body: GenerateMealPlanBody) =>
       unwrap(await api.POST("/api/v1/user/meal-plans/generate", { body })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: mealPlanKeys.all }),
+  });
+}
+
+/** 칸이 이미 없거나 지난 날이 됐으면(다른 기기에서 지움, 자정이 지남) 화면의 식단이 오래된 것이라 다시 받는다 */
+function isStaleSlotError(error: unknown) {
+  return (
+    isApiError(error) && (error.code === "SLOT_NOT_FOUND" || error.code === "PAST_DATE_NOT_ALLOWED")
+  );
+}
+
+/**
+ * 식단 칸 삭제(API 41, #177). 오늘이나 그 뒤 칸만 지울 수 있다(지난 날은 PAST_DATE_NOT_ALLOWED).
+ * 그날 식단이 비면 달력의 식단 있는 날도 바뀌므로 식단표 쿼리를 모두 무효화한다.
+ * 이 칸에서 담긴 장바구니 항목 중 바꾸지 않은 것은 서버가 함께 지워서(#91) 장바구니도 다시 받는다
+ */
+export function useDeleteMealSlotMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (slotId: number) => {
+      unwrap(
+        await api.DELETE("/api/v1/user/meal-plan-slots/{slotId}", { params: { path: { slotId } } }),
+      );
+    },
+    // 식단을 다시 받을 때까지 기다려 끝낸다(지운 줄이 잠깐 되살아나 보이지 않게)
+    onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: cartKeys.all });
+      await queryClient.invalidateQueries({ queryKey: mealPlanKeys.all });
+    },
+    onError: (error) => {
+      if (isStaleSlotError(error))
+        void queryClient.invalidateQueries({ queryKey: mealPlanKeys.all });
+    },
+  });
+}
+
+/**
+ * 식단 칸 레시피 교체(API 42, #177). AI가 새 레시피를 만들고, 성공할 때만 레시피 하루 횟수를 1회 쓴다
+ * (횟수 초과 GENERATION_LIMIT_EXCEEDED, 재료 없음 MEAL_PLAN_NO_INGREDIENTS, AI 실패는 차감 없음).
+ * 새 레시피의 부족한 재료는 장바구니에 담기고(cartAddedCount), 앞 레시피에서 담긴 바꾸지 않은 항목은 지워진다(#91)
+ */
+export function useReplaceMealSlotMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (slotId: number): Promise<ReplaceMealSlotData> =>
+      unwrap(
+        await api.POST("/api/v1/user/meal-plan-slots/{slotId}/replace", {
+          params: { path: { slotId } },
+        }),
+      ),
+    // 새 레시피 이름이 올 때까지 기다려 끝낸다(스피너가 사라진 뒤 옛 이름이 잠깐 보이지 않게)
+    onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: cartKeys.all });
+      void queryClient.invalidateQueries({ queryKey: usageQuotaKeys.all });
+      await queryClient.invalidateQueries({ queryKey: mealPlanKeys.all });
+    },
+    onError: (error) => {
+      if (isStaleSlotError(error))
+        void queryClient.invalidateQueries({ queryKey: mealPlanKeys.all });
+    },
   });
 }

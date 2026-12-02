@@ -21,6 +21,9 @@ Formulas and event names come only from `spec/events.md`. Do not invent alternat
 | --- | --- |
 | [`backend/sql/metrics/core_metrics_m00_m20.sql`](../../backend/sql/metrics/core_metrics_m00_m20.sql) | One file, one SELECT (or small group) per metric |
 | [`backend/sql/metrics/usability_test_tasks.sql`](../../backend/sql/metrics/usability_test_tasks.sql) | Usability test task results (#378), see [Usability test tasks](#usability-test-tasks-378) |
+| [`backend/sql/metrics/usability_test_satisfaction.sql`](../../backend/sql/metrics/usability_test_satisfaction.sql) | Usability test satisfaction scores (#441), see [Usability test satisfaction](#usability-test-satisfaction-441) |
+| [`backend/sql/metrics/usability_test_bug_reports.sql`](../../backend/sql/metrics/usability_test_bug_reports.sql) | Usability test bug reports (#460), see [Usability test bug reports](#usability-test-bug-reports-460) |
+| [`backend/sql/ops/usability_test_round2_cleanup.sql`](../../backend/sql/ops/usability_test_round2_cleanup.sql) | Not a metric: deletes tester01–20 data before the 2nd round (writes, ends in ROLLBACK), see [Before the 2nd round: tester cleanup](#before-the-2nd-round-tester-cleanup) |
 
 ## How to run
 
@@ -88,7 +91,7 @@ Admin APIs 61–63 should reuse the same formulas later; this work does not impl
 
 ## Usability test tasks (#378)
 
-`usability_test_tasks.sql` counts the 12/2 first-round tasks (① receipt registration, ② AI recipe, ③ AI meal plan) per group. Unlike M00–M20 it is limited to test accounts.
+`usability_test_tasks.sql` counts the 12/2 first-round tasks (① AI recipe, ② receipt registration, ③ AI meal plan, the order testers do them since 2026-12-01) per group. Unlike M00–M20 it is limited to test accounts.
 
 | Rule | Value |
 | --- | --- |
@@ -97,7 +100,7 @@ Admin APIs 61–63 should reuse the same formulas later; this work does not impl
 | Window | `[period_from, period_to)` in each block, default 12/2 whole day (Korea local time). Run once per window if groups start at different times |
 | Blocks | U1 attempted / success / abandoned / elapsed seconds per task and group, U2 failure reasons by `error_code`, U3 per-tester detail, U4 check that the task events exist |
 
-Task events: start `receipt_scan_started` / `recipe_generate_started` / `meal_plan_generate_started` (CLIENT), success `receipt_saved` / `recipe_generated` / `meal_plan_generated`, failure `receipt_scan_failed` / `recipe_generate_failed` / `meal_plan_generate_failed` (SERVER). Task ① also reports `receipt_scan_succeeded` (E30) as a mid step.
+Task events: start `receipt_scan_started` / `recipe_generate_started` / `meal_plan_generate_started` (CLIENT), success `receipt_saved` / `recipe_generated` / `meal_plan_generated`, failure `receipt_scan_failed` / `recipe_generate_failed` / `meal_plan_generate_failed` (SERVER). Task ② (receipt) also reports `receipt_scan_succeeded` (E30) as a mid step.
 
 Reading the numbers:
 
@@ -105,8 +108,70 @@ Reading the numbers:
 - Abandoned = started without a success event. `abandoned_with_fail` means a failure was shown; `abandoned_no_result` means no result event at all.
 - Elapsed seconds = first start to first success. The start is the device clock and the success is the server clock, so negative values (clock skew) are left out of median / min / max and counted in `clock_skew_users` (start to success) and `mid_clock_skew_users` (start to E30).
 - A user who retried counts once.
-- If `receipt_saved` (E34) is not deployed, task ① has 0 successes and every user who started shows as abandoned. Read the scan success (E30) as the success: `mid_step_users`, `mid_among_attempted`, and `mid_median_sec` / `mid_min_sec` / `mid_max_sec` (start to E30).
+- If `receipt_saved` (E34) is not deployed, task ② (receipt) has 0 successes and every user who started shows as abandoned. Read the scan success (E30) as the success: `mid_step_users`, `mid_among_attempted`, and `mid_median_sec` / `mid_min_sec` / `mid_max_sec` (start to E30).
 - `success_among_attempted` = users with both a start and a success event. Write "M of the N who attempted" with `attempted_users` and this column; `success_users` can exceed `attempted_users` when a CLIENT start event is lost.
 - For a smoke run on `tester21`–`tester24`, the group label shows "일반인" (general); ignore it, the counts are right.
 - Failure reasons (U2): `OCR_UPSTREAM_ERROR`, `OCR_TIMEOUT`, `AI_UPSTREAM_ERROR`, `AI_TIMEOUT`, `INTERNAL_ERROR` (the meal-plan job's unexpected exception), `SERVICE_UNAVAILABLE` are "server / upstream failure", `AI_INVALID_RESPONSE` is "AI response validation failure", everything else is "user / business rejection".
 - Write results as "M of N people". With 10 per group, small gaps mean nothing.
+
+## Usability test satisfaction (#441)
+
+`usability_test_satisfaction.sql` reads the scores and per-task reviews testers saved after finishing the three tasks (`test_satisfaction_scores`, `test_satisfaction_reviews`, see the ERD). Like `usability_test_tasks.sql` it is limited to test accounts.
+
+| Rule | Value |
+| --- | --- |
+| Accounts | `users.provider = 'TEST'`, `provider_user_id` `tester01`–`tester20` only. Group developer = 01–10, general = 11–20. `tester21`–`tester24` are never counted |
+| Round | `round_no` in each block, default 1 (12/2). 2 is the 12/7 test. The server decides the round from the date. S6 also has `period_from`·`period_to`: for round 2 change them to 2026-12-07 ~ 2026-12-08 as well |
+| Blocks | S0 rows tester01–20 already have before the test (should be 0), S1 answered users, average, and 1–5 distribution per question and group, S2 questions answered per tester (find who skipped the form), S3 average per task and group (testers who answered all 4 questions of the task), S4 rows with a question code outside the 12 (should be empty), S5 per-task review text with the tester and group, S6 scores next to the three task success events per tester |
+
+Reading the numbers:
+
+- Scale 1 (not at all) to 5 (very much). A higher average is better. Questions are grouped by task in the order testers do them: `recipe_*` ① AI recipe, `receipt_*` ② receipt, `meal_*` ③ AI meal plan.
+- Run S2 first. A tester who did not open the form has no rows, so S1 averages count only the people who answered.
+- Write results as "average X.X from N people". With 10 per group, small gaps mean nothing.
+- Review text (S5) is free text. A tester may type personal data by mistake, so read it in the SQL client and do not paste it into issues or chats as it is.
+- The screen does not check that the tester finished the tasks before saving scores (the "완료" check is the tester's own tap, and `/test/rating` can be opened by address). Use S6 (`all_tasks_succeeded`) to separate scores from testers who finished all three tasks from the rest, and say which set a result uses.
+- Before the test (before 12/2), run S0 on the production DB. The server saves every date before 12/7 as round 1, so a score saved earlier by anyone using `tester01`–`tester20` counts as round 1, and that tester is sent to the "already finished" notice (`/test/rating/finished`, #472) instead of the input screen. If S0 shows rows, delete them only after the team agrees: `DELETE FROM test_satisfaction_scores WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`, and the same for `test_satisfaction_reviews`. `tester21`–`tester24` are never counted, so smoke runs with them are safe.
+
+## Usability test bug reports (#460)
+
+`usability_test_bug_reports.sql` reads the bug reports testers send from the "버그 신고" sheet during the test (`test_bug_reports`, see the ERD). Like the other usability test files it is limited to test accounts.
+
+| Rule | Value |
+| --- | --- |
+| Accounts | `users.provider = 'TEST'`, `provider_user_id` `tester01`–`tester20` only. Group developer = 01–10, general = 11–20. `tester21`–`tester24` are never counted |
+| Round | `round_no` in each block, default 1 (12/2). 2 is the 12/7 test. The server decides the round from the date |
+| Blocks | B0 reports tester01–20 already have before the test (should be 0), B1 every report of the round (severity, page, text, tester, group), most severe first, B2 reports and testers per severity and group, B3 reports per page (path without the query) and severity |
+
+Reading the results:
+
+- The tester picks the severity (`critical` can't use the app, `high` couldn't finish this feature, `medium` works but looks wrong, `low` text or layout looks wrong, #369). Re-check it as a team before filing an issue.
+- The text is free input. A tester may type personal data by mistake, so read it in the SQL client and do not paste it into issues or chats as it is. Write the symptom in your own words when filing an issue.
+- Every send is a row, so the same problem may appear twice. B1 lists them by tester and time.
+- If the server save failed, the report stays only on that device's `/test` list, marked "서버 저장 안 됨". Before a device is reset, open `/test` on it and copy only those reports; the others are already in the table.
+- Before the test (before 12/2), run B0 on the production DB. If it shows rows, delete them only after the team agrees: `DELETE FROM test_bug_reports WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`.
+
+## Before the 2nd round: tester cleanup
+
+`backend/sql/ops/usability_test_round2_cleanup.sql` deletes what tester01–20 made in the 1st round (12/2) and puts back the 10 seed fridge ingredients, so the 2nd round (12/7) starts from the same state with the same accounts. It is the only file here that writes, so it lives in `backend/sql/ops/`, not `metrics/`.
+
+| Rule | Value |
+| --- | --- |
+| Deletes | Recipes (with saved and shared copies, including other users' saves of a tester recipe), meal plans, receipts and the same-receipt guard (`receipt_first_applications`), ingredients and their logs, manual expenses, cart, notifications, generation usage (`usage_logs`) |
+| Keeps | `users`, `events`, satisfaction scores and reviews, bug reports (split by `round`), onboarding, plans, admin grants |
+| Images | Receipt and shared-recipe images go to the deletion queues (`receipt_image_deletions`, `shared_recipe_photo_deletions`), as the app does |
+| Seed | Same 10 ingredients as `TestAccountFridgeSeed`; expiry dates count from `seed_base_date` (default 2026-12-07) |
+
+Why:
+
+- The /test meal-plan task is checked automatically as soon as the calendar shows a meal (#453). If the 1st-round plan is still there, a 2nd-round tester gets the check and the "평가 하기" toast (#472) before making a new plan.
+- The meal-plan quota is monthly, and the same receipt image is refused a second time, so without the cleanup the 2nd round would not match the 1st.
+
+Running it:
+
+1. Save the 1st-round results first (`usability_test_tasks.sql`, `usability_test_satisfaction.sql`, `usability_test_bug_reports.sql`).
+2. Check `SHOW timezone;` is `Asia/Seoul`.
+3. Run the whole file on the production DB. It ends in `ROLLBACK`. Step 0 must show 0 for both blockers, and the last result must show 10 ingredients and 0 for everything else per tester. Then change `ROLLBACK` to `COMMIT` and run it again. Get the team's agreement before committing.
+4. Clear `/test` on the testers' devices (browser storage `remake.test.session`).
+
+Checked on the local DB in a rolled-back transaction (4 real users relabeled as tester01–04): every tester ended with 10 ingredients and 0 other rows, and `events`, `users`, and other users' recipes and ingredients did not change.

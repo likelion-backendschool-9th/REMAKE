@@ -9,8 +9,8 @@ import { Chip } from "@/components/Chip/Chip";
 import { Dropdown } from "@/components/Dropdown/Dropdown";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { IconButton } from "@/components/IconButton/IconButton";
+import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
-import { TextButton } from "@/components/TextButton/TextButton";
 
 import { formatIngredientSummary, recipePath } from "../../../_lib/recipe";
 import {
@@ -141,10 +141,7 @@ export function SavedRecipeSection({
       </div>
 
       {errorMessage && !list ? (
-        <div className={styles.errorBox}>
-          <EmptyState className={styles.errorEmpty}>{errorMessage}</EmptyState>
-          {onRetry && <TextButton onClick={onRetry}>다시 시도</TextButton>}
-        </div>
+        <ListErrorState className={styles.empty} message={errorMessage} onRetry={onRetry} />
       ) : !list ? (
         <div className={styles.skeletons} aria-busy="true">
           <Skeleton width="100%" height="2.75rem" />

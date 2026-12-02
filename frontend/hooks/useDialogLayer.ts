@@ -15,14 +15,24 @@ import { useBackToClose } from "./useBackToClose";
 // 막는 방법은 lib/page-scrollbar: 겹쳐 그리는 스크롤바라 막아도 화면 폭이 바뀌지 않는다(가운데 화면이 움직이지 않음).
 let openLayers = 0;
 
+// 시트·모달이 하나라도 열려 있으면 html에 data-dialog-open을 단다.
+// 열린 시트 위에 떠서 버튼을 가리면 안 되는 요소(1·2차 테스트 버튼 등)가 CSS로 숨는다
+const DIALOG_OPEN_ATTR = "data-dialog-open";
+
 function lockScroll() {
-  if (openLayers === 0) setPageScrollLocked(true);
+  if (openLayers === 0) {
+    setPageScrollLocked(true);
+    document.documentElement.setAttribute(DIALOG_OPEN_ATTR, "");
+  }
   openLayers += 1;
 }
 
 function unlockScroll() {
   openLayers -= 1;
-  if (openLayers === 0) setPageScrollLocked(false);
+  if (openLayers === 0) {
+    setPageScrollLocked(false);
+    document.documentElement.removeAttribute(DIALOG_OPEN_ATTR);
+  }
 }
 
 export function useDialogLayer(

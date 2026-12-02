@@ -39,7 +39,7 @@
 | 17 | `meal_plans` | 식단표 | 식단표 생성 요청 한 번과 그 결과(진행 중·완료·실패) | 5 주간 식단표 | 한윤수 | 10 |
 | 18 | `meal_plan_slots` | 식단 칸 | 날짜·끼니별 레시피 한 칸 | 5 주간 식단표 | 한윤수 | 8 |
 | 19 | `cart_items` | 장바구니 | 부족 재료 목록(공유 레시피 저장, 재료 보충으로 부족 재료가 들어간 내 레시피 저장, 식단표 생성 때 자동으로 담김) | 7 공유 공간·장바구니 | 최유리 | 10 |
-| 20 | `shared_recipes` | 공유 레시피 | 공유 공간에 올린 글(완전 익명) | 7 공유 공간·장바구니 | 최유리 | 7 |
+| 20 | `shared_recipes` | 공유 레시피 | 공유 공간에 올린 글(완전 익명) | 7 공유 공간·장바구니 | 최유리 | 9 |
 | 21 | `shared_recipe_reports` | 공유 레시피 신고 | 신고 한 건과 운영자 처리 결과 | 7 공유 공간·장바구니 | 최유리 | 9 |
 | 22 | `shared_recipe_weekly_ranks` | 주간 순위 기록 | 지난주 최종 순위(순위 변동 ↑↓ 계산용) | 7 공유 공간·장바구니 | 최유리 | 6 |
 | 23 | `generation_quota_grants` | 보상 생성 횟수 | 금주의 레시피 1~3위 보상과 운영자 조정으로 준 추가 레시피 생성 횟수 | 7 공유 공간·장바구니 | 최유리 | 12 |
@@ -51,6 +51,9 @@
 | 29 | `shared_recipe_weekly_settlements` | 주간 확정 완료 기록 | 대상이 없는 주도 포함한 주별 완료 기록. 순위·보상 중복 확정 방지 | 7 공유 공간·장바구니 | 최유리 | 2 |
 | 30 | `user_sanctions` | 제재 | 신고 처리로 확정된 위반 한 번마다 한 행(1~4차 제재) | 어드민 운영 | 이상호 | 9 |
 | 31 | `shared_recipe_photo_deletions` | 사진 삭제 큐 | 커밋 후 실제 사진 제거와 실패 재시도 영속 기록(#296) | 7 공유 공간·장바구니 | 최유리 | 2 |
+| 32 | `test_satisfaction_scores` | 테스트 만족도 점수 | 1·2차 사용성 테스트의 질문 코드별 1~5점. 테스트 계정만 저장(#441) | 1 로그인·설정 | 김재연 | 7 |
+| 33 | `test_satisfaction_reviews` | 테스트 만족도 후기 | 1·2차 사용성 테스트의 과제(레시피·영수증·식단표)별 짧은 후기 글 하나. 테스트 계정만 저장(#441) | 1 로그인·설정 | 김재연 | 7 |
+| 34 | `test_bug_reports` | 테스트 버그 신고 | 1·2차 사용성 테스트 중 테스터가 화면에서 보낸 버그 신고(심각도, 페이지, 내용). 테스트 계정만 저장(#460) | 1 로그인·설정 | 김재연 | 7 |
 
 ## 관계도
 
@@ -76,6 +79,9 @@ erDiagram
   users ||--o{ manual_ingredient_expenses : "user_id"
   ingredient_categories ||--o{ manual_ingredient_expenses : "category_id"
   users ||--o{ receipt_first_applications : "user_id"
+  users ||--o{ test_satisfaction_scores : "user_id"
+  users ||--o{ test_satisfaction_reviews : "user_id"
+  users ||--o{ test_bug_reports : "user_id"
   users ||--o{ recipes : "user_id"
   recipes ||--o{ recipe_ingredients : "recipe_id"
   ingredients |o--o{ recipe_ingredients : "ingredient_id"
@@ -320,6 +326,8 @@ erDiagram
     timestamp created_at
     timestamp updated_at
     timestamp edited_at
+    timestamp hidden_at
+    timestamp content_purged_at
   }
   shared_recipe_reports {
     bigint id PK
@@ -712,12 +720,14 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | 아니오 |  | 고유 번호 |
 | `recipe_id` | bigint | FK | recipes | 아니오 |  | 공유한 레시피(같은 레시피는 한 주에 한 번) |
-| `title` | text |  |  | 예 |  | V33: DELETED일 때만 NULL, 그 외에는 공백이 아닌 필수 값 |
-| `image_key` | varchar(255) |  |  | 예 |  | V33: DELETED일 때만 NULL. 이전 키는 실제 파일 정리 성공까지 삭제 큐에 임시 보관 |
+| `title` | text |  |  | 예 |  | V40: DELETED 또는 내용 정리가 끝난 HIDDEN은 NULL, 그 외에는 공백이 아닌 필수 값 |
+| `image_key` | varchar(255) |  |  | 예 |  | V40: DELETED 또는 내용 정리가 끝난 HIDDEN은 NULL. 이전 키는 실제 파일 정리 성공까지 삭제 큐에 임시 보관 |
 | `status` | varchar |  |  | 아니오 | VISIBLE | V33·Java enum에서 VISIBLE/HIDDEN/DELETED 지원. 작성자 삭제는 제목·키를 NULL로 비우고 행 보존 |
 | `created_at` | timestamp |  |  | 아니오 |  | 공유 시각 |
 | `updated_at` | timestamp |  |  | 아니오 |  | 상태·내용 변경 시각 |
-| `edited_at` | timestamp |  |  | 예 | NULL | V37: 작성자의 마지막 제목·사진 수정 시각. 최초 수정 전 NULL이며 상태 변경과 구분 |
+| `edited_at` | timestamp |  |  | 예 | NULL | V41: 작성자의 마지막 제목·사진 수정 시각. 최초 수정 전 NULL이며 상태 변경과 구분 |
+| `hidden_at` | timestamp |  |  | 예 |  | 최초 운영자 숨김 시각(KST); 근거 없는 기존 행은 NULL |
+| `content_purged_at` | timestamp |  |  | 예 |  | HIDDEN 내용의 시스템 정리 시각(최초 숨김+30일 이상) |
 
 작성자 삭제 저장 계약(#296, V33; 주간 확정 연동 #297):
 
@@ -727,7 +737,14 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 - 잠금 순서는 `pg_advisory_xact_lock(230, 1)` → 본인 공유 글 행 → 큐/삭제 상태예요. 저장/취소도 공유 행을 먼저 잠근 뒤 저장·장바구니를 써요. #297에서 주간 확정의 첫 DB 작업으로 같은 권고 잠금을 받아 주 완료 기록 선점·대상 순위 조회·보상보다 앞서도록 했어요. 트랜잭션 종료까지 유지해 삭제가 먼저 커밋되면 제외하고, 확정이 먼저 커밋되면 이후 삭제해도 확정 순위·보상을 보존해요. 롤백은 부분 반영 없이 잠금을 해제해요. 전역 키 하나로 참여하는 삭제·확정을 다른 주까지 직렬화해요. 삭제가 이 잠금을 통과할 수 없으므로 확정 측에 추가 공유 글 행 잠금은 필요 없어요. 확정 행·보상 보존, 공개 과거 조회의 삭제 제외·재순위/대체 지급 금지, 과거 저장 복원 한계를 유지해요.
 - V33은 스키마와 상태 enum을 확장해요. 이전 앱 버전은 DELETED를 해석하지 못하므로 배포·롤백 검토에 반영해야 해요. 스키마 변경만으로 운영자 제재를 구현한 것은 아니에요. #297의 경합 보장은 활성 확정 작업자 모두가 이 잠금을 써야 성립하며 버전 공존·롤백 중 이전 작업자는 참여하지 않아요.
 
-작성자 수정 저장 계약(#455, V37): 기본값·기존 행 채움 없이 nullable `edited_at`을 추가해요. 공백을 정리한 제목이 달라지거나 사진 교체 파일이 명시적으로 제출된 경우에만 주입된 Clock의 시각을 edited_at·updated_at에 함께 기록하며, 무변경 요청은 둘 다 유지해요. created_at·레시피/주 고유값·상태는 유지해요. JPA와 JDBC 조회에 컬럼을 매핑해요. 본인 공유 행을 잠근 뒤 VISIBLE을 확인하고 title/image_key만 변경하며 필수 내용 체크 제약은 유지해요. 이전 사진 키는 같은 트랜잭션에서 기존 삭제 큐에 넣고 커밋 후 정리하며 새 파일은 롤백 시 정리해요. 새 테이블·FK·환경변수·기준 데이터는 필요 없어요. nullable 컬럼 추가는 이전 앱 스키마와 호환되며 병합 전에 최신 dev와 마이그레이션 번호를 다시 확인해야 해요.
+작성자 수정 저장 계약(#455, V41): 기본값·기존 행 채움 없이 nullable `edited_at`을 추가해요. 공백을 정리한 제목이 달라지거나 사진 교체 파일이 명시적으로 제출된 경우에만 주입된 Clock의 시각을 edited_at·updated_at에 함께 기록하며, 무변경 요청은 둘 다 유지해요. created_at·레시피/주 고유값·상태는 유지해요. JPA와 JDBC 조회에 컬럼을 매핑해요. 본인 공유 행을 잠근 뒤 VISIBLE을 확인하고 title/image_key만 변경하며 필수 내용 체크 제약은 유지해요. 이전 사진 키는 같은 트랜잭션에서 기존 삭제 큐에 넣고 커밋 후 정리하며 새 파일은 롤백 시 정리해요. 새 테이블·FK·환경변수·기준 데이터는 필요 없어요. nullable 컬럼 추가는 이전 앱 스키마와 호환되며 병합 전에 최신 dev와 마이그레이션 번호를 다시 확인해야 해요.
+
+숨김 보관·정리 저장 계약(#464, V40; 시행 #473):
+
+- `hidden_at timestamp NULL`: 최초 운영자 숨김 시각(KST). VISIBLE→HIDDEN 때 COALESCE로 한 번만 기록해요. 기존 HIDDEN은 DONE/VIOLATION 신고의 최초 handled_at으로만 보정하며, 근거 없는 행은 NULL로 두고 활성화를 차단해요. updated_at·배포·탈퇴·제재 종료 시각을 대신 쓰지 않아요.
+- `content_purged_at timestamp NULL`: 시스템이 공유 제목·사진 키를 정리한 시각. HIDDEN 상태를 유지하고 두 내용을 NULL로 비워요. 체크 제약은 hidden_at+30일 이상인 정리 시각을 요구해요. VISIBLE은 내용 필수·정리 시각 NULL, 미정리 HIDDEN은 내용 필수, DELETED는 두 내용 NULL이에요. V40의 두 컬럼과 V41의 edited_at을 포함해 공유 테이블은 10개 컬럼이에요. 아래 과거 V33 계약의 HIDDEN 내용 필수 규칙은 미정리 행에만 적용돼요.
+- `(hidden_at, id)` 부분 인덱스는 HIDDEN·미정리 행만 포함해요. 1분 작업이 정확한 30일 경계 이후 최대 50개를 공통 권고 잠금→글 행 SKIP LOCKED 순서로 정리하고 사진 키를 기존 영속 큐에 남겨요. 파일은 커밋 후 지우며 롤백·중복 실행·실패 재시도에 안전해요. 공유 행·원본·타인 저장/즐겨찾기·장바구니 수정 수량·신고/제재/확정 순위/보상 연결과 주간 고유 키는 유지해요.
+- application.yml의 `remake.share.hidden-post-policy.enabled`는 기본 false예요. #473 공지·시행, #465 준비, 구버전 종료 및 기존 숨김 시각 보정을 마친 뒤 true로 바꿔요. 새 환경 변수는 없어요. 활성화 후에는 설정을 끄거나 미호환 구버전으로 되돌리지 않아요. 자동 복원·새 공개 정리 API·원문 복제는 추가하지 않아요.
 
 ### 21. `shared_recipe_reports` 공유 레시피 신고
 
@@ -900,6 +917,53 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 
 V33에서 만드는 내부 큐이며 공개 API·created_at 컬럼은 없어요. 커밋 후 정리는 REQUIRES_NEW를 사용하고 1분 스케줄러가 requested_at/키 순으로 최대 50행을 FOR UPDATE SKIP LOCKED로 재시도해요. 성공(이미 없는 파일 포함)이면 큐 행을 지우고 실패면 requested_at을 뒤로 미뤄요. 여러 앱 슬롯이 함께 실행해도 안전해요. 작성자 탈퇴 후에도 정리 성공까지 키를 유지해요.
 
+### 32. `test_satisfaction_scores` 테스트 만족도 점수 (#441)
+
+1차(12/2)·2차(12/7) 사용성 테스트의 점수예요. 테스트 계정(`users.provider = 'TEST'`)만 저장할 수 있고, 계정·회차·질문마다 한 행이에요. 다시 저장하면 같은 행을 덮어써요. 이벤트가 아니라서 `events`로 보내지 않아요.
+
+| 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | bigint | PK |  | 아니오 |  | 고유 번호 |
+| `user_id` | bigint | FK | users | 아니오 |  | 테스트 계정(ON DELETE CASCADE) |
+| `round` | smallint |  |  | 아니오 |  | 회차 1 또는 2. 서버가 한국 날짜로 정함: 12/7 전이면 1, 12/7부터는 2(`remake.test-account.second-round-start`) |
+| `question_code` | varchar(30) | UK |  | 아니오 |  | 질문 코드 12개 중 하나: `receipt_read`, `receipt_amount`, `receipt_fix`, `receipt_fridge`, `recipe_start`, `recipe_fridge`, `recipe_steps`, `recipe_wait`, `meal_setup`, `meal_notice`, `meal_fit`, `meal_open` |
+| `score` | smallint |  |  | 아니오 |  | 1(전혀 아니에요)~5(아주 그래요) |
+| `created_at` | timestamp |  |  | 아니오 |  | 처음 저장한 시각 |
+| `updated_at` | timestamp |  |  | 아니오 |  | 마지막으로 덮어쓴 시각 |
+
+V37에서 `UNIQUE (user_id, round, question_code)`와 회차(1, 2)·점수(1~5) CHECK와 함께 만들어요. 저장 쿼리는 upsert(`ON CONFLICT DO UPDATE`)라 동시에 요청이 와도 한 행만 남아요. 보낸 질문만 덮어쓰고 나머지는 그대로 둬요. 서버는 12개 질문을 모두 요구하지는 않지만(화면이 막음), 없는 질문 코드·1~5 밖의 점수·같은 코드의 중복은 `INVALID_INPUT`으로 거절해요. 결과 SQL은 `backend/sql/metrics/usability_test_satisfaction.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-만족도-441)).
+
+### 33. `test_satisfaction_reviews` 테스트 만족도 후기 (#441)
+
+1차(12/2)·2차(12/7) 사용성 테스트의 과제별 짧은 후기 글이에요. 테스트 계정만 저장할 수 있고, 계정·회차·과제마다 한 행이에요. 다시 저장하면 덮어쓰고, 글을 비워 보내면 그 행을 지워요(빈 행은 만들지 않음). 글은 이 테이블에만 두고 `events`로 보내지 않으며 AI 프롬프트에도 넣지 않아요. 화면에서 개인정보를 쓰지 말라고 안내해요.
+
+| 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | bigint | PK |  | 아니오 |  | 고유 번호 |
+| `user_id` | bigint | FK | users | 아니오 |  | 테스트 계정(ON DELETE CASCADE) |
+| `round` | smallint |  |  | 아니오 |  | 회차 1 또는 2. 서버가 한국 날짜로 정함(`test_satisfaction_scores`와 같은 규칙) |
+| `task_key` | varchar(10) | UK |  | 아니오 |  | 과제: `recipe`, `receipt`, `meal` |
+| `content` | varchar(500) |  |  | 아니오 |  | 후기 글. 최대 500자이고 공백만 있는 글은 저장하지 않음(CHECK) |
+| `created_at` | timestamp |  |  | 아니오 |  | 처음 저장한 시각 |
+| `updated_at` | timestamp |  |  | 아니오 |  | 마지막으로 덮어쓴 시각 |
+
+V38에서 `UNIQUE (user_id, round, task_key)`와 회차(1, 2)·과제·공백 아님 CHECK와 함께 만들어요. 저장 쿼리는 upsert(`ON CONFLICT DO UPDATE`)예요. 글은 앞뒤 공백을 자르고 줄바꿈은 그대로 둬요. 500자를 넘거나 NUL 문자(`\u0000`, PostgreSQL이 저장하지 못함)가 들어 있으면 `INVALID_INPUT`이에요. 결과 SQL은 `usability_test_satisfaction.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-만족도-441)).
+
+### 34. `test_bug_reports` 테스트 버그 신고 (#460)
+
+1차(12/2)·2차(12/7) 사용성 테스트 중 테스터가 화면에서 남긴 버그 신고예요. 진행자가 DB에서 모아 봐요. 테스트 계정만 저장할 수 있고, 보낼 때마다 한 행이 생기며 고치지 않아요. 글은 이 테이블에만 두고 `events`로 보내지 않으며 AI 프롬프트에도 넣지 않아요. 자유 입력이라 개인정보가 섞일 수 있으니 결과를 이슈나 채팅에 그대로 붙이지 않아요.
+
+| 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | bigint | PK |  | 아니오 |  | 고유 번호 |
+| `user_id` | bigint | FK | users | 아니오 |  | 테스트 계정(ON DELETE CASCADE) |
+| `round` | smallint |  |  | 아니오 |  | 회차 1 또는 2. 서버가 한국 날짜로 정함(`test_satisfaction_scores`와 같은 규칙) |
+| `severity` | varchar(10) |  |  | 아니오 |  | `critical`(앱을 못 쓰겠어요), `high`(이 기능을 못 끝냈어요), `medium`(되기는 하는데 이상해요), `low`(글자나 모양이 이상해요). #369 기준과 같음 |
+| `page_path` | varchar(300) |  |  | 아니오 |  | 신고한 페이지 주소. 경로와 쿼리(`/`로 시작) |
+| `content` | varchar(500) |  |  | 아니오 |  | 무슨 일이 있었는지. 최대 500자이고 공백만 있는 글은 저장하지 않음(CHECK) |
+| `created_at` | timestamp |  |  | 아니오 |  | 저장한 시각 |
+
+V39에서 회차(1, 2)·심각도·`/`로 시작하는 주소·공백 아님 CHECK, `user_id` 인덱스와 함께 만들어요. 글과 주소는 앞뒤 공백을 자르고 줄바꿈은 그대로 둬요. 없는 심각도, 빈 글, 500자를 넘는 글, `/`로 시작하지 않거나 300자를 넘는 주소, NUL 문자(`\u0000`, PostgreSQL이 저장하지 못함)는 `INVALID_INPUT`이에요. 결과 SQL은 `usability_test_bug_reports.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-버그-신고-460)).
 
 ## 관계 목록
 
@@ -920,6 +984,9 @@ V33에서 만드는 내부 큐이며 공개 API·created_at 컬럼은 없어요.
 | `users` | `receipts` | user_id | 1:N | 아니오 | -(users 행은 지우지 않음. 탈퇴 처리 참고) |
 | `users` | `manual_ingredient_expenses` | user_id | 1:N | 아니오 | CASCADE(회원 탈퇴 시에는 앱이 삭제) |
 | `users` | `receipt_first_applications` | user_id | 1:N | 아니오 | CASCADE(회원 탈퇴 시에는 앱이 삭제) |
+| `users` | `test_satisfaction_scores` | user_id | 1:N | 아니오 | CASCADE(users 행은 지우지 않으므로 탈퇴해도 행이 남음. 테스트 계정 전용이고 개인정보 없음) |
+| `users` | `test_satisfaction_reviews` | user_id | 1:N | 아니오 | CASCADE(`test_satisfaction_scores`와 같음) |
+| `users` | `test_bug_reports` | user_id | 1:N | 아니오 | CASCADE(`test_satisfaction_scores`와 같음) |
 | `ingredient_categories` | `manual_ingredient_expenses` | category_id | 1:N | 아니오 | RESTRICT |
 | `receipts` | `receipt_items` | receipt_id | 1:N | 아니오 | CASCADE(6개월 정리 때 같이 삭제) |
 | `ingredient_categories` | `receipt_items` | category_id | 1:N | 아니오 | RESTRICT |
@@ -1026,7 +1093,7 @@ V33에서 만드는 내부 큐이며 공개 API·created_at 컬럼은 없어요.
 
 요약: 변경 17개, 유지 7개, 삭제 8개, 추가 3개 → 새 ERD 27개. 새로 생긴 테이블은 11/22 구독 추가로 생긴 subscriptions, subscription_payments와 11/26 운영자 페이지로 생긴 user_sanctions예요. admin_audit_logs는 보류에서 삭제로 바뀌었어요(11/26). 기획 ERD는 `ingredient_catalog`를 목록에 넣지 않아 "변경 16, 유지 7, 삭제 9, 추가 3 → 26개"로 적어요.
 
-이후 #73의 `manual_ingredient_expenses`, #92의 `shared_recipe_weekly_settlements`, #266의 `receipt_first_applications`, 11/26 `user_sanctions`가 추가되어 위 목록에 문서화한 테이블은 30개였고, #296 공유 사진 삭제 큐를 포함해 31개예요.
+이후 #73의 `manual_ingredient_expenses`, #92의 `shared_recipe_weekly_settlements`, #266의 `receipt_first_applications`, 11/26 `user_sanctions`가 추가되어 위 목록에 문서화한 테이블은 30개였고, #296 공유 사진 삭제 큐를 포함해 31개, #441 `test_satisfaction_scores`·`test_satisfaction_reviews`를 포함해 33개, #460 `test_bug_reports`를 포함해 34개예요.
 
 | 이전 테이블 | 상태 | 추가 컬럼 | 뺀 컬럼 | 이유 |
 | --- | --- | --- | --- | --- |
@@ -1135,3 +1202,5 @@ p1.2 칩 순서 그대로예요.
 | notifications.type | EXPIRY_SOON 소비기한 임박 / EXPIRED 기한 지남 / MEAL_PLAN_COMPLETED 식단표 완성 / MEAL_PLAN_FAILED 식단표 생성 실패 |
 | receipts.store_code | CU / GS25 / SEVEN_ELEVEN / EMART24 / EMART / HOMEPLUS / LOTTE_MART / COSTCO / TRADERS / HANARO / GS_FRESH / LOTTE_SUPER / EMART_EVERYDAY / HOMEPLUS_EXPRESS(못 맞추면 비움) |
 | unit | PRD 부록 A: 냉장고 9개(G·KG·ML·L·EA·PACK·BUNCH·PIECE·SHEET), 레시피는 TBSP·TSP·CUP·PINCH·TO_TASTE 추가. 값은 백엔드가 재료에 맞춰 정함 |
+
+호환 보호(#464): 이미 내용이 정리된 HIDDEN은 설정이 실수로 꺼져도 작성자 접근·삭제를 거절하고 내용을 반환하지 않아요. 아직 정리되지 않은 HIDDEN까지 안전해지는 것은 아니므로 설정 해제를 허용하는 의미는 아니에요. 정리 스케줄러는 기존 숨김 시각의 시작 검증을 통과한 뒤 ApplicationReadyEvent를 받은 후에만 실행해요.

@@ -3,7 +3,6 @@
 import { type ReactNode, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
 import { SheetHeader } from "@/components/SheetHeader/SheetHeader";
 import { useDialogLayer } from "@/hooks/useDialogLayer";
 import { useIsClient } from "@/hooks/useIsClient";
@@ -26,6 +25,7 @@ type BottomSheetProps = {
 /**
  * 피그마 디자인 시스템 > 6. 겹쳐 뜨는 것 > 딤 배경 + 바텀시트.
  * 열림 상태는 화면의 local state로 둔다(URL에 넣지 않음). 뒤로 가기·Esc·딤 누르기로 닫힌다(blueprint §7.1).
+ * 제목 줄(제목 + 닫기)은 위에, 아래 버튼(footer)은 아래에 고정하고 그 사이 내용만 스크롤한다. 스크롤바는 보이지 않는다.
  */
 export function BottomSheet({
   isOpen,
@@ -47,13 +47,12 @@ export function BottomSheet({
   return createPortal(
     <div ref={layerRef} className={styles.layer}>
       <div className={styles.dim} onClick={onClose} aria-hidden="true" />
-      <OverlayScroll
+      <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
         className={styles.sheet}
-        contentClassName={styles.scrollBody}
         data-square={isSquare || undefined}
       >
         <div className={styles.content}>
@@ -64,10 +63,10 @@ export function BottomSheet({
           ) : (
             <SheetHeader title={title} titleId={titleId} onClose={onClose} />
           )}
-          {children}
+          <div className={styles.body}>{children}</div>
         </div>
-        {footer}
-      </OverlayScroll>
+        {footer && <div className={styles.footer}>{footer}</div>}
+      </div>
     </div>,
     document.body,
   );

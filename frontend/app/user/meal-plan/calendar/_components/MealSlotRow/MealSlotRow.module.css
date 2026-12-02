@@ -98,3 +98,18 @@
 .more {
   margin-right: -0.625rem;
 }
+
+/* 지우거나 바꾸는 중: ⋮와 같은 자리(44 상자 가운데, 오른쪽 끝 24)에 스피너 24 */
+.pending {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-right: -0.625rem;
+}
+
+.row[aria-busy] .main {
+  opacity: 0.5;
+}

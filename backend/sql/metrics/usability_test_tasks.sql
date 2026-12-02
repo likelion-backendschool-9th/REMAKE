@@ -16,8 +16,9 @@
 -- 3. Run one block at a time (psql, DBeaver). Write results as "N명 중 M명" (10 per group, so small gaps mean nothing).
 --
 -- Task definition (start CLIENT -> success SERVER, fail SERVER)
---   1 receipt     receipt_scan_started        -> receipt_saved (E34), mid step receipt_scan_succeeded (E30) / receipt_scan_failed (E31)
---   2 AI recipe   recipe_generate_started     -> recipe_generated / recipe_generate_failed
+--   (task order is the order testers do them, 2026-12-01: AI recipe -> receipt -> AI meal plan)
+--   1 AI recipe   recipe_generate_started     -> recipe_generated / recipe_generate_failed
+--   2 receipt     receipt_scan_started        -> receipt_saved (E34), mid step receipt_scan_succeeded (E30) / receipt_scan_failed (E31)
 --   3 AI mealplan meal_plan_generate_started  -> meal_plan_generated / meal_plan_generate_failed
 --
 -- Reading the numbers
@@ -31,7 +32,7 @@
 --   server clock, so a small negative value is clock skew: negative values are left out of the median / min / max
 --   and counted in clock_skew_users (start -> success) and mid_clock_skew_users (start -> E30).
 -- - A user who retried is counted once (first start, first success).
--- - Task 1: if receipt_saved (E34) is not deployed (#102), success_users is 0 and everyone who started shows as
+-- - Task 2 (receipt): if receipt_saved (E34) is not deployed (#102), success_users is 0 and everyone who started shows as
 --   abandoned. Then read the scan success (E30) instead: mid_step_users, mid_among_attempted and the mid_*_sec columns
 --   (start -> E30) are the numbers to report.
 -- - success_among_attempted = users with both a start and a success event. Write "시도한 N명 중 M명" with attempted_users
@@ -49,8 +50,8 @@ WITH params AS (
 	       TIMESTAMP '2026-12-03 00:00:00' AS period_to
 ),
 tasks(task_no, task_name, start_event, success_event, fail_event, mid_event) AS (
-	VALUES (1, '① 영수증 등록',  'receipt_scan_started',       'receipt_saved',       'receipt_scan_failed',        'receipt_scan_succeeded'),
-	       (2, '② AI 레시피',   'recipe_generate_started',    'recipe_generated',    'recipe_generate_failed',     NULL),
+	VALUES (1, '① AI 레시피',   'recipe_generate_started',    'recipe_generated',    'recipe_generate_failed',     NULL),
+	       (2, '② 영수증 등록',  'receipt_scan_started',       'receipt_saved',       'receipt_scan_failed',        'receipt_scan_succeeded'),
 	       (3, '③ AI 식단표',   'meal_plan_generate_started', 'meal_plan_generated', 'meal_plan_generate_failed',  NULL)
 ),
 testers AS (
@@ -117,8 +118,8 @@ WITH params AS (
 	       TIMESTAMP '2026-12-03 00:00:00' AS period_to
 ),
 fails(task_no, task_name, fail_event) AS (
-	VALUES (1, '① 영수증 등록', 'receipt_scan_failed'),
-	       (2, '② AI 레시피',  'recipe_generate_failed'),
+	VALUES (1, '① AI 레시피',  'recipe_generate_failed'),
+	       (2, '② 영수증 등록', 'receipt_scan_failed'),
 	       (3, '③ AI 식단표',  'meal_plan_generate_failed')
 ),
 testers AS (
@@ -157,8 +158,8 @@ WITH params AS (
 	       TIMESTAMP '2026-12-03 00:00:00' AS period_to
 ),
 tasks(task_no, task_name, start_event, success_event, fail_event) AS (
-	VALUES (1, '① 영수증 등록', 'receipt_scan_started',       'receipt_saved',       'receipt_scan_failed'),
-	       (2, '② AI 레시피',  'recipe_generate_started',    'recipe_generated',    'recipe_generate_failed'),
+	VALUES (1, '① AI 레시피',  'recipe_generate_started',    'recipe_generated',    'recipe_generate_failed'),
+	       (2, '② 영수증 등록', 'receipt_scan_started',       'receipt_saved',       'receipt_scan_failed'),
 	       (3, '③ AI 식단표',  'meal_plan_generate_started', 'meal_plan_generated', 'meal_plan_generate_failed')
 ),
 testers AS (
@@ -195,13 +196,13 @@ WITH params AS (
 	       TIMESTAMP '2026-12-03 00:00:00' AS period_to
 ),
 expected(task_no, event_name, source) AS (
-	VALUES (1, 'receipt_scan_started',       'CLIENT'),
-	       (1, 'receipt_scan_succeeded',     'SERVER'),
-	       (1, 'receipt_scan_failed',        'SERVER'),
-	       (1, 'receipt_saved',              'SERVER'),
-	       (2, 'recipe_generate_started',    'CLIENT'),
-	       (2, 'recipe_generated',           'SERVER'),
-	       (2, 'recipe_generate_failed',     'SERVER'),
+	VALUES (1, 'recipe_generate_started',    'CLIENT'),
+	       (1, 'recipe_generated',           'SERVER'),
+	       (1, 'recipe_generate_failed',     'SERVER'),
+	       (2, 'receipt_scan_started',       'CLIENT'),
+	       (2, 'receipt_scan_succeeded',     'SERVER'),
+	       (2, 'receipt_scan_failed',        'SERVER'),
+	       (2, 'receipt_saved',              'SERVER'),
 	       (3, 'meal_plan_generate_started', 'CLIENT'),
 	       (3, 'meal_plan_generated',        'SERVER'),
 	       (3, 'meal_plan_generate_failed',  'SERVER')

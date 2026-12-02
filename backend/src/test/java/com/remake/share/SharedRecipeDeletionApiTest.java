@@ -89,7 +89,8 @@ class SharedRecipeDeletionApiTest extends IntegrationTestSupport {
 		mockMvc.perform(get(ROOT + "/mine").param("size", "1").requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.content[0].id").value(hidden))
 				.andExpect(jsonPath("$.content[0].status").value("HIDDEN"))
-				.andExpect(jsonPath("$.content[0].imageUrl").isEmpty()).andExpect(jsonPath("$.content[0].canDelete").value(true))
+				.andExpect(jsonPath("$.content[0].imageUrl").isEmpty()).andExpect(jsonPath("$.content[0].title").isEmpty())
+				.andExpect(jsonPath("$.content[0].canDelete").value(false)).andExpect(jsonPath("$.content[0].canEdit").value(false))
 				.andExpect(jsonPath("$.content[0].userId").doesNotExist()).andExpect(jsonPath("$.totalElements").value(2))
 				.andExpect(jsonPath("$.hasNext").value(true));
 		mockMvc.perform(get(ROOT + "/mine").param("size", "1").param("page", "1")
@@ -113,21 +114,23 @@ class SharedRecipeDeletionApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 숨김글은_작성자만_상세삭제에_진입하고_사진은_노출하지않는다() throws Exception {
+	void 숨김글은_작성자에게_안내만_제공하고_삭제와_사진을_차단한다() throws Exception {
 		Long user = createUser(); Long other = createUser(); Long id = post(user, recipe(user));
 		mockMvc.perform(get(ROOT + "/" + id).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, other))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.canDelete").value(false));
 		jdbcTemplate.update("UPDATE shared_recipes SET status = 'HIDDEN' WHERE id = ?", id);
 		mockMvc.perform(get(ROOT + "/" + id).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user))
-				.andExpect(status().isOk()).andExpect(jsonPath("$.canDelete").value(true))
-				.andExpect(jsonPath("$.imageUrl").isEmpty()).andExpect(jsonPath("$.authorId").doesNotExist());
+				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"))
+				.andExpect(jsonPath("$.details.status").value("HIDDEN"))
+				.andExpect(jsonPath("$.details.canDelete").value(false)).andExpect(jsonPath("$.details.canEdit").value(false))
+				.andExpect(jsonPath("$.title").doesNotExist()).andExpect(jsonPath("$.ingredients").doesNotExist());
 		mockMvc.perform(get(ROOT + "/" + id).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, other))
 				.andExpect(status().isNotFound());
 		mockMvc.perform(get("/api/v1/user/shared-recipe-photos/" + id).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user))
 				.andExpect(status().isNotFound());
 		mockMvc.perform(delete(ROOT + "/" + id).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user))
-				.andExpect(status().isNoContent());
-		deleted(id);
+				.andExpect(status().isForbidden());
+		assertThat(jdbcTemplate.queryForObject("SELECT status FROM shared_recipes WHERE id = ?", String.class, id)).isEqualTo("HIDDEN");
 	}
 
 	@Test

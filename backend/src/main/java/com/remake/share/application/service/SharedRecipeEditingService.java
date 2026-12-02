@@ -30,6 +30,7 @@ class SharedRecipeEditingService implements UpdateSharedRecipeUseCase {
 	private final SharedRecipePhotoDeletionPort pending;
 	private final SharedRecipePhotoDeletionService cleanup;
 	private final CheckUserSanctionUseCase sanctions;
+	private final HiddenSharedRecipePolicy hiddenPolicy;
 	private final Clock clock;
 
 	@Override
@@ -41,8 +42,13 @@ class SharedRecipeEditingService implements UpdateSharedRecipeUseCase {
 		}
 		// 운영자 숨김·삭제·저장과 같은 글 행을 잠그고, 최신 상태에서 권한을 확인한다.
 		SharedRecipe post = posts.lockOwned(userId, id)
-				.filter(p -> p.status() == SharedRecipe.Status.VISIBLE)
 				.orElseThrow(() -> new BusinessException(ErrorCode.SHARED_RECIPE_NOT_FOUND));
+		if (hiddenPolicy.restricts(post)) {
+			throw hiddenPolicy.denied();
+		}
+		if (post.status() != SharedRecipe.Status.VISIBLE) {
+			throw new BusinessException(ErrorCode.SHARED_RECIPE_NOT_FOUND);
+		}
 		if (sanctions.isAccountSuspended(userId)) {
 			throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
 		}

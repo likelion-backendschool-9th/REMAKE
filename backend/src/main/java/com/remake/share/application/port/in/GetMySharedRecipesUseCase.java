@@ -10,7 +10,7 @@ public interface GetMySharedRecipesUseCase {
 	PageResponse<Item> getMine(Long userId, int page, int size);
 
 	@Schema(name = "MySharedRecipeItem")
-	record Item(Long id, String title, @Schema(nullable = true) String imageUrl,
+	record Item(Long id, @Schema(nullable = true) String title, @Schema(nullable = true) String imageUrl,
 			SharedRecipe.Status status, LocalDateTime sharedAt, boolean canDelete, boolean canEdit,
 			@Schema(nullable = true) LocalDateTime editedAt) { }
 }

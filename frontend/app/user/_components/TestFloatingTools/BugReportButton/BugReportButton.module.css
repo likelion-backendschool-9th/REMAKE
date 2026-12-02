@@ -1,0 +1,82 @@
+/* 위치는 TestFloatingTools가 정한다("과제 리스트" 위). 피그마: 어두운 알약, Medium 12px, 위아래 6 좌우 10 */
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6) var(--space-10);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-toast);
+  color: var(--color-text-on-color);
+  font: var(--font-assist);
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-20);
+}
+
+.field,
+.levels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.label {
+  color: var(--color-text-title);
+  font: var(--font-content-strong);
+}
+
+/* 읽기 전용 주소. 길면 줄을 바꿔 다 보여 준다 */
+.address {
+  margin: 0;
+  padding: var(--space-12);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-body);
+  font: var(--font-assist);
+  overflow-wrap: anywhere;
+}
+
+.textarea {
+  width: 100%;
+  min-height: 6.5rem;
+  padding: var(--space-12);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-surface);
+  color: var(--color-text-body);
+  font: var(--font-content);
+  resize: vertical;
+}
+
+.textarea:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 1px;
+}
+
+.toastArea {
+  position: fixed;
+  right: 0;
+  bottom: calc(var(--space-24) + env(safe-area-inset-bottom));
+  left: 0;
+  z-index: var(--z-toast);
+  width: 100%;
+  max-width: var(--layout-max-width);
+  margin: 0 auto;
+  padding: 0 var(--layout-gutter);
+  pointer-events: none;
+}

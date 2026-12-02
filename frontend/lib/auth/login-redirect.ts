@@ -1,6 +1,6 @@
 // 로그인 화면으로 보내기와 로그인 뒤 돌아갈 주소(blueprint §5: 로그인이 풀리면 쿼리 캐시를 비우고
 // /public/auth/login으로 이동, 로그인 후 원래 주소로 돌아옴). 돌아갈 주소는 로그인 화면 주소의 ?next=에 담는다.
-// ?next=를 읽어 돌아가는 쪽은 소셜 로그인 연동(#95)에서 붙인다. /user·/admin 경로(PROTECTED_PATH)만 따라야 한다.
+// 소셜 로그인(#95)이 ?next=를 읽어 인증을 다녀온 뒤 돌아간다. /user·/admin 경로(PROTECTED_PATH)만 따른다(safeNextPath).
 
 import type { QueryClient } from "@tanstack/react-query";
 
@@ -21,6 +21,15 @@ let redirecting = false;
 
 export function loginUrl(next: string | null): string {
   return next ? `${LOGIN_PATH}?${NEXT_PARAM}=${encodeURIComponent(next)}` : LOGIN_PATH;
+}
+
+/**
+ * 로그인 화면 주소(search, 예: "?next=%2Fuser%2Ffridge")의 돌아갈 주소. 우리 앱의 /user·/admin 경로만 받는다.
+ * 다른 사이트 주소(https://…, //…)나 공개 화면은 null이라 로그인 뒤 기본 화면으로 간다
+ */
+export function readNextPath(search: string): string | null {
+  const next = new URLSearchParams(search).get(NEXT_PARAM);
+  return next && PROTECTED_PATH.test(next) ? next : null;
 }
 
 /**

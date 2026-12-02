@@ -1,10 +1,16 @@
 "use client";
 
-import { useId, useSyncExternalStore } from "react";
+import { useEffect, useId, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
 import { SocialLoginButton } from "@/components/SocialLoginButton/SocialLoginButton";
+import { Toast } from "@/components/Toast/Toast";
+import { useTimedToast } from "@/hooks/useTimedToast";
+import { LOGIN_PATH, readNextPath } from "@/lib/auth/login-redirect";
+import { getErrorMessageByCode } from "@/lib/error-messages";
+import { track } from "@/lib/events";
+import { subscribeFlashToast, takeFlashToast } from "@/lib/flash-toast";
 import { PRIVACY_POLICY_PATH, TERMS_OF_SERVICE_PATH } from "@/lib/legal/paths";
 import { PRIVACY_POLICY } from "@/lib/legal/privacy-policy";
 import { TERMS_OF_SERVICE } from "@/lib/legal/terms-of-service";
@@ -14,7 +20,8 @@ import {
   SOCIAL_PROVIDERS,
   type SocialProvider,
   subscribeRecentProvider,
-} from "../../_lib/recent-provider";
+} from "../../../_lib/recent-provider";
+import { startSocialLogin } from "../../../_lib/social-auth";
 
 import styles from "./LoginContainer.module.css";
 
@@ -25,14 +32,40 @@ type LoginContainerProps = {
 
 /**
  * p1 로그인 화면. 화면 가운데에 로고, 소셜 로그인 버튼(최근 로그인 말풍선), 약관 링크.
+ * 버튼을 누르면 그 제공자 인증 화면으로 가고, 돌아오는 화면(/public/auth/callback/{provider})이 로그인한다(#95).
+ * 인증 취소·실패는 이 화면으로 돌아와 오류 토스트가 뜬다.
  * 이용 약관·개인정보 처리방침은 공개 페이지로 연다(구글 로그인 동의 화면에 그 주소를 넣는다).
- * 상태: 기본 / 최근 로그인(p1-로그인-최근 로그인).
+ * 상태: 기본 / 최근 로그인(p1-로그인-최근 로그인) / 로그인 실패 토스트.
  */
 export function LoginContainer({ recentProvider }: LoginContainerProps) {
   const bubbleId = useId();
   // 서버 렌더링에서는 말풍선 없이 그리고, 브라우저에서 저장된 값을 읽는다
   const storedRecent = useSyncExternalStore(subscribeRecentProvider, getRecentProvider, () => null);
   const recent = recentProvider === undefined ? storedRecent : recentProvider;
+  const toast = useTimedToast<string>();
+  const { show } = toast;
+
+  // 돌아오는 화면이 남긴 실패 토스트(취소·인증 실패·정지 계정 등)를 띄운다
+  useEffect(() => {
+    const showPending = () => {
+      const pending = takeFlashToast(LOGIN_PATH);
+      if (pending) show(pending.message);
+    };
+    showPending();
+    return subscribeFlashToast(showPending);
+  }, [show]);
+
+  const handleLogin = (provider: SocialProvider) => {
+    // E08: 버튼을 누른 때. 로그인 전이라 이 탭에 쌓아 두고 로그인 뒤 보낸다
+    track("login_started", { provider, is_recent_provider: recent === provider });
+    const url = startSocialLogin(provider, readNextPath(window.location.search));
+    if (!url) {
+      // 앱 키가 빠진 배포(설정 실수)이거나 저장소를 못 쓰는 브라우저
+      show(getErrorMessageByCode("OAUTH_FAILED"));
+      return;
+    }
+    window.location.assign(url);
+  };
 
   return (
     <main className={styles.main}>
@@ -52,10 +85,10 @@ export function LoginContainer({ recentProvider }: LoginContainerProps) {
                     최근 로그인
                   </span>
                 )}
-                {/* TODO: 소셜 로그인 연동(제공자 인증 → callback → API 1)과 E08 login_started는 다음 작업에서 붙인다 */}
                 <SocialLoginButton
                   provider={provider}
                   aria-describedby={isRecent ? bubbleId : undefined}
+                  onClick={() => handleLogin(provider)}
                 />
               </div>
             );
@@ -70,6 +103,15 @@ export function LoginContainer({ recentProvider }: LoginContainerProps) {
             {PRIVACY_POLICY.title}
           </Link>
         </div>
+      </div>
+
+      {/* 문구를 바꿔 끼우면 읽히도록 항상 그려 두는 영역(blueprint §6.3) */}
+      <div className={styles.toastArea} role="status" aria-live="polite">
+        {toast.value && (
+          <Toast variant="error" isLeaving={toast.isLeaving} onLeft={toast.remove}>
+            {toast.value}
+          </Toast>
+        )}
       </div>
     </main>
   );

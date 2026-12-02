@@ -1,0 +1,10 @@
+/* 소셜 인증에서 돌아와 로그인하는 잠깐: 화면 가운데 로딩만(피그마 없음) */
+.main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 100dvh;
+  background: var(--color-bg-surface);
+}

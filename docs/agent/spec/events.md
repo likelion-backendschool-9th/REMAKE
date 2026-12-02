@@ -385,3 +385,7 @@ Values for `screen`, `screen_name`, and `previous_screen`. Screens marked "scree
 - #299 must check the existing event/screen contract before adding tracking for the owner's list/deletion UI. Any new tracking decision must be documented explicitly; never log author identifiers, shared titles/photos or other free text as event properties.
 
 - Author editing (#455) does not publish SHARED_RECIPE_PUBLISHED or introduce an edit event/screen code. Editing is not a new share. FE #299 must not send titles, photos, filenames or other free text as event properties.
+
+## Hidden-content expiry (#464)
+
+Internal 30-day hidden-content cleanup emits no new event. Do not emit share publication/deletion or reward-grant events for expiry; preserve existing history/settled rewards. No free text, content snapshot, title or image key enters an analytics event.

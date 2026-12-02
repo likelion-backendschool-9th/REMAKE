@@ -4,14 +4,13 @@ import { useEffect, useRef, useState } from "react";
 
 import { AddIcon } from "@solar-icons/react/linear";
 
-import { Button } from "@/components/Button/Button";
 import { Chip } from "@/components/Chip/Chip";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { ExpiryLabel, type ExpiryStatus } from "@/components/ExpiryLabel/ExpiryLabel";
 import { IconButton } from "@/components/IconButton/IconButton";
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
+import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
-import { ResultState } from "@/components/ResultState/ResultState";
 import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { Toast } from "@/components/Toast/Toast";
@@ -51,8 +50,17 @@ import { UseIngredientSheet, type UseKind } from "../UseIngredientSheet/UseIngre
 import styles from "./FridgeContainer.module.css";
 
 const LIST_PATH = "/user/fridge/ingredients";
-const STORAGE_OPTIONS = STORAGES.map(({ code, label }) => ({ value: code, label }));
-const CATEGORY_OPTIONS = CATEGORIES.map(({ code, name }) => ({ value: code, label: name }));
+/** 위치·종류 시트 맨 위 "전체". 고르면 그 거르기를 풀고 모든 재료를 보인다 */
+const ALL = "ALL";
+const ALL_OPTION = { value: ALL, label: "전체" } as const;
+const STORAGE_OPTIONS = [
+  ALL_OPTION,
+  ...STORAGES.map(({ code, label }) => ({ value: code, label })),
+];
+const CATEGORY_OPTIONS = [
+  ALL_OPTION,
+  ...CATEGORIES.map(({ code, name }) => ({ value: code, label: name })),
+];
 
 /** 위치·종류 거르기는 한 번에 하나만(domain-rules 2) */
 type PlaceFilter =
@@ -212,6 +220,11 @@ export function FridgeContainer({
       });
     }
   };
+  // 시트에서 "전체"를 고르면 그 종류(위치·종류)의 거르기만 푼다. 다른 쪽 거르기는 그대로 둔다
+  const clearPlace = (kind: PlaceFilter["kind"]) => {
+    setPlaceFilter((prev) => (prev?.kind === kind ? null : prev));
+    setSheet(null);
+  };
   // 목록 제목: 단계를 골랐으면 그 단계, 아니면 위험 재료 개수(피그마 p2-냉장고)
   const titleStatus = statusFilter ?? "DANGER";
   const titleCount = statusFilter ? visible.length : counts.DANGER;
@@ -304,40 +317,26 @@ export function FridgeContainer({
           </div>
 
           <div className={styles.filters}>
-            {/* 고른 칩을 다시 누르면 거르기를 풀고 전체로(토글) */}
-            <Chip
-              isSelected={placeFilter?.kind === "storage"}
-              onClick={() =>
-                placeFilter?.kind === "storage" ? setPlaceFilter(null) : setSheet("location")
-              }
-            >
+            {/* 고른 칩을 눌러도 시트를 연다. 거르기를 풀려면 시트 맨 위 "전체"를 고른다 */}
+            <Chip isSelected={placeFilter?.kind === "storage"} onClick={() => setSheet("location")}>
               {storageLabel}
             </Chip>
             <Chip
               isSelected={placeFilter?.kind === "category"}
-              onClick={() =>
-                placeFilter?.kind === "category" ? setPlaceFilter(null) : setSheet("category")
-              }
+              onClick={() => setSheet("category")}
             >
               {categoryLabel}
             </Chip>
           </div>
 
           {loadError ? (
-            <ResultState
-              variant="error"
-              title="재료를 불러오지 못했어요"
-              description={getErrorMessage(loadError)}
-              action={
-                <Button
-                  onClick={() => {
-                    void listQuery.refetch();
-                    void summaryQuery.refetch();
-                  }}
-                >
-                  다시 시도
-                </Button>
-              }
+            <ListErrorState
+              message={getErrorMessage(loadError)}
+              onRetry={() => {
+                void listQuery.refetch();
+                void summaryQuery.refetch();
+              }}
+              isRetrying={listQuery.isFetching}
             />
           ) : isLoading || isListStale ? (
             <div className={styles.skeletons}>
@@ -378,17 +377,25 @@ export function FridgeContainer({
         onClose={() => setSheet(null)}
         title="재료 위치"
         options={STORAGE_OPTIONS}
-        defaultValues={placeFilter?.kind === "storage" ? [placeFilter.value] : []}
-        onConfirm={([value]) => selectPlace({ kind: "storage", value })}
+        defaultValues={placeFilter?.kind === "storage" ? [placeFilter.value] : [ALL]}
+        onConfirm={([value]) =>
+          value === undefined || value === ALL
+            ? clearPlace("storage")
+            : selectPlace({ kind: "storage", value })
+        }
       />
       <SelectSheet
         isOpen={sheet === "category"}
         onClose={() => setSheet(null)}
         title="재료 종류"
         options={CATEGORY_OPTIONS}
-        defaultValues={placeFilter?.kind === "category" ? [placeFilter.value] : []}
+        defaultValues={placeFilter?.kind === "category" ? [placeFilter.value] : [ALL]}
         confirmLabel="완료"
-        onConfirm={([value]) => selectPlace({ kind: "category", value })}
+        onConfirm={([value]) =>
+          value === undefined || value === ALL
+            ? clearPlace("category")
+            : selectPlace({ kind: "category", value })
+        }
       />
 
       {/* 문구를 바꿔 끼우면 읽히도록 항상 그려 두는 영역(blueprint §6.3) */}

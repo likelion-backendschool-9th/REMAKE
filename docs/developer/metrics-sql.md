@@ -21,6 +21,9 @@
 | --- | --- |
 | [`backend/sql/metrics/core_metrics_m00_m20.sql`](../../backend/sql/metrics/core_metrics_m00_m20.sql) | 지표마다 SELECT 블록이 있는 단일 파일 |
 | [`backend/sql/metrics/usability_test_tasks.sql`](../../backend/sql/metrics/usability_test_tasks.sql) | 사용성 테스트 과제 결과(#378), [사용성 테스트 과제](#사용성-테스트-과제-378) 참고 |
+| [`backend/sql/metrics/usability_test_satisfaction.sql`](../../backend/sql/metrics/usability_test_satisfaction.sql) | 사용성 테스트 만족도 점수(#441), [사용성 테스트 만족도](#사용성-테스트-만족도-441) 참고 |
+| [`backend/sql/metrics/usability_test_bug_reports.sql`](../../backend/sql/metrics/usability_test_bug_reports.sql) | 사용성 테스트 버그 신고(#460), [사용성 테스트 버그 신고](#사용성-테스트-버그-신고-460) 참고 |
+| [`backend/sql/ops/usability_test_round2_cleanup.sql`](../../backend/sql/ops/usability_test_round2_cleanup.sql) | 지표가 아님: 2차 전에 tester01~20의 데이터를 지움(쓰기, 끝은 ROLLBACK), [2차 전: 테스터 데이터 정리](#2차-전-테스터-데이터-정리) 참고 |
 
 ## 실행 방법
 
@@ -88,7 +91,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 
 ## 사용성 테스트 과제 (#378)
 
-`usability_test_tasks.sql`은 12/2 1차 사용성 테스트의 과제(① 영수증 등록, ② AI 레시피, ③ AI 식단표) 결과를 그룹별로 셉니다. M00–M20과 달리 테스트 계정만 대상으로 합니다.
+`usability_test_tasks.sql`은 12/2 1차 사용성 테스트의 과제(① AI 레시피, ② 영수증 등록, ③ AI 식단표, 2026-12-01부터 테스터가 하는 순서) 결과를 그룹별로 셉니다. M00–M20과 달리 테스트 계정만 대상으로 합니다.
 
 | 규칙 | 값 |
 | --- | --- |
@@ -97,7 +100,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 | 기간 | 블록마다 `[period_from, period_to)`, 기본값은 12/2 하루(한국 시각). 그룹이 다른 시각에 시작하면 시간대마다 따로 실행 |
 | 블록 | U1 과제·그룹별 시도·성공·이탈·걸린 시간(초), U2 `error_code`별 실패 이유, U3 테스터별 상세, U4 과제 이벤트가 쌓였는지 확인 |
 
-과제 이벤트: 시작은 `receipt_scan_started` / `recipe_generate_started` / `meal_plan_generate_started`(CLIENT), 성공은 `receipt_saved` / `recipe_generated` / `meal_plan_generated`, 실패는 `receipt_scan_failed` / `recipe_generate_failed` / `meal_plan_generate_failed`(SERVER)입니다. 과제 ①은 중간 단계로 `receipt_scan_succeeded`(E30)도 함께 셉니다.
+과제 이벤트: 시작은 `receipt_scan_started` / `recipe_generate_started` / `meal_plan_generate_started`(CLIENT), 성공은 `receipt_saved` / `recipe_generated` / `meal_plan_generated`, 실패는 `receipt_scan_failed` / `recipe_generate_failed` / `meal_plan_generate_failed`(SERVER)입니다. 과제 ②(영수증)는 중간 단계로 `receipt_scan_succeeded`(E30)도 함께 셉니다.
 
 숫자 읽는 법:
 
@@ -105,8 +108,70 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 - 이탈 = 시작했지만 성공 이벤트가 없는 사용자. `abandoned_with_fail`은 실패 화면까지 본 경우, `abandoned_no_result`는 결과 이벤트가 전혀 없는 경우입니다.
 - 걸린 시간 = 첫 시작부터 첫 성공까지(초). 시작은 기기 시계, 성공은 서버 시계라 음수(시계 어긋남)는 중앙값·최솟값·최댓값에서 빼고 `clock_skew_users`(시작~성공)와 `mid_clock_skew_users`(시작~E30)로 셉니다.
 - 다시 시도한 사용자도 한 명으로 셉니다.
-- `receipt_saved`(E34)가 배포되지 않았으면 과제 ①은 성공이 0명이고 시작한 사람이 모두 이탈로 나옵니다. 이때는 스캔 성공(E30)을 성공으로 읽습니다: `mid_step_users`, `mid_among_attempted`, `mid_median_sec`·`mid_min_sec`·`mid_max_sec`(시작부터 E30까지).
+- `receipt_saved`(E34)가 배포되지 않았으면 과제 ②(영수증)는 성공이 0명이고 시작한 사람이 모두 이탈로 나옵니다. 이때는 스캔 성공(E30)을 성공으로 읽습니다: `mid_step_users`, `mid_among_attempted`, `mid_median_sec`·`mid_min_sec`·`mid_max_sec`(시작부터 E30까지).
 - `success_among_attempted`는 시작 이벤트도 있고 성공 이벤트도 있는 사용자 수입니다. `attempted_users`와 이 열로 "시도한 N명 중 M명"을 적습니다. CLIENT 시작 이벤트가 유실되면 `success_users`가 `attempted_users`보다 클 수 있습니다.
 - `tester21`~`tester24`로 스모크를 돌리면 그룹 이름은 "일반인"으로 찍힙니다. 무시해도 됩니다. 숫자는 맞습니다.
 - 실패 이유(U2): `OCR_UPSTREAM_ERROR`, `OCR_TIMEOUT`, `AI_UPSTREAM_ERROR`, `AI_TIMEOUT`, `INTERNAL_ERROR`(식단표 생성 작업의 예상 못 한 예외), `SERVICE_UNAVAILABLE`은 "서버·외부 장애", `AI_INVALID_RESPONSE`는 "AI 응답 검증 실패", 그 밖은 "사용자·업무 거절"로 나눕니다.
 - 결과는 "N명 중 M명"으로 적습니다. 그룹당 10명이라 작은 차이는 의미를 두지 않습니다.
+
+## 사용성 테스트 만족도 (#441)
+
+`usability_test_satisfaction.sql`은 테스터가 과제 3개를 끝낸 뒤 저장한 점수와 과제별 후기(`test_satisfaction_scores`, `test_satisfaction_reviews`, ERD 참고)를 읽습니다. `usability_test_tasks.sql`처럼 테스트 계정만 대상으로 합니다.
+
+| 규칙 | 값 |
+| --- | --- |
+| 계정 | `users.provider = 'TEST'`, `provider_user_id`가 `tester01`~`tester20`만. 그룹은 개발자=01~10, 일반인=11~20. `tester21`~`tester24`는 세지 않음 |
+| 회차 | 블록마다 `round_no`, 기본값 1(12/2). 2는 12/7 테스트. 회차는 서버가 날짜로 정함. S6은 `period_from`·`period_to`도 있어 2차는 2026-12-07 ~ 2026-12-08로 같이 바꿈 |
+| 블록 | S0 테스트 전에 tester01~20이 이미 가진 행(0이어야 함), S1 질문·그룹별 응답 인원·평균·1~5점 분포, S2 테스터별 답한 질문 수(폼을 건너뛴 사람 찾기), S3 과제·그룹별 평균(그 과제 질문 4개에 모두 답한 테스터), S4 12개 밖의 질문 코드가 있는지(비어 있어야 함), S5 과제별 후기 글(테스터·그룹 포함), S6 테스터별 점수와 과제 3개 성공 이벤트 나란히 보기 |
+
+숫자 읽는 법:
+
+- 척도는 1(전혀 아니에요)~5(아주 그래요). 평균이 높을수록 좋습니다. 질문은 테스터가 하는 순서대로 과제별로 묶여 있습니다: `recipe_*` ① AI 레시피, `receipt_*` ② 영수증, `meal_*` ③ AI 식단표.
+- S2를 먼저 실행합니다. 폼을 열지 않은 테스터는 행이 없으므로 S1 평균은 답한 사람만 셉니다.
+- 결과는 "N명 평균 X.X점"으로 적습니다. 그룹당 10명이라 작은 차이는 의미를 두지 않습니다.
+- 후기 글(S5)은 자유 입력입니다. 테스터가 실수로 개인정보를 쓸 수 있으니 SQL 도구에서만 읽고, 이슈나 채팅에 그대로 붙여 넣지 않습니다.
+- 화면은 테스터가 과제를 끝냈는지 확인하지 않고 점수를 저장합니다("완료"는 테스터가 직접 누르는 체크이고, `/test/rating`은 주소로 바로 열 수 있습니다). S6의 `all_tasks_succeeded`로 과제 3개를 모두 끝낸 테스터의 점수와 나머지를 나누고, 결과를 적을 때 어느 쪽을 쓴 값인지 밝힙니다.
+- 테스트 전(12/2 전)에 운영 DB에서 S0을 실행합니다. 서버는 12/7 전 날짜를 모두 1차로 저장하므로, 그전에 누가 `tester01`~`tester20`으로 점수를 저장해 두면 1차 결과에 들어가고 그 테스터는 입력 화면 대신 평가를 마친 안내(`/test/rating/finished`, #472)로 넘어갑니다. S0에 행이 나오면 팀이 합의한 뒤에만 지웁니다: `DELETE FROM test_satisfaction_scores WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`, `test_satisfaction_reviews`도 같은 방식입니다. `tester21`~`tester24`는 세지 않으므로 이 계정으로 하는 스모크는 안전합니다.
+
+## 사용성 테스트 버그 신고 (#460)
+
+`usability_test_bug_reports.sql`은 테스터가 테스트 중 "버그 신고" 시트로 보낸 신고(`test_bug_reports`, ERD 참고)를 읽습니다. 다른 사용성 테스트 파일처럼 테스트 계정만 대상으로 합니다.
+
+| 규칙 | 값 |
+| --- | --- |
+| 계정 | `users.provider = 'TEST'`, `provider_user_id`가 `tester01`~`tester20`만. 그룹은 개발자=01~10, 일반인=11~20. `tester21`~`tester24`는 세지 않음 |
+| 회차 | 블록마다 `round_no`, 기본값 1(12/2). 2는 12/7 테스트. 회차는 서버가 날짜로 정함 |
+| 블록 | B0 테스트 전에 tester01~20이 이미 가진 신고(0이어야 함), B1 회차의 모든 신고(심각도, 페이지, 내용, 테스터, 그룹)를 심각한 것부터, B2 심각도·그룹별 신고 수와 테스터 수, B3 페이지(쿼리를 뺀 경로)·심각도별 신고 수 |
+
+결과 읽는 법:
+
+- 심각도는 테스터가 고릅니다(`critical` 앱을 못 쓰겠어요, `high` 이 기능을 못 끝냈어요, `medium` 되기는 하는데 이상해요, `low` 글자나 모양이 이상해요, #369). 이슈로 올리기 전에 팀이 다시 확인합니다.
+- 내용은 자유 입력입니다. 테스터가 실수로 개인정보를 쓸 수 있으니 SQL 도구에서만 읽고, 이슈나 채팅에 그대로 붙여 넣지 않습니다. 이슈를 쓸 때는 증상을 직접 다시 적습니다.
+- 보낼 때마다 한 행이라 같은 문제가 두 번 나올 수 있습니다. B1은 테스터·시각 순으로 나란히 보여 줍니다.
+- 서버 저장이 실패한 신고는 그 기기의 `/test` 목록에만 "서버 저장 안 됨"으로 남습니다. 기기를 초기화하기 전에 그 기기에서 `/test`를 열어 표시된 신고만 옮겨 적습니다. 나머지는 이미 테이블에 있습니다.
+- 테스트 전(12/2 전)에 운영 DB에서 B0을 실행합니다. 행이 나오면 팀이 합의한 뒤에만 지웁니다: `DELETE FROM test_bug_reports WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`.
+
+## 2차 전: 테스터 데이터 정리
+
+`backend/sql/ops/usability_test_round2_cleanup.sql`은 tester01~20이 1차(12/2)에 만든 데이터를 지우고 냉장고 시드 재료 10개를 다시 넣습니다. 같은 계정으로 2차(12/7)를 같은 상태에서 시작하려는 것입니다. 이 폴더에서 유일하게 데이터를 바꾸는 파일이라 `metrics/`가 아니라 `backend/sql/ops/`에 둡니다.
+
+| 항목 | 내용 |
+| --- | --- |
+| 지우는 것 | 레시피(저장·공유 포함, 다른 사용자가 저장한 테스터 레시피도), 식단표, 영수증과 같은 영수증 재등록 방지 기록(`receipt_first_applications`), 재료와 재료 기록, 직접 입력 지출, 장바구니, 알림, 생성 횟수 기록(`usage_logs`) |
+| 남기는 것 | `users`, `events`, 만족도 점수·후기, 버그 신고(`round`로 나뉨), 온보딩, 요금제, 관리자 지급 횟수 |
+| 이미지 | 영수증·공유 레시피 이미지는 앱처럼 삭제 대기열(`receipt_image_deletions`, `shared_recipe_photo_deletions`)에 넣습니다 |
+| 시드 | `TestAccountFridgeSeed`와 같은 재료 10개. 소비기한은 `seed_base_date`(기본 2026-12-07)부터 셉니다 |
+
+필요한 이유:
+
+- `/test`의 식단표 과제는 달력에 식단이 보이면 바로 자동 체크됩니다(#453). 1차 식단표가 남아 있으면 2차 테스터가 새 식단표를 만들기도 전에 체크와 "평가 하기" 토스트(#472)를 받습니다.
+- 식단표 횟수는 한 달 단위이고 같은 영수증 이미지는 두 번째 등록이 막히므로, 정리하지 않으면 2차가 1차와 같은 조건이 되지 않습니다.
+
+실행 방법:
+
+1. 1차 결과(`usability_test_tasks.sql`, `usability_test_satisfaction.sql`, `usability_test_bug_reports.sql`)를 먼저 뽑아 저장합니다.
+2. `SHOW timezone;`이 `Asia/Seoul`인지 확인합니다.
+3. 운영 DB에서 파일 전체를 실행합니다. 끝이 `ROLLBACK`이라 바뀌지 않습니다. 0번의 막힘 확인 두 줄이 0이고, 마지막 결과가 테스터마다 재료 10, 나머지 0인지 봅니다. 그다음 `ROLLBACK`을 `COMMIT`으로 바꿔 다시 실행합니다. 커밋 전에 팀의 합의를 받습니다.
+4. 테스터 기기의 `/test`(브라우저 저장소 `remake.test.session`)도 정리합니다.
+
+로컬 DB에서 롤백되는 트랜잭션으로 확인했습니다(실제 사용자 4명을 tester01~04로 바꿔 실행). 모든 테스터가 재료 10개, 나머지 0이 되었고 `events`, `users`, 다른 사용자의 레시피·재료는 바뀌지 않았습니다.

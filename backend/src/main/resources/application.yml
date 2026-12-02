@@ -10,6 +10,13 @@ spring:
       max-request-size: 30MB
 
 remake:
+  share:
+    hidden-post-policy:
+      # #473 공지·시행 준비 및 기존 숨김 시각 검증 후 true로 전환한다. 환경 변수 없음.
+      enabled: false
+  test-account:
+    # 1·2차 테스트 만족도 점수(#441)의 2차 시작일. 이날 0시(한국 시각)부터 2차로 저장한다. 이전은 1차(12/2).
+    second-round-start: 2026-12-07
   upload:
     root-directory: ${REMAKE_UPLOAD_ROOT_DIRECTORY:${java.io.tmpdir}/remake-uploads}
   rate-limit:

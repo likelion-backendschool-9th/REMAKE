@@ -111,3 +111,17 @@
   outline: 2px solid var(--color-brand-primary);
   outline-offset: -2px;
 }
+
+/* 로그인 실패 토스트: 다른 화면 토스트와 같은 자리(아래쪽 16, 앱 폭 안, 누름은 통과) */
+.toastArea {
+  position: fixed;
+  right: 0;
+  bottom: calc(var(--space-16) + env(safe-area-inset-bottom));
+  left: 0;
+  z-index: var(--z-toast);
+  width: 100%;
+  max-width: var(--layout-max-width);
+  margin: 0 auto;
+  padding: 0 var(--layout-gutter);
+  pointer-events: none;
+}

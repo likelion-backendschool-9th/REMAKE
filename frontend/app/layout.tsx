@@ -36,7 +36,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // data-overlayscrollbars-initialize: 스크립트가 스크롤바를 바꾸기 전 잠깐 기본 스크롤바가 보였다 사라지는 깜빡임을 막는다
-    <html lang="ko" className={gmarketSans.variable} data-overlayscrollbars-initialize="">
+    // data-scroll-behavior: globals.css의 부드러운 스크롤을 화면 이동 때만 끈다(Next 16, 새 화면은 바로 맨 위에서 시작)
+    <html
+      lang="ko"
+      className={gmarketSans.variable}
+      data-overlayscrollbars-initialize=""
+      data-scroll-behavior="smooth"
+    >
       <body data-overlayscrollbars-initialize="">
         <AppProviders>
           <div className={styles.shell}>{children}</div>

@@ -159,12 +159,44 @@ class SharedRecipeEditingApiTest extends IntegrationTestSupport {
 		}
 		jdbcTemplate.update("UPDATE shared_recipes SET status = 'HIDDEN' WHERE id = ?", id);
 		mockMvc.perform(get(ROOT + "/" + id).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, owner))
-				.andExpect(jsonPath("$.canDelete").value(true)).andExpect(jsonPath("$.canEdit").value(false));
+				.andExpect(status().isForbidden()).andExpect(jsonPath("$.details.status").value("HIDDEN"));
+		mockMvc.perform(request(id, "변경", JPEG).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, owner))
+				.andExpect(status().isForbidden()).andExpect(jsonPath("$.details.canEdit").value(false));
+		mockMvc.perform(request(id, "변경", JPEG).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, other))
+				.andExpect(status().isNotFound()).andExpect(jsonPath("$.details").doesNotExist());
+		jdbcTemplate.update("UPDATE shared_recipes SET status = 'DELETED', title = NULL, image_key = NULL WHERE id = ?", id);
 		mockMvc.perform(request(id, "변경", JPEG).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, owner))
 				.andExpect(status().isNotFound());
-		deletion.delete(owner, id);
-		mockMvc.perform(request(id, "변경", JPEG).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, owner))
-				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void 숨김수정은_정리전후_같은안내만_반환하고_내용사진수정이력을_변경하지않는다() throws Exception {
+		Long owner = createUser(); Long id = post(owner); String oldKey = key(id);
+		LocalDateTime hiddenAt = LocalDateTime.now(clock);
+		jdbcTemplate.update("UPDATE shared_recipes SET status = 'HIDDEN', hidden_at = ? WHERE id = ?", hiddenAt, id);
+		for (boolean purged : List.of(false, true)) {
+			if (purged) {
+				clock.advance(Duration.ofDays(30));
+				jdbcTemplate.update("UPDATE shared_recipes SET title = NULL, image_key = NULL, content_purged_at = ? WHERE id = ?",
+						LocalDateTime.now(clock), id);
+			}
+			var before = jdbcTemplate.queryForMap("SELECT * FROM shared_recipes WHERE id = ?", id);
+			for (byte[] replacement : new byte[][] {null, REPLACEMENT}) {
+				var result = mockMvc.perform(request(id, "거절할 제목", replacement)
+						.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, owner))
+						.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"))
+						.andExpect(jsonPath("$.message").value("운영자가 숨긴 공유 글입니다. 이 글은 수정하거나 삭제할 수 없습니다."))
+						.andExpect(jsonPath("$.details.status").value("HIDDEN"))
+						.andExpect(jsonPath("$.details.canEdit").value(false))
+						.andExpect(jsonPath("$.details.canDelete").value(false))
+						.andExpect(jsonPath("$.title").doesNotExist()).andExpect(jsonPath("$.imageUrl").doesNotExist())
+						.andExpect(jsonPath("$.ingredients").doesNotExist()).andReturn();
+				assertThat(result.getResponse().getContentAsString()).doesNotContain("공유 제목", oldKey, "거절할 제목");
+			}
+			assertThat(jdbcTemplate.queryForMap("SELECT * FROM shared_recipes WHERE id = ?", id)).isEqualTo(before);
+			assertThat(path(oldKey)).hasBinaryContent(JPEG);
+			assertThat(count("shared_recipe_photo_deletions")).isZero();
+		}
 	}
 
 	@Test
@@ -321,7 +353,7 @@ class SharedRecipeEditingApiTest extends IntegrationTestSupport {
 					});
 					assertThatThrownBy(() -> second.get(250, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
 					release.countDown(); first.get(10, TimeUnit.SECONDS);
-					assertThat(second.get(10, TimeUnit.SECONDS)).isEqualTo("SHARED_RECIPE_NOT_FOUND");
+					assertThat(second.get(10, TimeUnit.SECONDS)).isEqualTo(deleted ? "SHARED_RECIPE_NOT_FOUND" : "FORBIDDEN");
 				} finally { release.countDown(); }
 			}
 		}

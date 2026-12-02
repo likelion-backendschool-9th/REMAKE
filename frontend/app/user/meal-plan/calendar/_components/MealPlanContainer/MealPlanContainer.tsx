@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { AddIcon, AltArrowDownIcon } from "@solar-icons/react/linear";
@@ -12,22 +12,24 @@ import { DraggableSheet } from "@/components/DraggableSheet/DraggableSheet";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { IconButton } from "@/components/IconButton/IconButton";
 import { InputSheet } from "@/components/InputSheet/InputSheet";
+import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
-import { ResultState } from "@/components/ResultState/ResultState";
 import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
-import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
 import { type WheelOption, WheelPicker } from "@/components/WheelPicker/WheelPicker";
+import { useIsClient } from "@/hooks/useIsClient";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { dayjs, todayInKst } from "@/lib/dayjs";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
-import { track } from "@/lib/events";
+import { track, trackErrorShown } from "@/lib/events";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
 import {
+  useDeleteMealSlotMutation,
   useMealPlanCalendarQueries,
   useMealPlanCalendarQuery,
   useMealPlanDayQuery,
+  useReplaceMealSlotMutation,
 } from "@/lib/queries/meal-plans";
 import { useNoticeBarQuery } from "@/lib/queries/notifications";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
@@ -63,6 +65,20 @@ const SLOT_ACTIONS = [
 ] as const satisfies readonly { value: SlotAction; label: string }[];
 
 type MealPlanSheet = "month" | "add";
+
+type ToastMessage = { variant: "success" | "error"; message: string };
+
+/**
+ * 하루 식단 시트 높이(피그마 p5-식단표 5782-4795, p5-식단표-바텀 시트 높이).
+ * 접힘: 메인 헤더 아래 25에 날짜 줄과 달력이 오고, 달력 아래 30부터 화면 끝까지.
+ * 펼침: 메인 헤더 아래부터 화면 끝까지.
+ * 헤더(알림 띠 유무)와 달력(5주·6주) 높이가 바뀌므로 그려진 위치를 재서 정한다.
+ * 화면이 낮아 접힌 높이가 너무 작아지면 손잡이·제목·식단 한 줄(129)은 보이게 둔다.
+ */
+const SHEET_GAP_BELOW_CALENDAR = 30;
+const SHEET_MIN_COLLAPSED = "8.0625rem";
+/** 재기 전(첫 그리기 전 한순간) 값: 피그마 360×800 기준 */
+const SHEET_FALLBACK = { collapsed: "15.6875rem", expanded: "calc(100dvh - 9.5rem)" };
 
 type MealPlanContainerProps = {
   /** 달력 값(API 39). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
@@ -103,10 +119,8 @@ type MealPlanContainerProps = {
 /**
  * p5 식단표. 달력(식단 있는 날 띠) + 고른 날의 식단 드래그 시트. 식단표를 한 번도 만들지 않았으면 빈 화면(식단표 만들기).
  * 식단이 없는 달·날도 달력과 "이 날은 식단이 없어요"로 보인다. 지난 달·지난 날도 볼 수 있다(domain-rules 5).
- * "2026년 11월 ∨"는 월 선택 휠, 시트의 +는 식단표 추가 시트, ⋮는 식단 삭제·레시피 교체(domain-rules 5).
- * 실제 화면(live)은 ⋮를 아직 그리지 않는다: 식단 삭제(API 41)·레시피 교체(API 42) 연동은 #177이라, 그 전까지는
- * 화면에서만 지워지는 가짜 동작이 보이지 않게 한다.
- * 상태: 불러오는 중 / 불러오기 실패 / 식단표 / 시트 펼침 / ⋮ 시트 / 월 선택 / 식단표 추가 / 식단 없는 날 / 빈 화면.
+ * "2026년 11월 ∨"는 월 선택 휠, 시트의 +는 식단표 추가 시트, ⋮는 식단 삭제(API 41)·레시피 교체(API 42)(domain-rules 5, #177).
+ * 상태: 불러오는 중 / 불러오기 실패 / 식단표 / 시트 펼침 / ⋮ 시트 / 지우거나 바꾸는 중 / 월 선택 / 식단표 추가 / 식단 없는 날 / 빈 화면.
  */
 export function MealPlanContainer({
   calendar,
@@ -137,7 +151,29 @@ export function MealPlanContainer({
   );
 }
 
+/**
+ * 불러오는 중(피그마 p5-식단표-스켈레톤): 이번 달 달력은 그대로(식단 띠 없이), 하루 식단 시트에는 회색 줄 하나.
+ * 오늘 날짜가 필요해서 브라우저에서만 그린다. 미리 그리는 화면(cacheComponents)에서는 시계를 읽지 않고 회색 자리만 둔다
+ */
 function MealPlanSkeleton() {
+  const isClient = useIsClient();
+  if (!isClient) return <MealPlanShellSkeleton />;
+  return <MealPlanCalendarSkeleton />;
+}
+
+function MealPlanCalendarSkeleton() {
+  const [today] = useState(() => todayInKst());
+  return (
+    <MealPlanBody
+      calendar={{ month: today.slice(0, 7), periods: [], datesWithMeals: [] }}
+      today={today}
+      isSkeleton
+    />
+  );
+}
+
+/** 오늘 날짜를 읽기 전(서버에서 미리 그리는 화면) 자리 */
+function MealPlanShellSkeleton() {
   return (
     <main className={styles.main} aria-busy="true">
       <div className={styles.monthRow}>
@@ -184,16 +220,20 @@ function LiveMealPlan({
       : calendars.find((query) => query.data?.periods.some((period) => period.mealPlanId === focus))
           ?.data;
 
-  if (current.isError) {
+  // 전에 받아 둔 값이 있으면 다시 받기에 실패해도 그 값(식단표 또는 빈 화면)을 그대로 보인다
+  if (current.isError && !current.data) {
+    // 처음부터 받지 못했으면 식단표가 있는지 모른다. 달력 칸은 날짜만으로 그릴 수 있어 이번 달 달력(식단 띠 없이)은 그대로 두고,
+    // 하루 식단 시트에만 피그마 네트워크 에러-요청 실패(6263-5162) 문구 + 다시 시도를 둔다
     return (
-      <main className={styles.state}>
-        <ResultState
-          variant="error"
-          title="식단표를 불러오지 못했어요"
-          description={getErrorMessage(current.error)}
-          action={<Button onClick={() => void current.refetch()}>다시 시도</Button>}
-        />
-      </main>
+      <MealPlanBody
+        calendar={{ month: currentMonth, periods: [], datesWithMeals: [] }}
+        today={today}
+        loadError={{
+          message: getErrorMessage(current.error),
+          onRetry: () => void current.refetch(),
+          isRetrying: current.isFetching,
+        }}
+      />
     );
   }
   // 알림 진입은 찾는 달이 모두 올 때까지 기다린다(못 찾으면 오늘로 연다)
@@ -229,7 +269,15 @@ function MealPlanBody({
   initialSlotMenuId,
   initialExpanded = false,
   live = false,
-}: Omit<MealPlanContainerProps, "notice" | "focusMealPlanId"> & { calendar: MealPlanCalendar }) {
+  isSkeleton = false,
+  loadError,
+}: Omit<MealPlanContainerProps, "notice" | "focusMealPlanId"> & {
+  calendar: MealPlanCalendar;
+  /** 불러오는 중(피그마 p5-식단표-스켈레톤). 달력만 그리고 시트는 회색 줄 하나, 누를 수 없다 */
+  isSkeleton?: boolean;
+  /** 달력(API 39)을 받지 못했을 때. 달력만 그리고 시트에 문구 + 다시 시도. 다시 시도 말고는 누를 수 없다 */
+  loadError?: { message: string; onRetry: () => void; isRetrying: boolean };
+}) {
   const router = useRouter();
   const [today] = useState(() => todayProp ?? todayInKst());
   const [month, setMonth] = useState(calendar.month);
@@ -237,13 +285,25 @@ function MealPlanBody({
   const [sheet, setSheet] = useState<MealPlanSheet | null>(initialSheet);
   const [slots, setSlots] = useState(slotsByDate);
   const [menuSlotId, setMenuSlotId] = useState<number | null>(initialSlotMenuId ?? null);
-  const toast = useTimedToast<string>();
+  const toast = useTimedToast<ToastMessage>();
+  const deleteSlot = useDeleteMealSlotMutation();
+  const replaceSlot = useReplaceMealSlotMutation();
+  // 칸 삭제·교체는 한 번에 하나만 보낸다(blueprint §5 중복 제출, #444). 시트가 닫힌 뒤 요청이 시작돼 ref로도 막는다
+  const slotRequestLock = useRef(false);
+  const pendingSlot: { slotId: number; action: SlotAction } | null = deleteSlot.isPending
+    ? { slotId: deleteSlot.variables, action: "DELETE" }
+    : replaceSlot.isPending
+      ? { slotId: replaceSlot.variables, action: "REPLACE" }
+      : null;
+  const isSlotBusy = pendingSlot !== null;
 
   // 실제 화면: 고른 달·고른 날을 그때그때 받는다. 처음 달은 LiveMealPlan이 받아 둔 캐시를 쓴다
   const monthQuery = useMealPlanCalendarQuery(month, { enabled: live });
   const dayQuery = useMealPlanDayQuery(selectedDate, { enabled: live });
   const monthView = live ? monthQuery.data : month === calendar.month ? calendar : undefined;
-  const isDayLoading = live && dayQuery.isPending;
+  const isDayLoading = isSkeleton || (live && dayQuery.isPending);
+  // 값이 오기 전(불러오는 중·실패)에는 달력과 시트 제목 줄(+)을 누를 수 없게 둔다
+  const isPlaceholder = isSkeleton || loadError !== undefined;
   const isDayError = live && dayQuery.isError;
 
   const daySlots: MealSlot[] = live
@@ -278,6 +338,41 @@ function MealPlanBody({
   // 식단표를 한 번도 만들지 않았으면 빈 화면(피그마 p5-빈 리스트). 식단 없는 달은 달력을 그대로 보인다
   const isEmpty = !hasMealPlans;
 
+  // 시트 높이: 메인 헤더 아래 끝(펼침)과 달력 아래 끝(접힘)을 재서 정한다. 그리기 전에 재서 시트가 미끄러져 보이지 않게 한다
+  const mainRef = useRef<HTMLElement>(null);
+  const calendarRef = useRef<HTMLDivElement>(null);
+  const [sheetAnchor, setSheetAnchor] = useState<{ header: number; calendar: number } | null>(null);
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    const calendarBox = calendarRef.current;
+    if (!main || !calendarBox) return;
+    const measure = () => {
+      const mainTop = main.getBoundingClientRect().top;
+      // 헤더는 맨 위에 붙어 있어(sticky) main의 문서 위치가 곧 헤더 높이다. 달력 끝은 main 기준이라 스크롤과 상관없다
+      const header = Math.round(mainTop + window.scrollY);
+      const calendarBottom = Math.round(
+        header + calendarBox.getBoundingClientRect().bottom - mainTop,
+      );
+      setSheetAnchor((prev) =>
+        prev?.header === header && prev.calendar === calendarBottom
+          ? prev
+          : { header, calendar: calendarBottom },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(calendarBox);
+    // 알림 띠가 늦게 오거나 사라지면 헤더 높이가 바뀐다
+    if (main.previousElementSibling) observer.observe(main.previousElementSibling);
+    return () => observer.disconnect();
+  }, [isEmpty]);
+  const sheetHeight = sheetAnchor
+    ? {
+        collapsed: `max(${SHEET_MIN_COLLAPSED}, calc(100dvh - ${sheetAnchor.calendar + SHEET_GAP_BELOW_CALENDAR}px))`,
+        expanded: `calc(100dvh - ${sheetAnchor.header}px)`,
+      }
+    : SHEET_FALLBACK;
+
   const goSetup = () => {
     // 다른 화면으로 가기 전에 시트를 먼저 닫는다(blueprint §7.1)
     setSheet(null);
@@ -285,22 +380,58 @@ function MealPlanBody({
   };
 
   const handleMore = (slotId: number) => {
+    if (isSlotBusy) return;
     // 지난 날은 보기만 한다. ⋮는 남기고 누르면 토스트(domain-rules 5)
-    if (isPast) toast.show(getErrorMessageByCode("PAST_DATE_NOT_ALLOWED"));
-    else setMenuSlotId(slotId);
+    if (isPast) {
+      toast.show({ variant: "error", message: getErrorMessageByCode("PAST_DATE_NOT_ALLOWED") });
+    } else {
+      setMenuSlotId(slotId);
+    }
+  };
+
+  const showSlotError = (error: unknown) => {
+    trackErrorShown(error);
+    toast.show({ variant: "error", message: getErrorMessage(error) });
   };
 
   const handleSlotAction = (action: SlotAction) => {
     const slotId = menuSlotId;
     setMenuSlotId(null);
-    if (action === "DELETE") {
-      // TODO: API 41(DELETE /user/meal-plan-slots/{slotId}) 뒤 달력·하루 식단 쿼리 무효화
-      setSlots((prev) => ({
-        ...prev,
-        [selectedDate]: (prev[selectedDate] ?? []).filter((slot) => slot.slotId !== slotId),
-      }));
+    if (slotId === null) return;
+    if (!live) {
+      // 미리보기: 서버 없이 목록에서만 지운다(교체는 보여 줄 값이 없어 그대로 둔다)
+      if (action === "DELETE") {
+        setSlots((prev) => ({
+          ...prev,
+          [selectedDate]: (prev[selectedDate] ?? []).filter((slot) => slot.slotId !== slotId),
+        }));
+      }
+      return;
     }
-    // TODO: REPLACE는 API 42(레시피 교체, 하루 레시피 횟수 1회 차감). 실패·횟수 초과는 오류 토스트
+    if (slotRequestLock.current) return;
+    slotRequestLock.current = true;
+    const release = () => {
+      slotRequestLock.current = false;
+    };
+    // 이벤트 E79·E80·E81(meal_slot_deleted·replaced·replace_failed)은 서버가 보낸다
+    if (action === "DELETE") {
+      deleteSlot.mutate(slotId, { onError: showSlotError, onSettled: release });
+      return;
+    }
+    // 교체: AI가 새 레시피를 만드는 동안 그 줄에 스피너. 실패·횟수 초과는 차감 없이 오류 토스트
+    replaceSlot.mutate(slotId, {
+      onSuccess: (data) => {
+        // 새 레시피의 부족한 재료를 담았을 때만(레시피 저장과 같은 문구, domain-rules 5)
+        if (data.cartAddedCount > 0) {
+          toast.show({
+            variant: "success",
+            message: `부족한 재료 ${data.cartAddedCount}개를 장바구니에 담았어요`,
+          });
+        }
+      },
+      onError: showSlotError,
+      onSettled: release,
+    });
   };
 
   const quotaNotice = <MealPlanQuotaNotice remaining={remainingPlans} />;
@@ -329,7 +460,14 @@ function MealPlanBody({
 
   return (
     <>
-      <main className={styles.main}>
+      <main
+        ref={mainRef}
+        className={styles.main}
+        // 화면이 낮아 접힌 시트가 달력을 덮으면 그만큼 스크롤해서 달력 끝을 볼 수 있게 한다
+        style={{ paddingBottom: sheetHeight.collapsed }}
+        aria-busy={isSkeleton || undefined}
+        inert={isPlaceholder}
+      >
         <div className={styles.monthRow}>
           <button
             type="button"
@@ -341,75 +479,88 @@ function MealPlanBody({
             <AltArrowDownIcon className={styles.monthArrow} aria-hidden="true" />
           </button>
         </div>
-        <MonthCalendar
-          month={month}
-          // 다른 달로 바꾸면 그 달 달력(API 39 ?month=)을 받는 동안 띠 없이 보인다
-          periods={monthView?.periods ?? []}
-          datesWithMeals={monthView?.datesWithMeals ?? []}
-          today={today}
-          selectedDate={selectedDate}
-          onSelectDate={setSelectedDate}
-        />
+        <div ref={calendarRef}>
+          <MonthCalendar
+            month={month}
+            // 다른 달로 바꾸면 그 달 달력(API 39 ?month=)을 받는 동안 띠 없이 보인다
+            periods={monthView?.periods ?? []}
+            datesWithMeals={monthView?.datesWithMeals ?? []}
+            today={today}
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+          />
+        </div>
       </main>
 
-      <DraggableSheet
-        collapsedHeight="15.6875rem"
-        expandedHeight="min(38.8125rem, calc(100dvh - 10rem))"
-        label={formatDayTitle(selectedDate)}
-        defaultExpanded={initialExpanded}
-      >
-        <div className={styles.day}>
-          <div className={styles.dayTitleRow}>
-            <h2 className={styles.dayTitle}>{formatDayTitle(selectedDate)}</h2>
-            <IconButton
-              icon={<AddIcon strokeWidth={1.8} />}
-              iconSize={24}
-              label="식단표 추가"
-              onClick={() => setSheet("add")}
-              className={styles.add}
-            />
+      {/* 높이를 잰 뒤에 그린다(잰 값으로 처음부터 그려 미끄러지는 움직임 없이). 재는 것은 그리기 전이라 빈 순간이 보이지 않는다 */}
+      {sheetAnchor && (
+        <DraggableSheet
+          collapsedHeight={sheetHeight.collapsed}
+          expandedHeight={sheetHeight.expanded}
+          label={formatDayTitle(selectedDate)}
+          defaultExpanded={initialExpanded}
+        >
+          <div className={styles.day}>
+            <div className={styles.dayTitleRow} inert={isPlaceholder}>
+              <h2 className={styles.dayTitle}>{formatDayTitle(selectedDate)}</h2>
+              <IconButton
+                icon={<AddIcon strokeWidth={1.8} />}
+                iconSize={24}
+                label="식단표 추가"
+                onClick={() => setSheet("add")}
+                className={styles.add}
+              />
+            </div>
+            {loadError ? (
+              <ListErrorState
+                message={loadError.message}
+                onRetry={loadError.onRetry}
+                isRetrying={loadError.isRetrying}
+              />
+            ) : isDayLoading ? (
+              // 피그마 p5-식단표-스켈레톤: 제목 아래 회색 줄 하나(44)
+              <div className={styles.slots} aria-busy="true">
+                <Skeleton width="100%" height="2.75rem" />
+              </div>
+            ) : isDayError ? (
+              <ListErrorState
+                message={getErrorMessage(dayQuery.error)}
+                onRetry={() => void dayQuery.refetch()}
+                isRetrying={dayQuery.isFetching}
+              />
+            ) : daySlots.length === 0 ? (
+              // 피그마 p5-식단표-바텀 시트-빈 리스트
+              <EmptyState>이 날은 식단이 없어요</EmptyState>
+            ) : (
+              // 날짜를 바꾸면 그날 식단(API 40 /user/meal-plans/days/{date})을 받는다
+              <ul className={styles.slots}>
+                {daySlots.map((slot) => (
+                  <li key={slot.slotId}>
+                    <MealSlotRow
+                      slot={slot}
+                      onMore={() => handleMore(slot.slotId)}
+                      pendingAction={
+                        pendingSlot?.slotId === slot.slotId ? pendingSlot.action : null
+                      }
+                      isMoreDisabled={isSlotBusy}
+                      onOpen={
+                        live
+                          ? () =>
+                              track("meal_slot_opened", {
+                                meal_type: slot.mealType.toLowerCase() as
+                                  "breakfast" | "lunch" | "dinner",
+                                date_relation: dateRelation(selectedDate, today),
+                              })
+                          : undefined
+                      }
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-          {isDayLoading ? (
-            <div className={styles.slots} aria-busy="true">
-              <Skeleton width="100%" height="3.5rem" />
-              <Skeleton width="100%" height="3.5rem" />
-            </div>
-          ) : isDayError ? (
-            <div className={styles.dayError}>
-              <EmptyState>식단을 불러오지 못했어요</EmptyState>
-              <TextButton tone="neutral" onClick={() => void dayQuery.refetch()}>
-                다시 시도
-              </TextButton>
-            </div>
-          ) : daySlots.length === 0 ? (
-            // 피그마 p5-식단표-바텀 시트-빈 리스트
-            <EmptyState>이 날은 식단이 없어요</EmptyState>
-          ) : (
-            // 날짜를 바꾸면 그날 식단(API 40 /user/meal-plans/days/{date})을 받는다
-            <ul className={styles.slots}>
-              {daySlots.map((slot) => (
-                <li key={slot.slotId}>
-                  <MealSlotRow
-                    slot={slot}
-                    // 실제 화면은 삭제·교체 연동(#177) 전까지 ⋮를 그리지 않는다
-                    onMore={live ? undefined : () => handleMore(slot.slotId)}
-                    onOpen={
-                      live
-                        ? () =>
-                            track("meal_slot_opened", {
-                              meal_type: slot.mealType.toLowerCase() as
-                                "breakfast" | "lunch" | "dinner",
-                              date_relation: dateRelation(selectedDate, today),
-                            })
-                        : undefined
-                    }
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </DraggableSheet>
+        </DraggableSheet>
+      )}
 
       {sheet === "month" && (
         <MonthPickerSheet
@@ -455,10 +606,16 @@ function MealPlanBody({
       />
 
       {/* 문구를 바꿔 끼우면 읽히도록 항상 그려 두는 영역(blueprint §6.3) */}
-      <div className={styles.toastArea} role="status" aria-live="polite">
+      {/* 접힌 시트 위 16에 띄운다 */}
+      <div
+        className={styles.toastArea}
+        style={{ bottom: `calc(${sheetHeight.collapsed} + var(--space-16))` }}
+        role="status"
+        aria-live="polite"
+      >
         {toast.value && (
-          <Toast variant="error" isLeaving={toast.isLeaving} onLeft={toast.remove}>
-            {toast.value}
+          <Toast variant={toast.value.variant} isLeaving={toast.isLeaving} onLeft={toast.remove}>
+            {toast.value.message}
           </Toast>
         )}
       </div>

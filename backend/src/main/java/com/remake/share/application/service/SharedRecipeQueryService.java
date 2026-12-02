@@ -13,8 +13,8 @@ import com.remake.ingredient.application.port.in.GetFridgeUseCase;
 import com.remake.recipe.application.port.in.GetRecipeForSharingUseCase;
 import com.remake.recipe.application.port.in.GetRecipeSaveStateUseCase;
 import com.remake.recipe.domain.Recipe;
-import com.remake.share.application.port.in.GetSharedRecipeUseCase;
 import com.remake.share.application.port.in.CheckUserSanctionUseCase;
+import com.remake.share.application.port.in.GetSharedRecipeUseCase;
 import com.remake.share.application.port.out.LoadSharedRecipePort;
 import com.remake.share.domain.SharedRecipe;
 
@@ -29,6 +29,7 @@ class SharedRecipeQueryService implements GetSharedRecipeUseCase {
 	private final GetRecipeForSharingUseCase recipes;
 	private final GetRecipeSaveStateUseCase saves;
 	private final GetFridgeUseCase fridge;
+	private final HiddenSharedRecipePolicy hiddenPolicy;
 	private final CheckUserSanctionUseCase sanctions;
 
 	@Override
@@ -41,6 +42,9 @@ class SharedRecipeQueryService implements GetSharedRecipeUseCase {
 		boolean canDelete = recipe.userId().equals(userId);
 		if (post.status() == SharedRecipe.Status.HIDDEN && !canDelete) {
 			throw new BusinessException(ErrorCode.SHARED_RECIPE_NOT_FOUND);
+		}
+		if (hiddenPolicy.restricts(post)) {
+			throw hiddenPolicy.denied();
 		}
 		var state = saves.getSaveState(userId, recipe.id(), post.id());
 		// ERD의 이름 비교 규칙. 다른 사람의 냉장고·원본 ingredientId·필요 수량은 보유 판정에 쓰지 않는다.

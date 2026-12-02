@@ -6,16 +6,15 @@ import Link from "next/link";
 
 import { AltArrowDownIcon } from "@solar-icons/react/linear";
 
-import { Button } from "@/components/Button/Button";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
+import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
-import { ResultState } from "@/components/ResultState/ResultState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { useIsClient } from "@/hooks/useIsClient";
 import { todayInKst } from "@/lib/dayjs";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track } from "@/lib/events";
-import { formatDateRange, formatNumber, formatWon, formatYearMonth } from "@/lib/format";
+import { formatDateRange, formatNumber, formatWon } from "@/lib/format";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
 import { useNoticeBarQuery } from "@/lib/queries/notifications";
 import { useReceiptMonthQuery } from "@/lib/queries/receipts";
@@ -23,8 +22,9 @@ import { useReceiptMonthQuery } from "@/lib/queries/receipts";
 import { StoreBadge } from "../../../_components/StoreBadge/StoreBadge";
 import { useReceiptCapture } from "../../../_lib/capture";
 import {
-  formatAverageDiff,
+  averageDiffParts,
   formatPurchaseDay,
+  formatReceiptMonthLabel,
   monthOffset,
   type ReceiptMonth,
   recentMonths,
@@ -52,7 +52,7 @@ type ReceiptsContainerProps = {
 
 /**
  * p3 영수증. 위: 영수증 촬영 카드, 이미지 업로드·소비 패턴 카드(6개월 보관 안내). 아래: 전체 영수증(월 선택·월 합계·
- * 평균 차이·주차별 영수증). 영수증 줄을 누르면 영수증 상세(domain-rules 3).
+ * 평균 차이·주차별 영수증, 제목 없이 월 버튼부터). 영수증 줄을 누르면 영수증 상세(domain-rules 3).
  * 상태: 기본(p3-영수증) / 불러오는 중(p3-영수증-스켈레톤) / 빈 리스트(p3-영수증-빈 리스트) / 날짜 선택(p3-영수증-날짜 선택).
  */
 export function ReceiptsContainer({
@@ -111,19 +111,7 @@ export function ReceiptsContainer({
           </section>
         </div>
 
-        <section className={styles.list} aria-labelledby="receipts-title">
-          <h2 id="receipts-title" className={styles.listTitle}>
-            전체 영수증
-            {(receiptMonth || live) && (
-              <Image
-                src="/images/receipt/receipt-title.webp"
-                alt=""
-                width={20}
-                height={20}
-                className={styles.listTitleIcon}
-              />
-            )}
-          </h2>
+        <section className={styles.list} aria-label="전체 영수증">
           {live ? (
             isClient ? (
               <LiveReceiptMonthView today={today} initialMonthSheetOpen={initialMonthSheetOpen} />
@@ -292,7 +280,7 @@ function ReceiptMonthPanel({
           aria-haspopup="dialog"
           onClick={onOpenMonthSheet}
         >
-          {formatYearMonth(`${month}-01`)}
+          {formatReceiptMonthLabel(month)}
           <AltArrowDownIcon className={styles.monthArrow} aria-hidden="true" />
         </button>
         {!isEmpty && data && (
@@ -301,20 +289,16 @@ function ReceiptMonthPanel({
               {formatNumber(data.totalAmount)}
               <span className={styles.totalUnit}>원</span>
             </p>
-            {data.averageDiffAmount !== null && (
-              <p className={styles.average}>{formatAverageDiff(data.averageDiffAmount)}</p>
-            )}
+            {data.averageDiffAmount !== null && <AverageDiff diff={data.averageDiffAmount} />}
           </>
         )}
       </div>
 
       {isError ? (
-        <ResultState
-          variant="error"
-          title="영수증을 불러오지 못했어요"
-          description={getErrorMessage(error)}
-          action={<Button onClick={onRetry}>다시 시도</Button>}
-          className={styles.state}
+        <ListErrorState
+          className={styles.empty}
+          message={getErrorMessage(error)}
+          onRetry={onRetry}
         />
       ) : isLoading ? (
         <div className={styles.loading} aria-busy="true">
@@ -359,5 +343,20 @@ function ReceiptMonthPanel({
         </div>
       )}
     </>
+  );
+}
+
+/** "내 평균보다 25,000원 더 썼어요". 금액만 강조: 더 썼으면 빨강(피그마 text/error), 덜 썼으면 파랑(피그마 없음, 제안) */
+function AverageDiff({ diff }: { diff: number }) {
+  const parts = averageDiffParts(diff);
+  if (!parts) return <p className={styles.average}>내 평균과 같게 썼어요</p>;
+  return (
+    <p className={styles.average}>
+      내 평균보다{" "}
+      <span className={styles.averageAmount} data-over={parts.isOver || undefined}>
+        {parts.amount}
+      </span>{" "}
+      {parts.isOver ? "더" : "덜"} 썼어요
+    </p>
   );
 }
