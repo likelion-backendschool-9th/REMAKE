@@ -30,6 +30,7 @@ import com.remake.mealplan.application.port.out.GeneratedMealSlot;
 import com.remake.mealplan.application.port.out.MealPlanAiBusyException;
 import com.remake.mealplan.application.port.out.MealPlanAiRequest;
 import com.remake.mealplan.application.port.out.ReplaceMealSlotAiPort;
+import com.remake.mealplan.domain.AllergenIngredients;
 import com.remake.mealplan.domain.FridgeStock;
 import com.remake.mealplan.domain.MealSchedule;
 import com.remake.mealplan.domain.MealType;
@@ -335,6 +336,8 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 		data.put("slots", slots);
 		data.put("fridgeIngredients", request.ingredients().stream().map(stock -> fridgeItem(stock, startDate)).toList());
 		data.put("excludedAllergenCodes", request.excludedAllergenCodes().stream().map(Enum::name).toList());
+		// 코드만으로는 간장(대두·밀)·마요네즈(난류) 같은 가공품을 AI가 놓치므로 서버의 재료 이름 표도 보낸다(#192 MEAL-11)
+		data.put("excludedIngredientNames", AllergenIngredients.of(request.excludedAllergenCodes()).names());
 		if (replace) {
 			data.put("avoidMainIngredientIds", request.avoidMainIngredientIds());
 			data.put("avoidTitles", request.avoidTitles());

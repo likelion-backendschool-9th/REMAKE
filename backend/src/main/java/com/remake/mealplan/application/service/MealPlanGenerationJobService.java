@@ -25,6 +25,7 @@ import com.remake.mealplan.application.port.out.LoadMealPlanPort;
 import com.remake.mealplan.application.port.out.MealPlanAiBusyException;
 import com.remake.mealplan.application.port.out.LoadMealPlanSlotPort;
 import com.remake.mealplan.application.port.out.MealPlanAiRequest;
+import com.remake.mealplan.domain.AllergenIngredients;
 import com.remake.mealplan.domain.FridgeStock;
 import com.remake.mealplan.domain.MealPlan;
 import com.remake.mealplan.domain.MealPlanSlot;
@@ -46,7 +47,8 @@ import lombok.extern.slf4j.Slf4j;
  * (AI를 기다리는 동안 DB 연결을 잡고 있지 않게).
  *
  * <p>어떤 실패든 FAILED + 실패 알림으로 끝내고 예외를 밖으로 던지지 않는다. 실패하면 기존 식단과 횟수는 그대로다.
- * <p>AI 응답은 GeneratedMealPlanValidator와 조합 검사(MealPlanCombinationCheck, #288 F2)로 검사하고, AI 오류(연결·시간 초과·응답 이상)면 한 번 더 부른다
+ * <p>AI 응답은 GeneratedMealPlanValidator, 조합 검사(MealPlanCombinationCheck, #288 F2), 제외 재료 검사(MealPlanAllergenCheck,
+ * #192)로 검사하고, AI 오류(연결·시간 초과·응답 이상)면 한 번 더 부른다
  * (domain-rules "AI retries once automatically", 레시피 생성과 같은 기준).
  * 공급자 과부하·분당 한도 초과(MealPlanAiBusyException, Gemini 503·429)만은 쉬는 시간을 3·5·7·9초로 늘리다가 10초씩 쉬며 9번 더 부른다(총 10번, 쉬는 시간 합 74초).
  * 거절도 무료 한도에 요청으로 세므로(11-24 AI Studio 사용량 확인) 짧은 간격으로 몰아 부르지 않는다. 최대 간격 10초는 11-24 사용자 결정.
@@ -160,17 +162,18 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 				.toList();
 		StockLedger ledger = stockReader.ledger(plan.userId(), fridge, remainingSlots, today);
 		// 시작일 전에 소비기한이 끝나는 재료는 식단표 어느 날에도 쓸 수 없어 보내지 않는다(usableUntilDay가 1 미만).
-		// 식약처 요리에 안 나오는 재료(콜라·과자 등)도 보내지 않는다(#288 F1)
-		List<FridgeStock> available = combinationCheck.forAi(ledger.available().stream()
+		// 식약처 요리에 안 나오는 재료(콜라·과자 등)도 보내지 않는다(#288 F1).
+		// 설정의 제외 재료(알레르기)는 항상 AI에 "쓰지 말 재료"로 보내고(domain-rules 공통 규칙, #201과 같은 기준),
+		// 냉장고 재료에서도 빼며, 결과에 들어 있으면 형식 오류로 본다(#192 MEAL-11)
+		List<AllergenCode> excludedAllergens = getUserGenerationPreferencesUseCase.getPreferences(plan.userId())
+				.excludedAllergenCodes();
+		List<FridgeStock> available = MealPlanAllergenCheck.forAi(combinationCheck.forAi(ledger.available().stream()
 				.filter(stock -> !stock.expirationDate().isBefore(plan.startDate()))
-				.toList());
+				.toList()), AllergenIngredients.of(excludedAllergens));
 		if (available.isEmpty()) {
 			throw new NoIngredientsException();
 		}
 
-		// 설정의 제외 재료(알레르기)는 항상 AI에 "쓰지 말 재료"로 보낸다(domain-rules 공통 규칙, #201과 같은 기준)
-		List<AllergenCode> excludedAllergens = getUserGenerationPreferencesUseCase.getPreferences(plan.userId())
-				.excludedAllergenCodes();
 		MealPlanAiRequest aiRequest = new MealPlanAiRequest(plan.purpose(), plan.servings(), schedule, available,
 				excludedAllergens);
 		List<GeneratedMealSlot> generated = generateWithRetry(job, schedule, aiRequest).stream()
@@ -202,12 +205,14 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 	private List<GeneratedMealSlot> generateWithRetry(MealPlanGenerationJob job, MealSchedule schedule,
 			MealPlanAiRequest request) {
 		Long mealPlanId = job.mealPlanId();
+		AllergenIngredients allergens = AllergenIngredients.of(request.excludedAllergenCodes());
 		int busyRetries = 0;
 		boolean retriedOnce = false;
 		for (int attempt = 1;; attempt++) {
 			try {
-				return combinationCheck.check(
-						GeneratedMealPlanValidator.validate(schedule, generateMealPlanAiPort.generate(request)));
+				return MealPlanAllergenCheck.check(combinationCheck.check(
+						GeneratedMealPlanValidator.validate(schedule, generateMealPlanAiPort.generate(request))),
+						allergens, "mealPlanId=" + mealPlanId);
 			} catch (MealPlanAiBusyException e) {
 				log.info("식단표 AI 과부하({}회차) mealPlanId={}", attempt, mealPlanId);
 				if (busyRetries >= busyRetryDelays.size()) {

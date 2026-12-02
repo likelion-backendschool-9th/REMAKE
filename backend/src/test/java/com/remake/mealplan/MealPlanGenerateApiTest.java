@@ -431,6 +431,106 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 				.containsExactlyInAnyOrder(AllergenCode.MILK, AllergenCode.EGG);
 	}
 
+	// ---- 제외 재료(알레르기, #192 MEAL-11) ----
+
+	private void exclude(Long userId, AllergenCode... codes) {
+		for (AllergenCode code : codes) {
+			jdbcTemplate.update("INSERT INTO user_excluded_ingredients (user_id, allergen_code) VALUES (?, ?)", userId,
+					code.name());
+		}
+	}
+
+	/** AI 가짜: 칸마다 대파 100g에 냉장고에 없는 extra를 더 쓰는 레시피. */
+	private static Answer<List<GeneratedMealSlot>> withExtra(Long fridgeId, String extra) {
+		return invocation -> everySlotUses(fridgeId, 100).answer(invocation).stream()
+				.map(slot -> {
+					List<SlotIngredient> ingredients = new ArrayList<>(slot.ingredients());
+					ingredients.add(new SlotIngredient(null, extra, BigDecimal.valueOf(50), RecipeUnit.G));
+					return new GeneratedMealSlot(slot.date(), slot.mealType(), slot.title(), slot.cookMinutes(),
+							slot.tips(), ingredients, slot.steps());
+				})
+				.toList();
+	}
+
+	@Test
+	void 제외_재료에_해당하는_냉장고_재료는_AI에_보내지_않는다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 1000);
+		fridgeItem(userId, "계란", "DAIRY_EGG", 10, "EA");
+		fridgeItem(userId, "마요네즈", "SEASONING", 300, "G");
+		fridgeItem(userId, "두부", "BEAN_TOFU", 1, "EA");
+		exclude(userId, AllergenCode.EGG);
+		aiUses(fridgeId, 100);
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		ArgumentCaptor<MealPlanAiRequest> request = ArgumentCaptor.forClass(MealPlanAiRequest.class);
+		verify(mealPlanAiAdapter).generate(request.capture());
+		assertThat(request.getValue().ingredients()).extracting(FridgeStock::name)
+				.containsExactlyInAnyOrder("대파", "두부");
+	}
+
+	@Test
+	void 제외_재료_냉장고_재료만_있으면_AI를_부르지_않고_재료_부족으로_실패한다() throws Exception {
+		Long userId = createUser();
+		fridgeItem(userId, "계란", "DAIRY_EGG", 10, "EA");
+		exclude(userId, AllergenCode.EGG);
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		verify(mealPlanAiAdapter, never()).generate(any());
+		assertThat(eventProperty("meal_plan_generate_failed", "error_code")).isEqualTo("MEAL_PLAN_NO_INGREDIENTS");
+	}
+
+	@Test
+	void 우유만_제외했으면_AI가_계란을_써도_그대로_만든다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 1000);
+		exclude(userId, AllergenCode.MILK);
+		given(mealPlanAiAdapter.generate(any())).willAnswer(withExtra(fridgeId, "계란"));
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		verify(mealPlanAiAdapter, times(1)).generate(any());
+		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "COMPLETED");
+	}
+
+	@Test
+	void AI가_제외_재료를_쓰면_한_번_더_불러_두_번째_응답으로_만든다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 1000);
+		exclude(userId, AllergenCode.EGG);
+		given(mealPlanAiAdapter.generate(any())).willAnswer(withExtra(fridgeId, "계란"))
+				.willAnswer(everySlotUses(fridgeId, 100));
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		verify(mealPlanAiAdapter, times(2)).generate(any());
+		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "COMPLETED");
+		assertThat(count("SELECT COUNT(*) FROM recipe_ingredients ri JOIN recipes r ON r.id = ri.recipe_id "
+				+ "WHERE r.user_id = ? AND ri.name = '계란'", userId)).isZero();
+	}
+
+	@Test
+	void AI가_두_번_다_제외_재료를_쓰면_AI_INVALID_RESPONSE로_실패하고_횟수는_그대로다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 1000);
+		exclude(userId, AllergenCode.EGG);
+		given(mealPlanAiAdapter.generate(any())).willAnswer(withExtra(fridgeId, "계란"));
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		verify(mealPlanAiAdapter, times(2)).generate(any());
+		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "FAILED");
+		assertThat(count("SELECT COUNT(*) FROM usage_logs WHERE user_id = ?", userId)).isZero();
+		assertThat(eventProperty("meal_plan_generate_failed", "error_code")).isEqualTo("AI_INVALID_RESPONSE");
+	}
+
 	@Test
 	void 냉장고_재료가_없으면_AI를_부르지_않고_재료_부족으로_실패한다() throws Exception {
 		Long userId = createUser();
