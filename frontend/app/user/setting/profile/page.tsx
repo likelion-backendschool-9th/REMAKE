@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-/** p1.3 설정 */
+/** p1.3 설정. 값은 API 5, 토글은 API 6, 로그아웃은 API 3(live) */
 export default function SettingProfilePage() {
-  return <SettingContainer />;
+  return <SettingContainer live />;
 }
