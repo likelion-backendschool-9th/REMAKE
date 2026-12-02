@@ -59,24 +59,54 @@ type EditSharedRecipeContainerProps = {
 /**
  * p4.1.4.2.1 내 공유 레시피 수정. 헤더 "레시피 공유하기", 사진(탭해서 바꾸기), 레시피 제목(필수),
  * 레시피 내용(읽기 전용), 아래 "수정 하기"(사진과 제목이 있어야 켜짐).
- * 작성자만 연다(canDelete). 제목·사진만 고치고 재료·단계는 그대로다.
+ * 수정 권한이 있는 작성자만 연다(canEdit). 제목·사진만 고치고 재료·단계는 그대로다.
  * 새 사진은 공유 작성과 같은 전처리(processSharedPhoto: HEIC 변환, 축소·압축 뒤 JPEG·PNG·WebP 5MiB 이하)를 거친다.
  */
-export function EditSharedRecipeContainer({
+export function EditSharedRecipeContainer(props: EditSharedRecipeContainerProps) {
+  const { sharedRecipeId = null, live = false } = props;
+  const query = useSharedRecipeQuery(sharedRecipeId, { enabled: live });
+  const hasError = live && (sharedRecipeId === null || query.isError);
+  const forbidden = live && query.data !== undefined && query.data.canEdit !== true;
+  if (hasError || forbidden) {
+    return (
+      <>
+        <SubHeader title="레시피 공유하기" />
+        <main className={styles.main}>
+          <EmptyState>
+            <span role="alert">
+              {sharedRecipeId === null
+                ? getErrorMessageByCode("SHARED_RECIPE_NOT_FOUND")
+                : forbidden
+                  ? "지금은 이 공유 글을 수정할 수 없어요"
+                  : getSharedErrorMessage(query.error)}
+            </span>
+            {!forbidden && sharedRecipeId !== null && !query.isHidden && (
+              <SmallButton onClick={() => void query.refetch()} disabled={query.isFetching}>
+                다시 시도
+              </SmallButton>
+            )}
+          </EmptyState>
+        </main>
+      </>
+    );
+  }
+  return (
+    <EditSharedRecipeForm
+      {...props}
+      loaded={query.data ? toSharedRecipeDetail(query.data) : undefined}
+    />
+  );
+}
+
+function EditSharedRecipeForm({
   recipe: previewRecipe,
-  sharedRecipeId = null,
-  live = false,
   initialPhotoUrl,
   initialTitle = "",
   initialTitleFocused = false,
   onSubmit,
-}: EditSharedRecipeContainerProps) {
-  const query = useSharedRecipeQuery(sharedRecipeId, { enabled: live });
-  const hasError = live && (sharedRecipeId === null || query.isError);
-  const loaded: SharedRecipeDetail | undefined =
-    !hasError && query.data ? toSharedRecipeDetail(query.data) : undefined;
-  const forbidden = live && loaded !== undefined && query.data?.canDelete !== true;
-  const recipe: RecipeContent | undefined = previewRecipe ?? (forbidden ? undefined : loaded);
+  loaded,
+}: EditSharedRecipeContainerProps & { loaded?: SharedRecipeDetail }) {
+  const recipe: RecipeContent | undefined = previewRecipe ?? loaded;
   const photoInputId = useId();
   const titleId = useId();
   const [picked, setPicked] = useState<{ url: string; file: File } | null>(null);
@@ -157,108 +187,87 @@ export function EditSharedRecipeContainer({
   return (
     <>
       <SubHeader title="레시피 공유하기" />
-      <main
-        className={styles.main}
-        aria-busy={(!recipe && !hasError && !forbidden) || isProcessingPhoto || undefined}
-      >
-        {hasError || forbidden ? (
-          <EmptyState>
-            <span role="alert">
-              {sharedRecipeId === null || forbidden
-                ? getErrorMessageByCode("SHARED_RECIPE_NOT_FOUND")
-                : getSharedErrorMessage(query.error)}
-            </span>
-            <br />
-            {sharedRecipeId !== null && !forbidden && (
-              <SmallButton onClick={() => void query.refetch()} disabled={query.isFetching}>
-                다시 시도
-              </SmallButton>
-            )}
-          </EmptyState>
-        ) : (
-          <>
-            <input
-              id={photoInputId}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
-              disabled={!recipe || isProcessingPhoto}
-              className={styles.srOnly}
-              onChange={(event) => {
-                void handlePhotoChange(event.target.files?.[0]);
-                event.target.value = "";
-              }}
-            />
-            {recipe ? (
-              <label htmlFor={photoInputId} className={styles.photo}>
-                {isProcessingPhoto ? (
-                  <span className={styles.photoProcessing} role="status">
-                    <Spinner label={null} />
-                    사진을 처리하고 있어요
-                  </span>
-                ) : photoUrl ? (
-                  <>
-                    <Image
-                      src={photoUrl}
-                      alt="공유 레시피 사진"
-                      fill
-                      sizes="(max-width: 480px) 100vw, 480px"
-                      unoptimized
-                      className={styles.image}
-                    />
-                    <span className={styles.photoEdit}>탭해서 이미지 수정</span>
-                  </>
-                ) : (
-                  <span className={styles.photoAdd}>
-                    <Image
-                      src="/images/recipe/photo-frame.svg"
-                      alt=""
-                      width={240}
-                      height={48}
-                      className={styles.photoFrame}
-                    />
-                    <AddIcon className={styles.photoAddIcon} aria-hidden="true" />
-                    탭해서 이미지를 추가해 주세요
-                  </span>
-                )}
-              </label>
-            ) : (
-              <div className={styles.photo} data-loading>
-                <Skeleton width="100%" height="100%" radius="0" />
-              </div>
-            )}
-
-            <div className={styles.titleField}>
-              <label htmlFor={titleId} className={styles.titleLabel}>
-                레시피 제목
-                <span className={styles.required} aria-hidden="true">
-                  *
+      <main className={styles.main} aria-busy={!recipe || isProcessingPhoto || undefined}>
+        <>
+          <input
+            id={photoInputId}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+            disabled={!recipe || isProcessingPhoto}
+            className={styles.srOnly}
+            onChange={(event) => {
+              void handlePhotoChange(event.target.files?.[0]);
+              event.target.value = "";
+            }}
+          />
+          {recipe ? (
+            <label htmlFor={photoInputId} className={styles.photo}>
+              {isProcessingPhoto ? (
+                <span className={styles.photoProcessing} role="status">
+                  <Spinner label={null} />
+                  사진을 처리하고 있어요
                 </span>
-                <span className={styles.srOnly}>(필수)</span>
-              </label>
-              <TextField
-                id={titleId}
-                placeholder="레시피 제목을 작성해 주세요"
-                maxLength={TITLE_MAX_LENGTH}
-                {...register("title")}
-                disabled={!recipe}
-                errorMessage={errors.title?.message}
-                required
-                clearLabel="레시피 제목 지우기"
-              />
+              ) : photoUrl ? (
+                <>
+                  <Image
+                    src={photoUrl}
+                    alt="공유 레시피 사진"
+                    fill
+                    sizes="(max-width: 480px) 100vw, 480px"
+                    unoptimized
+                    className={styles.image}
+                  />
+                  <span className={styles.photoEdit}>탭해서 이미지 수정</span>
+                </>
+              ) : (
+                <span className={styles.photoAdd}>
+                  <Image
+                    src="/images/recipe/photo-frame.svg"
+                    alt=""
+                    width={240}
+                    height={48}
+                    className={styles.photoFrame}
+                  />
+                  <AddIcon className={styles.photoAddIcon} aria-hidden="true" />
+                  탭해서 이미지를 추가해 주세요
+                </span>
+              )}
+            </label>
+          ) : (
+            <div className={styles.photo} data-loading>
+              <Skeleton width="100%" height="100%" radius="0" />
             </div>
+          )}
 
-            <RecipeBody recipe={recipe} />
-          </>
-        )}
+          <div className={styles.titleField}>
+            <label htmlFor={titleId} className={styles.titleLabel}>
+              레시피 제목
+              <span className={styles.required} aria-hidden="true">
+                *
+              </span>
+              <span className={styles.srOnly}>(필수)</span>
+            </label>
+            <TextField
+              id={titleId}
+              placeholder="레시피 제목을 작성해 주세요"
+              maxLength={TITLE_MAX_LENGTH}
+              {...register("title")}
+              disabled={!recipe}
+              errorMessage={errors.title?.message}
+              required
+              clearLabel="레시피 제목 지우기"
+            />
+          </div>
+
+          <RecipeBody recipe={recipe} />
+        </>
       </main>
 
-      {!hasError && !forbidden && (
-        <BottomBar className={styles.bottom}>
-          <Button disabled={!canSubmit} onClick={() => void handleSubmit(handleEdit)()}>
-            수정 하기
-          </Button>
-        </BottomBar>
-      )}
+      <BottomBar className={styles.bottom}>
+        <Button disabled={!canSubmit} onClick={() => void handleSubmit(handleEdit)()}>
+          수정 하기
+        </Button>
+      </BottomBar>
       <div className={styles.toastArea} role="status" aria-live="polite">
         {toast.value && (
           <Toast variant="error" isLeaving={toast.isLeaving} onLeft={toast.remove}>
