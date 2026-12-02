@@ -23,6 +23,7 @@ Formulas and event names come only from `spec/events.md`. Do not invent alternat
 | [`backend/sql/metrics/usability_test_tasks.sql`](../../backend/sql/metrics/usability_test_tasks.sql) | Usability test task results (#378), see [Usability test tasks](#usability-test-tasks-378) |
 | [`backend/sql/metrics/usability_test_satisfaction.sql`](../../backend/sql/metrics/usability_test_satisfaction.sql) | Usability test satisfaction scores (#441), see [Usability test satisfaction](#usability-test-satisfaction-441) |
 | [`backend/sql/metrics/usability_test_bug_reports.sql`](../../backend/sql/metrics/usability_test_bug_reports.sql) | Usability test bug reports (#460), see [Usability test bug reports](#usability-test-bug-reports-460) |
+| [`backend/sql/metrics/usability_test_event_check.sql`](../../backend/sql/metrics/usability_test_event_check.sql) | Usability test event check: all 80 events and common fields (#196), see [Usability test event check](#usability-test-event-check-196) |
 | [`backend/sql/ops/usability_test_round2_cleanup.sql`](../../backend/sql/ops/usability_test_round2_cleanup.sql) | Not a metric: deletes tester01–20 data before the 2nd round (writes, ends in ROLLBACK), see [Before the 2nd round: tester cleanup](#before-the-2nd-round-tester-cleanup) |
 
 ## How to run
@@ -152,6 +153,26 @@ Reading the results:
 - Every send is a row, so the same problem may appear twice. B1 lists them by tester and time.
 - If the server save failed, the report stays only on that device's `/test` list, marked "서버 저장 안 됨". Before a device is reset, open `/test` on it and copy only those reports; the others are already in the table.
 - Before the test (before 12/2), run B0 on the production DB. If it shows rows, delete them only after the team agrees: `DELETE FROM test_bug_reports WHERE user_id IN (SELECT id FROM users WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$')`.
+
+## Usability test event check (#196)
+
+`usability_test_event_check.sql` checks that the test produced the events it should, so missing or doubled events can be fixed and deployed before the 2nd round (12/7). U4 in `usability_test_tasks.sql` checks only the 10 task events; this file covers all 80 events of [`spec/events.md`](spec/events.md) and the common fields. It uses the same accounts, seed filter, and window as `usability_test_tasks.sql`.
+
+| Rule | Value |
+| --- | --- |
+| Accounts | `users.provider = 'TEST'`, `provider_user_id` `tester01`–`tester20` only. For a smoke run on `tester21`–`tester24`, change the `testers` filter (the commented line) |
+| Seed / window | `is_seed = false`, `[period_from, period_to)` in each block, default 12/2 whole day (Korea local time). Events without `user_id` (before login) are not counted |
+| Blocks | V1 rows and users per event (all 80, plus names not in the contract), V2 duplicate suspects per event, V3 one row per duplicate case (tester, time, gap), V4 common fields left empty per event, V5 personal data suspects in properties, V6 send delay per source |
+
+Reading the results:
+
+- V1: 0 rows for an event the testers' flow passes through means the event is missing. Check the screen's `track()` (CLIENT) or the server emission point (SERVER). Events of screens the test does not use (subscription, account deletion, sharing, report) can be 0. `wrong_source_rows` must be 0, and there must be no `not in contract` row.
+- V2 and V3: `exact_dup_rows` = a row equal to the previous one with the same `occurred_at`, usually a CLIENT batch sent twice. `near_dup_rows` = the same event and properties again within 2 seconds; for SERVER this means one action was recorded twice. Some repeats are real (a double tap, the same screen opened again), so check the cases in V3 before filing an issue.
+- V4: the current server code records SERVER events without `session_id`, `platform`, and `app_version` (`EventTrackCommand.ofUser`), while the contract takes `platform` and `app_version` from the `X-Client-Platform` / `X-App-Version` headers. No metric in `core_metrics_m00_m20.sql` uses these columns. `screen_null_unexpected` counts SERVER rows without a screen, except the events the code records without one (scheduled and async jobs, and E89).
+- V5: every column should be 0. Only the property key and the row count are shown. Open a row by `first_event_id` only if needed, and do not paste property values into issues or chats.
+- V6: CLIENT events are sent in batches, so a few seconds of delay is normal. `negative_rows` = the device clock is ahead of the server. `over_10min_rows` = events held on the device (offline, closed tab) and sent later.
+
+Checked on the local DB with the 12/2 events of `tester01`: every block runs, and V4 shows the three SERVER events (E09, E11, E13) without `session_id`, `platform`, and `app_version`. With fake rows in a rolled-back transaction, V1 listed a name outside the contract, V2 and V3 caught an exact duplicate and a 1-second duplicate, and V5 caught a value with `@` and Hangul and a nested value.
 
 ## Before the 2nd round: tester cleanup
 

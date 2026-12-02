@@ -89,6 +89,7 @@ WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/19
 
 ## 참고
 
+- 사용성 테스트 데이터로 적재 확인: [`backend/sql/metrics/usability_test_event_check.sql`](../../../backend/sql/metrics/usability_test_event_check.sql)(V1~V6, 읽는 법은 [`metrics-sql.md`](../metrics-sql.md#사용성-테스트-이벤트-점검-196))
 - 계약: [`docs/agent/spec/events.md`](../../agent/spec/events.md)
 - 가이드: [`docs/developer/guide/08_event-tracking.md`](../guide/08_event-tracking.md)
 - 공통 QA: [`08_common.md`](08_common.md) COM-30~32
