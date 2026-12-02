@@ -101,6 +101,82 @@ class ReceiptScanApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.items[2].name").value("즉석국"));
 	}
 
+	@ParameterizedTest
+	@CsvSource({
+		"355ml*6, 1, 8220, 6",
+		"355m1*6, 1, 8220, 6",
+		"355m1*6, 2, 16440, 12",
+		"355ML×6개, 2, 16440, 12",
+		"355ml 묶음(6), 1, 8220, 6"
+	})
+	void 맥주_묶음_내부_개수와_구매_수량을_곱한다(String packageLabel, int purchased, int price, int amount)
+			throws Exception {
+		when(receiptText.read(any(byte[].class), any(Duration.class))).thenReturn("""
+				상품명 단가 수량 금액
+				카스후레쉬캔%s 8220 %d %d
+				""".formatted(packageLabel, purchased, price));
+		mockMvc.perform(multipart(SCAN_PATH).file(receiptImage()).cookie(accessToken()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items.length()").value(1))
+				.andExpect(jsonPath("$.items[0].name").value("맥주"))
+				.andExpect(jsonPath("$.items[0].sourceName").value("카스후레쉬캔" + packageLabel))
+				.andExpect(jsonPath("$.items[0].amount").value(amount))
+				.andExpect(jsonPath("$.items[0].unit").value("EA"))
+				.andExpect(jsonPath("$.items[0].price").value(price))
+				.andExpect(jsonPath("$.items[0].purchaseQuantity").value(purchased))
+				.andExpect(jsonPath("$.items[0].packageUnit").value("PACK"))
+				.andExpect(jsonPath("$.items[0].unitsPerPackage").value(6))
+				.andExpect(jsonPath("$.items[0].volume.amount").value(2130))
+				.andExpect(jsonPath("$.items[0].volume.scope").value("PER_PACK"))
+				.andExpect(jsonPath("$.items[0].requiresQuantityConfirmation").value(false));
+		verify(receiptText).read(any(byte[].class), any(Duration.class));
+		verifyNoMoreInteractions(receiptText);
+	}
+
+	@Test
+	void 묶음_개수나_구매_수량이_모호하면_확인을_요구하고_단품은_낱개로_계산한다() throws Exception {
+		when(receiptText.read(any(byte[].class), any(Duration.class))).thenReturn("""
+				품목명 수량 금액
+				카스후레쉬캔355ml*? 1 8220
+				카스후레쉬캔355m1*6*2 1 8220
+				카스후레쉬캔355ml*6 - 8220
+				카스후레쉬캔355ml 1 2500
+				""");
+		var result = mockMvc.perform(multipart(SCAN_PATH).file(receiptImage()).cookie(accessToken()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items.length()").value(4));
+		for (int index = 0; index < 3; index++) {
+			String item = "$.items[" + index + "]";
+			result.andExpect(jsonPath(item + ".amount").doesNotExist())
+					.andExpect(jsonPath(item + ".packageUnit").value("PACK"))
+					.andExpect(jsonPath(item + ".requiresQuantityConfirmation").value(true));
+		}
+		result.andExpect(jsonPath("$.items[0].unitsPerPackage").doesNotExist())
+				.andExpect(jsonPath("$.items[1].unitsPerPackage").doesNotExist())
+				.andExpect(jsonPath("$.items[2].unitsPerPackage").value(6))
+				.andExpect(jsonPath("$.items[2].purchaseQuantity").doesNotExist())
+				.andExpect(jsonPath("$.items[3].amount").value(1))
+				.andExpect(jsonPath("$.items[3].packageUnit").doesNotExist())
+				.andExpect(jsonPath("$.items[3].requiresQuantityConfirmation").value(false));
+	}
+
+	@Test
+	void 묶음에_이미_전체_용량이_있으면_내부_개수를_다시_곱하지_않는다() throws Exception {
+		when(receiptText.read(any(byte[].class), any(Duration.class))).thenReturn("""
+				품목명 수량 금액
+				간장 250mL×6 1.5L 9000
+				간장 250mL×6 2팩 18000
+				""");
+		mockMvc.perform(multipart(SCAN_PATH).file(receiptImage()).cookie(accessToken()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items.length()").value(2))
+				.andExpect(jsonPath("$.items[0].amount").value(1500))
+				.andExpect(jsonPath("$.items[0].volume.scope").value("TOTAL"))
+				.andExpect(jsonPath("$.items[1].amount").value(3000))
+				.andExpect(jsonPath("$.items[1].volume.amount").value(1500))
+				.andExpect(jsonPath("$.items[1].volume.scope").value("PER_PACK"));
+	}
+
 	@Test
 	void 사전에서_확인되는_식재료가_없으면_422를_반환한다() throws Exception {
 		when(receiptText.read(any(byte[].class), any(Duration.class)))
