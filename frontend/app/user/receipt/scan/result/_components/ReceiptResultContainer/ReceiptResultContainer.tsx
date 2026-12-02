@@ -11,6 +11,7 @@ import { IconButton } from "@/components/IconButton/IconButton";
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
+import { useHasTestSession } from "@/hooks/useHasTestSession";
 import { todayInKst } from "@/lib/dayjs";
 import { formatWon } from "@/lib/format";
 import { formatAmount, getCategoryImage, getStorage } from "@/lib/ingredients";
@@ -52,6 +53,8 @@ export function ReceiptResultContainer({
   onRegister,
 }: ReceiptResultContainerProps) {
   const router = useRouter();
+  // 테스트 중에는 테스트 영수증만 쓰므로 다시 찍기를 숨긴다(#480)
+  const isTesting = useHasTestSession();
   const titleId = useId();
   const itemCount = result?.items.length ?? 0;
 
@@ -97,14 +100,16 @@ export function ReceiptResultContainer({
 
       <div className={styles.footer}>
         {/* TODO(#250): 재촬영은 지금 OCR 결과를 버린다(receipt_result_abandoned). 확인 모달을 띄울지는 #250에서 정한다 */}
-        <button
-          type="button"
-          disabled={isSubmitting}
-          className={styles.rescan}
-          onClick={() => router.replace(SCAN_PATH)}
-        >
-          영수증 다시 찍기
-        </button>
+        {!isTesting && (
+          <button
+            type="button"
+            disabled={isSubmitting}
+            className={styles.rescan}
+            onClick={() => router.replace(SCAN_PATH)}
+          >
+            영수증 다시 찍기
+          </button>
+        )}
         {/* 수량 미확정·필수 영수증 정보 누락 시 등록을 막는다. */}
         <Button
           disabled={!result || !toReceiptPayload(result)}

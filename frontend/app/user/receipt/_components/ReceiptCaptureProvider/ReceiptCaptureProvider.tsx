@@ -14,6 +14,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { ERROR_MESSAGES } from "@/lib/error-messages";
+import { hasTestSession } from "@/lib/test-session";
 
 import { type ReceiptCapture, ReceiptCaptureContext, type ScanMethod } from "../../_lib/capture";
 import {
@@ -24,6 +25,9 @@ import {
 import { revokeObjectUrl } from "../../scan/register/_lib/object-url";
 
 import styles from "./ReceiptCaptureProvider.module.css";
+
+/** 1·2차 테스트용 영수증 이미지(public). 테스트가 끝나면 이 파일과 함께 지운다(#379) */
+const TEST_RECEIPT_URL = "/images/test/test-receipt.jpg";
 
 /** 사진은 등록 전까지 메모리로만 유지한다. OCR 요청과 E28은 #383에서 연결한다. */
 export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
@@ -71,6 +75,32 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  /**
+   * 1·2차 테스트 중에는 카메라·앨범을 열지 않고 테스트 영수증을 첨부한 것처럼 등록하기 화면으로 보낸다(#480).
+   * 스캔 방식은 누른 버튼을 따른다. 이미지를 받지 못하면 원래대로 카메라·앨범을 연다.
+   */
+  async function attachTestReceipt(scanMethod: ScanMethod, fallback: HTMLInputElement | null) {
+    try {
+      const response = await fetch(TEST_RECEIPT_URL);
+      if (!response.ok) throw new Error(`Test receipt ${response.status}`);
+      const blob = await response.blob();
+      const image = new File([blob], "test-receipt.jpg", { type: blob.type || "image/jpeg" });
+      setCapture({ image, scanMethod });
+      router.push(RECEIPT_REGISTER_PATH);
+    } catch {
+      openInput(fallback);
+    }
+  }
+
+  function startCapture(scanMethod: ScanMethod) {
+    const input = scanMethod === "camera" ? cameraRef.current : uploadRef.current;
+    if (hasTestSession()) {
+      void attachTestReceipt(scanMethod, input);
+      return;
+    }
+    openInput(input);
+  }
+
   function selectImage(event: ChangeEvent<HTMLInputElement>, scanMethod: ScanMethod) {
     const image = event.currentTarget.files?.item(0);
     event.currentTarget.value = "";
@@ -89,8 +119,8 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
     <ReceiptCaptureContext
       value={{
         capture,
-        openCamera: () => openInput(cameraRef.current),
-        openUpload: () => openInput(uploadRef.current),
+        openCamera: () => startCapture("camera"),
+        openUpload: () => startCapture("upload"),
         clearCapture,
       }}
     >
