@@ -932,7 +932,7 @@ Scores from the 1st (12/2) and 2nd (12/7) usability tests. Only test accounts (`
 | `created_at` | timestamp |  |  | no |  | First saved time |
 | `updated_at` | timestamp |  |  | no |  | Last overwritten time |
 
-V37 creates it with `UNIQUE (user_id, round, question_code)` and CHECKs for round (1, 2) and score (1-5). The save query is an upsert (`ON CONFLICT DO UPDATE`), so concurrent requests leave one row. Only the questions sent are overwritten; the rest stay. The server does not require all 12 questions (the screen does) but rejects unknown codes, scores outside 1-5, and duplicate codes with `INVALID_INPUT`. The result SQL is `backend/sql/metrics/usability_test_satisfaction.sql` ([metrics-sql](metrics-sql.md#usability-test-satisfaction-441)).
+V37 creates it with `UNIQUE (user_id, round, question_code)` and CHECKs for round (1, 2) and score (1-5). The save query is an upsert (`ON CONFLICT DO UPDATE`), so concurrent requests leave one row. Each account submits once per round: if the round already has any score or review, the save is rejected with `SATISFACTION_ALREADY_SUBMITTED` (409) and nothing is overwritten (the server locks the `users` row before checking, so a double click saves once). The server requires all 12 questions in one request, as the screen does (#494), and rejects a missing question, unknown codes, scores outside 1-5, and duplicate codes with `INVALID_INPUT`. The result SQL is `backend/sql/metrics/usability_test_satisfaction.sql` ([metrics-sql](metrics-sql.md#usability-test-satisfaction-441)).
 
 ### 33. `test_satisfaction_reviews` (Test satisfaction reviews, #441)
 
@@ -948,7 +948,7 @@ Short free-text reviews from the 1st (12/2) and 2nd (12/7) usability tests, one 
 | `created_at` | timestamp |  |  | no |  | First saved time |
 | `updated_at` | timestamp |  |  | no |  | Last overwritten time |
 
-V38 creates it with `UNIQUE (user_id, round, task_key)` and CHECKs for round (1, 2), task, and a non-blank text. The save query is an upsert (`ON CONFLICT DO UPDATE`). The text is trimmed at both ends and newlines stay. A text over 500 characters or containing the NUL character (`\u0000`, which PostgreSQL cannot store) is `INVALID_INPUT`. The result SQL is `usability_test_satisfaction.sql` ([metrics-sql](metrics-sql.md#usability-test-satisfaction-441)).
+V38 creates it with `UNIQUE (user_id, round, task_key)` and CHECKs for round (1, 2), task, and a non-blank text. The save query is an upsert (`ON CONFLICT DO UPDATE`). Same once-per-round rule as `test_satisfaction_scores`; a blank text is not saved. The text is trimmed at both ends and newlines stay. A text over 500 characters or containing the NUL character (`\u0000`, which PostgreSQL cannot store) is `INVALID_INPUT`. The result SQL is `usability_test_satisfaction.sql` ([metrics-sql](metrics-sql.md#usability-test-satisfaction-441)).
 
 ### 34. `test_bug_reports` (Test bug reports, #460)
 

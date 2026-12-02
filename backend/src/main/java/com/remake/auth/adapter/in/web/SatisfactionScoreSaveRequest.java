@@ -20,9 +20,9 @@ import jakarta.validation.constraints.Size;
  * 점수와 후기는 둘 다 선택이지만 하나도 없으면 서버가 INVALID_INPUT으로 거절한다.
  */
 public record SatisfactionScoreSaveRequest(
-		@Schema(description = "저장할 점수. 보낸 질문만 이번 회차의 값으로 덮어쓴다(질문 12개)")
+		@Schema(description = "저장할 점수. 질문 12개를 모두 보내야 한다. 한 회차에 한 번만 보낼 수 있다")
 		@Size(max = 12) List<@Valid @NotNull Answer> answers,
-		@Schema(description = "저장할 과제별 후기(recipe·receipt·meal). 보낸 과제만 덮어쓰고, 글이 비어 있으면 그 과제의 후기를 지운다")
+		@Schema(description = "저장할 과제별 후기(recipe·receipt·meal). 글이 비어 있으면 그 과제의 후기는 저장하지 않는다")
 		@Size(max = 3) List<@Valid @NotNull Review> reviews) {
 
 	/** NUL 문자(\u0000)는 PostgreSQL이 문자열로 저장하지 못해 검사 없이 DB까지 가면 500이 된다 */
@@ -41,7 +41,7 @@ public record SatisfactionScoreSaveRequest(
 	public record Review(
 			@Schema(description = "과제 키(recipe·receipt·meal)", example = "recipe")
 			@NotBlank @Size(max = 10) String taskKey,
-			@Schema(description = "후기 글. 최대 500자. 비워 보내면 이 과제의 후기를 지운다", example = "결과가 빨리 나와서 좋았어요")
+			@Schema(description = "후기 글. 최대 500자. 비워 보내면 이 과제의 후기는 저장하지 않는다", example = "결과가 빨리 나와서 좋았어요")
 			@NotNull @Size(max = 500) @Pattern(regexp = NO_NUL_REGEX, message = "사용할 수 없는 문자가 들어 있습니다.") String content) {
 	}
 
