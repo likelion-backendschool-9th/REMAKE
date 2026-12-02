@@ -1,7 +1,6 @@
 package com.remake.mealplan.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -108,11 +107,11 @@ class MealPlanAbandonedJobServiceTest extends IntegrationTestSupport {
 		LocalDateTime acceptedAt = LocalDateTime.now(clock).minusMinutes(11);
 		Long planId = generatingPlan(userId, acceptedAt);
 		failAbandonedMealPlansUseCase.failAbandonedMealPlans();
-		MealPlanGenerationJob lateJob = new MealPlanGenerationJob(planId, userId, 5, false,
-				acceptedAt.atZone(clock.getZone()).toInstant());
+		Instant accepted = acceptedAt.atZone(clock.getZone()).toInstant();
+		MealPlanGenerationJob lateJob = new MealPlanGenerationJob(planId, userId, 5, false, accepted,
+				accepted.plusSeconds(120));
 
-		assertThatThrownBy(() -> resultWriter.complete(lateJob, List.of(), 1, 0, List.of(), List.of()))
-				.isInstanceOf(IllegalStateException.class);
+		resultWriter.complete(lateJob, List.of(), 1, 0, List.of(), List.of());
 
 		assertThat(planStatus(planId)).isEqualTo("FAILED");
 		assertThat(count("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'MEAL_PLAN_COMPLETED'",
@@ -141,7 +140,8 @@ class MealPlanAbandonedJobServiceTest extends IntegrationTestSupport {
 		Long userId = createUser();
 		Instant acceptedAt = Instant.now(clock);
 		Long planId = generatingPlan(userId, LocalDateTime.now(clock));
-		MealPlanGenerationJob job = new MealPlanGenerationJob(planId, userId, 5, false, acceptedAt);
+		MealPlanGenerationJob job = new MealPlanGenerationJob(planId, userId, 5, false, acceptedAt,
+				acceptedAt.plusSeconds(120));
 
 		resultWriter.fail(job, MealPlanFailReason.GENERIC, "AI_UPSTREAM_ERROR");
 		clock.advance(Duration.ofMinutes(11));

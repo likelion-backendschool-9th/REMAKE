@@ -79,15 +79,22 @@ class MealPlanResultWriter {
 	 * 덮어써서 지우는 칸에서 담은 장바구니 행은 칸을 지우기 전에 정리한다: 손대지 않은 행은 지우고, 수량을 고친 행과
 	 * 저장해 둔 레시피의 행은 칸 연결만 비운다(CleanUpMealPlanSlotCartItemsUseCase).
 	 *
-	 * @param slots           새로 채울 칸(날짜·끼니 순)
+	 * <p>잠그고 읽었을 때 이미 GENERATING이 아니면(작업 제한 타이머·끊긴 작업 정리가 먼저 실패 처리) 아무것도 저장하지 않는다.
+	 *
+	 * @param slots          새로 채울 칸(날짜·끼니 순)
 	 * @param replacedSlotIds 지울 기존 칸(AI 호출 전 기준, 요청 기간 안의 요리 안 한 칸 전부. 못 만든 뒤쪽 날도 지워 빈 날이 된다)
 	 * @param fridge          AI에 보낼 때 읽은 냉장고 재료. 이름이 같은 냉장고 재료가 있는 줄은 장바구니에 담지 않는다
 	 */
 	@Transactional
 	public void complete(MealPlanGenerationJob job, List<GeneratedMealSlot> slots, int generatedDays,
 			int shortageCount, Collection<Long> replacedSlotIds, List<FridgeStock> fridge) {
-		MealPlan plan = loadGenerating(job.mealPlanId()).orElseThrow(
-				() -> new IllegalStateException("생성 중인 식단표가 아닙니다: " + job.mealPlanId()));
+		Optional<MealPlan> generating = loadGenerating(job.mealPlanId());
+		if (generating.isEmpty()) {
+			// 작업 제한 타이머(#347)나 끊긴 작업 정리가 먼저 실패로 끝냈다. 늦게 온 결과는 버린다
+			log.warn("생성 중인 식단표가 아니라 완성 저장을 건너뜀 mealPlanId={}", job.mealPlanId());
+			return;
+		}
+		MealPlan plan = generating.get();
 		plan.complete(generatedDays);
 
 		List<MealPlanSlot> replacedNow = loadMealPlanSlotPort.loadByIdsForUpdate(replacedSlotIds);
