@@ -13,6 +13,7 @@ import org.springframework.data.domain.PageImpl;
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.share.application.port.in.CheckUserSanctionUseCase;
+import com.remake.share.application.port.in.StoreSharedRecipePhotoUseCase;
 import com.remake.share.application.port.out.LoadSharedRecipePort;
 import com.remake.share.domain.SharedRecipe;
 import com.remake.recipe.domain.Recipe;
@@ -58,7 +59,7 @@ class HiddenSharedRecipePolicyTest {
 	void 시행전_목록은_기존숨김제목과_삭제권한을_유지하고_시행후에는_제한한다() {
 		var posts = mock(ManageSharedRecipePort.class);
 		var hidden = new SharedRecipe(10L, 20L, "비공개 제목", "photo", SharedRecipe.Status.HIDDEN,
-				LocalDateTime.of(2026, 12, 1, 10, 0));
+				LocalDateTime.of(2026, 12, 1, 10, 0), null);
 		when(posts.loadMine(1L, 0, 20)).thenReturn(new PageImpl<>(List.of(hidden)));
 		var pending = mock(SharedRecipePhotoDeletionPort.class);
 		var cleanup = mock(SharedRecipePhotoDeletionService.class);
@@ -82,7 +83,7 @@ class HiddenSharedRecipePolicyTest {
 		var fridge = mock(GetFridgeUseCase.class);
 		var sanctions = mock(CheckUserSanctionUseCase.class);
 		when(posts.findById(10L)).thenReturn(Optional.of(new SharedRecipe(10L, 20L, "비공개 제목", "photo",
-				SharedRecipe.Status.HIDDEN, LocalDateTime.of(2026, 12, 1, 10, 0))));
+				SharedRecipe.Status.HIDDEN, LocalDateTime.of(2026, 12, 1, 10, 0), null)));
 		var recipe = mock(Recipe.class); when(recipe.userId()).thenReturn(1L);
 		when(recipes.getSharedContent(20L)).thenReturn(recipe);
 		var service = new SharedRecipeQueryService(posts, recipes, saves, fridge, new HiddenSharedRecipePolicy(true), sanctions);
@@ -98,8 +99,37 @@ class HiddenSharedRecipePolicyTest {
 	@Test
 	void 설정이_되돌아가도_이미_정리된숨김글의_본문과_삭제권한은_복원하지않는다() {
 		var purged = new SharedRecipe(10L, 20L, null, null, SharedRecipe.Status.HIDDEN,
-				LocalDateTime.of(2026, 12, 1, 10, 0));
+				LocalDateTime.of(2026, 12, 1, 10, 0), null);
 		assertThat(new HiddenSharedRecipePolicy(false).restricts(purged)).isTrue();
+	}
+
+	@Test
+	void 숨김수정은_설정과_정리여부에따라_거절하며_제재와_사진저장보다_먼저_검사한다() {
+		for (boolean enabled : List.of(false, true)) {
+			for (boolean purged : List.of(false, true)) {
+				var posts = mock(ManageSharedRecipePort.class);
+				var photos = mock(StoreSharedRecipePhotoUseCase.class);
+				var pending = mock(SharedRecipePhotoDeletionPort.class);
+				var cleanup = mock(SharedRecipePhotoDeletionService.class);
+				var sanctions = mock(CheckUserSanctionUseCase.class);
+				var clock = mock(Clock.class);
+				when(posts.lockOwned(1L, 10L)).thenReturn(Optional.of(new SharedRecipe(10L, 20L,
+						purged ? null : "비공개 제목", purged ? null : "photo", SharedRecipe.Status.HIDDEN,
+						LocalDateTime.of(2026, 12, 1, 10, 0), null)));
+				var service = new SharedRecipeEditingService(posts, photos, pending, cleanup, sanctions,
+						new HiddenSharedRecipePolicy(enabled), clock);
+				assertThatThrownBy(() -> service.update(1L, 10L, "변경", null))
+						.isInstanceOfSatisfying(BusinessException.class, error -> {
+							assertThat(error.getErrorCode()).isEqualTo(enabled || purged
+									? ErrorCode.FORBIDDEN : ErrorCode.SHARED_RECIPE_NOT_FOUND);
+							if (enabled || purged) {
+								assertThat(error.getDetails()).containsEntry("status", "HIDDEN")
+										.containsEntry("canEdit", false).containsEntry("canDelete", false).hasSize(3);
+							}
+						});
+				verifyNoInteractions(photos, pending, cleanup, sanctions, clock);
+			}
+		}
 	}
 
 }

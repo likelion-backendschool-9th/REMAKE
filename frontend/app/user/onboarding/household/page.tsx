@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-/** p1.1 가구원 수(온보딩) */
+/** p1.1 가구원 수(온보딩). 입력값은 2단계까지 보관한다(live) */
 export default function OnboardingHouseholdPage() {
-  return <HouseholdContainer />;
+  return <HouseholdContainer live />;
 }

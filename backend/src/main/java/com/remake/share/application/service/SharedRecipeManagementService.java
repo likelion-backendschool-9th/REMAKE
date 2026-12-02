@@ -40,8 +40,8 @@ class SharedRecipeManagementService implements DeleteSharedRecipeUseCase, GetMyS
 			boolean visible = post.status() == SharedRecipe.Status.VISIBLE;
 			boolean restricted = hiddenPolicy.restricts(post);
 			return new Item(post.id(), restricted ? null : post.title(),
-					visible ? "/api/v1/user/shared-recipe-photos/" + post.id() : null,
-					post.status(), post.createdAt(), !restricted, visible && editable);
+					visible ? SharedRecipe.imageUrl(post.id(), post.imageKey(), post.editedAt()) : null,
+					post.status(), post.createdAt(), !restricted, visible && editable, post.editedAt());
 		});
 	}
 

@@ -786,14 +786,14 @@ export interface paths {
         };
         /**
          * 익명 공유 상세
-         * @description 공개 게시글과 본인의 숨김 글을 조회합니다. canDelete는 작성자 메뉴 표시용이며 작성자 식별정보는 반환하지 않습니다. 숨김 글의 imageUrl은 null입니다.
+         * @description 공개 글은 canDelete·canEdit로 작성자 권한을 반환하며 작성자 식별정보는 포함하지 않습니다. 숨김 정책 시행 후 본인 HIDDEN은 본문 없이 403 FORBIDDEN과 숨김 안내용 details를 반환합니다. 타인 HIDDEN은 404입니다.
          */
         get: operations["detail_1"];
         put?: never;
         post?: never;
         /**
          * 내 공유 글 삭제
-         * @description 공유 제목·사진을 제거하고 원본·타인 저장·장바구니·최소 이력을 보존합니다. 본인 삭제 글 재호출도 204, 타인·없는 글은 404입니다.
+         * @description 공유 제목·사진을 제거하고 원본·타인 저장·장바구니·최소 이력을 보존합니다. 본인 삭제 글 재호출도 204, 타인·없는 글은 404입니다. 숨김 정책 시행 후 본인 HIDDEN 삭제는 403 FORBIDDEN과 안내용 details를 반환합니다.
          */
         delete: operations["delete_3"];
         options?: never;
@@ -850,7 +850,7 @@ export interface paths {
         };
         /**
          * 내 공유 글 목록
-         * @description 본인의 공개·숨김 글을 최신 공유 시각·ID 내림차순으로 반환합니다. 삭제 글은 제외하고 숨김 글의 imageUrl은 null입니다.
+         * @description 본인의 공개·숨김 글을 최신 공유 시각·ID 내림차순으로 반환합니다. 삭제 글은 제외합니다. 숨김 정책 시행 후 HIDDEN은 title/imageUrl=null, canDelete/canEdit=false입니다.
          */
         get: operations["mine"];
         put?: never;
@@ -1925,6 +1925,7 @@ export interface components {
             saveCount: number;
             saved: boolean;
             canDelete: boolean;
+            canEdit: boolean;
         };
         SharedRecipeIngredient: {
             name: string;
@@ -1981,13 +1982,14 @@ export interface components {
         MySharedRecipeItem: {
             /** Format: int64 */
             id: number;
-            title: string;
+            title?: string | null;
             imageUrl?: string | null;
             /** @enum {string} */
             status: "VISIBLE" | "HIDDEN" | "DELETED";
             /** Format: date-time */
             sharedAt: string;
             canDelete: boolean;
+            canEdit: boolean;
         };
         PageResponseMySharedRecipeItem: {
             content: components["schemas"]["MySharedRecipeItem"][];

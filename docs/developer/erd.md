@@ -325,6 +325,7 @@ erDiagram
     varchar status
     timestamp created_at
     timestamp updated_at
+    timestamp edited_at
     timestamp hidden_at
     timestamp content_purged_at
   }
@@ -723,22 +724,25 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | `image_key` | varchar(255) |  |  | 예 |  | V40: DELETED 또는 내용 정리가 끝난 HIDDEN은 NULL. 이전 키는 실제 파일 정리 성공까지 삭제 큐에 임시 보관 |
 | `status` | varchar |  |  | 아니오 | VISIBLE | V33·Java enum에서 VISIBLE/HIDDEN/DELETED 지원. 작성자 삭제는 제목·키를 NULL로 비우고 행 보존 |
 | `created_at` | timestamp |  |  | 아니오 |  | 공유 시각 |
-| `updated_at` | timestamp |  |  | 아니오 |  | 상태 변경 시각 |
+| `updated_at` | timestamp |  |  | 아니오 |  | 상태·내용 변경 시각 |
+| `edited_at` | timestamp |  |  | 예 | NULL | V41: 작성자의 마지막 제목·사진 수정 시각. 최초 수정 전 NULL이며 상태 변경과 구분 |
 | `hidden_at` | timestamp |  |  | 예 |  | 최초 운영자 숨김 시각(KST); 근거 없는 기존 행은 NULL |
 | `content_purged_at` | timestamp |  |  | 예 |  | HIDDEN 내용의 시스템 정리 시각(최초 숨김+30일 이상) |
 
 작성자 삭제 저장 계약(#296, V33; 주간 확정 연동 #297):
 
-- 공유 테이블은 7개 컬럼의 id·recipe_id·created_at·updated_at과 `(recipe_id, date_trunc('week', created_at))` 고유 인덱스를 유지해요. V33에서 DELETED를 추가하고 title/image_key의 NOT NULL을 풀며 체크를 상태별 규칙으로 바꿔요. DELETED는 둘 다 NULL, VISIBLE/HIDDEN은 공백이 아닌 제목과 사진 키 필수예요. JPA도 nullable 컬럼과 맞추며 기존 마이그레이션은 수정하지 않아요.
+- 공유 테이블은 V33의 기존 id·recipe_id·created_at·updated_at과 `(recipe_id, date_trunc('week', created_at))` 고유 인덱스를 유지해요. V33에서 DELETED를 추가하고 title/image_key의 NOT NULL을 풀며 체크를 상태별 규칙으로 바꿔요. DELETED는 둘 다 NULL, VISIBLE/HIDDEN은 공백이 아닌 제목과 사진 키 필수예요. JPA도 nullable 컬럼과 맞추며 기존 마이그레이션은 수정하지 않아요.
 - 원본 레시피·타인 저장/즐겨찾기·장바구니 수정 수량·신고/순위/보상 연결을 보존해요. 기존 V14/V23 CASCADE와 V13/V26 SET NULL FK는 그대로이며 작성자 삭제는 공유 행을 물리 삭제하지 않아요. 같은 주 공유는 DELETED 이력도 ALREADY_SHARED로 막아요. 탈퇴로 삭제 글을 복원하지 않아요.
 - 삭제 상태와 같은 트랜잭션에서 사진 키를 큐에 넣고, 커밋 후 새 트랜잭션에서 실제 파일을 지워요. `shared_recipe_photo_deletions`는 파일 오류·프로세스 재시작 뒤에도 남아요. 작업자는 SKIP LOCKED를 사용해 실패를 뒤로 미루고 성공/이미 없는 파일의 키는 지워요. DB 롤백이면 사진은 유지돼요. 삭제된 공유 행에는 제목·사진 키가 남지 않으며 작업자 성공과 무관하게 공개 접근을 차단해요.
 - 잠금 순서는 `pg_advisory_xact_lock(230, 1)` → 본인 공유 글 행 → 큐/삭제 상태예요. 저장/취소도 공유 행을 먼저 잠근 뒤 저장·장바구니를 써요. #297에서 주간 확정의 첫 DB 작업으로 같은 권고 잠금을 받아 주 완료 기록 선점·대상 순위 조회·보상보다 앞서도록 했어요. 트랜잭션 종료까지 유지해 삭제가 먼저 커밋되면 제외하고, 확정이 먼저 커밋되면 이후 삭제해도 확정 순위·보상을 보존해요. 롤백은 부분 반영 없이 잠금을 해제해요. 전역 키 하나로 참여하는 삭제·확정을 다른 주까지 직렬화해요. 삭제가 이 잠금을 통과할 수 없으므로 확정 측에 추가 공유 글 행 잠금은 필요 없어요. 확정 행·보상 보존, 공개 과거 조회의 삭제 제외·재순위/대체 지급 금지, 과거 저장 복원 한계를 유지해요.
 - V33은 스키마와 상태 enum을 확장해요. 이전 앱 버전은 DELETED를 해석하지 못하므로 배포·롤백 검토에 반영해야 해요. 스키마 변경만으로 운영자 제재를 구현한 것은 아니에요. #297의 경합 보장은 활성 확정 작업자 모두가 이 잠금을 써야 성립하며 버전 공존·롤백 중 이전 작업자는 참여하지 않아요.
 
+작성자 수정 저장 계약(#455, V41): 기본값·기존 행 채움 없이 nullable `edited_at`을 추가해요. 공백을 정리한 제목이 달라지거나 사진 교체 파일이 명시적으로 제출된 경우에만 주입된 Clock의 시각을 edited_at·updated_at에 함께 기록하며, 무변경 요청은 둘 다 유지해요. created_at·레시피/주 고유값·상태는 유지해요. JPA와 JDBC 조회에 컬럼을 매핑해요. 본인 공유 행을 잠근 뒤 VISIBLE을 확인하고 title/image_key만 변경하며 필수 내용 체크 제약은 유지해요. 이전 사진 키는 같은 트랜잭션에서 기존 삭제 큐에 넣고 커밋 후 정리하며 새 파일은 롤백 시 정리해요. 새 테이블·FK·환경변수·기준 데이터는 필요 없어요. nullable 컬럼 추가는 이전 앱 스키마와 호환되며 병합 전에 최신 dev와 마이그레이션 번호를 다시 확인해야 해요.
+
 숨김 보관·정리 저장 계약(#464, V40; 시행 #473):
 
 - `hidden_at timestamp NULL`: 최초 운영자 숨김 시각(KST). VISIBLE→HIDDEN 때 COALESCE로 한 번만 기록해요. 기존 HIDDEN은 DONE/VIOLATION 신고의 최초 handled_at으로만 보정하며, 근거 없는 행은 NULL로 두고 활성화를 차단해요. updated_at·배포·탈퇴·제재 종료 시각을 대신 쓰지 않아요.
-- `content_purged_at timestamp NULL`: 시스템이 공유 제목·사진 키를 정리한 시각. HIDDEN 상태를 유지하고 두 내용을 NULL로 비워요. 체크 제약은 hidden_at+30일 이상인 정리 시각을 요구해요. VISIBLE은 내용 필수·정리 시각 NULL, 미정리 HIDDEN은 내용 필수, DELETED는 두 내용 NULL이에요. 두 컬럼이 추가되어 공유 테이블은 9개 컬럼이에요. 아래 과거 V33 계약의 HIDDEN 내용 필수 규칙은 미정리 행에만 적용돼요.
+- `content_purged_at timestamp NULL`: 시스템이 공유 제목·사진 키를 정리한 시각. HIDDEN 상태를 유지하고 두 내용을 NULL로 비워요. 체크 제약은 hidden_at+30일 이상인 정리 시각을 요구해요. VISIBLE은 내용 필수·정리 시각 NULL, 미정리 HIDDEN은 내용 필수, DELETED는 두 내용 NULL이에요. V40의 두 컬럼과 V41의 edited_at을 포함해 공유 테이블은 10개 컬럼이에요. 아래 과거 V33 계약의 HIDDEN 내용 필수 규칙은 미정리 행에만 적용돼요.
 - `(hidden_at, id)` 부분 인덱스는 HIDDEN·미정리 행만 포함해요. 1분 작업이 정확한 30일 경계 이후 최대 50개를 공통 권고 잠금→글 행 SKIP LOCKED 순서로 정리하고 사진 키를 기존 영속 큐에 남겨요. 파일은 커밋 후 지우며 롤백·중복 실행·실패 재시도에 안전해요. 공유 행·원본·타인 저장/즐겨찾기·장바구니 수정 수량·신고/제재/확정 순위/보상 연결과 주간 고유 키는 유지해요.
 - application.yml의 `remake.share.hidden-post-policy.enabled`는 기본 false예요. #473 공지·시행, #465 준비, 구버전 종료 및 기존 숨김 시각 보정을 마친 뒤 true로 바꿔요. 새 환경 변수는 없어요. 활성화 후에는 설정을 끄거나 미호환 구버전으로 되돌리지 않아요. 자동 복원·새 공개 정리 API·원문 복제는 추가하지 않아요.
 

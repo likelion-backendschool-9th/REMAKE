@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-/** p1.2 알레르기 선택(온보딩) */
+/** p1.2 알레르기 선택(온보딩). 완료하면 API 4로 두 단계 값을 저장한다(live) */
 export default function OnboardingAllergiesPage() {
-  return <AllergiesContainer />;
+  return <AllergiesContainer live />;
 }

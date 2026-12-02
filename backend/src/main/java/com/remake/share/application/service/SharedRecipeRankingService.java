@@ -65,7 +65,7 @@ class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 	}
 
 	private String imageUrl(Row row) {
-		return "/api/v1/user/shared-recipe-photos/" + row.id();
+		return SharedRecipe.imageUrl(row.id(), row.imageKey(), row.editedAt());
 	}
 
 	private LocalDateTime now() {

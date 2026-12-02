@@ -76,7 +76,7 @@ class SharedRecipeDetailApiTest extends IntegrationTestSupport {
 				.andReturn().getResponse().getContentAsString();
 		Map<?, ?> fields = JsonPath.parse(body).read("$", Map.class);
 		assertThat(fields.keySet().stream().map(Object::toString).toList()).containsExactlyInAnyOrder("id", "title", "imageUrl", "servings", "cookMinutes",
-				"tips", "ingredients", "steps", "saveCount", "saved", "canDelete", "canEdit");
+				"tips", "ingredients", "steps", "saveCount", "saved", "canDelete", "canEdit", "sharedAt", "editedAt");
 		assertThat(body).doesNotContain("userId", "recipeId", "ingredientId", "imageKey", "author", "email", "customOptions");
 		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM recipes", Long.class)).isEqualTo(1);
 	}

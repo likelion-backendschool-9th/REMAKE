@@ -32,6 +32,8 @@ class SharedRecipeJpaEntity extends BaseTimeEntity {
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
 	private SharedRecipe.Status status;
+	@Column
+	private LocalDateTime editedAt;
 
 	@Column
 	private LocalDateTime hiddenAt;
@@ -47,6 +49,6 @@ class SharedRecipeJpaEntity extends BaseTimeEntity {
 		return e;
 	}
 	SharedRecipe toDomain() {
-		return new SharedRecipe(id, recipeId, title, imageKey, status, getCreatedAt());
+		return new SharedRecipe(id, recipeId, title, imageKey, status, getCreatedAt(), editedAt);
 	}
 }

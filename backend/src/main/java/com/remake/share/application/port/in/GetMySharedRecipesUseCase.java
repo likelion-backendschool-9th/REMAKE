@@ -11,5 +11,6 @@ public interface GetMySharedRecipesUseCase {
 
 	@Schema(name = "MySharedRecipeItem")
 	record Item(Long id, @Schema(nullable = true) String title, @Schema(nullable = true) String imageUrl,
-			SharedRecipe.Status status, LocalDateTime sharedAt, boolean canDelete, boolean canEdit) { }
+			SharedRecipe.Status status, LocalDateTime sharedAt, boolean canDelete, boolean canEdit,
+			@Schema(nullable = true) LocalDateTime editedAt) { }
 }
