@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
 import com.remake.recipe.application.port.out.LoadRecipePort;
@@ -91,6 +92,18 @@ class RecipePersistenceAdapter implements SaveRecipePort, LoadRecipePort {
 		recipeRepository.findAllById(recipeIds).forEach(r -> headers.put(r.getId(),
 				new RecipeHeader(r.getId(), r.getUserId(), r.getTitle(), names.getOrDefault(r.getId(), List.of()))));
 		return headers;
+	}
+
+	@Override
+	public List<String> loadRecentTitles(Long userId, int limit) {
+		if (limit <= 0) {
+			return List.of();
+		}
+		return recipeRepository.findByUserIdOrderByIdDesc(userId, PageRequest.of(0, limit)).stream()
+				.map(RecipeJpaEntity::getTitle)
+				.filter(title -> title != null && !title.isBlank())
+				.distinct()
+				.toList();
 	}
 
 	private static Recipe toDomain(RecipeJpaEntity entity, List<RecipeIngredientJpaEntity> ingredients,

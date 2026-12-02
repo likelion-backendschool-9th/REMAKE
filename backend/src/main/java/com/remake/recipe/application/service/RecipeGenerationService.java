@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -64,6 +65,8 @@ class RecipeGenerationService implements GenerateRecipeUseCase, RegenerateRecipe
 	private static final int MAX_AI_ATTEMPTS = 2;
 	private static final Set<ErrorCode> RETRYABLE = Set.of(ErrorCode.AI_UPSTREAM_ERROR, ErrorCode.AI_TIMEOUT,
 			ErrorCode.AI_INVALID_RESPONSE);
+	/** 다시 받기 시 A→B→A 반복을 막기 위해 AI에 넘길 최근 레시피 제목 최대 개수 */
+	private static final int RECENT_TITLES_LIMIT = 5;
 	/** 가구원 수를 아직 정하지 않은 회원의 빠른 생성 인분 */
 	private static final int DEFAULT_SERVINGS = 1;
 	private static final int MAX_SERVINGS = 50;
@@ -155,8 +158,15 @@ class RecipeGenerationService implements GenerateRecipeUseCase, RegenerateRecipe
 			servings = servingsOf(user, GenerateRecipeCommand.quick());
 			allergens = excludedAllergens(userId, List.of());
 		}
+		List<String> previousTitles = Stream.concat(
+				Stream.of(original.title()),
+				loadRecipePort.loadRecentTitles(userId, RECENT_TITLES_LIMIT).stream())
+				.filter(t -> t != null && !t.isBlank())
+				.distinct()
+				.limit(RECENT_TITLES_LIMIT)
+				.toList();
 		RecipeAiRequest request = new RecipeAiRequest(original.source(), servings, user.recipeSupplementEnabled(),
-				GenerationIngredients.toAiItems(selected), options, allergens);
+				GenerationIngredients.toAiItems(selected), options, allergens, previousTitles);
 		return run(userId, request, selected, true);
 	}
 
