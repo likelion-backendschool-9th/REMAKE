@@ -35,6 +35,7 @@ import com.remake.mealplan.domain.MealPlanTrimmer;
 import com.remake.mealplan.domain.MealSchedule;
 import com.remake.mealplan.domain.MealSlotKey;
 import com.remake.mealplan.domain.MealType;
+import com.remake.mealplan.domain.PlannedSlot;
 import com.remake.mealplan.domain.StockLedger;
 import com.remake.mealplan.domain.TrimResult;
 import com.remake.notification.domain.MealPlanFailReason;
@@ -225,7 +226,22 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 				// "못 만듦" 칸은 빠진 칸으로 넘겨 그날에서 자르기가 멈추게 한다
 				generated.stream().filter(slot -> !slot.skipped()).map(GeneratedMealSlot::toPlannedSlot).toList(),
 				ledger);
-		return new TrimmedPlan(generated, trim);
+		return new TrimmedPlan(withReservedIngredients(generated, trim), trim);
+	}
+
+	/**
+	 * 남긴 칸의 재료를 장부가 실제로 배정한 줄로 바꾼다(같은 이름 다른 냉장고 줄로 넘긴 경우, StockLedger). 그래야 저장된 레시피가
+	 * 남은 양이 있는 줄을 가리켜 다음 생성의 배정량 계산이 맞다(요리 완료 차감은 저장된 id가 아니라 이름으로 기한 빠른 줄을 고른다).
+	 * 자른 날의 칸은 저장하지 않으므로 그대로 둔다.
+	 */
+	private static List<GeneratedMealSlot> withReservedIngredients(List<GeneratedMealSlot> generated, TrimResult trim) {
+		Map<MealSlotKey, PlannedSlot> reserved = trim.slots().stream()
+				.collect(Collectors.toMap(PlannedSlot::key, Function.identity()));
+		return generated.stream()
+				.map(slot -> reserved.containsKey(slot.key())
+						? slot.withIngredients(reserved.get(slot.key()).ingredients())
+						: slot)
+				.toList();
 	}
 
 	/**
