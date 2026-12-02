@@ -1,4 +1,9 @@
 /* 피그마 p7 장바구니 리스트: 위아래 5, 체크박스-그림 10, 그림-글 5, 글 줄 사이 2, 오른쪽 "수량 변경" */
+.item {
+  display: flex;
+  flex-direction: column;
+}
+
 .row {
   display: flex;
   align-items: center;
@@ -51,4 +56,68 @@
   font: var(--font-content);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 같은 재료 묶음의 펼치기 버튼. 줄 높이 안에서 누르기 쉽게 32×32 */
+.expand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-body);
+  cursor: pointer;
+}
+
+.arrow {
+  width: 1.25rem;
+  height: 1.25rem;
+  transition: transform 0.15s ease;
+}
+
+.expand[aria-expanded="true"] .arrow {
+  transform: rotate(180deg);
+}
+
+/* 펼친 레시피별 줄: 그림 시작선(체크박스 20 + 간격 10)에 맞춘다 */
+.recipes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: var(--space-6) 0 0 1.875rem;
+  padding: var(--space-4) 0 var(--space-4) var(--space-10);
+  border-left: 2px solid var(--color-border-default);
+  list-style: none;
+}
+
+.recipeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.recipeText {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.recipeTitle {
+  overflow: hidden;
+  color: var(--color-text-body);
+  font: var(--font-assist);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recipeAmount {
+  flex: none;
+  color: var(--color-text-title);
+  font: var(--font-assist);
 }

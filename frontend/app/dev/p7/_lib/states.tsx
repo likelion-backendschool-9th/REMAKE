@@ -46,6 +46,14 @@ export const P7_STATES: PreviewState[] = [
     render: () => <CartContainer items={FOUR_ITEMS} notice={NOTICE} initialAmountId={1} />,
   },
   {
+    slug: "cart-grouped",
+    label: "p7-장바구니-같은 재료 묶음 펼침 (목살, 피그마 없음)",
+    route: ROUTE,
+    render: () => (
+      <CartContainer items={SAMPLE_CART_ITEMS} notice={NOTICE} initialExpandedNames={["목살"]} />
+    ),
+  },
+  {
     slug: "cart-empty",
     label: "p7-장바구니-빈 리스트",
     route: ROUTE,

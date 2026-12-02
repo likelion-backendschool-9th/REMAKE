@@ -145,7 +145,7 @@ In-app only: no push subscription APIs.
 | --- | --- | --- | --- | --- | --- | --- |
 | 45 | GET | `/user/cart-items` | Cart list | - | `200 { items: [{ id, recipeId, recipeTitle, name, categoryCode, imageUrl, amount, unit }] }` | |
 | 46 | PATCH | `/user/cart-items/{id}` | Change amount | `{ amount }` | `200 { id, amount, unit }` | |
-| 47 | POST | `/user/cart-items/move-to-fridge` | Put the chosen items into the fridge without input. Storage and expiry from category defaults, no price. Moved items leave the cart | `{ ids: [] }` | `200 { addedCount }` | ingredient_added, cart_moved_to_fridge |
+| 47 | POST | `/user/cart-items/move-to-fridge` | Put the chosen items into the fridge without input. Storage and expiry from category defaults, no price. Moved items leave the cart | `{ ids: [] }` | `200 { addedCount }` (fridge rows added; rows with the same name, category and converted unit are summed into one) | ingredient_added, cart_moved_to_fridge |
 | 48 | POST | `/user/cart-items/delete` | Delete selected | `{ ids: [] }` | `204` | |
 | 49 | GET | `/user/shared-recipes/weekly-top` | Up to 3 visible posts with at least one valid save this week; return 0–2 if fewer qualify, never fill with zero-save posts | - | `200 { items: [{ rank, id, title, imageUrl, ingredientSummary, extraIngredientCount }] }` | |
 | 50 | GET | `/user/shared-recipes/ranking` | Popular = up to 100 posts with at least one valid save this week, rank change vs last week's rank. Latest = all visible posts regardless of save count, by shared time, "—" instead of a rank | `?sort=popular\|latest &q= &page=0&size=20` | `200 { weekLabel, content: [{ id, rank?, rankChange?, title, imageUrl, ingredientSummary, extraIngredientCount, sharedAt }], page, size, totalElements, hasNext }` | |
