@@ -1,6 +1,7 @@
 package com.remake.global.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -9,10 +10,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Duration;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.remake.global.web.LoginUserIdArgumentResolver;
@@ -21,13 +22,18 @@ import com.remake.support.MutableClock;
 
 /**
  * 짧은 시간 과다 호출 제한(#444). 다른 통합 테스트는 끄고 여기서만 켠다.
+ * 켜는 방법은 부모의 설정 spy에 enabled()를 stub하는 것이다. @TestPropertySource로 켜면 앱이 하나 더 뜬다.
  * 호출 수는 메모리에 남고 테스트마다 DB(회원 id)와 시계가 처음으로 돌아가므로, 테스트마다 시계를 다른 시간대로 옮겨 서로 섞이지 않게 한다.
  */
-@TestPropertySource(properties = "remake.rate-limit.enabled=true")
 class RateLimitApiTest extends IntegrationTestSupport {
 
 	@Autowired
 	private MutableClock clock;
+
+	@BeforeEach
+	void enableRateLimit() {
+		doReturn(true).when(rateLimitProperties).enabled();
+	}
 
 	private static MockHttpServletRequestBuilder fromIp(MockHttpServletRequestBuilder request, String ip) {
 		return request.with(r -> {

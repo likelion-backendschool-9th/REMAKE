@@ -30,7 +30,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.remake.auth.adapter.out.oauth.SocialOAuthAdapter;
+import com.remake.cart.application.service.CartDeductionService;
 import com.remake.global.config.AsyncConfig;
+import com.remake.global.config.RateLimitProperties;
 import com.remake.global.config.UploadProperties;
 import com.remake.global.security.TestLoginAttributeFilter;
 import com.remake.mealplan.adapter.out.ai.GeminiMealPlanAdapter;
@@ -141,6 +143,15 @@ public abstract class IntegrationTestSupport {
 	// 테스트 클래스마다 따로 선언하면 Spring 컨텍스트가 하나 더 떠서(앱·DB 기동 2회) 여기 한 곳에 둔다.
 	@MockitoSpyBean
 	protected ReceiptImageStoragePort images;
+
+	// 영수증 등록의 장바구니 자동 차감. 진짜 구현을 그대로 쓰되 일부 테스트가 실패를 끼워 넣어 롤백을 확인한다.
+	@MockitoSpyBean
+	protected CartDeductionService cartDeductionService;
+
+	// 짧은 시간 과다 호출 제한 설정. test 프로필은 꺼 두고(application-test.yml) RateLimitApiTest만 enabled()를 stub해 켠다.
+	// 설정값을 테스트 클래스에서 바꾸면(@TestPropertySource) 앱이 하나 더 뜨므로 여기서 바꾼다. stub은 테스트마다 풀린다.
+	@MockitoSpyBean
+	protected RateLimitProperties rateLimitProperties;
 
 	// 토스 자동결제. 실제 토스를 부르지 않는다. 테스트마다 발급·결제 응답을 stub한다.
 	@MockitoBean

@@ -32,13 +32,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import com.jayway.jsonpath.JsonPath;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 import com.remake.auth.application.port.out.JwtTokenPort;
 import com.remake.auth.domain.SocialProfile;
 import com.remake.cart.application.port.in.AutomaticCartDeductionCommand;
-import com.remake.cart.application.service.CartDeductionService;
 import com.remake.global.config.UploadProperties;
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
@@ -66,9 +64,6 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 
 	@Autowired
 	private JwtTokenPort jwtTokens;
-
-	@MockitoSpyBean
-	private CartDeductionService cartDeductionService;
 
 	private Long userId;
 
