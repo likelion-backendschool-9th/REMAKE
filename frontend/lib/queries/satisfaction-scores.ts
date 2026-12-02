@@ -23,7 +23,7 @@ export function useSatisfactionScoresQuery(options?: { enabled?: boolean }) {
   });
 }
 
-/** 점수·후기 저장(보낸 질문·과제만 덮어쓴다, 후기 글이 비어 있으면 그 과제의 후기를 지운다). 성공하면 저장된 값으로 조회 캐시를 바꾼다 */
+/** 점수·후기 저장(한 회차에 한 번만, 이미 보냈으면 SATISFACTION_ALREADY_SUBMITTED. 비운 후기는 저장하지 않는다). 성공하면 저장된 값으로 조회 캐시를 바꾼다 */
 export function useSaveSatisfactionScoresMutation() {
   const queryClient = useQueryClient();
   return useMutation({
