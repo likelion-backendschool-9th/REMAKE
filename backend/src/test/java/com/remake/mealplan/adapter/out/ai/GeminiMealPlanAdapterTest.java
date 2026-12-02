@@ -197,11 +197,12 @@ class GeminiMealPlanAdapterTest {
 	}
 
 	@Test
-	void 보내는_데이터는_채울_칸과_며칠째까지_쓸_수_있는지와_제외_재료_코드다() {
+	void 보내는_데이터는_채울_칸과_며칠째까지_쓸_수_있는지와_제외_재료_코드와_이름이다() {
 		Map<String, Object> data = GeminiMealPlanAdapter.promptData(request(), false);
 
 		assertThat(data).containsEntry("purpose", "SAVING").containsEntry("servings", 2)
-				.containsEntry("excludedAllergenCodes", List.of("SHRIMP"));
+				.containsEntry("excludedAllergenCodes", List.of("SHRIMP"))
+				.containsEntry("excludedIngredientNames", List.of("새우", "대하", "쉬림프", "크릴"));
 		// 남기는 칸(첫날 아침)은 빼고, 시작일이 1일째
 		assertThat(data.get("slots")).isEqualTo(List.of(
 				Map.of("day", 1L, "date", "2026-03-04", "mealType", "DINNER"),
@@ -243,7 +244,7 @@ class GeminiMealPlanAdapterTest {
 			assertThat(instruction).contains(MealPlanPrompt.purposeBlock(purpose));
 			Arrays.stream(MealPurpose.values()).filter(other -> other != purpose).forEach(other -> assertThat(instruction)
 					.doesNotContain(MealPlanPrompt.purposeBlock(other).lines().findFirst().orElseThrow()));
-			assertThat(instruction).contains("excludedAllergenCodes", "TO_TASTE", "조리 15분 안", "steps는 3~6개",
+			assertThat(instruction).contains("excludedAllergenCodes", "excludedIngredientNames", "TO_TASTE", "조리 15분 안", "steps는 3~6개",
 					"unit과 같은 단위", "menuPlan → fridgePlan → slots", "mainIngredient", "fridgeIngredientIds", "1일째 칸부터", "비현실적으로 줄이지 않는다", "\"쌀\"");
 		}
 	}
