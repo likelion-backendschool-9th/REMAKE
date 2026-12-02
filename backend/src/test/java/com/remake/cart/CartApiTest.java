@@ -217,6 +217,50 @@ class CartApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 레시피가_다른_같은재료는_환산뒤_합쳐_냉장고에_한줄로_넣고_이벤트는_옮긴항목수다() throws Exception {
+		Long user = createUser();
+		Long a = item(user, createRecipe(user), "간장", "1", "TBSP", "SEASONING");
+		Long b = item(user, createRecipe(user), "간장", "2", "TSP", "SEASONING");
+		Long c = item(user, createRecipe(user), "간장", "5", "ML", "SEASONING");
+		Long d = item(user, createRecipe(user), "양파", "1", "EA", "VEGETABLE");
+		Long e = item(user, createRecipe(user), "양파", "100", "G", "VEGETABLE");
+		mockMvc.perform(select("move-to-fridge", "[" + a + "," + b + "," + c + "," + d + "," + e + "]", user))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.addedCount").value(3));
+		var soy = jdbcTemplate.queryForMap("SELECT amount, unit, initial_amount FROM ingredients WHERE name = '간장'");
+		assertThat(soy.get("amount")).isEqualTo(new BigDecimal("30.000"));
+		assertThat(soy.get("unit")).isEqualTo("ML");
+		assertThat(soy.get("initial_amount")).isEqualTo(soy.get("amount"));
+		// 단위가 다르면 환산하지 않고 따로 둔다
+		assertThat(jdbcTemplate.queryForList("SELECT unit FROM ingredients WHERE name = '양파' ORDER BY unit", String.class))
+				.containsExactly("EA", "G");
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM cart_items", Long.class)).isZero();
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM events WHERE event_name='ingredient_added' AND properties->>'add_source'='cart'", Long.class)).isEqualTo(3);
+		assertThat(jdbcTemplate.queryForObject("SELECT properties->>'moved_count' FROM events WHERE event_name='cart_moved_to_fridge'", String.class)).isEqualTo("5");
+	}
+
+	@Test
+	void 이름이_같아도_카테고리가_다르면_합치지않는다() {
+		Long user = createUser();
+		Long first = item(user, createRecipe(user), "소스", "10", "G", "SEASONING");
+		Long second = item(user, createRecipe(user), "소스", "10", "G", "PROCESSED");
+		assertThat(move.move(user, List.of(first, second))).isEqualTo(2);
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM ingredients WHERE name = '소스'", Long.class)).isEqualTo(2);
+	}
+
+	@Test
+	void 합친수량이_범위를_넘으면_전체를_유지한다() throws Exception {
+		Long user = createUser();
+		Long first = item(user, createRecipe(user), "물엿", "6000000", "G", "SEASONING");
+		Long second = item(user, createRecipe(user), "물엿", "5000000", "G", "SEASONING");
+		mockMvc.perform(select("move-to-fridge", "[" + first + "," + second + "]", user))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+		assertThat(amount(first)).isEqualByComparingTo("6000000");
+		assertThat(amount(second)).isEqualByComparingTo("5000000");
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM ingredients", Long.class)).isZero();
+	}
+
+	@Test
 	void 일부행만_이동하면_다른레시피재료는_남고_전체선택은_false다() {
 		Long user = createUser(); Long first = item(user, createRecipe(user)); Long second = item(user, createRecipe(user));
 		assertThat(move.move(user, List.of(first))).isEqualTo(1);
@@ -284,7 +328,9 @@ class CartApiTest extends IntegrationTestSupport {
 
 	@Test
 	void 반대순서로_보낸_여러행의_동시이동도_잠금순서가_같다() throws Exception {
-		Long user = createUser(); Long a = item(user, createRecipe(user)); Long b = item(user, createRecipe(user));
+		// 같은 재료면 냉장고에 한 줄로 합쳐지므로 다른 재료로 둔다
+		Long user = createUser(); Long a = item(user, createRecipe(user));
+		Long b = item(user, createRecipe(user), "당근", "1", "EA", "VEGETABLE");
 		CountDownLatch start = new CountDownLatch(1);
 		try (var executor = Executors.newFixedThreadPool(2)) {
 			Callable<String> firstAction = () -> { start.await(); try { move.move(user, List.of(a, b)); return "OK"; }
