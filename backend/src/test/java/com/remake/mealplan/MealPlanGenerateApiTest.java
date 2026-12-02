@@ -404,7 +404,8 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 		awaitMealPlanJobs();
 
 		ArgumentCaptor<MealPlanAiRequest> request = ArgumentCaptor.forClass(MealPlanAiRequest.class);
-		verify(mealPlanAiAdapter).generate(request.capture());
+		// 1일은 최대 5일의 절반 미만이라 같은 요청으로 한 번 더 만든다
+		verify(mealPlanAiAdapter, times(2)).generate(request.capture());
 		assertThat(request.getValue().ingredients()).singleElement()
 				.extracting(FridgeStock::amount)
 				.satisfies(amount -> assertThat(amount).isEqualByComparingTo("100"));
@@ -549,7 +550,7 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void AI가_첫날부터_냉장고_재료를_넘게_쓰면_다시_부르지_않고_재료_부족으로_실패한다() throws Exception {
+	void AI가_첫날부터_냉장고_재료를_넘게_쓰면_한_번_더_만들어_보고_그래도_0일이면_재료_부족으로_실패한다() throws Exception {
 		Long userId = createUser();
 		Long fridgeId = fridgeGrams(userId, "대파", 1000);
 		aiUses(fridgeId, 2000);
@@ -557,7 +558,8 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
 		awaitMealPlanJobs();
 
-		verify(mealPlanAiAdapter, times(1)).generate(any());
+		// 0일도 최대 일수(5일)의 절반 미만이라 짧은 식단표로 한 번 더 만든다
+		verify(mealPlanAiAdapter, times(2)).generate(any());
 		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "FAILED");
 		assertThat(eventProperty("meal_plan_generate_failed", "error_code")).isEqualTo("MEAL_PLAN_NO_INGREDIENTS");
 	}
@@ -602,9 +604,10 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 	void AI가_재료가_떨어진_칸을_못_만듦으로_보내면_다시_부르지_않고_그_앞날까지_만든다() throws Exception {
 		Long userId = createUser();
 		Long fridgeId = fridgeGrams(userId, "대파", 1000);
+		// 4일째부터 못 만듦: 3일은 최대 5일의 절반 이상이라 짧은 식단표 다시 만들기에도 걸리지 않는다
 		given(mealPlanAiAdapter.generate(any())).willAnswer(invocation -> {
 			List<GeneratedMealSlot> slots = new ArrayList<>(everySlotUses(fridgeId, 100).answer(invocation));
-			for (int i = 2; i < slots.size(); i++) {
+			for (int i = 3; i < slots.size(); i++) {
 				slots.set(i, GeneratedMealSlot.skipped(slots.get(i).date(), slots.get(i).mealType()));
 			}
 			return slots;
@@ -615,8 +618,100 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 
 		verify(mealPlanAiAdapter, times(1)).generate(any());
 		Long planId = newestPlanId(userId);
+		assertThat(mealPlan(planId)).containsEntry("status", "COMPLETED").containsEntry("generated_days", 3);
+		assertThat(slotDates(planId)).containsExactly(TODAY, TODAY.plusDays(1), TODAY.plusDays(2));
+	}
+
+	// ---- 짧은 식단표 다시 만들기: 최대 일수(일반 회원 5일)의 절반 미만(0~2일)이면 한 번 더 만들어 긴 쪽을 저장 ----
+
+	@Test
+	void 짧게_나오면_한_번_더_만들어_더_긴_쪽을_저장하고_횟수는_한_번만_차감한다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 250);
+		// 처음엔 칸마다 100g이라 2일, 다시 만들면 50g이라 5일
+		given(mealPlanAiAdapter.generate(any())).willAnswer(everySlotUses(fridgeId, 100))
+				.willAnswer(everySlotUses(fridgeId, 50));
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		verify(mealPlanAiAdapter, times(2)).generate(any());
+		Long planId = newestPlanId(userId);
+		assertThat(mealPlan(planId)).containsEntry("status", "COMPLETED").containsEntry("generated_days", 5);
+		assertThat(count("SELECT COUNT(*) FROM usage_logs WHERE user_id = ? AND type = 'MEAL_PLAN'", userId))
+				.isEqualTo(1);
+		assertThat(count("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'MEAL_PLAN_COMPLETED'",
+				userId)).isEqualTo(1);
+		assertThat(eventProperty("meal_plan_generated", "generated_days")).isEqualTo("5");
+	}
+
+	@Test
+	void 다시_만든_쪽이_더_짧으면_처음_결과를_저장한다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 250);
+		// 처음엔 2일, 다시 만들면 첫날부터 재고를 넘어 0일
+		given(mealPlanAiAdapter.generate(any())).willAnswer(everySlotUses(fridgeId, 100))
+				.willAnswer(everySlotUses(fridgeId, 2000));
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		verify(mealPlanAiAdapter, times(2)).generate(any());
+		Long planId = newestPlanId(userId);
 		assertThat(mealPlan(planId)).containsEntry("status", "COMPLETED").containsEntry("generated_days", 2);
-		assertThat(slotDates(planId)).containsExactly(TODAY, TODAY.plusDays(1));
+		assertThat(count("""
+				SELECT COUNT(*) FROM recipe_ingredients i JOIN recipes r ON r.id = i.recipe_id
+				WHERE r.user_id = ? AND i.ingredient_id = ? AND i.amount = 100
+				""", userId, fridgeId)).isEqualTo(2);
+	}
+
+	@Test
+	void 다시_만들기가_AI_오류로_실패하면_처음_결과를_저장한다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 250);
+		given(mealPlanAiAdapter.generate(any())).willAnswer(everySlotUses(fridgeId, 100))
+				.willThrow(new BusinessException(ErrorCode.AI_UPSTREAM_ERROR));
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		// 처음 1번 + 다시 만들기 1번 + 다시 만들기의 AI 오류 재시도 1번
+		verify(mealPlanAiAdapter, times(3)).generate(any());
+		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "COMPLETED").containsEntry("generated_days", 2);
+		assertThat(count("SELECT COUNT(*) FROM usage_logs WHERE user_id = ? AND type = 'MEAL_PLAN'", userId))
+				.isEqualTo(1);
+	}
+
+	@Test
+	void 접수_뒤_120초까지_45초가_안_남으면_짧아도_다시_만들지_않는다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 250);
+		Answer<List<GeneratedMealSlot>> twoDays = everySlotUses(fridgeId, 100);
+		// 첫 답이 접수 뒤 80초에 와서 40초만 남는다
+		given(mealPlanAiAdapter.generate(any())).willAnswer(invocation -> {
+			clock.advance(Duration.ofSeconds(80));
+			return twoDays.answer(invocation);
+		});
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		verify(mealPlanAiAdapter, times(1)).generate(any());
+		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "COMPLETED").containsEntry("generated_days", 2);
+	}
+
+	@Test
+	void 최대_일수의_절반_이상이면_다시_만들지_않는다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 300);
+		aiUses(fridgeId, 100);
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		// 3일은 5일의 절반(2.5일) 이상
+		verify(mealPlanAiAdapter, times(1)).generate(any());
+		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "COMPLETED").containsEntry("generated_days", 3);
 	}
 
 	@Test
