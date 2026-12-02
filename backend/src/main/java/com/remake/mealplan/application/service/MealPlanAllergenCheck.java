@@ -38,8 +38,8 @@ final class MealPlanAllergenCheck {
 		return result;
 	}
 
-	/** 알레르기 재료를 쓴 칸이 없으면 그대로 돌려준다. */
-	static List<GeneratedMealSlot> check(List<GeneratedMealSlot> slots, AllergenIngredients allergens) {
+	/** 알레르기 재료를 쓴 칸이 없으면 그대로 돌려준다. target은 로그로 찾을 대상(mealPlanId=1, slotId=2 등). */
+	static List<GeneratedMealSlot> check(List<GeneratedMealSlot> slots, AllergenIngredients allergens, String target) {
 		if (allergens.isEmpty()) {
 			return slots;
 		}
@@ -48,7 +48,7 @@ final class MealPlanAllergenCheck {
 				.filter(slot -> slot.ingredients().stream().map(SlotIngredient::name).anyMatch(allergens::matches))
 				.count();
 		if (badSlots > 0) {
-			log.warn("식단표 AI 응답 제외 재료 검사 실패: {}칸", badSlots);
+			log.warn("식단표 AI 응답 제외 재료 검사 실패: {}칸 {}", badSlots, target);
 			throw new BusinessException(ErrorCode.AI_INVALID_RESPONSE);
 		}
 		return slots;

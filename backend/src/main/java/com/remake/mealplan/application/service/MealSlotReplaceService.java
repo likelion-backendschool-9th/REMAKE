@@ -239,7 +239,7 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 		BusinessException last = null;
 		for (int attempt = 1; attempt <= MAX_AI_ATTEMPTS; attempt++) {
 			try {
-				return checked(schedule, aiPort.replace(request), fridge, ledger,
+				return checked(slotId, schedule, aiPort.replace(request), fridge, ledger,
 						AllergenIngredients.of(request.excludedAllergenCodes()));
 			} catch (BusinessException e) {
 				if (!RETRYABLE.contains(e.getErrorCode())) {
@@ -260,11 +260,11 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 	 * 넘지 않아야 한다. 쓸 냉장고 재료가 있는데 "못 만듦"(skipped)으로 오거나 배정되지 않으면 형식 오류로 보고 다시 부른다(생성은
 	 * 그날에서 자르지만 교체는 칸이 하나뿐이라 자를 수 없다).
 	 */
-	private GeneratedMealSlot checked(MealSchedule schedule, List<GeneratedMealSlot> generated,
+	private GeneratedMealSlot checked(Long slotId, MealSchedule schedule, List<GeneratedMealSlot> generated,
 			List<FridgeStock> fridge, StockLedger ledger, AllergenIngredients allergens) {
 		GeneratedMealSlot slot = MealPlanStockReader.normalizeFridgeLinks(MealPlanAllergenCheck.check(
-				combinationCheck.check(GeneratedMealPlanValidator.validate(schedule, generated)), allergens).getFirst(),
-				fridge);
+				combinationCheck.check(GeneratedMealPlanValidator.validate(schedule, generated)), allergens,
+				"slotId=" + slotId).getFirst(), fridge);
 		if (slot.skipped()) {
 			throw invalid("재료가 있는데 못 만듦으로 옴");
 		}

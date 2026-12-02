@@ -212,7 +212,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 			try {
 				return MealPlanAllergenCheck.check(combinationCheck.check(
 						GeneratedMealPlanValidator.validate(schedule, generateMealPlanAiPort.generate(request))),
-						allergens);
+						allergens, "mealPlanId=" + mealPlanId);
 			} catch (MealPlanAiBusyException e) {
 				log.info("식단표 AI 과부하({}회차) mealPlanId={}", attempt, mealPlanId);
 				if (busyRetries >= busyRetryDelays.size()) {
