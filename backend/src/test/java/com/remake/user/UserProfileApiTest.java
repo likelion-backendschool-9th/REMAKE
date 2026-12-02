@@ -89,7 +89,7 @@ class UserProfileApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 온보딩을_두_번_하면_INVALID_INPUT이다() throws Exception {
+	void 온보딩을_마친_뒤_다시_보내면_INVALID_INPUT이고_저장_값은_그대로다() throws Exception {
 		mockMvc.perform(asMe(put("/api/v1/user/onboarding"))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -97,6 +97,7 @@ class UserProfileApiTest extends IntegrationTestSupport {
 								"""))
 				.andExpect(status().isNoContent());
 
+		// 온보딩은 첫 로그인에만 한다(#443). 다시 보내면 500이 아니라 400이고 아무것도 바꾸지 않는다
 		mockMvc.perform(asMe(put("/api/v1/user/onboarding"))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -104,6 +105,16 @@ class UserProfileApiTest extends IntegrationTestSupport {
 								"""))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+		mockMvc.perform(asMe(get("/api/v1/user/profile")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.householdSize").value(1))
+				.andExpect(jsonPath("$.excludedIngredientCount").value(0))
+				.andExpect(jsonPath("$.onboardingCompleted").value(true));
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'onboarding_completed' AND user_id = ?", Integer.class,
+				me)).isEqualTo(1);
 	}
 
 	@Test
