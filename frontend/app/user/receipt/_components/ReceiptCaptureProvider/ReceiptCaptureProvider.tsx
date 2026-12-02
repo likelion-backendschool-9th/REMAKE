@@ -14,7 +14,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { ERROR_MESSAGES } from "@/lib/error-messages";
-import { hasTestSession } from "@/lib/test-session";
+import { isTestingInThisTab } from "@/lib/test-session";
 
 import { type ReceiptCapture, ReceiptCaptureContext, type ScanMethod } from "../../_lib/capture";
 import {
@@ -100,7 +100,8 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
   }
 
   function startCapture(scanMethod: ScanMethod) {
-    if (hasTestSession()) {
+    // 이 탭에서 /test로 들어온 테스트 중일 때만. 테스트 세션만 보면 /test를 써 본 브라우저의 일반 계정에도 적용된다(#480 리뷰)
+    if (isTestingInThisTab()) {
       void attachTestReceipt(scanMethod);
       return;
     }

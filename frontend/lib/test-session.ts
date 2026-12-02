@@ -228,3 +228,12 @@ export function subscribeTestEntered(listener: () => void) {
   window.addEventListener("storage", listener);
   return () => window.removeEventListener("storage", listener);
 }
+
+/**
+ * 이 탭에서 테스트를 진행 중인지: 테스트 세션이 있고(localStorage) 이 탭에서 /test를 열었다(sessionStorage).
+ * 테스트 세션은 지우는 곳이 없어 남으므로, 테스트 중에만 화면 동작을 바꾸는 곳(테스트 영수증 첨부, 과제 토스트 등)은
+ * 이 값을 본다. 한 번 /test를 써 본 브라우저로 나중에 일반 계정을 써도 바뀌지 않게 한다(#480 리뷰).
+ */
+export function isTestingInThisTab(): boolean {
+  return hasTestSession() && hasTestEntered();
+}
