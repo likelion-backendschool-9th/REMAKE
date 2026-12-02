@@ -1,6 +1,6 @@
 // 개인정보 처리방침. 원문: docs/developer/privacy-policy.md (영문 요약 docs/agent/privacy-policy.md). 원문과 같이 바꾼다.
 
-import type { LegalDocumentData, LegalSection } from "./types";
+import type { LegalBlock, LegalDocumentData, LegalSection } from "./types";
 
 export const PRIVACY_POLICY: LegalDocumentData = {
   title: "개인정보 처리방침",
@@ -226,19 +226,19 @@ export const PRIVACY_POLICY_REVISION: LegalDocumentData = {
     section.title === "제2조 보유 기간과 파기"
       ? {
           ...section,
-          blocks: [
-            ...section.blocks.map((block) =>
-              block.type === "table"
-                ? {
+          blocks: section.blocks.flatMap<LegalBlock>((block) =>
+            block.type === "table"
+              ? [
+                  {
                     ...block,
                     rows: block.rows.flatMap((row) =>
                       row[0] === "공유한 레시피·조리 사진" ? SHARING_RETENTION_REVISION : [row],
                     ),
-                  }
-                : block,
-            ),
-            { type: "paragraph", text: MINIMUM_RETENTION_REVISION },
-          ],
+                  },
+                  { type: "paragraph", text: MINIMUM_RETENTION_REVISION },
+                ]
+              : [block],
+          ),
         }
       : section,
   ),

@@ -91,7 +91,6 @@ Changes are announced in the Service 7 days before they take effect.
 
 - Effective date: December 1, 2026
 
-
 ## Approved revision — hidden shared content retention (#463, 2026-12-01)
 
 This approved revision is not yet the effective public privacy policy. Preserve the current text/public export until #464/#465 implementation, the existing Article 9 notice process and an effective date are confirmed. Then activate this wording and frontend/lib/legal/privacy-policy.ts PRIVACY_POLICY_REVISION.

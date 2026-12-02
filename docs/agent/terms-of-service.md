@@ -82,7 +82,6 @@ These terms follow the laws of the Republic of Korea. Contact: sjsk3358@gmail.co
 
 - Effective date: December 1, 2026
 
-
 ## Approved revision — hidden shared posts (#463, 2026-12-01)
 
 This is an approved revision awaiting activation, not the currently effective public terms. Preserve the current text above and the current public frontend export. After #464/#465 implementation, the existing Article 10 notice process and an effective date are confirmed, activate this wording and frontend/lib/legal/terms-of-service.ts TERMS_OF_SERVICE_REVISION. Do not backdate activation to the decision date.
@@ -91,7 +90,7 @@ This is an approved revision awaiting activation, not the currently effective pu
 
 Users may withdraw in Settings > Delete account. Fridge ingredients, receipts, meal plans, cart, notifications and similar data are deleted; undeleted VISIBLE shared posts stay anonymous. Operator-hidden posts remain nonpublic with their original 30-day cleanup deadline. Active premium subscriptions end immediately.
 
-### Replacement for Article 6, paragraphs 1–6
+### Replace Article 6, paragraphs 1–6 with paragraphs 1–7 below
 
 1. Only Service-generated recipes may be shared, with one cooking photo and a title.
 2. Author information is not shown.
