@@ -6,6 +6,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 
 import { api, isApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { startMealPlanWatch } from "@/lib/meal-plan-generation-watch";
 import { markTestTaskAuto } from "@/lib/test-session";
 
 import { cartKeys } from "./cart";
@@ -101,7 +102,11 @@ export function useGenerateMealPlanMutation() {
   return useMutation({
     mutationFn: async (body: GenerateMealPlanBody) =>
       unwrap(await api.POST("/api/v1/user/meal-plans/generate", { body })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: mealPlanKeys.all }),
+    onSuccess: () => {
+      // 완료·실패 알림이 올 때까지 알림 띠가 알림 요약을 자주 다시 받는다(#480)
+      startMealPlanWatch();
+      return queryClient.invalidateQueries({ queryKey: mealPlanKeys.all });
+    },
   });
 }
 
