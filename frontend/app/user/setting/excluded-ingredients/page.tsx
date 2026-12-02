@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-/** p1.3.2 알레르기 재료 제외 */
+/** p1.3.2 알레르기 재료 제외. live일 때 API 7·8을 붙인다 */
 export default function SettingExcludedIngredientsPage() {
-  return <ExcludedIngredientsContainer />;
+  return <ExcludedIngredientsContainer live />;
 }

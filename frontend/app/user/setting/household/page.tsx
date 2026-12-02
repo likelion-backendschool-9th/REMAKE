@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-/** p1.3.1 가구원 설정 */
+/** p1.3.1 가구원 설정. live일 때 API 5·6을 붙인다 */
 export default function SettingHouseholdPage() {
-  return <SettingHouseholdContainer />;
+  return <SettingHouseholdContainer live />;
 }

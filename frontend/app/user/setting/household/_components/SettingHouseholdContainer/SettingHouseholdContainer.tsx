@@ -1,9 +1,17 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/Button/Button";
+import { Toast } from "@/components/Toast/Toast";
+import { useTimedToast } from "@/hooks/useTimedToast";
+import { getErrorMessage } from "@/lib/error-messages";
+import { track, trackErrorShown } from "@/lib/events";
+import { SETTINGS_HREF } from "@/lib/navigation";
+import { useProfileQuery, useUpdateProfileMutation } from "@/lib/queries/profile";
 
 import { HouseholdSizeField } from "../../../../_components/HouseholdSizeField/HouseholdSizeField";
 import { QuestionLayout } from "../../../../_components/QuestionLayout/QuestionLayout";
@@ -14,8 +22,10 @@ import styles from "./SettingHouseholdContainer.module.css";
 const FORM_ID = "setting-household-form";
 
 type SettingHouseholdContainerProps = {
-  /** 처음 입력값. 미리보기용, 기본 빈칸(피그마 p1.3.1) */
+  /** 처음 입력값. 미리보기용. live이고 비우면 서버 프로필 값으로 채운다 */
   defaultHouseholdSize?: string;
+  /** 실제 화면. API 5·6을 붙인다. 미리보기(/dev)는 끈다 */
+  live?: boolean;
 };
 
 /**
@@ -24,23 +34,51 @@ type SettingHouseholdContainerProps = {
  */
 export function SettingHouseholdContainer({
   defaultHouseholdSize = "",
+  live = false,
 }: SettingHouseholdContainerProps) {
+  const router = useRouter();
+  const profileQuery = useProfileQuery({ enabled: live && !defaultHouseholdSize });
+  const updateProfile = useUpdateProfileMutation();
+  const toast = useTimedToast<string>();
+  const initialSize =
+    defaultHouseholdSize ||
+    (live && profileQuery.data?.householdSize != null
+      ? String(profileQuery.data.householdSize)
+      : "");
   const { register, handleSubmit, control } = useForm<HouseholdForm>({
     resolver: zodResolver(householdSchema),
-    defaultValues: { householdSize: defaultHouseholdSize },
+    // 서버 값이 나중에 오면 폼 키를 바꿔 다시 마운트한다
+    values: { householdSize: initialSize },
   });
   const value = useWatch({ control, name: "householdSize" });
   const isValid = Boolean(value) && !getHouseholdError(value);
 
-  const onSubmit = () => {
-    // TODO: API 6(PATCH /user/profile { householdSize })으로 저장하고 E14 setting_changed를 보낸 뒤 설정으로
+  const onSubmit = ({ householdSize }: HouseholdForm) => {
+    if (!live) return;
+    const next = Number(householdSize);
+    track("setting_changed", { setting_key: "household_size" });
+    updateProfile.mutate(
+      { householdSize: next },
+      {
+        onSuccess: () => router.push(SETTINGS_HREF),
+        onError: (error) => {
+          trackErrorShown(error);
+          toast.show(getErrorMessage(error));
+        },
+      },
+    );
   };
 
   return (
     <QuestionLayout
       title="가구원 설정을 해주세요!"
       footer={
-        <Button type="submit" form={FORM_ID} disabled={!isValid}>
+        <Button
+          type="submit"
+          form={FORM_ID}
+          disabled={!isValid || updateProfile.isPending}
+          isLoading={updateProfile.isPending}
+        >
           {/* 값이 맞을 때만 "가구원 N명 저장", 입력 전·범위 밖은 "저장"(피그마는 입력 전에도 "가구원 N명 저장") */}
           {isValid ? `가구원 ${Number(value)}명 저장` : "저장"}
         </Button>
@@ -53,6 +91,13 @@ export function SettingHouseholdContainer({
           placeholder="숫자만 작성 가능합니다."
         />
       </form>
+      <div className={styles.toastArea} role="status" aria-live="polite">
+        {toast.value && (
+          <Toast variant="error" isLeaving={toast.isLeaving} onLeft={toast.remove}>
+            {toast.value}
+          </Toast>
+        )}
+      </div>
     </QuestionLayout>
   );
 }
