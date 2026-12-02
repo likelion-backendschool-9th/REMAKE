@@ -11,4 +11,10 @@ public interface RunMealPlanGenerationUseCase {
 
 	/** 작업을 시작하지 못했을 때(실행기 대기열이 가득 참 등). 실패로 끝내고 실패 알림을 보낸다. */
 	void abandon(MealPlanGenerationJob job);
+
+	/**
+	 * 작업 제한 시각(job.deadline())이 지났을 때. 아직 생성 중이면 AI_TIMEOUT으로 실패로 끝내고 실패 알림을 보낸다.
+	 * 이미 끝난 식단표면 아무것도 하지 않는다. 예외를 밖으로 던지지 않는다.
+	 */
+	void timeOut(MealPlanGenerationJob job);
 }

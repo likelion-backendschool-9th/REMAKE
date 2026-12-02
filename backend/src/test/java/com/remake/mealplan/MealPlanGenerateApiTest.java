@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -544,6 +545,56 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 		verify(mealPlanAiAdapter, times(10)).generate(any());
 		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "FAILED");
 		assertThat(eventProperty("meal_plan_generate_failed", "error_code")).isEqualTo("AI_UPSTREAM_ERROR");
+	}
+
+	// ---- 작업 제한 120초(#347). 시험용 시계는 멈춰 있어 AI 가짜 안에서 시계를 옮겨 시간이 흐른 것처럼 한다 ----
+
+	@Test
+	void 과부하로_다시_부르다_접수_뒤_120초에_닿으면_더_부르지_않고_AI_TIMEOUT으로_실패한다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 1000);
+		Long oldPlan = completedPlan(userId, TODAY.plusDays(1), 1);
+		Long oldSlot = slot(userId, oldPlan, TODAY.plusDays(1), fridgeId, 100, false);
+		given(mealPlanAiAdapter.generate(any())).willAnswer(invocation -> {
+			clock.advance(Duration.ofSeconds(121));
+			throw new MealPlanAiBusyException();
+		});
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", true)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		verify(mealPlanAiAdapter, times(1)).generate(any());
+		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "FAILED");
+		assertThat(eventProperty("meal_plan_generate_failed", "error_code")).isEqualTo("AI_TIMEOUT");
+		assertThat(count("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'MEAL_PLAN_FAILED'",
+				userId)).isEqualTo(1);
+		assertThat(count("SELECT COUNT(*) FROM usage_logs WHERE user_id = ?", userId)).isZero();
+		assertThat(count("SELECT COUNT(*) FROM meal_plan_slots WHERE id = ?", oldSlot)).isEqualTo(1);
+	}
+
+	@Test
+	void AI_답이_접수_뒤_120초가_지나서_오면_저장하지_않고_AI_TIMEOUT으로_실패한다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 1000);
+		Long oldPlan = completedPlan(userId, TODAY.plusDays(1), 1);
+		Long oldSlot = slot(userId, oldPlan, TODAY.plusDays(1), fridgeId, 100, false);
+		Answer<List<GeneratedMealSlot>> validSlots = everySlotUses(fridgeId, 100);
+		given(mealPlanAiAdapter.generate(any())).willAnswer(invocation -> {
+			clock.advance(Duration.ofSeconds(121));
+			return validSlots.answer(invocation);
+		});
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", true)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		Long newPlan = newestPlanId(userId);
+		assertThat(mealPlan(newPlan)).containsEntry("status", "FAILED");
+		assertThat(slotDates(newPlan)).isEmpty();
+		assertThat(eventProperty("meal_plan_generate_failed", "error_code")).isEqualTo("AI_TIMEOUT");
+		assertThat(count("SELECT COUNT(*) FROM usage_logs WHERE user_id = ?", userId)).isZero();
+		assertThat(count("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'MEAL_PLAN_COMPLETED'",
+				userId)).isZero();
+		assertThat(count("SELECT COUNT(*) FROM meal_plan_slots WHERE id = ?", oldSlot)).isEqualTo(1);
 	}
 
 	@Test
