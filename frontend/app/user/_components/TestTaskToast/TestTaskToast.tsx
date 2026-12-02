@@ -1,10 +1,16 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
-import { subscribeTestTaskCompleted, type TestTaskId } from "@/lib/test-session";
+import { todayInKst } from "@/lib/dayjs";
+import {
+  getTestSession,
+  subscribeTestSession,
+  subscribeTestTaskCompleted,
+  type TestTaskId,
+} from "@/lib/test-session";
 
 import styles from "./TestTaskToast.module.css";
 
@@ -22,12 +28,15 @@ const MESSAGES: Record<TestTaskId, string> = {
 export function TestTaskToast() {
   const toast = useTimedToast<string>();
   const { show } = toast;
+  const session = useSyncExternalStore(subscribeTestSession, getTestSession, () => null);
+  // "평가 하기" 토스트(TestRatingPrompt)와 같은 자리라, 그것이 보이는 동안은 과제별 토스트를 그리지 않는다
+  const ratingPromptVisible = session?.ratingPrompt === true && session.startedOn === todayInKst();
 
   useEffect(() => subscribeTestTaskCompleted((taskId) => show(MESSAGES[taskId])), [show]);
 
   return (
     <div className={styles.area} role="status" aria-live="polite">
-      {toast.value && (
+      {toast.value && !ratingPromptVisible && (
         <Toast variant="success" isLeaving={toast.isLeaving} onLeft={toast.remove}>
           {toast.value}
         </Toast>

@@ -22,7 +22,7 @@ export function ReceiptScanResultContainer() {
   const { capture } = useScanCapture();
   const { scan, startScan, result, register, isSubmitting } = useReceiptScan();
   const router = useRouter();
-  // 테스트 중에는 테스트 영수증만 쓰므로 다시 찍기를 두지 않는다(#480). 뒤로 가기로 영수증 목록에 돌아가 다시 첨부한다
+  // 테스트 중에는 테스트 영수증만 쓰므로 다시 찍기 대신 영수증 목록으로 보낸다(#480). 목록에서 다시 누르면 테스트 영수증이 첨부된다
   const isTesting = useHasTestSession();
   const loading = capture !== null && (scan.status === "idle" || scan.status === "pending");
 
@@ -40,7 +40,9 @@ export function ReceiptScanResultContainer() {
       <ReceiptResultContainer result={result} onRegister={register} isSubmitting={isSubmitting} />
     );
 
-  const retake = isTesting ? undefined : (
+  const retake = isTesting ? (
+    <Button onClick={() => router.replace("/user/receipt/receipts")}>영수증 목록으로</Button>
+  ) : (
     <Button onClick={() => router.replace(SCAN_PATH)}>영수증 다시 찍기</Button>
   );
 
@@ -52,7 +54,11 @@ export function ReceiptScanResultContainer() {
           <ResultState
             variant="info"
             title="영수증 사진을 선택해 주세요"
-            description="사진을 찍거나 앨범에서 골라 주세요."
+            description={
+              isTesting
+                ? "영수증 목록에서 영수증을 다시 첨부해 주세요."
+                : "사진을 찍거나 앨범에서 골라 주세요."
+            }
             action={retake}
           />
         ) : scan.status === "error" ? (

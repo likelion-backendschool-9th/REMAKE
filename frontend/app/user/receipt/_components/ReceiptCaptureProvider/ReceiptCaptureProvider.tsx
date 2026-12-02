@@ -37,6 +37,8 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
   );
   const cameraRef = useRef<HTMLInputElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
+  // 테스트 영수증을 받는 중인지. 빠르게 두 번 눌러도 한 번만 첨부한다(#480)
+  const attachingRef = useRef(false);
   // Suspense 안의 경로 감시 컴포넌트가 다시 마운트돼도 마지막 경로는 유지한다.
   const previousPathRef = useRef<string | null>(null);
   const router = useRouter();
@@ -77,9 +79,12 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
 
   /**
    * 1·2차 테스트 중에는 카메라·앨범을 열지 않고 테스트 영수증을 첨부한 것처럼 등록하기 화면으로 보낸다(#480).
-   * 스캔 방식은 누른 버튼을 따른다. 이미지를 받지 못하면 원래대로 카메라·앨범을 연다.
+   * 스캔 방식은 누른 버튼을 따른다. 이미지를 받지 못하면 오류 토스트를 띄운다. 받은 뒤에는 누른 직후가 아니라서
+   * iOS Safari가 카메라·앨범을 열어 주지 않으므로 대신 열지 않는다.
    */
-  async function attachTestReceipt(scanMethod: ScanMethod, fallback: HTMLInputElement | null) {
+  async function attachTestReceipt(scanMethod: ScanMethod) {
+    if (attachingRef.current) return;
+    attachingRef.current = true;
     try {
       const response = await fetch(TEST_RECEIPT_URL);
       if (!response.ok) throw new Error(`Test receipt ${response.status}`);
@@ -88,17 +93,18 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
       setCapture({ image, scanMethod });
       router.push(RECEIPT_REGISTER_PATH);
     } catch {
-      openInput(fallback);
+      toast.show(ERROR_MESSAGES.CAMERA_UNAVAILABLE);
+    } finally {
+      attachingRef.current = false;
     }
   }
 
   function startCapture(scanMethod: ScanMethod) {
-    const input = scanMethod === "camera" ? cameraRef.current : uploadRef.current;
     if (hasTestSession()) {
-      void attachTestReceipt(scanMethod, input);
+      void attachTestReceipt(scanMethod);
       return;
     }
-    openInput(input);
+    openInput(scanMethod === "camera" ? cameraRef.current : uploadRef.current);
   }
 
   function selectImage(event: ChangeEvent<HTMLInputElement>, scanMethod: ScanMethod) {
