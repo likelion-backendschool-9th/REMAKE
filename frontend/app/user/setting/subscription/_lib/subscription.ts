@@ -1,6 +1,22 @@
 // 구독 관리(p1.3.4) 화면 값과 문구.
 // TODO: API 57(GET /user/subscription)을 붙이면 SAMPLE_SUBSCRIPTION 대신 서버 값을 쓴다.
 
+import { getErrorMessageByCode } from "@/lib/error-messages";
+import { showFlashToast } from "@/lib/flash-toast";
+
+export const SUBSCRIPTION_PATH = "/user/setting/subscription";
+/** 토스 카드 등록 창이 실패·취소하면 돌아오는 주소(blueprint §4). 토스 SDK requestBillingAuth의 failUrl로 쓴다(#169) */
+export const BILLING_FAIL_PATH = "/user/setting/subscription/billing-fail";
+
+/**
+ * 결제 실패를 알리고 구독 관리로 돌아갈 때 부른다(#170 결정: 구독 결제 화면 + "결제 실패" 토스트).
+ * 토스 창 실패·취소 복귀(billing-fail)와 첫 결제 실패(API 59 PAYMENT_FAILED, #169)가 같은 문구를 쓴다.
+ * 옮겨 간 구독 관리 화면에서 /user 공통 FlashToastHost가 띄운다. 화면 이동 전에 부른다
+ */
+export function showPaymentFailedToast() {
+  showFlashToast(getErrorMessageByCode("PAYMENT_FAILED"), "error", SUBSCRIPTION_PATH);
+}
+
 export type SubscriptionStatus = "NONE" | "ACTIVE" | "CANCELED";
 
 export type Subscription = {
