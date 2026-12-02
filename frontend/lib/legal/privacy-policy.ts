@@ -1,6 +1,6 @@
 // 개인정보 처리방침. 원문: docs/developer/privacy-policy.md (영문 요약 docs/agent/privacy-policy.md). 원문과 같이 바꾼다.
 
-import type { LegalDocumentData } from "./types";
+import type { LegalDocumentData, LegalSection } from "./types";
 
 export const PRIVACY_POLICY: LegalDocumentData = {
   title: "개인정보 처리방침",
@@ -202,4 +202,44 @@ export const PRIVACY_POLICY: LegalDocumentData = {
     },
   ],
   effectiveDate: "2026년 12월 1일",
+};
+
+const SHARING_RETENTION_REVISION: string[][] = [
+  [
+    "공개 공유 글·조리 사진",
+    "작성자가 삭제할 때까지. 삭제하지 않고 탈퇴하면 작성자와 연결되지 않은 익명 게시물로 남음",
+  ],
+  [
+    "운영자가 숨긴 공유 글의 제목·조리 사진",
+    "최초 숨김 처리 시점부터 30일간 비공개 보관 후 시스템이 삭제. 탈퇴·제재 종료로 기한을 연장하거나 다시 공개하지 않음",
+  ],
+];
+
+const MINIMUM_RETENTION_REVISION =
+  "신고 처리 결과·제재·주간 공유 제한·순위·보상·관계 유지에 필요한 기존 최소 이력은 기존 보존 기준을 유지합니다. 추가 원문·사진의 무기한 보관이나 신고 시점의 별도 복제 보관은 하지 않습니다.";
+
+// #463 확정 개정안. 구현·공지·시행일 확정 전 공개 라우트는 PRIVACY_POLICY를 유지한다.
+export const PRIVACY_POLICY_REVISION: LegalDocumentData = {
+  ...PRIVACY_POLICY,
+  effectiveDate: "시행일 미정",
+  sections: PRIVACY_POLICY.sections.map<LegalSection>((section) =>
+    section.title === "제2조 보유 기간과 파기"
+      ? {
+          ...section,
+          blocks: [
+            ...section.blocks.map((block) =>
+              block.type === "table"
+                ? {
+                    ...block,
+                    rows: block.rows.flatMap((row) =>
+                      row[0] === "공유한 레시피·조리 사진" ? SHARING_RETENTION_REVISION : [row],
+                    ),
+                  }
+                : block,
+            ),
+            { type: "paragraph", text: MINIMUM_RETENTION_REVISION },
+          ],
+        }
+      : section,
+  ),
 };

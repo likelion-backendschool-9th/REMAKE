@@ -90,3 +90,21 @@ Users can also consult or report privacy violations to:
 Changes are announced in the Service 7 days before they take effect.
 
 - Effective date: December 1, 2026
+
+
+## Approved revision — hidden shared content retention (#463, 2026-12-01)
+
+This approved revision is not yet the effective public privacy policy. Preserve the current text/public export until #464/#465 implementation, the existing Article 9 notice process and an effective date are confirmed. Then activate this wording and frontend/lib/legal/privacy-policy.ts PRIVACY_POLICY_REVISION.
+
+### Replacement sharing rows in Article 2
+
+| Item | Retention |
+| --- | --- |
+| VISIBLE shared posts and cooking photos | Until author deletion; undeleted posts stay anonymous after withdrawal |
+| Operator-hidden shared title and cooking photo | Privately for 30 days from the original hide time, then system cleanup. Withdrawal/sanction expiry neither extends the deadline nor republishes the post |
+
+Existing minimum report-result/sanction/weekly-sharing/ranking/reward/relational history follows its existing retention rules. This revision does not permit indefinite additional content retention or a separate content snapshot when a report is submitted.
+
+- Revision effective date: pending notice and effective-date scheduling.
+
+Implementation status checked on 2026-12-02 (#466): backend #464 / PR #476, title/photo PATCH #455 / PR #459, and hidden FE #465 / PR #477 are merged into dev. Public mutation integration remains #299. Merge completion does not prove production activation or notice completion. #473 owns notice/effective dates, public-export switching and explicit policy activation; no effective date is assigned here.

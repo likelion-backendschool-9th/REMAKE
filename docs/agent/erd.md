@@ -746,6 +746,8 @@ Hidden retention storage (#464, V40; activation #473):
 - A partial `(hidden_at, id)` index covers HIDDEN/unpurged rows. The one-minute worker handles up to 50 at/after the exact 30-day boundary under the common advisory lock then SKIP LOCKED post rows; enqueue photos atomically and delete after commit through the existing durable retry queue. Rollback, repeated/concurrent execution and file failure are safe. Preserve the post/original/others' saved/favorite/cart edited amounts/report/sanction/settled-rank/reward links and the weekly unique identity.
 - `remake.share.hidden-post-policy.enabled` in application.yml defaults to false. Enable only after #473 notice/activation, #465 readiness, stopping incompatible versions and reconciling legacy hide times. No new environment variable. After activation do not turn it off or roll back to incompatible code. Add no auto-restore, public cleanup API or content snapshot.
 
+#466 cross-check (2026-12-02): merged V40 supplies hidden_at/content_purged_at and merged V41 supplies nullable edited_at. This documentation work adds no migration or retention field; policy activation remains #473.
+
 ### 21. `shared_recipe_reports` (Shared recipe reports)
 
 One report and the operator's handling result. Owner 최유리 (7 sharing/cart).
