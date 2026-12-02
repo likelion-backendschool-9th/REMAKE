@@ -230,11 +230,30 @@ class AdminUserApiTest extends IntegrationTestSupport {
 		mockMvc.perform(post("/api/v1/admin/users/" + user + "/generation-quota-adjustments")
 						.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
 						.content("{\"delta\":-3,\"reason\":\"회수\"}"))
-				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("QUOTA_ADJUST_INVALID"));
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
 		mockMvc.perform(post("/api/v1/admin/users/" + user + "/generation-quota-adjustments")
 						.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
 						.content("{\"delta\":0,\"reason\":\"회수\"}"))
-				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("QUOTA_ADJUST_INVALID"));
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+	}
+
+	@Test
+	void 계정_정지_또는_탈퇴_회원은_조정할_수_없다() throws Exception {
+		Long adminId = admin();
+		Long banned = createUser();
+		sanction(banned, 3, LocalDateTime.now(clock).minusDays(1), LocalDateTime.now(clock).plusDays(29));
+		mockMvc.perform(post("/api/v1/admin/users/" + banned + "/generation-quota-adjustments")
+						.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
+						.content("{\"delta\":1,\"reason\":\"보상\"}"))
+				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+		Long withdrawn = createUser();
+		jdbcTemplate.update("UPDATE users SET deleted_at = ? WHERE id = ?",
+				Timestamp.valueOf(LocalDateTime.now(clock)), withdrawn);
+		mockMvc.perform(post("/api/v1/admin/users/" + withdrawn + "/generation-quota-adjustments")
+						.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
+						.content("{\"delta\":1,\"reason\":\"보상\"}"))
+				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
 	}
 
 	@Test

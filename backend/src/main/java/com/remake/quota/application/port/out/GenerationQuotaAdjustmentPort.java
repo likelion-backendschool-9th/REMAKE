@@ -6,6 +6,9 @@ public interface GenerationQuotaAdjustmentPort {
 
 	boolean userExists(Long userId);
 
+	/** soft-delete(deleted_at)된 탈퇴 회원인지. */
+	boolean isWithdrawn(Long userId);
+
 	/** 운영자 조정 한 건을 남긴다. amount가 양수면 증가(remaining = amount), 음수면 감소 기록(remaining = 0). */
 	void addAdjustment(Long userId, Long adminId, int amount, String reason, LocalDateTime now,
 			LocalDateTime expiresAt);

@@ -204,7 +204,7 @@ Every `user` and `admin` API can also return the common codes (`UNAUTHORIZED`, `
 | 67 | `PATCH /admin/reports/{sharedRecipeId}` | INVALID_INPUT, FORBIDDEN, REPORT_NOT_FOUND, REPORT_ALREADY_HANDLED |
 | 68 | `GET /admin/users` | INVALID_INPUT, FORBIDDEN |
 | 69 | `GET /admin/users/{userId}` | FORBIDDEN, USER_NOT_FOUND |
-| 70 | `POST /admin/users/{userId}/generation-quota-adjustments` | INVALID_INPUT (delta 0, decreasing more than the remaining reward), FORBIDDEN, USER_NOT_FOUND, ADMIN_REASON_REQUIRED |
+| 70 | `POST /admin/users/{userId}/generation-quota-adjustments` | INVALID_INPUT (delta 0, decreasing more than the remaining reward), FORBIDDEN (caller not ADMIN, or target is account-banned or withdrawn), USER_NOT_FOUND, ADMIN_REASON_REQUIRED |
 | 71 | `GET /admin/weekly-rewards` | INVALID_INPUT, FORBIDDEN |
 
 ## Quota charging and failures

@@ -52,7 +52,7 @@ public class AdminUserController {
 		return userDetail.getUser(userId);
 	}
 
-	@Operation(summary = "보상 생성 횟수 조정", description = "보상 생성 횟수를 늘리거나 줄입니다. 사유는 필수이고 delta는 0이 아니어야 합니다. 감소는 보상 잔여를 넘을 수 없습니다. 조정 행은 처리자와 사유와 함께 남깁니다. ADMIN 권한이 필요합니다.")
+	@Operation(summary = "보상 생성 횟수 조정", description = "보상 생성 횟수를 늘리거나 줄입니다. 사유는 필수이고 delta는 0이 아니어야 합니다. 감소는 보상 잔여를 넘을 수 없습니다. 계정 정지·탈퇴 회원은 403입니다. 조정 행은 처리자와 사유와 함께 남깁니다. ADMIN 권한이 필요합니다.")
 	@PostMapping("/{userId}/generation-quota-adjustments")
 	@ResponseStatus(HttpStatus.CREATED)
 	public GenerationQuotaAdjustmentResponse adjustQuota(@LoginUserId Long adminId, @PathVariable Long userId,

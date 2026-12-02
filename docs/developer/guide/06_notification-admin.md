@@ -55,7 +55,7 @@
 | 같은 작성자 동시 처리 | 처리할 때 작성자(users 행)를 잠그고 단계를 정함. `user_sanctions`의 UK(user_id+level)가 마지막 안전장치 | 확정(11/26 PR #292 리뷰) |
 | 동시 처리 | 다른 운영자가 먼저 처리했으면 "이미 처리한 신고" 안내 후 목록을 새로 불러옴(409) | 확정 |
 | 계정 제한 | 운영자가 직접 정지·해제하는 기능은 없고 제재로만 걸림. 제재 중인 사용자가 앱에서 보는 화면은 추가될 페이지 15번(그전까지 앱 쪽 차단 규칙은 보류) | 확정 / 앱 화면은 보류 |
-| 횟수 조정 | 운영자가 회원별 보상 생성 횟수를 늘리거나 줄임. 사유 필수, 조정 이력에 남음. 남은 보상보다 많이 줄일 수 없음 | 확정 |
+| 횟수 조정 | 운영자가 회원별 보상 생성 횟수를 늘리거나 줄임. 사유 필수, 조정 이력에 남음. 남은 보상보다 많이 줄일 수 없음. 계정 정지·탈퇴 회원은 조정 불가(API 70 `FORBIDDEN`, #482) | 확정 |
 | 숨김·삭제 | 숨긴(HIDDEN)·삭제한(DELETED) 공유 레시피는 공유 목록·랭킹·보상에서 빠짐. 이미 준 주간 보상은 회수하지 않음. 그 글을 저장한 사용자의 저장 목록은 원본 레시피라 그대로 보임(공유 상세로는 못 들어감) | 확정(보상·저장은 11/26 PR #292 리뷰) |
 | 랭킹·보상 조회 | 주간 TOP 3와 지급 이력만 보여 줌. 저장 수 0인 레시피는 보상 없음 | 확정 |
 
@@ -81,7 +81,7 @@
 | 67 | PATCH | `/admin/reports/{sharedRecipeId}` | 신고 처리(글 단위). VIOLATION = 글 숨김 + 다음 제재, NO_ISSUE = 그대로, DELETED = 글 삭제 + 위반으로 세어 다음 제재. 대기 신고가 없으면 409 | `{ result: VIOLATION\|NO_ISSUE\|DELETED }` | `200 { result, sanction?: { level, type, endsAt } }` | shared_recipe_reports, shared_recipes, user_sanctions |
 | 68 | GET | `/admin/users` | 사용자 목록·회원 번호 검색 | `?filter=ALL\|SANCTIONED&userId=&page=0&size=20` | `200 { content: [{ userId, provider, joinedAt, plan, violationCount, sanction?: { type, endsAt }, deletedAt? }], page, size, totalElements, hasNext }` | users, user_sanctions |
 | 69 | GET | `/admin/users/{userId}` | 사용자 상세 패널 | `-` | `200 { userId, provider, joinedAt, deletedAt?, quota: { todayRemaining, rewardRemaining, blocked }, currentSanction?, sanctions: [{ level, type, startsAt, endsAt, sharedRecipeTitle }] }` | users, user_sanctions, usage_logs, generation_quota_grants |
-| 70 | POST | `/admin/users/{userId}/generation-quota-adjustments` | 보상 생성 횟수 늘리기·줄이기. 사유 필수. 줄일 때는 남은 보상보다 많이 줄일 수 없음 | `{ delta, reason }` | `201 { rewardRemaining }` | generation_quota_grants |
+| 70 | POST | `/admin/users/{userId}/generation-quota-adjustments` | 보상 생성 횟수 늘리기·줄이기. 사유 필수. 줄일 때는 남은 보상보다 많이 줄일 수 없음. 계정 정지·탈퇴 회원은 FORBIDDEN | `{ delta, reason }` | `201 { rewardRemaining }` | generation_quota_grants |
 | 71 | GET | `/admin/weekly-rewards` | 주간 TOP 3와 보상 지급 이력. week를 비우면 지난주 | `?week=2026-11-17` | `200 { weeks: [weekStart], week: { weekStart, weekEnd, grantedAt?, top: [{ rank, sharedRecipeId, title, saveCount, authorId, reward, granted }] }, history: [{ weekStart, winners: [{ rank, userId }], totalReward }] }` | shared_recipe_weekly_ranks, generation_quota_grants |
 
 ## 테이블
@@ -97,7 +97,7 @@
 - 알림 목록(API 44)을 불러오면 안 읽은 알림을 모두 읽음으로 바꿔요. 따로 읽음 API는 없어요. 소비기한 알림 항목은 누르는 동작이 없고, 식단표 알림만 이동해요.
 - 30일 지난 알림은 매일 새벽 정리 작업이 지워요.
 - 신고 처리(API 67)는 글 단위예요. 그 글의 PENDING 신고를 모두 DONE으로 하고 `result`·`handled_by`·`handled_at`을 기록해요. VIOLATION이면 `shared_recipes.status = HIDDEN`, DELETED면 `DELETED`이고 둘 다 `user_sanctions`에 다음 단계 한 행(1차 SHARE_BAN 7일·2차 SHARE_BAN 30일·3차 ACCOUNT_BAN 30일·4차 ACCOUNT_BAN 영구)을 넣어요. NO_ISSUE면 글·제재 그대로예요. 대기 신고가 없으면 409 `REPORT_ALREADY_HANDLED`예요.
-- 생성 횟수 조정(API 70)은 늘리면 ADMIN_ADJUST 행(`remaining` = `amount`, 한 달 유효)을 만들어요. 줄이면 `amount` 음수·`remaining` 0 행을 남기고, 남은 보상 행에서 기한 가까운 것부터 빼요(남은 보상보다 많이 줄일 수 없음).
+- 생성 횟수 조정(API 70)은 늘리면 ADMIN_ADJUST 행(`remaining` = `amount`, 한 달 유효)을 만들어요. 줄이면 `amount` 음수·`remaining` 0 행을 남기고, 남은 보상 행에서 기한 가까운 것부터 빼요(남은 보상보다 많이 줄일 수 없음). `delta` 0·잔여 초과 감소는 `INVALID_INPUT`(400)이에요(#481). 계정 정지(유효한 ACCOUNT_BAN)·탈퇴(`deleted_at`) 회원은 `FORBIDDEN`(403)이에요(#482).
 - 운영자가 계정을 직접 정지·해제하는 API는 없어요. 제재가 유효한 동안(종료 시각 전이거나 영구) 공유 정지는 공유 글 올리기(51)를 `SHARE_SUSPENDED`(403)로, 계정 정지는 로그인·토큰 갱신·공유 글 올리기(51)를 `ACCOUNT_SUSPENDED`(403)로 막아요(#231, 공유 글 올리기(51)의 코드명·403은 공유 담당이 확정했고, 계정 정지의 전체 적용 범위는 로그인 담당 확인 대기). 이미 발급된 액세스 토큰의 다른 API 요청은 막지 않아요(후속 #448). 제재 중인 사용자가 앱에서 보는 화면은 추가될 페이지 15로 보류라 지금은 만들지 않아요.
 
 ## 지금 코드와 다른 점
@@ -107,7 +107,7 @@
 
 ## 에러 코드
 
-`INVALID_INPUT`. 어드민 운영: `FORBIDDEN`(403, 61~71), `REPORT_NOT_FOUND`(404, 66·67), `REPORT_ALREADY_HANDLED`(409, 67), `USER_NOT_FOUND`(404, 69·70), `ADMIN_REASON_REQUIRED`(400, 70). 공통 코드(`UNAUTHORIZED`, `TOKEN_EXPIRED`, `RATE_LIMITED`, `INTERNAL_ERROR`, `SERVICE_UNAVAILABLE`)는 모든 API에 나올 수 있어요. API별 코드와 화면 표시는 [`docs/agent/spec/errors.md`](../../agent/spec/errors.md)에 있어요.
+`INVALID_INPUT`(조정 값 오류 포함). 어드민 운영: `FORBIDDEN`(403, 61~71·정지·탈퇴 회원 조정), `REPORT_NOT_FOUND`(404, 66·67), `REPORT_ALREADY_HANDLED`(409, 67), `USER_NOT_FOUND`(404, 69·70), `ADMIN_REASON_REQUIRED`(400, 70). 공통 코드(`UNAUTHORIZED`, `TOKEN_EXPIRED`, `RATE_LIMITED`, `INTERNAL_ERROR`, `SERVICE_UNAVAILABLE`)는 모든 API에 나올 수 있어요. API별 코드와 화면 표시는 [`docs/agent/spec/errors.md`](../../agent/spec/errors.md)에 있어요.
 
 ## 발행 이벤트
 

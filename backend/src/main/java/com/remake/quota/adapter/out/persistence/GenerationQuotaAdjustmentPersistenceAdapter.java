@@ -24,6 +24,14 @@ class GenerationQuotaAdjustmentPersistenceAdapter implements GenerationQuotaAdju
 	}
 
 	@Override
+	public boolean isWithdrawn(Long userId) {
+		Integer count = jdbc.queryForObject(
+				"SELECT count(*) FROM users WHERE id = :user AND deleted_at IS NOT NULL",
+				new MapSqlParameterSource("user", userId), Integer.class);
+		return count != null && count > 0;
+	}
+
+	@Override
 	public void addAdjustment(Long userId, Long adminId, int amount, String reason, LocalDateTime now,
 			LocalDateTime expiresAt) {
 		jdbc.update("""
