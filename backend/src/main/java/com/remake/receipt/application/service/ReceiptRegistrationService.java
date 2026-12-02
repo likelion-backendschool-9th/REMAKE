@@ -7,6 +7,7 @@ import java.math.BigInteger;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -23,6 +24,7 @@ import com.remake.event.domain.EventName;
 import com.remake.event.domain.Screen;
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
+import com.remake.global.error.InvalidFieldException;
 import com.remake.ingredient.application.port.in.GetIngredientCategoriesUseCase;
 import com.remake.ingredient.application.port.in.RegisterIngredientCommand;
 import com.remake.ingredient.application.port.in.RegisterIngredientUseCase;
@@ -58,6 +60,7 @@ class ReceiptRegistrationService implements RegisterReceiptUseCase {
 		if (ReceiptRetention.isTooOld(command.purchasedOn(), LocalDate.now(clock))) {
 			throw new BusinessException(ErrorCode.RECEIPT_TOO_OLD);
 		}
+		validateOcrStats(command.ocrStats(), command.items().size());
 		var items = new ArrayList<Item>(command.items().size());
 		for (int index = 0; index < command.items().size(); index++) {
 			ItemRequest request = command.items().get(index);
@@ -107,11 +110,33 @@ class ReceiptRegistrationService implements RegisterReceiptUseCase {
 				.filter(Objects::nonNull)
 				.map(BigInteger::valueOf)
 				.reduce(BigInteger.ZERO, BigInteger::add);
-		// EventTracker가 커밋 뒤 적재한다. OCR 편집 횟수와 화면 체류 시간은 최종 품목만으로 알 수 없다.
-		eventTracker.track(EventName.RECEIPT_SAVED, Screen.RECEIPT_RESULT,
-				Map.of("receipt_id", receiptId, "registered_count", registeredCount, "food_total_amount", foodTotal,
-						"cart_removed_count", cartRemovedCount),
-				EventTrackCommand.ofUser(userId));
+		Map<String, Object> properties = new HashMap<>(Map.of("receipt_id", receiptId,
+				"registered_count", registeredCount, "food_total_amount", foodTotal, "cart_removed_count", cartRemovedCount));
+		OcrStats stats = command.ocrStats();
+		if (stats != null) {
+			properties.put("ocr_item_count", stats.ocrItemCount());
+			properties.put("edited_item_count", stats.editedItemCount());
+			properties.put("deleted_item_count", stats.deletedItemCount());
+			properties.put("added_item_count", stats.addedItemCount());
+			properties.put("duration_sec", stats.durationSec());
+		}
+		eventTracker.track(EventName.RECEIPT_SAVED, Screen.RECEIPT_RESULT, properties, EventTrackCommand.ofUser(userId));
+	}
+
+	private void validateOcrStats(OcrStats stats, int finalItemCount) {
+		if (stats == null) {
+			return;
+		}
+		if (stats.ocrItemCount() < 0 || stats.editedItemCount() < 0 || stats.deletedItemCount() < 0
+				|| stats.addedItemCount() < 0 || stats.durationSec() < 0) {
+			throw new InvalidFieldException("ocrStats", "OCR 통계는 0 이상의 정수여야 합니다.");
+		}
+		if ((long) stats.editedItemCount() + stats.deletedItemCount() > stats.ocrItemCount()) {
+			throw new InvalidFieldException("ocrStats", "수정하거나 삭제한 원본 품목 수를 확인해 주세요.");
+		}
+		if ((long) stats.ocrItemCount() - stats.deletedItemCount() + stats.addedItemCount() != finalItemCount) {
+			throw new InvalidFieldException("ocrStats", "등록할 품목 수와 OCR 통계가 일치하지 않습니다.");
+		}
 	}
 
 	private String saveImage(InputStream image) {

@@ -22,8 +22,8 @@ class GeminiMealPlanClientConfig {
 
 	/**
 	 * Gemini가 식단표 전체를 보내 줄 때까지 기다리는 시간. 어림(30~60초)보다 넉넉히 잡은 값이라 실측 뒤 고친다.
-	 * 11-24 실측(냉장고 A, 15칸) 성공 6.5~14.3초. 재시도까지 합쳐도(과부하 재시도 쉬는 시간 74초 + 시간 초과 재시도 1회, 최악 약 5분) 끊긴 생성 정리 기준
-	 * (MealPlanAbandonedJobService 10분) 안이다.
+	 * 11-24 실측(냉장고 A, 15칸) 성공 6.5~14.3초, 12-01 실측 최대 25.7초. 작업 전체는 접수 + 120초로 제한되므로(#347)
+	 * 한 번 시간 초과(90초)가 나면 다시 부를 시간이 거의 남지 않아 그대로 AI_TIMEOUT으로 끝난다.
 	 */
 	static final Duration READ_TIMEOUT = Duration.ofSeconds(90);
 

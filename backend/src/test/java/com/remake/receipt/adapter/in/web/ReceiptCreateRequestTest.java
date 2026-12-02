@@ -23,14 +23,14 @@ class ReceiptCreateRequestTest {
 
 	@Test
 	void 구매일_누락과_판매처_공백을_거절한다() {
-		var request = new ReceiptCreateRequest(null, " ", null, null, null, List.of(item("0.125")));
+		var request = new ReceiptCreateRequest(null, " ", null, null, null, List.of(item("0.125")), null);
 		assertEquals(Set.of("purchasedOn", "storeName"), invalidFields(request));
 	}
 
 	@Test
 	void 미래_구매일과_품목_내부의_잘못된_값을_검출한다() {
 		var request = new ReceiptCreateRequest(LocalDate.of(2026, 11, 21), "동네마트", null, null, null,
-			List.of(item("0.0001")));
+			List.of(item("0.0001")), null);
 		assertEquals(Set.of("purchasedOn", "items[0].amount"), invalidFields(request));
 	}
 

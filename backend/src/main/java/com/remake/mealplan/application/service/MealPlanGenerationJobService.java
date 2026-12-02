@@ -53,6 +53,8 @@ import lombok.extern.slf4j.Slf4j;
  * 공급자 과부하·분당 한도 초과(MealPlanAiBusyException, Gemini 503·429)만은 쉬는 시간을 3·5·7·9초로 늘리다가 10초씩 쉬며 9번 더 부른다(총 10번, 쉬는 시간 합 74초).
  * 거절도 무료 한도에 요청으로 세므로(11-24 AI Studio 사용량 확인) 짧은 간격으로 몰아 부르지 않는다. 최대 간격 10초는 11-24 사용자 결정.
  * 서버 작업이라 사용자가 기다리지 않고, 11-24 실측에서 503이 잦았지만 잠시 뒤 성공했기 때문이다(문서 규칙과 다른 제안).
+ * <p>작업 제한(#347, 접수 + 120초): 쉬고 나면 제한 시각에 닿는 재시도는 하지 않고 AI_TIMEOUT으로 실패한다(늦게 부른 호출은 결과가 버려지고
+ * 무료 한도만 쓴다). AI 답을 받은 뒤 저장 전에도 확인한다. 제한 시각에 정확히 실패로 끝내는 것은 MealPlanGenerationJobAdapter의 타이머가 한다.
  */
 @Slf4j
 @Service
@@ -119,6 +121,12 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 		fail(job, MealPlanFailReason.GENERIC, UNEXPECTED_CODE);
 	}
 
+	@Override
+	public void timeOut(MealPlanGenerationJob job) {
+		log.warn("식단표 생성 작업 제한 시각이 지남 mealPlanId={} deadline={}", job.mealPlanId(), job.deadline());
+		fail(job, MealPlanFailReason.GENERIC, ErrorCode.AI_TIMEOUT.name());
+	}
+
 	private void generate(MealPlanGenerationJob job) {
 		MealPlan plan = loadMealPlanPort.loadById(job.mealPlanId())
 				.orElseThrow(() -> new IllegalStateException("식단표가 없습니다: " + job.mealPlanId()));
@@ -168,7 +176,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 
 		MealPlanAiRequest aiRequest = new MealPlanAiRequest(plan.purpose(), plan.servings(), schedule, available,
 				excludedAllergens);
-		List<GeneratedMealSlot> generated = generateWithRetry(plan.id(), schedule, aiRequest).stream()
+		List<GeneratedMealSlot> generated = generateWithRetry(job, schedule, aiRequest).stream()
 				.map(slot -> MealPlanStockReader.normalizeFridgeLinks(slot, fridge))
 				.toList();
 		TrimResult trim = MealPlanTrimmer.trim(schedule,
@@ -182,16 +190,21 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 		// 재료 카테고리(장바구니 담기·레시피 저장용)는 남긴 칸만 정한다(사전 조회를 줄이려고)
 		List<GeneratedMealSlot> slotsToSave = ingredientCategories.resolve(
 				slotsToSave(schedule, trim.generatedDays(), generated), fridge);
+		// 제한 시각이 지난 뒤 온 답은 저장하지 않는다(타이머가 이미 실패 처리했거나 곧 한다)
+		if (!clock.instant().isBefore(job.deadline())) {
+			throw new BusinessException(ErrorCode.AI_TIMEOUT);
+		}
 		resultWriter.complete(job, slotsToSave, trim.generatedDays(), trim.shortages().size(), replacedSlotIds,
 				fridge);
 	}
 
 	/**
 	 * AI를 부르고 검사한다. 과부하면 busyRetryDelays만큼 쉬며 다시 부르고, 다른 AI 오류는 retryDelay 뒤 한 번만 다시 부른다.
-	 * 더 시도할 수 없으면 마지막 오류를 던진다.
+	 * 더 시도할 수 없으면 마지막 오류를 던지고, 쉬고 나면 작업 제한 시각에 닿으면 AI_TIMEOUT을 던진다.
 	 */
-	private List<GeneratedMealSlot> generateWithRetry(Long mealPlanId, MealSchedule schedule,
+	private List<GeneratedMealSlot> generateWithRetry(MealPlanGenerationJob job, MealSchedule schedule,
 			MealPlanAiRequest request) {
+		Long mealPlanId = job.mealPlanId();
 		AllergenIngredients allergens = AllergenIngredients.of(request.excludedAllergenCodes());
 		int busyRetries = 0;
 		boolean retriedOnce = false;
@@ -205,16 +218,25 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 				if (busyRetries >= busyRetryDelays.size()) {
 					throw e;
 				}
-				pause(busyRetryDelays.get(busyRetries++));
+				pauseBeforeRetry(job, busyRetryDelays.get(busyRetries++));
 			} catch (BusinessException e) {
 				if (!RETRYABLE.contains(e.getErrorCode()) || retriedOnce) {
 					throw e;
 				}
 				log.info("식단표 AI 실패({}회차) mealPlanId={} code={}", attempt, mealPlanId, e.getErrorCode());
 				retriedOnce = true;
-				pause(retryDelay);
+				pauseBeforeRetry(job, retryDelay);
 			}
 		}
+	}
+
+	/** 쉬고 나서도 작업 제한 시각 전이면 쉰다. 아니면 다시 부르지 않고 AI_TIMEOUT을 던진다. */
+	private void pauseBeforeRetry(MealPlanGenerationJob job, Duration delay) {
+		if (!clock.instant().plus(delay).isBefore(job.deadline())) {
+			log.info("작업 제한 시각이 가까워 식단표 AI를 다시 부르지 않음 mealPlanId={}", job.mealPlanId());
+			throw new BusinessException(ErrorCode.AI_TIMEOUT);
+		}
+		pause(delay);
 	}
 
 	private static void pause(Duration delay) {

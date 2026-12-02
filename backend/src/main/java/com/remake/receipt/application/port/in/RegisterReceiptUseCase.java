@@ -16,7 +16,10 @@ public interface RegisterReceiptUseCase {
 	Result register(Long userId, InputStream image, Command command);
 
 	record Command(LocalDate purchasedOn, String storeName, ReceiptStoreCode storeCode,
-			LocalTime purchasedTime, String receiptNumber, List<ItemRequest> items) {
+			LocalTime purchasedTime, String receiptNumber, List<ItemRequest> items, OcrStats ocrStats) {
+	}
+
+	record OcrStats(int ocrItemCount, int editedItemCount, int deletedItemCount, int addedItemCount, int durationSec) {
 	}
 
 	record Item(String name, IngredientCategoryCode categoryCode, BigDecimal amount, IngredientUnit unit, Long price,
