@@ -170,6 +170,17 @@ Cart items cannot be added manually. Author-deletion contracts (#230 decided, #2
 
 Deletion nulls the shared title/photo key but retains the row, original recipe/week identity, others' saves/favorites/cart/edited amounts and report/final-rank/reward relationships. The physical photo is removed after DB commit through a durable retry queue; failure keeps access blocked and retries every minute. No new public retry endpoint or deletion event. See [ERD](../erd.md#20-shared_recipes-shared-recipes) and `domain-rules.md` for V33, errors and lock order. #297 makes the weekly job take the same deletion/settlement transaction lock before claiming the week or reading ranks, with commit/rollback race tests. It preserves settled ranks/rewards without historical reranking or replacement grants. Public ranking excludes deleted posts and retains the unchanged previous-rank comparison for remaining posts; no public history or admin execution API is added. Design/FE remain #298/#299.
 
+Author-editing contract (#455; FE #299), added without inventing source API numbers:
+
+| Function | Request | Response / errors |
+| --- | --- | --- |
+| Edit shared title/photo — `PATCH /api/v1/user/shared-recipes/{id}` | multipart/form-data; required application/json `payload: { title }`; optional single image. Omitted image keeps it; empty image is not removal | 200 `{ id, title, imageUrl, sharedAt, editedAt }`; nullable editedAt. Owner VISIBLE only; login 401, invalid ID/title/multiple files 400 INVALID_INPUT, absent/foreign/DELETED 404 SHARED_RECIPE_NOT_FOUND, owned HIDDEN 403 FORBIDDEN with HIDDEN details when the hidden policy is enabled or content is already purged (otherwise 404), account/share ban 403 ACCOUNT_SUSPENDED/SHARE_SUSPENDED. Reuse PHOTO_REQUIRED/UNSUPPORTED_FILE_TYPE/FILE_TOO_LARGE/SERVICE_UNAVAILABLE |
+| Shared detail — `GET /api/v1/user/shared-recipes/{id}` | Existing path | Adds canEdit, sharedAt and nullable editedAt. canEdit is independent of canDelete and excludes active bans and hidden posts |
+| My posts — `GET /api/v1/user/shared-recipes/mine` | Existing paging/sort | Adds canEdit and nullable editedAt to each row. Preserve sharedAt ordering |
+| Shared photo — `GET /api/v1/user/shared-recipe-photos/{id}` | Optional v from the server-provided imageUrl | Current-key version mismatch returns 404 SHARED_RECIPE_NOT_FOUND; unversioned legacy requests still serve the current photo; login/VISIBLE checks and no-store remain |
+
+Editing preserves originals, saves/favorites/cart, reports, ranking/rewards and weekly sharing identity. An unchanged stripped title with no file returns the existing editedAt and does not write; a supplied valid file is replacement. Status changes do not set editedAt. Reuse transactional photo rollback cleanup and post-commit durable old-file cleanup. No new event. FE #299 refreshes detail/mine/search/ranking/TOP 3 and image caches; exact UI text/placement remains design work.
+
 Cart contract for APIs 34, 35, 38, 41, 45, 48, 53 and 54 (#57 and the subsequent approvals cited in the domain rules):
 
 - API 45 returns flat `items`, with non-null positive `amount` (`numeric(10,3)`). Source-slot metadata does not require a new response field; keep the documented response shape.
@@ -290,17 +301,18 @@ The 15 admin APIs that were on hold in the previous plan. Do not implement the r
 
 ### Hidden-post contract (#464; activation via #473)
 
-`remake.share.hidden-post-policy.enabled` defaults to false. Until activation, existing owner HIDDEN reads/deletion remain unchanged. Title/photo PATCH is separate (#455 / PR #459), not supplied by #464.
+`remake.share.hidden-post-policy.enabled` defaults to false. Until activation, existing owner HIDDEN reads/deletion remain unchanged. Title/photo PATCH (#455 / PR #459) shares the owner HIDDEN denial contract after integration; with the flag off and content retained it stays 404.
 
 | Surface | Policy enabled | Policy disabled |
 | --- | --- | --- |
 | Owner GET `/api/v1/user/shared-recipes/{id}` for HIDDEN | 403 FORBIDDEN; no content; notice-only details below | Existing 200 detail with null imageUrl and canDelete=true |
+| Owner PATCH on HIDDEN | Same 403; no content/photo mutation | Existing 404; no editing |
 | Owner DELETE on HIDDEN | Same 403; no mutation | Existing 204 author deletion |
 | Foreign HIDDEN, any photo read of HIDDEN | 404 SHARED_RECIPE_NOT_FOUND | Same |
 | GET mine HIDDEN item | title/imageUrl=null, canDelete/canEdit=false, status=HIDDEN; also after purge | Existing title, null imageUrl, canDelete=true, canEdit=false |
 | VISIBLE detail/mine | Add boolean canEdit: owner and no active sharing/account sanction. Keep canDelete independent | Same additive canEdit field |
 | Missing/DELETED detail; missing/foreign deletion; repeated owned DELETED deletion | Existing 404 / 404 / 204 | Same |
 
-The owner-only 403 uses the existing error envelope, message `운영자가 숨긴 공유 글입니다. 이 글은 수정하거나 삭제할 수 없습니다.`, and `details: { status: "HIDDEN", canEdit: false, canDelete: false }`. No shared title/photo/ingredients/steps or author identifier is included. Mine title is now nullable in OpenAPI. Do not add a dedicated list route/UI; #465 consumes the notice and permissions. Automatic cleanup has no public endpoint and emits no event. See domain-rules and ERD for V40/30-day expiry and deployment preparation.
+The owner-only GET/PATCH/DELETE 403 uses the existing error envelope, message `운영자가 숨긴 공유 글입니다. 이 글은 수정하거나 삭제할 수 없습니다.`, and `details: { status: "HIDDEN", canEdit: false, canDelete: false }`. No shared title/photo/ingredients/steps or author identifier is included. Mine title is now nullable in OpenAPI. Do not add a dedicated list route/UI; #465 consumes the notice and permissions. Automatic cleanup has no public endpoint and emits no event. See domain-rules and ERD for V40/30-day expiry and deployment preparation.
 
 Compatibility safeguard (#464): an already-purged HIDDEN post remains owner-denied/content-free even if the flag is accidentally disabled. This does not make disabling the flag safe for other unpurged HIDDEN posts. The expiry scheduler waits for ApplicationReadyEvent, after the legacy-time startup validation succeeds, before running.
