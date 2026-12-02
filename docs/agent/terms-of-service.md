@@ -23,7 +23,7 @@ The Service provides:
 
 1. Logging in with a Kakao, Naver, or Google account means the user agrees to these terms and has checked the privacy policy, and creates an account. The terms and the privacy policy can be read on the login screen.
 2. Logins with different social accounts are different accounts. Accounts are not merged.
-3. Users can delete their account at any time in Settings > Delete account. Deletion removes fridge ingredients, receipts, meal plans, cart, notifications, and the like. Recipes posted to the sharing space and not deleted stay as anonymous posts. An active premium subscription ends immediately.
+3. Users may withdraw in Settings > Delete account. Fridge ingredients, receipts, meal plans, cart, notifications and similar data are deleted; undeleted VISIBLE shared posts stay anonymous. Operator-hidden posts remain nonpublic with their original 30-day cleanup deadline. Active premium subscriptions end immediately.
 
 ## Article 4. Usage limits
 
@@ -46,12 +46,13 @@ Generation limits by plan are below. Receipt scans have no limit.
 
 ## Article 6. Sharing space
 
-1. Only recipes made in the Service can be posted, with one cooking photo and a title.
-2. Posts do not show author information.
-3. The following may not be posted: offensive images, advertising titles, dangerous recipes, photos or text that infringe others' rights.
-4. Users can report a post with the flag button (once per post); the Operator reviews it and may hide the post.
-5. Rights to posted photos and text stay with the author, who agrees to their display within the Service. Authors can delete their posts at any time. Posts not deleted before account deletion stay as anonymous posts.
-6. If the Operator confirms a report as a rule violation, use is restricted by the number of violations:
+1. Only Service-generated recipes may be shared, with one cooking photo and a title.
+2. Author information is not shown.
+3. Offensive images, advertising titles, dangerous recipes and content infringing others' rights are prohibited.
+4. Users may report once per post. The Operator may hide a post after confirming a violation. Report submission alone does not restrict author editing/deletion.
+5. Rights remain with the author, who agrees to display within the Service. Authors may delete their VISIBLE posts; after operator hiding they cannot edit or delete the hidden post.
+6. Retain the hidden shared title/photo privately for 30 days from the first operator hide time, then remove them through system cleanup. Retain the existing minimum report-result/sanction/weekly-sharing/ranking/reward and relational history. Withdrawal neither republishes the post nor extends the deadline.
+7. Operator-confirmed violations incur the unchanged sanctions in the following table. After a finite sanction ends, eligible new sharing is allowed again unless another restriction applies, but the offending post is not automatically republished. Permanent account suspension has no automatic end.
 
 | Violation | Restriction |
 | --- | --- |
@@ -81,3 +82,18 @@ Changes are announced in the Service 7 days before they take effect (30 days for
 These terms follow the laws of the Republic of Korea. Contact: sjsk3358@gmail.com
 
 - Effective date: December 1, 2026
+
+## #473 portfolio-test application record
+
+On December 2, 2026, the requester relayed an oral agreement with the Operator. Apply the revised text above for the portfolio test, described by the requester as having no actual service operation or user-data collection, with a document effective date of December 1, 2026. This test decision replaces the prior advance-notice waiting prerequisite for this change. It is not evidence of an actual advance notice or a deployment on December 1. Server activation takes effect after this change is deployed; preserve the first-hide timestamp check and 30-day retention rule. The requester will update the Notion originals separately.
+
+### Previous wording (displayed effective date: December 1, 2026)
+
+3. Users can delete their account at any time in Settings > Delete account. Deletion removes fridge ingredients, receipts, meal plans, cart, notifications, and the like. Recipes posted to the sharing space and not deleted stay as anonymous posts. An active premium subscription ends immediately.
+
+1. Only recipes made in the Service can be posted, with one cooking photo and a title.
+2. Posts do not show author information.
+3. The following may not be posted: offensive images, advertising titles, dangerous recipes, photos or text that infringe others' rights.
+4. Users can report a post with the flag button (once per post); the Operator reviews it and may hide the post.
+5. Rights to posted photos and text stay with the author, who agrees to their display within the Service. Authors can delete their posts at any time. Posts not deleted before account deletion stay as anonymous posts.
+6. If the Operator confirms a report as a rule violation, use is restricted by the number of violations:

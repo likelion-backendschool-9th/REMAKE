@@ -7,7 +7,7 @@ import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.share.domain.SharedRecipe;
 
-/** #473 공지·시행 및 구버전 종료 후 설정 파일에서 활성화한다. */
+/** #473 포트폴리오 테스트 적용 합의에 따라 설정 파일에서 활성화한다. */
 @Component
 class HiddenSharedRecipePolicy {
 	private final boolean enabled;

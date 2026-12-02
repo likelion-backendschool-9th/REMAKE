@@ -38,7 +38,10 @@ When a user deletes the account, data is destroyed without delay except as liste
 | Account deletion verification codes | One day after sending (valid for 5 minutes) |
 | Login session data | Deleted on logout or after 14 days |
 | Usage records | 180 days. After account deletion only the member number remains, not linked to email or social ID |
-| Shared recipes and cooking photos | Until the author deletes them. If not deleted before account deletion, they stay as anonymous posts not linked to the author |
+| VISIBLE shared posts and cooking photos | Until author deletion; undeleted posts stay anonymous after withdrawal |
+| Operator-hidden shared title and cooking photo | Privately for 30 days from the original hide time, then system cleanup. Withdrawal/sanction expiry neither extends the deadline nor republishes the post |
+
+Existing minimum report-result/sanction/weekly-sharing/ranking/reward/relational history follows its existing retention rules. This revision does not permit indefinite additional content retention or a separate content snapshot when a report is submitted.
 
 - Destruction method: electronic files are deleted so they cannot be recovered.
 
@@ -90,3 +93,13 @@ Users can also consult or report privacy violations to:
 Changes are announced in the Service 7 days before they take effect.
 
 - Effective date: December 1, 2026
+
+## #473 portfolio-test application record
+
+On December 2, 2026, the requester relayed an oral agreement with the Operator. Apply the revised text above for the portfolio test, described by the requester as having no actual service operation or user-data collection, with a document effective date of December 1, 2026. This test decision replaces the prior advance-notice waiting prerequisite for this change. It is not evidence of an actual advance notice or a deployment on December 1. Server activation takes effect after this change is deployed; preserve the first-hide timestamp check and 30-day retention rule. The requester will update the Notion originals separately.
+
+### Previous wording (displayed effective date: December 1, 2026)
+
+| Item | Retention |
+| --- | --- |
+| Shared recipes and cooking photos | Until the author deletes them. If not deleted before account deletion, they stay as anonymous posts not linked to the author |
