@@ -83,6 +83,8 @@ export type ReportDetail = {
     /** 현재 제재 한 줄 요약. 예: "없음 (1차 7일 공유 정지 끝남)" */
     currentSanction: string;
   };
+  /** 다음 위반에 걸릴 제재 단계(서버 nextSanction). 4차 뒤면 null */
+  nextSanctionLevel: SanctionLevel | null;
   /** null이면 아직 대기 중 */
   handled: HandledInfo | null;
 };
@@ -118,12 +120,6 @@ export function getSanctionName(level: SanctionLevel): string {
   return `${level}차 제재(${SANCTION_NAME[level]})`;
 }
 
-/** 확정된 위반 횟수로 다음에 걸릴 제재 단계를 구한다. 4차 뒤(영구 정지 이후)면 null */
-export function getNextSanctionLevel(violationCount: number): SanctionLevel | null {
-  if (violationCount >= 4) return null;
-  return (violationCount + 1) as SanctionLevel;
-}
-
 /** 신고 내역을 사유별로 묶어 신고 수가 많은 순으로 보인다 */
 export function summarizeReasons(reports: ReportEntry[]): ReportReasonCount[] {
   const counts = new Map<string, number>();
@@ -135,9 +131,11 @@ export function summarizeReasons(reports: ReportEntry[]): ReportReasonCount[] {
     .sort((a, b) => b.count - a.count);
 }
 
-/** 처리 영역 위 안내 문구(피그마 안내 박스). 4차 직전에는 경고 문구를 보인다 */
-export function getNextSanctionNotice(violationCount: number): string {
-  const level = getNextSanctionLevel(violationCount);
+/**
+ * 처리 영역 위 안내 문구(피그마 안내 박스). 다음 제재 단계는 서버(nextSanction)가 정한 값을 받는다.
+ * 4차 직전에는 경고 문구를 보인다
+ */
+export function getNextSanctionNotice(level: SanctionLevel | null): string {
   if (level === null) {
     return "이미 4차 제재까지 걸렸어요. 위반으로 처리하면 글만 숨겨지고 제재는 더 걸리지 않아요.";
   }
@@ -148,8 +146,7 @@ export function getNextSanctionNotice(violationCount: number): string {
 }
 
 /** 확인창 문구. 처리 버튼 색은 위험한 처리(위반·삭제)면 빨강, 문제 없음이면 파랑 */
-export function getActionCopy(action: ReportAction, violationCount: number) {
-  const level = getNextSanctionLevel(violationCount);
+export function getActionCopy(action: ReportAction, level: SanctionLevel | null) {
   const ordinal = level === null ? null : `${level}차 제재`;
 
   if (action === "VIOLATION") {
@@ -365,6 +362,7 @@ export const SAMPLE_REPORT_DETAIL: ReportDetail = {
     violationCount: 1,
     currentSanction: "없음 (1차 7일 공유 정지 끝남)",
   },
+  nextSanctionLevel: 2,
   handled: null,
 };
 
@@ -376,6 +374,7 @@ export const SAMPLE_HANDLED_DETAIL: ReportDetail = {
     violationCount: 2,
     currentSanction: "2차 · 12월 24일까지 공유 정지",
   },
+  nextSanctionLevel: 3,
   handled: {
     result: "VIOLATION",
     handledAt: "11월 24일 15:30",
@@ -392,4 +391,5 @@ export const SAMPLE_FOURTH_WARNING_DETAIL: ReportDetail = {
     violationCount: 3,
     currentSanction: "없음 (3차 30일 계정 정지 끝남)",
   },
+  nextSanctionLevel: 4,
 };
