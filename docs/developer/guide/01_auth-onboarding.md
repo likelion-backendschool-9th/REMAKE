@@ -115,6 +115,7 @@
 - 인증번호 메일 발송 코드는 포트 뒤 어댑터에 둬요. `SMTP_HOST`가 비면 mock(로컬·test는 번호만 로그, 이메일은 안 남김), 채워지면 SMTP(`SmtpDeletionCodeMailAdapter`)로 보냅니다. `SMTP_HOST`·`SMTP_PORT`·`SMTP_USERNAME`·`SMTP_PASSWORD`·`SMTP_FROM`·`SMTP_STARTTLS`는 `compose.prod.yml`·`prod.env.example`에 있고, 서버 `.env`는 배포 담당(@Yunsu0407)이 머지 전에 채웁니다.
 - 구독 흐름: 결제 약관 체크 → `POST /user/subscription/billing-auth` → 프론트가 토스 SDK `requestBillingAuth`로 카드 등록 창 → 토스가 성공 주소로 `authKey`·`customerKey`를 붙여 돌려보냄 → `POST /user/subscription`에서 billingKey 발급과 첫 달 9,900원 결제 → 성공하면 `users.plan = PREMIUM`. 첫 결제가 실패하면 구독을 만들지 않아요.
 - 토스 시크릿 키와 billingKey는 서버에만 두고, billingKey는 암호화해 저장해요. 매일 새벽 자동 결제 작업이 다음 결제일이 오늘인 구독을 결제해요(API 요약의 정기 작업 표).
+- 구독 시작 동시 요청(#423): 같은 회원의 `POST /user/subscription`은 PostgreSQL 트랜잭션 단위 잠금(advisory lock)으로 한 번에 하나만 처리해요. 처리 중에 들어온 요청은 기다리지 않고 409 `ALREADY_SUBSCRIBED`를 받아서 토스 결제는 한 번만 나가요. 결제는 됐는데 구독 저장이 실패(롤백)하면 그 결제를 바로 토스에서 취소하고, 취소도 실패하면 orderId를 에러 로그로 남겨 수동으로 환불해요.
 - 환불 흐름(#228, #318, #343): 피그마 환불 페이지 → `POST /user/subscription/refund` → 혜택 미사용이면 토스 취소·구독 종료·E89. 조건 미충족은 `REFUND_NOT_ELIGIBLE`(422). 해지 화면은 #170에서 피그마 사용으로 결정됐고 상세·연동은 #169를 확인해요. 자동 결제 실패·탈퇴 시 환불 없음·시연 결제(테스트 키만)는 11/24 약관 결정으로 확정. E88 `end_reason`은 해지 만료 종료와 자동 결제 실패 모두 `canceled`, 탈퇴는 `account_deleted`를 써요.
 - 설정 값은 본인만 조회해요. 건강(질환) 정보는 받지 않고, 제외 재료 이름은 이벤트에 넣지 않고 개수만 넣어요.
 

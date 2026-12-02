@@ -6,6 +6,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,6 +15,7 @@ import com.remake.subscription.application.port.out.LoadSubscriptionPaymentPort;
 import com.remake.subscription.application.port.out.LoadSubscriptionPort;
 import com.remake.subscription.application.port.out.SaveSubscriptionPaymentPort;
 import com.remake.subscription.application.port.out.SaveSubscriptionPort;
+import com.remake.subscription.application.port.out.SubscriptionStartLockPort;
 import com.remake.subscription.domain.Subscription;
 import com.remake.subscription.domain.SubscriptionPayment;
 import com.remake.subscription.domain.SubscriptionPaymentStatus;
@@ -25,13 +27,26 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class SubscriptionPersistenceAdapter
 		implements LoadSubscriptionPort, SaveSubscriptionPort, SaveSubscriptionPaymentPort,
-		LoadSubscriptionPaymentPort, DeleteSubscriptionPaymentsForUserPort {
+		LoadSubscriptionPaymentPort, DeleteSubscriptionPaymentsForUserPort, SubscriptionStartLockPort {
 
 	private static final EnumSet<SubscriptionStatus> UNFINISHED =
 			EnumSet.of(SubscriptionStatus.ACTIVE, SubscriptionStatus.CANCELED);
 
 	private final SubscriptionJpaRepository subscriptionRepository;
 	private final SubscriptionPaymentJpaRepository paymentRepository;
+	private final JdbcClient jdbc;
+
+	/**
+	 * PostgreSQL 트랜잭션 단위 advisory lock. 키는 "subscription_start:{userId}"의 64비트 해시라 다른 잠금과 섞이지 않는다.
+	 * 행을 잠그지 않으므로 같은 회원의 다른 쓰기(프로필 수정, 재료 추가 등)는 막지 않는다.
+	 */
+	@Override
+	public boolean tryLockStart(Long userId) {
+		return Boolean.TRUE.equals(jdbc.sql("SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))")
+				.param("subscription_start:" + userId)
+				.query(Boolean.class)
+				.single());
+	}
 
 	@Override
 	public Optional<Subscription> findUnfinishedByUserId(Long userId) {

@@ -8,7 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +36,7 @@ import com.remake.subscription.application.port.out.LoadSubscriptionPaymentPort;
 import com.remake.subscription.application.port.out.LoadSubscriptionPort;
 import com.remake.subscription.application.port.out.SaveSubscriptionPaymentPort;
 import com.remake.subscription.application.port.out.SaveSubscriptionPort;
+import com.remake.subscription.application.port.out.SubscriptionStartLockPort;
 import com.remake.subscription.application.port.out.TossBillingPort;
 import com.remake.subscription.domain.Subscription;
 import com.remake.subscription.domain.SubscriptionPayment;
@@ -65,6 +68,7 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 	private final SaveSubscriptionPort saveSubscriptionPort;
 	private final SaveSubscriptionPaymentPort saveSubscriptionPaymentPort;
 	private final LoadSubscriptionPaymentPort loadSubscriptionPaymentPort;
+	private final SubscriptionStartLockPort subscriptionStartLockPort;
 	private final TossBillingPort tossBillingPort;
 	private final BillingKeyCipherPort billingKeyCipherPort;
 	private final EventTracker eventTracker;
@@ -75,9 +79,9 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 			GetPremiumBenefitUsageSinceUseCase getPremiumBenefitUsageSinceUseCase,
 			LoadSubscriptionPort loadSubscriptionPort, SaveSubscriptionPort saveSubscriptionPort,
 			SaveSubscriptionPaymentPort saveSubscriptionPaymentPort,
-			LoadSubscriptionPaymentPort loadSubscriptionPaymentPort, TossBillingPort tossBillingPort,
-			BillingKeyCipherPort billingKeyCipherPort, EventTracker eventTracker, Clock clock,
-			PlatformTransactionManager transactionManager) {
+			LoadSubscriptionPaymentPort loadSubscriptionPaymentPort, SubscriptionStartLockPort subscriptionStartLockPort,
+			TossBillingPort tossBillingPort, BillingKeyCipherPort billingKeyCipherPort, EventTracker eventTracker,
+			Clock clock, PlatformTransactionManager transactionManager) {
 		this.getUserUseCase = getUserUseCase;
 		this.changeUserPlanUseCase = changeUserPlanUseCase;
 		this.getPremiumBenefitUsageSinceUseCase = getPremiumBenefitUsageSinceUseCase;
@@ -85,6 +89,7 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 		this.saveSubscriptionPort = saveSubscriptionPort;
 		this.saveSubscriptionPaymentPort = saveSubscriptionPaymentPort;
 		this.loadSubscriptionPaymentPort = loadSubscriptionPaymentPort;
+		this.subscriptionStartLockPort = subscriptionStartLockPort;
 		this.tossBillingPort = tossBillingPort;
 		this.billingKeyCipherPort = billingKeyCipherPort;
 		this.eventTracker = eventTracker;
@@ -110,8 +115,40 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 				Subscription.MONTHLY_PRICE_KRW);
 	}
 
+	/**
+	 * 같은 회원의 시작 요청은 잠금으로 한 번에 하나만 처리한다(#423). 잠금은 확인·카드 키 발급·결제·저장을 감싸는
+	 * 트랜잭션에 걸리고, 처리 중에 들어온 요청은 기다리지 않고 ALREADY_SUBSCRIBED(409)로 거절해 토스 결제를 한 번만 보낸다.
+	 * 결제는 됐는데 저장이 실패(롤백)하면 그 결제를 바로 취소한다. 결제 실패 이벤트(E85)는 트랜잭션이 끝난 뒤 남긴다.
+	 */
 	@Override
 	public SubscriptionView start(Command command) {
+		AtomicReference<PaidStart> paid = new AtomicReference<>();
+		StartResult result;
+		try {
+			result = transactionTemplate.execute(status -> startLocked(command, paid));
+		} catch (RuntimeException ex) {
+			PaidStart orphan = paid.get();
+			if (orphan == null) {
+				throw ex;
+			}
+			cancelOrphanStartPayment(command.userId(), orphan);
+			if (ex instanceof DataIntegrityViolationException) {
+				// 미종료 구독은 회원당 하나(uk_subscriptions_user_unfinished). 다른 경로로 먼저 생긴 경우다.
+				throw new BusinessException(ErrorCode.ALREADY_SUBSCRIBED);
+			}
+			throw ex;
+		}
+		if (result.paymentFailure() != null) {
+			trackPaymentFailed(command.userId(), result.paymentFailure().getErrorCode().name());
+			throw result.paymentFailure();
+		}
+		return result.view();
+	}
+
+	private StartResult startLocked(Command command, AtomicReference<PaidStart> paid) {
+		if (!subscriptionStartLockPort.tryLockStart(command.userId())) {
+			throw new BusinessException(ErrorCode.ALREADY_SUBSCRIBED);
+		}
 		User user = requireActiveUser(command.userId());
 		rejectIfAlreadySubscribed(user.id());
 		if (!StringUtils.hasText(command.authKey()) || !StringUtils.hasText(command.customerKey())) {
@@ -146,33 +183,55 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 		String orderId = "sub_" + UUID.randomUUID().toString().replace("-", "");
 		TossBillingPort.ChargedPayment charged;
 		try {
-			// 결제 실패 이벤트는 롤백되는 @Transactional 밖에서 남겨 afterCommit이 실행되게 한다.
 			charged = tossBillingPort.charge(plainBillingKey, command.customerKey(), orderId, Subscription.ORDER_NAME,
 					Subscription.MONTHLY_PRICE_KRW);
 		} catch (BusinessException ex) {
-			trackPaymentFailed(user.id(), ex.getErrorCode().name());
-			throw ex;
+			// 아직 쓴 것이 없어 이 트랜잭션은 그대로 끝내고, 결제 실패 이벤트와 오류는 바깥에서 남긴다.
+			return StartResult.failed(ex);
 		} catch (RuntimeException ex) {
-			trackPaymentFailed(user.id(), ErrorCode.PAYMENT_UPSTREAM_ERROR.name());
-			throw new BusinessException(ErrorCode.PAYMENT_UPSTREAM_ERROR);
+			return StartResult.failed(new BusinessException(ErrorCode.PAYMENT_UPSTREAM_ERROR));
 		}
+		paid.set(new PaidStart(orderId, charged));
 
 		// 첫 결제 실패 시 구독 행을 만들지 않는다. subscription_payments.subscription_id가 NOT NULL이라
 		// FAILED 결제 행은 남기지 않고 E85만 기록한다(errors.md의 FAILED 행 문구와 ERD 충돌).
-		String customerKey = command.customerKey();
-		String paymentKey = charged.paymentKey();
-		return transactionTemplate.execute(status -> {
-			Subscription saved = saveSubscriptionPort.save(
-					Subscription.start(user.id(), customerKey, encryptedKey, today, now));
-			LocalDate periodEnd = saved.nextBillingDate();
-			saveSubscriptionPaymentPort.save(SubscriptionPayment.done(saved.id(), user.id(), orderId, paymentKey,
-					Subscription.MONTHLY_PRICE_KRW, today, periodEnd, now));
-			changeUserPlanUseCase.changePlan(user.id(), UserPlan.PREMIUM);
-			eventTracker.track(EventName.SUBSCRIPTION_STARTED, Screen.SUBSCRIPTION_MANAGE,
-					Map.of("payment_amount", Subscription.MONTHLY_PRICE_KRW),
-					EventTrackCommand.ofUser(user.id()));
-			return toView(saved);
-		});
+		Subscription saved = saveSubscriptionPort.save(
+				Subscription.start(user.id(), command.customerKey(), encryptedKey, today, now));
+		LocalDate periodEnd = saved.nextBillingDate();
+		saveSubscriptionPaymentPort.save(SubscriptionPayment.done(saved.id(), user.id(), orderId,
+				charged.paymentKey(), Subscription.MONTHLY_PRICE_KRW, today, periodEnd, now));
+		changeUserPlanUseCase.changePlan(user.id(), UserPlan.PREMIUM);
+		eventTracker.track(EventName.SUBSCRIPTION_STARTED, Screen.SUBSCRIPTION_MANAGE,
+				Map.of("payment_amount", Subscription.MONTHLY_PRICE_KRW),
+				EventTrackCommand.ofUser(user.id()));
+		return StartResult.started(toView(saved));
+	}
+
+	/** 결제는 승인됐는데 구독 저장이 롤백된 첫 결제를 취소한다. 취소도 실패하면 수동 환불할 수 있게 orderId를 남긴다. */
+	private void cancelOrphanStartPayment(Long userId, PaidStart orphan) {
+		try {
+			tossBillingPort.cancelPayment(orphan.payment().paymentKey(), "구독 저장 실패로 첫 결제 취소",
+					orphan.payment().amount());
+			log.warn("구독 시작 저장 실패로 첫 결제 취소 userId={} orderId={}", userId, orphan.orderId());
+		} catch (RuntimeException ex) {
+			log.error("구독 시작 저장 실패 후 첫 결제 취소 실패. 수동 환불 필요 userId={} orderId={}", userId,
+					orphan.orderId(), ex);
+		}
+	}
+
+	/** 승인된 첫 결제. 저장이 롤백되면 취소할 대상이다. */
+	private record PaidStart(String orderId, TossBillingPort.ChargedPayment payment) {
+	}
+
+	/** 시작 트랜잭션의 결과. 결제 실패는 트랜잭션을 끝낸 뒤 이벤트를 남기고 던진다. */
+	private record StartResult(SubscriptionView view, BusinessException paymentFailure) {
+		static StartResult started(SubscriptionView view) {
+			return new StartResult(view, null);
+		}
+
+		static StartResult failed(BusinessException paymentFailure) {
+			return new StartResult(null, paymentFailure);
+		}
 	}
 
 	@Override
