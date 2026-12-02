@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.remake.event.application.port.in.IngestClientEventsUseCase;
 import com.remake.event.application.port.out.SaveEventPort;
+import com.remake.event.domain.EventCommonFields;
 import com.remake.event.domain.EventName;
 import com.remake.event.domain.EventPropertyFilter;
 import com.remake.event.domain.EventRecord;
@@ -58,15 +59,16 @@ public class ClientEventIngestService implements IngestClientEventsUseCase {
 					continue;
 				}
 				LocalDateTime occurredAt = event.occurredAt() != null ? event.occurredAt() : now;
+				// 공통 필드가 형식에 맞지 않거나 컬럼보다 길면 비우고 이벤트는 남긴다(긴 헤더로 배치 전체가 500이던 문제, COM-15)
 				accepted.add(new EventRecord(
 						name,
 						userId,
-						event.sessionId(),
+						EventCommonFields.sessionId(event.sessionId()),
 						EventSource.CLIENT,
-						blankToNull(event.screen()),
+						EventCommonFields.screen(event.screen()),
 						filtered.get(),
-						platform,
-						appVersion,
+						EventCommonFields.platform(platform),
+						EventCommonFields.appVersion(appVersion),
 						false,
 						occurredAt));
 			}
@@ -78,9 +80,5 @@ public class ClientEventIngestService implements IngestClientEventsUseCase {
 			saveEventPort.saveAll(accepted);
 		}
 		return new IngestResult(accepted.size(), rejected);
-	}
-
-	private static String blankToNull(String value) {
-		return value == null || value.isBlank() ? null : value.trim();
 	}
 }

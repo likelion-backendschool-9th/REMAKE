@@ -15,7 +15,7 @@ Source: API definition v4 (Figma-based, Korean, kept in Notion; not in the repo)
 | Dates and money | Date `2026-11-19`, time ISO 8601 (`+09:00`), money integer KRW |
 | Codes | Units, categories, meal purposes, etc. are the ERD Appendix C codes |
 | Images | `imageUrl` in responses is a server-made URL (storage is the backend's choice). Ingredient and item images are the category image |
-| Client headers | Every request sends `X-Client-Platform` (TWA/PWA/WEB), `X-App-Version`, and `X-Screen` (current screen code). The server writes them to `events.platform`, `app_version`, `screen` |
+| Client headers | Every request sends `X-Client-Platform` (TWA/PWA/WEB), `X-App-Version`, and `X-Screen` (current screen code). The server writes them to `events.platform`, `app_version`, `screen`. Invalid or too-long values are stored as null and never fail the request (platform only `TWA`/`PWA`/`WEB`, app_version <= 50 chars); SERVER events read `platform` and `app_version` from the same request (#196 COM-15) |
 | Timeouts | 10 s default, OCR 30 s, AI recipe generation 60 s (recipes only; meal-plan generation replies 202 at once and runs as a server job). Failed or timed-out generation is never charged |
 | Admin access | `/api/v1/admin/**` is for `users.role = ADMIN` only; otherwise 403 `FORBIDDEN` and the frontend shows the a0 "no permission" screen. Login is the app's social-login cookie as is. The frontend decides in advance from `role` in `GET /user/profile` (API 5) |
 | Admin period and seed | Monitoring APIs (61-63) share `?period=TODAY\|LAST_7_DAYS\|LAST_30_DAYS` (default `LAST_7_DAYS`). With `?excludeSeed=true` they count only `events.is_seed = false` (API 64 too) |
