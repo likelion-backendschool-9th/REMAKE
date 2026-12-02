@@ -28,7 +28,7 @@ public class SatisfactionScoreController {
 	private final SaveSatisfactionScoresUseCase saveSatisfactionScoresUseCase;
 	private final GetSatisfactionScoresUseCase getSatisfactionScoresUseCase;
 
-	@Operation(operationId = "saveSatisfactionScores", summary = "만족도 점수 저장", description = "보낸 질문의 점수와 과제의 후기만 이번 회차의 값으로 덮어씁니다(후기가 비어 있으면 그 과제의 후기를 지움). 회차는 서버가 오늘 날짜로 정합니다. 테스트 계정이 아니면 NOT_FOUND입니다.")
+	@Operation(operationId = "saveSatisfactionScores", summary = "만족도 점수 저장", description = "질문 12개의 점수와 과제의 후기를 이번 회차에 저장합니다(12개를 모두 보내야 하고, 비운 후기는 저장하지 않음). 한 회차에 한 번만 보낼 수 있고, 이미 보냈으면 덮어쓰지 않고 SATISFACTION_ALREADY_SUBMITTED(409)입니다. 회차는 서버가 오늘 날짜로 정합니다. 테스트 계정이 아니면 NOT_FOUND입니다.")
 	@PutMapping(PATH)
 	public SatisfactionScoreResponse save(@LoginUserId Long userId, @Valid @RequestBody SatisfactionScoreSaveRequest request) {
 		return SatisfactionScoreResponse.from(saveSatisfactionScoresUseCase.save(request.toCommand(userId)));

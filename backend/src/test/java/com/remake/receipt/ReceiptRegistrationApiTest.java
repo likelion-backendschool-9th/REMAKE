@@ -27,6 +27,8 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.jayway.jsonpath.JsonPath;
@@ -118,6 +120,77 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 		assertThat(jdbcTemplate.queryForObject("""
 				SELECT (properties->>'registered_count')::int FROM events WHERE event_name = 'receipt_saved'
 				""", Integer.class)).isEqualTo(2);
+		assertThat(jdbcTemplate.queryForList("""
+				SELECT jsonb_object_keys(properties) FROM events WHERE event_name = 'receipt_saved'
+				""", String.class)).containsExactlyInAnyOrder("receipt_id", "registered_count", "food_total_amount",
+				"cart_removed_count");
+	}
+
+	@Test
+	void OCR_통계가_있으면_성공_이벤트에_정수로_기록한다() throws Exception {
+		mockMvc.perform(receiptWithItems(onionItem(1) + "," + onionItem(2), """
+				"ocrStats":{"ocrItemCount":2,"editedItemCount":1,"deletedItemCount":1,"addedItemCount":1,"durationSec":35},
+				""")).andExpect(status().isCreated());
+
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForList("""
+				SELECT key || ':' || jsonb_typeof(value) || ':' || value::text
+				  FROM events CROSS JOIN LATERAL jsonb_each(properties)
+				 WHERE event_name = 'receipt_saved'
+				""", String.class)).contains("ocr_item_count:number:2", "edited_item_count:number:1",
+				"deleted_item_count:number:1", "added_item_count:number:1", "duration_sec:number:35");
+	}
+
+	@Test
+	void 통계의_실제_0은_생략하지_않는다() throws Exception {
+		mockMvc.perform(receiptWithItems(onionItem(1), """
+				"ocrStats":{"ocrItemCount":1,"editedItemCount":0,"deletedItemCount":0,"addedItemCount":0,"durationSec":0},
+				""")).andExpect(status().isCreated());
+
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject("""
+				SELECT (properties->>'duration_sec')::int FROM events WHERE event_name = 'receipt_saved'
+				""", Integer.class)).isZero();
+		assertThat(jdbcTemplate.queryForObject("""
+				SELECT (properties->>'edited_item_count')::int FROM events WHERE event_name = 'receipt_saved'
+				""", Integer.class)).isZero();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"""
+		{"ocrItemCount":1,"editedItemCount":0,"deletedItemCount":0,"addedItemCount":0,"durationSec":-1}
+		""",
+		"""
+		{"ocrItemCount":1,"editedItemCount":0,"deletedItemCount":0,"addedItemCount":0,"durationSec":0.5}
+		""",
+		"""
+		{"ocrItemCount":1,"editedItemCount":0.0,"deletedItemCount":0,"addedItemCount":0,"durationSec":0}
+		""",
+		"""
+		{"ocrItemCount":1,"editedItemCount":0,"deletedItemCount":0,"addedItemCount":0,"durationSec":"35"}
+		""",
+		"""
+		{"ocrItemCount":1,"editedItemCount":0,"deletedItemCount":0,"addedItemCount":0}
+		""",
+		"""
+		{"ocrItemCount":1,"editedItemCount":1,"deletedItemCount":1,"addedItemCount":1,"durationSec":0}
+		""",
+		"""
+		{"ocrItemCount":1,"editedItemCount":0,"deletedItemCount":0,"addedItemCount":1,"durationSec":0}
+		"""
+	})
+	void 잘못된_OCR_통계는_저장과_이벤트_발행_전에_거절한다(String stats) throws Exception {
+		mockMvc.perform(receiptWithItems(onionItem(1), "\"ocrStats\":" + stats + ","))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM receipts", Long.class)).isZero();
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM events", Long.class)).isZero();
+		try (var files = Files.list(imageDirectory())) {
+			assertThat(files).isEmpty();
+		}
 	}
 
 	@Test
@@ -323,7 +396,9 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 		}).when(cartDeductionService).deductAutomatically(userId,
 				List.of(new AutomaticCartDeductionCommand("양파", BigDecimal.valueOf(2), IngredientUnit.EA)));
 
-		mockMvc.perform(receiptWithItems(onionItem(2))).andExpect(status().isBadRequest())
+		mockMvc.perform(receiptWithItems(onionItem(2), """
+				"ocrStats":{"ocrItemCount":1,"editedItemCount":0,"deletedItemCount":0,"addedItemCount":0,"durationSec":20},
+				""")).andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
 		assertThat(cartAmount(target)).isEqualByComparingTo("5");
 		awaitEventWrites();
@@ -372,9 +447,13 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 	}
 
 	private MockMultipartHttpServletRequestBuilder receiptWithItems(String items) {
+		return receiptWithItems(items, "");
+	}
+
+	private MockMultipartHttpServletRequestBuilder receiptWithItems(String items, String statsField) {
 		String payload = """
-				{"purchasedOn":"2026-03-04","storeName":"동네마트","items":[%s]}
-				""".formatted(items);
+				{"purchasedOn":"2026-03-04","storeName":"동네마트",%s"items":[%s]}
+				""".formatted(statsField, items);
 		var request = multipart("/api/v1/user/receipts")
 				.file(new MockMultipartFile("image", "receipt.png", "image/png", new byte[] {1, 2, 3}))
 				.file(new MockMultipartFile("payload", "", "application/json", payload.getBytes(StandardCharsets.UTF_8)));
@@ -489,6 +568,7 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 				  "purchasedTime": "14:25:00",
 				  "receiptNumber": "000123",
 				  "storeName": "동네마트",
+				  "ocrStats":{"ocrItemCount":2,"editedItemCount":0,"deletedItemCount":0,"addedItemCount":0,"durationSec":35},
 				  "items": [
 				    {"name":"양파","categoryCode":"VEGETABLE","amount":2,"price":2000,"storage":"PANTRY"},
 				    {"name":"우유","categoryCode":"DAIRY_EGG","amount":1,"price":2500,"storage":"FRIDGE"}
@@ -510,6 +590,11 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 				.isEqualTo(1);
 		assertThat(jdbcTemplate.queryForObject("SELECT created_at FROM receipt_first_applications", LocalDateTime.class))
 				.isEqualTo(markedAt);
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject("""
+				SELECT (properties->>'duration_sec')::int FROM events
+				 WHERE event_name = 'receipt_saved' AND properties->>'registered_count' = '0'
+				""", Integer.class)).isEqualTo(35);
 	}
 
 	@Test
@@ -555,7 +640,7 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 		var item = new RegisterReceiptUseCase.ItemRequest("가".repeat(51), IngredientCategoryCode.VEGETABLE,
 				BigDecimal.ONE, null, StorageLocation.PANTRY, null, null, null, null, null, null);
 		var command = new RegisterReceiptUseCase.Command(LocalDate.of(2026, 3, 4), "동네마트", null, null, null,
-				List.of(item));
+				List.of(item), null);
 		assertThatThrownBy(() -> registerReceiptUseCase.register(userId, new ByteArrayInputStream(new byte[] {1}), command))
 				.isInstanceOf(BusinessException.class);
 		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM receipts", Long.class)).isZero();

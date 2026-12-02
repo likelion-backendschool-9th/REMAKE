@@ -11,6 +11,7 @@ import { z } from "zod";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
+import { isApiError } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/error-messages";
 import {
   useSatisfactionScoresQuery,
@@ -23,6 +24,7 @@ import {
   SATISFACTION_QUESTION_COUNT,
   SATISFACTION_SCALE,
 } from "../../../_lib/questions";
+import { hasSentRating } from "../../../_lib/rating";
 
 import styles from "./RatingContainer.module.css";
 
@@ -58,7 +60,7 @@ type RatingContainerProps = {
 /**
  * 1·2차 테스트 별점 페이지(피그마 테스트 페이지 Frame 7537·7538). 테스트 인덱스에서 "테스트 완료"로 들어온다.
  * 과제별 질문 4개에 별 5개씩, 과제별 후기 입력칸(비워도 됨, 500자). 12개를 모두 고르면 "평가 전송 하기"가 켜진다.
- * 한 번 보낸 평가는 이 화면에서 다시 고칠 수 없고 view로 확인만 한다(서버는 같은 회차에 다시 보내면 덮어쓴다). 회차(1·2차)는 서버가 날짜로 정한다.
+ * 한 번 보낸 평가는 고칠 수 없고 view로 확인만 한다. 서버도 같은 회차에 다시 보내면 SATISFACTION_ALREADY_SUBMITTED(409)로 거절한다. 회차(1·2차)는 서버가 날짜로 정한다.
  */
 export function RatingContainer({ mode }: RatingContainerProps) {
   const router = useRouter();
@@ -84,9 +86,9 @@ export function RatingContainer({ mode }: RatingContainerProps) {
 
   const savedScores = saved.data?.scores;
   const savedReviews = saved.data?.reviews;
-  const hasSavedAll = (savedScores?.length ?? 0) >= SATISFACTION_QUESTION_COUNT;
+  const hasSaved = hasSentRating(saved.data);
 
-  // 저장한 점수가 있으면 그 값으로 채운다. 이미 모두 보냈다면 입력 화면 대신 평가를 마친 안내(Frame 7539, #472)로 보낸다
+  // 저장한 점수가 있으면 그 값으로 채운다. 이번 회차에 이미 보냈다면(점수나 후기가 하나라도 있으면) 입력 화면 대신 평가를 마친 안내(Frame 7539, #472)로 보낸다
   useEffect(() => {
     if (!savedScores) return;
     reset({
@@ -96,8 +98,8 @@ export function RatingContainer({ mode }: RatingContainerProps) {
         (savedReviews ?? []).map((review) => [reviewKey(review.taskKey), review.content]),
       ),
     });
-    if (!isView && hasSavedAll && !sending) router.replace(`${TEST_RATING_PATH}/finished`);
-  }, [savedScores, savedReviews, hasSavedAll, isView, sending, reset, router]);
+    if (!isView && hasSaved && !sending) router.replace(`${TEST_RATING_PATH}/finished`);
+  }, [savedScores, savedReviews, hasSaved, isView, sending, reset, router]);
 
   const onSubmit = async (formValues: RatingFormValues) => {
     setFailure(null);
@@ -116,6 +118,13 @@ export function RatingContainer({ mode }: RatingContainerProps) {
       });
       router.replace("/test/rating/done");
     } catch (error) {
+      // 이미 보낸 회차다(다른 탭·기기에서 먼저 보냈거나, 저장한 점수를 불러오지 못해 입력 화면이 열린 경우). 평가를 마친 안내로 보낸다
+      if (isApiError(error) && error.code === "SATISFACTION_ALREADY_SUBMITTED") {
+        // 안내 화면이 같은 조회 캐시를 보므로, 서버에 저장된 값으로 먼저 바꿔 둔다
+        await saved.refetch();
+        router.replace(`${TEST_RATING_PATH}/finished`);
+        return;
+      }
       setSending(false);
       setFailure(getErrorMessage(error));
     }

@@ -31,6 +31,7 @@ Formulas and event names come only from `spec/events.md`. Do not invent alternat
 2. Open `backend/sql/metrics/core_metrics_m00_m20.sql`.
 3. Set `period_from` / `period_to` in the `params` CTE of the block you run (Korea local timestamps, half-open interval). M15 also has `as_of`: only signups whose confirmation day is before that date are in the denominator.
 4. Run **one metric block at a time** (the file is not a single script).
+5. `testers_only` in the same `params` CTE: `false` (default) counts every user, same as admin APIs 61–63. Set it to `true` to count only usability test accounts tester01–20 (`users.provider = 'TEST'`, the same accounts as the `usability_test_*.sql` files). Use `true` for the test days (12/2 round 1, 12/7 round 2), so real accounts used that day (production login checks) and the smoke/spare accounts tester21–24 are left out. A one-day test leaves long-window metrics such as M15 retention empty.
 
 Period presets (same meaning as admin APIs 61–63):
 
@@ -98,7 +99,7 @@ Admin APIs 61–63 should reuse the same formulas later; this work does not impl
 | Accounts | `users.provider = 'TEST'`, `provider_user_id` `tester01`–`tester20` only. Group developer = 01–10, general = 11–20. `tester21`–`tester24` (smoke, spare) and real users are never counted |
 | Seed | `is_seed = false` only |
 | Window | `[period_from, period_to)` in each block, default 12/2 whole day (Korea local time). Run once per window if groups start at different times |
-| Blocks | U1 attempted / success / abandoned / elapsed seconds per task and group, U2 failure reasons by `error_code`, U3 per-tester detail, U4 check that the task events exist |
+| Blocks | U1 attempted / success / abandoned / elapsed seconds per task and group, U2 failure reasons by `error_code`, U3 per-tester detail, U4 check that the task events exist, U5 server processing time per task and group (`duration_ms`) |
 
 Task events: start `receipt_scan_started` / `recipe_generate_started` / `meal_plan_generate_started` (CLIENT), success `receipt_saved` / `recipe_generated` / `meal_plan_generated`, failure `receipt_scan_failed` / `recipe_generate_failed` / `meal_plan_generate_failed` (SERVER). Task ② (receipt) also reports `receipt_scan_succeeded` (E30) as a mid step.
 
@@ -113,6 +114,7 @@ Reading the numbers:
 - For a smoke run on `tester21`–`tester24`, the group label shows "일반인" (general); ignore it, the counts are right.
 - Failure reasons (U2): `OCR_UPSTREAM_ERROR`, `OCR_TIMEOUT`, `AI_UPSTREAM_ERROR`, `AI_TIMEOUT`, `INTERNAL_ERROR` (the meal-plan job's unexpected exception), `SERVICE_UNAVAILABLE` are "server / upstream failure", `AI_INVALID_RESPONSE` is "AI response validation failure", everything else is "user / business rejection".
 - Write results as "M of N people". With 10 per group, small gaps mean nothing.
+- Server processing time (U5): `duration_ms` of the SERVER result events, split into success and failure: receipt OCR (`receipt_scan_succeeded` / `receipt_scan_failed`), AI recipe generate and regenerate (`recipe_generated` / `recipe_generate_failed`), AI meal-plan job from accept to job end (`meal_plan_generated` / `meal_plan_generate_failed`). It is the server's time per request, not the tester's wait on screen (U1). It compares the 1st and 2nd round with the same SQL (#436 B3). Gemini speed changes with the time of day and the free quota, so read `median_sec` and `p95_sec` with the server-side failures in U2. Rows without a numeric `duration_ms` are left out of the times and counted in `no_duration_events`.
 
 ## Usability test satisfaction (#441)
 

@@ -13,7 +13,7 @@
 --    different times, run the block once per time window and write the group's own window.
 -- 2. For a 12/1 smoke run on tester21-24 only, change the tester filter in `testers` to the
 --    smoke range (the commented line), then change it back.
--- 3. Run one block at a time (psql, DBeaver). Write results as "N명 중 M명" (10 per group, so small gaps mean nothing).
+-- 3. Run one block at a time (psql, DBeaver). U5 (server processing time) is for the round-to-round comparison. Write results as "N명 중 M명" (10 per group, so small gaps mean nothing).
 --
 -- Task definition (start CLIENT -> success SERVER, fail SERVER)
 --   (task order is the order testers do them, 2026-12-01: AI recipe -> receipt -> AI meal plan)
@@ -225,3 +225,55 @@ LEFT JOIN events e ON e.event_name = x.event_name
                   AND e.user_id IN (SELECT user_id FROM testers)
 GROUP BY x.task_no, x.event_name, x.source
 ORDER BY x.task_no, x.source DESC, x.event_name;
+
+-- =============================================================================
+-- U5. Server processing time per task and group (duration_ms on the SERVER result events)
+--     The time the server spent on one request: receipt OCR (E30 / E31), AI recipe generate and regenerate (E40 / E41),
+--     AI meal-plan job (E53 / E54, from accept to job end). It is not what the tester waited on screen (U1 is that).
+--     Use it to compare the 1st and 2nd round with the same SQL (#378, #436 B3). Gemini speed changes with the time of day
+--     and the free quota, so read the median and p95 together with the server-side failures in U2.
+--     Rows without a numeric duration_ms are left out and counted in no_duration_events.
+-- =============================================================================
+WITH params AS (
+	SELECT TIMESTAMP '2026-12-02 00:00:00' AS period_from,
+	       TIMESTAMP '2026-12-03 00:00:00' AS period_to
+),
+results(task_no, task_name, event_name, outcome) AS (
+	VALUES (1, '① AI 레시피',  'recipe_generated',          '성공'),
+	       (1, '① AI 레시피',  'recipe_generate_failed',    '실패'),
+	       (2, '② 영수증 분석', 'receipt_scan_succeeded',    '성공'),
+	       (2, '② 영수증 분석', 'receipt_scan_failed',       '실패'),
+	       (3, '③ AI 식단표',  'meal_plan_generated',       '성공'),
+	       (3, '③ AI 식단표',  'meal_plan_generate_failed', '실패')
+),
+testers AS (
+	SELECT u.id AS user_id,
+	       CASE WHEN substring(u.provider_user_id FROM 7)::int <= 10 THEN '개발자' ELSE '일반인' END AS grp
+	FROM users u
+	WHERE u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
+	  -- 12/1 smoke run: AND u.provider_user_id ~ '^tester2[1-4]$'  (and drop the line above)
+),
+timed AS (
+	SELECT r.task_no, r.task_name, r.outcome, t.grp, e.user_id,
+	       CASE WHEN e.properties->>'duration_ms' ~ '^[0-9]+(\.[0-9]+)?$'
+	            THEN (e.properties->>'duration_ms')::numeric / 1000 END AS sec
+	FROM events e
+	JOIN params p ON e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	JOIN results r ON r.event_name = e.event_name
+	JOIN testers t ON t.user_id = e.user_id
+	WHERE e.is_seed = false
+	  AND e.source = 'SERVER'
+)
+SELECT
+	task_no, task_name, outcome, COALESCE(grp, '전체') AS grp,
+	COUNT(*) AS events,
+	COUNT(DISTINCT user_id) AS users,
+	COUNT(*) FILTER (WHERE sec IS NULL) AS no_duration_events,
+	round((percentile_cont(0.5) WITHIN GROUP (ORDER BY sec))::numeric, 1)  AS median_sec,
+	round((percentile_cont(0.95) WITHIN GROUP (ORDER BY sec))::numeric, 1) AS p95_sec,
+	round(MIN(sec), 1) AS min_sec,
+	round(MAX(sec), 1) AS max_sec
+FROM timed
+GROUP BY GROUPING SETS ((task_no, task_name, outcome, grp), (task_no, task_name, outcome))
+ORDER BY task_no, outcome DESC, grp NULLS LAST;

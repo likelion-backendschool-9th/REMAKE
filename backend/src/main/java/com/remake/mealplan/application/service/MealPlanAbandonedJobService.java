@@ -18,9 +18,10 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * 끊긴 생성 작업 정리. 접수 뒤 {@link #ABANDONED_AFTER}가 지나도 GENERATING인 식단표를 실패로 끝낸다.
  *
- * <p>정상 작업은 몇십 초 안에 스스로 완성·실패로 끝나므로 이 정리에 걸리지 않는다. 걸리는 것은 배포로 컨테이너가 멈추며
- * 사라진 작업(대기열 포함)뿐이다. 실패 알림·횟수(차감 없음)·기존 식단(그대로)은 일반 실패와 같다.
- * E54 error_code는 AI_TIMEOUT: errors.md가 식단표 서버 작업 시간 제한을 AI_TIMEOUT으로 둔다(시간 제한 값은 #122 미결).
+ * <p>앱이 떠 있는 동안은 작업 제한(접수 + 120초, #347) 타이머가 먼저 실패로 끝내므로 이 정리에 걸리지 않는다. 걸리는 것은 배포로
+ * 컨테이너가 멈추며 작업과 타이머가 함께 사라진 경우(대기열 포함)뿐이다. 작업 제한과는 다른 안전망이다.
+ * 실패 알림·횟수(차감 없음)·기존 식단(그대로)은 일반 실패와 같다.
+ * E54 error_code는 AI_TIMEOUT: errors.md가 식단표 서버 작업 시간 초과를 AI_TIMEOUT으로 둔다.
  */
 @Slf4j
 @Service
@@ -28,9 +29,8 @@ import lombok.extern.slf4j.Slf4j;
 public class MealPlanAbandonedJobService implements FailAbandonedMealPlansUseCase {
 
 	/**
-	 * 끊긴 작업으로 보는 기준(가이드 05 "제안" 값, #122 서버 작업 시간 제한이 정해지면 맞춘다).
-	 * 정상 작업이 걸릴 수 있는 최대 시간(AI 호출 시간 제한 × 시도 횟수 + 대기열에서 기다리는 시간)보다 길어야 한다.
-	 * 더 짧으면 느리지만 살아 있는 작업을 실패로 끝내 버린다(늦게 끝난 결과는 버려진다).
+	 * 끊긴 작업으로 보는 기준(가이드 05 "제안" 값). 작업 제한(120초)보다 충분히 길어서, 앱이 떠 있으면 타이머가 먼저 끝낸다.
+	 * 작업 제한보다 짧게 두면 제한 안에서 살아 있는 작업을 실패로 끝내 버린다(늦게 끝난 결과는 버려진다).
 	 */
 	static final Duration ABANDONED_AFTER = Duration.ofMinutes(10);
 

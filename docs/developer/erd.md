@@ -710,7 +710,7 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | `created_at` | timestamp |  |  | 아니오 |  | 담은 시각 |
 | `updated_at` | timestamp |  |  | 아니오 |  | 수량 변경 시각 |
 
-장바구니 중복 키(#89): `recipe_id IS NOT NULL`인 행의 `(user_id, recipe_id, name, unit)` 부분 유니크 인덱스로 동시 중복 담기를 막아요. 새 담기는 항상 원본 레시피 ID를 사용하고 기존 수량·최초 슬롯 출처를 유지해요. 수량은 양수예요. 냉장고 이동 시 냉장고 9개 단위는 보존하고 TBSP/TSP/CUP만 ML로 환산해요(15/5/200). 숫자 범위를 넘으면 `INVALID_INPUT`으로 거절해요.
+장바구니 중복 키(#89): `recipe_id IS NOT NULL`인 행의 `(user_id, recipe_id, name, unit)` 부분 유니크 인덱스로 동시 중복 담기를 막아요. 새 담기는 항상 원본 레시피 ID를 사용하고 기존 수량·최초 슬롯 출처를 유지해요. 수량은 양수예요. 냉장고 이동 시 냉장고 9개 단위는 보존하고 TBSP/TSP/CUP만 ML로 환산해요(15/5/200). 이름·카테고리·환산한 단위가 같은 행은 수량을 더해 냉장고에 한 줄로 넣어요(예: 간장 1큰술이 레시피 10개 → 150ml 한 줄). 숫자 범위를 넘으면(더한 뒤 포함) `INVALID_INPUT`으로 거절해요.
 
 ### 20. `shared_recipes` 공유 레시피
 
@@ -933,7 +933,7 @@ V33에서 만드는 내부 큐이며 공개 API·created_at 컬럼은 없어요.
 | `created_at` | timestamp |  |  | 아니오 |  | 처음 저장한 시각 |
 | `updated_at` | timestamp |  |  | 아니오 |  | 마지막으로 덮어쓴 시각 |
 
-V37에서 `UNIQUE (user_id, round, question_code)`와 회차(1, 2)·점수(1~5) CHECK와 함께 만들어요. 저장 쿼리는 upsert(`ON CONFLICT DO UPDATE`)라 동시에 요청이 와도 한 행만 남아요. 보낸 질문만 덮어쓰고 나머지는 그대로 둬요. 서버는 12개 질문을 모두 요구하지는 않지만(화면이 막음), 없는 질문 코드·1~5 밖의 점수·같은 코드의 중복은 `INVALID_INPUT`으로 거절해요. 결과 SQL은 `backend/sql/metrics/usability_test_satisfaction.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-만족도-441)).
+V37에서 `UNIQUE (user_id, round, question_code)`와 회차(1, 2)·점수(1~5) CHECK와 함께 만들어요. 저장 쿼리는 upsert(`ON CONFLICT DO UPDATE`)라 동시에 요청이 와도 한 행만 남아요. 계정마다 회차당 한 번만 보낼 수 있어요. 이번 회차에 점수나 후기가 하나라도 있으면 덮어쓰지 않고 `SATISFACTION_ALREADY_SUBMITTED`(409)로 거절해요(확인 전에 `users` 행을 잠가서 두 번 눌러도 한 번만 저장돼요). 서버도 화면처럼 질문 12개를 한 요청에 모두 받아야 저장하고(#494), 빠진 질문·없는 질문 코드·1~5 밖의 점수·같은 코드의 중복은 `INVALID_INPUT`으로 거절해요. 결과 SQL은 `backend/sql/metrics/usability_test_satisfaction.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-만족도-441)).
 
 ### 33. `test_satisfaction_reviews` 테스트 만족도 후기 (#441)
 
@@ -949,7 +949,7 @@ V37에서 `UNIQUE (user_id, round, question_code)`와 회차(1, 2)·점수(1~5) 
 | `created_at` | timestamp |  |  | 아니오 |  | 처음 저장한 시각 |
 | `updated_at` | timestamp |  |  | 아니오 |  | 마지막으로 덮어쓴 시각 |
 
-V38에서 `UNIQUE (user_id, round, task_key)`와 회차(1, 2)·과제·공백 아님 CHECK와 함께 만들어요. 저장 쿼리는 upsert(`ON CONFLICT DO UPDATE`)예요. 글은 앞뒤 공백을 자르고 줄바꿈은 그대로 둬요. 500자를 넘거나 NUL 문자(`\u0000`, PostgreSQL이 저장하지 못함)가 들어 있으면 `INVALID_INPUT`이에요. 결과 SQL은 `usability_test_satisfaction.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-만족도-441)).
+V38에서 `UNIQUE (user_id, round, task_key)`와 회차(1, 2)·과제·공백 아님 CHECK와 함께 만들어요. 저장 쿼리는 upsert(`ON CONFLICT DO UPDATE`)예요. 회차당 한 번만 보내는 규칙은 `test_satisfaction_scores`와 같고, 빈 글은 저장하지 않아요. 글은 앞뒤 공백을 자르고 줄바꿈은 그대로 둬요. 500자를 넘거나 NUL 문자(`\u0000`, PostgreSQL이 저장하지 못함)가 들어 있으면 `INVALID_INPUT`이에요. 결과 SQL은 `usability_test_satisfaction.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-만족도-441)).
 
 ### 34. `test_bug_reports` 테스트 버그 신고 (#460)
 
@@ -1060,7 +1060,7 @@ V39에서 회차(1, 2)·심각도·`/`로 시작하는 주소·공백 아님 CHE
 | 영수증 등록 | OCR 결과는 등록 전에는 저장하지 않음. "식재료 N개 등록 하기" 때 receipts·receipt_items·ingredients를 한 번에 만듦. 영수증 번호가 있으면 최초 냉장고·장바구니 반영 뒤 `receipt_first_applications`에도 남김 |
 | 중복 영수증 | 내 영수증 중 판매처(지점명)·영수증 번호·구매 시각이 모두 같은 영수증(번호를 못 읽었으면 판매처·구매일·식재료 이름 목록, 시각을 못 읽었으면 구매일로 비교)이 있으면 등록을 막음. 스캔 때 확인하고 등록 때 한 번 더 확인 |
 | 삭제 후 재등록(#266) | `receipt_first_applications`에 사용자·매장·구매일·번호가 이미 있으면 영수증·품목만 다시 저장하고 냉장고·장바구니는 건너뜀(`ingredientCount`·`cartRemovedCount` 0). 번호 없으면 일반 등록. 재등록으로 보관 기간을 늘리지 않음 |
-| 장바구니 → 냉장고 | 카테고리의 default_storage·default_shelf_life_days로 보관 위치·소비기한을 채우고 가격은 비움. 카테고리는 장바구니에 담을 때 이미 정해짐. 냉장고로 넘긴 항목은 cart_items에서 지움 |
+| 장바구니 → 냉장고 | 카테고리의 default_storage·default_shelf_life_days로 보관 위치·소비기한을 채우고 가격은 비움. 카테고리는 장바구니에 담을 때 이미 정해짐. 이름·카테고리·환산한 단위가 같은 행은 더해서 냉장고에 한 줄로 넣음. 냉장고로 넘긴 항목은 cart_items에서 지움. `addedCount`는 냉장고 줄 수, `cart_moved_to_fridge.moved_count` 이벤트 속성은 지금처럼 옮긴 장바구니 행 수(M12) |
 | 영수증 장바구니 차감(#57) | 본인 행 중 최종 등록 재료명·단위가 정확히 일치하는 행을 자동 차감(환산 없음). 이름·단위별 등록량을 합산하고 행 잠금 후 ID 오름차순으로 총잔량까지만 차감하며, 초과분·불일치는 무시. 0이 된 행만 삭제하고 cartRemovedCount는 삭제 행 수. 영수증·냉장고 트랜잭션에 참여해 실패하면 모두 롤백. #314는 UseCase 제공, #315는 등록 API 전환 |
 | 식단 삭제·교체 | 삭제는 meal_plan_slots 행 삭제, 교체는 새 레시피를 만들어 recipe_id를 바꾸고 하루 레시피 생성 횟수 1회 차감(usage_logs RECIPE 한 줄). 오늘부터의 칸만, 지난 날짜 칸은 안 됨 |
 | 식단표 생성 | API 38이 시작일·횟수·겹침을 확인하고 `meal_plans`를 `GENERATING`으로 만든 뒤 202로 응답. 서버 작업이 칸과 장바구니를 채우고 `COMPLETED`로 바꾼 뒤 `usage_logs` 한 줄 차감, `MEAL_PLAN_COMPLETED` 알림을 만듦. 재료 부족·AI 오류·시간 초과면 `FAILED`, 차감 없음, `MEAL_PLAN_FAILED` 알림. 식단표 알림은 `notification_enabled`와 관계없이 만듦. 생성 중(`GENERATING`)에 다시 요청하면 `MEAL_PLAN_IN_PROGRESS`(409). `MEAL_PLAN_COMPLETED`는 `notifications.meal_plan_id`에 식단표를 연결(누르면 p5에서 시작일), `MEAL_PLAN_FAILED`는 생성 설정 화면으로. 실패 사유 칸은 두지 않음. 덮어쓸 때 겹치는 기존 칸은 작업이 완성될 때 지움(실패하면 기존 식단 유지). 상태별 달력·겹침(#144, 11/25 확정): 달력(39)의 기간·식단 있는 날짜와 `hasAnyMealPlan`에는 `COMPLETED`만 포함하고 `GENERATING`·`FAILED`는 제외. 겹침 검사는 식단표 상태와 무관하게 기존 칸 기준(생성 중·실패 식단표는 칸이 없음) |

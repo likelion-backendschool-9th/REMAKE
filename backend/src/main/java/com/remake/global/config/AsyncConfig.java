@@ -20,18 +20,21 @@ public class AsyncConfig {
 
 	/**
 	 * 식단표 생성 서버 작업(API 38이 202로 답한 뒤 AI 호출·저장). 작업 하나가 AI를 기다리며 수십 초 걸리므로 이벤트와 나눈다.
-	 * 동시에 도는 작업은 보통 2개다. ThreadPoolTaskExecutor는 스레드 2개가 바쁘면 새 작업을 대기열(50)에 넣고,
-	 * 대기열이 가득 찬 뒤에야 스레드를 4개까지 늘린다. 회원당 생성 중인 식단표는 하나라 대기열 50 = 기다리는 회원 수다.
-	 * 스레드와 대기열이 모두 차면(54개) MealPlanGenerationJobAdapter가 그 식단표를 바로 실패로 끝낸다.
-	 * Gemini 과부하로 작업이 길어지면 대기열에서 기다린 작업이 끊긴 작업 정리(MealPlanAbandonedJobService, 접수 뒤 10분)에
-	 * 걸릴 수 있다. 지금 규모에서는 대기가 거의 없어 그대로 둔다.
+	 * 동시에 도는 작업은 3개다. 스레드 3개가 바쁘면 새 작업은 대기열(50)에서 기다린다. 회원당 생성 중인 식단표는 하나라
+	 * 대기열 50 = 기다리는 회원 수다. ThreadPoolTaskExecutor는 대기열이 가득 찬 뒤에야 스레드를 최대 수까지 늘리므로
+	 * 최대 수를 더 크게 두어도 평소에는 쓰이지 않는다. 그래서 기본 수와 최대 수를 같게 둔다.
+	 * 스레드와 대기열이 모두 차면(53개) MealPlanGenerationJobAdapter가 그 식단표를 바로 실패로 끝낸다.
+	 * 작업 제한(접수 + 120초, #347)은 대기열에서 기다린 시간도 센다. 실제 Gemini로 작업 하나가 17~24초라(#436 측정),
+	 * 동시 3개면 한꺼번에 접수된 약 15명까지 120초 안에 끝난다(2개일 때는 10~12명).
+	 * 4개 이상으로 늘리지 않는 이유: Gemini 무료 한도는 프로젝트 단위 분당 15회이고 레시피 생성·영수증 판독·칸 교체와 같은 키를 쓴다.
+	 * 동시 3개면 식단표가 분당 약 9회를 쓴다. 더 늘리면 429가 나고, 거절된 요청도 한도에 세며 재시도하므로 실패가 오히려 는다.
 	 * 배포로 앱이 멈출 때 도는 작업을 25초까지 기다린다(컨테이너 stop_grace_period 70초 안). 그래도 끊긴 작업은 GENERATING으로 남는다.
 	 */
 	@Bean(name = MEAL_PLAN_TASK_EXECUTOR)
 	public Executor mealPlanTaskExecutor() {
 		ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-		executor.setCorePoolSize(2);
-		executor.setMaxPoolSize(4);
+		executor.setCorePoolSize(3);
+		executor.setMaxPoolSize(3);
 		executor.setQueueCapacity(50);
 		executor.setThreadNamePrefix("meal-plan-");
 		executor.setWaitForTasksToCompleteOnShutdown(true);

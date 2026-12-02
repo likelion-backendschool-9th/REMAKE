@@ -1616,6 +1616,19 @@ export interface components {
             purchasedTime?: string;
             receiptNumber?: string;
             items: components["schemas"]["ReceiptCreateItem"][];
+            ocrStats?: components["schemas"]["ReceiptCreateOcrStats"];
+        };
+        ReceiptCreateOcrStats: {
+            /** Format: int32 */
+            ocrItemCount: number;
+            /** Format: int32 */
+            editedItemCount: number;
+            /** Format: int32 */
+            deletedItemCount: number;
+            /** Format: int32 */
+            addedItemCount: number;
+            /** Format: int32 */
+            durationSec: number;
         };
         ReceiptCreateVolume: {
             amount: number;

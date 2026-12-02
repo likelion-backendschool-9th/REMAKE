@@ -94,7 +94,9 @@ public enum ErrorCode {
 	RECEIPT_NOT_RECOGNIZED(HttpStatus.UNPROCESSABLE_CONTENT, "영수증을 인식하지 못했어요. 다시 찍어 주세요"),
 	RECEIPT_NO_FOOD_ITEMS(HttpStatus.UNPROCESSABLE_CONTENT, "식재료가 없는 영수증이에요"),
 	OCR_UPSTREAM_ERROR(HttpStatus.BAD_GATEWAY, "영수증을 분석하지 못했어요. 잠시 후 다시 시도해 주세요"),
-	OCR_TIMEOUT(HttpStatus.GATEWAY_TIMEOUT, "분석이 오래 걸리고 있어요. 다시 시도해 주세요");
+	OCR_TIMEOUT(HttpStatus.GATEWAY_TIMEOUT, "분석이 오래 걸리고 있어요. 다시 시도해 주세요"),
+	// 1·2차 테스트 평가(#494). 이번 회차 평가를 이미 보낸 테스트 계정이 다시 보낼 때. 덮어쓰지 않는다
+	SATISFACTION_ALREADY_SUBMITTED(HttpStatus.CONFLICT, "이번 테스트 평가는 이미 보냈어요");
 
 	private final HttpStatus status;
 	private final String message;

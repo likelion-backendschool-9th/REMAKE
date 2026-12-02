@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -430,6 +431,106 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 				.containsExactlyInAnyOrder(AllergenCode.MILK, AllergenCode.EGG);
 	}
 
+	// ---- 제외 재료(알레르기, #192 MEAL-11) ----
+
+	private void exclude(Long userId, AllergenCode... codes) {
+		for (AllergenCode code : codes) {
+			jdbcTemplate.update("INSERT INTO user_excluded_ingredients (user_id, allergen_code) VALUES (?, ?)", userId,
+					code.name());
+		}
+	}
+
+	/** AI 가짜: 칸마다 대파 100g에 냉장고에 없는 extra를 더 쓰는 레시피. */
+	private static Answer<List<GeneratedMealSlot>> withExtra(Long fridgeId, String extra) {
+		return invocation -> everySlotUses(fridgeId, 100).answer(invocation).stream()
+				.map(slot -> {
+					List<SlotIngredient> ingredients = new ArrayList<>(slot.ingredients());
+					ingredients.add(new SlotIngredient(null, extra, BigDecimal.valueOf(50), RecipeUnit.G));
+					return new GeneratedMealSlot(slot.date(), slot.mealType(), slot.title(), slot.cookMinutes(),
+							slot.tips(), ingredients, slot.steps());
+				})
+				.toList();
+	}
+
+	@Test
+	void 제외_재료에_해당하는_냉장고_재료는_AI에_보내지_않는다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 1000);
+		fridgeItem(userId, "계란", "DAIRY_EGG", 10, "EA");
+		fridgeItem(userId, "마요네즈", "SEASONING", 300, "G");
+		fridgeItem(userId, "두부", "BEAN_TOFU", 1, "EA");
+		exclude(userId, AllergenCode.EGG);
+		aiUses(fridgeId, 100);
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		ArgumentCaptor<MealPlanAiRequest> request = ArgumentCaptor.forClass(MealPlanAiRequest.class);
+		verify(mealPlanAiAdapter).generate(request.capture());
+		assertThat(request.getValue().ingredients()).extracting(FridgeStock::name)
+				.containsExactlyInAnyOrder("대파", "두부");
+	}
+
+	@Test
+	void 제외_재료_냉장고_재료만_있으면_AI를_부르지_않고_재료_부족으로_실패한다() throws Exception {
+		Long userId = createUser();
+		fridgeItem(userId, "계란", "DAIRY_EGG", 10, "EA");
+		exclude(userId, AllergenCode.EGG);
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		verify(mealPlanAiAdapter, never()).generate(any());
+		assertThat(eventProperty("meal_plan_generate_failed", "error_code")).isEqualTo("MEAL_PLAN_NO_INGREDIENTS");
+	}
+
+	@Test
+	void 우유만_제외했으면_AI가_계란을_써도_그대로_만든다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 1000);
+		exclude(userId, AllergenCode.MILK);
+		given(mealPlanAiAdapter.generate(any())).willAnswer(withExtra(fridgeId, "계란"));
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		verify(mealPlanAiAdapter, times(1)).generate(any());
+		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "COMPLETED");
+	}
+
+	@Test
+	void AI가_제외_재료를_쓰면_한_번_더_불러_두_번째_응답으로_만든다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 1000);
+		exclude(userId, AllergenCode.EGG);
+		given(mealPlanAiAdapter.generate(any())).willAnswer(withExtra(fridgeId, "계란"))
+				.willAnswer(everySlotUses(fridgeId, 100));
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		verify(mealPlanAiAdapter, times(2)).generate(any());
+		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "COMPLETED");
+		assertThat(count("SELECT COUNT(*) FROM recipe_ingredients ri JOIN recipes r ON r.id = ri.recipe_id "
+				+ "WHERE r.user_id = ? AND ri.name = '계란'", userId)).isZero();
+	}
+
+	@Test
+	void AI가_두_번_다_제외_재료를_쓰면_AI_INVALID_RESPONSE로_실패하고_횟수는_그대로다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 1000);
+		exclude(userId, AllergenCode.EGG);
+		given(mealPlanAiAdapter.generate(any())).willAnswer(withExtra(fridgeId, "계란"));
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		verify(mealPlanAiAdapter, times(2)).generate(any());
+		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "FAILED");
+		assertThat(count("SELECT COUNT(*) FROM usage_logs WHERE user_id = ?", userId)).isZero();
+		assertThat(eventProperty("meal_plan_generate_failed", "error_code")).isEqualTo("AI_INVALID_RESPONSE");
+	}
+
 	@Test
 	void 냉장고_재료가_없으면_AI를_부르지_않고_재료_부족으로_실패한다() throws Exception {
 		Long userId = createUser();
@@ -544,6 +645,56 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 		verify(mealPlanAiAdapter, times(10)).generate(any());
 		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "FAILED");
 		assertThat(eventProperty("meal_plan_generate_failed", "error_code")).isEqualTo("AI_UPSTREAM_ERROR");
+	}
+
+	// ---- 작업 제한 120초(#347). 시험용 시계는 멈춰 있어 AI 가짜 안에서 시계를 옮겨 시간이 흐른 것처럼 한다 ----
+
+	@Test
+	void 과부하로_다시_부르다_접수_뒤_120초에_닿으면_더_부르지_않고_AI_TIMEOUT으로_실패한다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 1000);
+		Long oldPlan = completedPlan(userId, TODAY.plusDays(1), 1);
+		Long oldSlot = slot(userId, oldPlan, TODAY.plusDays(1), fridgeId, 100, false);
+		given(mealPlanAiAdapter.generate(any())).willAnswer(invocation -> {
+			clock.advance(Duration.ofSeconds(121));
+			throw new MealPlanAiBusyException();
+		});
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", true)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		verify(mealPlanAiAdapter, times(1)).generate(any());
+		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "FAILED");
+		assertThat(eventProperty("meal_plan_generate_failed", "error_code")).isEqualTo("AI_TIMEOUT");
+		assertThat(count("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'MEAL_PLAN_FAILED'",
+				userId)).isEqualTo(1);
+		assertThat(count("SELECT COUNT(*) FROM usage_logs WHERE user_id = ?", userId)).isZero();
+		assertThat(count("SELECT COUNT(*) FROM meal_plan_slots WHERE id = ?", oldSlot)).isEqualTo(1);
+	}
+
+	@Test
+	void AI_답이_접수_뒤_120초가_지나서_오면_저장하지_않고_AI_TIMEOUT으로_실패한다() throws Exception {
+		Long userId = createUser();
+		Long fridgeId = fridgeGrams(userId, "대파", 1000);
+		Long oldPlan = completedPlan(userId, TODAY.plusDays(1), 1);
+		Long oldSlot = slot(userId, oldPlan, TODAY.plusDays(1), fridgeId, 100, false);
+		Answer<List<GeneratedMealSlot>> validSlots = everySlotUses(fridgeId, 100);
+		given(mealPlanAiAdapter.generate(any())).willAnswer(invocation -> {
+			clock.advance(Duration.ofSeconds(121));
+			return validSlots.answer(invocation);
+		});
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", true)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		Long newPlan = newestPlanId(userId);
+		assertThat(mealPlan(newPlan)).containsEntry("status", "FAILED");
+		assertThat(slotDates(newPlan)).isEmpty();
+		assertThat(eventProperty("meal_plan_generate_failed", "error_code")).isEqualTo("AI_TIMEOUT");
+		assertThat(count("SELECT COUNT(*) FROM usage_logs WHERE user_id = ?", userId)).isZero();
+		assertThat(count("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'MEAL_PLAN_COMPLETED'",
+				userId)).isZero();
+		assertThat(count("SELECT COUNT(*) FROM meal_plan_slots WHERE id = ?", oldSlot)).isEqualTo(1);
 	}
 
 	@Test

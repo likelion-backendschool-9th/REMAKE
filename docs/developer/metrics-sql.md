@@ -31,6 +31,7 @@
 2. `backend/sql/metrics/core_metrics_m00_m20.sql`을 엽니다.
 3. 실행할 블록의 `params` CTE에서 `period_from` / `period_to`를 맞춥니다(한국 로컬 시각, 반개구간). M15에는 `as_of`도 있습니다. 확인할 날이 그 날짜보다 이전인 가입만 분모에 넣습니다.
 4. **지표 블록을 하나씩** 실행합니다(파일 전체를 한 번에 돌리는 스크립트가 아닙니다).
+5. 같은 `params` CTE의 `testers_only`: `false`(기본값)는 모든 회원을 셉니다(어드민 API 61–63과 같음). `true`로 바꾸면 사용성 테스트 계정 tester01~20(`users.provider = 'TEST'`, `usability_test_*.sql` 파일들과 같은 계정)만 셉니다. 테스트 날(12/2 1차, 12/7 2차)에는 `true`로 돌려서, 그날 쓰인 실제 계정(운영 로그인 확인 등)과 스모크·예비 계정 tester21~24를 뺍니다. 하루 테스트라 M15 리텐션처럼 긴 기간이 필요한 지표는 비어 있을 수 있습니다.
 
 기간 프리셋(어드민 API 61–63과 같은 의미):
 
@@ -98,7 +99,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 | 계정 | `users.provider = 'TEST'`, `provider_user_id`가 `tester01`~`tester20`만. 그룹은 개발자=01~10, 일반인=11~20. `tester21`~`tester24`(스모크·예비)와 실제 사용자는 세지 않음 |
 | 시드 | `is_seed = false`만 |
 | 기간 | 블록마다 `[period_from, period_to)`, 기본값은 12/2 하루(한국 시각). 그룹이 다른 시각에 시작하면 시간대마다 따로 실행 |
-| 블록 | U1 과제·그룹별 시도·성공·이탈·걸린 시간(초), U2 `error_code`별 실패 이유, U3 테스터별 상세, U4 과제 이벤트가 쌓였는지 확인 |
+| 블록 | U1 과제·그룹별 시도·성공·이탈·걸린 시간(초), U2 `error_code`별 실패 이유, U3 테스터별 상세, U4 과제 이벤트가 쌓였는지 확인, U5 과제·그룹별 서버 처리 시간(`duration_ms`) |
 
 과제 이벤트: 시작은 `receipt_scan_started` / `recipe_generate_started` / `meal_plan_generate_started`(CLIENT), 성공은 `receipt_saved` / `recipe_generated` / `meal_plan_generated`, 실패는 `receipt_scan_failed` / `recipe_generate_failed` / `meal_plan_generate_failed`(SERVER)입니다. 과제 ②(영수증)는 중간 단계로 `receipt_scan_succeeded`(E30)도 함께 셉니다.
 
@@ -113,6 +114,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 - `tester21`~`tester24`로 스모크를 돌리면 그룹 이름은 "일반인"으로 찍힙니다. 무시해도 됩니다. 숫자는 맞습니다.
 - 실패 이유(U2): `OCR_UPSTREAM_ERROR`, `OCR_TIMEOUT`, `AI_UPSTREAM_ERROR`, `AI_TIMEOUT`, `INTERNAL_ERROR`(식단표 생성 작업의 예상 못 한 예외), `SERVICE_UNAVAILABLE`은 "서버·외부 장애", `AI_INVALID_RESPONSE`는 "AI 응답 검증 실패", 그 밖은 "사용자·업무 거절"로 나눕니다.
 - 결과는 "N명 중 M명"으로 적습니다. 그룹당 10명이라 작은 차이는 의미를 두지 않습니다.
+- 서버 처리 시간(U5): SERVER 결과 이벤트의 `duration_ms`를 성공·실패로 나눠 봅니다. 영수증 분석(`receipt_scan_succeeded` / `receipt_scan_failed`), AI 레시피 생성·다시 받기(`recipe_generated` / `recipe_generate_failed`), AI 식단표 작업의 접수부터 작업 끝까지(`meal_plan_generated` / `meal_plan_generate_failed`)입니다. 요청 하나에 서버가 쓴 시간이고, 테스터가 화면에서 기다린 시간(U1)과는 다릅니다. 같은 SQL로 1차와 2차를 비교합니다(#436 B3). Gemini 속도는 시간대와 무료 한도에 따라 달라지므로 `median_sec`와 `p95_sec`를 U2의 서버 쪽 실패와 함께 읽습니다. 숫자로 된 `duration_ms`가 없는 행은 시간에서 빼고 `no_duration_events`로 셉니다.
 
 ## 사용성 테스트 만족도 (#441)
 
