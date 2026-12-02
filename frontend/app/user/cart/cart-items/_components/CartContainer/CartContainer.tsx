@@ -18,7 +18,7 @@ import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
 import { useCartItemsQuery, useCartMutation } from "@/lib/queries/cart";
 import { useNoticeBarQuery } from "@/lib/queries/notifications";
 
-import type { CartItem } from "../../_lib/cart";
+import { type CartGroup, type CartItem, groupCartItems } from "../../_lib/cart";
 import { CartAmountSheet } from "../CartAmountSheet/CartAmountSheet";
 import { CartItemRow } from "../CartItemRow/CartItemRow";
 
@@ -39,12 +39,16 @@ type CartContainerProps = {
   initialDeleteMode?: boolean;
   /** 처음부터 수량 변경 시트를 열 항목 id. 미리보기용(p7-장바구니-수량 변경) */
   initialAmountId?: number;
+  /** 처음부터 레시피별 줄을 펼칠 재료 이름. 미리보기용 */
+  initialExpandedNames?: string[];
 };
 
 /**
  * p7 장바구니. 자동으로 담긴 재료(식단표 부족분·레시피 저장 시 보충 재료)를 고른 뒤 냉장고에 넣거나 지운다(domain-rules 7).
  * "선택 삭제"를 누르면 삭제 모드(체크가 빨강, 버튼은 "삭제 해제"·"N개의 재료 삭제"), 다시 누르면 돌아온다.
  * 상태: 불러오는 중 / 기본(p7-장바구니) / 항목 선택 / 항목 삭제 / 수량 변경 시트 / 빈 리스트.
+ * 이름·단위가 같은 재료는 레시피가 달라도 한 줄로 묶는다(groupCartItems). 선택·건수는 묶은 줄 기준이고,
+ * 서버에는 묶인 장바구니 항목 id를 모두 보낸다. 수량은 펼친 레시피별 줄에서 한 항목씩 바꾼다.
  */
 export function CartContainer({
   items: initialItems,
@@ -53,6 +57,7 @@ export function CartContainer({
   initialSelectedIds = [],
   initialDeleteMode = false,
   initialAmountId,
+  initialExpandedNames = [],
 }: CartContainerProps) {
   const selectAllId = useId();
   // 미리보기는 props와 로컬 상태만 쓰며 HTTP 요청·이벤트를 보내지 않는다.
@@ -76,6 +81,14 @@ export function CartContainer({
     () => new Set(initialSelectedIds),
   );
   const [isDeleteMode, setIsDeleteMode] = useState(initialDeleteMode);
+  const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        groupCartItems(initialItems ?? [])
+          .filter((group) => initialExpandedNames.includes(group.name))
+          .map((group) => group.key),
+      ),
+  );
   const [amountId, setAmountId] = useState<number | null>(initialAmountId ?? null);
   const toast = useTimedToast<{ variant: "success" | "error"; message: string }>();
   const viewedTracked = useRef(false);
@@ -88,16 +101,35 @@ export function CartContainer({
     if (live && query.error) trackErrorShown(query.error);
   }, [live, query.error]);
 
+  const groups = groupCartItems(items);
+  const isGroupChecked = (group: CartGroup) =>
+    group.items.every((item) => selectedIds.has(item.id));
+  const selectedGroups = groups.filter(isGroupChecked);
+  const selectedCount = selectedGroups.length;
   const isEmpty = !isLoading && items.length === 0;
-  const selectedCount = items.filter((item) => selectedIds.has(item.id)).length;
-  const isAllSelected = items.length > 0 && selectedCount === items.length;
+  const isAllSelected = groups.length > 0 && selectedCount === groups.length;
   const amountItem = items.find((item) => item.id === amountId) ?? null;
+  /** 서버에 보낼 장바구니 항목 id(선택한 묶음의 항목 전부) */
+  const selectedItemIds = () =>
+    selectedGroups.flatMap((group) => group.items.map((item) => item.id));
 
-  const toggle = (id: number) =>
+  const toggle = (group: CartGroup) => {
+    const checked = isGroupChecked(group);
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      for (const item of group.items) {
+        if (checked) next.delete(item.id);
+        else next.add(item.id);
+      }
+      return next;
+    });
+  };
+
+  const toggleExpand = (key: string) =>
+    setExpandedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
 
@@ -105,7 +137,8 @@ export function CartContainer({
     setSelectedIds(isAllSelected ? new Set() : new Set(items.map((item) => item.id)));
 
   const removeSelected = () => {
-    setItems((prev) => prev.filter((item) => !selectedIds.has(item.id)));
+    const ids = new Set(selectedItemIds());
+    setItems((prev) => prev.filter((item) => !ids.has(item.id)));
     setSelectedIds(new Set());
   };
 
@@ -123,8 +156,7 @@ export function CartContainer({
     }
     requestLock.current = true;
     try {
-      const ids = items.filter((item) => selectedIds.has(item.id)).map((item) => item.id);
-      const data = await mutation.mutateAsync({ type: "move", ids });
+      const data = await mutation.mutateAsync({ type: "move", ids: selectedItemIds() });
       setSelectedIds(new Set());
       if (data.type === "move")
         toast.show({
@@ -146,7 +178,8 @@ export function CartContainer({
       return;
     }
     requestLock.current = true;
-    const ids = items.filter((item) => selectedIds.has(item.id)).map((item) => item.id);
+    // 이벤트 deleted_count는 지금처럼 지운 장바구니 항목 수(M12 보조 지표가 항목 수 기준)
+    const ids = selectedItemIds();
     const wasSelectAll = isAllSelected;
     try {
       await mutation.mutateAsync({ type: "delete", ids });
@@ -202,7 +235,7 @@ export function CartContainer({
               tone={isDeleteMode ? "danger" : "primary"}
             />
             {/* 피그마 p7-장바구니-빈 리스트: 비었으면 건수 없이 "전체 선택" */}
-            {isLoading || isEmpty ? "전체 선택" : `전체 선택(${items.length}건)`}
+            {isLoading || isEmpty ? "전체 선택" : `전체 선택(${groups.length}건)`}
           </label>
           <SmallButton
             tone="neutral"
@@ -231,15 +264,17 @@ export function CartContainer({
           <EmptyState className={styles.empty}>장바구니가 비어있습니다</EmptyState>
         ) : (
           <ul className={styles.list}>
-            {items.map((item) => (
-              <li key={item.id}>
+            {groups.map((group) => (
+              <li key={group.key}>
                 <CartItemRow
-                  item={item}
+                  group={group}
                   disabled={isDisabled}
-                  isChecked={selectedIds.has(item.id)}
+                  isChecked={isGroupChecked(group)}
                   isDeleteMode={isDeleteMode}
-                  onToggle={() => toggle(item.id)}
-                  onChangeAmount={() => setAmountId(item.id)}
+                  isExpanded={expandedKeys.has(group.key)}
+                  onToggle={() => toggle(group)}
+                  onToggleExpand={() => toggleExpand(group.key)}
+                  onChangeAmount={setAmountId}
                 />
               </li>
             ))}
