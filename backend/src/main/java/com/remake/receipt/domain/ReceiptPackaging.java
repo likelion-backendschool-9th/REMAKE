@@ -17,10 +17,10 @@ public final class ReceiptPackaging {
 
 	private static final Pattern VOLUME_MULTIPACK = Pattern.compile(
 			"[0-9]\\h*(?:kg|m[l1]|g|l|킬로그램|밀리리터|그램|리터|㎏|㎖|ℓ)"
-					+ "(?<suffix>\\h*(?:(?!\\*\\h*$)[x×*][\\h0-9.,?x×*]*(?:개입|개|캔|병)?|묶음(?:\\h*\\([\\h0-9?]*\\))?))$",
+					+ "(?<suffix>\\h*(?:(?!\\*\\h*$)[x×*][\\S]*|묶음(?:\\h*\\([\\h0-9?]*\\))?))$",
 			Pattern.CASE_INSENSITIVE);
 	private static final Pattern MULTIPACK_COUNT = Pattern.compile(
-			"^(?:[x×*]\\h*(" + COUNT + ")\\h*(?:개입|개|캔|병)?|묶음\\h*\\(\\h*(" + COUNT + ")\\h*\\))$",
+			"^(?:[x×*]\\h*(" + COUNT + ")\\h*(?:개입|입|개|캔|병|팩|EA|P)?|묶음\\h*\\(\\h*(" + COUNT + ")\\h*\\))$",
 			Pattern.CASE_INSENSITIVE);
 
 	private ReceiptPackaging() {
