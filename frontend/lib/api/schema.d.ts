@@ -91,7 +91,7 @@ export interface paths {
         get: operations["getSatisfactionScores"];
         /**
          * 만족도 점수 저장
-         * @description 보낸 질문의 점수와 과제의 후기만 이번 회차의 값으로 덮어씁니다(후기가 비어 있으면 그 과제의 후기를 지움). 회차는 서버가 오늘 날짜로 정합니다. 테스트 계정이 아니면 NOT_FOUND입니다.
+         * @description 질문 12개의 점수와 과제의 후기를 이번 회차에 저장합니다(12개를 모두 보내야 하고, 비운 후기는 저장하지 않음). 한 회차에 한 번만 보낼 수 있고, 이미 보냈으면 덮어쓰지 않고 SATISFACTION_ALREADY_SUBMITTED(409)입니다. 회차는 서버가 오늘 날짜로 정합니다. 테스트 계정이 아니면 NOT_FOUND입니다.
          */
         put: operations["saveSatisfactionScores"];
         post?: never;
@@ -553,7 +553,8 @@ export interface paths {
         /**
          * 계정 삭제
          * @description 카카오·구글은 EMAIL_CODE, 네이버는 REAUTH로 본인 확인 후 탈퇴합니다.
-         *     성공하면 쿠키를 지우고 204입니다.
+         *     성공하면 쿠키를 지우고 204입니다. 인증번호를 5번 틀리면 DELETION_CODE_LOCKED(429)이고,
+         *     그때부터 10분 동안은 삭제 확인과 재전송을 모두 거절합니다.
          */
         post: operations["delete_1"];
         delete?: never;
@@ -575,6 +576,7 @@ export interface paths {
          * 계정 삭제 인증번호 발송
          * @description 카카오·구글 회원의 이메일로 6자리 인증번호를 보냅니다(5분 유효). 재전송도 같은 API입니다.
          *     이메일이 없으면 ACCOUNT_EMAIL_MISSING입니다. 네이버는 재인증으로 삭제합니다.
+         *     인증번호를 5번 틀린 때부터 10분 동안은 재전송도 DELETION_CODE_LOCKED(429)입니다.
          */
         post: operations["requestCode"];
         delete?: never;
@@ -667,6 +669,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/user/shared-recipes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 익명 공유 상세
+         * @description 공개 글은 canDelete·canEdit로 작성자 권한을 반환하며 작성자 식별정보는 포함하지 않습니다. 숨김 정책 시행 후 본인 HIDDEN은 본문 없이 403 FORBIDDEN과 숨김 안내용 details를 반환합니다. 타인 HIDDEN은 404입니다.
+         */
+        get: operations["detail"];
+        put?: never;
+        post?: never;
+        /**
+         * 내 공유 글 삭제
+         * @description 공유 제목·사진을 제거하고 원본·타인 저장·장바구니·최소 이력을 보존합니다. 본인 삭제 글 재호출도 204, 타인·없는 글은 404입니다. 숨김 정책 시행 후 본인 HIDDEN 삭제는 403 FORBIDDEN과 안내용 details를 반환합니다.
+         */
+        delete: operations["delete_2"];
+        options?: never;
+        head?: never;
+        /**
+         * 내 공유 글 수정
+         * @description 본인 공개 글의 제목·사진만 수정합니다. payload.title은 필수이며 image 미전송은 유지, 새 파일은 교체입니다. 사진 제거는 불가합니다. 제재 중 수정은 차단하며 실제 변경에만 editedAt을 갱신합니다. 숨김 정책 시행 후 본인 HIDDEN 수정은 GET/DELETE와 같은 403 FORBIDDEN과 안내용 details를 반환하며 타인은 404입니다.
+         */
+        patch: operations["update"];
+        trace?: never;
+    };
     "/api/v1/user/profile": {
         parameters: {
             query?: never;
@@ -703,14 +733,14 @@ export interface paths {
         put?: never;
         post?: never;
         /** 재료 삭제 */
-        delete: operations["delete_2"];
+        delete: operations["delete_3"];
         options?: never;
         head?: never;
         /**
          * 재료 수정
          * @description 이름·카테고리·보관 위치·소비기한·가격. 가격은 null을 보내면 지웁니다.
          */
-        patch: operations["update"];
+        patch: operations["update_1"];
         trace?: never;
     };
     "/api/v1/user/cart-items/{id}": {
@@ -730,7 +760,7 @@ export interface paths {
          * 장바구니 수량 변경
          * @description 수량만 변경합니다. 0 초과, 정수 7자리·소수 3자리까지 허용합니다.
          */
-        patch: operations["update_1"];
+        patch: operations["update_2"];
         trace?: never;
     };
     "/api/v1/admin/reports/{sharedRecipeId}": {
@@ -744,7 +774,7 @@ export interface paths {
          * 신고 상세
          * @description 글의 내용(사진은 공개 글만), 신고 목록, 작성자의 위반 수와 현재 제재, 다음 위반 시 적용될 제재와 최근 처리 결과를 반환합니다. 신고가 한 건도 없으면 404입니다. ADMIN 권한이 필요합니다.
          */
-        get: operations["detail"];
+        get: operations["detail_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -772,30 +802,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/user/shared-recipes/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 익명 공유 상세
-         * @description 공개 글은 canDelete·canEdit로 작성자 권한을 반환하며 작성자 식별정보는 포함하지 않습니다. 숨김 정책 시행 후 본인 HIDDEN은 본문 없이 403 FORBIDDEN과 숨김 안내용 details를 반환합니다. 타인 HIDDEN은 404입니다.
-         */
-        get: operations["detail_1"];
-        put?: never;
-        post?: never;
-        /**
-         * 내 공유 글 삭제
-         * @description 공유 제목·사진을 제거하고 원본·타인 저장·장바구니·최소 이력을 보존합니다. 본인 삭제 글 재호출도 204, 타인·없는 글은 404입니다. 숨김 정책 시행 후 본인 HIDDEN 삭제는 403 FORBIDDEN과 안내용 details를 반환합니다.
-         */
-        delete: operations["delete_3"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1193,6 +1199,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/weekly-rewards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 주간 랭킹·보상 조회
+         * @description 선택한 주의 상위 3개와 보상 이력입니다. week를 생략하면 지난주입니다. weeks는 확정을 마친 주(최신순)이고, history는 그 주들의 지급 결과입니다. 아직 확정하지 않은 주는 top이 비고 grantedAt이 null입니다. reward는 순위별 보상 횟수이고 granted는 실제 지급 여부입니다(탈퇴한 작성자는 지급하지 않습니다). 작성자가 삭제한 글은 title이 null입니다. ADMIN 권한이 필요합니다.
+         */
+        get: operations["get_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -1392,15 +1418,15 @@ export interface components {
              */
             taskKey: string;
             /**
-             * @description 후기 글. 최대 500자. 비워 보내면 이 과제의 후기를 지운다
+             * @description 후기 글. 최대 500자. 비워 보내면 이 과제의 후기는 저장하지 않는다
              * @example 결과가 빨리 나와서 좋았어요
              */
             content: string;
         };
         SatisfactionScoreSaveRequest: {
-            /** @description 저장할 점수. 보낸 질문만 이번 회차의 값으로 덮어쓴다(질문 12개) */
+            /** @description 저장할 점수. 질문 12개를 모두 보내야 한다. 한 회차에 한 번만 보낼 수 있다 */
             answers?: components["schemas"]["SatisfactionAnswerRequest"][];
-            /** @description 저장할 과제별 후기(recipe·receipt·meal). 보낸 과제만 덮어쓰고, 글이 비어 있으면 그 과제의 후기를 지운다 */
+            /** @description 저장할 과제별 후기(recipe·receipt·meal). 글이 비어 있으면 그 과제의 후기는 저장하지 않는다 */
             reviews?: components["schemas"]["SatisfactionReviewRequest"][];
         };
         SatisfactionReviewItem: {
@@ -1606,18 +1632,6 @@ export interface components {
             /** @enum {string} */
             confirmedUnit?: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET";
         };
-        ReceiptCreateRequest: {
-            /** Format: date */
-            purchasedOn: string;
-            storeName: string;
-            /** @enum {string} */
-            storeCode?: "CU" | "GS25" | "SEVEN_ELEVEN" | "EMART24" | "EMART" | "HOMEPLUS" | "LOTTE_MART" | "COSTCO" | "TRADERS" | "HANARO" | "GS_FRESH" | "LOTTE_SUPER" | "EMART_EVERYDAY" | "HOMEPLUS_EXPRESS";
-            /** Format: time-local */
-            purchasedTime?: string;
-            receiptNumber?: string;
-            items: components["schemas"]["ReceiptCreateItem"][];
-            ocrStats?: components["schemas"]["ReceiptCreateOcrStats"];
-        };
         ReceiptCreateOcrStats: {
             /** Format: int32 */
             ocrItemCount: number;
@@ -1629,6 +1643,18 @@ export interface components {
             addedItemCount: number;
             /** Format: int32 */
             durationSec: number;
+        };
+        ReceiptCreateRequest: {
+            /** Format: date */
+            purchasedOn: string;
+            storeName: string;
+            /** @enum {string} */
+            storeCode?: "CU" | "GS25" | "SEVEN_ELEVEN" | "EMART24" | "EMART" | "HOMEPLUS" | "LOTTE_MART" | "COSTCO" | "TRADERS" | "HANARO" | "GS_FRESH" | "LOTTE_SUPER" | "EMART_EVERYDAY" | "HOMEPLUS_EXPRESS";
+            /** Format: time-local */
+            purchasedTime?: string;
+            receiptNumber?: string;
+            items: components["schemas"]["ReceiptCreateItem"][];
+            ocrStats?: components["schemas"]["ReceiptCreateOcrStats"];
         };
         ReceiptCreateVolume: {
             amount: number;
@@ -1832,6 +1858,19 @@ export interface components {
             /** Format: int32 */
             rewardRemaining: number;
         };
+        UpdateSharedRecipeRequest: {
+            title: string;
+        };
+        UpdatedSharedRecipe: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            imageUrl: string;
+            /** Format: date-time */
+            sharedAt: string;
+            /** Format: date-time */
+            editedAt?: string | null;
+        };
         UpdateProfileRequest: {
             /** Format: int32 */
             householdSize?: number;
@@ -1939,6 +1978,10 @@ export interface components {
             saved: boolean;
             canDelete: boolean;
             canEdit: boolean;
+            /** Format: date-time */
+            sharedAt: string;
+            /** Format: date-time */
+            editedAt?: string | null;
         };
         SharedRecipeIngredient: {
             name: string;
@@ -2003,6 +2046,8 @@ export interface components {
             sharedAt: string;
             canDelete: boolean;
             canEdit: boolean;
+            /** Format: date-time */
+            editedAt?: string | null;
         };
         PageResponseMySharedRecipeItem: {
             content: components["schemas"]["MySharedRecipeItem"][];
@@ -2300,6 +2345,47 @@ export interface components {
         };
         CartItemsResponse: {
             items: components["schemas"]["CartItemResponse"][];
+        };
+        AdminRewardHistory: {
+            /** Format: date */
+            weekStart: string;
+            winners: components["schemas"]["AdminRewardWinner"][];
+            /** Format: int32 */
+            totalReward: number;
+        };
+        AdminRewardTop: {
+            /** Format: int32 */
+            rank: number;
+            /** Format: int64 */
+            sharedRecipeId: number;
+            title: string;
+            /** Format: int32 */
+            saveCount: number;
+            /** Format: int64 */
+            authorId: number;
+            /** Format: int32 */
+            reward: number;
+            granted: boolean;
+        };
+        AdminRewardWeek: {
+            /** Format: date */
+            weekStart: string;
+            /** Format: date */
+            weekEnd: string;
+            /** Format: date-time */
+            grantedAt: string;
+            top: components["schemas"]["AdminRewardTop"][];
+        };
+        AdminRewardWinner: {
+            /** Format: int32 */
+            rank: number;
+            /** Format: int64 */
+            userId: number;
+        };
+        AdminWeeklyRewards: {
+            weeks: string[];
+            week: components["schemas"]["AdminRewardWeek"];
+            history: components["schemas"]["AdminRewardHistory"][];
         };
         AdminUserPage: {
             content: components["schemas"]["AdminUserSummary"][];
@@ -4161,6 +4247,126 @@ export interface operations {
             };
         };
     };
+    detail: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SharedRecipeDetail"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_2: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    payload: components["schemas"]["UpdateSharedRecipeRequest"];
+                    /** Format: binary */
+                    image?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UpdatedSharedRecipe"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getProfile: {
         parameters: {
             query?: never;
@@ -4275,7 +4481,7 @@ export interface operations {
             };
         };
     };
-    delete_2: {
+    delete_3: {
         parameters: {
             query?: never;
             header?: {
@@ -4311,7 +4517,7 @@ export interface operations {
             };
         };
     };
-    update: {
+    update_1: {
         parameters: {
             query?: never;
             header?: {
@@ -4353,7 +4559,7 @@ export interface operations {
             };
         };
     };
-    update_1: {
+    update_2: {
         parameters: {
             query?: never;
             header?: {
@@ -4395,7 +4601,7 @@ export interface operations {
             };
         };
     };
-    detail: {
+    detail_1: {
         parameters: {
             query?: never;
             header?: {
@@ -4499,80 +4705,6 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["UsageQuotaResponse"];
                 };
-            };
-            /** @description 오류 응답 */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    detail_1: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description 클라이언트 플랫폼 */
-                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
-                /** @description 앱 버전 */
-                "X-App-Version"?: string;
-                /** @description 현재 화면 코드 */
-                "X-Screen"?: string;
-            };
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["SharedRecipeDetail"];
-                };
-            };
-            /** @description 오류 응답 */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    delete_3: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description 클라이언트 플랫폼 */
-                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
-                /** @description 앱 버전 */
-                "X-App-Version"?: string;
-                /** @description 현재 화면 코드 */
-                "X-Screen"?: string;
-            };
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description 오류 응답 */
             default: {
@@ -4703,7 +4835,9 @@ export interface operations {
     };
     image: {
         parameters: {
-            query?: never;
+            query?: {
+                v?: string;
+            };
             header?: {
                 /** @description 클라이언트 플랫폼 */
                 "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
@@ -5375,6 +5509,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CartItemsResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_4: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 주 시작일(월요일), YYYY-MM-DD. 생략하면 지난주
+                 * @example 2026-11-23
+                 */
+                week?: string;
+            };
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminWeeklyRewards"];
                 };
             };
             /** @description 오류 응답 */

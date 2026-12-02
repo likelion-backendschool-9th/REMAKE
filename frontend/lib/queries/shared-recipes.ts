@@ -17,6 +17,7 @@ import { type RecipeDetailData, recipeKeys } from "./recipes";
 import { deniedSharedRecipeAccess, type SharedRecipeAccess } from "./shared-recipe-access";
 
 export type SharedRecipeData = components["schemas"]["SharedRecipeDetail"];
+export type SharedRecipeUpdateResult = components["schemas"]["UpdatedSharedRecipe"];
 export type SharedReportReason = components["schemas"]["ReportSharedRecipeRequest"]["reason"];
 type SharedRankingData = components["schemas"]["Ranking"];
 export type SharedRankingSort = "popular" | "latest";
@@ -254,6 +255,120 @@ export function useReportSharedRecipeMutation(id: number) {
           body: { reason },
         }),
       );
+    },
+  });
+}
+
+/** 작성자 삭제(204). 상세 캐시 제거·공개 목록만 갱신한다. 원본·저장·장바구니는 건드리지 않는다. */
+export function useDeleteSharedRecipeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    networkMode: "always",
+    gcTime: 0,
+    mutationFn: async (id: number) => {
+      unwrap(
+        await api.DELETE("/api/v1/user/shared-recipes/{id}", {
+          params: { path: { id } },
+        }),
+      );
+    },
+    onError: (error, id) => cacheSharedRecipeDenial(queryClient, id, error),
+    onSuccess: async (_data, id) => {
+      await queryClient.cancelQueries({ queryKey: sharedRecipeKeys.detail(id), exact: true });
+      queryClient.removeQueries({ queryKey: sharedRecipeKeys.detail(id), exact: true });
+      removeUnavailableSharedRecipe(queryClient, id);
+    },
+  });
+}
+
+function patchSharedRecipeLists(
+  queryClient: QueryClient,
+  id: number,
+  patch: Pick<SharedRecipeUpdateResult, "title" | "imageUrl">,
+) {
+  const imageUrl = sharedPhotoUrl(patch.imageUrl);
+  queryClient.setQueryData<components["schemas"]["WeeklyTop"]>(
+    sharedRecipeKeys.weeklyTop(),
+    (prev) =>
+      prev
+        ? {
+            ...prev,
+            items: prev.items.map((item) =>
+              item.id === id ? { ...item, title: patch.title, imageUrl } : item,
+            ),
+          }
+        : prev,
+  );
+  queryClient.setQueriesData<InfiniteData<SharedRankingData>>(
+    { queryKey: [...sharedRecipeKeys.lists(), "ranking"] },
+    (prev) =>
+      prev
+        ? {
+            ...prev,
+            pages: prev.pages.map((page) => ({
+              ...page,
+              content: page.content.map((item) =>
+                item.id === id ? { ...item, title: patch.title, imageUrl } : item,
+              ),
+            })),
+          }
+        : prev,
+  );
+}
+
+/** 작성자 수정(PATCH multipart). image가 null이면 사진을 유지한다. */
+export function useUpdateSharedRecipeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    networkMode: "always",
+    gcTime: 0,
+    mutationFn: async ({
+      id,
+      title,
+      image,
+    }: {
+      id: number;
+      title: string;
+      image: File | null;
+    }): Promise<SharedRecipeUpdateResult> =>
+      unwrap(
+        await api.PATCH("/api/v1/user/shared-recipes/{id}", {
+          params: { path: { id } },
+          body: {
+            payload: { title },
+            ...(image ? { image: image.name } : {}),
+          },
+          bodySerializer: () => {
+            const body = new FormData();
+            body.set(
+              "payload",
+              new Blob([JSON.stringify({ title })], { type: "application/json" }),
+            );
+            if (image) body.set("image", image);
+            return body;
+          },
+        }),
+      ),
+    onError: (error, { id }) => cacheSharedRecipeDenial(queryClient, id, error),
+    onSuccess: async (result, { id }) => {
+      await queryClient.cancelQueries({ queryKey: sharedRecipeKeys.detail(id), exact: true });
+      queryClient.setQueryData<SharedRecipeAccess<SharedRecipeData>>(
+        sharedRecipeKeys.detail(id),
+        (prev) =>
+          prev?.state === "visible"
+            ? {
+                ...prev,
+                recipe: {
+                  ...prev.recipe,
+                  title: result.title,
+                  imageUrl: result.imageUrl,
+                },
+              }
+            : prev,
+      );
+      patchSharedRecipeLists(queryClient, id, result);
+      void queryClient.invalidateQueries({ queryKey: sharedRecipeKeys.detail(id), exact: true });
+      void queryClient.invalidateQueries({ queryKey: sharedRecipeKeys.lists() });
     },
   });
 }
