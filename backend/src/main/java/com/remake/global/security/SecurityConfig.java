@@ -25,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 public class SecurityConfig {
 
 	private final AuthCookieFilter authCookieFilter;
+	private final AccountBanFilter accountBanFilter;
 	private final SecurityErrorWriter securityErrorWriter;
 	private final ObjectProvider<OptionalAuthPreFilter> optionalAuthPreFilter;
 	private final RateLimitProperties rateLimitProperties;
@@ -58,9 +59,11 @@ public class SecurityConfig {
 						.accessDeniedHandler((request, response, accessDeniedException) ->
 								securityErrorWriter.write(response, ErrorCode.FORBIDDEN)))
 				.addFilterBefore(authCookieFilter, UsernamePasswordAuthenticationFilter.class)
+				// 액세스 토큰으로 로그인한 뒤 계정 정지를 본다(#448). rate limit보다 먼저 거절한다.
+				.addFilterAfter(accountBanFilter, AuthCookieFilter.class)
 				// 회원 기준으로 세려면 로그인 사용자가 정해진 뒤여야 한다(#444)
 				.addFilterAfter(new RateLimitFilter(rateLimitProperties, securityErrorWriter, clock),
-						AuthCookieFilter.class);
+						AccountBanFilter.class);
 		optionalAuthPreFilter.ifAvailable(filter ->
 				http.addFilterBefore(filter, AuthCookieFilter.class));
 		return http.build();
