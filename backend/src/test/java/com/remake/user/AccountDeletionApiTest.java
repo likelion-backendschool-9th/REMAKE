@@ -5,6 +5,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -177,6 +179,57 @@ class AccountDeletionApiTest extends IntegrationTestSupport {
 
 		assertThat(jdbcTemplate.queryForObject("SELECT deleted_at FROM users WHERE id = ?", Object.class, userId))
 				.isNull();
+	}
+
+	@Test
+	void 다섯_번_틀리면_10분_동안_재전송과_삭제를_막고_10분_뒤에는_새_번호로_탈퇴할_수_있다() throws Exception {
+		Long userId = createUserWithEmail(AuthProvider.KAKAO, "kakao-lock10", "lock10@example.com");
+		String lockedCode = captureDeletionCode(userId);
+		String wrongCode = lockedCode.equals("000000") ? "111111" : "000000";
+
+		for (int i = 1; i <= 4; i++) {
+			mockMvc.perform(deleteWithCode(userId, wrongCode))
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.code").value("DELETION_CODE_INVALID"));
+		}
+		mockMvc.perform(deleteWithCode(userId, wrongCode))
+				.andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("DELETION_CODE_LOCKED"))
+				.andExpect(jsonPath("$.message").value("입력 횟수를 넘었어요. 10분 뒤에 다시 시도해 주세요"));
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT locked_at FROM account_deletion_requests WHERE user_id = ? ORDER BY id DESC LIMIT 1",
+				LocalDateTime.class, userId)).isEqualTo(LocalDateTime.now(clock));
+
+		// 10분이 되기 직전: 재전송도, 맞는 번호로 한 삭제도 거절하고 메일은 더 보내지 않는다
+		clock.advance(Duration.ofMinutes(9).plusSeconds(59));
+		mockMvc.perform(asUser(userId, post("/api/v1/user/account/deletion-code")))
+				.andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("DELETION_CODE_LOCKED"));
+		mockMvc.perform(deleteWithCode(userId, lockedCode))
+				.andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("DELETION_CODE_LOCKED"));
+		verify(deletionCodeMailAdapter, times(1)).send(anyString(), anyString());
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM account_deletion_requests WHERE user_id = ?",
+				Integer.class, userId)).isEqualTo(1);
+
+		// 10분 뒤: 잠긴 옛 번호는 유효 시간도 지나 쓸 수 없고, 새 번호를 받아 탈퇴할 수 있다
+		clock.advance(Duration.ofSeconds(1));
+		mockMvc.perform(deleteWithCode(userId, lockedCode))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("DELETION_CODE_EXPIRED"));
+		String newCode = captureDeletionCode(userId);
+		mockMvc.perform(deleteWithCode(userId, newCode))
+				.andExpect(status().isNoContent());
+		assertThat(jdbcTemplate.queryForObject("SELECT deleted_at FROM users WHERE id = ?", Object.class, userId))
+				.isNotNull();
+	}
+
+	private MockHttpServletRequestBuilder deleteWithCode(Long userId, String code) {
+		return asUser(userId, post("/api/v1/user/account/deletion"))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{ "method": "EMAIL_CODE", "code": "%s" }
+						""".formatted(code));
 	}
 
 	@Test

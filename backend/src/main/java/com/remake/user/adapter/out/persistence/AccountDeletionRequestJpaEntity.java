@@ -40,6 +40,10 @@ class AccountDeletionRequestJpaEntity extends BaseCreatedEntity {
 	@Column(name = "verified_at")
 	private LocalDateTime verifiedAt;
 
+	/** 5번째로 틀린 시각. incrementAttemptsIfOpen이 DB에서 채운다(#442) */
+	@Column(name = "locked_at")
+	private LocalDateTime lockedAt;
+
 	static AccountDeletionRequestJpaEntity from(AccountDeletionRequest request) {
 		AccountDeletionRequestJpaEntity entity = new AccountDeletionRequestJpaEntity();
 		entity.id = request.id();
@@ -53,9 +57,11 @@ class AccountDeletionRequestJpaEntity extends BaseCreatedEntity {
 		this.expiresAt = request.expiresAt();
 		this.attempts = request.attempts();
 		this.verifiedAt = request.verifiedAt();
+		this.lockedAt = request.lockedAt();
 	}
 
 	AccountDeletionRequest toDomain() {
-		return AccountDeletionRequest.restore(id, userId, codeHash, expiresAt, attempts, verifiedAt, getCreatedAt());
+		return AccountDeletionRequest.restore(id, userId, codeHash, expiresAt, attempts, verifiedAt, lockedAt,
+				getCreatedAt());
 	}
 }

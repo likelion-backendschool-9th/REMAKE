@@ -26,6 +26,11 @@ class AccountDeletionRequestPersistenceAdapter
 	}
 
 	@Override
+	public Optional<LocalDateTime> findLatestLockedAt(Long userId) {
+		return repository.findLatestLockedAtByUserId(userId);
+	}
+
+	@Override
 	public AccountDeletionRequest save(AccountDeletionRequest request) {
 		AccountDeletionRequestJpaEntity entity = request.id() == null
 				? AccountDeletionRequestJpaEntity.from(request)
@@ -37,8 +42,8 @@ class AccountDeletionRequestPersistenceAdapter
 	}
 
 	@Override
-	public OptionalInt incrementWrongAttempts(Long id) {
-		int updated = repository.incrementAttemptsIfOpen(id, AccountDeletionRequest.MAX_WRONG_ATTEMPTS);
+	public OptionalInt incrementWrongAttempts(Long id, LocalDateTime now) {
+		int updated = repository.incrementAttemptsIfOpen(id, AccountDeletionRequest.MAX_WRONG_ATTEMPTS, now);
 		if (updated == 0) {
 			return OptionalInt.empty();
 		}
