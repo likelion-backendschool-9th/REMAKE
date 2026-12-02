@@ -8,6 +8,8 @@ import { SocialLoginButton } from "@/components/SocialLoginButton/SocialLoginBut
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { LOGIN_PATH, readNextPath } from "@/lib/auth/login-redirect";
+import { SOCIAL_PROVIDERS, type SocialProvider } from "@/lib/auth/oauth";
+import { getRecentProvider, subscribeRecentProvider } from "@/lib/auth/recent-provider";
 import { getErrorMessageByCode } from "@/lib/error-messages";
 import { track } from "@/lib/events";
 import { subscribeFlashToast, takeFlashToast } from "@/lib/flash-toast";
@@ -15,15 +17,14 @@ import { PRIVACY_POLICY_PATH, TERMS_OF_SERVICE_PATH } from "@/lib/legal/paths";
 import { PRIVACY_POLICY } from "@/lib/legal/privacy-policy";
 import { TERMS_OF_SERVICE } from "@/lib/legal/terms-of-service";
 
-import {
-  getRecentProvider,
-  SOCIAL_PROVIDERS,
-  type SocialProvider,
-  subscribeRecentProvider,
-} from "../../../_lib/recent-provider";
 import { startSocialLogin } from "../../../_lib/social-auth";
 
 import styles from "./LoginContainer.module.css";
+
+type LoginToast = {
+  message: string;
+  variant: "default" | "success" | "error";
+};
 
 type LoginContainerProps = {
   /** 최근 로그인 제공자. 기본(undefined)은 기기에 저장된 값을 읽는다. 미리보기에서 상태를 정할 때 넘긴다 */
@@ -42,14 +43,14 @@ export function LoginContainer({ recentProvider }: LoginContainerProps) {
   // 서버 렌더링에서는 말풍선 없이 그리고, 브라우저에서 저장된 값을 읽는다
   const storedRecent = useSyncExternalStore(subscribeRecentProvider, getRecentProvider, () => null);
   const recent = recentProvider === undefined ? storedRecent : recentProvider;
-  const toast = useTimedToast<string>();
+  const toast = useTimedToast<LoginToast>();
   const { show } = toast;
 
-  // 돌아오는 화면이 남긴 실패 토스트(취소·인증 실패·정지 계정 등)를 띄운다
+  // 돌아오는 화면이 남긴 토스트를 띄운다. 실패(취소·인증 실패·정지 계정 등)와 계정 삭제 성공(#98)
   useEffect(() => {
     const showPending = () => {
       const pending = takeFlashToast(LOGIN_PATH);
-      if (pending) show(pending.message);
+      if (pending) show({ message: pending.message, variant: pending.variant });
     };
     showPending();
     return subscribeFlashToast(showPending);
@@ -61,7 +62,7 @@ export function LoginContainer({ recentProvider }: LoginContainerProps) {
     const url = startSocialLogin(provider, readNextPath(window.location.search));
     if (!url) {
       // 앱 키가 빠진 배포(설정 실수)이거나 저장소를 못 쓰는 브라우저
-      show(getErrorMessageByCode("OAUTH_FAILED"));
+      show({ message: getErrorMessageByCode("OAUTH_FAILED"), variant: "error" });
       return;
     }
     window.location.assign(url);
@@ -108,8 +109,8 @@ export function LoginContainer({ recentProvider }: LoginContainerProps) {
       {/* 문구를 바꿔 끼우면 읽히도록 항상 그려 두는 영역(blueprint §6.3) */}
       <div className={styles.toastArea} role="status" aria-live="polite">
         {toast.value && (
-          <Toast variant="error" isLeaving={toast.isLeaving} onLeft={toast.remove}>
-            {toast.value}
+          <Toast variant={toast.value.variant} isLeaving={toast.isLeaving} onLeft={toast.remove}>
+            {toast.value.message}
           </Toast>
         )}
       </div>
