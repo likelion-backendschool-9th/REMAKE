@@ -153,25 +153,28 @@ Reading the results:
 
 ## Before the 2nd round: tester cleanup
 
-`backend/sql/ops/usability_test_round2_cleanup.sql` deletes what tester01–20 made in the 1st round (12/2) and puts back the 10 seed fridge ingredients, so the 2nd round (12/7) starts from the same state with the same accounts. It is the only file here that writes, so it lives in `backend/sql/ops/`, not `metrics/`.
+`backend/sql/ops/usability_test_round2_cleanup.sql` deletes what tester01–20 made in the 1st round (12/2) and puts back the 15 seed fridge ingredients, so the 2nd round (12/7) starts from the same state with the same accounts. It is the only file here that writes, so it lives in `backend/sql/ops/`, not `metrics/`.
 
 | Rule | Value |
 | --- | --- |
 | Deletes | Recipes (with saved and shared copies, including other users' saves of a tester recipe), meal plans, receipts and the same-receipt guard (`receipt_first_applications`), ingredients and their logs, manual expenses, cart, notifications, generation usage (`usage_logs`) |
-| Keeps | `users`, `events`, satisfaction scores and reviews, bug reports (split by `round`), onboarding, plans, admin grants |
+| Keeps | `users`, `events`, satisfaction scores and reviews (unless `reset_score_round` is set), bug reports (split by `round`), onboarding, plans, admin grants |
+| Targets | `tester_pattern` (default tester01–20). `'^tester(0[1-9]\|1[0-9]\|2[0-4])$'` also cleans the smoke/spare accounts tester21–24 |
+| Scores (optional) | `reset_score_round` (default `NULL`, keep all). Set to 1 or 2 to delete that round's satisfaction scores and reviews so testers can submit that round again |
 | Images | Receipt and shared-recipe images go to the deletion queues (`receipt_image_deletions`, `shared_recipe_photo_deletions`), as the app does |
-| Seed | Same 10 ingredients as `TestAccountFridgeSeed`; expiry dates count from `seed_base_date` (default 2026-12-07) |
+| Seed | Same 15 ingredients as `TestAccountFridgeSeed` (10 foods + 5 basic seasonings); expiry dates count from `seed_base_date` (default 2026-12-07) |
 
 Why:
 
 - The /test meal-plan task is checked automatically as soon as the calendar shows a meal (#453). If the 1st-round plan is still there, a 2nd-round tester gets the check and the "평가 하기" toast (#472) before making a new plan.
 - The meal-plan quota is monthly, and the same receipt image is refused a second time, so without the cleanup the 2nd round would not match the 1st.
+- The rating page sends a tester who already saved all 12 scores of the current round to the "already finished" notice (#472). The server picks the round by date (round 2 from 2026-12-07), so the 2nd round starts empty without deleting anything. Set `reset_score_round` only to let testers submit a round again (e.g. 1, for scores saved while checking the accounts before the 1st round). Do not set 1 once real 1st-round results exist: they are deleted.
 
 Running it:
 
 1. Save the 1st-round results first (`usability_test_tasks.sql`, `usability_test_satisfaction.sql`, `usability_test_bug_reports.sql`).
-2. Check `SHOW timezone;` is `Asia/Seoul`.
-3. Run the whole file on the production DB. It ends in `ROLLBACK`. Step 0 must show 0 for both blockers, and the last result must show 10 ingredients and 0 for everything else per tester. Then change `ROLLBACK` to `COMMIT` and run it again. Get the team's agreement before committing.
+2. Check `SHOW timezone;` is `Asia/Seoul`. In step 0 of the file, set `seed_base_date` to the day testers use the accounts and, if needed, `tester_pattern` and `reset_score_round`.
+3. Run the whole file on the production DB. It ends in `ROLLBACK`. Step 0 must show 0 for both blockers, and the last result must show 15 ingredients and 0 for everything else per tester (and 0 scores and reviews for `reset_score_round`). Then change `ROLLBACK` to `COMMIT` and run it again. Get the team's agreement before committing.
 4. Clear `/test` on the testers' devices (browser storage `remake.test.session`).
 
-Checked on the local DB in a rolled-back transaction (4 real users relabeled as tester01–04): every tester ended with 10 ingredients and 0 other rows, and `events`, `users`, and other users' recipes and ingredients did not change.
+Checked on the local DB in a rolled-back transaction (4 real users relabeled as tester01–04), when the seed was still 10 ingredients: every tester ended with 10 ingredients and 0 other rows, and `events`, `users`, and other users' recipes and ingredients did not change.

@@ -1,6 +1,6 @@
--- Usability test: clean tester01-20 before the 2nd round (12/7).
+-- Usability test: clean the test accounts before a round (by default tester01-20 before the 2nd round, 12/7).
 -- Deletes what testers made in the 1st round (recipes, meal plans, receipts, ingredients, cart, notifications,
--- generation usage) and puts back the same 10 seed ingredients the fridge gets at the first login.
+-- generation usage) and puts back the same 15 seed ingredients the fridge gets at the first login.
 -- Without this, the 2nd round starts with the 1st round's meal plan on the calendar, so the /test meal-plan task is
 -- checked automatically (#453) and the "평가 하기" toast shows before the tester makes a new plan (#472).
 --
@@ -9,14 +9,24 @@
 --   satisfaction scores, reviews, and bug reports.
 -- - events: no foreign keys, so the deletes below never touch them. Rounds are split by the period in the metric SQL.
 -- - test_satisfaction_scores / test_satisfaction_reviews / test_bug_reports: split by `round`.
+--   Scores and reviews of one round are deleted only when reset_score_round is set (step 3).
 -- - Onboarding (user_excluded_ingredients), plans (subscriptions, subscription_payments), admin grants (generation_quota_grants).
 --
 -- How to run
 -- 1. Save the 1st-round results first (usability_test_tasks.sql, usability_test_satisfaction.sql, usability_test_bug_reports.sql).
 -- 2. Check the DB time zone is Asia/Seoul (`SHOW timezone;`). LOCALTIMESTAMP below is the created/requested time.
--- 3. Set seed_base_date to the 2nd-round date (seed expiry dates count from it, as they count from the login day in the app).
+-- 3. Set the parameters in step 0.
+--    - tester_pattern: the accounts to clean. Default tester01-20 (the metric accounts). To include the smoke/spare
+--      accounts too, use '^tester(0[1-9]|1[0-9]|2[0-4])$' (tester01-24).
+--    - seed_base_date: the day testers use the accounts (seed expiry dates count from it, as they count from the login
+--      day in the app).
+--    - reset_score_round: leave NULL to keep every satisfaction score and review. Set it to a round (1 or 2) only when
+--      testers must submit that round again: the rating page sends a tester who already saved all 12 scores of the
+--      current round to the "already finished" notice. The round comes from the date (round 2 from 2026-12-07), so the
+--      2nd round starts empty without this. Deleted scores are lost, so do not set 1 after real 1st-round results exist.
 -- 4. Run the whole file. It ends with ROLLBACK, so nothing changes. Check the last result
---    (ingredients 10, everything else 0), then change ROLLBACK to COMMIT and run it again.
+--    (ingredients 15, everything else 0; scores and reviews of reset_score_round 0), then change ROLLBACK to COMMIT
+--    and run it again.
 -- 5. Clear /test on the testers' devices too (browser storage `remake.test.session`). The server cannot clear it.
 --    A session from another day resets itself when /test opens, but clearing it avoids any leftover state.
 --
@@ -26,14 +36,16 @@
 
 BEGIN;
 
--- 0. Targets and seed date ---------------------------------------------------
+-- 0. Targets and parameters ---------------------------------------------------
 CREATE TEMP TABLE cleanup_params ON COMMIT DROP AS
-SELECT DATE '2026-12-07' AS seed_base_date;
+SELECT '^tester(0[1-9]|1[0-9]|20)$'::text AS tester_pattern,
+	DATE '2026-12-07' AS seed_base_date,
+	NULL::smallint AS reset_score_round;
 
 CREATE TEMP TABLE cleanup_users ON COMMIT DROP AS
 SELECT id AS user_id, provider_user_id
 FROM users
-WHERE provider = 'TEST' AND provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$';
+WHERE provider = 'TEST' AND provider_user_id ~ (SELECT tester_pattern FROM cleanup_params);
 
 CREATE TEMP TABLE cleanup_recipes ON COMMIT DROP AS
 SELECT r.id FROM recipes r JOIN cleanup_users t ON t.user_id = r.user_id;
@@ -90,7 +102,13 @@ DELETE FROM receipts WHERE user_id IN (SELECT user_id FROM cleanup_users);
 DELETE FROM receipt_first_applications WHERE user_id IN (SELECT user_id FROM cleanup_users);
 DELETE FROM ingredients WHERE user_id IN (SELECT user_id FROM cleanup_users);
 
--- 4. Put back the 10 seed ingredients (same values as TestAccountFridgeSeed; unit and category from the catalog)
+-- 3-1. Satisfaction scores and reviews of reset_score_round (nothing when it is NULL)
+DELETE FROM test_satisfaction_scores
+WHERE user_id IN (SELECT user_id FROM cleanup_users) AND round = (SELECT reset_score_round FROM cleanup_params);
+DELETE FROM test_satisfaction_reviews
+WHERE user_id IN (SELECT user_id FROM cleanup_users) AND round = (SELECT reset_score_round FROM cleanup_params);
+
+-- 4. Put back the 15 seed ingredients (same values as TestAccountFridgeSeed; unit and category from the catalog)
 -- Unlike the app seed, no ingredient_added (is_seed=true) event is written. Seed events are excluded from the metrics anyway.
 INSERT INTO ingredients (user_id, category_id, receipt_item_id, name, storage, expiration_date, amount, initial_amount, unit, price, created_at, updated_at)
 SELECT t.user_id, c.category_id, NULL, s.name, s.storage, p.seed_base_date + s.expires_in_days, s.amount, s.amount, c.unit, NULL, LOCALTIMESTAMP, LOCALTIMESTAMP
@@ -106,11 +124,17 @@ CROSS JOIN (VALUES
 	('감자',     'PANTRY',    4::numeric, 20),
 	('당근',     'FRIDGE',    2::numeric, 10),
 	('김치',     'FRIDGE',  500::numeric, 30),
-	('닭가슴살', 'FREEZER', 400::numeric, 30)
+	('닭가슴살', 'FREEZER', 400::numeric, 30),
+	('소금',     'PANTRY',  500::numeric, 365),
+	('설탕',     'PANTRY', 1000::numeric, 365),
+	('간장',     'PANTRY',  500::numeric, 180),
+	('식용유',   'PANTRY',  900::numeric, 180),
+	('고추장',   'FRIDGE',  500::numeric, 180)
 ) AS s(name, storage, amount, expires_in_days)
 JOIN ingredient_catalog c ON c.name = s.name;
 
--- 5. Check: rows left per tester (ingredients 10, the rest 0; events and scores are kept)
+-- 5. Check: rows left per tester (ingredients 15, the rest 0; events and bug reports are kept,
+--    scores and reviews are kept except the reset_score_round ones)
 SELECT t.provider_user_id,
 	(SELECT COUNT(*) FROM ingredients x WHERE x.user_id = t.user_id) AS ingredients,
 	(SELECT COUNT(*) FROM recipes x WHERE x.user_id = t.user_id) AS recipes,
@@ -124,7 +148,10 @@ SELECT t.provider_user_id,
 	(SELECT COUNT(*) FROM ingredient_logs x WHERE x.user_id = t.user_id) AS ingredient_logs,
 	(SELECT COUNT(*) FROM manual_ingredient_expenses x WHERE x.user_id = t.user_id) AS expenses,
 	(SELECT COUNT(*) FROM events x WHERE x.user_id = t.user_id) AS events_kept,
-	(SELECT COUNT(*) FROM test_satisfaction_scores x WHERE x.user_id = t.user_id) AS scores_kept,
+	(SELECT COUNT(*) FROM test_satisfaction_scores x WHERE x.user_id = t.user_id AND x.round = 1) AS scores_round1,
+	(SELECT COUNT(*) FROM test_satisfaction_scores x WHERE x.user_id = t.user_id AND x.round = 2) AS scores_round2,
+	(SELECT COUNT(*) FROM test_satisfaction_reviews x WHERE x.user_id = t.user_id AND x.round = 1) AS reviews_round1,
+	(SELECT COUNT(*) FROM test_satisfaction_reviews x WHERE x.user_id = t.user_id AND x.round = 2) AS reviews_round2,
 	(SELECT COUNT(*) FROM test_bug_reports x WHERE x.user_id = t.user_id) AS bug_reports_kept
 FROM cleanup_users t
 ORDER BY t.provider_user_id;
