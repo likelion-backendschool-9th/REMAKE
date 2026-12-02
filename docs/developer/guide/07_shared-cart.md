@@ -4,7 +4,7 @@
 
 ## 범위
 
-장바구니(자동 담기, 수량 변경, 선택 삭제, 냉장고로 옮기기), 공유 공간(금주의 레시피 TOP 3, 인기·최신 목록, 공유 작성, 공유 상세·저장·신고, 작성자 수정·삭제 및 숨김 안내), 주간 순위 기록과 보상 작업. 별도 내 공유 글 목록·진입점·mine API의 FE 연동은 제외해요.
+장바구니(자동 담기, 같은 재료 묶어 보기, 레시피별 삭제, 선택 삭제, 냉장고로 옮기기), 공유 공간(금주의 레시피 TOP 3, 인기·최신 목록, 공유 작성, 공유 상세·저장·신고, 작성자 수정·삭제 및 숨김 안내), 주간 순위 기록과 보상 작업. 별도 내 공유 글 목록·진입점·mine API의 FE 연동은 제외해요.
 
 ## 화면
 
@@ -29,8 +29,9 @@
 | 위치 | 상단 탭 5번째 "장바구니" | 확정(피그마) |
 | 담기는 경로 | 자동으로만 담김: 식단표 생성 때 부족 재료, 내 레시피 저장 때 재료 보충으로 들어간 부족 재료, 공유 레시피 저장 때 내게 없는 재료. 직접 추가 없음 | 확정 |
 | 카테고리 | 담길 때 서버가 카테고리를 정해 저장 | 확정 |
-| 목록 | 행마다 체크박스·이미지·출처 레시피명·재료명+수량·"수량 변경". 같은 재료라도 출처 레시피가 다르면 따로 | 확정(피그마) |
-| 항목 조작 | 수량 변경 시트, 전체 선택(N건), "선택 삭제" → 삭제 모드(빨간 체크, "삭제 해제"로 되돌림) → "N개의 재료 삭제" | 확정(피그마) |
+| 목록 | 저장은 출처 레시피마다 따로 두고, 화면에서는 이름·단위가 같은 행을 한 줄로 묶어요(#499). 줄마다 체크박스·이미지·재료명+합계 수량·"레시피 확인"(줄에 레시피 이름 없음) | 확정(피그마, #499·#513) |
+| 레시피별 줄 | 레시피가 하나뿐인 재료를 포함해 모든 줄에서 "레시피 확인"을 누르면 레시피별 줄(레시피 이름·수량·빨간 "레시피 삭제")이 펼쳐지고 버튼이 "리스트 닫기"로 바뀌어요. "레시피 삭제"는 선택 삭제 API에 그 행 id 하나를 보내 그 행만 지워요. 합계가 줄고, 마지막 행을 지우면 줄도 사라져요. 수량 변경은 화면에서 없어졌어요 | 확정(피그마 `p7-장바구니-레시피 리스트 펼치기`, 12-02) / 확인 창·`cart_items_deleted` 전송은 #513에서 준호 님이 정함 |
+| 항목 조작 | 전체 선택(N건, 묶은 줄 수), "선택 삭제" → 삭제 모드(빨간 체크, "삭제 해제"로 되돌림) → "N개의 재료 삭제" | 확정(피그마) / 확정 시안의 오른쪽 위 "재료 삭제"가 이름만 바뀐 것인지는 #513에서 정함 |
 | 냉장고에 추가 | "N개의 재료 냉장고에 추가" → 입력 없이 냉장고로. 보관 위치·소비기한은 카테고리 기본값, 가격 없음. 넣은 항목은 장바구니에서 빠지고 "냉장고에 N개 넣었어요" 토스트 | 확정 / 토스트는 화면 대기 |
 | 영수증 자동 차감 | 최종 등록 재료명·단위가 같은 본인 행을 ID 순으로 잔량까지만 차감. 초과분·불일치는 무시, 0이면 삭제 | #57·#314 / API 연결 #315·화면 #102 |
 | 빈 목록 | "장바구니가 비어있습니다", 버튼 비활성 | 확정(피그마) |
@@ -77,9 +78,9 @@
 | 번호 | 메서드 | 경로 | 설명 | 요청 | 응답 | 관련 테이블 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 45 | GET | `/user/cart-items` | 장바구니 목록 | `-` | `200 { items: [{ id, recipeId, recipeTitle, name, categoryCode, imageUrl, amount, unit }] }` | cart_items, recipes |
-| 46 | PATCH | `/user/cart-items/{id}` | 수량 변경 | `{ amount }` | `200 { id, amount, unit }` | cart_items |
+| 46 | PATCH | `/user/cart-items/{id}` | 수량 변경. 서버에는 남지만 #513 뒤 장바구니 화면에서는 부르지 않음 | `{ amount }` | `200 { id, amount, unit }` | cart_items |
 | 47 | POST | `/user/cart-items/move-to-fridge` | 고른 항목을 입력 없이 냉장고에 넣음. 보관 위치·소비기한은 카테고리 기본값, 가격 없음(11/21 답 31). 넣은 항목은 장바구니에서 빠짐(API 답 3) | `{ ids: [] }` | `200 { addedCount }` | cart_items, ingredients, ingredient_categories |
-| 48 | POST | `/user/cart-items/delete` | 선택 삭제 | `{ ids: [] }` | `204` | cart_items |
+| 48 | POST | `/user/cart-items/delete` | 선택 삭제. 레시피별 줄의 "레시피 삭제"도 id 하나로 부름(#513) | `{ ids: [] }` | `204` | cart_items |
 | 49 | GET | `/user/shared-recipes/weekly-top` | 이번 주 유효 저장 1건 이상인 공개 글 중 최대 3개. 대상이 부족하면 0~2개만 반환 | `-` | `200 { items: [{ rank, id, title, imageUrl, ingredientSummary, extraIngredientCount }] }` | shared_recipes, saved_recipes |
 | 50 | GET | `/user/shared-recipes/ranking` | 인기순 = 이번 주 유효 저장 1건 이상인 공개 글 중 최대 100개, 순위 변동은 지난주 순위와 비교. 최신순 = 저장 수와 관계없이 전체 공개 글의 공유 시각순, 순위 대신 "—" | `?sort=popular\|latest &q= &page=0&size=20` | `200 { weekLabel, content: [{ id, rank?, rankChange?, title, imageUrl, ingredientSummary, extraIngredientCount, sharedAt }], page, size, totalElements, hasNext }` | shared_recipes, saved_recipes, shared_recipe_weekly_ranks |
 | 51 | POST | `/user/shared-recipes` | 공유. 제목·사진 1장 필수, 확인 모달 없음(11/21 답 19). 같은 레시피는 한 주에 한 번(11/21 답 17) | `multipart image + payload { recipeId, title }` | `201 { id }` | shared_recipes |
@@ -111,7 +112,7 @@
 
 - 장바구니는 자동으로만 담겨요: 식단표 생성(05)의 부족 재료, 재료 보충으로 만든 내 레시피 저장(04), 공유 레시피 저장(53). 담을 때 서버가 카테고리를 정해요.
 - 결정 [#46](https://github.com/likelion-backendschool-9th/REMAKE/issues/46): 담기는 `AddCartItemsUseCase` 하나로 하고, 이 UseCase만 `cart_item_added`를 발행해요(`cart_source` = meal_plan·own_recipe·shared_recipe, `item_count` = 넣은 행 수). 넣은 행이 0이면 발행하지 않고, 부르는 쪽(식단표·레시피 API)은 따로 발행하지 않아요.
-- 같은 재료라도 출처 레시피가 다르면 행을 따로 둬요.
+- 같은 재료라도 출처 레시피가 다르면 행을 따로 둬요. 화면에서만 이름·단위로 묶어 보여 주고, 레시피별 줄에서 행 하나씩 지울 수 있어요(#499·#513).
 - 냉장고로 옮기기(API 47): 카테고리 기본 보관 위치·보관 일수로 채우고 가격은 비워요. 02의 `RegisterCartIngredientsUseCase`로 수량을 보존해 등록하고 성공한 행을 지워요. 등록·삭제는 같은 트랜잭션이며 E22는 출처 `cart`·화면 `cart_list`, E82는 실제 등록 행 수·전체 선택 여부를 기록해요.
 - 영수증 등록(03)은 #57 최신 결정에 따라 이름·단위가 같은 본인 행을 자동 차감해요. 등록 API는 아래 영수증 연동 계약을 사용해요(#315).
 - 공유는 내가 만든 레시피만, 같은 레시피는 한 주(월요일 시작)에 한 번. 사진 1장·제목 필수, 확인 모달 없음. 완전 익명이라 사용자 API 응답에는 작성자 정보를 넣지 않아요(어드민 API 66·71은 신고·보상 처리를 위해 작성자 회원 번호만 내려줘요).
@@ -180,8 +181,8 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | E62 | `cart_item_added` | 부족한 재료가 장바구니에 담겼을 때(담은 경로당 1건) | cart_source, item_count | BE | P1 | 34·53 레시피 저장, 38 식단표 생성 |
 | E63 | `cart_viewed` | 장바구니가 열릴 때 | item_count | FE | P1 | 56 POST /user/events(프론트 전송) |
-| E64 | `cart_amount_changed` | 수량 변경 시트에서 확인을 눌렀을 때 | 공통 속성만 | FE | P2 | 56 POST /user/events(프론트 전송) |
-| E65 | `cart_items_deleted` | 삭제 모드에서 고른 항목을 지웠을 때 | deleted_count, was_select_all | FE | P1 | 56 POST /user/events(프론트 전송) |
+| E64 | `cart_amount_changed` | 수량 변경 시트에서 확인을 눌렀을 때. #513 뒤 화면에 수량 변경이 없어 보내지 않음(목록에는 남김) | 공통 속성만 | FE | P2 | 56 POST /user/events(프론트 전송) |
+| E65 | `cart_items_deleted` | 삭제 모드에서 고른 항목을 지웠을 때. "레시피 삭제"에서도 보낼지(`deleted_count: 1`)는 #513에서 정함 | deleted_count, was_select_all | FE | P1 | 56 POST /user/events(프론트 전송) |
 | E82 | `cart_moved_to_fridge` | "N개의 재료 냉장고에 추가"로 냉장고에 넣었을 때 | moved_count, was_select_all | BE | P1 | 47 장바구니 → 냉장고 |
 | E69 | `ranking_viewed` | 금주의 레시피 TOP 3나 이번 주 레시피 랭킹이 보일 때, 정렬·검색을 바꿨을 때 | ranking_view, ranking_sort, query_used | FE | P1 | 56 POST /user/events(프론트 전송) |
 | E70 | `shared_recipe_viewed` | 공유 레시피 상세가 열릴 때 | shared_recipe_id, view_from, rank_bucket | FE | P1 | 56 POST /user/events(프론트 전송) |
@@ -193,7 +194,7 @@
 ## 체크리스트
 
 - [ ] 세 경로 자동 담기와 `cart_item_added` 한 번만 발행
-- [ ] 수량 변경·선택 삭제·냉장고로 옮기기(기본값 채움)
+- [ ] 같은 재료 묶어 보기·레시피별 삭제·선택 삭제·냉장고로 옮기기(기본값 채움)
 - [ ] 영수증 자동 차감·이름/단위별 합산·잔량 상한·실패 시 전체 롤백 연결
 - [ ] 공유 한 주 한 번, 사진·제목 필수, 작성자 정보 없음
 - [ ] 공유 저장(원본)·취소, 저장 수, 부족 재료 장바구니

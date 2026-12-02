@@ -26,6 +26,7 @@ Source of truth: the Korean "Remake event definition (Figma-based)" v2 (2026-11-
 - **Retention**: raw events are kept 180 days. On account deletion only `user_id` stays (`events.user_id` has no foreign key). There is no daily aggregation table for now: compute the metrics below directly from `events` (the operator page a1-a3 and a6 query them through APIs 61-64); decide on a daily table during development.
 - Decision [#46](https://github.com/likelion-backendschool-9th/REMAKE/issues/46): `cart_item_added` (E62) is emitted only by `AddCartItemsUseCase`, once per call that inserts rows. Record `cart_source` (`meal_plan`, `own_recipe`, `shared_recipe`) and `item_count` (inserted rows, not groups or summed quantities). Emit nothing if the inserted count is 0. The calling meal-plan and recipe APIs do not emit it themselves. Never record a rolled-back add.
 - Meal-plan generation (API 38) is asynchronous: emit `meal_plan_generated` (E53) and `meal_plan_generate_failed` (E54) when the server job ends, not when API 38 replies 202. E54 `error_code` is `MEAL_PLAN_NO_INGREDIENTS` or an `AI_*` code. `notification_sent` (E66) also covers meal-plan notifications (`notification_type` `meal_plan_completed` / `meal_plan_failed`, `batch_count` 1); the banner and list events (E67, E68) count them too. On E53/E54, `duration_ms` runs from accepting API 38 to the job end.
+- Cart per-recipe rows ([#513](https://github.com/likelion-backendschool-9th/REMAKE/issues/513), Figma confirmed 2026-12-02): the cart screen replaces amount change with "레시피 삭제", so the frontend stops sending `cart_amount_changed` (E64). Keep E64 in the catalog and keep catalog counts unchanged; API 46 stays on the server. Whether "레시피 삭제" sends `cart_items_deleted` (E65) with `deleted_count: 1`, `was_select_all: false` is pending (`@JUNHORANG`, #513). If it does, those deletions count in M12's secondary user-deleted share.
 
 ## Common fields and user attributes
 
@@ -158,8 +159,8 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | E62 | `cart_item_added` | SERVER | P1 | cart_source, item_count | M12 | 34 `PUT /user/saved-recipes/{recipeId}`<br>53 `PUT /user/shared-recipes/{id}/save`<br>38 `POST /user/meal-plans/generate`<br>42 `POST /user/meal-plan-slots/{slotId}/replace` | 최유리 |
 | E63 | `cart_viewed` | CLIENT | P1 | item_count | M15 | 56 (frontend) | frontend (assigned by 이준호) |
-| E64 | `cart_amount_changed` | CLIENT | P2 | (common only) | - | 56 (frontend) | frontend (assigned by 이준호) |
-| E65 | `cart_items_deleted` | CLIENT | P1 | deleted_count, was_select_all | M12 | 56 (frontend) | frontend (assigned by 이준호) |
+| E64 | `cart_amount_changed` | CLIENT | P2 | (common only) | - | 56 (frontend). Not sent after #513: the cart screen has no amount change | frontend (assigned by 이준호) |
+| E65 | `cart_items_deleted` | CLIENT | P1 | deleted_count, was_select_all | M12 | 56 (frontend). Per-recipe "레시피 삭제" pending in #513 | frontend (assigned by 이준호) |
 | E82 | `cart_moved_to_fridge` | SERVER | P1 | moved_count, was_select_all | M12 | 47 `POST /user/cart-items/move-to-fridge` | 최유리 |
 
 ### Notifications

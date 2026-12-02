@@ -61,7 +61,7 @@ WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/19
 | `cook_deduct_viewed` | 레시피 FE | |
 | `cook_feedback_answered` | 레시피 FE | E50 |
 | `cart_viewed` | 장바구니 FE | |
-| `cart_amount_changed` | 장바구니 FE | |
+| `cart_amount_changed` | 장바구니 FE | #513부터 화면에 수량 변경이 없어 보내지 않음 |
 | `cart_items_deleted` | 장바구니 FE | |
 | `notification_banner_clicked` | 알림 FE | |
 | `ranking_viewed` | 공유 FE | |
