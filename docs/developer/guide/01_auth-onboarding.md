@@ -50,7 +50,7 @@
 | 계정 연결 | 제공자를 바꿔 로그인하면 다른 계정(자동 합치기 없음) | 제안 |
 | 로그아웃 | 확인 모달("로그아웃을 하시면 서비스를 이어서 사용하실 수 없습니다") → 리프레시 토큰 삭제, 쿠키 2개 삭제 | 확정(피그마) |
 | 계정 삭제 흐름 | 설정 > 계정 삭제 → 확인 모달 → 카카오·구글은 이메일 인증번호 화면, 네이버는 재인증. 성공하면 쿠키를 지우고 로그인 화면으로 | 확정 |
-| 인증번호 | 6자리, 이메일로 발송, 5분 유효(타이머 04:59), "재전송 하기"로 새 번호. 같은 번호를 5회 넘게 틀리면 그 번호는 못 쓰고 다시 받아야 함. 오류(틀림·만료·횟수 초과)는 오류 토스트로 보여줌(문구는 에러 정의서 그대로, 11/22 결정으로 6칸 아래 빨간 글자에서 바꿈) | 확정 |
+| 인증번호 | 6자리, 이메일로 발송, 5분 유효(타이머 04:59), "재전송 하기"로 새 번호. 같은 번호를 5번 틀리면 그 번호는 못 쓰고, 그때부터 10분 동안은 재전송과 삭제도 막힘(`DELETION_CODE_LOCKED`, #442). 10분 뒤 새 번호를 받음. 오류(틀림·만료·횟수 초과)는 오류 토스트로 보여줌(문구는 에러 정의서 그대로, 11/22 결정으로 6칸 아래 빨간 글자에서 바꿈) | 확정 |
 | 탈퇴용 이메일 | 카카오는 비즈앱으로 로그인 때 이메일 필수 동의, 구글은 기본 제공. 그래도 없으면 ACCOUNT_EMAIL_MISSING(고객 문의 안내) | 확정 |
 | 네이버 재인증 | 지금 계정과 다른 네이버 계정으로 인증하면 삭제하지 않고 설정으로(REAUTH_ACCOUNT_MISMATCH) | 확정 |
 | 재인증 취소 | 소셜 인증을 취소하면 삭제하지 않고 설정으로 | 제안 |
@@ -109,7 +109,7 @@
 - 온보딩은 p1.2 완료 때 `PUT /user/onboarding` 한 번으로 가구원 수와 제외 재료를 같이 저장해요. 건너뛰기 버튼은 없어요.
 - 프론트(#96): p1.1에서 넣은 가구원 수는 이 탭의 sessionStorage에 두었다가 p1.2 "완료" 때 고른 재료와 함께 API 4로 보내요. p1.2 주소로 바로 들어와 가구원 수가 없으면 p1.1로 돌려보내요. 저장되면 냉장고로 옮겨 가고, 뒤로 가기로 완료 화면에 돌아오지 않아요. 실패하면 서버 문구로 토스트를 띄우고 그 화면에 남아요.
 - 제외 재료는 칩 19개 코드(`allergenCodes`)로 주고받아요. 코드 목록은 ERD 부록 B, 화면은 프론트 상수예요.
-- 계정 삭제: 카카오·구글은 `POST /user/account/deletion-code`로 이메일 인증번호를 보내고 `POST /user/account/deletion` `{ method: "EMAIL_CODE", code }`로 확인해요. 인증번호는 해시만 `account_deletion_requests`에 저장하고, 재전송하면 새 행을 만들어요(5분 유효, 5회 넘게 틀리면 그 번호는 잠금).
+- 계정 삭제: 카카오·구글은 `POST /user/account/deletion-code`로 이메일 인증번호를 보내고 `POST /user/account/deletion` `{ method: "EMAIL_CODE", code }`로 확인해요. 인증번호는 해시만 `account_deletion_requests`에 저장하고, 재전송하면 새 행을 만들어요(5분 유효). 5번째로 틀리면 그 번호를 잠그고 `locked_at`에 시각을 남겨, 그때부터 10분 동안은 재전송(API 9)과 삭제 확인(API 10)을 모두 `DELETION_CODE_LOCKED`(429)로 거절해요(#442). 10분이 지나면 새 번호를 받을 수 있고, 잠긴 옛 번호는 유효 시간도 지나 `DELETION_CODE_EXPIRED`예요.
 - 네이버는 확인 모달 뒤 재인증(`auth_type=reauthenticate`)을 거쳐 `{ method: "REAUTH", oauthCode, redirectUri }`로 보내요. 지금 계정과 다른 네이버 계정이면 `REAUTH_ACCOUNT_MISMATCH`로 삭제하지 않아요.
 - 탈퇴 처리: `users`는 `provider_user_id`·`email`을 비우고 `deleted_at`을 기록해 남겨요. 제외 재료·토큰·인증번호·냉장고 재료·사용 기록·영수증·식단표·장바구니·알림·`subscription_payments`는 지우고, 레시피는 남기고, 작성자가 지우지 않은 공유 레시피만 익명으로 남겨요(11/24 약관·#339). 구독은 바로 끝내요(ENDED, billingKey 비움).
 - 인증번호 메일 발송 코드는 포트 뒤 어댑터에 둬요. `SMTP_HOST`가 비면 mock(로컬·test는 번호만 로그, 이메일은 안 남김), 채워지면 SMTP(`SmtpDeletionCodeMailAdapter`)로 보냅니다. `SMTP_HOST`·`SMTP_PORT`·`SMTP_USERNAME`·`SMTP_PASSWORD`·`SMTP_FROM`·`SMTP_STARTTLS`는 `compose.prod.yml`·`prod.env.example`에 있고, 서버 `.env`는 배포 담당(@Yunsu0407)이 머지 전에 채웁니다.

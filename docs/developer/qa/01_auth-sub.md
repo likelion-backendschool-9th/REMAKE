@@ -75,7 +75,7 @@ v3에서 사라진 것: `/user/settings`, `/user/account/withdrawal/start·verif
 | AUTH-45 | 10 | 올바른 번호 | 삭제 | 204, 쿠키 삭제, 로그인 화면으로. 이벤트 `account_deletion_requested`(요청 도착 때, 확인 전) + `account_deleted`(`tenure_days`·`deletion_method`) | A, E, V | 확정 | P0 | E17, E18 |
 | AUTH-46 | 10 | 틀린 번호 | 삭제 | 400 `DELETION_CODE_INVALID`(`details.remainingAttempts`), 시도 횟수 +1, 오류 토스트 | A, E | 확정 | P0 | |
 | AUTH-47 | 10 | 5분 지난 번호 | 삭제 | 400 `DELETION_CODE_EXPIRED`, "재전송 하기"로 새 번호 | A, E | 확정 | P0 | |
-| AUTH-48 | 10 | 같은 번호를 5회 넘게 틀림 | 6번째 | 429 `DELETION_CODE_LOCKED`. 그 번호는 맞게 입력해도 쓸 수 없고 재전송하면 새 행(시도 0부터) | A, E | 확정 | P0 | |
+| AUTH-48 | 9, 10 | 같은 번호를 4번 틀림 | 5번째 오답, 그 뒤 10분 안에 재전송·삭제, 10분 뒤 재전송 | 5번째 오답에 429 `DELETION_CODE_LOCKED`("입력 횟수를 넘었어요. 10분 뒤에 다시 시도해 주세요"). 그때부터 10분 동안 재전송(9)과 삭제(10)도 429. 10분 뒤 재전송하면 새 행(시도 0부터), 잠긴 옛 번호는 `DELETION_CODE_EXPIRED`로 못 씀 | A, E | 확정(#442) | P0 | #442 |
 | AUTH-49 | 9 | 재전송 | 두 번 발송 | 새 행이 생기고 이전 번호는 못 쓴다(최신 번호만 유효하다) | A, D | 확정/확인 | P1 | |
 | AUTH-50 | 10 | 네이버 회원, 같은 네이버 계정으로 재인증 | 삭제 | 204. `{method:"REAUTH", oauthCode, redirectUri}` | A, E | 확정 | P0 | |
 | AUTH-51 | 10 | 네이버 회원, **다른** 네이버 계정으로 재인증 | 삭제 | 403 `REAUTH_ACCOUNT_MISMATCH`, 삭제하지 않고 설정으로 | A, E | 확정 | P0 | |

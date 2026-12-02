@@ -28,7 +28,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   ACCOUNT_EMAIL_MISSING: "인증번호를 보낼 이메일이 없어요",
   DELETION_CODE_INVALID: "인증번호가 맞지 않아요",
   DELETION_CODE_EXPIRED: "인증번호 유효 시간이 지났어요. 다시 받아 주세요",
-  DELETION_CODE_LOCKED: "입력 횟수를 넘었어요. 인증번호를 다시 받아 주세요",
+  DELETION_CODE_LOCKED: "입력 횟수를 넘었어요. 10분 뒤에 다시 시도해 주세요",
   ALREADY_SUBSCRIBED: "이미 구독 중이에요",
   SUBSCRIPTION_NOT_FOUND: "구독 중인 멤버십이 없어요",
   BILLING_AUTH_FAILED: "카드 등록에 실패했어요. 다시 시도해 주세요",

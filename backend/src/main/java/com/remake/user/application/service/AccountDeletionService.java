@@ -133,6 +133,7 @@ public class AccountDeletionService
 			throw new BusinessException(ErrorCode.ACCOUNT_EMAIL_MISSING);
 		}
 		LocalDateTime now = LocalDateTime.now(clock);
+		rejectIfDeletionLocked(userId, now);
 		String plainCode = generateCode();
 		AccountDeletionRequest request = AccountDeletionRequest.issue(userId, hash(plainCode),
 				now.plusMinutes(AccountDeletionRequest.VALID_MINUTES), now);
@@ -196,22 +197,25 @@ public class AccountDeletionService
 				|| plainCode.length() != 6) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "인증번호 6자리를 입력해 주세요.");
 		}
+		LocalDateTime now = LocalDateTime.now(clock);
+		rejectIfDeletionLocked(user.id(), now);
 		AccountDeletionRequest request = loadAccountDeletionRequestPort.findLatestOpenByUserId(user.id())
 				.orElseThrow(() -> new BusinessException(ErrorCode.DELETION_CODE_INVALID,
 						ErrorCode.DELETION_CODE_INVALID.getMessage(),
 						Map.of("remainingAttempts", AccountDeletionRequest.MAX_WRONG_ATTEMPTS)));
 
-		LocalDateTime now = LocalDateTime.now(clock);
-		if (request.isLocked()) {
-			throw new BusinessException(ErrorCode.DELETION_CODE_LOCKED);
-		}
+		// 잠금 10분이 지난 옛 번호는 유효 시간(5분)도 지났으므로 EXPIRED로 새 번호를 받게 한다.
 		if (request.isExpired(now)) {
 			throw new BusinessException(ErrorCode.DELETION_CODE_EXPIRED);
 		}
+		if (request.isLocked()) {
+			throw new BusinessException(ErrorCode.DELETION_CODE_LOCKED);
+		}
 		if (!request.codeHash().equals(hash(plainCode))) {
 			// 바깥 TX 롤백과 무관하게, 동시에 틀려도 attempts가 겹치지 않게 DB에서 +1 한다.
+			// 5번째 오답이면 같은 UPDATE가 locked_at을 남겨 10분 잠금이 시작된다(#442).
 			OptionalInt updatedAttempts = requiresNewTransaction.execute(status ->
-					saveAccountDeletionRequestPort.incrementWrongAttempts(request.id()));
+					saveAccountDeletionRequestPort.incrementWrongAttempts(request.id(), now));
 			if (updatedAttempts == null || updatedAttempts.isEmpty()) {
 				throw new BusinessException(ErrorCode.DELETION_CODE_LOCKED);
 			}
@@ -225,6 +229,15 @@ public class AccountDeletionService
 		}
 		request.markVerified(now);
 		saveAccountDeletionRequestPort.save(request);
+	}
+
+	/** 인증번호를 5번 틀린 뒤 10분 동안은 재전송과 삭제 확인을 모두 막는다(#442). */
+	private void rejectIfDeletionLocked(Long userId, LocalDateTime now) {
+		loadAccountDeletionRequestPort.findLatestLockedAt(userId)
+				.filter(lockedAt -> AccountDeletionRequest.isLockActive(lockedAt, now))
+				.ifPresent(lockedAt -> {
+					throw new BusinessException(ErrorCode.DELETION_CODE_LOCKED);
+				});
 	}
 
 	private void verifyNaverReauth(User user, String oauthCode, String redirectUri, String state) {

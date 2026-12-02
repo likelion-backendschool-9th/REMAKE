@@ -104,7 +104,7 @@ Used by the fridge filter, spending-pattern ratios, expiry estimation (receipts 
 - Login failure: `OAUTH_FAILED` (401) as a toast. A user cancel is not counted as a failure.
 - Logout: confirm modal → delete the refresh token and both cookies.
 - **Account deletion**: settings → confirm modal → Kakao and Google get a 6-digit email code; Naver re-authenticates. On success clear the cookies and go to login.
-  - Code: 6 digits by email, valid 5 min (timer 04:59), "재전송 하기" sends a new code. More than 5 wrong attempts kills that code. Errors (wrong, expired, too many attempts) show as an error toast with the texts in errors.md (11/22; replaces the red text under the 6 boxes).
+  - Code: 6 digits by email, valid 5 min (timer 04:59), "재전송 하기" sends a new code. The 5th wrong attempt kills that code and starts a 10-minute lock: until it ends, both "재전송 하기" and deletion answer `DELETION_CODE_LOCKED` (#442, decided 2026-12-01). After the 10 minutes, get a new code; the locked code stays unusable. Errors (wrong, expired, too many attempts) show as an error toast with the texts in errors.md (11/22; replaces the red text under the 6 boxes).
   - Email: Kakao requires email consent at login (biz app); Google always provides it. If still missing, `ACCOUNT_EMAIL_MISSING` (contact support).
   - Naver with a different Naver account: do not delete, back to settings (`REAUTH_ACCOUNT_MISMATCH`). Canceling re-authentication: do not delete (proposal).
   - Unlink the provider on deletion; if unlinking fails, still delete and log it (proposal).

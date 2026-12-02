@@ -13,7 +13,7 @@ public interface SaveAccountDeletionRequestPort {
 	 * 틀린 시도를 DB에서 원자적으로 +1 한다. verified이거나 이미 잠긴 행이면 empty.
 	 * 바깥 트랜잭션과 분리된 REQUIRES_NEW 안에서 호출한다.
 	 */
-	OptionalInt incrementWrongAttempts(Long id);
+	OptionalInt incrementWrongAttempts(Long id, LocalDateTime now);
 
 	void deleteAllByUserId(Long userId);
 

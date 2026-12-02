@@ -57,7 +57,7 @@ public enum ErrorCode {
 	REAUTH_ACCOUNT_MISMATCH(HttpStatus.FORBIDDEN, "지금 로그인한 계정으로 다시 인증해 주세요"),
 	DELETION_CODE_INVALID(HttpStatus.BAD_REQUEST, "인증번호가 맞지 않아요"),
 	DELETION_CODE_EXPIRED(HttpStatus.BAD_REQUEST, "인증번호 유효 시간이 지났어요. 다시 받아 주세요"),
-	DELETION_CODE_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "입력 횟수를 넘었어요. 인증번호를 다시 받아 주세요"),
+	DELETION_CODE_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "입력 횟수를 넘었어요. 10분 뒤에 다시 시도해 주세요"),
 	ALREADY_SUBSCRIBED(HttpStatus.CONFLICT, "이미 구독 중이에요"),
 	SUBSCRIPTION_NOT_FOUND(HttpStatus.NOT_FOUND, "구독 중인 멤버십이 없어요"),
 	BILLING_AUTH_FAILED(HttpStatus.BAD_REQUEST, "카드 등록에 실패했어요. 다시 시도해 주세요"),

@@ -23,7 +23,7 @@
 | 1 | `users` | Members | Social login members and settings screen values | 1 login/settings | 이준호 | 14 |
 | 2 | `user_excluded_ingredients` | Excluded ingredients (allergies) | "Ingredients to exclude from recipes" chosen in onboarding/settings | 1 login/settings | 이준호 | 2 |
 | 3 | `refresh_tokens` | Refresh tokens | Login refresh tokens (hash). Deleted on logout | 1 login/settings | 이준호 | 5 |
-| 4 | `account_deletion_requests` | Account deletion codes | 6-digit email codes for Kakao/Google withdrawal | 1 login/settings | 이준호 | 7 |
+| 4 | `account_deletion_requests` | Account deletion codes | 6-digit email codes for Kakao/Google withdrawal | 1 login/settings | 이준호 | 8 |
 | 5 | `subscriptions` | Subscriptions | Premium subscription (Toss Payments card auto-billing). One row per subscription; at most one unfinished subscription per member | 1 login/settings | 이준호 | 12 |
 | 6 | `subscription_payments` | Subscription payments | One row per first payment and per monthly auto-payment (success or failure). A failed first payment does not create a row (E85 only) | 1 login/settings | 이준호 | 12 |
 | 7 | `ingredient_categories` | Ingredient categories | 12 categories (image, default storage, default shelf life) | 2 fridge | 김재연 | 7 |
@@ -467,8 +467,9 @@ Login refresh tokens (stored as a hash). The row is deleted on logout. Owner 이
 | `user_id` | bigint | FK | users | no |  | Member |
 | `code_hash` | varchar |  |  | no |  | Code hash (never store the code) |
 | `expires_at` | timestamp |  |  | no |  | Expiry (5 minutes after sending) |
-| `attempts` | int |  |  | no | 0 | Wrong attempts (locked after more than 5). No screen text for it |
+| `attempts` | int |  |  | no | 0 | Wrong attempts (the code is locked at 5). No screen text for it |
 | `verified_at` | timestamp |  |  | yes |  | Successful verification time |
+| `locked_at` | timestamp |  |  | yes |  | Time of the 5th wrong attempt (V42, #442). Resend and deletion are refused for 10 minutes after it. NULL for rows locked before V42 |
 | `created_at` | timestamp |  |  | no |  | Sent time. A resend creates a new row |
 
 ### 5. `subscriptions` (Subscriptions)
