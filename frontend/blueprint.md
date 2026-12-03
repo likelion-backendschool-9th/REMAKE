@@ -404,3 +404,7 @@ Contract: [`docs/agent/spec/events.md`](../docs/agent/spec/events.md). Backend s
 
 - The requester relayed the Operator’s oral agreement on 2026-12-02: use the #463 revision for the portfolio test with document effective date 2026-12-02 (deployment). Unfavorable owner restrictions and 30-day cleanup take effect 2027-01-01 via `restrictions-effective-on`, announced in the public revision (30-day notice). The requester updates Notion separately.
 - Public legal pages keep the stable TERMS_OF_SERVICE and PRIVACY_POLICY exports; their contents now include hidden-post restrictions/30-day retention. No route or consent UI is added. Backend application.yml enables the policy; verify compatible deployment and original hide timestamps before rollout.
+
+### Zero-save popular discovery (#567)
+
+Popular shows ranked TOP 100 followed by zero-save visible posts with rank/rankChange null (“—”), ordered newest first. Preserve server order and follow nextCursor across ranked/unranked groups; do not infer an end at rank 100 or assign ranks locally. TOP 3 and rewards remain eligible-only. Empty list says “표시할 공유 레시피가 없어요”; empty TOP 3 says “이번 주 순위에 오른 레시피가 아직 없어요”. Existing LoadMore and detail links apply to both groups.

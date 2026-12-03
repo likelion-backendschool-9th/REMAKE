@@ -53,7 +53,8 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 		save(current, reader, monday);
 		request(get(ROOT + "/ranking"))
 				.andExpect(jsonPath("$.content[0].id").value(current))
-				.andExpect(jsonPath("$.totalElements").value(1));
+				.andExpect(jsonPath("$.totalElements").value(2))
+				.andExpect(jsonPath("$.content[1].rank").value(nullValue()));
 		request(get(ROOT + "/weekly-top"))
 				.andExpect(jsonPath("$.items[0].id").value(current));
 	}
@@ -67,7 +68,7 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 		request(get(ROOT + "/ranking")).andExpect(jsonPath("$.content[0].id").value(first));
 		request(delete(ROOT + "/" + first + "/save")).andExpect(jsonPath("$.saved").value(false));
 		request(get(ROOT + "/ranking")).andExpect(jsonPath("$.content[0].id").value(second))
-				.andExpect(jsonPath("$.totalElements").value(1));
+				.andExpect(jsonPath("$.totalElements").value(2));
 		request(get(ROOT + "/weekly-top")).andExpect(jsonPath("$.items.length()").value(1))
 				.andExpect(jsonPath("$.items[0].id").value(second));
 		request(put(ROOT + "/" + first + "/save")).andExpect(jsonPath("$.saved").value(true));
@@ -198,7 +199,7 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 				createUser(), recipeId, now);
 		request(get(ROOT + "/ranking"))
 				.andExpect(jsonPath("$.content[0].id").value(second))
-				.andExpect(jsonPath("$.totalElements").value(1));
+				.andExpect(jsonPath("$.totalElements").value(2));
 	}
 
 	@Test
@@ -247,7 +248,7 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 공유글이_3개이상이어도_이번주_유효저장이_없으면_랭킹은_비고_최신순에는_남는다() throws Exception {
+	void 이번주_유효저장이_없어도_인기목록에_순위없이_보이고_TOP3에는_없다() throws Exception {
 		post("저장 없음", monday.minusWeeks(3));
 		Long old = post("지난주 저장만", monday.minusWeeks(2));
 		Long own = post("본인 저장만", monday.minusWeeks(1));
@@ -255,8 +256,11 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 		save(own, author, now);
 		request(get(ROOT + "/weekly-top")).andExpect(jsonPath("$.items").isEmpty());
 		request(get(ROOT + "/ranking"))
-				.andExpect(jsonPath("$.content").isEmpty())
-				.andExpect(jsonPath("$.totalElements").value(0))
+				.andExpect(jsonPath("$.content.length()").value(3))
+				.andExpect(jsonPath("$.content[0].rank").value(nullValue()))
+				.andExpect(jsonPath("$.content[0].rankChange").value(nullValue()))
+				.andExpect(jsonPath("$.content[0].id").value(own))
+				.andExpect(jsonPath("$.totalElements").value(3))
 				.andExpect(jsonPath("$.hasNext").value(false));
 		request(get(ROOT + "/ranking").param("sort", "latest"))
 				.andExpect(jsonPath("$.totalElements").value(3));
@@ -278,9 +282,10 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.items[1].id").value(one))
 				.andExpect(jsonPath("$.items[1].rank").value(2));
 		request(get(ROOT + "/ranking"))
-				.andExpect(jsonPath("$.totalElements").value(2))
+				.andExpect(jsonPath("$.totalElements").value(4))
 				.andExpect(jsonPath("$.content[0].rank").value(1))
-				.andExpect(jsonPath("$.content[1].rank").value(2));
+				.andExpect(jsonPath("$.content[1].rank").value(2))
+				.andExpect(jsonPath("$.content[2].rank").value(nullValue()));
 	}
 
 	@Test
@@ -353,6 +358,7 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 			save(id, reader, now);
 			original.add(id);
 		}
+		Long zero = post("무순위 추가 글", monday);
 		String cursor = nextCursor(get(ROOT + "/ranking").param("cursor", "").param("size", "10"));
 		save(original.get(100), createUser(), now);
 		var received = new java.util.ArrayList<Long>(original.subList(0, 10));
@@ -362,9 +368,11 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 			var page = JSON.readTree(body);
 			page.path("content").forEach(item -> received.add(item.path("id").asLong()));
 			cursor = page.path("hasNext").asBoolean() ? page.path("nextCursor").asString() : null;
-			assertThat(received.size()).isLessThanOrEqualTo(100);
+			assertThat(received.size()).isLessThanOrEqualTo(101);
 		}
-		assertThat(received).containsExactlyElementsOf(original.subList(0, 100));
+		var expected = new java.util.ArrayList<>(original.subList(0, 100));
+		expected.add(zero);
+		assertThat(received).containsExactlyElementsOf(expected);
 	}
 
 	@Test
@@ -445,7 +453,7 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 	@Test
 	void 잘못된_cursor와_offset혼용은_INVALID_INPUT이다() throws Exception {
 		for (String value : List.of("broken", "p.invalid.1", "p.00000000-0000-0000-0000-000000000000.0",
-				"p.00000000-0000-0000-0000-000000000000.101", "x".repeat(513))) {
+				"p.00000000-0000-0000-0000-000000000000.101", "z.invalid._", "z.00000000-0000-0000-0000-000000000000.bad", "x".repeat(513))) {
 			for (String sort : List.of("popular", "latest")) {
 				mockMvc.perform(get(ROOT + "/ranking").param("sort", sort).param("cursor", value)
 						.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, reader))
@@ -457,6 +465,105 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 		request(get(ROOT + "/ranking").param("cursor", ""))
 				.andExpect(jsonPath("$.content").isEmpty()).andExpect(jsonPath("$.hasNext").value(false));
 		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shared_ranking_snapshots", Long.class)).isZero();
+	}
+
+	@Test
+	void 저장0건_추가목록은_100개를_넘어도_최신순으로_빠짐없이_이어받는다() throws Exception {
+		var ids = new java.util.ArrayList<Long>();
+		for (int i = 0; i < 105; i++) { ids.add(post("저장 없음 " + i, monday)); }
+		var received = new java.util.ArrayList<Long>();
+		String cursor = "";
+		do {
+			var result = request(get(ROOT + "/ranking").param("cursor", cursor).param("size", "20"))
+					.andExpect(jsonPath("$.totalElements").value(105));
+			var body = JSON.readTree(result.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+			body.path("content").forEach(row -> { received.add(row.path("id").asLong()); assertThat(row.path("rank").isNull()).isTrue(); });
+			cursor = body.path("hasNext").asBoolean() ? body.path("nextCursor").asString() : null;
+			assertThat(received.size()).isLessThanOrEqualTo(105);
+		} while (cursor != null);
+		java.util.Collections.reverse(ids);
+		assertThat(received).containsExactlyElementsOf(ids);
+		request(get(ROOT + "/ranking").param("size", "100").param("page", "1"))
+				.andExpect(jsonPath("$.content.length()").value(5))
+				.andExpect(jsonPath("$.content[0].id").value(ids.get(100)));
+	}
+
+	@Test
+	void 순위에서_0건목록으로_넘어가도_저장취소한_순위글은_중복하지않고_검색과_권한을_확인한다() throws Exception {
+		Long ranked = post("검색 순위", monday);
+		save(ranked, reader, now);
+		Long older = post("검색 0건 이전", monday.plusMinutes(1));
+		Long newer = post("검색 0건 최신", monday.plusMinutes(2));
+		post("비대상", monday.plusMinutes(3));
+		String cursor = nextCursor(get(ROOT + "/ranking").param("q", "검색 ").param("cursor", "").param("size", "1"));
+		assertThat(cursor).startsWith("z.");
+		jdbcTemplate.update("DELETE FROM saved_recipes WHERE shared_recipe_id=?", ranked);
+		mockMvc.perform(get(ROOT + "/ranking").param("q", "검색 ").param("cursor", cursor)
+				.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, author)).andExpect(status().isBadRequest());
+		mockMvc.perform(get(ROOT + "/ranking").param("q", "다름").param("cursor", cursor)
+				.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, reader)).andExpect(status().isBadRequest());
+		var page = request(get(ROOT + "/ranking").param("q", "검색 ").param("cursor", cursor).param("size", "1"))
+				.andExpect(jsonPath("$.content[0].id").value(newer))
+				.andExpect(jsonPath("$.content[0].rank").value(nullValue()))
+				.andExpect(jsonPath("$.totalElements").value(3));
+		String next = JSON.readTree(page.andReturn().getResponse().getContentAsString()).path("nextCursor").asString();
+		jdbcTemplate.update("UPDATE shared_recipes SET status='DELETED', title=NULL, image_key=NULL WHERE id=?", newer);
+		post("검색 새 글", now.plusSeconds(1));
+		request(get(ROOT + "/ranking").param("q", "검색 ").param("cursor", next).param("size", "1"))
+				.andExpect(jsonPath("$.content[0].id").value(older))
+				.andExpect(jsonPath("$.hasNext").value(false));
+		clock.advance(java.time.Duration.ofHours(24));
+		mockMvc.perform(get(ROOT + "/ranking").param("q", "검색 ").param("cursor", next)
+				.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, reader)).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void 저장0건은_숨김삭제를_제외하고_검색해도_순위를_부여하지않는다() throws Exception {
+		Long visible = post("0건 공개", monday);
+		Long hidden = post("0건 숨김", monday);
+		Long deleted = post("0건 삭제", monday);
+		jdbcTemplate.update("UPDATE shared_recipes SET status='HIDDEN', hidden_at=? WHERE id=?", now, hidden);
+		jdbcTemplate.update("UPDATE shared_recipes SET status='DELETED', title=NULL, image_key=NULL WHERE id=?", deleted);
+		for (String cursor : List.of("", "offset")) {
+			var req = get(ROOT + "/ranking").param("q", "0건");
+			if (cursor.isEmpty()) { req.param("cursor", ""); }
+			request(req).andExpect(jsonPath("$.content.length()").value(1))
+					.andExpect(jsonPath("$.content[0].id").value(visible))
+					.andExpect(jsonPath("$.content[0].rank").value(nullValue()));
+		}
+	}
+
+	@Test
+	void 순위구간_마지막페이지의_남은칸을_0건글로_채우고_새저장은_추가목록에서_제외한다() throws Exception {
+		Long ranked = post("순위 글", monday);
+		save(ranked, reader, now);
+		Long oldest = post("0건 오래된 글", monday.plusMinutes(1));
+		Long middle = post("0건 중간 글", monday.plusMinutes(2));
+		Long newest = post("0건 새 글", monday.plusMinutes(3));
+		String cursor = nextCursor(get(ROOT + "/ranking").param("cursor", "").param("size", "2"));
+		request(get(ROOT + "/ranking").param("size", "2"))
+				.andExpect(jsonPath("$.content[0].id").value(ranked))
+				.andExpect(jsonPath("$.content[1].id").value(newest))
+				.andExpect(jsonPath("$.content[1].rank").value(nullValue()));
+		save(middle, reader, now);
+		request(get(ROOT + "/ranking").param("cursor", cursor).param("size", "2"))
+				.andExpect(jsonPath("$.content.length()").value(1))
+				.andExpect(jsonPath("$.content[0].id").value(oldest))
+				.andExpect(jsonPath("$.hasNext").value(false));
+	}
+
+	@Test
+	void 무순위_cursor도_주경계에서_다음주_저장을_이전주_집계에_섞지않는다() throws Exception {
+		clock.setNow(ZonedDateTime.of(2026, 3, 8, 23, 59, 0, 0, MutableClock.ZONE));
+		Long older = post("이전 글", monday);
+		post("최신 글", monday.plusMinutes(1));
+		String cursor = nextCursor(get(ROOT + "/ranking").param("cursor", "").param("size", "1"));
+		clock.advance(java.time.Duration.ofMinutes(2));
+		save(older, reader, LocalDateTime.now(clock));
+		request(get(ROOT + "/ranking").param("cursor", cursor).param("size", "1"))
+				.andExpect(jsonPath("$.weekLabel").value("3월 첫째 주"))
+				.andExpect(jsonPath("$.content[0].id").value(older))
+				.andExpect(jsonPath("$.content[0].rank").value(nullValue()));
 	}
 
 	private String nextCursor(MockHttpServletRequestBuilder builder) throws Exception {

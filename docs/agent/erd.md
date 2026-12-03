@@ -1001,6 +1001,8 @@ V43, snapshot paging implementation for #398 / PR #523. Work was requested on 20
 
 Index: `created_at`. Create only when another page exists. Bind cursors to the owner and search fingerprint. Reject expired sessions with INVALID_INPUT, and delete them hourly at minute 15 (KST), cascading items. Concurrent cleanup is idempotent. Store in PostgreSQL so sessions survive backend restarts and slot switches.
 
+#567: ranked items still contain only ranks 1–100. A discovery session can have no ranked items when only zero-save posts exist. Its created_at is the unranked publication cutoff, and week_start/user_id/query_hash bind both cursor phases. Zero-save tail rows are queried live with time/ID keysets and are not inserted into shared_ranking_snapshot_items. Exclude all snapshot item IDs from that tail to prevent duplicates after save cancellation. No schema change.
+
 ### 36. `shared_ranking_snapshot_items` (Frozen popular order, #398)
 
 | Column           | Type    | Constraints / meaning                                        |

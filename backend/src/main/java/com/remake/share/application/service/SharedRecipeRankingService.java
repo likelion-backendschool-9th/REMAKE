@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Base64;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
@@ -57,7 +58,7 @@ class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 		}
 		String search = query == null ? "" : query.strip();
 		LocalDateTime weekStart = SharedRecipe.weekStart(clock);
-		var rows = "popular".equals(sort) ? rankings.popular(weekStart, now(), search, page, size)
+		var rows = "popular".equals(sort) ? rankings.popularListing(weekStart, now(), search, page, size)
 				: rankings.latest(search, page, size);
 		return new Ranking(SharedRecipeRankingPolicy.weekLabel(weekStart.toLocalDate()),
 				rows.getContent().stream().map(this::item).toList(), page, size, rows.getTotalElements(),
@@ -82,27 +83,39 @@ class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 		Snapshot snapshot;
 		List<Row> rows;
 		int after = 0;
+		boolean unranked = false;
+		LocalDateTime tailTime = null;
+		long tailId = 0;
 		if (cursor.isEmpty()) {
 			var weekStart = SharedRecipe.weekStart(clock);
 			rows = rankings.popular(weekStart, now(), search, 0, SharedRecipeRankingPolicy.POPULAR_LIMIT).getContent();
 			snapshot = new Snapshot(UUID.randomUUID(), userId, queryHash, weekStart, now());
-			// 마지막 페이지뿐인 조회에는 서버 상태를 만들 필요가 없다.
-			if (rows.size() > size) {
+			// 순위 구간에서 저장이 취소되어도 추가 목록에 같은 글을 다시 반환하지 않는다.
+			if (!rows.isEmpty() || rankings.countUnranked(weekStart, now(), snapshot.createdAt(), search, snapshot.id()) > 0) {
 				snapshots.save(snapshot, rows);
 			}
 		} else {
 			UUID id;
 			try {
 				String[] parts = cursor.split("\\.", -1);
-				if (parts.length != 3 || !parts[0].equals("p")) {
+				if (parts.length != 3 || (!parts[0].equals("p") && !parts[0].equals("z"))) {
 					throw new IllegalArgumentException();
 				}
 				id = UUID.fromString(parts[1]);
-				after = Integer.parseInt(parts[2]);
-				if (after < 1 || after >= SharedRecipeRankingPolicy.POPULAR_LIMIT) {
-					throw new IllegalArgumentException();
+				unranked = parts[0].equals("z");
+				if (unranked) {
+					if (!parts[2].equals("_")) {
+						String[] boundary = new String(Base64.getUrlDecoder().decode(parts[2]), StandardCharsets.UTF_8).split("\\|", -1);
+						if (boundary.length != 2) { throw new IllegalArgumentException(); }
+						tailTime = LocalDateTime.parse(boundary[0]);
+						tailId = Long.parseLong(boundary[1]);
+						if (tailId < 1 || tailTime.getYear() < 1 || tailTime.getYear() > 9999) { throw new IllegalArgumentException(); }
+					}
+				} else {
+					after = Integer.parseInt(parts[2]);
+					if (after < 1 || after >= SharedRecipeRankingPolicy.POPULAR_LIMIT) { throw new IllegalArgumentException(); }
 				}
-			} catch (IllegalArgumentException e) {
+			} catch (java.time.DateTimeException | IllegalArgumentException e) {
 				throw new BusinessException(ErrorCode.INVALID_INPUT);
 			}
 			snapshot = snapshots.find(id, userId, queryHash, now().minusHours(24))
@@ -110,12 +123,29 @@ class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 			rows = snapshots.visibleRows(id);
 		}
 		final int boundary = after;
-		var remaining = rows.stream().filter(row -> row.rank() > boundary).toList();
-		var selected = remaining.stream().limit(size).toList();
-		boolean hasNext = remaining.size() > size;
-		String next = hasNext ? "p." + snapshot.id() + "." + selected.getLast().rank() : null;
+		var remaining = unranked ? List.<Row>of() : rows.stream().filter(row -> row.rank() > boundary).toList();
+		var selected = new ArrayList<>(remaining.stream().limit(size).toList());
+		String next = null;
+		if (remaining.size() > size) {
+			next = "p." + snapshot.id() + "." + selected.getLast().rank();
+		} else {
+			int available = size - selected.size();
+			var tail = rankings.unrankedAfter(snapshot.weekStart(), now(), snapshot.createdAt(), search,
+					snapshot.id(), tailTime, tailId, available + 1);
+			selected.addAll(tail.stream().limit(available).toList());
+			if (tail.size() > available) {
+				String key = "_";
+				if (available > 0) {
+					Row last = selected.getLast();
+					key = Base64.getUrlEncoder().withoutPadding().encodeToString(
+							(last.sharedAt() + "|" + last.id()).getBytes(StandardCharsets.UTF_8));
+				}
+				next = "z." + snapshot.id() + "." + key;
+			}
+		}
+		long total = rows.size() + rankings.countUnranked(snapshot.weekStart(), now(), snapshot.createdAt(), search, snapshot.id());
 		return new Ranking(SharedRecipeRankingPolicy.weekLabel(snapshot.weekStart().toLocalDate()),
-				selected.stream().map(this::item).toList(), 0, size, rows.size(), hasNext, next);
+				selected.stream().map(this::item).toList(), 0, size, total, next != null, next);
 	}
 
 	private Ranking latestCursor(String search, String queryHash, String cursor, int size) {

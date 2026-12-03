@@ -150,3 +150,7 @@ The #473 portfolio-test decision replaces the prior advance-notice waiting prere
 After activation, do not turn the flag off or roll back to code that permits author access/deletion of purged HIDDEN rows. Use a compatible forward fix. This migration is additive, but activation and content removal change rollback safety. The existing shared photo volume and durable retry queue remain in use. No public legal page switches automatically in #464.
 
 Compatibility safeguard (#464): an already-purged HIDDEN post remains owner-denied/content-free even if the flag is accidentally disabled. This does not make disabling the flag safe for other unpurged HIDDEN posts. The expiry scheduler waits for ApplicationReadyEvent, after the legacy-time startup validation succeeds, before running.
+
+### Unranked popular-list cursor (#567)
+
+No schema or environment changes. Deploy the backend for the added zero-save rows; existing FE accepts null ranks and opaque nextCursor. The `z` cursor uses the same snapshot expiry/user/search checks. During backend version overlap or application rollback, an old backend can reject a new z cursor with INVALID_INPUT; the existing frontend offers a fresh first query. Existing p sessions remain readable by the new backend.
