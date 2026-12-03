@@ -295,6 +295,11 @@ class AdminUserApiTest extends IntegrationTestSupport {
 						.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
 						.content("{\"delta\":1,\"reason\":\"보상\"}"))
 				.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
+		// int4 advisory lock 키 범위를 넘는 id도 ArithmeticException(500)이 아니라 USER_NOT_FOUND다.
+		mockMvc.perform(post("/api/v1/admin/users/3000000000/generation-quota-adjustments")
+						.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
+						.content("{\"delta\":1,\"reason\":\"보상\"}"))
+				.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
 		Long user = createUser();
 		mockMvc.perform(post("/api/v1/admin/users/" + user + "/generation-quota-adjustments")
 						.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
