@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { CountBadge } from "@/components/CountBadge/CountBadge";
@@ -14,7 +14,7 @@ const ROTATE_MS = 3000;
 type NoticeBarProps = {
   /** 가장 급한 알림 한 줄(서버가 주는 문구). messages가 없거나 1건 이하일 때 사용 */
   message: string;
-  /** 안 읽은 알림 문구(최신순). 2건 이상이면 세로 페이드로 순환 */
+  /** 안 읽은 알림 문구(최신순). 2건 이상이면 세로 페이드로 순환. 빈 문자열은 호출 측에서 걸러 둔다 */
   messages?: readonly string[];
   /** 안 읽은 알림 개수 */
   unreadCount: number;
@@ -34,17 +34,19 @@ export function NoticeBar({
   isEmpty = false,
   className,
 }: NoticeBarProps) {
-  const lines = useMemo(() => {
-    if (messages && messages.length > 0) {
-      return messages.filter((line) => line.length > 0);
-    }
-    return message ? [message] : [];
-  }, [message, messages]);
-  const rotate = lines.length > 1;
+  const lines = messages && messages.length > 0 ? messages : message ? [message] : [];
+  const newest = lines[0] ?? "";
   const [tick, setTick] = useState(0);
+  const [seenNewest, setSeenNewest] = useState(newest);
   const [reduceMotion, setReduceMotion] = useState(false);
-  const index = lines.length === 0 ? 0 : tick % lines.length;
-  const shown = lines[index] ?? message;
+  const [hoverOrFocus, setHoverOrFocus] = useState(false);
+  const [tabHidden, setTabHidden] = useState(false);
+
+  // 최신 문구가 바뀌면 처음부터 보여 준다(#480: 완료·실패 알림이 바로 보이게)
+  if (seenNewest !== newest) {
+    setSeenNewest(newest);
+    setTick(0);
+  }
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -55,30 +57,53 @@ export function NoticeBar({
   }, []);
 
   useEffect(() => {
-    if (!rotate) return;
+    const syncHidden = () => setTabHidden(document.hidden);
+    syncHidden();
+    document.addEventListener("visibilitychange", syncHidden);
+    return () => document.removeEventListener("visibilitychange", syncHidden);
+  }, []);
+
+  // 동작 줄이기면 순환하지 않고 최신 1건만. 호버·포커스·숨긴 탭이면 멈춤(WCAG 2.2.2)
+  const rotate = lines.length > 1 && !reduceMotion;
+  const paused = hoverOrFocus || tabHidden;
+  const index = rotate && lines.length > 0 ? tick % lines.length : 0;
+  const shown = lines[index] ?? message;
+
+  useEffect(() => {
+    if (!rotate || paused) return;
     const id = window.setInterval(() => {
       setTick((current) => current + 1);
     }, ROTATE_MS);
     return () => window.clearInterval(id);
-  }, [rotate, lines.length]);
+  }, [rotate, paused, lines.length]);
+
+  const accessibleName = unreadCount > 0 ? `안 읽은 알림 ${unreadCount}개` : "알림";
 
   return (
     <Link
       href={href}
       className={cx(styles.bar, className)}
+      aria-label={accessibleName}
       onClick={() => track("notification_banner_clicked", { unread_count: unreadCount })}
+      onMouseEnter={() => setHoverOrFocus(true)}
+      onMouseLeave={() => setHoverOrFocus(false)}
+      onFocus={() => setHoverOrFocus(true)}
+      onBlur={() => setHoverOrFocus(false)}
     >
-      <span className={styles.viewport} aria-live="polite">
+      {/* 순환 문구는 aria-live 없이 시각만. 접근 가능한 이름은 링크 aria-label로 고정 */}
+      <span className={styles.viewport} aria-hidden="true">
         <span
           key={`${index}-${shown}`}
-          className={cx(styles.message, rotate && !reduceMotion && styles.slideIn)}
+          className={cx(styles.message, rotate && styles.slideIn)}
           data-empty={isEmpty || undefined}
         >
           {shown}
         </span>
       </span>
       {unreadCount > 0 && (
-        <CountBadge count={unreadCount} label={`안 읽은 알림 ${unreadCount}개`} />
+        <span aria-hidden="true">
+          <CountBadge count={unreadCount} />
+        </span>
       )}
     </Link>
   );

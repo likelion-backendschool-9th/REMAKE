@@ -63,15 +63,21 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 	@Override
 	@Transactional(readOnly = true)
 	public NotificationSummary getSummary(Long userId) {
-		String latest = loadNotificationPort.findLatestByUserId(userId)
-				.map(Notification::message)
-				.orElse(null);
-		long unread = loadNotificationPort.countUnreadByUserId(userId);
-		List<String> unreadMessages = loadNotificationPort.findUnreadByUserId(userId, UNREAD_BANNER_LIMIT)
-				.stream()
-				.map(Notification::message)
-				.toList();
-		return new NotificationSummary(latest, unread, unreadMessages);
+		// 안 읽은 문구를 먼저 읽어 count·latest와 같은 스냅샷을 맞춘다.
+		// 목록 조회 시 모두 읽음이므로 안 읽은 알림이 있으면 그중 최신이 곧 latestMessage다.
+		List<Notification> unread = loadNotificationPort.findUnreadByUserId(userId, UNREAD_BANNER_LIMIT);
+		List<String> unreadMessages = unread.stream().map(Notification::message).toList();
+		if (unread.isEmpty()) {
+			String latest = loadNotificationPort.findLatestByUserId(userId)
+					.map(Notification::message)
+					.orElse(null);
+			return new NotificationSummary(latest, 0, List.of());
+		}
+		String latest = unreadMessages.getFirst();
+		long unreadCount = unread.size() < UNREAD_BANNER_LIMIT
+				? unread.size()
+				: loadNotificationPort.countUnreadByUserId(userId);
+		return new NotificationSummary(latest, unreadCount, unreadMessages);
 	}
 
 	@Override
