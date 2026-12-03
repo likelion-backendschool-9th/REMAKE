@@ -12,6 +12,7 @@ import { RecipeResultContainer } from "../../../user/recipe/results/[id]/_compon
 import { SAMPLE_RECIPE_RESULT } from "../../../user/recipe/results/[id]/_lib/recipe-result";
 import { RecipesContainer } from "../../../user/recipe/saved-recipes/_components/RecipesContainer/RecipesContainer";
 import {
+  SAMPLE_MY_SHARED_RECIPES,
   SAMPLE_SAVED_RECIPES,
   SAMPLE_WEEKLY_TOP,
 } from "../../../user/recipe/saved-recipes/_lib/saved-recipes";
@@ -56,6 +57,7 @@ export const P4_STATES: PreviewState[] = [
       <RecipesContainer
         weeklyTop={SAMPLE_WEEKLY_TOP}
         savedRecipes={SAMPLE_SAVED_RECIPES}
+        mySharedRecipes={SAMPLE_MY_SHARED_RECIPES}
         notice={NOTICE}
       />
     ),
@@ -70,6 +72,48 @@ export const P4_STATES: PreviewState[] = [
         savedRecipes={SAMPLE_SAVED_RECIPES}
         notice={NOTICE}
         initialQuickModalOpen
+      />
+    ),
+  },
+  {
+    slug: "recipes-sort",
+    label: "p4.1-레시피-레시피 정렬 시트",
+    route: HOME_ROUTE,
+    render: () => (
+      <RecipesContainer
+        weeklyTop={SAMPLE_WEEKLY_TOP}
+        savedRecipes={SAMPLE_SAVED_RECIPES}
+        mySharedRecipes={SAMPLE_MY_SHARED_RECIPES}
+        notice={NOTICE}
+        initialSortOpen
+      />
+    ),
+  },
+  {
+    slug: "recipes-shared",
+    label: "p4.1-레시피-공유한 글 (숨긴 글 포함)",
+    route: `${HOME_ROUTE}?view=SHARED`,
+    render: () => (
+      <RecipesContainer
+        weeklyTop={SAMPLE_WEEKLY_TOP}
+        savedRecipes={SAMPLE_SAVED_RECIPES}
+        mySharedRecipes={SAMPLE_MY_SHARED_RECIPES}
+        notice={NOTICE}
+        initialSavedView="SHARED"
+      />
+    ),
+  },
+  {
+    slug: "recipes-shared-empty",
+    label: "p4.1-레시피-공유한 글-빈 리스트",
+    route: `${HOME_ROUTE}?view=SHARED`,
+    render: () => (
+      <RecipesContainer
+        weeklyTop={SAMPLE_WEEKLY_TOP}
+        savedRecipes={SAMPLE_SAVED_RECIPES}
+        mySharedRecipes={{ totalCount: 0, content: [] }}
+        notice={NOTICE}
+        initialSavedView="SHARED"
       />
     ),
   },
@@ -223,6 +267,12 @@ export const P4_STATES: PreviewState[] = [
     render: () => (
       <RankingContainer ranking={SAMPLE_LATEST} now={SAMPLE_NOW} initialSort="latest" />
     ),
+  },
+  {
+    slug: "ranking-sort",
+    label: "p4.1.4-이번 주 레시피 랭킹-정렬 시트",
+    route: RANKING_ROUTE,
+    render: () => <RankingContainer ranking={SAMPLE_RANKING} now={SAMPLE_NOW} initialSortOpen />,
   },
   {
     slug: "ranking-skeleton",

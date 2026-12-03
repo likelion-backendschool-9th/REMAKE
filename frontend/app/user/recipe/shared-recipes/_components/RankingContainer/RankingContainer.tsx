@@ -48,6 +48,8 @@ type RankingContainerProps = {
   initialQuery?: string;
   /** 지금 시각(최신순 "N분 전"). 미리보기용, 기본은 화면을 연 시각 */
   now?: string;
+  /** 처음부터 정렬 시트를 열어 둔다. 미리보기용(p4.1.4-정렬) */
+  initialSortOpen?: boolean;
 };
 
 /**
@@ -116,6 +118,7 @@ function PreviewRankingContainer({
   initialSort = "popular",
   initialQuery = "",
   now,
+  initialSortOpen,
 }: Omit<RankingContainerProps, "live">) {
   const [sort, setSort] = useState<RankingSort>(initialSort);
   const [query, setQuery] = useState(initialQuery);
@@ -137,6 +140,7 @@ function PreviewRankingContainer({
       onQueryChange={setQuery}
       onSortChange={setSort}
       now={now}
+      initialSortOpen={initialSortOpen}
     />
   );
 }
@@ -153,6 +157,7 @@ function RankingView({
   onRetry,
   isFetching = false,
   loadMore,
+  initialSortOpen = false,
 }: {
   ranking?: RankingPage;
   sort: RankingSort;
@@ -165,8 +170,9 @@ function RankingView({
   onRetry?: () => void;
   isFetching?: boolean;
   loadMore?: ReactNode;
+  initialSortOpen?: boolean;
 }) {
-  const [isSortOpen, setIsSortOpen] = useState(false);
+  const [isSortOpen, setIsSortOpen] = useState(initialSortOpen);
   const router = useRouter();
   return (
     <>
