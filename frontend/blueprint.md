@@ -404,3 +404,7 @@ Contract: [`docs/agent/spec/events.md`](../docs/agent/spec/events.md). Backend s
 
 - The requester relayed the Operator’s oral agreement on 2026-12-02: use the #463 revision for the portfolio test with document effective date 2026-12-02 (deployment). Unfavorable owner restrictions and 30-day cleanup take effect 2027-01-01 via `restrictions-effective-on`, announced in the public revision (30-day notice). The requester updates Notion separately.
 - Public legal pages keep the stable TERMS_OF_SERVICE and PRIVACY_POLICY exports; their contents now include hidden-post restrictions/30-day retention. No route or consent UI is added. Backend application.yml enables the policy; verify compatible deployment and original hide timestamps before rollout.
+
+### Saved-recipe deletion feedback (#568)
+
+After the saved-recipe detail DELETE succeeds, call showFlashToast with “저장 목록에서 레시피를 삭제했어요”, success variant and RECIPE_HOME_PATH destination before replacing the route. Reuse the common bottom FlashToastHost; show once on the saved list. Do not show success on failed requests or the existing SAVED_RECIPE_NOT_FOUND recovery path. This is saved-list removal feedback; shared-post deletion and cart removal counts are separate (#559).

@@ -98,3 +98,10 @@ v3에서 사라진 것: 알레르기 경고 표시, 피드백 저장 API, "AI가
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | AI-59 | 전체 | | E39~E50·E77 행동을 각각 한 번 | `recipe_generate_started`(FE), `recipe_generated`·`recipe_generate_failed`(BE), `recipe_regenerated`(FE), `recipe_detail_viewed`(FE), `recipe_saved`(BE), `recipe_unsaved`(FE), `recipe_saved_list_viewed`(FE), `step_play_started`(FE), `cook_deduct_viewed`(FE), `cook_completed`(BE), `cook_feedback_answered`(FE), `recipe_favorited`(FE)가 **각각 한 번만** | V | 확정 | P0 | #196 |
 | AI-60 | 전체 | | 위 이벤트의 속성 | 재료 이름·알레르기 이름·레시피 본문 등 자유 입력이 없다. 속성 값이 정의서 값인지 확인한다(`recipe_mode`는 코드가 `QUICK`·`CUSTOM` 대문자라 정의서의 `quick`·`custom`과 다르다) | V | 확인 | P0 | #196, 가이드 "지금 코드와 다른 점" |
+
+### 저장 레시피 삭제 완료 안내(#568)
+
+- 상세 ⋮ → 삭제하기 → 확인 → DELETE 성공 뒤 저장 목록 하단에 “저장 목록에서 레시피를 삭제했어요”를 한 번 표시해요. 응답 전·상세 화면에서는 성공 토스트를 표시하지 않아요.
+- 다시 상세에 진입하거나 목록을 다시 열어도 완료 토스트를 재생하지 않아요.
+- 5xx 등 실패는 기존 오류 안내를 유지하며 성공 토스트·성공 이동이 없어야 해요. SAVED_RECIPE_NOT_FOUND의 기존 목록 복귀에서도 새 성공 토스트를 내보내지 않아요.
+- 공유 글 삭제나 장바구니 삭제 건수 안내로 표현하지 않아요.

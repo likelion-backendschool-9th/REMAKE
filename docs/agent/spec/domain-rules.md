@@ -388,3 +388,7 @@ Compatibility safeguard (#464): an already-purged HIDDEN post remains owner-deni
 | Legal revisions and activation | #466 / PR #490 prepared paired documents and inactive revisions; #473 / PR #501 applies the approved public wording (2026-12-02) and enabled configuration with `restrictions-effective-on` 2027-01-01 |
 
 Do not infer deployed policy settings or public legal effectiveness from merged PRs. The #466 preparation default was false; #473 now sets the checked-in default to true and switches public legal data. Actual server deployment remains a separate verification. #466 added no route, migration, error code or event and did not complete #299/#473.
+
+### Saved-list deletion feedback (#568, 2026-12-03)
+
+On successful saved-recipe deletion from detail, show “저장 목록에서 레시피를 삭제했어요” once at the bottom of the destination saved list via the existing flash-toast host. Failed DELETE and SAVED_RECIPE_NOT_FOUND recovery do not emit this success toast. Do not describe it as deleting the original/shared post; cart deletion count feedback stays in #559.

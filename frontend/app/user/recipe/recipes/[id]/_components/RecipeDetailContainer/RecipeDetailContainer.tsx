@@ -18,6 +18,7 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { type ClientEventProperties, track, trackErrorShown } from "@/lib/events";
+import { showFlashToast } from "@/lib/flash-toast";
 import { recipeKeys, useRecipeDetailQuery, useUnsaveRecipeMutation } from "@/lib/queries/recipes";
 
 import { ReadingIndicator } from "../../../../_components/ReadingIndicator/ReadingIndicator";
@@ -149,7 +150,10 @@ export function RecipeDetailContainer({
         onSuccess: () => {
           reader.stop();
           track("recipe_unsaved", { save_source: "own" });
-          if (mountedRef.current) router.replace(RECIPE_HOME_PATH);
+          if (mountedRef.current) {
+            showFlashToast("저장 목록에서 레시피를 삭제했어요", "success", RECIPE_HOME_PATH);
+            router.replace(RECIPE_HOME_PATH);
+          }
         },
         onError: (error) => {
           if (isApiError(error) && error.code === "SAVED_RECIPE_NOT_FOUND") {
