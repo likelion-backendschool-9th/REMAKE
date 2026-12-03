@@ -5,6 +5,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api/client";
+import { showFlashToast } from "@/lib/flash-toast";
 import {
   getMealPlanWatch,
   setMealPlanWatchBaseline,
@@ -14,6 +15,25 @@ import {
 
 import { mealPlanKeys } from "./meal-plans";
 import { usageQuotaKeys } from "./usage-quotas";
+
+/**
+ * 식단표 생성 결과 알림인지 보고 토스트 문구·종류를 고른다.
+ * API 43에는 type이 없어 완성·실패 문구(domain-rules 5·6)로 구분한다.
+ * 장바구니 개수 등은 알림 띠에만 두고, 토스트는 짧은 결과만 보여 준다(별도 개수 토스트 없음).
+ */
+function mealPlanResultToast(message: string | null | undefined): {
+  message: string;
+  variant: "success" | "error";
+} | null {
+  if (!message) return null;
+  if (message.includes("식단표가 완성됐어요")) {
+    return { message: "식단표가 완성됐어요", variant: "success" };
+  }
+  if (message.includes("식단표를 만들지 못했어요")) {
+    return { message: "식단표를 만들지 못했어요", variant: "error" };
+  }
+  return null;
+}
 
 export const notificationKeys = {
   all: ["notifications"] as const,
@@ -43,7 +63,7 @@ export const EMPTY_NOTICE_MESSAGE = "새로운 알림이 없어요";
  * 알림이 없거나(latestMessage 없음) 요약 요청이 실패하면 기본 문구와 안 읽은 수 0(배지 없음)으로 그린다(isEmpty, 글자 text/placeholder).
  * 미리보기처럼 notice를 직접 넘기는 화면은 enabled를 false로 두어 요청을 보내지 않는다(notice는 undefined).
  * 식단표 생성을 기다리는 동안(lib/meal-plan-generation-watch)은 5초마다 다시 받아, 같은 화면에 있어도 완료·실패 알림이 바로 보이게 한다(#480).
- * 새 알림이 오면 기다리기를 멈추고 식단표·남은 횟수를 다시 받는다.
+ * 새 알림이 오면 기다리기를 멈추고 식단표·남은 횟수를 다시 받으며, 완성·실패면 FlashToastHost로 결과 토스트를 띄운다.
  */
 export function useNoticeBarQuery({ enabled }: { enabled: boolean }) {
   const queryClient = useQueryClient();
@@ -55,6 +75,7 @@ export function useNoticeBarQuery({ enabled }: { enabled: boolean }) {
     refetchInterval: () => (getMealPlanWatch() ? MEAL_PLAN_WATCH_INTERVAL_MS : false),
   });
   const signature = query.data ? noticeSignature(query.data) : null;
+  const latestMessage = query.data?.latestMessage;
   useEffect(() => {
     if (!enabled || !watch || signature === null) return;
     if (watch.baseline === null) {
@@ -62,10 +83,12 @@ export function useNoticeBarQuery({ enabled }: { enabled: boolean }) {
       return;
     }
     if (signature === watch.baseline) return;
+    const toast = mealPlanResultToast(latestMessage);
     stopMealPlanWatch();
+    if (toast) showFlashToast(toast.message, toast.variant);
     void queryClient.invalidateQueries({ queryKey: mealPlanKeys.all });
     void queryClient.invalidateQueries({ queryKey: usageQuotaKeys.all });
-  }, [enabled, watch, signature, queryClient]);
+  }, [enabled, watch, signature, latestMessage, queryClient]);
   // 스켈레톤은 처음 받을 때만. 화면마다 헤더를 새로 그려 마운트마다 다시 받는데, 받아 둔 값이 있으면 그 값을 보이고,
   // 한 번 실패해 값이 없을 때(다시 받는 동안 pending으로 돌아감)도 탭을 옮길 때마다 스켈레톤이 깜빡이지 않게 기본 문구를 둔다
   const isLoading = enabled && query.isPending && query.errorUpdateCount === 0;
