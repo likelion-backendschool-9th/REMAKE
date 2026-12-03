@@ -21,6 +21,14 @@
   padding: 0 var(--layout-gutter);
 }
 
+/* [재료 삭제]·[삭제 취소](피그마 5776-2348·5783-4620): 폭 71, 여백 6/8, Remake/assist(Medium 12)·text/body.
+   공용 작은 버튼(여백 6/10·굵게)보다 먼저 적용되도록 부모 클래스를 붙인다 */
+.toolbar .deleteModeButton {
+  min-width: 4.4375rem;
+  padding: var(--space-6) var(--space-8);
+  font: var(--font-assist);
+}
+
 /* "전체 선택(N건)": 체크박스 + 간격 6, Remake/title·text/body */
 .selectAll {
   display: flex;
