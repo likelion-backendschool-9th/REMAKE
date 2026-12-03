@@ -67,6 +67,8 @@ class MealPlanTrimmerTest {
 
 		assertThat(result.generatedDays()).isEqualTo(3);
 		assertThat(result.hasNoDays()).isFalse();
+		assertThat(result.stop()).isEqualTo(TrimResult.Stop.COMPLETE);
+		assertThat(result.stoppedByStock()).isFalse();
 	}
 
 	@Test
@@ -78,6 +80,24 @@ class MealPlanTrimmerTest {
 				ledger(List.of(stock(PORK, "800", IngredientUnit.G))));
 
 		assertThat(result.generatedDays()).isEqualTo(2);
+		assertThat(result.stop()).isEqualTo(TrimResult.Stop.OUT_OF_STOCK);
+		assertThat(result.stoppedByStock()).isTrue();
+	}
+
+	@Test
+	void 칸이_빠진_날에서_멈추면_AI가_못_만든_것으로_구분한다() {
+		Set<MealType> meals = EnumSet.of(MealType.DINNER);
+		// 3일째 칸이 없다(AI가 못 만듦으로 보낸 칸은 빠진 칸으로 넘어온다). 재료는 넉넉하다
+		List<PlannedSlot> slots = List.of(
+				slot(1, MealType.DINNER, fridge(PORK, "100", RecipeUnit.G)),
+				slot(2, MealType.DINNER, fridge(PORK, "100", RecipeUnit.G)));
+
+		TrimResult result = MealPlanTrimmer.trim(schedule(3, meals), slots,
+				ledger(List.of(stock(PORK, "1000", IngredientUnit.G))));
+
+		assertThat(result.generatedDays()).isEqualTo(2);
+		assertThat(result.stop()).isEqualTo(TrimResult.Stop.SKIPPED_BY_AI);
+		assertThat(result.stoppedByStock()).isFalse();
 	}
 
 	@Test
