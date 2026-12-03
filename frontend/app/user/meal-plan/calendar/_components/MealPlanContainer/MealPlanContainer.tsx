@@ -16,14 +16,15 @@ import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
 import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
+import { Snackbar, SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
 import { Toast } from "@/components/Toast/Toast";
 import { type WheelOption, WheelPicker } from "@/components/WheelPicker/WheelPicker";
 import { useIsClient } from "@/hooks/useIsClient";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { dayjs, todayInKst } from "@/lib/dayjs";
-import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
+import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
-import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
+import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF, SUBSCRIPTION_HREF } from "@/lib/navigation";
 import {
   useDeleteMealSlotMutation,
   useMealPlanCalendarQueries,
@@ -32,6 +33,7 @@ import {
   useReplaceMealSlotMutation,
 } from "@/lib/queries/meal-plans";
 import { useNoticeBarQuery } from "@/lib/queries/notifications";
+import { useProfileQuery } from "@/lib/queries/profile";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
 import { MealPlanQuotaNotice } from "../../../_components/MealPlanQuotaNotice/MealPlanQuotaNotice";
@@ -68,6 +70,12 @@ type MealPlanSheet = "month" | "add";
 
 type ToastMessage = { variant: "success" | "error"; message: string };
 
+/** 레시피 교체(API 42)가 실패했을 때. 기존 칸은 그대로 남고 횟수도 차감하지 않는다 */
+const REPLACE_FAIL_MESSAGE = "레시피 교체에 실패했습니다";
+/** 피그마 p5-식단표-식단표 횟수 모두 소진(6313:4528): 시트 제목 아래 안내와 + 를 눌렀을 때 스낵바 */
+const QUOTA_EXHAUSTED_NOTICE = "이번 달 식단표 생성 횟수를 전부 사용 했습니다";
+const QUOTA_EXHAUSTED_SNACKBAR = "식단표 생성 횟수를 모두 소진 했습니다";
+
 /**
  * 하루 식단 시트 높이(피그마 p5-식단표 5782-4795, p5-식단표-바텀 시트 높이).
  * 접힘: 메인 헤더 아래 25에 날짜 줄과 달력이 오고, 달력 아래 30부터 화면 끝까지.
@@ -90,8 +98,13 @@ type MealPlanContainerProps = {
    * 식단표가 있는데 이번(또는 고른) 달에만 없으면 빈 화면 없이 달력을 그대로 보인다(피그마 5891-6495).
    */
   hasMealPlans?: boolean;
-  /** 이번 달에 남은 식단표 생성 횟수(API 27) */
+  /**
+   * 이번 달에 남은 식단표 생성 횟수(API 27). 0이면 시트의 +를 꺼진 색으로 두고 제목 아래 안내를 보이며,
+   * +를 누르면 추가 시트 대신 스낵바를 띄운다. 받기 전(없음)에는 소진으로 보지 않는다
+   */
   remainingPlans?: number;
+  /** 프리미엄 구독 중이면(API 5 plan) 횟수 소진 스낵바의 버튼이 "구독 하기" 대신 "확인"(닫기) */
+  isPremium?: boolean;
   /** 가장 급한 알림 한 줄(API 43). 없으면 알림 띠를 그리지 않는다 */
   notice?: { message: string; unreadCount: number };
   /** 오늘("2026-11-17"). 미리보기용, 기본은 화면을 연 날 */
@@ -104,6 +117,10 @@ type MealPlanContainerProps = {
   initialSlotMenuId?: number;
   /** 하루 식단 시트를 펼친 채로 시작. 미리보기용(p5-식단표-바텀 시트 높이 조절) */
   initialExpanded?: boolean;
+  /** 처음부터 횟수 소진 스낵바를 띄운다. 미리보기용(p5-식단표-식단표 횟수 모두 소진) */
+  initialQuotaSnackbar?: boolean;
+  /** 처음부터 띄울 토스트. 미리보기용(레시피 교체 실패 등) */
+  initialToast?: ToastMessage;
   /**
    * true면 달력(API 39)·하루 식단(API 40)·남은 횟수(API 27)를 실제로 받는다.
    * 미리보기(app/dev)는 false라 요청을 보내지 않고 calendar·slotsByDate 값을 그린다
@@ -120,7 +137,9 @@ type MealPlanContainerProps = {
  * p5 식단표. 달력(식단 있는 날 띠) + 고른 날의 식단 드래그 시트. 식단표를 한 번도 만들지 않았으면 빈 화면(식단표 만들기).
  * 식단이 없는 달·날도 달력과 "이 날은 식단이 없어요"로 보인다. 지난 달·지난 날도 볼 수 있다(domain-rules 5).
  * "2026년 11월 ∨"는 월 선택 휠, 시트의 +는 식단표 추가 시트, ⋮는 식단 삭제(API 41)·레시피 교체(API 42)(domain-rules 5, #177).
- * 상태: 불러오는 중 / 불러오기 실패 / 식단표 / 시트 펼침 / ⋮ 시트 / 지우거나 바꾸는 중 / 월 선택 / 식단표 추가 / 식단 없는 날 / 빈 화면.
+ * 이번 달 횟수를 다 쓰면 +는 꺼진 색·제목 아래 안내, 누르면 스낵바(피그마 6313:4528, #326). 지난 날은 ⋮가 없다.
+ * 상태: 불러오는 중 / 불러오기 실패 / 식단표 / 시트 펼침 / ⋮ 시트 / 지우거나 바꾸는 중 / 월 선택 / 식단표 추가 / 식단 없는 날 / 빈 화면 /
+ * 횟수 소진(스낵바) / 교체 실패 토스트.
  */
 export function MealPlanContainer({
   calendar,
@@ -207,6 +226,7 @@ function LiveMealPlan({
   const currentIndex = monthsToLoad.indexOf(currentMonth);
   const current = calendars[currentIndex] ?? calendars[0];
   const quota = useUsageQuotasQuery();
+  const profile = useProfileQuery();
 
   const focused =
     focus === null
@@ -249,7 +269,8 @@ function LiveMealPlan({
       {...rest}
       calendar={calendar}
       hasMealPlans={current.data.hasAnyMealPlan}
-      remainingPlans={quota.data?.mealPlan.remaining ?? 0}
+      remainingPlans={quota.data?.mealPlan.remaining}
+      isPremium={profile.data?.plan === "PREMIUM"}
       today={today}
       initialDate={initialDate}
       live
@@ -262,12 +283,15 @@ function MealPlanBody({
   calendar,
   slotsByDate = {},
   hasMealPlans = true,
-  remainingPlans = 0,
+  remainingPlans,
+  isPremium = false,
   today: todayProp,
   initialDate,
   initialSheet = null,
   initialSlotMenuId,
   initialExpanded = false,
+  initialQuotaSnackbar = false,
+  initialToast,
   live = false,
   isSkeleton = false,
   loadError,
@@ -285,7 +309,11 @@ function MealPlanBody({
   const [sheet, setSheet] = useState<MealPlanSheet | null>(initialSheet);
   const [slots, setSlots] = useState(slotsByDate);
   const [menuSlotId, setMenuSlotId] = useState<number | null>(initialSlotMenuId ?? null);
-  const toast = useTimedToast<ToastMessage>();
+  const toast = useTimedToast<ToastMessage>(initialToast ?? null);
+  const quotaSnackbar = useTimedToast<true>(initialQuotaSnackbar || null, SNACKBAR_VISIBLE_MS);
+  // 받기 전에는 0회로 보이되(추가 시트·빈 화면 버튼은 꺼 둠) 소진 안내·스낵바는 값이 온 뒤에만 보인다
+  const remaining = remainingPlans ?? 0;
+  const isQuotaExhausted = remainingPlans === 0;
   const deleteSlot = useDeleteMealSlotMutation();
   const replaceSlot = useReplaceMealSlotMutation();
   // 칸 삭제·교체는 한 번에 하나만 보낸다(blueprint §5 중복 제출, #444). 시트가 닫힌 뒤 요청이 시작돼 ref로도 막는다
@@ -379,19 +407,30 @@ function MealPlanBody({
     router.push(MEAL_PLAN_SETUP_PATH);
   };
 
-  const handleMore = (slotId: number) => {
-    if (isSlotBusy) return;
-    // 지난 날은 보기만 한다. ⋮는 남기고 누르면 토스트(domain-rules 5)
-    if (isPast) {
-      toast.show({ variant: "error", message: getErrorMessageByCode("PAST_DATE_NOT_ALLOWED") });
+  // 토스트와 스낵바는 자리가 달라 하나만 보이게 한다
+  const showToast = (message: ToastMessage) => {
+    quotaSnackbar.dismiss();
+    toast.show(message);
+  };
+
+  // 시트의 +: 이번 달 횟수를 다 썼으면 추가 시트 대신 스낵바(피그마 6313:4528), 아니면 식단표 추가 시트
+  const handleAdd = () => {
+    if (isQuotaExhausted) {
+      toast.dismiss();
+      quotaSnackbar.show(true);
     } else {
-      setMenuSlotId(slotId);
+      setSheet("add");
     }
   };
 
-  const showSlotError = (error: unknown) => {
+  const handleMore = (slotId: number) => {
+    if (isSlotBusy) return;
+    setMenuSlotId(slotId);
+  };
+
+  const showSlotError = (error: unknown, message = getErrorMessage(error)) => {
     trackErrorShown(error);
-    toast.show({ variant: "error", message: getErrorMessage(error) });
+    showToast({ variant: "error", message });
   };
 
   const handleSlotAction = (action: SlotAction) => {
@@ -415,26 +454,26 @@ function MealPlanBody({
     };
     // 이벤트 E79·E80·E81(meal_slot_deleted·replaced·replace_failed)은 서버가 보낸다
     if (action === "DELETE") {
-      deleteSlot.mutate(slotId, { onError: showSlotError, onSettled: release });
+      deleteSlot.mutate(slotId, { onError: (error) => showSlotError(error), onSettled: release });
       return;
     }
-    // 교체: AI가 새 레시피를 만드는 동안 그 줄에 스피너. 실패·횟수 초과는 차감 없이 오류 토스트
+    // 교체: AI가 새 레시피를 만드는 동안 그 줄에 스피너. 실패·횟수 초과는 차감 없이 기존 칸을 두고 실패 토스트
     replaceSlot.mutate(slotId, {
       onSuccess: (data) => {
         // 새 레시피의 부족한 재료를 담았을 때만(레시피 저장과 같은 문구, domain-rules 5)
         if (data.cartAddedCount > 0) {
-          toast.show({
+          showToast({
             variant: "success",
             message: `부족한 재료 ${data.cartAddedCount}개를 장바구니에 담았어요`,
           });
         }
       },
-      onError: showSlotError,
+      onError: (error) => showSlotError(error, REPLACE_FAIL_MESSAGE),
       onSettled: release,
     });
   };
 
-  const quotaNotice = <MealPlanQuotaNotice remaining={remainingPlans} />;
+  const quotaNotice = <MealPlanQuotaNotice remaining={remaining} />;
 
   if (isEmpty) {
     return (
@@ -450,7 +489,7 @@ function MealPlanBody({
           </div>
         </main>
         <BottomBar topNotice={quotaNotice} bottomNotice={MEAL_PLAN_FAIL_NOTICE}>
-          <Button disabled={remainingPlans === 0} onClick={goSetup}>
+          <Button disabled={remaining === 0} onClick={goSetup}>
             식단표 만들기
           </Button>
         </BottomBar>
@@ -501,15 +540,22 @@ function MealPlanBody({
           defaultExpanded={initialExpanded}
         >
           <div className={styles.day}>
-            <div className={styles.dayTitleRow} inert={isPlaceholder}>
-              <h2 className={styles.dayTitle}>{formatDayTitle(selectedDate)}</h2>
-              <IconButton
-                icon={<AddIcon strokeWidth={1.8} />}
-                iconSize={24}
-                label="식단표 추가"
-                onClick={() => setSheet("add")}
-                className={styles.add}
-              />
+            <div className={styles.dayHead} inert={isPlaceholder}>
+              <div className={styles.dayTitleRow}>
+                <h2 className={styles.dayTitle}>{formatDayTitle(selectedDate)}</h2>
+                {/* 횟수 소진이면 꺼진 색(icon/disabled)이지만 누를 수 있다. 누르면 스낵바로 이유를 알린다 */}
+                <IconButton
+                  icon={<AddIcon strokeWidth={1.8} />}
+                  iconSize={24}
+                  label="식단표 추가"
+                  onClick={handleAdd}
+                  aria-disabled={isQuotaExhausted || undefined}
+                  className={styles.add}
+                />
+              </div>
+              {isQuotaExhausted && (
+                <p className={styles.quotaExhausted}>{QUOTA_EXHAUSTED_NOTICE}</p>
+              )}
             </div>
             {loadError ? (
               <ListErrorState
@@ -538,7 +584,8 @@ function MealPlanBody({
                   <li key={slot.slotId}>
                     <MealSlotRow
                       slot={slot}
-                      onMore={() => handleMore(slot.slotId)}
+                      // 지난 날은 보기만 한다. ⋮를 그리지 않는다(domain-rules 5)
+                      onMore={isPast ? undefined : () => handleMore(slot.slotId)}
                       pendingAction={
                         pendingSlot?.slotId === slot.slotId ? pendingSlot.action : null
                       }
@@ -585,7 +632,7 @@ function MealPlanBody({
         footer={
           <div className={styles.addFooter}>
             <p className={styles.addNotice}>{quotaNotice}</p>
-            <Button disabled={remainingPlans === 0} onClick={goSetup}>
+            <Button disabled={remaining === 0} onClick={goSetup}>
               식단표 만들기
             </Button>
             <p className={styles.addFail}>{MEAL_PLAN_FAIL_NOTICE}</p>
@@ -617,6 +664,30 @@ function MealPlanBody({
           <Toast variant={toast.value.variant} isLeaving={toast.isLeaving} onLeft={toast.remove}>
             {toast.value.message}
           </Toast>
+        )}
+      </div>
+
+      {/* 횟수 소진 스낵바: 피그마처럼 화면 아래(시트 위에 겹쳐) 18. 5초 보인다 */}
+      <div className={styles.snackbarArea} role="status" aria-live="polite">
+        {quotaSnackbar.value && (
+          <Snackbar
+            isLeaving={quotaSnackbar.isLeaving}
+            onLeft={quotaSnackbar.remove}
+            // 프리미엄은 더 올릴 구독이 없어 "확인"(닫기), 기본 회원은 "구독 하기"(구독 화면)
+            action={
+              isPremium
+                ? { label: "확인", onClick: quotaSnackbar.dismiss }
+                : {
+                    label: "구독 하기",
+                    onClick: () => {
+                      quotaSnackbar.dismiss();
+                      router.push(SUBSCRIPTION_HREF);
+                    },
+                  }
+            }
+          >
+            {QUOTA_EXHAUSTED_SNACKBAR}
+          </Snackbar>
         )}
       </div>
     </>
