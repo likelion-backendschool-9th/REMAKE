@@ -135,7 +135,7 @@ No manual "add meal to an empty slot" and no lazy slot-detail generation: every 
 
 | No. | Method | Path | Description | Request | Response | Events |
 | --- | --- | --- | --- | --- | --- | --- |
-| 43 | GET | `/user/notifications/summary` | Latest notification text and unread count | - | `200 { latestMessage, unreadCount }` | |
+| 43 | GET | `/user/notifications/summary` | Latest notification text, unread count, and up to 5 newest unread messages (for the banner fade) | - | `200 { latestMessage, unreadCount, unreadMessages: string[] }` | |
 | 44 | GET | `/user/notifications` | Notification list, newest first. Types `EXPIRY_SOON`, `EXPIRED`, `MEAL_PLAN_COMPLETED`, `MEAL_PLAN_FAILED`. Tap: expiry items do nothing; `MEAL_PLAN_COMPLETED` opens p5 at the plan's start date (`mealPlanId`); `MEAL_PLAN_FAILED` opens the meal-plan setup screen. Loading this list marks all unread as read (no separate read API) | `?page=0&size=20` | `200 { content: [{ id, type, message, mealPlanId, createdAt }], page, size, totalElements, hasNext }` (`mealPlanId` only for `MEAL_PLAN_COMPLETED`, otherwise null) | |
 
 In-app only: no push subscription APIs.

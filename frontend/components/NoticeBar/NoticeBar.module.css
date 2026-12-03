@@ -15,12 +15,20 @@
   outline-offset: 2px;
 }
 
-.message {
+.viewport {
+  position: relative;
   flex: 1;
   min-width: 0;
+  height: 1.25rem;
+  overflow: hidden;
+}
+
+.message {
+  display: block;
   overflow: hidden;
   color: var(--color-text-body);
   font: var(--font-content);
+  line-height: 1.25rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -28,4 +36,26 @@
 /* 알림이 없을 때 기본 문구는 text/placeholder */
 .message[data-empty] {
   color: var(--color-text-placeholder);
+}
+
+.slideIn {
+  animation: notice-slide-in 280ms ease-out;
+}
+
+@keyframes notice-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slideIn {
+    animation: none;
+  }
 }

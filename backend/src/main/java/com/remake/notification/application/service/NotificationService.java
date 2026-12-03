@@ -49,6 +49,8 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 		DeleteUserNotificationsUseCase {
 
 	private static final int RETENTION_DAYS = 30;
+	/** 알림 띠에서 세로 페이드로 돌릴 안 읽은 문구 상한 */
+	private static final int UNREAD_BANNER_LIMIT = 5;
 
 	private final LoadNotificationPort loadNotificationPort;
 	private final SaveNotificationPort saveNotificationPort;
@@ -65,7 +67,11 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 				.map(Notification::message)
 				.orElse(null);
 		long unread = loadNotificationPort.countUnreadByUserId(userId);
-		return new NotificationSummary(latest, unread);
+		List<String> unreadMessages = loadNotificationPort.findUnreadByUserId(userId, UNREAD_BANNER_LIMIT)
+				.stream()
+				.map(Notification::message)
+				.toList();
+		return new NotificationSummary(latest, unread, unreadMessages);
 	}
 
 	@Override

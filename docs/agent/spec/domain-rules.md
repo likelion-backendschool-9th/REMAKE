@@ -240,7 +240,7 @@ Used by the fridge filter, spending-pattern ratios, expiry estimation (receipts 
 - Types: `EXPIRY_SOON`, `EXPIRED`, `MEAL_PLAN_COMPLETED`, `MEAL_PLAN_FAILED`.
 - Text: "OO의 소비기한이 얼마 남지 않았어요. 제품의 포장지에서 사용 기한을 확인해 주세요", "기한이 지난 재료 N개가 있어요. 냉장고를 확인해 주세요". Meal plans (section 5): "11월 24일부터 5일치 식단표가 완성됐어요" (proposal), "식단표를 만들지 못했어요. 잠시 후 다시 만들어 주세요. 생성 횟수는 차감되지 않았어요", "냉장고 재료가 부족해 식단표를 만들지 못했어요. 생성 횟수는 차감되지 않았어요".
 - **In-app only** (top banner and notification screen). No device push.
-- Banner: latest notification + red unread count at the top of every tab screen; tap opens the notification screen.
+- Banner: at the top of every tab screen. Shows the latest notification text and a red unread count. When there are 2+ unread messages, the banner rotates through up to 5 newest unread texts with a vertical fade (API 43 `unreadMessages`). Tap opens the notification screen.
 - Screen: grouped by 오늘, 1일 전, 2일 전. Expiry items have no tap action; meal-plan items open p5 at the plan's start date (completed) or the meal-plan setup screen (failed). Gray text is a text color, not a read marker.
 - Opening the screen marks all as read. No per-item or mark-all button.
 - Empty state (screen pending).
