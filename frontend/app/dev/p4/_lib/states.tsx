@@ -117,7 +117,7 @@ export const P4_STATES: PreviewState[] = [
   },
   {
     slug: "detail-menu-shared",
-    label: "p4.1.1-레시피 상세-케밥 클릭 (이번 주 공유함, 공유하기 막힘)",
+    label: "p4.1.1-레시피 상세-케밥 클릭 (공유 제한 안내)",
     route: DETAIL_ROUTE,
     render: () => (
       <RecipeDetailContainer
