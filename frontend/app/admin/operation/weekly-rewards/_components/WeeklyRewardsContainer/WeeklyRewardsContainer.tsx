@@ -5,6 +5,7 @@ import { parseAsString, useQueryState } from "nuqs";
 import { Badge } from "@/components/Badge/Badge";
 import { Chip } from "@/components/Chip/Chip";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
+import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { formatMonthDay, formatNumber } from "@/lib/format";
 
@@ -99,7 +100,7 @@ export function WeeklyRewardsContainer({
               </div>
             ) : (
               <>
-                <div className={styles.scroll}>
+                <OverlayScroll axis="x" className={styles.scroll}>
                   <table className={styles.table}>
                     <caption className={styles.srOnly}>주간 공유 레시피 순위와 보상</caption>
                     <colgroup>
@@ -140,7 +141,7 @@ export function WeeklyRewardsContainer({
                                 {item?.granted
                                   ? "지급 완료"
                                   : item && item.reward > 0
-                                    ? "지급 대기"
+                                    ? "미지급"
                                     : "보상 없음"}
                               </Badge>
                             </td>
@@ -149,7 +150,7 @@ export function WeeklyRewardsContainer({
                       })}
                     </tbody>
                   </table>
-                </div>
+                </OverlayScroll>
                 <p className={styles.note}>
                   {selected.top.length < 3
                     ? "저장 수 0인 레시피는 순위에 올라도 보상이 없어요"
@@ -164,7 +165,7 @@ export function WeeklyRewardsContainer({
                 <h2>보상 지급 이력</h2>
                 <span>weekly_reward_granted</span>
               </div>
-              <div className={styles.scroll}>
+              <OverlayScroll axis="x" className={styles.scroll}>
                 <table className={`${styles.table} ${styles.history}`}>
                   <caption className={styles.srOnly}>주별 수상자와 보상 지급 합계</caption>
                   <thead>
@@ -189,7 +190,7 @@ export function WeeklyRewardsContainer({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </OverlayScroll>
             </AdminCard>
           )}
         </>
