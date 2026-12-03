@@ -12,6 +12,11 @@ public final class ReceiptPackaging {
 	private static final String COUNT = "[0-9]{1,7}";
 	private static final Pattern PACKAGE_SUFFIX = Pattern.compile(
 			"(?<=[^\\d\\s])(?:\\h+(?:" + COUNT + ")?|" + COUNT + ")" + LABEL + "$");
+	// 괄호 안의 묶음 표기에서 낱개 수를 추정하지 않는다.
+	private static final Pattern PARENTHESIZED_PACKAGE_SUFFIX = Pattern.compile(
+			"\\h*\\(\\h*(?:봉지|봉|팩|망|판|세트|묶음)\\h*\\)$");
+	private static final Pattern ONION_BAG_PRODUCT = Pattern.compile(
+			"^(?:친환경\\h*)?복주머니\\h*양파$");
 	private static final Pattern CONTENT_SUFFIX = Pattern.compile(
 			"(?<![0-9.,])(" + COUNT + ")\\h*(?:구|(?:개\\h*)?입)$");
 
@@ -32,7 +37,8 @@ public final class ReceiptPackaging {
 			return name.substring(0, multipack.start("suffix"));
 		}
 		String withoutCount = CONTENT_SUFFIX.matcher(name).replaceFirst("").stripTrailing();
-		return PACKAGE_SUFFIX.matcher(withoutCount).replaceFirst("").stripTrailing();
+		String withoutParenthesizedLabel = PARENTHESIZED_PACKAGE_SUFFIX.matcher(withoutCount).replaceFirst("");
+		return PACKAGE_SUFFIX.matcher(withoutParenthesizedLabel).replaceFirst("").stripTrailing();
 	}
 
 	public static boolean isWholeProduceCount(String name, String unit) {
@@ -41,7 +47,7 @@ public final class ReceiptPackaging {
 
 	public static boolean hasPackageSuffix(String name) {
 		String baseName = baseName(name);
-		return !baseName.equals(name)
+		return ONION_BAG_PRODUCT.matcher(name).matches() || !baseName.equals(name)
 				&& !(name.endsWith("통") && isWholeProduceCount(baseName, "통"));
 	}
 

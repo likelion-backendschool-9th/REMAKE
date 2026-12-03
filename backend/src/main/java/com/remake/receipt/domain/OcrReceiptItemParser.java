@@ -43,11 +43,12 @@ public class OcrReceiptItemParser {
 					+ MONEY_WITH_LEADING_ONE_VARIANT + ")" + AMOUNT_SUFFIX + "$");
 	private static final Pattern SINGLE_ROW = Pattern.compile(
 			"^(.+?)\\h+(" + QUANTITY + "|-)([\\p{IsHangul}a-zA-Z]*)\\h+(" + MONEY + ")" + AMOUNT_SUFFIX + "$");
+	private static final String PRICED_PRODUCT_PREFIX = "[*#]?\\h*(?:\\([0-9]{1,7}\\)\\h*)?";
 	private static final Pattern PRICED_SINGLE_ROW = Pattern.compile(
-			"^([*#]?\\h*\\p{L}.*?)\\h+(" + MONEY + ")\\h+(" + QUANTITY_WITH_OCR_VARIANTS + ")\\h+(" + MONEY + ")"
+			"^" + PRICED_PRODUCT_PREFIX + "(\\p{L}.*?)\\h+(" + MONEY + ")\\h+(" + QUANTITY_WITH_OCR_VARIANTS + ")\\h+(" + MONEY + ")"
 					+ AMOUNT_SUFFIX + "$");
 	private static final Pattern PRICED_ROW_WITH_MISSING_QUANTITY = Pattern.compile(
-			"^([*#]?\\h*\\p{L}.*?)\\h+(" + MONEY + ")\\h+(" + MONEY + ")" + AMOUNT_SUFFIX + "$");
+			"^" + PRICED_PRODUCT_PREFIX + "(\\p{L}.*?)\\h+(" + MONEY + ")\\h+(" + MONEY + ")" + AMOUNT_SUFFIX + "$");
 	public List<Item> parse(String text) {
 		List<String> lines = text.lines().map(String::strip).toList();
 		if (lines.stream().noneMatch(line -> HEADER.matcher(line).find())) {
@@ -99,7 +100,7 @@ public class OcrReceiptItemParser {
 			}
 			Matcher missingQuantity = PRICED_ROW_WITH_MISSING_QUANTITY.matcher(nameAndValues);
 			if (hasUnitPrice && missingQuantity.matches()) {
-				String name = missingQuantity.group(1).replaceFirst("^[*#]\\h*", "");
+				String name = missingQuantity.group(1);
 				String amount = verifiedQuantity(missingQuantity.group(2), null, missingQuantity.group(3));
 				if (amount != null || hasProductVolume(name)) {
 					items.add(toItem(name, amount, "", missingQuantity.group(3)));
@@ -201,7 +202,7 @@ public class OcrReceiptItemParser {
 		if (amount == null) {
 			return false;
 		}
-		items.add(toItem(row.group(1).replaceFirst("^[*#]\\h*", ""), amount, "", row.group(4)));
+		items.add(toItem(row.group(1), amount, "", row.group(4)));
 		return true;
 	}
 
