@@ -1,0 +1,96 @@
+# 로컬 성능 테스트 전용 Docker Compose (운영 compose.prod.yml과 동일한 2GB 메모리/JVM 75% 제한 재현)
+#
+# - 개발용 DB(5432) / 백엔드(8080)와 완전히 격리된 포트(15432 / 18080)와 볼륨을 사용한다.
+# - 실행: docker compose -f backend/perf/docker-compose.perf.yml up -d --build
+# - 정리: docker compose -f backend/perf/docker-compose.perf.yml down -v
+
+name: remake-perf
+
+services:
+  perf-postgres:
+    image: postgres:17
+    container_name: remake-perf-postgres
+    ports:
+      - "127.0.0.1:15432:5432"
+    environment:
+      POSTGRES_DB: remake_perf
+      POSTGRES_USER: remake_perf
+      POSTGRES_PASSWORD: remake_perf_password
+      TZ: Asia/Seoul
+    volumes:
+      - perf-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U remake_perf -d remake_perf"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  perf-mock-gemini:
+    image: node:22-alpine
+    container_name: remake-perf-mock-gemini
+    working_dir: /app
+    volumes:
+      - ./mock-gemini:/app:ro
+    command: ["node", "server.js"]
+    environment:
+      PORT: "9090"
+      MOCK_OCR_DELAY_MS: ${MOCK_OCR_DELAY_MS:-1500}
+      MOCK_RECIPE_DELAY_MS: ${MOCK_RECIPE_DELAY_MS:-2000}
+      MOCK_MEAL_PLAN_DELAY_MS: ${MOCK_MEAL_PLAN_DELAY_MS:-5000}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9090/health >/dev/null || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  perf-backend:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: remake-perf-backend
+    container_name: remake-perf-backend
+    depends_on:
+      perf-postgres:
+        condition: service_healthy
+      perf-mock-gemini:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_HOST: perf-postgres
+      DB_PORT: 5432
+      DB_NAME: remake_perf
+      DB_USERNAME: remake_perf
+      DB_PASSWORD: remake_perf_password
+      JWT_SECRET: ${PERF_JWT_SECRET:-perf-only-jwt-secret-key-at-least-32-bytes-long!}
+      GEMINI_API_KEY: perf-mock-gemini-key
+      REMAKE_GEMINI_BASE_URL: http://perf-mock-gemini:9090
+      REMAKE_QUOTA_ENFORCED: "false"
+      REMAKE_AUTH_COOKIE_SECURE: "false"
+      REMAKE_OAUTH_MOCK_ENABLED: "true"
+      REMAKE_TOSS_MOCK_ENABLED: "true"
+      TOSS_BILLING_KEY_SECRET: perf-only-billing-key-secret-32bytes!
+      TEST_ACCOUNT_LOGIN_ENABLED: "true"
+      TEST_ACCOUNT_PASSCODE: perf-only-test-passcode-16chars
+      REMAKE_RATE_LIMIT_ENABLED: ${PERF_RATE_LIMIT_ENABLED:-true}
+      SPRING_JPA_SHOW_SQL: ${PERF_SHOW_SQL:-false}
+      REMAKE_UPLOAD_ROOT_DIRECTORY: /data/uploads
+      TZ: Asia/Seoul
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+    volumes:
+      - perf-uploads:/data/uploads
+    # 운영(compose.prod.yml)과 동일한 메모리 상한(2GB) + 공용 서버 수준 CPU 제한(2코어)
+    mem_limit: 2g
+    cpus: 2.0
+    stop_grace_period: 70s
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+volumes:
+  perf-postgres-data:
+  perf-uploads:

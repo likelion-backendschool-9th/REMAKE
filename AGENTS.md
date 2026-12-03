@@ -188,5 +188,6 @@ Current pairs:
 | `docs/agent/issue-coverage-audit.md` | `docs/developer/issue-coverage-audit.md` |
 | `docs/agent/metrics-sql.md` | `docs/developer/metrics-sql.md` |
 | `docs/agent/demo-seed.md` | `docs/developer/demo-seed.md` |
+| `docs/agent/backend-performance-test.md` | `docs/developer/backend-performance-test.md` |
 
 When you add a new pair, add a row to this table and to the matching table in `docs/developer/agent-guide.md`.
