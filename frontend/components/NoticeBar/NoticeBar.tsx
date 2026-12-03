@@ -9,7 +9,7 @@ import { track } from "@/lib/events";
 
 import styles from "./NoticeBar.module.css";
 
-const ROTATE_MS = 3000;
+const ROTATE_MS = 10000;
 
 type NoticeBarProps = {
   /** 가장 급한 알림 한 줄(서버가 주는 문구). messages가 없거나 1건 이하일 때 사용 */
