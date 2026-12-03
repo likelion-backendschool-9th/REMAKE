@@ -201,13 +201,20 @@ class SharedRecipeSaveApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 사전미등록이고_확정카테고리도없는_부족재료는400이고_저장도롤백한다() throws Exception {
-		jdbcTemplate.update("UPDATE recipe_ingredients SET name='사전에없는재료' WHERE recipe_id=? AND name='양파'", recipeId);
-		save().andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
-		assertThat(count("saved_recipes")).isZero();
-		assertThat(count("cart_items")).isZero();
-		assertThat(events("recipe_saved")).isZero();
-		assertThat(events("cart_item_added")).isZero();
+	void 사전미등록이고_확정카테고리도없는_부족재료만_제외하고_저장한다() throws Exception {
+		jdbcTemplate.update("UPDATE recipe_ingredients SET name='사전에없는재료', category_code=NULL WHERE recipe_id=? AND name='양파'", recipeId);
+		save().andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(true))
+				.andExpect(jsonPath("$.saveCount").value(1)).andExpect(jsonPath("$.cartAddedCount").value(1));
+		assertThat(count("saved_recipes")).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForList("SELECT name FROM cart_items WHERE user_id=?", String.class, reader))
+				.containsExactly("당근");
+		assertThat(jdbcTemplate.queryForList("SELECT name FROM recipe_ingredients WHERE recipe_id=?", String.class, recipeId))
+				.contains("사전에없는재료");
+		assertThat(count("recipe_ingredients")).isEqualTo(5);
+		assertThat(events("recipe_saved")).isEqualTo(1);
+		assertThat(events("cart_item_added")).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject("SELECT properties->>'cart_added_count' FROM events WHERE user_id=? AND event_name='recipe_saved'", String.class, reader)).isEqualTo("1");
+		assertThat(jdbcTemplate.queryForObject("SELECT properties->>'item_count' FROM events WHERE user_id=? AND event_name='cart_item_added'", String.class, reader)).isEqualTo("1");
 	}
 
 	@Test
