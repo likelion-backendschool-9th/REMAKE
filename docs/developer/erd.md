@@ -745,7 +745,7 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 - `hidden_at timestamp NULL`: 최초 운영자 숨김 시각(KST). VISIBLE→HIDDEN 때 COALESCE로 한 번만 기록해요. 기존 HIDDEN은 DONE/VIOLATION 신고의 최초 handled_at으로만 보정하며, 근거 없는 행은 NULL로 두고 활성화를 차단해요. updated_at·배포·탈퇴·제재 종료 시각을 대신 쓰지 않아요.
 - `content_purged_at timestamp NULL`: 시스템이 공유 제목·사진 키를 정리한 시각. HIDDEN 상태를 유지하고 두 내용을 NULL로 비워요. 체크 제약은 hidden_at+30일 이상인 정리 시각을 요구해요. VISIBLE은 내용 필수·정리 시각 NULL, 미정리 HIDDEN은 내용 필수, DELETED는 두 내용 NULL이에요. V40의 두 컬럼과 V41의 edited_at을 포함해 공유 테이블은 10개 컬럼이에요. 아래 과거 V33 계약의 HIDDEN 내용 필수 규칙은 미정리 행에만 적용돼요.
 - `(hidden_at, id)` 부분 인덱스는 HIDDEN·미정리 행만 포함해요. 1분 작업이 정확한 30일 경계 이후 최대 50개를 공통 권고 잠금→글 행 SKIP LOCKED 순서로 정리하고 사진 키를 기존 영속 큐에 남겨요. 파일은 커밋 후 지우며 롤백·중복 실행·실패 재시도에 안전해요. 공유 행·원본·타인 저장/즐겨찾기·장바구니 수정 수량·신고/제재/확정 순위/보상 연결과 주간 고유 키는 유지해요.
-- application.yml의 `remake.share.hidden-post-policy.enabled`는 기본 false예요. #473 공지·시행, #465 준비, 구버전 종료 및 기존 숨김 시각 보정을 마친 뒤 true로 바꿔요. 새 환경 변수는 없어요. 활성화 후에는 설정을 끄거나 미호환 구버전으로 되돌리지 않아요. 자동 복원·새 공개 정리 API·원문 복제는 추가하지 않아요.
+- `remake.share.hidden-post-policy.enabled`는 #473 포트폴리오 테스트 구두 협의에 따라 application.yml에서 기본 true로 전환해요(약관·처리방침 문서 시행일 2026-12-02). 작성자 제한·30일 정리는 `restrictions-effective-on: 2027-01-01`부터 적용해요. #465·개정 약관과 함께 배포하고 미호환 버전 종료·기존 숨김 시각 보정을 확인해요. 시각 미확인 행의 시작 차단은 `enabled`가 true일 때 유지해요. 새 환경 변수는 없어요. 활성화 후 설정 해제·미호환 코드 롤백·자동 복원·공개 정리 API·원문 스냅샷을 추가하지 않아요.
 
 #466 대조(2026-12-02): 병합된 V40은 hidden_at/content_purged_at, V41은 nullable edited_at을 제공해요. 이번 문서 작업은 마이그레이션이나 보존 컬럼을 추가하지 않으며 실제 정책 시행은 #473이에요.
 
