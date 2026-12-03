@@ -4,14 +4,14 @@
 
 2026-11-22 · 이준호. Source: Notion "ERD v4" (Figma-based, with a screen-evidence column). This file carries the same content for development; see the source for the Figma node evidence.
 
-- Tables documented here: 31 — 26 Figma-based tables (including `user_sanctions`, added 11/26), the unit dictionary `ingredient_catalog`, manual ingredient expense history added in #73, the internal weekly settlement record added in #92, receipt first applications added in #266, and the photo deletion queue added in #296.
+- Tables documented here: **36** — the previous 34 plus two internal popular-ranking paging tables from #398. The original planning ERD has 26 tables; the inventory below includes subsequent additions.
 - 11/26, from the Figma "운영자 페이지" (operator page): added `user_sanctions`, report handling results (`result`, `handled_by`, `handled_at`), operator quota adjustments (`grant_type`, `reason`, `admin_id`), and the shared post status `DELETED`. The planning ERD counts 26 tables, 219 columns, and 42 relationships; it numbers `user_sanctions` 26, while this file keeps the repo numbering (30).
 - Notifications are in-app only (no device push).
 
 ## Common rules
 
 - **Types**: amounts `numeric(10,3)`, money `bigint` (KRW), time `timestamp` (Korea time, Java `LocalDateTime`), JSON `jsonb`.
-- **Time columns**: every row the app creates has `created_at` (`BaseCreatedEntity`). Only tables whose values change also have `updated_at` (`BaseTimeEntity`). The server `Clock` sets times; do not use `DEFAULT now()`. Exception: the internal shared-photo deletion queue uses `requested_at` rather than auditing columns (section 31).
+- **Time columns**: every row the app creates has `created_at` (`BaseCreatedEntity`). Only tables whose values change also have `updated_at` (`BaseTimeEntity`). The server `Clock` sets times; do not use `DEFAULT now()`. Exceptions: the internal shared-photo deletion queue uses `requested_at` rather than auditing columns (section 31); immutable ranking snapshot items have no time columns (section 36). Internal JDBC snapshot sessions store Clock-based `created_at` explicitly without a JPA base entity (section 35).
 - **Reference data**: `ingredient_categories` and `ingredient_catalog` are inserted only by Flyway migrations. Never edit a merged migration file; add a new numbered one.
   - Exception (#288): the meal-plan ingredient combination check data is not a table. `scripts/mfds/build_combination_check.py` builds it from the MFDS cooking recipe DB and writes `backend/src/main/resources/mfds/combination-check.json`; the backend reads the file at startup (a missing or broken file stops startup). The lists (caution, breakfast, groups, name fixes) are still being tuned before the deadline, and each change would otherwise need a new migration. The file also carries a copy of the `ingredient_catalog` names and categories (read from V5) so meal plans can match names without another feature's port; rerun the script when the catalog migration changes.
 - **Code values**: Appendix C. Enum names equal the code values.
@@ -54,6 +54,8 @@
 | 32 | `test_satisfaction_scores` | Test satisfaction scores | 1-5 score per question code for the 1st and 2nd usability tests. Test accounts only (#441) | 1 login/settings | 김재연 | 7 |
 | 33 | `test_satisfaction_reviews` | Test satisfaction reviews | One short free-text review per task (recipe, receipt, meal) for the 1st and 2nd usability tests. Test accounts only (#441) | 1 login/settings | 김재연 | 7 |
 | 34 | `test_bug_reports` | Test bug reports | Bug reports testers send from the screen during the 1st and 2nd usability tests (severity, page, text). Test accounts only (#460) | 1 login/settings | 김재연 | 7 |
+| 35  | `shared_ranking_snapshots`         | Popular paging sessions          | Frozen week and search fingerprint, 24-hour retention                                                                                           | 7 sharing        | —      | 5       |
+| 36  | `shared_ranking_snapshot_items`    | Frozen popular order             | IDs and ranks without copied content                                                                                                            | 7 sharing        | —      | 4       |
 
 ## ERD diagram
 
@@ -108,6 +110,9 @@ erDiagram
   ingredients |o--o{ notifications : "ingredient_id"
   meal_plans |o--o{ notifications : "meal_plan_id"
   ingredient_categories ||--o{ ingredient_catalog : "category_id"
+  users ||--o{ shared_ranking_snapshots : "user_id"
+  shared_ranking_snapshots ||--o{ shared_ranking_snapshot_items : "snapshot_id"
+  shared_recipes ||--o{ shared_ranking_snapshot_items : "shared_recipe_id"
   users ||--o{ user_sanctions : "user_id"
   users ||--o{ user_sanctions : "admin_id"
   shared_recipes ||--o{ user_sanctions : "shared_recipe_id"
@@ -404,6 +409,19 @@ erDiagram
     varchar unit
     int shelf_life_days
     boolean is_common_exclusion
+  }
+  shared_ranking_snapshots {
+    uuid id PK
+    bigint user_id FK
+    varchar query_hash
+    timestamp week_start
+    timestamp created_at
+  }
+  shared_ranking_snapshot_items {
+    uuid snapshot_id PK,FK
+    int rank_no PK
+    bigint shared_recipe_id FK
+    int previous_rank
   }
     shared_recipe_photo_deletions {
         varchar image_key PK
@@ -969,6 +987,31 @@ Bug reports testers leave from the screen during the 1st (12/2) and 2nd (12/7) u
 
 V39 creates it with CHECKs for round (1, 2), severity, a path starting with `/`, and a non-blank text, plus an index on `user_id`. The text and path are trimmed at both ends and newlines stay. An unknown severity, a blank text, a text over 500 characters, a path not starting with `/` or over 300 characters, or a NUL character (`\u0000`, which PostgreSQL cannot store) is `INVALID_INPUT`. The result SQL is `usability_test_bug_reports.sql` ([metrics-sql](metrics-sql.md#usability-test-bug-reports-460)).
 
+### 35. `shared_ranking_snapshots` (Popular ranking paging sessions, #398)
+
+V43, snapshot paging implementation for #398 / PR #523. Work was requested on 2026-12-02; @ggwg1121 approved the BE, migration, FE and document changes in the [2026-12-03 review](https://github.com/likelion-backendschool-9th/REMAKE/pull/523#pullrequestreview-6162809892). Review approval does not indicate merge/deployment or updates to the Notion/Sheets originals. Internal JDBC rows; no JPA entity or copied recipe content.
+
+| Column     | Type        | Constraints / meaning                                             |
+| ---------- | ----------- | ----------------------------------------------------------------- |
+| id         | uuid        | PK, random session ID                                             |
+| user_id    | bigint      | NOT NULL, FK users(id), ON DELETE CASCADE                         |
+| query_hash | varchar(64) | NOT NULL, SHA-256 of the stripped search string; no original text |
+| week_start | timestamp   | NOT NULL, first query's KST week start                            |
+| created_at | timestamp   | NOT NULL, injected Clock; expires after 24 hours                  |
+
+Index: `created_at`. Create only when another page exists. Bind cursors to the owner and search fingerprint. Reject expired sessions with INVALID_INPUT, and delete them hourly at minute 15 (KST), cascading items. Concurrent cleanup is idempotent. Store in PostgreSQL so sessions survive backend restarts and slot switches.
+
+### 36. `shared_ranking_snapshot_items` (Frozen popular order, #398)
+
+| Column           | Type    | Constraints / meaning                                        |
+| ---------------- | ------- | ------------------------------------------------------------ |
+| snapshot_id      | uuid    | NOT NULL, FK shared_ranking_snapshots(id), ON DELETE CASCADE |
+| shared_recipe_id | bigint  | NOT NULL, FK shared_recipes(id), ON DELETE CASCADE           |
+| rank_no          | integer | NOT NULL, 1..100, global rank from the first query           |
+| previous_rank    | integer | Nullable, previous week's rank at first query                |
+
+PK `(snapshot_id, rank_no)`; UNIQUE `(snapshot_id, shared_recipe_id)`. These are immutable session members, without auditing columns (like join rows). Read strictly after the cursor's frozen rank and join current VISIBLE posts; skip hidden/deleted rows and fill from later members. Do not reapply save eligibility or title search to an existing snapshot. Titles, image keys and recipe content are never copied. Latest paging uses a stateless created_at/id cursor and creates no snapshot rows.
+
 ## Relationships
 
 | Parent | Child | Column | Relation | Parent optional | On parent delete |
@@ -1025,6 +1068,10 @@ V39 creates it with CHECKs for round (1, 2), severity, a path starting with `/`,
 | `shared_recipes` | `user_sanctions` | shared_recipe_id | 1:N | no | RESTRICT (shared posts stay with the DELETED status) |
 | `users` | `shared_recipe_reports` | handled_by | 1:N | yes | - (users rows are never deleted) |
 | `users` | `generation_quota_grants` | admin_id | 1:N | yes | - (users rows are never deleted) |
+| `users` | `shared_ranking_snapshots` | user_id | 1:N | no | CASCADE |
+| `shared_ranking_snapshots` | `shared_ranking_snapshot_items` | snapshot_id | 1:N | no | CASCADE |
+| `shared_recipes` | `shared_ranking_snapshot_items` | shared_recipe_id | 1:N | no | CASCADE |
+
 
 ## Screen values computed instead of stored
 
@@ -1077,7 +1124,8 @@ These values appear on screens but have no column. They are computed from the so
 | Subscription cancel | Cancel request sets `status` = CANCELED and `canceled_at`. PREMIUM stays until the day before the next billing date; on that date's early morning do not charge, set ENDED, clear `billing_key`, set `users.plan` = BASIC. Basic limits apply afterwards (counts already used this month still count) |
 | Report handling (operator) | Handle per post. Set all of the post's PENDING reports to DONE and record `result`, `handled_by`, `handled_at`. VIOLATION sets `shared_recipes.status` = HIDDEN and DELETED sets DELETED; both add one `user_sanctions` row at the next step (1st SHARE_BAN 7 days, 2nd SHARE_BAN 30 days, 3rd ACCOUNT_BAN 30 days, 4th ACCOUNT_BAN permanent). NO_ISSUE leaves the post and sanctions unchanged. No pending report -> 409 (already handled). Lock the author's `users` row while deciding the level (`UK(user_id + level)` is the last guard). A new sanction starts at the handling time, not after the previous one. After the 4th ban, VIOLATION and DELETED only change the post. Weekly rewards already granted are not taken back (11/26, PR #292 review) |
 | Generation count adjustment (operator) | An increase adds an ADMIN_ADJUST row (`remaining` = `amount`, valid one month). A decrease keeps a row with a negative `amount` and `remaining` 0, and subtracts from the remaining reward rows, nearest expiry first (cannot exceed the remaining reward) |
-| Common | Amounts `numeric(10,3)`, money `bigint` (KRW), time `timestamp` (Korea time), JSON `jsonb`. `created_at` on every app-created row, `updated_at` only on tables whose values change |
+| Ranking snapshot cleanup (#398) | Every hour at minute 15 KST, delete `shared_ranking_snapshots` with `created_at <= now - 24 hours`; FK cascade deletes items. Expired cursors are rejected even before cleanup. No event |
+| Common | Amounts `numeric(10,3)`, money `bigint` (KRW), time `timestamp` (Korea time), JSON `jsonb`. `created_at` on app-created rows except the photo queue (`requested_at`) and immutable snapshot items (no time column); `updated_at` only on tables whose values change |
 
 ## Differences from the current code
 
@@ -1097,7 +1145,7 @@ Tables already in `dev` Flyway. Never edit merged migrations; match this ERD wit
 
 Summary: 17 changed, 7 kept, 8 removed, 3 added -> 27 tables in the new ERD. The new tables are `subscriptions` and `subscription_payments` (subscription, 11/22) and `user_sanctions` (operator page, 11/26); `admin_audit_logs` moved from on hold to removed (11/26). The planning ERD writes "16 changed, 7 kept, 9 removed, 3 added -> 26" because it does not list `ingredient_catalog`.
 
-Later additions in #73 (`manual_ingredient_expenses`), #92 (`shared_recipe_weekly_settlements`), #266 (`receipt_first_applications`), and `user_sanctions` (11/26) bring the table inventory documented above to 30; the #296 shared-photo deletion queue brings it to 31, the #441 `test_satisfaction_scores` and `test_satisfaction_reviews` bring it to 33, and the #460 `test_bug_reports` brings it to 34.
+Later additions in #73 (`manual_ingredient_expenses`), #92 (`shared_recipe_weekly_settlements`), #266 (`receipt_first_applications`), and `user_sanctions` (11/26) bring the table inventory documented above to 30; the #296 shared-photo deletion queue brings it to 31, the #441 `test_satisfaction_scores` and `test_satisfaction_reviews` bring it to 33, the #460 `test_bug_reports` brings it to 34, and #398 adds `shared_ranking_snapshots` and `shared_ranking_snapshot_items` for a total of 36.
 
 | Previous table | Status | Added columns | Removed columns | Reason |
 | --- | --- | --- | --- | --- |
@@ -1135,6 +1183,8 @@ Later additions in #73 (`manual_ingredient_expenses`), #92 (`shared_recipe_weekl
 | `idempotency_keys` | removed | - | (whole table) | No screen or decision basis |
 | `subscriptions` | added | id, user_id, status, customer_key, billing_key, price, current_period_start, next_billing_date, canceled_at, ended_at, created_at, updated_at | - | p1.3.4 subscription management (added to Figma 11/22), Toss auto-billing |
 | `subscription_payments` | added | id, subscription_id, user_id, order_id, payment_key, amount, status, failure_code, period_start, period_end, approved_at, created_at | - | First payment and auto-payment records |
+| `shared_ranking_snapshots` | added | id, user_id, query_hash, week_start, created_at | - | #398 / PR #523, V43: popular paging sessions; 24-hour retention, no search/content copy |
+| `shared_ranking_snapshot_items` | added | snapshot_id, shared_recipe_id, rank_no, previous_rank | - | #398 / PR #523, V43: immutable order/rank members, without time columns |
 | `user_sanctions` | added | id, user_id, shared_recipe_id, level, type, starts_at, ends_at, admin_id, created_at | - | Operator page a4.1 and a5 sanctions (11/26); sanction steps from the 11/24 terms decision |
 
 ## Appendix A. 12 ingredient categories

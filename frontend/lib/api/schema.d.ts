@@ -2019,6 +2019,7 @@ export interface components {
             /** Format: int64 */
             totalElements: number;
             hasNext: boolean;
+            nextCursor?: string | null;
         };
         SharedRecipeRankingItem: {
             /** Format: int64 */
@@ -4760,6 +4761,8 @@ export interface operations {
                 q?: string;
                 page?: number;
                 size?: number;
+                /** @description 생략하면 기존 offset. 빈 문자열이면 새 cursor 조회. 이후 nextCursor를 그대로 전달. 인기순 순서는 24시간 고정. 만료·조건 불일치는 INVALID_INPUT으로 처음부터 다시 조회. */
+                cursor?: string;
             };
             header?: {
                 /** @description 클라이언트 플랫폼 */
