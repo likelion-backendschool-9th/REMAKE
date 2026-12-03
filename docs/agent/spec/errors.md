@@ -1,6 +1,6 @@
 # Error contract
 
-Source: error and exception definition v2 (Figma-based, Korean, kept in Notion; not in the repo). Codes are fixed UPPER_SNAKE_CASE; never rename. Clients branch on `code`; `message` is Korean user-facing text (the texts below are proposals; screens may change wording, codes do not change). API numbers refer to `api-summary.md`. 11/26: 5 admin codes (60-64) were added from the Figma "운영자 페이지" (operator page); of the 7 codes on hold, 4 were restored and 2 removed, and only `ACCOUNT_SUSPENDED` stays on hold. #343 added `REFUND_NOT_ELIGIBLE` (65). #231 restored `ACCOUNT_SUSPENDED` (66) and added `SHARE_SUSPENDED` (67). #494 added `SATISFACTION_ALREADY_SUBMITTED` (68) for the usability test rating. The sharing owner confirmed in #231 the sharing API (51) contract: `SHARE_SUSPENDED` with 403 for sharing bans and `ACCOUNT_SUSPENDED` with 403 for account bans. The full scope of the account ban is still to be confirmed by the login owner. 68 codes. The planning definition numbers the admin codes 59-63 (63 codes, vs the previous version: 38 kept, 11 changed, 14 added, 10 removed, 1 on hold); the repo keeps `MEAL_PLAN_IN_PROGRESS` (added 11/22) as 59, so the admin codes are 60-64 here (the repo numbering is the reference).
+Source: error and exception definition v2 (Figma-based, Korean, kept in Notion; not in the repo). Codes are fixed UPPER_SNAKE_CASE; never rename. Clients branch on `code`; `message` is Korean user-facing text (the texts below are proposals; screens may change wording, codes do not change). API numbers refer to `api-summary.md`. 11/26: 5 admin codes (60-64) were added from the Figma "운영자 페이지" (operator page); of the 7 codes on hold, 4 were restored and 2 removed, and only `ACCOUNT_SUSPENDED` stays on hold. #343 added `REFUND_NOT_ELIGIBLE` (65). #231 restored `ACCOUNT_SUSPENDED` (66) and added `SHARE_SUSPENDED` (67). #494 added `SATISFACTION_ALREADY_SUBMITTED` (68) for the usability test rating. #482 / PR #493 added `QUOTA_ADJUST_NOT_ALLOWED` (69) so account-banned or withdrawn quota adjustments do not reuse `FORBIDDEN`. The sharing owner confirmed in #231 the sharing API (51) contract: `SHARE_SUSPENDED` with 403 for sharing bans and `ACCOUNT_SUSPENDED` with 403 for account bans. The full scope of the account ban is still to be confirmed by the login owner. 69 codes. The planning definition numbers the admin codes 59-63 (63 codes, vs the previous version: 38 kept, 11 changed, 14 added, 10 removed, 1 on hold); the repo keeps `MEAL_PLAN_IN_PROGRESS` (added 11/22) as 59, so the admin codes are 60-64 here (the repo numbering is the reference).
 
 ## Response body
 
@@ -126,6 +126,7 @@ Same shape as [`../backend-convention.md`](../backend-convention.md) §Responses
 | 62 | admin operations (이상호) | `REPORT_ALREADY_HANDLED` | 409 | 67 | Another operator handled it first; the post has no pending report | 다른 운영자가 이미 처리한 신고예요 | Toast "다른 운영자가 이미 처리한 신고예요. 목록을 새로 불러올게요", then reload the list | Not handled |
 | 63 | admin operations (이상호) | `USER_NOT_FOUND` | 404 | 69, 70 | Unknown member number | 회원을 찾을 수 없어요 | Same display as the a0 load failure. The list search (68) returns an empty result, not an error | - |
 | 64 | admin operations (이상호) | `REPORT_NOT_FOUND` | 404 | 66, 67 | Shared recipe id with no report at all | 신고를 찾을 수 없어요 | Back to the report list (a4) | - |
+| 69 | admin operations (이상호) | `QUOTA_ADJUST_NOT_ALLOWED` | 403 | 70 | Generation count adjustment for a member with an active `ACCOUNT_BAN` or with `deleted_at` set (#482). Not the same as `FORBIDDEN` (non-ADMIN) | 계정 정지·탈퇴 회원은 횟수를 조정할 수 없어요 | Common toast on a5; the adjust button is already hidden when `blocked` or withdrawn | Not saved |
 
 ## Codes per API
 
@@ -204,7 +205,7 @@ Every `user` and `admin` API can also return the common codes (`UNAUTHORIZED`, `
 | 67 | `PATCH /admin/reports/{sharedRecipeId}` | INVALID_INPUT, FORBIDDEN, REPORT_NOT_FOUND, REPORT_ALREADY_HANDLED |
 | 68 | `GET /admin/users` | INVALID_INPUT, FORBIDDEN |
 | 69 | `GET /admin/users/{userId}` | FORBIDDEN, USER_NOT_FOUND |
-| 70 | `POST /admin/users/{userId}/generation-quota-adjustments` | INVALID_INPUT (delta 0, decreasing more than the remaining reward), FORBIDDEN (caller not ADMIN, or target is account-banned or withdrawn), USER_NOT_FOUND, ADMIN_REASON_REQUIRED |
+| 70 | `POST /admin/users/{userId}/generation-quota-adjustments` | INVALID_INPUT (delta 0, decreasing more than the remaining reward), FORBIDDEN (caller not ADMIN), QUOTA_ADJUST_NOT_ALLOWED (target is account-banned or withdrawn), USER_NOT_FOUND, ADMIN_REASON_REQUIRED |
 | 71 | `GET /admin/weekly-rewards` | INVALID_INPUT, FORBIDDEN |
 
 ## Quota charging and failures

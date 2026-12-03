@@ -245,7 +245,7 @@ class AdminUserApiTest extends IntegrationTestSupport {
 		mockMvc.perform(post("/api/v1/admin/users/" + banned + "/generation-quota-adjustments")
 						.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
 						.content("{\"delta\":1,\"reason\":\"보상\"}"))
-				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("QUOTA_ADJUST_NOT_ALLOWED"));
 
 		Long withdrawn = createUser();
 		jdbcTemplate.update("UPDATE users SET deleted_at = ? WHERE id = ?",
@@ -253,7 +253,7 @@ class AdminUserApiTest extends IntegrationTestSupport {
 		mockMvc.perform(post("/api/v1/admin/users/" + withdrawn + "/generation-quota-adjustments")
 						.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
 						.content("{\"delta\":1,\"reason\":\"보상\"}"))
-				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("QUOTA_ADJUST_NOT_ALLOWED"));
 	}
 
 	@Test

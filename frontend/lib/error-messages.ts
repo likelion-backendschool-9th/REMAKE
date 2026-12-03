@@ -83,6 +83,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   // 운영자. 조정 값 오류(delta 0·잔여 초과 감소)는 INVALID_INPUT 공통 문구를 쓴다(#481).
   FORBIDDEN: "운영자만 들어올 수 있어요",
   ADMIN_REASON_REQUIRED: "조정 사유를 입력해 주세요",
+  QUOTA_ADJUST_NOT_ALLOWED: "계정 정지·탈퇴 회원은 횟수를 조정할 수 없어요",
   REPORT_ALREADY_HANDLED: "다른 운영자가 이미 처리한 신고예요",
   USER_NOT_FOUND: "회원을 찾을 수 없어요",
   REPORT_NOT_FOUND: "신고를 찾을 수 없어요",

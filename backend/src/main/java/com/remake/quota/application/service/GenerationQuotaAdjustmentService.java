@@ -13,6 +13,8 @@ import com.remake.quota.application.port.out.GenerationQuotaAdjustmentPort;
 import com.remake.quota.application.port.out.RecipeRewardPort;
 import com.remake.quota.application.port.out.UsageLogPort;
 import com.remake.share.application.port.in.CheckUserSanctionUseCase;
+import com.remake.user.application.port.in.GetUserUseCase;
+import com.remake.user.domain.User;
 
 import lombok.RequiredArgsConstructor;
 
@@ -23,6 +25,7 @@ class GenerationQuotaAdjustmentService implements AdjustGenerationQuotaUseCase {
 	private final UsageLogPort usageLogs;
 	private final RecipeRewardPort rewards;
 	private final GenerationQuotaAdjustmentPort adjustments;
+	private final GetUserUseCase users;
 	private final CheckUserSanctionUseCase sanctions;
 	private final Clock clock;
 
@@ -44,12 +47,11 @@ class GenerationQuotaAdjustmentService implements AdjustGenerationQuotaUseCase {
 		}
 		// 생성 차감과 같은 회원 잠금을 쓴다. 조정과 차감이 동시에 같은 행을 빼지 않게 한다.
 		usageLogs.lockUser(userId);
-		if (!adjustments.userExists(userId)) {
-			throw new BusinessException(ErrorCode.USER_NOT_FOUND);
-		}
-		// 화면(#437)과 같게 계정 정지·탈퇴 회원은 조정하지 않는다(#482 제안 A).
-		if (adjustments.isWithdrawn(userId) || sanctions.isAccountSuspended(userId)) {
-			throw new BusinessException(ErrorCode.FORBIDDEN);
+		User user = users.getUser(userId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+		// 화면(#437)과 같게 계정 정지·탈퇴 회원은 조정하지 않는다(#482). 존재·탈퇴는 user UseCase로 본다.
+		if (!user.isActive() || sanctions.isAccountSuspended(userId)) {
+			throw new BusinessException(ErrorCode.QUOTA_ADJUST_NOT_ALLOWED);
 		}
 		LocalDateTime now = LocalDateTime.now(clock);
 		if (delta < 0) {
