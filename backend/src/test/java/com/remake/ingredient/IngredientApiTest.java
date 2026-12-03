@@ -9,7 +9,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -73,7 +76,7 @@ class IngredientApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.categoryCode").value("DAIRY_EGG"))
 				.andExpect(jsonPath("$.storage").value("FRIDGE"))
 				.andExpect(jsonPath("$.expirationDate").value("2026-03-12"))
-				.andExpect(jsonPath("$.imageUrl").value("/images/categories/dairy-egg.png"))
+				.andExpect(jsonPath("$.imageUrl").value("/images/ingredients/milk.webp"))
 				.andExpect(jsonPath("$.unit").value("PACK"))
 				.andExpect(jsonPath("$.price").value(3000))
 				// 시험용 시계의 오늘(2026-03-04)부터 8일 남아 여유다
@@ -275,5 +278,82 @@ class IngredientApiTest extends IntegrationTestSupport {
 		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"amount\": 0 }"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[?(@.field == 'amount')]").exists());
+	}
+
+	// 재료 사전은 테스트 사이에 비워지지 않는 기준 데이터라, 이미지를 바꾼 이름은 원래 값으로 되돌린다(#542).
+	private final Map<String, String> originalCatalogImages = new java.util.HashMap<>();
+
+	@AfterEach
+	void restoreCatalogImages() {
+		originalCatalogImages.forEach((name, url) ->
+				jdbcTemplate.update("UPDATE ingredient_catalog SET image_url = ? WHERE name = ?", url, name));
+	}
+
+	private void setCatalogImage(String name, String imageUrl) {
+		if (!originalCatalogImages.containsKey(name)) {
+			originalCatalogImages.put(name, jdbcTemplate.queryForObject(
+					"SELECT image_url FROM ingredient_catalog WHERE name = ?", String.class, name));
+		}
+		jdbcTemplate.update("UPDATE ingredient_catalog SET image_url = ? WHERE name = ?", imageUrl, name);
+	}
+
+	private String createdImageUrl(String name) throws Exception {
+		return JsonPath.read(mockMvc.perform(json(as(me, post(URL)), createBody(name, "DAIRY_EGG")))
+				.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.imageUrl");
+	}
+
+	@Test
+	void 사전_이미지는_등록_시점에_저장되고_사전이_바뀌어도_이전_재료는_그대로다() throws Exception {
+		setCatalogImage("우유", "/images/ingredients/milk-v1.png");
+
+		assertThat(createdImageUrl("우유")).isEqualTo("/images/ingredients/milk-v1.png");
+		Long first = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
+
+		setCatalogImage("우유", "/images/ingredients/milk-v2.png");
+		assertThat(createdImageUrl(" 우유 ")).isEqualTo("/images/ingredients/milk-v2.png");
+
+		// 목록·상세는 저장된 스냅샷을 쓰고 사전의 지금 값을 읽지 않는다.
+		mockMvc.perform(as(me, get(URL + "/" + first)))
+				.andExpect(jsonPath("$.imageUrl").value("/images/ingredients/milk-v1.png"));
+		String list = mockMvc.perform(as(me, get(URL))).andExpect(status().isOk()).andReturn().getResponse()
+				.getContentAsString();
+		List<String> urls = JsonPath.read(list, "$.items[*].imageUrl");
+		assertThat(urls).containsExactlyInAnyOrder("/images/ingredients/milk-v1.png",
+				"/images/ingredients/milk-v2.png");
+
+		// 일반 수정(수량·보관 위치·소비기한)과 소비는 스냅샷을 바꾸지 않는다.
+		mockMvc.perform(json(as(me, patch(URL + "/" + first)),
+				"{ \"amount\": 5, \"storage\": \"FREEZER\", \"expirationDate\": \"2026-03-20\" }"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.imageUrl").value("/images/ingredients/milk-v1.png"));
+		mockMvc.perform(json(as(me, post(URL + "/" + first + "/consume")), "{ \"type\": \"USED\", \"amount\": 1 }"))
+				.andExpect(status().isOk());
+		assertThat(jdbcTemplate.queryForObject("SELECT image_url FROM ingredients WHERE id = ?", String.class, first))
+				.isEqualTo("/images/ingredients/milk-v1.png");
+	}
+
+	@Test
+	void 사전에_없거나_이름이_정확히_같지_않거나_이미지가_없으면_카테고리_이미지로_대체한다() throws Exception {
+		setCatalogImage("우유", "/images/ingredients/milk-v1.png");
+		setCatalogImage("두부", null);
+
+		assertThat(createdImageUrl("유기농 우유")).isEqualTo("/images/categories/dairy-egg.png");
+		assertThat(createdImageUrl("사전에없는재료")).isEqualTo("/images/categories/dairy-egg.png");
+		assertThat(createdImageUrl("두부")).isEqualTo("/images/categories/dairy-egg.png");
+		assertThat(jdbcTemplate.queryForList("SELECT image_url FROM ingredients", String.class))
+				.hasSize(3).containsOnlyNulls();
+	}
+
+	@Test
+	void 이미지가_생긴_뒤에도_기존_재료는_채우지_않고_카테고리_이미지를_쓴다() throws Exception {
+		setCatalogImage("우유", null);
+		Long id = createMilk(me);
+
+		setCatalogImage("우유", "/images/ingredients/milk-v1.png");
+
+		mockMvc.perform(as(me, get(URL + "/" + id)))
+				.andExpect(jsonPath("$.imageUrl").value("/images/categories/dairy-egg.png"));
+		assertThat(jdbcTemplate.queryForObject("SELECT image_url FROM ingredients WHERE id = ?", String.class, id))
+				.isNull();
 	}
 }

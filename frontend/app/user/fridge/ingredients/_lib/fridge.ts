@@ -9,6 +9,7 @@ export type FridgeIngredient = {
   id: number;
   name: string;
   categoryCode: CategoryCode;
+  imageUrl?: string;
   storage: StorageCode;
   amount: number;
   unit: FridgeUnit;

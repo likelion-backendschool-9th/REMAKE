@@ -224,7 +224,7 @@ function EditIngredientBody({
       <main className={styles.main}>
         <IngredientRow
           name={ingredient.name}
-          imageSrc={getCategoryImage(ingredient.categoryCode)}
+          imageSrc={ingredient.imageUrl ?? getCategoryImage(ingredient.categoryCode)}
           description={describeIngredient(ingredient)}
         />
         <div className={styles.form}>

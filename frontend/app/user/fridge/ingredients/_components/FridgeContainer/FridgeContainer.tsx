@@ -79,6 +79,7 @@ function toFridgeIngredient(item: FridgeIngredientItem): FridgeIngredient {
     id: item.id,
     name: item.name,
     categoryCode: item.categoryCode,
+    imageUrl: item.imageUrl,
     storage: item.storage,
     amount: item.amount,
     unit: item.unit,
@@ -354,7 +355,7 @@ export function FridgeContainer({
                 <li key={item.id}>
                   <IngredientRow
                     name={item.name}
-                    imageSrc={getCategoryImage(item.categoryCode)}
+                    imageSrc={item.imageUrl ?? getCategoryImage(item.categoryCode)}
                     description={`${getStorage(item.storage).place} · ${formatAmount(item.amount, item.unit)}`}
                     trailing={<ExpiryLabel status={item.expiryStatus} text={item.dDay} />}
                     onClick={() => setUsingId(item.id)}

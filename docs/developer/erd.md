@@ -207,6 +207,7 @@ erDiagram
     numeric initial_amount
     varchar unit
     bigint price
+    varchar image_url
     timestamp created_at
     timestamp updated_at
   }
@@ -409,6 +410,7 @@ erDiagram
     varchar unit
     int shelf_life_days
     boolean is_common_exclusion
+    varchar image_url
   }
   shared_ranking_snapshots {
     uuid id PK
@@ -560,6 +562,7 @@ erDiagram
 | `initial_amount` | numeric(10,3) |  |  | 아니오 |  | 처음 수량(버린 금액 계산용). 등록할 때 `amount`와 같음. 수량을 수정하면 둘 다 바뀌고, 사용·버림 기록이 있으면 수정 불가(#128) |
 | `unit` | varchar |  |  | 아니오 |  | 단위 코드(PRD 부록 A). 백엔드가 재료에 맞춰 정함. 재료명을 바꾸면 다시 정함(기록이 있어도 같음, 기록은 당시 단위를 따로 가짐) |
 | `price` | bigint |  |  | 예 |  | 재료 가격(원). 안 넣거나 장바구니에서 오면 비움 |
+| `image_url` | varchar(500) |  |  | 예 |  | V44, #542: 등록 시점에 `ingredient_catalog.image_url`을 복사해 둔 스냅샷. 최종 재료명이 사전 이름과 정확히 같지 않거나 사전 이미지가 비어 있으면 NULL이며, 이때 응답은 카테고리 이미지로 대체함. 이후 재료명·수량 수정, 사용·버림, 사전 변경에도 바뀌지 않음. 기존 행은 채우지 않음 |
 | `created_at` | timestamp |  |  | 아니오 |  | 등록 시각 |
 | `updated_at` | timestamp |  |  | 아니오 |  | 수정 시각 |
 
@@ -864,8 +867,10 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | `unit` | varchar |  |  | 아니오 |  | 이 재료의 기본 단위(냉장고 단위 9개 중 하나, 부록 C) |
 | `shelf_life_days` | int |  |  | 예 |  | 보관 일수. 비면 카테고리 기본값 |
 | `is_common_exclusion` | boolean |  |  | 아니오 | false | PR #140에서 넣은 대표 알레르기 표시. 알레르기는 `user_excluded_ingredients.allergen_code`(칩 19개)로 저장하므로 화면·API에서는 쓰지 않음 |
+| `image_url` | varchar(500) |  |  | 예 |  | V44, #542: 이 재료의 이미지 경로. NULL이면 카테고리 이미지. V45에서 초기 150×150 WebP 200장을 연결하고 누락된 사전 항목 33개를 추가함. 새 항목은 카테고리 기본 소비기한을 사용함. 등록할 때만 읽고(`ingredients.image_url` 참고) 자체 API로는 노출하지 않음 |
 
 - 서버는 재료명으로 단위를 이 순서로 정해요(#145에서 결정). (1) 재료명이 사전 이름과 정확히 같으면 그 단위, (2) 아니면 재료명 안에 들어 있는 사전 이름 중 같은 카테고리의 두 글자 이상인 것, 여러 개면 가장 긴 이름의 단위, (3) 그래도 없으면 `EA`. 영수증에 찍힌 용량 단위(예: "300g"의 g)는 사전 단위보다 앞서지 않아요.
+- 등록할 때 이미지도 함께 복사해요(#542). 공통 등록 UseCase(직접·영수증·장바구니·시드 경로)가 앞뒤 공백을 뗀 최종 재료명과 정확히 같은 `ingredient_catalog.image_url`을 찾아 `ingredients.image_url`에 저장해요(부분·유사 일치 없음). 냉장고 목록·상세 응답은 이 저장된 스냅샷을 쓰고, NULL이면 카테고리 이미지를 쓰며, 사전의 지금 URL은 읽지 않아요.
 
 ### 27. `manual_ingredient_expenses` 직접 등록 재료 지출
 

@@ -45,7 +45,11 @@ class IngredientCatalogJpaEntity {
 	@Column(name = "is_common_exclusion", nullable = false)
 	private boolean commonExclusion;
 
+	// null이면 카테고리 이미지로 대체한다(V44)
+	@Column(length = 500)
+	private String imageUrl;
+
 	IngredientCatalogItem toDomain() {
-		return new IngredientCatalogItem(id, categoryId, name, unit, shelfLifeDays, commonExclusion);
+		return new IngredientCatalogItem(id, categoryId, name, unit, shelfLifeDays, commonExclusion, imageUrl);
 	}
 }
