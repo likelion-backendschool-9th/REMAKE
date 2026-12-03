@@ -264,12 +264,24 @@ class GeminiMealPlanAdapterTest {
 		assertThat(instruction).contains("냉장고 재료를 되도록 2~3가지", "하나씩만 나눠 주지 않는다",
 				"끼니당 2가지 안, 식단표 전체에서 8종류 안", "사야 할 재료로도 다시 쓰지 않는다",
 				"재료가 1가지뿐인 요리는 만들지 않는다", "재료 3가지 이상(아침은 2가지 이상)", "1인분 기준량",
-				"기준량의 0.5~2배", "한 칸에 양을 몰아넣지 않는다", "밥과 곁들여 먹으라고",
+				"한 칸에 양을 몰아넣지 않는다", "밥과 곁들여 먹으라고",
 				"remainingAfter가 0보다 작아지는 칸에는 그 재료를 쓰지 않는다", "고기·생선은 1인분 150G를 넘기지 않는다");
 		assertThat(GeminiMealPlanAdapter.RESPONSE_SCHEMA.toString()).contains("stock", "remainingAfter");
 		for (MealPurpose purpose : MealPurpose.values()) {
 			assertThat(MealPlanPrompt.systemInstruction(purpose)).doesNotContain("%d", "%s");
 		}
+	}
+
+	@Test
+	void 지시문은_주재료를_인분만큼_쓰고_모자라면_양을_줄이지_않고_다른_재료나_빈_칸으로_가게_한다() {
+		String instruction = MealPlanPrompt.systemInstruction(MealPurpose.BALANCED);
+		String materialRules = instruction.substring(instruction.indexOf("2. 재료 규칙"), instruction.indexOf("3. 끼니별 규칙"));
+
+		assertThat(materialRules).contains("1인분 최소량 × servings 이상", "고기·생선 100G, 계란 1EA, 두부 0.3EA, 김치 100G, 면 100G",
+				"servings가 4면 돼지고기 400G 이상, 계란 4EA 이상", "양을 줄이지 말고", "skipped=true로 보낸다",
+				"servings인분보다 적은 양으로 만들지 않는다");
+		assertThat(instruction).doesNotContain("0.5~2배");
+		assertThat(MealPlanPrompt.replaceInstruction(MealPurpose.BALANCED)).contains("1인분 최소량 × servings 이상");
 	}
 
 	@Test
