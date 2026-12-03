@@ -239,6 +239,10 @@ Screen (page.tsx) ─> _components ─> _lib/queries.ts or @/lib/queries (useQue
 
 - **Shared ranking (#398)**: use `useInfiniteQuery` with an empty cursor for the first page and the server nextCursor for later pages. Popular freezes the first query's TOP 100 order/ranks/week for 24 hours in PostgreSQL, checking current visibility/content on each page; latest uses shared time + ID keyset paging. Keep 10-row manual LoadMore and flattenPages. Clear inactive ranking caches (`gcTime: 0`); search/sort changes start a new query. A rejected next cursor (INVALID_INPUT) preserves current rows and offers “처음부터 불러오기”, which resets that query before loading a fresh first page. Support missing nextCursor only as a legacy offset fallback during independent deployment. The full contract is in [domain-rules](../docs/agent/spec/domain-rules.md), sharing section.
 
+### Saved-recipe deletion feedback (#568)
+
+After the saved-recipe detail DELETE succeeds, call showFlashToast with “저장 목록에서 레시피를 삭제했어요”, success variant and RECIPE_HOME_PATH destination before replacing the route. Reuse the common bottom FlashToastHost; show once on the saved list. Do not show success on failed requests or the existing SAVED_RECIPE_NOT_FOUND recovery path. This is saved-list removal feedback; shared-post deletion and cart removal counts are separate (#559).
+
 ## 6. Styling rules
 
 - No Tailwind or CSS-in-JS libraries. Use only **CSS Modules (`*.module.css`) + CSS variables in `globals.css`**.
@@ -404,7 +408,3 @@ Contract: [`docs/agent/spec/events.md`](../docs/agent/spec/events.md). Backend s
 
 - The requester relayed the Operator’s oral agreement on 2026-12-02: use the #463 revision for the portfolio test with document effective date 2026-12-02 (deployment). Unfavorable owner restrictions and 30-day cleanup take effect 2027-01-01 via `restrictions-effective-on`, announced in the public revision (30-day notice). The requester updates Notion separately.
 - Public legal pages keep the stable TERMS_OF_SERVICE and PRIVACY_POLICY exports; their contents now include hidden-post restrictions/30-day retention. No route or consent UI is added. Backend application.yml enables the policy; verify compatible deployment and original hide timestamps before rollout.
-
-### Saved-recipe deletion feedback (#568)
-
-After the saved-recipe detail DELETE succeeds, call showFlashToast with “저장 목록에서 레시피를 삭제했어요”, success variant and RECIPE_HOME_PATH destination before replacing the route. Reuse the common bottom FlashToastHost; show once on the saved list. Do not show success on failed requests or the existing SAVED_RECIPE_NOT_FOUND recovery path. This is saved-list removal feedback; shared-post deletion and cart removal counts are separate (#559).

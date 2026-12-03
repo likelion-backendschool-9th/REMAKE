@@ -239,6 +239,10 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
 
 - **공유 랭킹(#398)**: `useInfiniteQuery`의 첫 페이지는 빈 cursor, 이후는 서버의 nextCursor로 조회합니다. 인기순은 첫 검색의 TOP 100 순서·순위·주차를 PostgreSQL에 24시간 고정하되 매 페이지의 공개 상태·내용은 현재 값을 확인하고, 최신순은 공유 시각·ID 뒤에서 이어 받습니다. 10개씩 수동 LoadMore와 flattenPages를 유지합니다. 비활성 랭킹 캐시는 `gcTime: 0`으로 지우고 검색·정렬 변경 시 새 쿼리를 시작합니다. 다음 cursor가 INVALID_INPUT으로 거부되면 기존 행을 유지하고 “처음부터 불러오기”를 제공하며, 누르면 해당 쿼리를 초기화하고 새 첫 페이지를 받습니다. 독립 배포 중 nextCursor가 없는 구 BE에 한해서만 기존 offset으로 이어 받습니다. 전체 계약은 [공유·장바구니 가이드](guide/07_shared-cart.md)의 공유 규칙을 따릅니다.
 
+### 저장 레시피 삭제 완료 안내(#568)
+
+저장 레시피 상세에서 DELETE가 성공하면 경로를 교체하기 전에 showFlashToast에 “저장 목록에서 레시피를 삭제했어요”, success 종류, RECIPE_HOME_PATH 목적지를 전달해요. 공통 하단 FlashToastHost를 재사용해 저장 목록에서 한 번만 표시해요. 요청 실패나 기존 SAVED_RECIPE_NOT_FOUND 복귀 경로에서는 성공 안내를 표시하지 않아요. 저장 목록 삭제 안내이며 공유 글 삭제·장바구니 삭제 건수는 별도 범위(#559)예요.
+
 ## 6. 스타일 규칙
 
 - Tailwind나 CSS-in-JS 라이브러리를 쓰지 않습니다. **CSS Modules(`*.module.css`) + `globals.css`의 CSS 변수**만 씁니다.
@@ -404,7 +408,3 @@ TypeScript는 `strict` 모드이고 `any`는 쓰지 않습니다(ESLint로 막�
 
 - 작업 요청자가 2026-12-02 운영자와의 구두 협의를 전달했어요. #463 개정안을 포트폴리오 테스트 기준으로 적용하고 약관·처리방침 문서 시행일은 배포일인 2026-12-02로 정해요. 작성자 제한·30일 정리는 `restrictions-effective-on: 2027-01-01`과 공개 개정 고지(30일 전)로 맞춰요. 노션은 작업 요청자가 별도로 갱신해요.
 - 공개 약관 페이지는 기존 TERMS_OF_SERVICE·PRIVACY_POLICY export를 유지하면서 숨김 글 제한·30일 보관 문구를 표시해요. 라우트나 동의 UI는 추가하지 않아요. BE application.yml에서 정책을 활성화하며 배포 전 호환 버전과 최초 숨김 시각을 확인해요.
-
-### 저장 레시피 삭제 완료 안내(#568)
-
-저장 레시피 상세에서 DELETE가 성공하면 경로를 교체하기 전에 showFlashToast에 “저장 목록에서 레시피를 삭제했어요”, success 종류, RECIPE_HOME_PATH 목적지를 전달해요. 공통 하단 FlashToastHost를 재사용해 저장 목록에서 한 번만 표시해요. 요청 실패나 기존 SAVED_RECIPE_NOT_FOUND 복귀 경로에서는 성공 안내를 표시하지 않아요. 저장 목록 삭제 안내이며 공유 글 삭제·장바구니 삭제 건수는 별도 범위(#559)예요.
