@@ -1,5 +1,8 @@
 package com.remake.global.security;
 
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -13,11 +16,14 @@ import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 
 import com.remake.auth.application.port.out.JwtTokenPort;
+import com.remake.auth.domain.SocialProfile;
 import com.remake.share.application.port.in.PublishSharedRecipeUseCase;
 import com.remake.share.application.port.in.SharedRecipePhotoUpload;
 import com.remake.support.IntegrationTestSupport;
+import com.remake.user.domain.AuthProvider;
 import com.remake.user.domain.UserRole;
 
 import jakarta.servlet.http.Cookie;
@@ -96,6 +102,26 @@ class AccountBanAccessTokenApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 정지_회원_쿠키가_남아_있어도_다른_계정_공개_로그인은_된다() throws Exception {
+		Long suspended = createUser();
+		Cookie suspendedAccess = accessCookie(suspended);
+		accountBan(suspended, LocalDateTime.now(clock).plusDays(30));
+
+		when(socialOAuthAdapter.exchange(eq(AuthProvider.KAKAO), eq("other-code"),
+				eq("http://localhost:3000/callback"), isNull()))
+				.thenReturn(new SocialProfile(AuthProvider.KAKAO, "kakao-other", "other@example.com"));
+
+		mockMvc.perform(post("/api/v1/public/auth/oauth/kakao")
+						.cookie(suspendedAccess)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "code": "other-code", "redirectUri": "http://localhost:3000/callback" }
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.onboardingCompleted").value(false));
+	}
+
+	@Test
 	void 계정_정지_중에도_로그아웃은_허용한다() throws Exception {
 		Long user = createUser();
 		Cookie access = accessCookie(user);
@@ -111,11 +137,50 @@ class AccountBanAccessTokenApiTest extends IntegrationTestSupport {
 		Cookie access = accessCookie(user);
 		accountBan(user, LocalDateTime.now(clock).plusDays(30));
 
-		// 구독이 없어도 필터 허용 목록이면 ACCOUNT_SUSPENDED가 아니라 비즈니스 응답(또는 오류)이 난다.
 		mockMvc.perform(post("/api/v1/user/subscription/cancel").cookie(access))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("SUBSCRIPTION_NOT_FOUND"));
+	}
+
+	@Test
+	void 계정_정지_중에도_구독_환불_경로는_허용한다() throws Exception {
+		Long user = createUser();
+		Cookie access = accessCookie(user);
+		accountBan(user, LocalDateTime.now(clock).plusDays(30));
+
+		mockMvc.perform(post("/api/v1/user/subscription/refund").cookie(access))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("SUBSCRIPTION_NOT_FOUND"));
+	}
+
+	@Test
+	void 계정_정지_중에도_탈퇴_코드_발송_경로는_허용한다() throws Exception {
+		Long user = createUser();
+		Cookie access = accessCookie(user);
+		accountBan(user, LocalDateTime.now(clock).plusDays(30));
+
+		// 이메일이 없는 테스트 회원 → 비즈니스 오류. 필터가 ACCOUNT_SUSPENDED로 막지 않으면 된다.
+		mockMvc.perform(post("/api/v1/user/account/deletion-code").cookie(access))
+				.andExpect(status().isUnprocessableEntity())
+				.andExpect(jsonPath("$.code").value("ACCOUNT_EMAIL_MISSING"));
+	}
+
+	@Test
+	void 계정_정지_중에도_탈퇴_경로는_허용한다() throws Exception {
+		Long user = createUser();
+		Cookie access = accessCookie(user);
+		accountBan(user, LocalDateTime.now(clock).plusDays(30));
+
+		mockMvc.perform(post("/api/v1/user/account/deletion")
+						.cookie(access)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "method": "EMAIL_CODE", "code": "000000" }
+								"""))
 				.andExpect(result -> {
-					String code = result.getResponse().getContentAsString();
-					org.assertj.core.api.Assertions.assertThat(code).doesNotContain("ACCOUNT_SUSPENDED");
+					String body = result.getResponse().getContentAsString();
+					org.assertj.core.api.Assertions.assertThat(body).doesNotContain("ACCOUNT_SUSPENDED");
+					org.assertj.core.api.Assertions.assertThat(result.getResponse().getStatus()).isNotEqualTo(403);
 				});
 	}
 

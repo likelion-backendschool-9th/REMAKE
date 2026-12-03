@@ -129,7 +129,7 @@ Same shape as [`../backend-convention.md`](../backend-convention.md) §Responses
 
 ## Codes per API
 
-Every `user` and `admin` API can also return the common codes (`UNAUTHORIZED`, `TOKEN_EXPIRED`, `RATE_LIMITED`, `INTERNAL_ERROR`, `SERVICE_UNAVAILABLE`); they are not repeated.
+Every `user` and `admin` API can also return the common codes (`UNAUTHORIZED`, `TOKEN_EXPIRED`, `RATE_LIMITED`, `INTERNAL_ERROR`, `SERVICE_UNAVAILABLE`, `ACCOUNT_SUSPENDED`); they are not repeated. `ACCOUNT_SUSPENDED` still appears explicitly on login (1), refresh (2), and sharing (51) because those APIs return it for reasons other than the access-token filter alone.
 
 | No. | API | Codes |
 | --- | --- | --- |
