@@ -2,9 +2,11 @@ package com.remake.notification.adapter.out.persistence;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 
@@ -37,6 +39,15 @@ class NotificationPersistenceAdapter implements LoadNotificationPort, SaveNotifi
 	@Override
 	public long countUnreadByUserId(Long userId) {
 		return notificationJpaRepository.countByUserIdAndReadAtIsNull(userId);
+	}
+
+	@Override
+	public List<Notification> findUnreadByUserId(Long userId, int limit) {
+		return notificationJpaRepository
+				.findByUserIdAndReadAtIsNullOrderByCreatedAtDescIdDesc(userId, PageRequest.of(0, limit))
+				.stream()
+				.map(NotificationJpaEntity::toDomain)
+				.toList();
 	}
 
 	@Override
