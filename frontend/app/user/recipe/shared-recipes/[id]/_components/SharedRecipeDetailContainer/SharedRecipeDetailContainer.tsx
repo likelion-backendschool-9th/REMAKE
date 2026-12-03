@@ -21,6 +21,7 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessageByCode } from "@/lib/error-messages";
 import { type ClientEventProperties, track, trackErrorShown } from "@/lib/events";
 import {
+  useDeleteSharedRecipeMutation,
   useReportSharedRecipeMutation,
   useSharedRecipeQuery,
   useSharedRecipeSaveMutation,
@@ -63,10 +64,7 @@ type SharedRecipeDetailContainerProps = {
   initialOwnerMenuOpen?: boolean;
   /** 미리보기에서 "수정" 다음으로 갈 주소. 실제 라우트는 그 글의 수정 화면으로 간다 */
   editHref?: string;
-  /**
-   * 삭제 확인 뒤 호출. 실제 DELETE는 #299에서 연결한다. 없으면 모달만 닫는다.
-   * 원본·타인 저장·장바구니는 지우지 않는다.
-   */
+  /** 삭제 확인 뒤 호출. 미리보기용. 실제 라우트는 DELETE API를 쓴다. */
   onDelete?: () => void;
 };
 
@@ -77,7 +75,7 @@ type SharedRecipeDetailContainerProps = {
  * 하트와 아래 버튼은 같은 동작이다. 다시 누르면 저장 취소(저장 수 -1, 장바구니는 그대로)(domain-rules 7).
  * 저장할 때 장바구니에 담긴 재료가 있으면 "부족한 재료 N개를 장바구니에 담았어요" 토스트(0개면 안 띄움).
  * 작성자(canDelete, p4.1.4.2)는 ⋮가 "내 공유 레시피" 시트(공유 레시피 삭제·수정)이고 하트·아래 저장 버튼은 없다.
- * 삭제는 확인 모달까지다. 수정은 p4.1.4.2.1로 간다. 실제 삭제는 #299.
+ * 삭제 확인 뒤 공개 목록으로 나간다. 수정은 p4.1.4.2.1로 간다.
  * 상태: 기본 / 신고하기 시트 / 저장(하트 빨강, 저장 수 +1) / 저장 시 부족한 재료 토스트 / 스켈레톤(실제 라우트 처음 상태)
  * / 내 공유 레시피 상세 / 내 공유 레시피 상세-삭제.
  */
@@ -104,7 +102,8 @@ export function SharedRecipeDetailContainer({
     : previewRecipe;
   const saveMutation = useSharedRecipeSaveMutation(sharedRecipeId ?? 0);
   const reportMutation = useReportSharedRecipeMutation(sharedRecipeId ?? 0);
-  const busy = saveMutation.isPending || reportMutation.isPending;
+  const deleteMutation = useDeleteSharedRecipeMutation();
+  const busy = saveMutation.isPending || reportMutation.isPending || deleteMutation.isPending;
   const requestLock = useRef(false);
   const [isReportOpen, setIsReportOpen] = useState(initialReportOpen);
   const [isOwnerMenuOpen, setIsOwnerMenuOpen] = useState(initialOwnerMenuOpen);
@@ -178,6 +177,26 @@ export function SharedRecipeDetailContainer({
     const nextHref =
       live && sharedRecipeId !== null ? sharedRecipeEditPath(sharedRecipeId) : editHref;
     if (nextHref) router.push(nextHref);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!canDelete || !recipe || busy) return;
+    if (live) {
+      if (sharedRecipeId === null || requestLock.current) return;
+      requestLock.current = true;
+      setIsDeleteOpen(false);
+      try {
+        await deleteMutation.mutateAsync(sharedRecipeId);
+        router.replace(SHARED_RECIPES_PATH);
+      } catch (failure) {
+        showError(failure);
+      } finally {
+        requestLock.current = false;
+      }
+      return;
+    }
+    setIsDeleteOpen(false);
+    onDelete?.();
   };
 
   const handleReport = async ([reason]: ReportReason[]) => {
@@ -344,15 +363,12 @@ export function SharedRecipeDetailContainer({
       <ConfirmModal
         isOpen={isDeleteOpen && canDelete && Boolean(recipe) && !error}
         onClose={() => setIsDeleteOpen(false)}
-        onConfirm={() => {
-          if (!canDelete || !recipe || busy) return;
-          setIsDeleteOpen(false);
-          onDelete?.();
-        }}
+        onConfirm={() => void handleDeleteConfirm()}
         title={DELETE_SHARED_RECIPE_TITLE}
         message={DELETE_SHARED_RECIPE_MESSAGE}
         confirmLabel="삭제하기"
         tone="danger"
+        isPending={deleteMutation.isPending}
       />
     </>
   );

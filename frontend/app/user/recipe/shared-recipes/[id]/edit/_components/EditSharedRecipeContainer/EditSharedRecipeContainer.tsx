@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AddIcon } from "@solar-icons/react/linear";
@@ -19,10 +20,12 @@ import { TextField } from "@/components/TextField/TextField";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessageByCode } from "@/lib/error-messages";
-import { useSharedRecipeQuery } from "@/lib/queries/shared-recipes";
+import { trackErrorShown } from "@/lib/events";
+import { useSharedRecipeQuery, useUpdateSharedRecipeMutation } from "@/lib/queries/shared-recipes";
 
 import { RecipeBody } from "../../../../../_components/RecipeBody/RecipeBody";
 import type { RecipeContent } from "../../../../../_lib/recipe";
+import { sharedRecipePath } from "../../../../../_lib/recipe";
 import { PhotoProcessingError, processSharedPhoto } from "../../../../_lib/process-photo";
 import { getSharedErrorMessage } from "../../../../_lib/shared-feedback";
 import { type SharedRecipeDetail, toSharedRecipeDetail } from "../../../_lib/shared-recipe-detail";
@@ -50,7 +53,7 @@ type EditSharedRecipeContainerProps = {
   /** 처음부터 제목 칸에 포커스. 미리보기용 */
   initialTitleFocused?: boolean;
   /**
-   * "수정 하기"를 눌렀을 때. 수정 API는 아직 없어 페이지는 넘기지 않는다.
+   * "수정 하기"를 눌렀을 때. 미리보기용. 실제 라우트는 PATCH API를 쓴다.
    * image는 새로 고른 사진을 공유 작성과 같이 전처리한 파일이고, 기존 사진을 그대로 두면 null이다.
    */
   onSubmit?: (value: { title: string; image: File | null }) => void;
@@ -63,8 +66,11 @@ type EditSharedRecipeContainerProps = {
  * 새 사진은 공유 작성과 같은 전처리(processSharedPhoto: HEIC 변환, 축소·압축 뒤 JPEG·PNG·WebP 5MiB 이하)를 거친다.
  */
 export function EditSharedRecipeContainer(props: EditSharedRecipeContainerProps) {
-  const { sharedRecipeId = null, live = false } = props;
+  const { sharedRecipeId = null, live = false, onSubmit: previewSubmit } = props;
+  const router = useRouter();
   const query = useSharedRecipeQuery(sharedRecipeId, { enabled: live });
+  const mutation = useUpdateSharedRecipeMutation();
+  const requestLock = useRef(false);
   const hasError = live && (sharedRecipeId === null || query.isError);
   const forbidden = live && query.data !== undefined && query.data.canEdit !== true;
   if (hasError || forbidden) {
@@ -90,10 +96,30 @@ export function EditSharedRecipeContainer(props: EditSharedRecipeContainerProps)
       </>
     );
   }
+  const handleSubmit = async (value: { title: string; image: File | null }) => {
+    if (!live) {
+      previewSubmit?.(value);
+      return;
+    }
+    if (sharedRecipeId === null || requestLock.current || mutation.isPending) return;
+    requestLock.current = true;
+    try {
+      await mutation.mutateAsync({ id: sharedRecipeId, ...value });
+      router.replace(sharedRecipePath(sharedRecipeId));
+    } catch (error) {
+      trackErrorShown(error);
+      throw error;
+    } finally {
+      requestLock.current = false;
+    }
+  };
+
   return (
     <EditSharedRecipeForm
       {...props}
       loaded={query.data ? toSharedRecipeDetail(query.data) : undefined}
+      onSubmit={handleSubmit}
+      isSubmitting={live && mutation.isPending}
     />
   );
 }
@@ -105,8 +131,10 @@ function EditSharedRecipeForm({
   initialTitleFocused = false,
   onSubmit,
   loaded,
-}: EditSharedRecipeContainerProps & { loaded?: SharedRecipeDetail }) {
+  isSubmitting = false,
+}: EditSharedRecipeContainerProps & { loaded?: SharedRecipeDetail; isSubmitting?: boolean }) {
   const recipe: RecipeContent | undefined = previewRecipe ?? loaded;
+  const requestLock = useRef(false);
   const photoInputId = useId();
   const titleId = useId();
   const [picked, setPicked] = useState<{ url: string; file: File } | null>(null);
@@ -129,8 +157,11 @@ function EditSharedRecipeForm({
     resetOptions: { keepDirtyValues: true },
   });
   const title = useWatch({ control, name: "title" });
-  const canSubmit = Boolean(recipe && photoUrl && title.trim() && !isProcessingPhoto);
+  const canSubmit = Boolean(
+    recipe && photoUrl && title.trim() && !isProcessingPhoto && !isSubmitting,
+  );
   const toast = useTimedToast<string>();
+  const showError = (message: string) => toast.show(message);
 
   useEffect(() => {
     if (initialTitleFocused) document.getElementById(titleId)?.focus();
@@ -179,21 +210,31 @@ function EditSharedRecipeForm({
     }
   };
 
-  const handleEdit = ({ title: nextTitle }: { title: string }) => {
-    if (!canSubmit || processing.current) return;
-    onSubmit?.({ title: nextTitle.trim(), image: picked?.file ?? null });
+  const handleEdit = async ({ title: nextTitle }: { title: string }) => {
+    if (!canSubmit || processing.current || requestLock.current) return;
+    requestLock.current = true;
+    try {
+      await onSubmit?.({ title: nextTitle.trim(), image: picked?.file ?? null });
+    } catch (error) {
+      showError(getSharedErrorMessage(error));
+    } finally {
+      requestLock.current = false;
+    }
   };
 
   return (
     <>
       <SubHeader title="레시피 공유하기" />
-      <main className={styles.main} aria-busy={!recipe || isProcessingPhoto || undefined}>
+      <main
+        className={styles.main}
+        aria-busy={!recipe || isProcessingPhoto || isSubmitting || undefined}
+      >
         <>
           <input
             id={photoInputId}
             type="file"
             accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
-            disabled={!recipe || isProcessingPhoto}
+            disabled={!recipe || isProcessingPhoto || isSubmitting}
             className={styles.srOnly}
             onChange={(event) => {
               void handlePhotoChange(event.target.files?.[0]);
@@ -265,7 +306,7 @@ function EditSharedRecipeForm({
 
       <BottomBar className={styles.bottom}>
         <Button disabled={!canSubmit} onClick={() => void handleSubmit(handleEdit)()}>
-          수정 하기
+          {isSubmitting ? "수정 중…" : "수정 하기"}
         </Button>
       </BottomBar>
       <div className={styles.toastArea} role="status" aria-live="polite">
