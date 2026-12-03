@@ -30,6 +30,7 @@ export const ReceiptScanContext = createContext<{
   addItem: (item: ScanItem) => void;
   showError: (error: unknown) => void;
   startScan: (capture: ReceiptCapture) => void;
+  markResultEditable: () => void;
 } | null>(null);
 
 /** 등록 전의 OCR 응답과 편집 상태. 영속 저장하지 않는다. */

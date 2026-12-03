@@ -83,6 +83,7 @@ API 25 defaults to the current KST month. Use the same six calendar months for A
 ### Receipt quantity contract (#173, #320)
 
 - API 20 returns the dictionary `unit` and the calculated `amount`. When the amount cannot be determined, it returns a null amount and `requiresQuantityConfirmation: true`. The response includes the observed `purchaseQuantity`, `packageUnit: PACK`, `unitsPerPackage`, and `volume` when available. Unread values stay unknown. For watermelon, cabbage, and napa cabbage, the Korean counter 통 represents whole items and is counted in EA.
+- An explicit `355ml*6` on the product name supplies six units per purchase pack (#433). The quantity column still counts purchase packs. For volume-based catalog items the per-pack volume covers all six units. An explicit total volume from the quantity column remains `TOTAL`. Unreadable multipack counts require confirmation when needed to determine the catalog quantity.
 - API 21 accepts those observed fields. A compatible `volume` uses `G`, `KG`, `ML`, or `L`. `PER_PACK` multiplies by the purchase quantity and `TOTAL` already represents the full quantity. For an `EA` package, multiply `unitsPerPackage` by the purchase quantity. A dictionary unit of `PACK` uses the purchase quantity. A plain count such as one onion also uses the purchase quantity. Only dictionary-`PACK` items are stored in `PACK`; unknown or incompatible volume for a weight or volume item requires confirming the total in its dictionary unit.
 - If the quantity is unresolved, send corrected package details or the user's confirmed total `amount` in the dictionary unit. The client must send the unit shown to the user as `confirmedUnit` whenever it sends `amount`, including when the user accepts a calculated total. The server requires it for packaged items with an explicit amount and checks any supplied unit against the current dictionary unit. When the unit changes, have the user confirm the quantity again.
 - API 21 accepts optional `ocrStats` with all five non-negative 32-bit JSON integers when present. Send `ocrItemCount`, `editedItemCount`, `deletedItemCount`, `addedItemCount`, and `durationSec`. Edited and deleted originals cannot overlap. The number of original items minus deleted originals plus retained additions must equal the submitted item count. Invalid statistics return `400 INVALID_INPUT` before storage.
@@ -302,7 +303,7 @@ The 15 admin APIs that were on hold in the previous plan. Do not implement the r
 
 ### Hidden-post contract (#464; activation via #473)
 
-`remake.share.hidden-post-policy.enabled` defaults to false. Until activation, existing owner HIDDEN reads/deletion remain unchanged. Title/photo PATCH (#455 / PR #459) shares the owner HIDDEN denial contract after integration; with the flag off and content retained it stays 404.
+`remake.share.hidden-post-policy.enabled` defaults to true in #473; public legal documents use 2026-12-02 as their effective date. Owner HIDDEN denial and 30-day cleanup follow `restrictions-effective-on` (2027-01-01). The disabled branch below describes historical compatibility behavior. Title/photo PATCH (#455 / PR #459) shares the owner HIDDEN denial contract when `restrictionsActive()`; before that date with the flag on and content retained, PATCH stays 404.
 
 | Surface | Policy enabled | Policy disabled |
 | --- | --- | --- |
