@@ -15,6 +15,8 @@ public final class ReceiptIngredientAliases {
 			Map.entry("오리온썬핫스파이시", "과자"),
 			Map.entry("오리온눈을감자", "과자"),
 			Map.entry("삿포로(캔)", "맥주"),
+			Map.entry("친환경복주머니양파", "양파"),
+			Map.entry("복주머니양파", "양파"),
 			Map.entry("아사히수퍼드라이생", "맥주"),
 			Map.entry("생생닭곰탕OKCOOK", "즉석국"),
 			Map.entry("볶은참깨", "참깨"),
