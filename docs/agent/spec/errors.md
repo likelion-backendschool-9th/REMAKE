@@ -178,7 +178,7 @@ Every `user` and `admin` API can also return the common codes (`UNAUTHORIZED`, `
 | 42 | `POST /user/meal-plan-slots/{slotId}/replace` | GENERATION_LIMIT_EXCEEDED, MEAL_PLAN_NO_INGREDIENTS, AI_UPSTREAM_ERROR, AI_TIMEOUT, AI_INVALID_RESPONSE, PAST_DATE_NOT_ALLOWED, SLOT_NOT_FOUND |
 | 43 | `GET /user/notifications/summary` | common only |
 | 44 | `GET /user/notifications` | INVALID_INPUT |
-| 45 | `GET /user/cart-items` | common only |
+| 45 | `GET /user/cart-items` | INVALID_INPUT (legacy canonical conversion/sum exceeds numeric(10,3), #558); common errors |
 | 46 | `PATCH /user/cart-items/{id}` | INVALID_INPUT, CART_ITEM_NOT_FOUND |
 | 47 | `POST /user/cart-items/move-to-fridge` | INVALID_INPUT, CART_ITEM_NOT_FOUND |
 | 48 | `POST /user/cart-items/delete` | INVALID_INPUT, CART_ITEM_NOT_FOUND |

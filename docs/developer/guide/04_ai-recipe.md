@@ -69,7 +69,7 @@
 | 32 | POST | `/user/recipes/{id}/cook` | 체크한 재료를 USED로 차감. 오늘 식단 칸에서 열었으면 그 칸에 요리 완료 표시(ERD 답 8). 차감 뒤 냉장고(p2)로 이동해 추천 여부 바텀 시트를 띄움(답은 E50 이벤트로만) | `{ items: [{ ingredientId, amount }], mealPlanSlotId? }` | `200 { deductedCount }` | ingredient_logs, ingredients, meal_plan_slots |
 | 33 | GET | `/user/saved-recipes` | 저장 목록. 바로 가능 = 지금 냉장고 재료로 만들 수 있는 것(11/21 답 15) | `?filter=ALL\|FAVORITE\|AVAILABLE &sort=SAVED_DESC\|SAVED_ASC(최신 저장순·오래된 순, 선택 화면은 추가될 페이지 9번) &page=0&size=20` | `200 { totalCount, content: [{ recipeId, title, ingredientSummary, extraIngredientCount, favorite }], page, size, totalElements, hasNext }` | saved_recipes, recipes, recipe_ingredients, ingredients |
 | 34 | PUT | `/user/saved-recipes/{recipeId}` | 내 레시피 저장(이미 저장돼 있어도 같은 결과). 재료 보충으로 들어간 부족 재료는 장바구니에 자동으로 담김(API 답 2) | `본문 없음` | `200 { saved: true, cartAddedCount }` | saved_recipes, cart_items |
-| 35 | DELETE | `/user/saved-recipes/{recipeId}` | 저장 목록에서만 뺌. 공유 글은 그대로(ERD 답 6) | `-` | `204` | saved_recipes |
+| 35 | DELETE | `/user/saved-recipes/{recipeId}` | 저장 연결과 해당 원본의 본인 장바구니 삭제(#558). 원본·공유 글·식단 칸 유지 | `-` | `200 { saved:false, cartRemovedCount }` | saved_recipes, cart_items |
 | 36 | PUT | `/user/saved-recipes/{recipeId}/favorite` | 즐겨찾기 켜기 | `본문 없음` | `200 { favorite: true }` | saved_recipes |
 | 37 | DELETE | `/user/saved-recipes/{recipeId}/favorite` | 즐겨찾기 끄기(저장은 유지) | `-` | `200 { favorite: false }` | saved_recipes |
 
@@ -81,7 +81,7 @@
 
 ## 구현 메모
 
-- 장바구니 연동은 #57의 확정 계약을 적용해요. 내 레시피 저장 취소는 저장 목록에서만 제거하고 원본 레시피·장바구니 행·수정 수량을 유지해요. 취소 후 다시 저장하면 현재 부족한 재료 중 같은 사용자·원본 recipeId·정확한 재료명·단위의 장바구니에 없는 재료만 추가해요. 이미 저장된 PUT 재시도는 멱등성을 유지하며 새 담기를 실행하지 않아요. 추가 개수는 실제 새 행 수이고, 0행이면 E62를 발행하지 않아요. 수량 없는 재료(`amount=null`, PINCH, TO_TASTE)는 내 레시피·공유 레시피 저장 시 장바구니에서 제외하고 레시피에는 그대로 표시해요(PR #216 담당자 확정). 상세 계약과 미결 단위 정책은 [장바구니 가이드](07_shared-cart.md#erd와-맞춰야-하는-장바구니-계약57)를 보세요.
+- 장바구니 연동은 #57의 확정 계약을 적용해요. 내 레시피 저장 취소는 저장 연결과 해당 원본의 본인 장바구니 행을 삭제하며 원본·식단 칸은 유지해요(#558). 취소 후 다시 저장하면 당시 냉장고 기준의 부족 재료를 새로 담아요. 이미 저장된 PUT 재시도는 멱등성을 유지하며 새 담기를 실행하지 않아요. 추가 개수는 실제 새 행 수이고, 0행이면 E62를 발행하지 않아요. 수량 없는 재료(`amount=null`, PINCH, TO_TASTE)는 내 레시피·공유 레시피 저장 시 장바구니에서 제외하고 레시피에는 그대로 표시해요(PR #216 담당자 확정). 상세 계약과 미결 단위 정책은 [장바구니 가이드](07_shared-cart.md#erd와-맞춰야-하는-장바구니-계약57)를 보세요.
 - AI에 자유 입력 금지. 생성은 고른 옵션(id·enum)만 받고 사용자가 쓴 글을 프롬프트에 넣지 않아요. 설정의 제외 재료(알레르기)는 생성에 항상 반영해서, 만든 레시피에 그 재료가 들어가지 않아요.
 - 응답은 스트리밍 없이 한 번에(최대 60초). AI 오류·시간 초과·형식 실패는 1회 자동 재시도 후 실패예요.
 - 횟수: 빠른·커스텀 생성, 다시 받기, 식단 레시피 교체(05)가 하루 횟수를 같이 써요. 검증을 통과해 저장한 직후 차감하고, 차감과 결과 저장은 한 트랜잭션이에요. 기본 횟수를 먼저 쓰고, 다 쓰면 보상 횟수를 만료가 가까운 것부터 써요.
@@ -145,3 +145,7 @@
 - [x] 요리 완료 차감(단위 환산, 꼬집·약간 제외), 오늘 식단 칸 요리 표시
 - [ ] 차감 뒤 냉장고 이동 + 추천 여부 바텀 시트(E50 `cook_feedback_answered` 전송)
 - [x] 저장 목록 필터·정렬, 즐겨찾기
+
+### #558 저장 취소와 장바구니 정리
+
+내 저장 레시피 삭제는 **200 `{saved:false, cartRemovedCount}`**를 반환해요(이전 204 변경). 해당 원본의 본인 장바구니 행은 초기 식단 출처·직접 수정·영수증 부분 차감 잔량과 관계없이 저장 연결과 함께 삭제해요. 원본 레시피·공유 글·식단 칸은 유지하고 자동 정리에 E65를 보내지 않아요. 재저장은 당시 냉장고의 현재 부족 재료를 다시 담으며 이미 저장된 PUT 재시도는 담지 않아요. 공유 저장 취소는 `{saveCount, saved:false, cartRemovedCount}`로 같은 규칙을 적용해요. 토스트는 #559에서 실제 삭제 건수로 연결해요. 레시피의 조리 단위는 유지하고 장바구니만 큰술/작은술/컵을 ml로 환산해요.
