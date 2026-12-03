@@ -1193,6 +1193,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/weekly-rewards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 주간 랭킹·보상 조회
+         * @description 선택한 주의 상위 3개와 보상 이력입니다. week를 생략하면 지난주입니다. weeks는 확정을 마친 주(최신순)이고, history는 그 주들의 지급 결과입니다. 아직 확정하지 않은 주는 top이 비고 grantedAt이 null입니다. reward는 순위별 보상 횟수이고 granted는 실제 지급 여부입니다(탈퇴한 작성자는 지급하지 않습니다). 작성자가 삭제한 글은 title이 null입니다. ADMIN 권한이 필요합니다.
+         */
+        get: operations["get_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -2300,6 +2320,47 @@ export interface components {
         };
         CartItemsResponse: {
             items: components["schemas"]["CartItemResponse"][];
+        };
+        AdminRewardHistory: {
+            /** Format: date */
+            weekStart: string;
+            winners: components["schemas"]["AdminRewardWinner"][];
+            /** Format: int32 */
+            totalReward: number;
+        };
+        AdminRewardTop: {
+            /** Format: int32 */
+            rank: number;
+            /** Format: int64 */
+            sharedRecipeId: number;
+            title: string;
+            /** Format: int32 */
+            saveCount: number;
+            /** Format: int64 */
+            authorId: number;
+            /** Format: int32 */
+            reward: number;
+            granted: boolean;
+        };
+        AdminRewardWeek: {
+            /** Format: date */
+            weekStart: string;
+            /** Format: date */
+            weekEnd: string;
+            /** Format: date-time */
+            grantedAt: string;
+            top: components["schemas"]["AdminRewardTop"][];
+        };
+        AdminRewardWinner: {
+            /** Format: int32 */
+            rank: number;
+            /** Format: int64 */
+            userId: number;
+        };
+        AdminWeeklyRewards: {
+            weeks: string[];
+            week: components["schemas"]["AdminRewardWeek"];
+            history: components["schemas"]["AdminRewardHistory"][];
         };
         AdminUserPage: {
             content: components["schemas"]["AdminUserSummary"][];
@@ -5375,6 +5436,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CartItemsResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_4: {
+        parameters: {
+            query?: {
+                /**
+                 * @description 주 시작일(월요일), YYYY-MM-DD. 생략하면 지난주
+                 * @example 2026-11-23
+                 */
+                week?: string;
+            };
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminWeeklyRewards"];
                 };
             };
             /** @description 오류 응답 */
