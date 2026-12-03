@@ -1,9 +1,9 @@
--- 제작 목록의 신규 사전 항목은 기존 카테고리의 소비기한 기본값을 사용한다.
+-- 신규 사전 항목의 품목별 소비기한은 같은 종류의 기존 사전 항목을 기준으로 채운다.
 INSERT INTO ingredient_catalog (category_id, name, unit, shelf_life_days, is_common_exclusion)
 SELECT category.id, seed.name, seed.unit, CAST(seed.shelf_life_days AS integer), seed.is_common_exclusion
 FROM (VALUES
-    ('VEGETABLE', '양상추', 'EA', NULL, false),
-    ('VEGETABLE', '깐옥수수', 'EA', NULL, false),
+    ('VEGETABLE', '양상추', 'EA', 5, false),
+    ('VEGETABLE', '깐옥수수', 'EA', 5, false),
     ('VEGETABLE', '냉이', 'G', NULL, false),
     ('VEGETABLE', '목이버섯', 'PACK', NULL, false),
     ('VEGETABLE', '무순', 'PACK', NULL, false),
@@ -11,19 +11,19 @@ FROM (VALUES
     ('MEAT', '차돌박이', 'G', NULL, false),
     ('MEAT', '다진 돼지고기', 'G', NULL, false),
     ('MEAT', '다진 소고기', 'G', NULL, false),
-    ('MEAT', '닭날개', 'G', NULL, false),
-    ('MEAT', '닭다리살', 'G', NULL, false),
+    ('MEAT', '닭날개', 'G', 2, false),
+    ('MEAT', '닭다리살', 'G', 2, false),
     ('SEAFOOD', '참치', 'G', NULL, false),
     ('SEAFOOD', '흰살생선', 'G', NULL, false),
     ('SEAFOOD', '꼬막', 'G', NULL, false),
-    ('SEAFOOD', '황태채', 'G', NULL, false),
+    ('SEAFOOD', '황태채', 'G', 90, false),
     ('SEAFOOD', '날치알', 'G', NULL, false),
     ('SEAFOOD', '명란', 'G', NULL, false),
-    ('GRAIN', '흑미', 'KG', NULL, false),
-    ('BEAN_TOFU', '콩', 'G', NULL, false),
-    ('GRAIN', '떡볶이떡', 'G', NULL, false),
-    ('PROCESSED', '골뱅이통조림', 'EA', NULL, false),
-    ('PROCESSED', '토마토통조림', 'EA', NULL, false),
+    ('GRAIN', '흑미', 'KG', 180, false),
+    ('BEAN_TOFU', '콩', 'G', 180, false),
+    ('GRAIN', '떡볶이떡', 'G', 3, false),
+    ('PROCESSED', '골뱅이통조림', 'EA', 365, false),
+    ('PROCESSED', '토마토통조림', 'EA', 365, false),
     ('PROCESSED', '떡갈비', 'PACK', NULL, false),
     ('PROCESSED', '훈제오리', 'PACK', NULL, false),
     ('SIDE_DISH', '쌈무', 'G', NULL, false),
@@ -244,6 +244,10 @@ FROM (VALUES
     ('치킨스톡', '/images/ingredients/chicken_stock.webp'),
     ('계란', '/images/ingredients/egg.webp'),
     ('옥수수', '/images/ingredients/corn_on_cob.webp'),
-    ('김치', '/images/ingredients/kimchi.webp')
+    ('김치', '/images/ingredients/kimchi.webp'),
+    ('청양고추', '/images/ingredients/chili_pepper.webp'),
+    ('떡', '/images/ingredients/rice_cake_sticks.webp'),
+    ('황태', '/images/ingredients/dried_pollock_strips.webp'),
+    ('명란젓', '/images/ingredients/pollock_roe.webp')
 ) AS seed(name, image_url)
 WHERE catalog.name = seed.name;
