@@ -241,6 +241,9 @@ FROM (VALUES
     ('연겨자', '/images/ingredients/hot_mustard.webp'),
     ('와사비', '/images/ingredients/wasabi.webp'),
     ('육수코인', '/images/ingredients/stock_tablet.webp'),
-    ('치킨스톡', '/images/ingredients/chicken_stock.webp')
+    ('치킨스톡', '/images/ingredients/chicken_stock.webp'),
+    ('계란', '/images/ingredients/egg.webp'),
+    ('옥수수', '/images/ingredients/corn_on_cob.webp'),
+    ('김치', '/images/ingredients/kimchi.webp')
 ) AS seed(name, image_url)
 WHERE catalog.name = seed.name;

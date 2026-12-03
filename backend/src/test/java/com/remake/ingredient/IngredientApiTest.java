@@ -345,6 +345,24 @@ class IngredientApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 이름을_바꾸면_새_사전_이미지를_저장하고_사전에_없으면_기본_이미지를_쓴다() throws Exception {
+		createdImageUrl("우유");
+		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
+
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"name\": \"달걀\" }"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.imageUrl").value("/images/ingredients/egg.webp"));
+		mockMvc.perform(as(me, get(URL + "/" + id)))
+				.andExpect(jsonPath("$.imageUrl").value("/images/ingredients/egg.webp"));
+
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"name\": \"사전에없는재료\" }"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.imageUrl").value("/images/categories/dairy-egg.png"));
+		assertThat(jdbcTemplate.queryForObject("SELECT image_url FROM ingredients WHERE id = ?", String.class, id))
+				.isNull();
+	}
+
+	@Test
 	void 이미지가_생긴_뒤에도_기존_재료는_채우지_않고_카테고리_이미지를_쓴다() throws Exception {
 		setCatalogImage("우유", null);
 		Long id = createMilk(me);

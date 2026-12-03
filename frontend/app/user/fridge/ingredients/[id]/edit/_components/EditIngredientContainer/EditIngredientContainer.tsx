@@ -27,7 +27,7 @@ import {
   isDraftComplete,
   toDraft,
 } from "@/lib/ingredient-form";
-import { getCategoryImage } from "@/lib/ingredients";
+import { getIngredientImage } from "@/lib/ingredients";
 import {
   useDeleteIngredientMutation,
   useIngredientQuery,
@@ -224,7 +224,7 @@ function EditIngredientBody({
       <main className={styles.main}>
         <IngredientRow
           name={ingredient.name}
-          imageSrc={ingredient.imageUrl ?? getCategoryImage(ingredient.categoryCode)}
+          imageSrc={getIngredientImage(ingredient.categoryCode, ingredient.imageUrl)}
           description={describeIngredient(ingredient)}
         />
         <div className={styles.form}>

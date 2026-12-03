@@ -27,8 +27,8 @@ public class Ingredient {
 	private BigDecimal amount;
 	private BigDecimal initialAmount;
 	private Long price;
-	// 등록 시점 사전 이미지의 스냅샷. null이면 카테고리 이미지를 쓴다. 등록 뒤에는 바꾸지 않는다.
-	private final String imageUrl;
+	// 등록 또는 이름 수정 때 선택한 사전 이미지. null이면 카테고리 이미지를 쓴다.
+	private String imageUrl;
 
 	private Ingredient(Long id, Long userId, Long categoryId, Long receiptItemId, String name, StorageLocation storage,
 			LocalDate expirationDate, BigDecimal amount, BigDecimal initialAmount, IngredientUnit unit,
@@ -238,6 +238,10 @@ public class Ingredient {
 	}
 
 	/** 등록 시점 사전 이미지 스냅샷. null이면 카테고리 이미지를 쓴다. */
+	public void changeImageUrl(String imageUrl) {
+		this.imageUrl = imageUrl == null || imageUrl.isBlank() ? null : imageUrl;
+	}
+
 	public String imageUrl() {
 		return imageUrl;
 	}

@@ -16,12 +16,14 @@ import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase;
 import com.remake.ingredient.application.port.in.UpdateIngredientCommand;
 import com.remake.ingredient.application.port.in.UpdateIngredientUseCase;
 import com.remake.ingredient.application.port.out.DeleteIngredientPort;
+import com.remake.ingredient.application.port.out.LoadIngredientCatalogPort;
 import com.remake.ingredient.application.port.out.LoadIngredientCategoryPort;
 import com.remake.ingredient.application.port.out.LoadIngredientLogPort;
 import com.remake.ingredient.application.port.out.LoadIngredientPort;
 import com.remake.ingredient.application.port.out.SaveIngredientPort;
 import com.remake.ingredient.domain.FridgeIngredient;
 import com.remake.ingredient.domain.Ingredient;
+import com.remake.ingredient.domain.IngredientCatalogItem;
 import com.remake.ingredient.domain.IngredientCategory;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientDetail;
@@ -41,6 +43,7 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 
 	private final LoadIngredientPort loadIngredientPort;
 	private final LoadIngredientCategoryPort loadIngredientCategoryPort;
+	private final LoadIngredientCatalogPort loadIngredientCatalogPort;
 	private final SaveIngredientPort saveIngredientPort;
 	private final DeleteIngredientPort deleteIngredientPort;
 	private final LoadIngredientLogPort loadIngredientLogPort;
@@ -74,9 +77,12 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 			boolean followedDictionary = unitFollowsName(ingredient);
 			boolean nameOrCategoryChanged = false;
 			if (command.name() != null) {
-				String before = ingredient.name();
 				ingredient.changeName(command.name());
-				nameOrCategoryChanged |= !before.equals(ingredient.name());
+				nameOrCategoryChanged = !nameBefore.equals(ingredient.name());
+				if (nameOrCategoryChanged) {
+					ingredient.changeImageUrl(loadIngredientCatalogPort.loadByName(ingredient.name())
+							.map(IngredientCatalogItem::imageUrl).orElse(null));
+				}
 			}
 			if (command.categoryCode() != null) {
 				Long before = ingredient.categoryId();

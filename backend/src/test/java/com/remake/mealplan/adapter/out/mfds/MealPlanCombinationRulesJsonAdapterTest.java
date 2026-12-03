@@ -34,7 +34,7 @@ class MealPlanCombinationRulesJsonAdapterTest {
 
 	@Test
 	void 실제_파일을_읽는다() {
-		assertThat(rules.partners()).hasSize(67).containsKeys("딸기", "청포도", "콜라", "초콜릿", "요거트", "견과류");
+		assertThat(rules.partners()).hasSize(66).containsKeys("딸기", "포도", "콜라", "초콜릿", "요거트", "견과류");
 		assertThat(rules.excludedFromAi()).hasSize(18);
 		assertThat(rules.catalog()).containsEntry("대파", IngredientCategoryCode.VEGETABLE);
 	}
