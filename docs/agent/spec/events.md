@@ -26,6 +26,7 @@ Source of truth: the Korean "Remake event definition (Figma-based)" v2 (2026-11-
 - **Retention**: raw events are kept 180 days. On account deletion only `user_id` stays (`events.user_id` has no foreign key). There is no daily aggregation table for now: compute the metrics below directly from `events` (the operator page a1-a3 and a6 query them through APIs 61-64); decide on a daily table during development.
 - Decision [#46](https://github.com/likelion-backendschool-9th/REMAKE/issues/46): `cart_item_added` (E62) is emitted only by `AddCartItemsUseCase`, once per call that inserts rows. Record `cart_source` (`meal_plan`, `own_recipe`, `shared_recipe`) and `item_count` (inserted rows, not groups or summed quantities). Emit nothing if the inserted count is 0. The calling meal-plan and recipe APIs do not emit it themselves. Never record a rolled-back add.
 - Meal-plan generation (API 38) is asynchronous: emit `meal_plan_generated` (E53) and `meal_plan_generate_failed` (E54) when the server job ends, not when API 38 replies 202. E54 `error_code` is `MEAL_PLAN_NO_INGREDIENTS` or an `AI_*` code. `notification_sent` (E66) also covers meal-plan notifications (`notification_type` `meal_plan_completed` / `meal_plan_failed`, `batch_count` 1); the banner and list events (E67, E68) count them too. On E53/E54, `duration_ms` runs from accepting API 38 to the job end.
+- Cart per-recipe rows ([#513](https://github.com/likelion-backendschool-9th/REMAKE/issues/513), Figma confirmed 2026-12-02): the cart screen replaces amount change with "레시피 삭제", so the frontend stops sending `cart_amount_changed` (E64). Keep E64 in the catalog and keep catalog counts unchanged; API 46 stays on the server. "레시피 삭제" sends `cart_items_deleted` (E65) with `deleted_count: 1`, `was_select_all: false` (decided by `@JUNHORANG` on 2026-12-03 in #513, implemented in PR #530), so those deletions count in M12's secondary user-deleted share.
 
 ## Common fields and user attributes
 
@@ -158,8 +159,8 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | E62 | `cart_item_added` | SERVER | P1 | cart_source, item_count | M12 | 34 `PUT /user/saved-recipes/{recipeId}`<br>53 `PUT /user/shared-recipes/{id}/save`<br>38 `POST /user/meal-plans/generate`<br>42 `POST /user/meal-plan-slots/{slotId}/replace` | 최유리 |
 | E63 | `cart_viewed` | CLIENT | P1 | item_count | M15 | 56 (frontend) | frontend (assigned by 이준호) |
-| E64 | `cart_amount_changed` | CLIENT | P2 | (common only) | - | 56 (frontend) | frontend (assigned by 이준호) |
-| E65 | `cart_items_deleted` | CLIENT | P1 | deleted_count, was_select_all | M12 | 56 (frontend) | frontend (assigned by 이준호) |
+| E64 | `cart_amount_changed` | CLIENT | P2 | (common only) | - | 56 (frontend). Not sent after #513: the cart screen has no amount change | frontend (assigned by 이준호) |
+| E65 | `cart_items_deleted` | CLIENT | P1 | deleted_count, was_select_all | M12 | 56 (frontend). `deleted_count` counts deleted cart rows, not grouped lines: deleting 2 grouped lines that hold 4 rows sends 4 while the button reads "2개의 재료 삭제" (#499 grouping). Also sent by per-recipe "레시피 삭제" with `deleted_count: 1`, `was_select_all: false` (#513) | frontend (assigned by 이준호) |
 | E82 | `cart_moved_to_fridge` | SERVER | P1 | moved_count, was_select_all | M12 | 47 `POST /user/cart-items/move-to-fridge` | 최유리 |
 
 ### Notifications
@@ -268,7 +269,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | `slot_count` | number | 0~3 | E57 |
 | `meal_type` | string | breakfast / lunch / dinner | E58, E79, E80 |
 | `cart_source` | string | meal_plan / own_recipe / shared_recipe | E62 |
-| `deleted_count` | number | >= 1 | E65 |
+| `deleted_count` | number | >= 1; cart rows deleted, not grouped lines on the cart screen | E65 |
 | `was_select_all` | boolean | true / false | E65, E82 |
 | `moved_count` | number | >= 1 | E82 |
 | `notification_type` | string | expiry_soon / expired / meal_plan_completed / meal_plan_failed | E66 |
@@ -306,7 +307,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | M09 | AI generation success rate | success / (success + failure), separately for recipes (E40/E41), meal plans (E53/E54), slot replace (E80/E81). Count ingredient-shortage failures (`NO_INGREDIENTS`, `MEAL_PLAN_NO_INGREDIENTS`) separately from AI quality | E39, E40, E41, E42, E52, E53, E54, E80, E81 | >= 95% |
 | M10 | AI and OCR response time | p50 and p95 of `duration_ms` (recipe, meal plan, slot replace, OCR separately) | E30, E31, E40, E41, E53, E54, E80, E81 | meal plan within 30 s (PRD; E53/E54 job duration from acceptance to job completion, when the notification is sent); recipe server limit 60 s |
 | M11 | Meal plan to slot open rate | users with `meal_slot_opened` / users with `meal_plan_generated` (within 7 days). Delete and replace are secondary | E43, E52, E53, E56, E58, E78, E79, E49 | >= 60% |
-| M12 | Cart to fridge conversion | (sum of `cart_moved_to_fridge.moved_count` + sum of `receipt_saved.cart_removed_count`) / sum of `cart_item_added.item_count` (same period). User-deleted share (`cart_items_deleted.deleted_count`) is secondary | E34, E62, E65, E82 | trend only |
+| M12 | Cart to fridge conversion | (sum of `cart_moved_to_fridge.moved_count` + sum of `receipt_saved.cart_removed_count`) / sum of `cart_item_added.item_count` (same period). User-deleted share (`cart_items_deleted.deleted_count`, including per-recipe "레시피 삭제") is secondary | E34, E62, E65, E82 | trend only |
 | M13 | Shared recipe write completion | `shared_recipe_published` / `shared_write_started` | E71, E72 | >= 50% |
 | M14 | Shared recipe save and report rate | `recipe_saved(save_source=shared)` / `shared_recipe_viewed`; `shared_recipe_reported` / `shared_recipe_viewed` | E44, E69, E70, E74 | report rate <= 1% |
 | M15 | Retention D1, D7, WAU | based on `app_opened`; cohorts by signup date; weekly active users | E01, E02, E16, E18, E19, E56, E63, E67 | D7 >= 25% |
