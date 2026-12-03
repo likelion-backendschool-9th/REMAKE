@@ -15,6 +15,11 @@ import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { Switch } from "@/components/Switch/Switch";
 import { useScreen } from "@/hooks/useScreen";
+import {
+  ACCOUNT_DELETION_PATH,
+  requestDeletionCode,
+  startNaverReauth,
+} from "@/lib/auth/account-deletion";
 import { LOGIN_PATH } from "@/lib/auth/login-redirect";
 import { logout } from "@/lib/auth/logout";
 import { getErrorMessage } from "@/lib/error-messages";
@@ -62,6 +67,7 @@ type SettingContainerProps = {
  * 상태: 불러오는 중 / 기본(p1.3-설정) / 불러오기 실패 / 로그아웃 모달(p1.3-설정-로그아웃) / 계정 삭제 모달(p1.3-설정-계정 삭제).
  * 값은 API 5, 토글은 API 6으로 바로 저장하고 E14 setting_changed를 보낸다(#97). 저장 중에는 누른 값을 먼저 보여 준다.
  * 테스트 계정(provider TEST)은 계정 카드에 이 기기의 테스트 아이디를 보여 준다(테스트가 끝나면 /test와 함께 지운다).
+ * 계정 삭제(#98): 카카오·구글은 인증번호(API 9)를 보낸 뒤 인증번호 화면으로, 네이버는 재인증 화면으로 보낸다.
  */
 export function SettingContainer({
   live = false,
@@ -71,6 +77,7 @@ export function SettingContainer({
   const router = useRouter();
   const [modal, setModal] = useState<SettingModal | null>(initialModal);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isStartingDeletion, setIsStartingDeletion] = useState(false);
   // 미리보기에서 누른 토글 값. 실제 화면은 서버 값을 쓴다
   const [previewToggles, setPreviewToggles] = useState<Partial<Record<ToggleField, boolean>>>({});
   const query = useProfileQuery({ enabled: live });
@@ -124,11 +131,39 @@ export function SettingContainer({
     window.location.replace(hasTestSession() ? TEST_PATH : LOGIN_PATH);
   };
 
-  const handleDelete = () => {
-    // 다른 화면으로 가기 전에 먼저 닫는다(blueprint §7.1)
+  const handleDelete = async () => {
+    if (!live) {
+      // 다른 화면으로 가기 전에 먼저 닫는다(blueprint §7.1)
+      closeModal();
+      router.push(ACCOUNT_DELETION_PATH);
+      return;
+    }
+    if (!profile || isStartingDeletion) return;
+    if (profile.provider === "NAVER") {
+      // 네이버는 인증번호 대신 재인증으로 본인을 확인한다. 돌아오는 화면(/public/auth/callback/naver)이 삭제한다
+      const url = startNaverReauth();
+      closeModal();
+      if (!url) {
+        // 앱 키가 빠진 배포(설정 실수)이거나 저장소를 못 쓰는 브라우저
+        showFlashToast(getErrorMessage(null), "error", SETTINGS_HREF);
+        return;
+      }
+      window.location.assign(url);
+      return;
+    }
+    // 카카오·구글: 인증번호를 보내는 동안(메일 발송) 모달을 연 채 버튼을 막는다
+    setIsStartingDeletion(true);
+    try {
+      await requestDeletionCode();
+    } catch (error) {
+      setIsStartingDeletion(false);
+      closeModal();
+      // ACCOUNT_EMAIL_MISSING(이메일 없음), DELETION_CODE_LOCKED(5번 틀린 뒤 10분) 등은 서버 문구 그대로
+      showError(error);
+      return;
+    }
     closeModal();
-    // TODO: 카카오·구글은 API 9로 인증번호를 보낸 뒤 이동. 네이버는 이 화면 대신 재인증(auth_type=reauthenticate)
-    router.push("/user/setting/account-deletion");
+    router.push(ACCOUNT_DELETION_PATH);
   };
 
   if (live && query.isError && !query.data) {
@@ -251,11 +286,13 @@ export function SettingContainer({
       <ConfirmModal
         isOpen={modal === "delete"}
         onClose={closeModal}
-        onConfirm={handleDelete}
+        onConfirm={() => void handleDelete()}
         title="계정 삭제"
         message="계정이 삭제되면 기존에 있던 데이터가 삭제될 수 있습니다. 계정을 삭제하시겠습니까?"
         confirmLabel="계정 삭제"
         tone="danger"
+        // 인증번호를 보내는 동안(메일 발송) 다시 누르지 못하게 한다
+        isPending={isStartingDeletion}
       />
     </>
   );
