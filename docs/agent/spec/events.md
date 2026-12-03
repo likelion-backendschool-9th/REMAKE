@@ -391,6 +391,8 @@ Values for `screen`, `screen_name`, and `previous_screen`. Screens marked "scree
 
 - Author editing (#455) does not publish SHARED_RECIPE_PUBLISHED or introduce an edit event/screen code. Editing is not a new share. FE #299 must not send titles, photos, filenames or other free text as event properties.
 
+#558 count clarification: receipt E34 cart_removed_count counts only matched cart balances deleted at zero after purchase deduction. Internal legacy-unit duplicate compaction is not a purchase deduction or direct user delete, and does not increment E34 or emit E65. Saved-reference cancellation reports its actual persisted rows deleted in the API response and does not emit E65.
+
 ## Hidden-content expiry (#464)
 
 Internal 30-day hidden-content cleanup emits no new event. Do not emit share publication/deletion or reward-grant events for expiry; preserve existing history/settled rewards. No free text, content snapshot, title or image key enters an analytics event.
