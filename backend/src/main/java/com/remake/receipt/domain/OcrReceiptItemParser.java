@@ -41,9 +41,9 @@ public class OcrReceiptItemParser {
 			"^(?:[0-9]{4,8}[\":]\\h*[0-9]{4,9}\\h+|\\p{L}{1,4}\\h{3,})"
 					+ "(" + MONEY_WITH_LEADING_ONE_VARIANT + ")\\h+(" + QUANTITY_WITH_OCR_VARIANTS + ")\\h+("
 					+ MONEY_WITH_LEADING_ONE_VARIANT + ")" + AMOUNT_SUFFIX + "$");
-	private static final Pattern SINGLE_ROW = Pattern.compile(
-			"^(.+?)\\h+(" + QUANTITY + "|-)([\\p{IsHangul}a-zA-Z]*)\\h+(" + MONEY + ")" + AMOUNT_SUFFIX + "$");
 	private static final String PRICED_PRODUCT_PREFIX = "[*#]?\\h*(?:\\([0-9]{1,7}\\)\\h*)?";
+	private static final Pattern SINGLE_ROW = Pattern.compile(
+			"^" + PRICED_PRODUCT_PREFIX + "(.+?)\\h+(" + QUANTITY + "|-)([\\p{IsHangul}a-zA-Z]*)\\h+(" + MONEY + ")" + AMOUNT_SUFFIX + "$");
 	private static final Pattern PRICED_SINGLE_ROW = Pattern.compile(
 			"^" + PRICED_PRODUCT_PREFIX + "(\\p{L}.*?)\\h+(" + MONEY + ")\\h+(" + QUANTITY_WITH_OCR_VARIANTS + ")\\h+(" + MONEY + ")"
 					+ AMOUNT_SUFFIX + "$");

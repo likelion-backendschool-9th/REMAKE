@@ -36,9 +36,10 @@ public final class ReceiptPackaging {
 		if (multipack.find()) {
 			return name.substring(0, multipack.start("suffix"));
 		}
-		String withoutCount = CONTENT_SUFFIX.matcher(name).replaceFirst("").stripTrailing();
-		String withoutParenthesizedLabel = PARENTHESIZED_PACKAGE_SUFFIX.matcher(withoutCount).replaceFirst("");
-		return PACKAGE_SUFFIX.matcher(withoutParenthesizedLabel).replaceFirst("").stripTrailing();
+		// 괄호 포장을 먼저 떼야 끝의 `30구(판)`도 내부 개수로 읽힌다.
+		String withoutParenthesizedLabel = PARENTHESIZED_PACKAGE_SUFFIX.matcher(name).replaceFirst("");
+		String withoutCount = CONTENT_SUFFIX.matcher(withoutParenthesizedLabel).replaceFirst("").stripTrailing();
+		return PACKAGE_SUFFIX.matcher(withoutCount).replaceFirst("").stripTrailing();
 	}
 
 	public static boolean isWholeProduceCount(String name, String unit) {
@@ -61,7 +62,9 @@ public final class ReceiptPackaging {
 			var count = MULTIPACK_COUNT.matcher(multipack.group("suffix").strip());
 			return count.matches() ? positiveCount(count.group(1) != null ? count.group(1) : count.group(2)) : null;
 		}
-		var matcher = CONTENT_SUFFIX.matcher(name);
+		// `대란30구(판)`처럼 괄호 포장 뒤의 경우에도 앞자리를 읽기 위해 괄호를 먼저 뗀다.
+		String withoutParenthesized = PARENTHESIZED_PACKAGE_SUFFIX.matcher(name).replaceFirst("");
+		var matcher = CONTENT_SUFFIX.matcher(withoutParenthesized);
 		if (!matcher.find()) {
 			return null;
 		}
