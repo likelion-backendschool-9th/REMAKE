@@ -33,6 +33,7 @@ import com.remake.mealplan.application.port.out.MealPlanAiRequest;
 import com.remake.mealplan.application.port.out.ReplaceMealSlotAiPort;
 import com.remake.mealplan.domain.AllergenIngredients;
 import com.remake.mealplan.domain.FridgeStock;
+import com.remake.mealplan.domain.MealPlanMainPortion;
 import com.remake.mealplan.domain.MealSchedule;
 import com.remake.mealplan.domain.MealType;
 import com.remake.mealplan.domain.SlotIngredient;
@@ -349,7 +350,8 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 		data.put("purpose", request.purpose().name());
 		data.put("servings", request.servings());
 		data.put("slots", slots);
-		data.put("fridgeIngredients", request.ingredients().stream().map(stock -> fridgeItem(stock, startDate)).toList());
+		data.put("fridgeIngredients", request.ingredients().stream()
+				.map(stock -> fridgeItem(stock, startDate, request.servings())).toList());
 		data.put("excludedAllergenCodes", request.excludedAllergenCodes().stream().map(Enum::name).toList());
 		// 코드만으로는 간장(대두·밀)·마요네즈(난류) 같은 가공품을 AI가 놓치므로 서버의 재료 이름 표도 보낸다(#192 MEAL-11)
 		data.put("excludedIngredientNames", AllergenIngredients.of(request.excludedAllergenCodes()).names());
@@ -360,13 +362,21 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 		return data;
 	}
 
-	private static Map<String, Object> fridgeItem(FridgeStock stock, LocalDate startDate) {
+	/**
+	 * 주재료 최소량을 정할 수 있는 재료(고기·생선·계란·두부·김치·면)에는 n인분 한 끼 주재료 양(mainAmountPerMeal)과
+	 * 그 재료를 주재료로 쓸 수 있는 끼니 수(mainMealsPossible)를 서버가 계산해 넣는다(#556, AI가 나눗셈을 틀려 양을 줄이던 것).
+	 */
+	private static Map<String, Object> fridgeItem(FridgeStock stock, LocalDate startDate, int servings) {
 		Map<String, Object> item = new LinkedHashMap<>();
 		item.put("ingredientId", stock.ingredientId());
 		item.put("name", stock.name());
 		item.put("amount", stock.amount());
 		item.put("unit", stock.unit().name());
 		item.put("usableUntilDay", dayNumber(startDate, stock.expirationDate()));
+		MealPlanMainPortion.perMeal(stock, servings).ifPresent(perMeal -> {
+			item.put("mainAmountPerMeal", perMeal);
+			item.put("mainMealsPossible", MealPlanMainPortion.mealsPossible(stock, servings).orElseThrow());
+		});
 		return item;
 	}
 

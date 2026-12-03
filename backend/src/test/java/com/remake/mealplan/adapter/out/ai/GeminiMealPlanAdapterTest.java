@@ -208,12 +208,13 @@ class GeminiMealPlanAdapterTest {
 				Map.of("day", 1L, "date", "2026-03-04", "mealType", "DINNER"),
 				Map.of("day", 2L, "date", "2026-03-05", "mealType", "BREAKFAST"),
 				Map.of("day", 2L, "date", "2026-03-05", "mealType", "DINNER")));
-		// 소비기한은 날짜 대신 며칠째까지(기한 = 시작일이면 1, 7일 뒤면 8)
+		// 소비기한은 날짜 대신 며칠째까지(기한 = 시작일이면 1, 7일 뒤면 8).
+		// 주재료 최소량을 정할 수 있는 재료(고기)만 2인분 한 끼 주재료 양(100G × 2)과 그 양으로 만들 수 있는 끼니 수(300 ÷ 200 = 1)가 붙는다
 		assertThat(data.get("fridgeIngredients")).isEqualTo(List.of(
 				Map.of("ingredientId", 31L, "name", "버섯", "amount", new BigDecimal("200"), "unit", "G",
 						"usableUntilDay", 1L),
 				Map.of("ingredientId", 33L, "name", "돼지고기", "amount", new BigDecimal("300"), "unit", "G",
-						"usableUntilDay", 8L)));
+						"usableUntilDay", 8L, "mainAmountPerMeal", new BigDecimal("200"), "mainMealsPossible", 1)));
 	}
 
 	@Test
@@ -278,8 +279,8 @@ class GeminiMealPlanAdapterTest {
 		String materialRules = instruction.substring(instruction.indexOf("2. 재료 규칙"), instruction.indexOf("3. 끼니별 규칙"));
 
 		assertThat(materialRules).contains("1인분 최소량 × servings 이상", "고기·생선 100G, 계란 1EA, 두부 0.3EA, 김치 100G, 면 100G",
-				"servings가 4면 돼지고기 400G 이상, 계란 4EA 이상", "양을 줄이지 말고", "skipped=true로 보낸다",
-				"servings인분보다 적은 양으로 만들지 않는다");
+				"mainAmountPerMeal 이상", "mainMealsPossible 이하", "돼지고기를 주재료로 쓰는 칸은 2개까지", "양을 줄이지 말고",
+				"skipped=true로 보낸다", "servings인분보다 적은 양으로 만들지 않는다");
 		assertThat(instruction).doesNotContain("0.5~2배");
 		assertThat(MealPlanPrompt.replaceInstruction(MealPurpose.BALANCED)).contains("1인분 최소량 × servings 이상");
 	}

@@ -3,6 +3,7 @@ package com.remake.mealplan.adapter.out.ai;
 import java.util.Arrays;
 
 import com.remake.ingredient.domain.IngredientCategoryCode;
+import com.remake.mealplan.domain.MealPlanMainPortion;
 import com.remake.mealplan.domain.MealPurpose;
 import com.remake.recipe.domain.RecipeUnit;
 
@@ -19,6 +20,8 @@ import com.remake.recipe.domain.RecipeUnit;
  * <p>
  * 인분(#556, 12-03): 양 규칙이 6번에만 있으면 재고가 모자랄 때 앞 번호인 2번(모든 칸에 냉장고 주재료)을 지키려고 양을 줄였다.
  * 그래서 주재료 1인분 최소량 × servings를 2번 재료 규칙에 두고, 모자라면 다른 냉장고 재료로 바꾸거나 칸을 비우게 했다.
+ * 규칙만으로는 미달 칸이 64% → 61%로 그대로라(AI가 나눗셈을 못 함), 서버가 계산한 mainAmountPerMeal·mainMealsPossible을
+ * 데이터로 보낸다(최소량은 {@link MealPlanMainPortion}).
  */
 final class MealPlanPrompt {
 
@@ -27,17 +30,6 @@ final class MealPlanPrompt {
 	/** 끼니당 쓸 냉장고 재료 수(되도록 이 범위). 11-30 실측: 2로만 두면 재료 1가지 요리가 다시 늘어 2~3으로 둠 */
 	static final int FRIDGE_PER_MEAL_MIN = 2;
 	static final int FRIDGE_PER_MEAL_MAX = 3;
-	/**
-	 * 주재료 1인분 최소량(#556). 6번 1인분 기준량의 아래값이다. n인분 칸은 이 양 × n 이상을 쓰고, 모자라면 다른 냉장고 재료로
-	 * 바꾸거나 칸을 비운다(일수 단축, #78). 12-03 실측: 재고가 모자라면 AI가 1인분 양을 줄여 일수를 채웠다(3인분 고기 1인분 67G).
-	 */
-	static final int MAIN_MEAT_FISH_G_PER_SERVING = 100;
-	static final int MAIN_EGG_EA_PER_SERVING = 1;
-	static final String MAIN_TOFU_EA_PER_SERVING = "0.3";
-	static final int MAIN_KIMCHI_G_PER_SERVING = 100;
-	static final int MAIN_NOODLE_G_PER_SERVING = 100;
-	/** 지시문 예시의 인원 */
-	static final int EXAMPLE_SERVINGS = 4;
 	/** 끼니당 냉장고에 없는 재료 수(양념·쌀·물 빼고, 목적이 따로 정하지 않을 때) */
 	static final int PURCHASE_PER_MEAL = 2;
 	/** 식단표 전체에서 냉장고에 없는 재료 종류 수(양념·쌀·물 빼고, 목적이 따로 정하지 않을 때) */
@@ -98,9 +90,14 @@ final class MealPlanPrompt {
 			  (title은 빈 문자열, cookMinutes는 0, ingredients·steps는 빈 배열). 레시피가 있는 칸은 skipped=false다.
 			  앞쪽 날에 skipped 칸이나 냉장고 재료 없는 칸을 끼워 넣지 않는다.
 			- 모든 칸은 servings인분이다. 칸마다 주재료(냉장고 재료)는 1인분 최소량 × servings 이상 쓴다.
-			  1인분 최소량: 고기·생선 %dG, 계란 %dEA, 두부 %sEA, 김치 %dG, 면 %dG. 목록에 없거나 단위가 다른 주재료는
-			  집에서 한 사람이 한 끼에 먹는 양을 1인분으로 본다. 예: servings가 4면 돼지고기 %dG 이상, 계란 %dEA 이상.
-			  fridgePlan에서 주재료의 uses amount가 이 양 이상인지 확인한다.
+			  fridgeIngredients의 mainAmountPerMeal은 서버가 계산한 servings인분 한 끼 주재료 양이고, mainMealsPossible은
+			  그 재료를 주재료로 쓸 수 있는 끼니 수다. 그 재료를 주재료로 쓰는 칸에는 mainAmountPerMeal 이상 쓰고,
+			  그 재료를 주재료로 쓰는 칸 수는 mainMealsPossible 이하로 한다(0이면 주재료로 쓰지 않는다).
+			  그 재료를 곁재료로도 쓰면 주재료로 쓸 수 있는 끼니가 그만큼 줄어든다.
+			  예: 돼지고기 amount 600, mainAmountPerMeal 300, mainMealsPossible 2면 돼지고기를 주재료로 쓰는 칸은 2개까지, 칸마다 300G 이상.
+			  mainAmountPerMeal이 없는 주재료는 1인분 최소량(고기·생선 %sG, 계란 %sEA, 두부 %sEA, 김치 %sG, 면 %sG)이나
+			  집에서 한 사람이 한 끼에 먹는 양에 servings를 곱해 쓴다.
+			  menuPlan을 쓸 때 mainMealsPossible을 먼저 보고 칸마다 주재료를 정한다.
 			  주재료가 이만큼 남지 않으면 양을 줄이지 말고, 이만큼 남은 다른 냉장고 재료를 주재료로 하는 요리로 바꾼다.
 			  그런 냉장고 재료가 없으면 그 칸은 skipped=true로 보낸다. 일수를 채우려고 servings인분보다 적은 양으로 만들지 않는다.
 			- 곁재료가 냉장고에 없으면 냉장고에 없는 재료로 넣는다. 동네 마트에서 쉽게 사는 흔한 재료만 쓴다
@@ -238,9 +235,9 @@ final class MealPlanPrompt {
 
 	static String systemInstruction(MealPurpose purpose) {
 		return COMMON.formatted(Arrays.toString(IngredientCategoryCode.values()), FRIDGE_PER_MEAL_MIN,
-				FRIDGE_PER_MEAL_MAX, MAIN_MEAT_FISH_G_PER_SERVING, MAIN_EGG_EA_PER_SERVING, MAIN_TOFU_EA_PER_SERVING,
-				MAIN_KIMCHI_G_PER_SERVING, MAIN_NOODLE_G_PER_SERVING, MAIN_MEAT_FISH_G_PER_SERVING * EXAMPLE_SERVINGS,
-				MAIN_EGG_EA_PER_SERVING * EXAMPLE_SERVINGS, PURCHASE_PER_MEAL, PURCHASE_KINDS, BREAKFAST_COOK_MINUTES, purposeBlock(purpose),
+				FRIDGE_PER_MEAL_MAX, MealPlanMainPortion.MEAT_FISH_G.toPlainString(),
+				MealPlanMainPortion.EGG_EA.toPlainString(), MealPlanMainPortion.TOFU_EA.toPlainString(),
+				MealPlanMainPortion.KIMCHI_G.toPlainString(), MealPlanMainPortion.NOODLE_G.toPlainString(), PURCHASE_PER_MEAL, PURCHASE_KINDS, BREAKFAST_COOK_MINUTES, purposeBlock(purpose),
 				MIN_CORE_INGREDIENTS, BREAKFAST_MIN_CORE_INGREDIENTS, Arrays.toString(RecipeUnit.values()), MIN_STEPS,
 				MAX_STEPS, LONG_DISH_MIN_STEPS);
 	}
