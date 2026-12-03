@@ -150,3 +150,7 @@ The #473 portfolio-test decision replaces the prior advance-notice waiting prere
 After activation, do not turn the flag off or roll back to code that permits author access/deletion of purged HIDDEN rows. Use a compatible forward fix. This migration is additive, but activation and content removal change rollback safety. The existing shared photo volume and durable retry queue remain in use. No public legal page switches automatically in #464.
 
 Compatibility safeguard (#464): an already-purged HIDDEN post remains owner-denied/content-free even if the flag is accidentally disabled. This does not make disabling the flag safe for other unpurged HIDDEN posts. The expiry scheduler waits for ApplicationReadyEvent, after the legacy-time startup validation succeeds, before running.
+
+### Same-week republishing after deletion (#564)
+
+V44 transactionally replaces `uk_shared_recipes_recipe_week` with a partial unique index for VISIBLE/HIDDEN. Back up before migration using the existing deployment procedure. No rows or references are removed and no environment variable is added. During version overlap, the old backend can still reject deleted history until the new version serves the request. Rolling back the application restores that stricter query behavior; do not recreate the old full index after new same-week posts exist, because those rows violate it. Verify original shareable and a fresh post after deletion, plus VISIBLE/HIDDEN duplicate rejection. Local tests do not establish deployment verification.
