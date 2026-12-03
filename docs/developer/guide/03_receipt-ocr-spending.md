@@ -90,6 +90,10 @@ API 25의 월을 생략하면 한국 시간 기준 이번 달을 조회해요. A
 
 등록한 영수증을 고치는 API는 없어요. 이전의 `GET /user/expenses/monthly`·`/monthly/analysis`는 API 22·25에 합쳤어요.
 
+### 등록 전 수량 안내(#553)
+
+수량 누락·0 이하·requiresQuantityConfirmation 품목이 있으면 기존 소비기한 안내 아래 inline InfoBox로 이름(1개) 또는 개수(여러 개)와 품목 수정 방법을 알려요. 판정은 toReceiptPayload와 공유하며 등록 조건·수량을 자동 보정하지 않아요. 수정·삭제 후 안내를 갱신하고 수량이 모두 유효하면 제거해요. 매장명/구매일 누락만으로는 수량 안내를 표시하지 않아요. 기존 IngredientRow 수정 링크와 버튼·스타일을 유지하고 안내를 live 영역 및 버튼 aria-describedby로 연결해요.
+
 ## 테이블
 
 `receipts`, `receipt_items`. 등록할 때 `ingredients`(02)와 `cart_items`(07)도 바꿔요. 컬럼은 [`../erd.md`](../erd.md)를 보세요.

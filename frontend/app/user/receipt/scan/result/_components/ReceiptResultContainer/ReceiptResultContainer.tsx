@@ -8,6 +8,7 @@ import { AddIcon } from "@solar-icons/react/linear";
 import { Button } from "@/components/Button/Button";
 import { ExpiryLabel } from "@/components/ExpiryLabel/ExpiryLabel";
 import { IconButton } from "@/components/IconButton/IconButton";
+import { InfoBox } from "@/components/InfoBox/InfoBox";
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
@@ -21,6 +22,7 @@ import {
   EXPIRY_NOTICE,
   formatScanPurchase,
   getExpiry,
+  needsQuantityConfirmation,
   SCAN_ITEM_NEW_PATH,
   SCAN_PATH,
   scanItemEditHref,
@@ -57,6 +59,14 @@ export function ReceiptResultContainer({
   const isTesting = useHasTestSession();
   const titleId = useId();
   const itemCount = result?.items.length ?? 0;
+  const quantityNoticeId = useId();
+  const unconfirmed = result?.items.filter(needsQuantityConfirmation) ?? [];
+  const quantityNotice =
+    unconfirmed.length === 1
+      ? `${unconfirmed[0].name}의 수량 확인이 필요해요. 재료를 눌러 수량을 수정해 주세요.`
+      : unconfirmed.length > 1
+        ? `수량 확인이 필요한 식재료가 ${unconfirmed.length}개 있어요. 재료를 눌러 수량을 수정해 주세요.`
+        : null;
 
   return (
     <>
@@ -96,6 +106,13 @@ export function ReceiptResultContainer({
             </div>
           )}
         </section>
+        <div id={quantityNoticeId} role="status" aria-live="polite" aria-atomic="true">
+          {quantityNotice && (
+            <InfoBox variant="inline" className={styles.quantityNotice}>
+              {quantityNotice}
+            </InfoBox>
+          )}
+        </div>
       </main>
 
       <div className={styles.footer}>
@@ -113,6 +130,7 @@ export function ReceiptResultContainer({
         {/* 수량 미확정·필수 영수증 정보 누락 시 등록을 막는다. */}
         <Button
           disabled={!result || !toReceiptPayload(result)}
+          aria-describedby={quantityNotice ? quantityNoticeId : undefined}
           isLoading={isSubmitting}
           onClick={onRegister}
         >
@@ -203,11 +221,11 @@ function ResultItems({
                   <>
                     {getStorage(item.storage).place}
                     <Separator />
-                    {item.amount === null || item.requiresQuantityConfirmation ? (
+                    {needsQuantityConfirmation(item) ? (
                       // 양을 못 읽은 품목(api-summary #173). 수정 화면에서 넣는다
                       <span className={styles.unmeasured}>수량 측정 불가</span>
                     ) : (
-                      formatAmount(item.amount, item.unit)
+                      formatAmount(item.amount!, item.unit)
                     )}
                     {item.price !== null && (
                       <>

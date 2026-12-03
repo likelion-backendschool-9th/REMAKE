@@ -185,3 +185,9 @@
   outline: 2px solid var(--color-brand-primary);
   outline-offset: 2px;
 }
+
+/* 기존 안내 박스의 글꼴·색을 유지하고 긴 품목명도 앱 폭 안에서 줄바꿈한다. */
+.quantityNotice {
+  margin-top: var(--space-10);
+  overflow-wrap: anywhere;
+}

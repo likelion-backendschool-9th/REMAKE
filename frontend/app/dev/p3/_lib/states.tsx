@@ -111,6 +111,23 @@ export const P3_STATES: PreviewState[] = [
     render: () => <ReceiptResultContainer result={SAMPLE_SCAN_RESULT} today={TODAY} />,
   },
   {
+    slug: "result-unconfirmed-multiple",
+    label: "p3.3-ocr 결과-여러 품목 수량 확인 안내",
+    route: RESULT_ROUTE,
+    render: () => (
+      <ReceiptResultContainer
+        result={{
+          ...SAMPLE_SCAN_RESULT,
+          items: SAMPLE_SCAN_RESULT.items.map((item) => ({
+            ...item,
+            requiresQuantityConfirmation: true,
+          })),
+        }}
+        today={TODAY}
+      />
+    ),
+  },
+  {
     slug: "result-skeleton",
     label: "p3.3-ocr 결과-스켈레톤 (실제 라우트 처음 상태)",
     route: RESULT_ROUTE,
