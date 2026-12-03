@@ -2,13 +2,24 @@ package com.remake.notification.adapter.in.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.remake.notification.domain.NotificationSummary;
+import com.remake.notification.domain.NotificationType;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
-record NotificationSummaryResponse(@Schema(nullable = true) String latestMessage, long unreadCount) {
+record NotificationSummaryResponse(
+		@Schema(nullable = true) Long latestId,
+		@Schema(nullable = true) String latestMessage,
+		@Schema(nullable = true) NotificationType latestType,
+		@Schema(nullable = true, description = "MEAL_PLAN_COMPLETED일 때만. 그 외 null") Long latestMealPlanId,
+		long unreadCount) {
 
 	static NotificationSummaryResponse from(NotificationSummary summary) {
-		return new NotificationSummaryResponse(summary.latestMessage(), summary.unreadCount());
+		return new NotificationSummaryResponse(
+				summary.latestId(),
+				summary.latestMessage(),
+				summary.latestType(),
+				summary.latestMealPlanId(),
+				summary.unreadCount());
 	}
 }

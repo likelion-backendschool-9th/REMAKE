@@ -10,7 +10,7 @@ import { startMealPlanWatch } from "@/lib/meal-plan-generation-watch";
 import { markTestTaskAuto } from "@/lib/test-session";
 
 import { cartKeys } from "./cart";
-import { noticeSignature, notificationSummaryOptions } from "./notifications";
+import { notificationSummaryOptions } from "./notifications";
 import { usageQuotaKeys } from "./usage-quotas";
 
 export type MealPlanCalendarData = components["schemas"]["MealPlanCalendarResponse"];
@@ -103,12 +103,13 @@ export function useGenerateMealPlanMutation() {
   return useMutation({
     mutationFn: async (body: GenerateMealPlanBody) =>
       unwrap(await api.POST("/api/v1/user/meal-plans/generate", { body })),
-    onSuccess: () => {
-      // 완료·실패 알림이 올 때까지 알림 띠가 알림 요약을 자주 다시 받는다(#480).
-      // 기준은 접수 직후 받아 둔 요약으로 바로 잡는다: 띠가 나중에 받은 값을 기준으로 삼으면
-      // 그 사이 온 완성 알림을 놓쳐 10분 동안 계속 묻거나, 다른 알림에 일찍 멈출 수 있다
+    onSuccess: (data) => {
+      // 완료·실패 알림이 올 때까지 MealPlanWatchHost가 요약을 자주 다시 받는다(#480).
+      // seenLatestId는 접수 직전 캐시의 최신 알림 id. 그다음 새 id + 결과 type일 때만 토스트를 띄운다.
       const summary = queryClient.getQueryData(notificationSummaryOptions.queryKey);
-      startMealPlanWatch(summary ? noticeSignature(summary) : null);
+      startMealPlanWatch(data.mealPlanId, summary?.latestId ?? null);
+      // 오래된 요약 캐시가 감시를 어지럽히지 않게 다시 받는다(알림 목록에서 unread만 바뀐 캐시 등)
+      void queryClient.invalidateQueries({ queryKey: notificationSummaryOptions.queryKey });
       return queryClient.invalidateQueries({ queryKey: mealPlanKeys.all });
     },
   });

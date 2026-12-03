@@ -5,30 +5,39 @@ import { usePathname } from "next/navigation";
 
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
-import { subscribeFlashToast, takeFlashToast } from "@/lib/flash-toast";
+import { hasFlashToast, subscribeFlashToast, takeFlashToast } from "@/lib/flash-toast";
 
 import styles from "./FlashToastHost.module.css";
 
 type Shown = { message: string; variant: "default" | "success" | "error" };
 
 /**
- * /user 공통 레이아웃에 한 번 두는 토스트 자리. 앞 화면이 showFlashToast로 남긴 토스트를 옮겨 간 화면에서 띄운다
- * (lib/flash-toast.ts). 레이아웃은 화면을 옮겨도 남아 있어서 이동 직전에 남긴 토스트도 놓치지 않는다.
- * 화면 안 토스트(각 화면의 toastArea)와 같은 자리(아래쪽 16)에 뜬다.
+ * /user 공통 레이아웃에 한 번 두는 토스트 자리.
+ * showFlashToast로 넣은 토스트를 띄운다(화면 이동 직전·식단표 결과 등).
+ * 화면 안 토스트(각 화면 toastArea)보다 한 단 위에 쌓여 겹쳐 읽히지 않게 한다.
  */
 export function FlashToastHost() {
   const pathname = usePathname();
   const toast = useTimedToast<Shown>();
-  const { show } = toast;
+  const { show, value } = toast;
 
   useEffect(() => {
     const flush = () => {
+      // 보이는 중이거나 내려가는 중이면 다음 건은 끝난 뒤에
+      if (value) return;
       const next = takeFlashToast(pathname);
       if (next) show({ message: next.message, variant: next.variant });
     };
     flush();
     return subscribeFlashToast(flush);
-  }, [pathname, show]);
+  }, [pathname, show, value]);
+
+  // 토스트가 사라진 뒤 큐에 남은 게 있으면 이어서 띄운다
+  useEffect(() => {
+    if (value || !hasFlashToast()) return;
+    const next = takeFlashToast(pathname);
+    if (next) show({ message: next.message, variant: next.variant });
+  }, [value, pathname, show]);
 
   return (
     <div className={styles.toastArea} role="status" aria-live="polite">

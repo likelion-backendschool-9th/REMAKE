@@ -6,6 +6,7 @@
 
 import { api, unwrap } from "@/lib/api/client";
 import { flushEvents, setEventsAuthenticated, track } from "@/lib/events";
+import { stopMealPlanWatch } from "@/lib/meal-plan-generation-watch";
 
 const API_RESPONSE_CACHE = "apis";
 
@@ -14,6 +15,8 @@ export async function logout(): Promise<void> {
   // 이벤트 전송이 실패해도 로그아웃은 진행한다
   await flushEvents("logout").catch(() => undefined);
   setEventsAuthenticated(false);
+  // 공용 기기에서 다음 계정에게 이전 생성 결과 토스트가 뜨지 않게 감시를 지운다
+  stopMealPlanWatch();
   try {
     unwrap(await api.POST("/api/v1/user/auth/logout"));
   } catch (error) {

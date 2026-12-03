@@ -227,8 +227,8 @@ Used by the fridge filter, spending-pattern ratios, expiry estimation (receipts 
 - Planning does not deduct fridge ingredients; only cook deduction does.
 - Meal plans use the monthly quota; replace uses the daily recipe quota.
 - **Asynchronous generation**: the overlap modal and the quota-exhausted screen are checked before generation and stay as they are. Then pressing generate sends API 38 (202) and goes straight to the fridge (index) screen with the toast "식단을 완성하면 알림을 보내드려요". There is no "generating" screen and no per-day progress.
-- Completion: in-app notification "11월 24일부터 5일치 식단표가 완성됐어요" (start date and days made; wording is a proposal). Tapping it opens p5 at the plan's start date.
-- Failure: in-app notification, not charged, no failure screen. AI error or timeout: "식단표를 만들지 못했어요. 잠시 후 다시 만들어 주세요. 생성 횟수는 차감되지 않았어요". Not even one day (`MEAL_PLAN_NO_INGREDIENTS`): "냉장고 재료가 부족해 식단표를 만들지 못했어요. 생성 횟수는 차감되지 않았어요". Tapping it opens the meal-plan setup screen. Recipe generation failures keep the failure screen (screens to add no. 8).
+- Completion: in-app notification "11월 24일부터 5일치 식단표가 완성됐어요" (start date and days made; wording is a proposal). Tapping it opens p5 at the plan's start date. While waiting after API 38, the app also shows a short result toast "식단표가 완성됐어요" (FlashToastHost; judged by API 43 `latestType`/`latestMealPlanId`, not by message text).
+- Failure: in-app notification, not charged, no failure screen. AI error or timeout: "식단표를 만들지 못했어요. 잠시 후 다시 만들어 주세요. 생성 횟수는 차감되지 않았어요". Not even one day (`MEAL_PLAN_NO_INGREDIENTS`): "냉장고 재료가 부족해 식단표를 만들지 못했어요. 생성 횟수는 차감되지 않았어요". Tapping it opens the meal-plan setup screen. While waiting after API 38, the app also shows a short result toast "식단표를 만들지 못했어요". Recipe generation failures keep the failure screen (screens to add no. 8).
 - Meal-plan notifications are created even for members who turned notifications off.
 - Target: generation within 30 s, tune after measuring (measured from acceptance to job completion; the completion notification is sent at that moment). The 30 s target is not a hard limit. The 60 s limit is for recipes only.
 - Server job limit (#122, decided 11/27): 120 s from acceptance, including time waiting in the queue. If the job has not completed or failed by then: `FAILED`, failure notification (AI error wording), not charged, existing plan kept, E54 `error_code` `AI_TIMEOUT`. A result that arrives after the limit is discarded. Separate from the abandoned-job cleanup (10 min after acceptance), which only catches jobs lost when the server stops.
@@ -239,8 +239,8 @@ Used by the fridge filter, spending-pattern ratios, expiry estimation (receipts 
 
 - Types: `EXPIRY_SOON`, `EXPIRED`, `MEAL_PLAN_COMPLETED`, `MEAL_PLAN_FAILED`.
 - Text: "OO의 소비기한이 얼마 남지 않았어요. 제품의 포장지에서 사용 기한을 확인해 주세요", "기한이 지난 재료 N개가 있어요. 냉장고를 확인해 주세요". Meal plans (section 5): "11월 24일부터 5일치 식단표가 완성됐어요" (proposal), "식단표를 만들지 못했어요. 잠시 후 다시 만들어 주세요. 생성 횟수는 차감되지 않았어요", "냉장고 재료가 부족해 식단표를 만들지 못했어요. 생성 횟수는 차감되지 않았어요".
-- **In-app only** (top banner and notification screen). No device push.
-- Banner: latest notification + red unread count at the top of every tab screen; tap opens the notification screen.
+- **In-app only** (top banner, notification screen, and the short meal-plan result toast while a generation watch is active). No device push.
+- Banner: latest notification + red unread count at the top of every tab screen; tap opens the notification screen. Summary API 43 also returns `latestId`/`latestType`/`latestMealPlanId` so the meal-plan watch can detect completion/failure without parsing message text.
 - Screen: grouped by 오늘, 1일 전, 2일 전. Expiry items have no tap action; meal-plan items open p5 at the plan's start date (completed) or the meal-plan setup screen (failed). Gray text is a text color, not a read marker.
 - Opening the screen marks all as read. No per-item or mark-all button.
 - Empty state (screen pending).

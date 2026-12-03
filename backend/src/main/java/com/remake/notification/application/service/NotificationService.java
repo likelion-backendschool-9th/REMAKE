@@ -61,11 +61,10 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 	@Override
 	@Transactional(readOnly = true)
 	public NotificationSummary getSummary(Long userId) {
-		String latest = loadNotificationPort.findLatestByUserId(userId)
-				.map(Notification::message)
-				.orElse(null);
 		long unread = loadNotificationPort.countUnreadByUserId(userId);
-		return new NotificationSummary(latest, unread);
+		return loadNotificationPort.findLatestByUserId(userId)
+				.map(latest -> NotificationSummary.from(latest, unread))
+				.orElseGet(() -> new NotificationSummary(null, null, null, null, unread));
 	}
 
 	@Override

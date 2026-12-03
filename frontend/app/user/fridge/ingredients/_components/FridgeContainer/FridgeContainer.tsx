@@ -69,7 +69,8 @@ type PlaceFilter =
 type FridgeSheet = "location" | "category";
 
 /** 사용·폐기 결과 토스트(피그마 p2-냉장고-재료 사용 여부 완료) */
-type UseToast = { variant: "success" | "error"; message: string };
+/** 냉장고 화면 토스트(사용·폐기 결과, 미리보기용 식단표 결과 등) */
+type FridgeToast = { variant: "success" | "error"; message: string };
 
 const USE_FAILED_MESSAGE = "재료 처리에 실패했습니다. 다시 시도해주세요";
 
@@ -112,8 +113,11 @@ type FridgeContainerProps = {
   initialUseId?: number;
   /** 사용·폐기 확인을 실패로 처리한다. 미리보기용(API를 붙이기 전 실패 토스트 확인) */
   simulateUseFailure?: boolean;
-  /** 처음부터 띄울 토스트. 미리보기용(식단표 완성·실패 토스트 동작 확인) */
-  initialToast?: UseToast;
+  /**
+   * 처음부터 띄울 토스트. 미리보기용 시각 확인만(실제 배포 경로는 MealPlanWatchHost·FlashToastHost).
+   * 운영 화면에서는 넘기지 않는다.
+   */
+  initialToast?: FridgeToast;
 };
 
 /**
@@ -138,17 +142,11 @@ export function FridgeContainer({
   // 알림 띠는 재료 목록·요약과 따로 받는다. 요약이 실패해도 띠는 기본 문구로 그린다
   const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
   const bannerNotice = notice ?? noticeBar.notice;
-  const toast = useTimedToast<UseToast>();
-  const { show: showToast } = toast;
+  const toast = useTimedToast<FridgeToast>(initialToast ?? null);
   const [statusFilter, setStatusFilter] = useState<ExpiryStatus | null>(null);
   const [placeFilter, setPlaceFilter] = useState<PlaceFilter | null>(null);
   const [sheet, setSheet] = useState<FridgeSheet | null>(initialSheet);
   const [usingId, setUsingId] = useState<number | null>(initialUseId ?? null);
-
-  // 미리보기: 마운트 직후 토스트를 한 번 띄워 아래에서 올라오는 동작을 본다
-  useEffect(() => {
-    if (initialToast) showToast(initialToast);
-  }, [initialToast, showToast]);
 
   // 서버에는 거르기를 그대로 보낸다. 요약은 거르기와 상관없이 전체 기준이라 따로 부른다
   const listQuery = useIngredientsQuery({
