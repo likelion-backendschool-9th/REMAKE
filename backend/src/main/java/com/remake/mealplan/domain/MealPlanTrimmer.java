@@ -10,6 +10,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.remake.mealplan.domain.TrimResult.Shortage;
+import com.remake.mealplan.domain.TrimResult.Stop;
 
 /**
  * AI가 만든 칸들을 냉장고 재료 양에 맞춰 자른다(domain-rules 5장 "만들 수 있는 일수까지만").
@@ -33,17 +34,17 @@ public final class MealPlanTrimmer {
 		for (LocalDate date : schedule.dates()) {
 			Optional<List<PlannedSlot>> slots = slotsOn(date, schedule.mealTypesOn(date), byKey);
 			if (slots.isEmpty()) {
-				break;
+				return new TrimResult(days, shortages, Stop.SKIPPED_BY_AI);
 			}
 			Optional<StockLedger> next = current.reserveDay(slots.get());
 			if (next.isEmpty()) {
-				break;
+				return new TrimResult(days, shortages, Stop.OUT_OF_STOCK);
 			}
 			current = next.get();
 			days++;
 			slots.get().forEach(slot -> addShortages(slot, shortages));
 		}
-		return new TrimResult(days, shortages);
+		return new TrimResult(days, shortages, Stop.COMPLETE);
 	}
 
 	/** 그날 채울 끼니의 칸들(끼니 순). 하나라도 없으면 비어 있다. */
