@@ -40,6 +40,36 @@ export function formatCookAmount(item: CookItem): string {
   return item.amount === null ? "—" : formatAmount(item.amount, item.unit);
 }
 
+/**
+ * 레시피 재료 차감 전용 스테퍼 증감폭·최소값.
+ * 냉장고 등록용 기본 step(g·ml 50, 개·단 1)보다 세밀하게 두어 간장 15ml·대파 0.2단 같은 소량 차감을 지원한다.
+ */
+export const COOK_UNIT_RULES: Record<FridgeUnit, { step: number; min: number }> = {
+  G: { step: 5, min: 1 },
+  KG: { step: 0.1, min: 0.1 },
+  ML: { step: 5, min: 1 },
+  L: { step: 0.1, min: 0.1 },
+  EA: { step: 0.5, min: 0.1 },
+  PACK: { step: 0.5, min: 0.1 },
+  BUNCH: { step: 0.5, min: 0.1 },
+  PIECE: { step: 0.5, min: 0.1 },
+  SHEET: { step: 0.5, min: 0.1 },
+};
+
+/** 소수 셋째 자리 반올림(부동소수점 오차 제거, API numeric(10,3) 맞춤) */
+export function roundCookAmount(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
+
+/** 직접 입력 문자열을 유효한 차감 수량으로 파싱한다. 유효하지 않으면 null */
+export function parseCookAmountInput(raw: string, min: number, max: number): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed || !/^\d+(\.\d{0,3})?$/.test(trimmed)) return null;
+  const parsed = roundCookAmount(Number(trimmed));
+  if (!Number.isFinite(parsed) || parsed < min || parsed > max) return null;
+  return parsed;
+}
+
 function sample(
   ingredientId: number,
   name: string,

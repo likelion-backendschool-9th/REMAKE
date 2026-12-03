@@ -7,7 +7,12 @@ import { Button } from "@/components/Button/Button";
 import { Stepper } from "@/components/Stepper/Stepper";
 import { formatAmount, FRIDGE_UNITS } from "@/lib/ingredients";
 
-import type { CookItem } from "../../_lib/cook";
+import {
+  COOK_UNIT_RULES,
+  type CookItem,
+  parseCookAmountInput,
+  roundCookAmount,
+} from "../../_lib/cook";
 
 import styles from "./CookAmountSheet.module.css";
 
@@ -23,8 +28,8 @@ type CookAmountSheetProps = {
 
 /**
  * 피그마 p4.1.1.2-레시피 사용 후 재료 차감-사용 재료 수량 수정(바텀시트/재료 사용, 5992-7325).
- * 재료명 제목, "남는 수량"(차감하고 냉장고에 남을 양), 뺄 수량 스테퍼, 확인.
- * 뺄 양은 한 칸(단위별 step)부터 냉장고에 남은 양(remainingAmount)까지(API 32는 0 이하를 받지 않음).
+ * 보유량·레시피 권장량·남는 수량 안내, 세밀 스테퍼 + 직접 숫자 입력, 확인.
+ * 뺄 양은 차감 최소값(단위별 min)부터 냉장고에 남은 양(remainingAmount)까지(API 32는 0 이하를 받지 않음).
  */
 export function CookAmountSheet({ item, amount, onClose, onConfirm }: CookAmountSheetProps) {
   return (
@@ -46,30 +51,98 @@ function CookAmountForm({
   amount: number | null;
   onConfirm: (amount: number) => void;
 }) {
-  const { step } = FRIDGE_UNITS[item.unit];
-  const min = Math.min(step, item.remainingAmount);
+  const { label } = FRIDGE_UNITS[item.unit];
+  const { step, min: unitMin } = COOK_UNIT_RULES[item.unit];
+  const min = Math.min(unitMin, item.remainingAmount);
+  const max = item.remainingAmount;
+
   const [amount, setAmount] = useState(() =>
-    Math.min(Math.max(initialAmount ?? min, min), item.remainingAmount),
+    roundCookAmount(Math.min(Math.max(initialAmount ?? min, min), max)),
   );
-  // 0.5 단위 등 소수 계산 오차를 없앤다(Stepper와 같은 방식)
-  const left = Math.round((item.remainingAmount - amount) * 1000) / 1000;
+  const [inputText, setInputText] = useState(() => String(amount));
+
+  const parsedInput = parseCookAmountInput(inputText, min, max);
+  const effectiveAmount = parsedInput ?? amount;
+  const isInputInvalid = parsedInput === null;
+  const left = roundCookAmount(Math.max(0, max - effectiveAmount));
+
+  const handleStepperChange = (next: number) => {
+    const rounded = roundCookAmount(Math.min(Math.max(next, min), max));
+    setAmount(rounded);
+    setInputText(String(rounded));
+  };
+
+  const handleInputChange = (value: string) => {
+    setInputText(value);
+    const parsed = parseCookAmountInput(value, min, max);
+    if (parsed !== null) {
+      setAmount(parsed);
+    }
+  };
+
+  const handleInputBlur = () => {
+    if (parsedInput !== null) {
+      setInputText(String(parsedInput));
+    }
+  };
 
   return (
     <div className={styles.body}>
-      <p className={styles.remaining}>남는 수량 {formatAmount(left, item.unit)}</p>
+      <div className={styles.summary}>
+        <p className={styles.remaining}>남는 수량 {formatAmount(left, item.unit)}</p>
+        <p className={styles.meta}>
+          {item.amount !== null
+            ? `보유 ${formatAmount(item.remainingAmount, item.unit)} · 레시피 권장 ${formatAmount(item.amount, item.unit)}`
+            : `보유 ${formatAmount(item.remainingAmount, item.unit)} · 단위가 달라 직접 입력해 주세요`}
+        </p>
+      </div>
+
       <div className={styles.amount}>
         <span className={styles.amountLabel}>뺄 수량</span>
         <Stepper
           label="뺄 수량"
-          value={amount}
-          onChange={setAmount}
+          value={effectiveAmount}
+          onChange={handleStepperChange}
           step={step}
           min={min}
-          max={item.remainingAmount}
+          max={max}
           formatValue={(value) => formatAmount(value, item.unit)}
         />
       </div>
-      <Button className={styles.confirm} onClick={() => onConfirm(amount)}>
+
+      <div className={styles.directRow}>
+        <label htmlFor="cook-amount-direct-input" className={styles.amountLabel}>
+          직접 입력
+        </label>
+        <div className={styles.directField} data-invalid={isInputInvalid || undefined}>
+          <input
+            id="cook-amount-direct-input"
+            type="text"
+            inputMode="decimal"
+            className={styles.directInput}
+            value={inputText}
+            onChange={(e) => handleInputChange(e.target.value)}
+            onBlur={handleInputBlur}
+            aria-invalid={isInputInvalid}
+            aria-describedby={isInputInvalid ? "cook-amount-error" : undefined}
+          />
+          <span className={styles.directUnit}>{label}</span>
+        </div>
+      </div>
+      {isInputInvalid && (
+        <p id="cook-amount-error" className={styles.error} role="alert">
+          {formatAmount(min, item.unit)} ~ {formatAmount(max, item.unit)} 사이 숫자로 입력해 주세요
+          (소수 셋째 자리까지)
+        </p>
+      )}
+
+      <Button
+        className={styles.confirm}
+        disabled={isInputInvalid}
+        onClick={() => {
+          if (parsedInput !== null) onConfirm(parsedInput);
+        }}
+      >
         확인
       </Button>
     </div>

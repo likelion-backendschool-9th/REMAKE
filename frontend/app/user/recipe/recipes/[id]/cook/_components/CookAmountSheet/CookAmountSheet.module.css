@@ -7,13 +7,25 @@
   gap: var(--space-10);
 }
 
-.remaining {
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
   padding: 0 var(--space-4);
+}
+
+.remaining {
   color: var(--color-text-assist);
   font: var(--font-content-strong);
 }
 
-.amount {
+.meta {
+  color: var(--color-text-sub);
+  font: var(--font-assist);
+}
+
+.amount,
+.directRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -26,6 +38,48 @@
 .amountLabel {
   color: var(--color-text-body);
   font: var(--font-content);
+}
+
+.directField {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-8);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-input);
+}
+
+.directField:focus-within {
+  border-color: var(--color-brand-primary);
+}
+
+.directField[data-invalid] {
+  border-color: var(--color-text-danger);
+}
+
+.directInput {
+  width: 5.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-strong);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-input);
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: right;
+  outline: none;
+}
+
+.directUnit {
+  color: var(--color-text-assist);
+  font: var(--font-content);
+}
+
+.error {
+  padding: 0 var(--space-4);
+  color: var(--color-text-danger);
+  font: var(--font-error);
 }
 
 /* 내용과 버튼 사이는 20(내용 간격 10 + 10) */
