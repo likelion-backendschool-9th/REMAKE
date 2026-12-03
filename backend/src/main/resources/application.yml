@@ -3,6 +3,9 @@ spring:
     name: remake
   profiles:
     active: local
+  jpa:
+    # OSIV 비활성화: AI·OCR 등 외부 호출(최대 60초) 중 DB 커넥션(HikariCP)을 점유하지 않도록 트랜잭션 종료 시 즉시 반납한다.
+    open-in-view: false
   servlet:
     multipart:
       # 영수증은 10MB, 공유 사진은 서비스에서 별도로 5MiB까지 검사한다.
