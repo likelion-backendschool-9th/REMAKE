@@ -12,8 +12,10 @@ spring:
 remake:
   share:
     hidden-post-policy:
-      # #473 공지·시행 준비 및 기존 숨김 시각 검증 후 true로 전환한다. 환경 변수 없음.
-      enabled: false
+      # #473 포트폴리오 테스트(문서 시행일 2026-12-02). enabled는 배포 후 검증·타임스탬프 기록.
+      # 작성자 제한·30일 정리는 약관·처리방침과 같이 restrictions-effective-on부터 적용.
+      enabled: true
+      restrictions-effective-on: 2027-01-01
   test-account:
     # 1·2차 테스트 만족도 점수(#441)의 2차 시작일. 이날 0시(한국 시각)부터 2차로 저장한다. 이전은 1차(12/2).
     second-round-start: 2026-12-07

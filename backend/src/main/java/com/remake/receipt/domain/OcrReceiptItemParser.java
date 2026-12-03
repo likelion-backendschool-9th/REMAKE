@@ -217,13 +217,35 @@ public class OcrReceiptItemParser {
 				? null : OcrQuantity.normalize(parsedAmount, ReceiptPackaging.isWholeProduceCount(name, unit) ? "EA" : unit);
 		Volume volume = quantity != null && isMeasurement(quantity.unit())
 				? new Volume(quantity.amount(), quantity.unit(), VolumeScope.TOTAL)
-				: productVolume(ReceiptPackaging.baseName(name));
+				: packageVolume(name);
 		return new Item(name, quantity, Long.parseLong(moneyDigits(total)), volume);
 	}
 
 	private static boolean hasProductVolume(String name) {
 		Matcher packaging = PACK_LABEL.matcher(name);
-		return productVolume(packaging.matches() ? packaging.group(1) : name) != null;
+		String productName = packaging.matches() ? packaging.group(1) : name;
+		return ReceiptPackaging.hasVolumeMultipack(productName) || productVolume(productName) != null;
+	}
+
+	private static Volume packageVolume(String name) {
+		String baseName = ReceiptPackaging.baseName(name);
+		if (!ReceiptPackaging.hasVolumeMultipack(name)) {
+			return productVolume(baseName);
+		}
+		BigDecimal count = ReceiptPackaging.unitsPerPackage(name);
+		Volume perUnit = productVolume(volumeNameForLookup(name, baseName));
+		if (count == null || perUnit == null) {
+			return null;
+		}
+		BigDecimal amount = perUnit.amount().multiply(count);
+		// 등록 API의 용량 자릿수를 넘는 값은 스캔 결과에 실어 보내지 않는다.
+		return amount.compareTo(BigDecimal.valueOf(10_000_000)) < 0
+				? new Volume(amount, perUnit.unit(), VolumeScope.PER_PACK) : null;
+	}
+
+	private static String volumeNameForLookup(String name, String baseName) {
+		// ml의 소문자 l을 숫자 1로 읽는 경우는 명시적인 용량×묶음 표기에서만 보정한다.
+		return ReceiptPackaging.hasVolumeMultipack(name) ? baseName.replaceFirst("(?i)m1$", "ml") : baseName;
 	}
 
 	private static Volume productVolume(String name) {
@@ -261,10 +283,11 @@ public class OcrReceiptItemParser {
 	public record Item(String name, OcrQuantity quantity, long totalPrice, Volume volume) {
 
 		public String nameWithoutPackageVolume() {
-			String baseName = ReceiptPackaging.baseName(name);
+			String baseName = volumeNameForLookup(name, ReceiptPackaging.baseName(name));
 			Matcher matcher = PRODUCT_VOLUME.matcher(baseName);
-			return volume != null && volume.scope() == VolumeScope.PER_PACK && matcher.find()
-					? baseName.substring(0, matcher.start()).stripTrailing() : baseName;
+			boolean hasPerPackVolume = (volume != null && volume.scope() == VolumeScope.PER_PACK)
+					|| ReceiptPackaging.hasVolumeMultipack(name);
+			return hasPerPackVolume && matcher.find() ? baseName.substring(0, matcher.start()).stripTrailing() : baseName;
 		}
 
 		public IngredientUnit packageUnit() {
