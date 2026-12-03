@@ -160,7 +160,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | E62 | `cart_item_added` | SERVER | P1 | cart_source, item_count | M12 | 34 `PUT /user/saved-recipes/{recipeId}`<br>53 `PUT /user/shared-recipes/{id}/save`<br>38 `POST /user/meal-plans/generate`<br>42 `POST /user/meal-plan-slots/{slotId}/replace` | 최유리 |
 | E63 | `cart_viewed` | CLIENT | P1 | item_count | M15 | 56 (frontend) | frontend (assigned by 이준호) |
 | E64 | `cart_amount_changed` | CLIENT | P2 | (common only) | - | 56 (frontend). Not sent after #513: the cart screen has no amount change | frontend (assigned by 이준호) |
-| E65 | `cart_items_deleted` | CLIENT | P1 | deleted_count, was_select_all | M12 | 56 (frontend). Also sent by per-recipe "레시피 삭제" with `deleted_count: 1`, `was_select_all: false` (#513) | frontend (assigned by 이준호) |
+| E65 | `cart_items_deleted` | CLIENT | P1 | deleted_count, was_select_all | M12 | 56 (frontend). `deleted_count` counts deleted cart rows, not grouped lines: deleting 2 grouped lines that hold 4 rows sends 4 while the button reads "2개의 재료 삭제" (#499 grouping). Also sent by per-recipe "레시피 삭제" with `deleted_count: 1`, `was_select_all: false` (#513) | frontend (assigned by 이준호) |
 | E82 | `cart_moved_to_fridge` | SERVER | P1 | moved_count, was_select_all | M12 | 47 `POST /user/cart-items/move-to-fridge` | 최유리 |
 
 ### Notifications
@@ -269,7 +269,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | `slot_count` | number | 0~3 | E57 |
 | `meal_type` | string | breakfast / lunch / dinner | E58, E79, E80 |
 | `cart_source` | string | meal_plan / own_recipe / shared_recipe | E62 |
-| `deleted_count` | number | >= 1 | E65 |
+| `deleted_count` | number | >= 1; cart rows deleted, not grouped lines on the cart screen | E65 |
 | `was_select_all` | boolean | true / false | E65, E82 |
 | `moved_count` | number | >= 1 | E82 |
 | `notification_type` | string | expiry_soon / expired / meal_plan_completed / meal_plan_failed | E66 |

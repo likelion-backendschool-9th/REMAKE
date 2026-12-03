@@ -182,7 +182,7 @@ components/Button/
 | `/user/meal-plan/calendar`                   | p5 식단표                         | 빈 화면, 월 달력, 날짜 시트, ⋮ 시트(삭제·교체)                             |
 | `/user/meal-plan/meal-plans/new`             | p5 식단표 생성 설정               | 겹침 모달, 횟수 소진이 이 화면 안. 생성은 비동기(§5)                       |
 | `/user/notification/notifications`           | p6 알림                           |                                                                            |
-| `/user/cart/cart-items`                      | p7 장바구니                       | 수량 시트, 삭제 모드                                                       |
+| `/user/cart/cart-items`                      | p7 장바구니                       | 삭제 모드, 레시피 리스트 펼치기("레시피 삭제"). 수량 시트 없음(#513)       |
 
 아직 위치가 정해지지 않은 화면(화면 대기): 이번 달 버린 식재료 금액, 레시피 추천 여부.
 

@@ -182,7 +182,7 @@ Source: WBS v2 §3 "Frontend URL" (2026-11-22). Format `/{role}/{feature}/{resou
 | `/user/meal-plan/calendar`                   | p5 Meal plan                              | Empty state, month calendar, day sheet, ⋮ sheet (delete / replace)               |
 | `/user/meal-plan/meal-plans/new`             | p5 Meal-plan setup                        | Overlap modal and quota-used-up inside. Generation is async (§5)                 |
 | `/user/notification/notifications`           | p6 Notifications                          |                                                                                  |
-| `/user/cart/cart-items`                      | p7 Cart                                   | Amount sheet, delete mode                                                        |
+| `/user/cart/cart-items`                      | p7 Cart                                   | Delete mode, per-recipe list expand ("레시피 삭제"). No amount sheet (#513)      |
 
 Not placed yet (screen pending): this month's discarded-food amount, "recommend this recipe?".
 
