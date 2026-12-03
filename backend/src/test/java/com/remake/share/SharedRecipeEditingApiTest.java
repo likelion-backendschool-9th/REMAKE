@@ -2,6 +2,7 @@ package com.remake.share;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -26,10 +27,14 @@ import org.springframework.http.HttpMethod;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
+import com.remake.auth.application.port.out.JwtTokenPort;
 import com.remake.global.config.UploadProperties;
 import com.remake.global.error.BusinessException;
 import com.remake.global.web.LoginUserIdArgumentResolver;
 import com.remake.ingredient.domain.IngredientCategoryCode;
+import com.remake.user.domain.UserRole;
+
+import jakarta.servlet.http.Cookie;
 import com.remake.recipe.application.port.out.SaveRecipePort;
 import com.remake.recipe.domain.Recipe;
 import com.remake.recipe.domain.RecipeIngredient;
@@ -56,6 +61,7 @@ class SharedRecipeEditingApiTest extends IntegrationTestSupport {
 	@Autowired private ManageSharedRecipePort posts;
 	@Autowired private RetrySharedRecipePhotoDeletionUseCase retry;
 	@Autowired private UploadProperties uploads;
+	@Autowired private JwtTokenPort jwtTokens;
 
 	private Long post(Long owner) {
 		return publish.publish(owner, createRecipe(owner), "공유 제목", photo(JPEG));
@@ -229,18 +235,20 @@ class SharedRecipeEditingApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.content[0].canEdit").value(false));
 		deletion.delete(shareOwner, shareId);
 
-		// #448: 계정 정지는 보호 API 전체가 ACCOUNT_SUSPENDED라 상세·목록도 막힌다. 삭제 UseCase는 HTTP 밖이라 그대로 된다.
+		// #448: 계정 정지는 인증된 API가 ACCOUNT_SUSPENDED. 소유 VISIBLE 삭제는 허용 목록이라 HTTP로 204.
 		Long accountOwner = createUser(); Long accountAdmin = createUser(); Long accountId = post(accountOwner);
 		LocalDateTime accountNow = LocalDateTime.now(clock);
 		jdbcTemplate.update("INSERT INTO user_sanctions(user_id,shared_recipe_id,level,type,starts_at,ends_at,admin_id,created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
 				accountOwner, accountId, 3, "ACCOUNT_BAN", accountNow, accountNow.plusDays(7), accountAdmin, accountNow);
-		mockMvc.perform(request(accountId, "수정", null).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, accountOwner))
+		Cookie access = new Cookie("ACCESS_TOKEN", jwtTokens.issueAccessToken(accountOwner, UserRole.USER));
+		mockMvc.perform(request(accountId, "수정", null).cookie(access))
 				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
-		mockMvc.perform(get(ROOT + "/" + accountId).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, accountOwner))
+		mockMvc.perform(get(ROOT + "/" + accountId).cookie(access))
 				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
-		mockMvc.perform(get(ROOT + "/mine").requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, accountOwner))
+		mockMvc.perform(get(ROOT + "/mine").cookie(access))
 				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
-		deletion.delete(accountOwner, accountId);
+		mockMvc.perform(delete(ROOT + "/" + accountId).cookie(access))
+				.andExpect(status().isNoContent());
 	}
 
 	@Test

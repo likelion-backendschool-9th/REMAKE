@@ -1084,7 +1084,7 @@ V39에서 회차(1, 2)·심각도·`/`로 시작하는 주소·공백 아님 CHE
 
 | 테이블 | 지금 코드 | 이 ERD에 맞추려면 |
 | --- | --- | --- |
-| `users` / `refresh_tokens` | #171(V32)로 맞춤: `users.status`·`refresh_tokens.revoked_at` 없음, 로그아웃은 리프레시 행 삭제. 유효한 `ACCOUNT_BAN`(user_sanctions)이 있는 회원은 로그인·토큰 갱신·공유 글 올리기(51)에서 `ACCOUNT_SUSPENDED`(#231). 이미 발급된 액세스 토큰은 막지 않고, 제재 중인 회원이 보는 화면은 추가될 페이지 15로 보류 | 이 두 컬럼은 남은 작업 없음 |
+| `users` / `refresh_tokens` | #171(V32)로 맞춤: `users.status`·`refresh_tokens.revoked_at` 없음, 로그아웃은 리프레시 행 삭제. 유효한 `ACCOUNT_BAN`(user_sanctions)이 있는 회원은 로그인·토큰 갱신·공유 글 올리기(51)·그 외 인증 API(이미 발급된 액세스 토큰 포함)에서 `ACCOUNT_SUSPENDED`(#231, #448 A). 허용 목록: 로그아웃, 회원 탈퇴, 구독 해지·환불, 소유 공유 글 DELETE. 제재 중인 회원이 보는 화면은 추가될 페이지 15로 보류 | 이 두 컬럼은 남은 작업 없음 |
 | `ingredient_catalog` | V5(#140, 머지됨): `unit` 있음. 자동완성 API 없음 | 바꿀 것 없음 |
 | `events` | 같음 | 바꿀 것 없음 |
 | `user_sanctions` | 코드에 없음 | 새 마이그레이션으로 테이블 생성(UK(user_id+level)·FK 포함) |

@@ -1,6 +1,8 @@
 package com.remake.global.security;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -52,10 +54,14 @@ class AccountBanAccessTokenApiTest extends IntegrationTestSupport {
 				Timestamp.valueOf(startsAt.plusDays(7)), createUser(), Timestamp.valueOf(startsAt));
 	}
 
+	private Cookie accessCookie(Long userId) {
+		return new Cookie("ACCESS_TOKEN", jwtTokens.issueAccessToken(userId, UserRole.USER));
+	}
+
 	@Test
 	void 계정_정지_중에는_이미_발급된_액세스_토큰으로_보호_API를_호출할_수_없다() throws Exception {
 		Long user = createUser();
-		Cookie access = new Cookie("ACCESS_TOKEN", jwtTokens.issueAccessToken(user, UserRole.USER));
+		Cookie access = accessCookie(user);
 		accountBan(user, LocalDateTime.now(clock).plusDays(30));
 
 		mockMvc.perform(get(USER_API).cookie(access))
@@ -66,7 +72,7 @@ class AccountBanAccessTokenApiTest extends IntegrationTestSupport {
 	@Test
 	void 계정_정지_기간이_끝나면_같은_액세스_토큰으로_다시_통과한다() throws Exception {
 		Long user = createUser();
-		Cookie access = new Cookie("ACCESS_TOKEN", jwtTokens.issueAccessToken(user, UserRole.USER));
+		Cookie access = accessCookie(user);
 		// 액세스 토큰 TTL(30분) 안에서 제재만 끝나게 한다. 30일을 넘기면 토큰이 먼저 만료된다.
 		accountBan(user, LocalDateTime.now(clock).plusMinutes(10));
 
@@ -82,10 +88,46 @@ class AccountBanAccessTokenApiTest extends IntegrationTestSupport {
 	@Test
 	void 공유_정지만_있으면_다른_보호_API는_막지_않는다() throws Exception {
 		Long user = createUser();
-		Cookie access = new Cookie("ACCESS_TOKEN", jwtTokens.issueAccessToken(user, UserRole.USER));
+		Cookie access = accessCookie(user);
 		shareBan(user);
 
 		mockMvc.perform(get(USER_API).cookie(access))
 				.andExpect(status().isOk());
+	}
+
+	@Test
+	void 계정_정지_중에도_로그아웃은_허용한다() throws Exception {
+		Long user = createUser();
+		Cookie access = accessCookie(user);
+		accountBan(user, LocalDateTime.now(clock).plusDays(30));
+
+		mockMvc.perform(post("/api/v1/user/auth/logout").cookie(access))
+				.andExpect(status().isNoContent());
+	}
+
+	@Test
+	void 계정_정지_중에도_구독_해지_경로는_허용한다() throws Exception {
+		Long user = createUser();
+		Cookie access = accessCookie(user);
+		accountBan(user, LocalDateTime.now(clock).plusDays(30));
+
+		// 구독이 없어도 필터 허용 목록이면 ACCOUNT_SUSPENDED가 아니라 비즈니스 응답(또는 오류)이 난다.
+		mockMvc.perform(post("/api/v1/user/subscription/cancel").cookie(access))
+				.andExpect(result -> {
+					String code = result.getResponse().getContentAsString();
+					org.assertj.core.api.Assertions.assertThat(code).doesNotContain("ACCOUNT_SUSPENDED");
+				});
+	}
+
+	@Test
+	void 계정_정지_중에도_소유_공유_글_삭제는_허용한다() throws Exception {
+		Long user = createUser();
+		Cookie access = accessCookie(user);
+		Long postId = publish.publish(user, createRecipe(user), "내 글", new SharedRecipePhotoUpload(
+				"image/jpeg", JPEG.length, () -> new ByteArrayInputStream(JPEG)));
+		accountBan(user, LocalDateTime.now(clock).plusDays(30));
+
+		mockMvc.perform(delete("/api/v1/user/shared-recipes/" + postId).cookie(access))
+				.andExpect(status().isNoContent());
 	}
 }
