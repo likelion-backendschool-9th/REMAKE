@@ -47,7 +47,7 @@
 | 인기 레시피 목록 | "11월 셋째 주", 인기순(기본)·최신순, 검색, 행(순위·사진·제목·재료 요약 +N·순위 변동). 서버는 이번 주 유효 저장 수로 최대 100위까지 집계. 화면은 처음 10개, 하단 더 보기 버튼으로 10개씩 추가 | 확정(2026-12-01 사용자 변경 결정, #113) |
 | 순위 변동 | 지난주 순위와 비교해 파란 ↑N·빨간 ↓N. 지난주 순위가 없으면 "—". 순위가 같을 때 표기는 제안("—") | 확정 / 같은 순위는 제안 |
 | 최신순 | 저장 수와 관계없이 전체 공개 글을 공유 시각순으로 표시. 순위·변동 대신 "—", 오른쪽에 공유한 시간(1분 전~30일 전) | 확정 |
-| 인기순 집계 | KST 월요일 00시부터 현재까지 받은 저장 중 유지 중인 수. 공유 시점 제한 없이 집계하며, 유효 저장 0건 글은 순위 부여 전에 제외해 최대 100개 반환. 동점이면 먼저 공유한 것이 앞 | 확정(저장 0건 제외: 2026-11-25, #255 리뷰 3번 결정) / 동점은 제안 |
+| 인기순 집계 | KST 월요일 00시부터 현재까지 받은 저장 중 유지 중인 수. 공유 시점 제한 없이 집계하며, 새 조회에서는 유효 저장 0건 글을 순위 부여 전에 제외해 최대 100개 반환. 기존 인기순 cursor 세션은 첫 대상·순위를 유지하고 현재 공개 상태만 다시 확인. 동점이면 먼저 공유한 것이 앞 | 확정(저장 0건 제외: 2026-11-25, #255 리뷰 3번 결정) / 동점은 제안 |
 | 검색 | 공유 레시피 검색, 결과 0건이면 빈 화면(추가 예정) | 확정(피그마) / 빈 화면은 화면 대기 |
 | 공유 대상 | 내가 Remake로 만든 레시피만. 다른 사람 레시피를 저장한 것은 공유 못 함 | 확정 |
 | 익명 | 닉네임·작성자 정보를 보여주지 않음 | 확정 |
@@ -82,7 +82,7 @@
 | 47 | POST | `/user/cart-items/move-to-fridge` | 고른 항목을 입력 없이 냉장고에 넣음. 보관 위치·소비기한은 카테고리 기본값, 가격 없음(11/21 답 31). 넣은 항목은 장바구니에서 빠짐(API 답 3) | `{ ids: [] }` | `200 { addedCount }` | cart_items, ingredients, ingredient_categories |
 | 48 | POST | `/user/cart-items/delete` | 선택 삭제. 레시피별 줄의 "레시피 삭제"도 id 하나로 부름(#513) | `{ ids: [] }` | `204` | cart_items |
 | 49 | GET | `/user/shared-recipes/weekly-top` | 이번 주 유효 저장 1건 이상인 공개 글 중 최대 3개. 대상이 부족하면 0~2개만 반환 | `-` | `200 { items: [{ rank, id, title, imageUrl, ingredientSummary, extraIngredientCount }] }` | shared_recipes, saved_recipes |
-| 50 | GET | `/user/shared-recipes/ranking` | 인기순 = 이번 주 유효 저장 1건 이상인 공개 글 중 최대 100개, 순위 변동은 지난주 순위와 비교. 최신순 = 저장 수와 관계없이 전체 공개 글의 공유 시각순, 순위 대신 "—" | `?sort=popular\|latest &q= &page=0&size=20` | `200 { weekLabel, content: [{ id, rank?, rankChange?, title, imageUrl, ingredientSummary, extraIngredientCount, sharedAt }], page, size, totalElements, hasNext }` | shared_recipes, saved_recipes, shared_recipe_weekly_ranks |
+| 50   | GET    | `/user/shared-recipes/ranking`      | 인기순 = 첫 조회의 전체 자격 대상 TOP 100 안에서 제목 검색한 스냅샷, 순위·주차 고정 및 현재 공개 상태·내용 조회. 최신순 = 현재 공개·제목 검색 대상에서 공유 시각·ID 뒤를 조회, 순위 없음 | `?sort=popular\|latest &q= &cursor=&size=20 (cursor 생략 시 기존 page/size)` | `200 { weekLabel, content: [{ id, rank?, rankChange?, title, imageUrl, ingredientSummary, extraIngredientCount, sharedAt }], page, size, totalElements, hasNext, nextCursor? }` | shared_recipes, saved_recipes, shared_recipe_weekly_ranks, shared_ranking_snapshots, shared_ranking_snapshot_items |
 | 51 | POST | `/user/shared-recipes` | 공유. 제목·사진 1장 필수, 확인 모달 없음(11/21 답 19). 같은 레시피는 한 주에 한 번(11/21 답 17) | `multipart image + payload { recipeId, title }` | `201 { id }` | shared_recipes |
 | 52 | GET | `/user/shared-recipes/{id}` | 공유 상세. 완전 익명(작성자 정보 없음). 재료마다 내가 가졌는지(빨간 테두리, 11/21 답 20) | `-` | `200 { id, title, imageUrl, servings, cookMinutes, tips, ingredients: [{ name, amount, unit, have }], steps: [{ stepNo, content }], saveCount, saved }` | shared_recipes, recipes, recipe_ingredients, recipe_steps, saved_recipes, ingredients |
 | 53 | PUT | `/user/shared-recipes/{id}/save` | 저장(사본 없이 원본을 내 목록에). 부족한 재료는 장바구니로 | `본문 없음` | `200 { saveCount, saved: true, cartAddedCount }` | saved_recipes, cart_items |
@@ -117,8 +117,9 @@
 - 영수증 등록(03)은 #57 최신 결정에 따라 이름·단위가 같은 본인 행을 자동 차감해요. 등록 API는 아래 영수증 연동 계약을 사용해요(#315).
 - 공유는 내가 만든 레시피만, 같은 레시피는 한 주(월요일 시작)에 한 번. 사진 1장·제목 필수, 확인 모달 없음. 완전 익명이라 사용자 API 응답에는 작성자 정보를 넣지 않아요(어드민 API 66·71은 신고·보상 처리를 위해 작성자 회원 번호만 내려줘요).
 - 공유 저장은 사본 없이 원본을 내 저장 목록에 넣어요(`saved_recipes`). 내게 없는 재료는 장바구니로. 저장을 취소해도 장바구니 항목은 그대로예요.
-- 인기순·최신순 모두 처음 10개를 표시하고 하단 공용 더 보기 버튼을 누를 때만 다음 10개를 조회해요(2026-12-01 사용자 변경 결정, #113). `page=0&size=10`부터 시작해 `hasNext=false`이면 버튼을 숨겨요. 검색은 11위 이하를 포함한 전체 대상에서 수행하고 서버 순위를 유지해요. 기존의 화면·검색 10위 제한을 대체하며, 서버의 최대 100위 집계·주간 확정은 유지해요. 왼쪽 위 화살표는 직접 진입했더라도 레시피 홈으로 이동해요.
-- TOP 3·인기순은 공유 시점과 관계없이 이번 주 유효 저장이 1건 이상인 공개 글만 대상으로 해요. 0건 글을 제외한 뒤 순위를 매겨 최대 3개·100개를 반환하며, 대상이 부족하면 있는 만큼만 반환해요. 저장 취소로 0건이 되면 빠지고, 최신순에는 저장 수와 관계없이 남아요. 순위 변동은 지난주 기록(`shared_recipe_weekly_ranks`)과 비교해요. 본인 저장 제외·동점은 먼저 공유한 것이 앞이라는 규칙은 제안 상태를 유지해요. 저장 0건 제외는 2026-11-25 #255 리뷰 3번에서 확정했어요.
+- 인기순·최신순 모두 처음 10개를 표시하고 하단 공용 더 보기 버튼을 누를 때만 다음 10개를 조회해요(2026-12-01 사용자 변경 결정, #113). `cursor=&size=10`부터 시작해 `hasNext=false`이면 버튼을 숨겨요. 검색은 11위 이하를 포함한 전체 대상에서 수행하고 서버 순위를 유지해요. 기존의 화면·검색 10위 제한을 대체하며, 서버의 최대 100위 집계·주간 확정은 유지해요. 왼쪽 위 화살표는 직접 진입했더라도 레시피 홈으로 이동해요.
+- 페이징 결정(#398 / PR #523, 2026-12-02 작업 요청·2026-12-03 @ggwg1121 구현·정책 리뷰 승인): `cursor=&size=10`으로 시작하고 이후 `nextCursor`를 그대로 보내요. 인기순은 먼저 전체 자격 대상의 TOP 100 순위를 매긴 뒤 그 안에서 제목을 검색하고, 일치한 글 ID·전체 순위·지난주 순위·주차를 PostgreSQL에 24시간 고정해요. 저장·저장 취소·새 글·제목 수정·주 경계로 스냅샷의 항목이나 순서를 바꾸지 않으며 새 첫 조회에서 다시 계산해요. 매 페이지에서 VISIBLE을 확인하고 숨김·삭제 글은 건너뛰어 뒤의 글로 채워요. 본문을 복사하지 않고 현재 제목·사진·재료를 조회해요. 검색 대상도 고정하므로 제목이 바뀌어도 해당 세션에 남아요. 최신순은 `(created_at, id)` 내림차순의 마지막 항목 뒤를 조회하며 새 글은 새 첫 조회에서 보여요. 최신순의 신규·수정 검색 결과는 과거 시점의 스냅샷이 아니에요. 이 공개 상태·대상 제한은 의도한 동작이며 페이징 누락과 구분해요. 끝에서는 `nextCursor=null`, 형식이 잘못되거나 정렬·검색어가 다른 cursor는 INVALID_INPUT을 반환해요. 인기순 cursor는 요청 사용자에 연결되고 생성 후 24시간에 만료돼요. 최신순 cursor는 서버 세션·사용자 바인딩·만료가 없어요. FE는 기존 행을 유지하며 다음 cursor가 거부되면 “처음부터 불러오기”를 제공하고 새 세션과 이전 행을 섞지 않아요. 검색·정렬 변경과 재진입 때 초기화해요. 10개씩 수동 더 보기와 ID 중복 제거는 유지해요. 독립 배포 호환을 위해 cursor 생략 시 기존 offset 계약을 유지하고 cursor와 함께 쓰는 page는 0만 허용해요. cursor 응답의 page는 0이며 totalElements는 현재 공개 상태인 스냅샷 항목 수(인기순) 또는 현재 검색 결과 수(최신순)로, 고정된 페이지 경계가 아니에요. 매시 15분(KST) 정리 작업으로 생성 후 24시간 이상 지난 스냅샷을 지워요. 검색어 원문·제목·사진은 저장하지 않고 SHA-256 검색 지문과 ID·순위만 보관해요. 주간 확정·weekly-top은 페이징 스냅샷을 읽지 않고 각 조회·실행 시점의 자격 대상을 계산해요. PR 리뷰 승인은 병합·배포나 Notion·Sheets 원본 갱신을 뜻하지 않아요.
+- TOP 3·인기순은 공유 시점과 관계없이 이번 주 유효 저장이 1건 이상인 공개 글만 대상으로 해요. 0건 글을 제외한 뒤 순위를 매겨 최대 3개·100개를 반환하며, 대상이 부족하면 있는 만큼만 반환해요. weekly-top·기존 offset 조회·인기순 cursor 첫 조회는 저장 취소로 0건이 되면 제외해요. 이미 시작한 인기순 cursor 세션은 저장 0건·주 경계에도 첫 대상·순위를 유지하고 현재 공개 상태만 다시 확인하므로, 숨김·삭제 뒤에는 고정 순위에 빈 번호가 생길 수 있어요. 최신순에는 저장 수와 관계없이 남아요. 순위 변동은 지난주 기록(`shared_recipe_weekly_ranks`)과 비교해요. 본인 저장 제외·동점은 먼저 공유한 것이 앞이라는 규칙은 제안 상태를 유지해요. 저장 0건 제외는 2026-11-25 #255 리뷰 3번에서 확정했어요.
 - 신고는 사유 4개, 같은 글은 한 사람이 한 번만(`REPORT_ALREADY_EXISTS`). 자동 숨김 없이 운영자가 글 단위로 검수해요(위반·문제 없음·글 삭제, 제재 1~4차). 처리 API는 어드민 운영(65~67, 이상호)이에요.
 - 매주 월요일 0시 작업(#92): 지난주 유효 저장이 1건 이상인 글의 순위를 최대 100개 기록하고 1~3위 레시피를 올린 회원에게 +10·+6·+3회(레시피 순위마다, 한 달 유효)를 `generation_quota_grants`로 줘요. 그때 남아 있는 저장만 세고, 0건 글은 순위·보상에서 제외하며 같은 주는 두 번 주지 않아요. 본인 저장 제외는 제안이에요.
 - 일정이 밀리면 장바구니·공유 공간(P1)부터 2차로 넘겨요.
@@ -252,7 +253,7 @@ int added = addCartItemsUseCase.add(userId, source, commands);
 
 ## 공유 글 제목·사진 수정 (#455, FE 연동 #299)
 
-- 2026-12-01 작업 요청자의 결정으로 작성자 본인의 공개(VISIBLE) 글만 제목·사진을 수정할 수 있어요. 삭제·타인·없는 글은 404 SHARED_RECIPE_NOT_FOUND로 거절해요. 본인 숨김 글의 PATCH는 숨김 정책 활성화 또는 내용 정리 후 GET/DELETE와 같은 403 FORBIDDEN·HIDDEN details를 반환해요. 설정이 꺼져 있고 내용이 남은 숨김 글은 기존대로 PATCH 404이며 GET/DELETE만 #296 계약을 유지해요. 공유 정지·계정 정지 중 수정은 게시와 동일하게 막으며 ACCOUNT_SUSPENDED를 SHARE_SUSPENDED보다 우선해요(403). 공개 글 삭제는 계속 허용해요.
+- 2026-12-01 작업 요청자의 결정으로 작성자 본인의 공개(VISIBLE) 글만 제목·사진을 수정할 수 있어요. 삭제·타인·없는 글은 404 SHARED_RECIPE_NOT_FOUND로 거절해요. 본인 숨김 글의 PATCH는 `restrictions-effective-on` 이후(또는 내용 정리 후) GET/DELETE와 같은 403 FORBIDDEN·HIDDEN details를 반환해요. 그 전에 내용이 남은 숨김 글은 PATCH 404이며 GET/DELETE는 #296 계약을 유지해요. 공유 정지·계정 정지 중 수정은 게시와 동일하게 막으며 ACCOUNT_SUSPENDED를 SHARE_SUSPENDED보다 우선해요(403). 공개 글 삭제는 계속 허용해요.
 - 수정 API는 `PATCH /api/v1/user/shared-recipes/{id}`예요. multipart/form-data의 필수 JSON payload는 `{ title }`이며 image는 사진 교체 시에만 보내요. 사진을 안 보내면 현재 사진을 유지하고 빈 파일을 보내면 PHOTO_REQUIRED예요. 사진 제거는 허용하지 않아요. 제목은 필수·공백 불가·정리 전 UTF-16 100자 이내이며 NUL을 거절해요. 사진은 게시와 같은 1장·5MiB·JPEG/PNG/WebP 기준이고 HEIC는 FE에서 변환해요.
 - 200 응답은 `{ id, title, imageUrl, sharedAt, editedAt }`예요. 공유일은 유지하고 마지막 실제 수정일시 editedAt만 갱신해요. 최초에는 NULL이며 공백 정리 후 같은 제목이고 교체 파일이 없으면 edited_at·updated_at을 바꾸지 않아요. 파일을 제출하면 내용이 같아도 교체로 봐요. 시각은 공통 +09:00 형식이에요. 수정일자 표시 위치·문구는 디자인에서 확정해요.
 - 상세에는 sharedAt·editedAt·canEdit, 내 목록에는 editedAt·canEdit을 추가해요. canEdit은 작성자·공개·제재 없음 조건이며 canDelete와 달라요. FE가 작성자 ID를 추정하지 않으며 서버도 PATCH마다 검사해요.
@@ -266,12 +267,12 @@ int added = addCartItemsUseCase.add(userId, source, commands);
 
 별도 내 공유 글 목록 화면·진입점은 만들지 않아요. 기존 BE mine API는 유지해요. 병합된 제목·사진 수정 PATCH(#455 / PR #459)도 GET/DELETE와 같은 숨김 안내 계약을 사용해요. 위 #296 표도 현재 정책 설정과 정리 여부를 구분해 읽어 주세요.
 
-- `remake.share.hidden-post-policy.enabled` 기본 false: 공지·시행 전에는 현행 계약을 유지해요. true이면 본인 HIDDEN 상세 GET/수정 PATCH/삭제 DELETE는 403 `FORBIDDEN`, 문구 `운영자가 숨긴 공유 글입니다. 이 글은 수정하거나 삭제할 수 없습니다.`, `details: { status: "HIDDEN", canEdit: false, canDelete: false }`만 반환해요. 공유 제목·사진·본문은 없어요. 타인 HIDDEN과 사진 접근은 기존 404예요. #465는 문구 대신 details.status를 사용해 안내를 구분해요.
+- `remake.share.hidden-post-policy.enabled`는 #473 포트폴리오 테스트 적용 합의에 따라 기본 true로 전환해요(약관·처리방침 문서 시행일 2026-12-02). 작성자 제한·30일 정리는 `restrictions-effective-on: 2027-01-01`부터 적용해요. 그 전에는 내용이 남은 본인 HIDDEN이 #296 호환 계약을 유지해요. 제한 시행 후 본인 HIDDEN 상세 GET/수정 PATCH/삭제 DELETE는 403 `FORBIDDEN`, 문구 `운영자가 숨긴 공유 글입니다. 이 글은 수정하거나 삭제할 수 없습니다.`, `details: { status: "HIDDEN", canEdit: false, canDelete: false }`만 반환해요. 타인 HIDDEN과 사진 접근은 기존 404예요. #465는 문구 대신 details.status를 사용해 안내를 구분해요.
 - true일 때 mine HIDDEN은 title/imageUrl=null, canEdit/canDelete=false이며 정리 후에도 같아요. 공개 글 canDelete는 작성자 여부이며 제재와 독립적이에요. 상세/mine에 추가한 canEdit는 본인 VISIBLE이고 공유·계정 정지 중이 아닐 때만 true예요. 수정 요청은 병합된 #455/PR #459의 PATCH API를 사용하며 #299에서 FE에 연결해요.
 - V40의 hidden_at은 최초 운영자 위반 확인·숨김 시각이에요. 신고 접수만으로 권한을 막지 않아요. 기존 HIDDEN은 최초 DONE/VIOLATION handled_at 근거로만 보정하고 근거 없는 행은 활성화 전에 운영 이력으로 확인해야 해요. 활성화한 앱은 미보정 행이 있으면 시작을 거절해요.
 - 시행 후 1분마다 최대 50개를 확인해 최초 숨김+30일 경계부터 제목·사진 키를 NULL로 비우고 content_purged_at을 기록해요. 상태 HIDDEN과 원본·타인 저장/즐겨찾기·장바구니 수정 수량·신고/처리/제재/확정 순위/보상/주간 공유 이력은 유지해요. 사진은 커밋 후 기존 영속 큐로 삭제·재시도해요. 실패해도 공개되지 않고 롤백 시 내용과 파일을 유지해요. 새 이벤트는 없어요.
 - 탈퇴·제재 종료·updated_at 변경으로 숨김 시각과 30일 기한을 초기화하지 않아요. 유한 제재가 끝나면 다른 제한이 없는 한 새 공유가 가능하지만 숨김 글은 자동 복원하지 않아요. 영구 정지는 자동 종료되지 않아요.
-- #473에서 공지·시행일 확정, #465 준비, 미호환 구버전 종료, 기존 숨김 시각 보정을 마친 뒤 설정을 활성화해요. 환경 변수는 추가하지 않아요. 활성화 이후 설정 해제·구버전 롤백은 하지 않고 호환 수정 버전으로 대응해요. 공개 약관 전환은 이번 구현에 포함하지 않아요.
+- #473의 구두 협의 결과로 사전 공지 대기 조건을 대체하고 개정 공개 약관·처리방침과 기본 true 설정을 함께 준비해요. 배포 전 #465 준비, 미호환 구버전 종료, 기존 숨김 시각 보정은 확인해요. 환경 변수는 추가하지 않아요. 활성화 이후 설정 해제·구버전 롤백은 하지 않고 호환 수정 버전으로 대응해요. 공개 약관 전환은 #464 최초 구현에서 제외했고 #473에서 수행해요.
 
 호환 보호(#464): 이미 내용이 정리된 HIDDEN은 설정이 실수로 꺼져도 작성자 접근·삭제를 거절하고 내용을 반환하지 않아요. 아직 정리되지 않은 HIDDEN까지 안전해지는 것은 아니므로 설정 해제를 허용하는 의미는 아니에요. 정리 스케줄러는 기존 숨김 시각의 시작 검증을 통과한 뒤 ApplicationReadyEvent를 받은 후에만 실행해요.
 
@@ -291,6 +292,6 @@ int added = addCartItemsUseCase.add(userId, source, commands);
 | 제목·사진 수정 API | #455/병합된 PR #459, V41 edited_at. 새 API 번호·이벤트 없음 |
 | 숨김 FE·캐시 | #465/병합된 PR #477. 일반 FORBIDDEN을 숨김으로 취급하지 않음 |
 | 공개 글 DELETE/PATCH FE 연결 | #299 후속: 스키마 생성·요청·오류·캐시·실제 API 검증 |
-| 개정안·실제 시행 | #466은 대응 문서·비활성 약관 데이터를 준비. #473에서 공지·시행일·공개본 전환·명시적 설정 활성화 |
+| 개정안·실제 시행 | #466 / PR #490에서 대응 문서·비활성 약관 데이터를 준비. #473 / PR #501에서 공개 본문·기본 true·`restrictions-effective-on` 2027-01-01 반영(문서 시행일 2026-12-02) |
 
-병합만으로 배포 설정이나 공지·시행 완료를 추정하지 않아요. 저장소의 숨김 정책 기본값은 false예요. #466은 라우트·마이그레이션·오류·이벤트를 추가하거나 #299·#473을 완료하는 작업이 아니에요. 약관 개정안은 [이용 약관](../terms-of-service.md)·[개인정보 처리방침](../privacy-policy.md)에 현행본과 구분해 보관해요.
+병합만으로 배포 설정이나 공지·시행 완료를 추정하지 않아요. #466 준비 단계의 기본값은 false였고 #473에서 기본 true와 개정 공개 데이터를 적용해요. 실제 서버 배포는 별도로 확인해요. #466은 라우트·마이그레이션·오류·이벤트를 추가하거나 #299·#473을 완료한 작업이 아니에요. 적용한 공개 본문과 전환 전 이력은 [이용 약관](../terms-of-service.md)·[개인정보 처리방침](../privacy-policy.md)에 보관해요.

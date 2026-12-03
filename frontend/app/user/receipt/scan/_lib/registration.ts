@@ -1,11 +1,9 @@
 import { isApiError } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
-import type { toReceiptPayload } from "./scan";
-
 export type ReceiptRegistration = {
   image: File;
-  payload: NonNullable<ReturnType<typeof toReceiptPayload>>;
+  payload: components["schemas"]["ReceiptCreateRequest"];
 };
 export type ReceiptRegistrationResult = components["schemas"]["ReceiptCreateResponse"];
 

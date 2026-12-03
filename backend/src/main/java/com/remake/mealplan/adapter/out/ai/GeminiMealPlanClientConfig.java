@@ -36,6 +36,18 @@ class GeminiMealPlanClientConfig {
 	 */
 	static final Duration SLOT_REPLACE_READ_TIMEOUT = Duration.ofSeconds(20);
 
+	static final String GEMINI_MEAL_PLAN_SHORT_RETRY_REST_CLIENT = "geminiMealPlanShortRetryRestClient";
+
+	/** 짧은 식단표 다시 만들기(#511) 연결 제한. 칸 교체와 같다. */
+	static final Duration SHORT_RETRY_CONNECT_TIMEOUT = Duration.ofSeconds(5);
+
+	/**
+	 * 짧은 식단표 다시 만들기(#511) 읽기 제한. 식단표 전체를 받으므로 칸 교체(20초)보다 길게, 12-01 실측 최대 25.7초에 여유를 둔다.
+	 * 호출 한 번은 최대 5 + 30 = 35초다. MealPlanGenerationJobService는 작업 제한 시각까지 이보다 넉넉히(40초) 남았을 때만
+	 * 다시 만들기를 시작해서, 다시 만들기가 제한 시각을 넘겨 처음 결과까지 잃는 일이 없게 한다. 이 값을 바꾸면 그 조건도 같이 바꾼다.
+	 */
+	static final Duration SHORT_RETRY_READ_TIMEOUT = Duration.ofSeconds(30);
+
 	@Bean
 	@Qualifier(GEMINI_MEAL_PLAN_REST_CLIENT)
 	RestClient geminiMealPlanRestClient(RestClient.Builder restClientBuilder, GeminiProperties properties) {
@@ -58,6 +70,19 @@ class GeminiMealPlanClientConfig {
 		SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
 		requestFactory.setConnectTimeout(SLOT_REPLACE_CONNECT_TIMEOUT);
 		requestFactory.setReadTimeout(SLOT_REPLACE_READ_TIMEOUT);
+		return restClientBuilder.clone()
+				.baseUrl(properties.baseUrl())
+				.requestFactory(requestFactory)
+				.build();
+	}
+
+	/** 짧은 식단표 다시 만들기(#511)용. 연결 5초·읽기 30초(호출 한 번 최대 35초). */
+	@Bean
+	@Qualifier(GEMINI_MEAL_PLAN_SHORT_RETRY_REST_CLIENT)
+	RestClient geminiMealPlanShortRetryRestClient(RestClient.Builder restClientBuilder, GeminiProperties properties) {
+		SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+		requestFactory.setConnectTimeout(SHORT_RETRY_CONNECT_TIMEOUT);
+		requestFactory.setReadTimeout(SHORT_RETRY_READ_TIMEOUT);
 		return restClientBuilder.clone()
 				.baseUrl(properties.baseUrl())
 				.requestFactory(requestFactory)
