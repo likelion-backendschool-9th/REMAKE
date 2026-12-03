@@ -391,7 +391,7 @@ Contract: [`docs/agent/spec/events.md`](../docs/agent/spec/events.md). Backend s
 
 ## Hidden shared-post access (#465, API #464 / PR #476)
 
-- Reuse existing shared detail/edit routes and EmptyState/SubHeader/SmallButton. Add no owner-list screen/entry, notification or route. Keep public DELETE/PATCH mutation integration in #299.
+- Reuse existing shared detail/edit routes and EmptyState/SubHeader/SmallButton. Add no separate owner-list screen, notification or route; my posts are listed as 공유한 글 in the recipe tab's saved list (#323). Keep public DELETE/PATCH mutation integration in #299.
 - Identify an owner HIDDEN response only by 403 FORBIDDEN with details.status=HIDDEN, canEdit=false and canDelete=false. Do not infer it from messages/author IDs or treat generic FORBIDDEN as hidden. Show the notice only, without title/photo/body/edit/delete/save/report controls. Foreign 404 must not disclose hidden status.
 - Use canEdit for the owner edit option and edit route; keep canDelete separate. Visible owner deletion stays available during sanctions, while editing is disabled. Title/photo PATCH is merged in #455/PR #459; its FE mutation integration remains #299.
 - Shared detail uses staleTime=0, gcTime=0, refetchOnMount=always and a no-store request. Do not display a prior success during re-entry/permission revalidation. Cache hidden/unavailable responses as content-free states. Remove the known inaccessible row/photo from public ranking/TOP 3 caches immediately, then invalidate the lists. Do not remove original/others' saved/favorite/cart caches. The existing photo API is no-store and the screen stops requesting it.

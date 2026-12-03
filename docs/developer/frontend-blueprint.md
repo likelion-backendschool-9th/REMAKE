@@ -391,7 +391,7 @@ TypeScript는 `strict` 모드이고 `any`는 쓰지 않습니다(ESLint로 막�
 
 ## 숨김 공유 글 접근 연동 (#465, API #464 / PR #476)
 
-- 기존 공유 상세·수정 경로와 EmptyState/SubHeader/SmallButton을 재사용해요. 내 공유 글 목록·전용 진입점·새 알림/라우트는 추가하지 않아요. 공개 글 DELETE/PATCH 요청 연결은 #299 범위로 유지해요.
+- 기존 공유 상세·수정 경로와 EmptyState/SubHeader/SmallButton을 재사용해요. 별도 내 공유 글 화면·새 알림/라우트는 추가하지 않아요. 내 공유 글은 레시피 탭 저장 목록의 "공유한 글"에서 보여 줘요(#323). 공개 글 DELETE/PATCH 요청 연결은 #299 범위로 유지해요.
 - 작성자 HIDDEN은 403 FORBIDDEN 및 details의 status=HIDDEN, canEdit=false, canDelete=false로 구분해요. 서버 문구나 작성자 ID로 추정하지 않으며 일반 FORBIDDEN을 숨김으로 처리하지 않아요. 안내만 표시하고 제목·사진·본문·수정/삭제/저장/신고 조작을 표시하지 않아요. 타인의 404에는 숨김 상태를 알려 주지 않아요.
 - 작성자 메뉴의 수정 항목과 수정 경로는 canEdit를 사용하고, 삭제는 canDelete를 별도로 사용해요. 제재 중 공개 글 삭제는 유지하며 수정만 막아요. 제목·사진 수정 PATCH는 #455/PR #459로 병합됐으며 FE 요청 연결은 #299에 남아 있어요.
 - 공유 상세는 staleTime=0, gcTime=0, refetchOnMount=always와 no-store 요청을 사용해요. 재진입·권한 재확인 중 이전 성공 내용을 그리지 않고, 숨김/접근 불가 응답은 원문이 없는 상태로 캐시해요. 공개 랭킹/TOP 3 캐시에서 해당 행·사진을 즉시 제거하고 목록을 무효화해요. 원본·타인 저장/즐겨찾기·장바구니 캐시는 제거하지 않아요. 기존 사진 API는 no-store이며 화면에서 더 이상 요청하지 않아요.
