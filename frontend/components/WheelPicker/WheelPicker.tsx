@@ -56,7 +56,6 @@ function Column({ column }: { column: WheelColumn }) {
   const { label, options, value, onChange } = column;
   const listRef = useRef<HTMLDivElement>(null);
   const idPrefix = useId();
-  const timerRef = useRef<number | undefined>(undefined);
   const valueIndex = options.findIndex((o) => o.value === value);
   // 고른 값이 새 options에 없으면(1월 31일 → 2월) 가까운 값을 고른 줄로 보이고, 값도 그것으로 바꾼다
   const fallback = valueIndex === -1 ? nearestOption(options, value) : undefined;
@@ -69,33 +68,68 @@ function Column({ column }: { column: WheelColumn }) {
   const rowHeight = () =>
     listRef.current?.querySelector<HTMLElement>("[role=option]")?.offsetHeight ?? 40;
 
-  const hasPositionedRef = useRef(false);
+  // 처음 자리를 다 잡았는지. 잡기 전 스크롤은 사용자가 굴린 것이 아니므로 값으로 읽지 않는다
+  const settledRef = useRef(false);
 
   // 값이 바뀌면 그 줄을 가운데로 맞춘다. 처음 열 때는 바로 옮긴다:
   // 먼 줄까지 부드럽게 굴리면 중간에 멈춘 자리를 스크롤 처리기가 고른 값으로 읽어 값이 바뀔 수 있다.
+  // 처음에는 다음 프레임에 한 번 더 맞춘다. 휠을 감싼 시트(InputSheet > OverlayScroll)가 같은 커밋의
+  // effect에서 겹침 스크롤바를 붙이며 자식을 다시 붙이면 브라우저가 휠 scrollTop을 0으로 되돌린다.
+  // 그대로 두면 첫 줄(올해 1월 1일)이 보이고, 크롬·사파리는 그 스크롤을 고른 값으로 읽어 값까지 바뀌었다.
+  // 사용자가 직접 굴리는 중인지(휠·터치·스크롤바 누름). 코드로 굴리는 중에는 지나가는 줄을 값으로 읽지 않는다
+  const userScrollRef = useRef(false);
+  // 사용자가 굴려서 고른 값. 이 값으로 바뀐 렌더에서는 코드로 다시 굴리지 않는다(스냅이 자리를 잡는다)
+  const scrolledValueRef = useRef<string | null>(null);
+
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
     const top = selectedIndex * rowHeight();
-    const behavior = hasPositionedRef.current ? "smooth" : "instant";
-    hasPositionedRef.current = true;
-    if (Math.abs(list.scrollTop - top) > 1) list.scrollTo({ top, behavior });
+    if (settledRef.current) {
+      if (options[selectedIndex]?.value === scrolledValueRef.current) return;
+      if (Math.abs(list.scrollTop - top) > 1) {
+        userScrollRef.current = false;
+        list.scrollTo({ top, behavior: "smooth" });
+      }
+      return;
+    }
+    const place = () => {
+      if (Math.abs(list.scrollTop - top) > 1) list.scrollTo({ top, behavior: "instant" });
+    };
+    place();
+    const frame = window.requestAnimationFrame(() => {
+      place();
+      settledRef.current = true;
+    });
+    return () => window.cancelAnimationFrame(frame);
+    // options는 렌더마다 새 배열이라 넣지 않는다. 고른 줄 번호가 바뀔 때만 굴린다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedIndex]);
 
-  useEffect(() => () => window.clearTimeout(timerRef.current), []);
-
-  // 스크롤이 멈추면 가운데 줄을 고른다
+  // 사용자가 굴리는 동안 가운데 줄이 바뀌면 바로 고른다. 멈춘 뒤 잠시 기다렸다 고르면
+  // 멈춘 것처럼 보일 때 바로 확인을 눌렀을 때 직전 값이 저장됐다(12/3 데스크톱 확인)
   const handleScroll = () => {
-    window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => {
-      const list = listRef.current;
-      if (!list) return;
-      const index = Math.min(
-        options.length - 1,
-        Math.max(0, Math.round(list.scrollTop / rowHeight())),
-      );
-      if (options[index] && options[index].value !== value) onChange(options[index].value);
-    }, 120);
+    const list = listRef.current;
+    if (!settledRef.current || !userScrollRef.current || !list) return;
+    const index = Math.min(
+      options.length - 1,
+      Math.max(0, Math.round(list.scrollTop / rowHeight())),
+    );
+    const next = options[index];
+    if (next && next.value !== value) {
+      scrolledValueRef.current = next.value;
+      onChange(next.value);
+    }
+  };
+
+  const startUserScroll = () => {
+    userScrollRef.current = true;
+  };
+
+  // 누르기·화살표 키로 고르면 코드로 그 줄까지 굴린다
+  const choose = (next: string) => {
+    scrolledValueRef.current = null;
+    onChange(next);
   };
 
   const handleKeyDown = (event: KeyboardEvent) => {
@@ -103,7 +137,7 @@ function Column({ column }: { column: WheelColumn }) {
     if (!delta) return;
     event.preventDefault();
     const next = options[selectedIndex + delta];
-    if (next) onChange(next.value);
+    if (next) choose(next.value);
   };
 
   return (
@@ -115,6 +149,9 @@ function Column({ column }: { column: WheelColumn }) {
       aria-activedescendant={`${idPrefix}-${selectedIndex}`}
       tabIndex={0}
       onScroll={handleScroll}
+      onWheel={startUserScroll}
+      onTouchStart={startUserScroll}
+      onPointerDown={startUserScroll}
       onKeyDown={handleKeyDown}
     >
       {options.map((option, index) => (
@@ -124,7 +161,7 @@ function Column({ column }: { column: WheelColumn }) {
           role="option"
           aria-selected={index === selectedIndex}
           className={styles.option}
-          onClick={() => onChange(option.value)}
+          onClick={() => choose(option.value)}
         >
           {option.label}
         </div>
