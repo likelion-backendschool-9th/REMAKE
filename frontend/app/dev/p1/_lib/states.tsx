@@ -149,7 +149,9 @@ export const P1_STATES: PreviewState[] = [
     slug: "account-deletion-typing",
     label: "p1.3.3-계정 삭제-포커스 (1자리)",
     route: "/user/setting/account-deletion",
-    render: () => <AccountDeletionContainer defaultDigits={["1", "", "", "", "", ""]} />,
+    render: () => (
+      <AccountDeletionContainer defaultDigits={["1", "", "", "", "", ""]} initialFocusIndex={1} />
+    ),
   },
   {
     slug: "account-deletion-complete",
@@ -158,13 +160,38 @@ export const P1_STATES: PreviewState[] = [
     render: () => <AccountDeletionContainer defaultDigits={["1", "2", "3", "4", "5", "6"]} />,
   },
   {
-    slug: "account-deletion-failed",
-    label: "p1.3.3-계정 삭제-실패 (오류 토스트 3초)",
+    slug: "account-deletion-toast-invalid",
+    label: "p1.3.3-계정 삭제-토스트-틀림",
     route: "/user/setting/account-deletion",
     render: () => (
       <AccountDeletionContainer
         defaultDigits={["1", "2", "3", "4", "5", "6"]}
         defaultErrorCode="DELETION_CODE_INVALID"
+        persistToast
+      />
+    ),
+  },
+  {
+    slug: "account-deletion-toast-expired",
+    label: "p1.3.3-계정 삭제-토스트-만료",
+    route: "/user/setting/account-deletion",
+    render: () => (
+      <AccountDeletionContainer
+        defaultDigits={["1", "2", "3", "4", "5", "6"]}
+        defaultErrorCode="DELETION_CODE_EXPIRED"
+        persistToast
+      />
+    ),
+  },
+  {
+    slug: "account-deletion-toast-locked",
+    label: "p1.3.3-계정 삭제-토스트-횟수 초과",
+    route: "/user/setting/account-deletion",
+    render: () => (
+      <AccountDeletionContainer
+        defaultDigits={["1", "2", "3", "4", "5", "6"]}
+        defaultErrorCode="DELETION_CODE_LOCKED"
+        persistToast
       />
     ),
   },

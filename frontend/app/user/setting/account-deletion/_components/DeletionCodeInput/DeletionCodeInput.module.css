@@ -1,5 +1,6 @@
 /* 피그마 p1.3.3: 라벨(Remake/title·text/title)-칸 간격 15, 칸 사이 10.
-   칸은 정사각형으로 줄 폭을 6칸이 나눠 가진다(360 폭에서 46×46, 피그마와 같음). 넓은 화면에서는 함께 커진다 */
+   칸은 정사각형으로 줄 폭을 6칸이 나눠 가진다(360 폭에서 46×46, radius 14, 빈칸 테두리 bg/skeleton).
+   숫자 Remake/title·text/strong. 넓은 화면에서는 칸이 함께 커진다 */
 .field {
   display: flex;
   flex-direction: column;
@@ -16,11 +17,28 @@
   gap: var(--space-10);
 }
 
-/* OtpCell의 고정 크기(44×48)보다 우선하도록 선택자를 한 단계 더 붙인다 */
+/* OtpCell의 고정 크기(44×48)·header 글자보다 이 화면 칸이 우선하도록 선택자를 한 단계 더 붙인다 */
 .cells .cell {
   flex: 1 1 0;
   min-width: 0;
   width: auto;
   height: auto;
   aspect-ratio: 1;
+  border-color: var(--color-bg-skeleton);
+  border-radius: var(--radius-lg);
+  color: var(--color-text-strong);
+  font: var(--font-title);
+}
+
+/* 넣은 칸·포커스 칸: 1px primary. OtpCell의 안쪽 그림자는 이 화면에서 쓰지 않는다 */
+.cells .cell[data-filled],
+.cells .cell:focus {
+  border-color: var(--color-brand-primary);
+  box-shadow: none;
+}
+
+.cells .cell[data-error],
+.cells .cell[data-error]:focus {
+  border-color: var(--color-text-danger);
+  box-shadow: none;
 }

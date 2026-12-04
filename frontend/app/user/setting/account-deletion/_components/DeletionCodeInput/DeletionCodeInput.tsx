@@ -1,6 +1,6 @@
 "use client";
 
-import { type ClipboardEvent, type KeyboardEvent, useId, useRef } from "react";
+import { type ClipboardEvent, type KeyboardEvent, useEffect, useId, useRef } from "react";
 
 import { OtpCell } from "@/components/OtpCell/OtpCell";
 
@@ -12,7 +12,9 @@ type DeletionCodeInputProps = {
   /** 칸마다 숫자 한 개(빈칸은 "") */
   digits: string[];
   onChange: (digits: string[]) => void;
-  /** 틀린 번호: 칸을 빨갛게 한다. 문구는 화면이 오류 토스트로 보인다(에러 정의서 11/22) */
+  /** 처음 포커스를 둘 칸. 미리보기(p1.3.3-포커스)용. 없으면 사용자가 칸을 누를 때까지 포커스가 없다 */
+  focusIndex?: number;
+  /** 틀린 번호: 칸을 빨갛게 한다. p1.3.3 토스트 프레임은 칸을 파랑으로 두고 토스트만 띄운다 */
   isError?: boolean;
 };
 
@@ -21,9 +23,19 @@ type DeletionCodeInputProps = {
  * 6자리를 한 번에 붙여 넣거나 자동 완성(one-time-code)으로 받으면 앞에서부터 채운다.
  * 칸은 정사각형이고, 6칸이 줄 폭을 나눠 가져 화면이 넓어지면 함께 커진다(360 폭에서 46×46).
  */
-export function DeletionCodeInput({ digits, onChange, isError = false }: DeletionCodeInputProps) {
+export function DeletionCodeInput({
+  digits,
+  onChange,
+  focusIndex,
+  isError = false,
+}: DeletionCodeInputProps) {
   const labelId = useId();
   const cellsRef = useRef<Array<HTMLInputElement | null>>([]);
+
+  useEffect(() => {
+    if (focusIndex === undefined) return;
+    cellsRef.current[focusIndex]?.focus();
+  }, [focusIndex]);
 
   const focusCell = (index: number) => {
     cellsRef.current[Math.max(0, Math.min(index, CODE_LENGTH - 1))]?.focus();
