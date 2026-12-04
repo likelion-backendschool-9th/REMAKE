@@ -600,7 +600,7 @@ class MealSlotReplaceApiTest extends IntegrationTestSupport {
 		assertThat(cartRowsOf(newRecipe)).extracting(row -> row.get("name"), row -> row.get("unit"),
 						row -> ((BigDecimal) row.get("amount")).stripTrailingZeros(), row -> row.get("meal_plan_slot_id"))
 				.containsExactly(
-						tuple("간장", "TBSP", BigDecimal.ONE, target),
+						tuple("간장", "ML", BigDecimal.valueOf(15), target),
 						tuple("두부", "EA", BigDecimal.ONE, target));
 		awaitEventWrites();
 		assertThat(jdbcTemplate.queryForMap("""

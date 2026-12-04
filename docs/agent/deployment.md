@@ -165,3 +165,7 @@ The #473 portfolio-test decision replaces the prior advance-notice waiting prere
 After activation, do not turn the flag off or roll back to code that permits author access/deletion of purged HIDDEN rows. Use a compatible forward fix. This migration is additive, but activation and content removal change rollback safety. The existing shared photo volume and durable retry queue remain in use. No public legal page switches automatically in #464.
 
 Compatibility safeguard (#464): an already-purged HIDDEN post remains owner-denied/content-free even if the flag is accidentally disabled. This does not make disabling the flag safe for other unpurged HIDDEN posts. The expiry scheduler waits for ApplicationReadyEvent, after the legacy-time startup validation succeeds, before running.
+
+## Cart quantity normalization (#558)
+
+No migration or environment change is required. New cart additions use canonical quantities; GET projects legacy measure units and mutation paths normalize existing rows under user-owned row locks in the same transaction. This supports legacy measure rows written by an older slot during Blue/Green overlap. Canonical collisions preserve the earliest ID, initial source and changed-balance history. Old selected IDs merged away return CART_ITEM_NOT_FOUND and require a reload. After deployment verify actual receipt registration, cart balance, fridge quantity and cartRemovedCount; CD success alone is not that verification. Coordinate #559 for the DELETE 200 response/cartRemovedCount toast; backend supplies canonical units and counts first.

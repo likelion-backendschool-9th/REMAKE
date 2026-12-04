@@ -167,3 +167,10 @@ v3에서 사라진 것: `/expenses/monthly`·`/monthly/analysis`, 자주 산 품
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | RCP-66 | 전체 | | E28~E38·E76 행동을 각각 한 번 실행 | `receipt_scan_started`(FE), `receipt_scan_succeeded`·`receipt_scan_failed`(BE), `receipt_item_edited`·`receipt_item_added_manually`(FE), `receipt_saved`(BE), `receipt_result_abandoned`(FE), `receipt_list_viewed`·`receipt_detail_viewed`·`receipt_deleted`(FE), `consumption_pattern_viewed`(FE)가 **각각 한 번만** 적재. 스캔 성공과 실패가 동시에 나가지 않는다 | V | 확정 | P0 | #196, #172 |
 | RCP-67 | 전체 | | 위 이벤트의 속성 | 영수증 이름·판매처 이름·품목 이름 등 자유 입력이 없다. `receipt_id`는 내부 숫자, `error_code`는 코드 값 | V | 확정 | P0 | #196 |
+
+### #558 계량 단위 자동 차감 회귀
+
+- 참기름 1큰술(TBSP) 장바구니를 조회하면 15ML. 같은 이름의 320ML 영수증 등록은 장바구니 삭제 1행·냉장고 320ML이며 E34 cart_removed_count=1이다.
+- 5ML 구매는 잔량 10ML·cartRemovedCount=0. 여러 레시피에 구매량을 중복 적용하지 않고 행 ID 순으로 차감한다.
+- 기존 TBSP와 ML 행이 같은 원본/이름에 함께 있으면 같은 트랜잭션에서 정규화한 합계로 한 번만 차감하며, 등록 실패 시 원래 ID·단위·수량까지 롤백한다.
+- 다른 사용자·다른 이름·G↔EA 불일치, 번호 있는 동일 구매 재등록, 초과 구매의 잔량 한도는 기존 계약을 유지한다. 이 항목의 배포 완료는 실제 배포 요청·응답으로 확인한다.

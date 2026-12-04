@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.remake.cart.application.port.in.AddCartItemsUseCase;
+import com.remake.cart.application.port.in.RemoveRecipeCartItemsUseCase;
 import com.remake.cart.application.port.in.CartAdditionCommand;
 import com.remake.cart.domain.CartSource;
 import com.remake.event.application.port.in.EventTrackCommand;
@@ -51,6 +52,7 @@ class RecipeSaveService implements SaveRecipeUseCase, GetSavedRecipesUseCase {
 	private final AddCartItemsUseCase addCartItemsUseCase;
 	private final GetIngredientCatalogUseCase getIngredientCatalogUseCase;
 	private final Clock clock;
+	private final RemoveRecipeCartItemsUseCase removeRecipeCartItems;
 
 	/**
 	 * 내가 만든 레시피를 저장한다. 처음 저장할 때(저장 취소 뒤 다시 저장 포함)만 부족 재료를 장바구니에 담고 E44 recipe_saved를 남긴다.
@@ -61,6 +63,7 @@ class RecipeSaveService implements SaveRecipeUseCase, GetSavedRecipesUseCase {
 	@Override
 	@Transactional
 	public SaveResult save(Long userId, Long recipeId) {
+		savedRecipePort.lock(userId, recipeId);
 		Recipe recipe = loadRecipePort.loadByIdAndUserId(recipeId, userId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.RECIPE_NOT_FOUND));
 		boolean inserted = savedRecipePort.insertIfAbsent(userId, recipeId, LocalDateTime.now(clock));
@@ -78,9 +81,11 @@ class RecipeSaveService implements SaveRecipeUseCase, GetSavedRecipesUseCase {
 
 	@Override
 	@Transactional
-	public void unsave(Long userId, Long recipeId) {
+	public int unsave(Long userId, Long recipeId) {
+		savedRecipePort.lock(userId, recipeId);
 		requireSaved(userId, recipeId);
 		savedRecipePort.delete(userId, recipeId);
+		return removeRecipeCartItems.remove(userId, recipeId);
 	}
 
 	@Override

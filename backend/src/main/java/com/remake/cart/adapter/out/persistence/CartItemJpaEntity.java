@@ -38,8 +38,9 @@ class CartItemJpaEntity extends BaseTimeEntity {
 	@Column(nullable = false, length = 10)
 	private RecipeUnit unit;
 
-	void changeAmount(BigDecimal newAmount) {
+	void changeQuantity(BigDecimal newAmount, RecipeUnit newUnit) {
 		amount = newAmount;
+		unit = newUnit;
 	}
 
 	CartItem toDomain() {
