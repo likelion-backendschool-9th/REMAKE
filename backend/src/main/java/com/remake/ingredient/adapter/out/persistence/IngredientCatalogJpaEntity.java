@@ -45,7 +45,7 @@ class IngredientCatalogJpaEntity {
 	@Column(name = "is_common_exclusion", nullable = false)
 	private boolean commonExclusion;
 
-	// null이면 카테고리 이미지로 대체한다(V44)
+	// null이면 카테고리 이미지로 대체한다(V45)
 	@Column(length = 500)
 	private String imageUrl;
 

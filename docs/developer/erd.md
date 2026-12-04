@@ -562,7 +562,7 @@ erDiagram
 | `initial_amount` | numeric(10,3) |  |  | 아니오 |  | 처음 수량(버린 금액 계산용). 등록할 때 `amount`와 같음. 수량을 수정하면 둘 다 바뀌고, 사용·버림 기록이 있으면 수정 불가(#128) |
 | `unit` | varchar |  |  | 아니오 |  | 단위 코드(PRD 부록 A). 백엔드가 재료에 맞춰 정함. 재료명을 바꾸면 다시 정함(기록이 있어도 같음, 기록은 당시 단위를 따로 가짐) |
 | `price` | bigint |  |  | 예 |  | 재료 가격(원). 안 넣거나 장바구니에서 오면 비움 |
-| `image_url` | varchar(500) |  |  | 예 |  | V44, #542: 등록 시점에 `ingredient_catalog.image_url`을 복사해 둔 스냅샷. 최종 재료명이 사전 이름과 정확히 같지 않거나 사전 이미지가 비어 있으면 NULL이며, 이때 응답은 카테고리 이미지로 대체함. 재료명을 바꾸면 새 사전 이미지로 갱신함. 수량 수정, 사용·버림, 사전 변경 시 저장된 URL은 유지함. 기존 행은 채우지 않음 |
+| `image_url` | varchar(500) |  |  | 예 |  | V45, #542: 등록 시점에 `ingredient_catalog.image_url`을 복사해 둔 스냅샷. 최종 재료명이 사전 이름과 정확히 같지 않거나 사전 이미지가 비어 있으면 NULL이며, 이때 응답은 카테고리 이미지로 대체함. 재료명을 바꾸면 새 사전 이미지로 갱신함. 수량 수정, 사용·버림, 사전 변경 시 저장된 URL은 유지함. 기존 행은 채우지 않음 |
 | `created_at` | timestamp |  |  | 아니오 |  | 등록 시각 |
 | `updated_at` | timestamp |  |  | 아니오 |  | 수정 시각 |
 
@@ -745,7 +745,7 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | 아니오 |  | 고유 번호 |
-| `recipe_id` | bigint | FK | recipes | 아니오 |  | 공유한 레시피(같은 레시피는 한 주에 한 번) |
+| `recipe_id` | bigint | FK | recipes | 아니오 |  | 공유한 레시피(주별 VISIBLE/HIDDEN 1개, V44에서 DELETED 제외) |
 | `title` | text |  |  | 예 |  | V40: DELETED 또는 내용 정리가 끝난 HIDDEN은 NULL, 그 외에는 공백이 아닌 필수 값 |
 | `image_key` | varchar(255) |  |  | 예 |  | V40: DELETED 또는 내용 정리가 끝난 HIDDEN은 NULL. 이전 키는 실제 파일 정리 성공까지 삭제 큐에 임시 보관 |
 | `status` | varchar |  |  | 아니오 | VISIBLE | V33·Java enum에서 VISIBLE/HIDDEN/DELETED 지원. 작성자 삭제는 제목·키를 NULL로 비우고 행 보존 |
@@ -758,7 +758,7 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 작성자 삭제 저장 계약(#296, V33; 주간 확정 연동 #297):
 
 - 공유 테이블은 V33의 기존 id·recipe_id·created_at·updated_at과 `(recipe_id, date_trunc('week', created_at))` 고유 인덱스를 유지해요. V33에서 DELETED를 추가하고 title/image_key의 NOT NULL을 풀며 체크를 상태별 규칙으로 바꿔요. DELETED는 둘 다 NULL, VISIBLE/HIDDEN은 공백이 아닌 제목과 사진 키 필수예요. JPA도 nullable 컬럼과 맞추며 기존 마이그레이션은 수정하지 않아요.
-- 원본 레시피·타인 저장/즐겨찾기·장바구니 수정 수량·신고/순위/보상 연결을 보존해요. 기존 V14/V23 CASCADE와 V13/V26 SET NULL FK는 그대로이며 작성자 삭제는 공유 행을 물리 삭제하지 않아요. 같은 주 공유는 DELETED 이력도 ALREADY_SHARED로 막아요. 탈퇴로 삭제 글을 복원하지 않아요.
+- 원본 레시피·타인 저장/즐겨찾기·장바구니 수정 수량·신고/순위/보상 연결을 보존해요. 기존 V14/V23 CASCADE와 V13/V26 SET NULL FK는 그대로이며 작성자 삭제는 공유 행을 물리 삭제하지 않아요. V44는 주간 인덱스를 같은 이름의 WHERE status IN ('VISIBLE', 'HIDDEN') 부분 고유 인덱스로 바꿔요. DELETED 이력이 있어도 같은 KST 주에 새 글 ID로 공유할 수 있어요(#564). 기존 저장·신고·보상은 이전 ID에 그대로 연결돼요. 탈퇴로 삭제 글을 복원하지 않아요.
 - 삭제 상태와 같은 트랜잭션에서 사진 키를 큐에 넣고, 커밋 후 새 트랜잭션에서 실제 파일을 지워요. `shared_recipe_photo_deletions`는 파일 오류·프로세스 재시작 뒤에도 남아요. 작업자는 SKIP LOCKED를 사용해 실패를 뒤로 미루고 성공/이미 없는 파일의 키는 지워요. DB 롤백이면 사진은 유지돼요. 삭제된 공유 행에는 제목·사진 키가 남지 않으며 작업자 성공과 무관하게 공개 접근을 차단해요.
 - 잠금 순서는 `pg_advisory_xact_lock(230, 1)` → 본인 공유 글 행 → 큐/삭제 상태예요. 저장/취소도 공유 행을 먼저 잠근 뒤 저장·장바구니를 써요. #297에서 주간 확정의 첫 DB 작업으로 같은 권고 잠금을 받아 주 완료 기록 선점·대상 순위 조회·보상보다 앞서도록 했어요. 트랜잭션 종료까지 유지해 삭제가 먼저 커밋되면 제외하고, 확정이 먼저 커밋되면 이후 삭제해도 확정 순위·보상을 보존해요. 롤백은 부분 반영 없이 잠금을 해제해요. 전역 키 하나로 참여하는 삭제·확정을 다른 주까지 직렬화해요. 삭제가 이 잠금을 통과할 수 없으므로 확정 측에 추가 공유 글 행 잠금은 필요 없어요. 확정 행·보상 보존, 공개 과거 조회의 삭제 제외·재순위/대체 지급 금지, 과거 저장 복원 한계를 유지해요.
 - V33은 스키마와 상태 enum을 확장해요. 이전 앱 버전은 DELETED를 해석하지 못하므로 배포·롤백 검토에 반영해야 해요. 스키마 변경만으로 운영자 제재를 구현한 것은 아니에요. #297의 경합 보장은 활성 확정 작업자 모두가 이 잠금을 써야 성립하며 버전 공존·롤백 중 이전 작업자는 참여하지 않아요.
@@ -870,7 +870,7 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | `unit` | varchar |  |  | 아니오 |  | 이 재료의 기본 단위(냉장고 단위 9개 중 하나, 부록 C) |
 | `shelf_life_days` | int |  |  | 예 |  | 보관 일수. 비면 카테고리 기본값 |
 | `is_common_exclusion` | boolean |  |  | 아니오 | false | PR #140에서 넣은 대표 알레르기 표시. 알레르기는 `user_excluded_ingredients.allergen_code`(칩 19개)로 저장하므로 화면·API에서는 쓰지 않음 |
-| `image_url` | varchar(500) |  |  | 예 |  | V44, #542: 이 재료의 이미지 경로. NULL이면 카테고리 이미지. V45에서 초기 150×150 WebP 200장을 연결하고 누락된 사전 항목 33개를 추가함. 일부 신규 항목의 소비기한은 유사 사전 항목을 기준으로 채움. 영수증·냉장고의 자동 소비기한 추정에는 카테고리 기본값을 사용함. 등록하거나 재료명을 바꿀 때 읽고(`ingredients.image_url` 참고) 자체 API로는 노출하지 않음 |
+| `image_url` | varchar(500) |  |  | 예 |  | V45, #542: 이 재료의 이미지 경로. NULL이면 카테고리 이미지. V46에서 초기 150×150 WebP 200장을 연결하고 누락된 사전 항목 33개를 추가함. 일부 신규 항목의 소비기한은 유사 사전 항목을 기준으로 채움. 영수증·냉장고의 자동 소비기한 추정에는 카테고리 기본값을 사용함. 등록하거나 재료명을 바꿀 때 읽고(`ingredients.image_url` 참고) 자체 API로는 노출하지 않음 |
 
 - 서버는 재료명으로 단위를 이 순서로 정해요(#145에서 결정). (1) 재료명이 사전 이름과 정확히 같으면 그 단위, (2) 아니면 재료명 안에 들어 있는 사전 이름 중 같은 카테고리의 두 글자 이상인 것, 여러 개면 가장 긴 이름의 단위, (3) 그래도 없으면 `EA`. 영수증에 찍힌 용량 단위(예: "300g"의 g)는 사전 단위보다 앞서지 않아요.
 - 등록할 때 이미지도 함께 복사해요(#542). 공통 등록 UseCase(직접·영수증·장바구니·시드 경로)가 앞뒤 공백을 뗀 최종 재료명과 정확히 같은 `ingredient_catalog.image_url`을 찾아 `ingredients.image_url`에 저장해요(부분·유사 일치 없음). 냉장고 목록·상세 응답은 이 저장된 스냅샷을 쓰고, NULL이면 카테고리 이미지를 쓰며, 사전의 지금 URL은 읽지 않아요.
@@ -1147,7 +1147,7 @@ PK는 (snapshot_id, rank_no), UNIQUE는 (snapshot_id, shared_recipe_id)예요. �
 | `user_sanctions` | 코드에 없음 | 새 마이그레이션으로 테이블 생성(UK(user_id+level)·FK 포함) |
 | `shared_recipe_reports` | V14: `result`·`handled_by`·`handled_at` 없음 | 새 마이그레이션으로 NULL 허용 컬럼 3개 추가 |
 | `generation_quota_grants` | V26: `grant_type`·`reason`·`admin_id` 없음. `week_start`·`rank_no` NOT NULL. 검사 `ck_quota_grants_reward`(순위별 지급 수)·`ck_quota_grants_remaining`(0~`amount`) | 새 마이그레이션: 컬럼 추가(`grant_type` 기본 WEEKLY_REWARD), `week_start`·`rank_no` NULL 허용, 두 검사를 WEEKLY_REWARD 행에만 적용해 ADMIN_ADJUST 행(음수 `amount`, `remaining` 0)을 허용 |
-| `shared_recipes` | V33에서 DELETED·상태별 nullable 제목/키 지원. 레시피/주 인덱스·전체 FK 보존 | 작성자 삭제는 #296, 주간 확정 잠금 참여는 #297 구현. 운영자 처리는 별도 |
+| `shared_recipes` | V33에서 DELETED·상태별 nullable 제목/키 지원. V44에서 레시피/주 인덱스를 VISIBLE/HIDDEN 대상 부분 고유 인덱스로 변경, 전체 FK 보존 | 작성자 삭제는 #296, 주간 확정 잠금 참여는 #297 구현. 운영자 처리는 별도 |
 
 ## 이전 ERD v3(32개)와 차이
 
