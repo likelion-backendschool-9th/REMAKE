@@ -20,12 +20,16 @@ type NavigableProps = BaseProps & {
    * 피그마 오른쪽=화살표만: value와 placeholder를 모두 생략하고 showValue={false}.
    */
   value?: string;
+  /** 값 글자색. danger=빨간 값(영수증 "측정 불가") */
+  valueTone?: "danger";
   placeholder?: string;
   showValue?: boolean;
   /** 누르면 이동(링크) */
   href?: string;
   /** 누르면 동작(시트 열기 등) */
   onClick?: () => void;
+  /** 아직 고를 수 없을 때. 예: 단위가 정해지기 전 수량 행 */
+  disabled?: boolean;
   control?: never;
 };
 
@@ -76,12 +80,20 @@ export function SettingRow(props: SettingRowProps) {
     );
   }
 
-  const { value, placeholder = "선택하지 않음", showValue = true, href, onClick } = props;
+  const {
+    value,
+    valueTone,
+    placeholder = "선택하지 않음",
+    showValue = true,
+    href,
+    onClick,
+    disabled = false,
+  } = props;
   const content = (
     <>
       {labelNode}
       {showValue && (
-        <span className={styles.value} data-empty={!value || undefined}>
+        <span className={styles.value} data-empty={!value || undefined} data-tone={valueTone}>
           {value || placeholder}
         </span>
       )}
@@ -102,6 +114,7 @@ export function SettingRow(props: SettingRowProps) {
       type="button"
       className={cx(styles.row, styles.interactive, className)}
       onClick={onClick}
+      disabled={disabled}
     >
       {content}
     </button>
