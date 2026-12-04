@@ -272,7 +272,7 @@ function RankingList({
     // 피그마 p4.1.4-이번 주 레시피 랭킹-검색 결과 없음. 검색 없이 비었을 때 문구는 피그마에 없어 따로 둔다
     return (
       <EmptyState className={styles.empty}>
-        {keyword ? `'${keyword}' 검색 결과가 없어요` : "이번 주 공유된 레시피가 아직 없어요"}
+        {keyword ? `'${keyword}' 검색 결과가 없어요` : "표시할 공유 레시피가 없어요"}
       </EmptyState>
     );
   }
@@ -318,7 +318,7 @@ function RankingList({
   );
 }
 
-/** 순위 칸: "1위"(1~3위 굵게) / 최신순은 "—" */
+/** 순위 칸: "1위"(1~3위 굵게) / 저장 0건 추가 글·최신순은 "—" */
 function RankCell({ item }: { item: RankingItem }) {
   if (item.rank === null) {
     return (
