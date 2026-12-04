@@ -19,6 +19,7 @@ import com.remake.recipe.domain.RecipeIngredient;
  * 생성에 쓸 냉장고 재료를 고르고, 재료 보충이 꺼져 있을 때 재료가 충분한지 판단한다.
  * <ul>
  * <li>소비기한이 지난 재료는 생성에 쓰지 않는다</li>
+ * <li>음료(BEVERAGE) 및 콜라·단백질 쉐이크 등 요리에 부적합한 음료·간식은 생성에 쓰지 않는다</li>
  * <li>커스텀에서 재료를 골랐으면 고른 재료만, 아니면 냉장고 전체를 쓴다. 내 진행 중 재료가 아니면 INGREDIENT_NOT_FOUND</li>
  * <li>재료 보충 OFF: 양념(SEASONING)을 뺀 재료가 {@link #MIN_MAIN_INGREDIENTS}개 미만이면 NO_INGREDIENTS(AI를 부르지 않음, 차감 없음)</li>
  * <li>재료 보충 OFF: AI 결과가 양념 밖 냉장고 재료를 {@link #MIN_MAIN_INGREDIENTS}개 미만 쓰면 NO_INGREDIENTS(저장·차감 없음)</li>
@@ -29,6 +30,14 @@ final class GenerationIngredients {
 
 	/** 재료 보충 OFF일 때 필요한 양념 밖 재료 수 */
 	static final int MIN_MAIN_INGREDIENTS = 2;
+
+	/**
+	 * 카테고리가 BEVERAGE가 아니더라도(예: ETC·PROCESSED로 등록) 일반 가정 요리 재료로 부적합한 음료·간식 키워드.
+	 * 공백 제거·소문자 기준으로 검사하며, 채소 오탐(예: 콜라비)이 나지 않는 키워드만 둔다.
+	 */
+	private static final List<String> NON_COOKING_KEYWORDS = List.of("코카콜라", "제로콜라", "펩시", "사이다", "탄산음료",
+			"탄산수", "단백질쉐이크", "프로틴", "에너지드링크", "이온음료", "아메리카노", "캔커피", "믹스커피", "식혜", "아이스크림",
+			"젤리", "사탕", "과자", "감자칩", "초콜릿");
 
 	private GenerationIngredients() {
 	}
@@ -101,6 +110,23 @@ final class GenerationIngredients {
 	}
 
 	private static boolean usable(FridgeIngredient f) {
-		return f.dDay() >= 0;
+		if (f.dDay() < 0) {
+			return false;
+		}
+		if (f.category().code() == IngredientCategoryCode.BEVERAGE) {
+			return false;
+		}
+		return !isNonCookingItem(f.ingredient().name());
+	}
+
+	private static boolean isNonCookingItem(String name) {
+		if (name == null) {
+			return false;
+		}
+		String normalized = name.replaceAll("\\s+", "").toLowerCase();
+		if (normalized.equals("콜라")) {
+			return true;
+		}
+		return NON_COOKING_KEYWORDS.stream().anyMatch(normalized::contains);
 	}
 }
