@@ -34,6 +34,7 @@ import com.remake.cart.application.port.in.DeductCartItemsUseCase;
 import com.remake.cart.application.port.in.UpdateCartItemUseCase;
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
+import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.global.web.LoginUserIdArgumentResolver;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.mealplan.application.port.out.GeneratedMealSlot;
@@ -92,7 +93,7 @@ class MealSlotReplaceApiTest extends IntegrationTestSupport {
 				                         unit, price, created_at, updated_at)
 				VALUES (?, ?, ?, 'FRIDGE', ?, ?, ?, 'G', NULL, ?, ?)
 				RETURNING id
-				""", Long.class, userId, categoryId("VEGETABLE"), name, expirationDate, grams, grams, now, now);
+				""", Long.class, userId, categoryId(CoreSides.MAIN_CATEGORY), name, expirationDate, grams, grams, now, now);
 	}
 
 	/** 식단표 레시피 하나. 냉장고 재료 fridgeId를 grams만큼 쓴다(fridgeId가 null이면 재료 줄 없음). */
@@ -472,6 +473,65 @@ class MealSlotReplaceApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 주재료가_인분보다_적으면_형식_오류로_보고_다시_불러_인분만큼_쓴_답으로_바꾼다() throws Exception {
+		Long target = slot(TODAY, "DINNER", "대파볶음밥", 100);
+		LocalDateTime now = LocalDateTime.now(clock);
+		Long pork = jdbcTemplate.queryForObject("""
+				INSERT INTO ingredients (user_id, category_id, name, storage, expiration_date, amount, initial_amount,
+				                         unit, price, created_at, updated_at)
+				VALUES (?, ?, '돼지고기', 'FRIDGE', ?, 1000, 1000, 'G', NULL, ?, ?)
+				RETURNING id
+				""", Long.class, me, categoryId("MEAT"), TODAY.plusDays(30), now, now);
+		// 식단표는 2인분이라 주재료 고기는 200G 이상. 첫 답은 150G, 두 번째 답은 200G
+		given(mealPlanAiAdapter.replace(any()))
+				.willAnswer(invocation -> List.of(porkSlot(invocation.getArgument(0), pork, 150)))
+				.willAnswer(invocation -> List.of(porkSlot(invocation.getArgument(0), pork, 200)));
+
+		replace(me, target).andExpect(status().isOk());
+
+		verify(mealPlanAiAdapter, times(2)).replace(any());
+		assertThat(count("""
+				SELECT COUNT(*) FROM recipe_ingredients ri JOIN meal_plan_slots s ON s.recipe_id = ri.recipe_id
+				WHERE s.id = ? AND ri.ingredient_id = ? AND ri.amount = 200
+				""", target, pork)).isOne();
+	}
+
+	@Test
+	void 재료가_3가지보다_적으면_형식_오류로_보고_다시_불러_3가지를_쓴_답으로_바꾼다() throws Exception {
+		Long target = slot(TODAY, "DINNER", "대파볶음밥", 100);
+		// 첫 답은 대파와 소금(양념이라 세지 않음)뿐, 두 번째 답은 사야 할 곁재료 2개를 더 쓴다
+		given(mealPlanAiAdapter.replace(any()))
+				.willAnswer(invocation -> List.of(slotFor(invocation.getArgument(0), List.of(
+						new SlotIngredient(greenOnion, "대파", BigDecimal.valueOf(100), RecipeUnit.G),
+						new SlotIngredient(null, "소금", BigDecimal.ONE, RecipeUnit.TSP,
+								IngredientCategoryCode.SEASONING)))))
+				.willAnswer(invocation -> List.of(slotFor(invocation.getArgument(0), CoreSides.with(
+						new SlotIngredient(greenOnion, "대파", BigDecimal.valueOf(100), RecipeUnit.G)))));
+
+		replace(me, target).andExpect(status().isOk());
+
+		verify(mealPlanAiAdapter, times(2)).replace(any());
+		assertThat(count("""
+				SELECT COUNT(*) FROM recipe_ingredients ri JOIN meal_plan_slots s ON s.recipe_id = ri.recipe_id
+				WHERE s.id = ? AND ri.name IN ('표고버섯', '청경채')
+				""", target)).isEqualTo(2);
+	}
+
+	private static GeneratedMealSlot slotFor(MealPlanAiRequest request, List<SlotIngredient> ingredients) {
+		LocalDate date = request.schedule().startDate();
+		return new GeneratedMealSlot(date, request.schedule().mealTypesOn(date).iterator().next(), "대파볶음", 10, null,
+				ingredients, List.of("대파를 썬다", "볶는다", "간한다"));
+	}
+
+	private static GeneratedMealSlot porkSlot(MealPlanAiRequest request, Long porkId, int grams) {
+		LocalDate date = request.schedule().startDate();
+		return new GeneratedMealSlot(date, request.schedule().mealTypesOn(date).iterator().next(), "돼지고기볶음", 15, null,
+				CoreSides.with(new SlotIngredient(porkId, "돼지고기", BigDecimal.valueOf(grams), RecipeUnit.G),
+						new SlotIngredient(null, "양파", BigDecimal.ONE, RecipeUnit.EA)),
+				List.of("돼지고기와 양파를 썬다", "센불에 볶는다", "간한다"));
+	}
+
+	@Test
 	void 남은_양보다_많이_쓰거나_냉장고_재료를_안_쓰면_형식_오류다() throws Exception {
 		Long target = slot(TODAY, "DINNER", "대파볶음밥", 100);
 		// 첫 번째: 대파 600g(남은 양 500g 초과), 두 번째: 냉장고 재료 없이(다른 회원의 재료 id는 냉장고에 없는 재료로 바뀌고,
@@ -612,15 +672,20 @@ class MealSlotReplaceApiTest extends IntegrationTestSupport {
 	@Test
 	void 새_레시피에_담을_부족_재료가_없으면_담은_개수는_0이다() throws Exception {
 		Long target = slot(TODAY.plusDays(1), "DINNER", "대파볶음밥", 100);
+		// 재료 3가지(#556)를 모두 냉장고 재료로 채운다. 소금은 양이 없고 물은 장바구니에 담지 않는다
+		Long cabbage = fridgeGrams(me, "양배추", 500, TODAY.plusDays(30));
+		Long mushroom = fridgeGrams(me, "느타리버섯", 500, TODAY.plusDays(30));
 		given(mealPlanAiAdapter.replace(any())).willAnswer(invocation -> {
 			MealPlanAiRequest request = invocation.getArgument(0);
 			LocalDate date = request.schedule().startDate();
 			return List.of(new GeneratedMealSlot(date, request.schedule().mealTypesOn(date).iterator().next(),
-					"대파구이", 10, null, List.of(
+					"대파양배추볶음", 10, null, List.of(
 							new SlotIngredient(greenOnion, "대파", BigDecimal.valueOf(100), RecipeUnit.G),
+							new SlotIngredient(cabbage, "양배추", BigDecimal.valueOf(100), RecipeUnit.G),
+							new SlotIngredient(mushroom, "느타리버섯", BigDecimal.valueOf(100), RecipeUnit.G),
 							new SlotIngredient(null, "소금", null, RecipeUnit.TO_TASTE),
 							new SlotIngredient(null, "물", BigDecimal.valueOf(50), RecipeUnit.ML)),
-					List.of("대파를 썬다", "굽는다", "소금을 뿌린다")));
+					List.of("대파·양배추·버섯을 썬다", "볶는다", "소금을 뿌린다")));
 		});
 
 		replace(me, target).andExpect(status().isOk()).andExpect(jsonPath("$.cartAddedCount").value(0));
