@@ -47,6 +47,14 @@ if ($Target -eq "local") {
     }
 }
 
+# -ExtraEnv 우회 방지: 스크립트가 관리하는 대상/토큰 변수와 k6 내장 옵션(K6_*) 덮어쓰기 차단
+foreach ($key in $ExtraEnv.Keys) {
+    $k = "$key".Trim().ToUpperInvariant()
+    if ($k -in @("BASE_URL", "TOKENS_FILE") -or $k.StartsWith("K6_")) {
+        throw "안전 수칙 위반: -ExtraEnv로 '$key'는 지정할 수 없습니다. -Target/-BaseUrl 및 허용된 시나리오 변수를 사용하세요."
+    }
+}
+
 # -Target prod 과부하 방지: VU 최대 3, DURATION 최대 60초로 코드에서 강제
 if ($Target -eq "prod") {
     foreach ($kv in $ExtraEnv.GetEnumerator()) {
