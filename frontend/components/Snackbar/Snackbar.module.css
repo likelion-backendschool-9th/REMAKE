@@ -1,0 +1,71 @@
+/* 피그마 p5-식단표-식단표 횟수 모두 소진 > 토스트(스낵바): 높이 48, 여백 14/16, radius 12, shadow-modal, 배경 bg/toast,
+   문구 Remake/content·text/on-color, 오른쪽 글자 버튼 Remake/content·text/primary. 양 끝 정렬 */
+.snackbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.875rem var(--space-16);
+  border-radius: 0.75rem;
+  background: var(--color-bg-toast);
+  box-shadow: var(--shadow-modal);
+  /* 띄우는 영역(토스트 자리)은 누르기를 통과시키므로 스낵바만 다시 받는다 */
+  pointer-events: auto;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text-on-color);
+  font: var(--font-content);
+}
+
+/* 글자만 보이고, 누르는 영역은 스낵바 위아래·오른쪽 끝까지 넓힌다 */
+.action {
+  flex: none;
+  margin: -0.875rem calc(var(--space-16) * -1) -0.875rem 0;
+  padding: 0.875rem var(--space-16);
+  border: 0;
+  border-radius: 0 0.75rem 0.75rem 0;
+  background: none;
+  color: var(--color-text-primary);
+  font: var(--font-content);
+  cursor: pointer;
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: -2px;
+}
+
+/* 나타남: 아래에서 위로 스르륵(0.3초). 사라짐: 아래로 내려가며 흐려짐(0.25초, useTimedToast의 TOAST_LEAVE_MS와 맞춤) */
+.snackbar {
+  animation: snackbar-in 0.3s ease-out;
+}
+
+.snackbar[data-leaving] {
+  animation: snackbar-out 0.25s ease-in forwards;
+}
+
+@keyframes snackbar-in {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+@keyframes snackbar-out {
+  to {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snackbar,
+  .snackbar[data-leaving] {
+    animation: none;
+  }
+}

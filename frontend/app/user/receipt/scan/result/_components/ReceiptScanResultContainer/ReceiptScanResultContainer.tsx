@@ -20,7 +20,8 @@ import styles from "./ReceiptScanResultContainer.module.css";
 /** 실제 경로의 OCR 요청·로딩·실패 연결. 마크업 미리보기는 기존 ReceiptResultContainer를 쓴다. */
 export function ReceiptScanResultContainer() {
   const { capture } = useScanCapture();
-  const { scan, startScan, result, register, isSubmitting, markResultEditable } = useReceiptScan();
+  const { scan, startScan, result, register, isSubmitting, markResultEditable, editInfo } =
+    useReceiptScan();
   const router = useRouter();
   // 테스트 중에는 테스트 영수증만 쓰므로 다시 찍기 대신 영수증 목록으로 보낸다(#480). 목록에서 다시 누르면 테스트 영수증이 첨부된다
   const isTesting = useHasTestSession();
@@ -41,7 +42,12 @@ export function ReceiptScanResultContainer() {
 
   if (capture && result)
     return (
-      <ReceiptResultContainer result={result} onRegister={register} isSubmitting={isSubmitting} />
+      <ReceiptResultContainer
+        result={result}
+        onRegister={register}
+        onEditInfo={editInfo}
+        isSubmitting={isSubmitting}
+      />
     );
 
   const retake = isTesting ? (

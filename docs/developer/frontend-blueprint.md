@@ -170,7 +170,7 @@ components/Button/
 | `/user/receipt/scan/items/[index]/edit`      | p3.3.1 OCR 재료 수정              | 고친 값은 등록할 때까지 화면 상태로만 둠                                   |
 | `/user/receipt/patterns`                     | p3.4 나의 소비                    |                                                                            |
 | `/user/receipt/patterns/discarded`           | p3.4.1 이번 달 버린 식재료        | p3.4 "N월 버린 식비"를 누르면 들어옴. `?month=2026-11`                     |
-| `/user/recipe/saved-recipes`                 | p4.1 레시피(메인)                 | 금주 TOP 3, 저장 목록, 빠른 생성 모달이 이 화면 안                         |
+| `/user/recipe/saved-recipes`                 | p4.1 레시피(메인)                 | 금주 TOP 3, 저장 목록, 빠른 생성 모달·횟수 소진 스낵바가 이 화면 안       |
 | `/user/recipe/custom`                        | p4.1.2 커스텀 레시피              | 선택식만, 자유 입력 없음                                                   |
 | `/user/recipe/results/[id]`                  | p4.1.3 생성 결과                  | 로딩·실패·횟수 소진은 이 주소 안의 상태                                    |
 | `/user/recipe/recipes/[id]`                  | p4.1.1 레시피 상세                |                                                                            |
@@ -229,10 +229,11 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
 - **페이지 목록(무한 스크롤)**: `?page=&size=`에 `{ content, page, hasNext }`로 답하는 API(저장 레시피, 알림, 어드민 목록)는 `useInfiniteQuery`에 `lib/api/paging.ts`의 `initialPageParam: FIRST_PAGE`, `getNextPageParam`, `PAGE_SIZE`를 넣고, `select`에서 `flattenPages`로 페이지를 이어 붙이며(페이지 사이에 같은 id가 다시 오면 처음 것만 남김), 첫 페이지를 받은 뒤 목록 아래에 `<LoadMore query={query} />`(`components/LoadMore`)를 둡니다. `LoadMore`는 목록 끝이 화면에서 200px 안으로 들어오면 다음 페이지를 받고(`hooks/useInfiniteScroll.ts`, IntersectionObserver), 받는 동안 공용 `Spinner`(`components/Spinner`, 24px)를 보이며, 다음 페이지가 실패하면 문구와 "다시 불러오기"를 보이고(자동으로 되풀이하지 않음), 마지막 페이지면 아무것도 그리지 않습니다. 이후 받기가 실패해도 이미 보인 페이지는 그대로 두고, 화면 전체 오류는 캐시 데이터가 없을 때만 보입니다(`isError && data === undefined`). 다시 열 때마다 0페이지부터 받으려는 목록(예: 알림, `staleTime: 0`)은 `gcTime: 0`으로 두어 화면이 없어지면 캐시를 바로 지우고, 다시 열 때 첫 페이지만 받게 합니다(`resetQueries`를 unmount cleanup에서 부르면 관찰자가 남은 채로 첫 페이지를 다시 받으니 쓰지 않습니다). 예: `app/user/notification/notifications`.
 - **에러**: 백엔드 에러 `code`를 사용자 문구로 바꾸는 표는 `lib/error-messages.ts` 하나로 관리합니다(§10 에러).
 - **중복 제출과 호출 제한**(#444): POST·PUT·PATCH·DELETE를 보내는 버튼(저장·삭제·결제·생성·신고)은 요청이 끝날 때까지 누르지 못하게 합니다. `Button`에 `isLoading` 또는 `disabled={mutation.isPending}`을 넘기고(`isLoading`도 버튼을 막습니다), 한 번 누르면 여러 단계가 이어지는 경우는 ref로 핸들러를 막습니다. 아직 API를 붙이지 않은 화면은 붙일 때 같이 넣습니다. 서버도 1분 호출 수를 제한하고(공개 API IP당 20회, 로그인 API 회원당 120회, AI·OCR API 회원당 5회. `backend/src/main/resources/application.yml`의 `remake.rate-limit`), 넘으면 `429 RATE_LIMITED`와 `Retry-After`(초)를 돌려줍니다. 다른 에러처럼 `getErrorMessage`로 보여 주고("잠시 후 다시 시도해 주세요"), 자동으로 다시 보내지 않습니다.
-- **401 처리** (상태 코드가 아니라 `code`로 판단합니다. [`errors.md`](../agent/spec/errors.md), 영문):
+- **로그인 풀림·인증 실패 처리** (상태 코드가 아니라 `code`로 판단합니다. [`errors.md`](../agent/spec/errors.md), 영문):
     - `TOKEN_EXPIRED`(30분이 지나 액세스 쿠키 만료): `POST /api/v1/public/auth/refresh`(API 2)를 한 번 부르고, 원래 요청을 한 번 다시 보냅니다. 사용자에게는 아무것도 보여 주지 않습니다. 여러 요청이 함께 만료되면 재발급은 한 번만 하고 나머지는 그 결과를 기다립니다.
     - `REFRESH_TOKEN_INVALID`(재발급 실패: 14일이 지났거나 지워졌거나 위조된 리프레시 토큰)와 `UNAUTHORIZED`(액세스 쿠키가 없거나 위조됨): TanStack Query 캐시를 비우고 `/public/auth/login`으로 보낸 뒤, 로그인하면 원래 주소로 돌아갑니다. 이 처리는 `lib/auth/login-redirect.ts`가 하고 `providers/app-providers.tsx`에서 등록합니다. 원래 주소는 `?next=`에 담고, `/user`·`/admin` 경로일 때만 따릅니다. `/user`·`/admin` 화면에서만 보냅니다. 스플래시(`/`)는 API 5로 직접 확인해 로그인·온보딩·냉장고로 이동하고, `/test`도 API 5로 확인해 로그인 입력란이나 과제를 보입니다.
-    - 이 처리는 `lib/api/client.ts` 한 곳에서 합니다. 화면에서는 이 코드들을 다루지 않습니다.
+    - `ACCOUNT_SUSPENDED`(보호 API·refresh·스플래시 프로필의 403, `AccountBanFilter` 등, #548): TanStack Query 캐시를 비우고, 로그아웃 이벤트 없이 쿠키·API 응답 캐시만 지우며(`lib/auth/logout.ts`의 `clearSessionBestEffort`, `reportAuthFailure: false`로 정지 처리가 다시 돌지 않게 함), **`?next=` 없이** `/public/auth/login?suspended=1`로 보냅니다. 정지 중에는 보호 화면으로 돌아가도 막히기 때문입니다. 로그인 화면은 정지 안내 토스트를 한 번 띄운 뒤 주소에서 `suspended`를 뺍니다. `/user`·`/admin`만 공용 리다이렉트를 쓰고, 스플래시(`/`)는 프로필 호출에서 `reportAuthFailure`를 끄고 직접 처리해 이동이 겹치지 않게 합니다. `SHARE_SUSPENDED`·`FORBIDDEN`은 로그인 풀림으로 보지 않습니다.
+    - 이 처리는 `lib/api/client.ts`(`createApiFetch` / `setAuthFailureHandler`) 한 곳에서 합니다. 화면에서는 이 코드들을 다루지 않습니다.
 - **Zustand**에는 진짜 전역 상태(로그인 사용자 요약, UI 설정)와, props로 내리면 3단계를 넘는 상태만 둡니다.
 - **URL 상태**: 필터·탭·정렬·월 선택은 nuqs로 URL에 둡니다. 바텀시트·모달·드로어는 URL에 넣지 않고 로컬 상태로 관리합니다(뒤로가기: §7.1).
 - **환경 변수**: 브라우저에 노출해도 되는 값만 `NEXT_PUBLIC_`을 붙입니다. 비밀 값은 서버에서만 씁니다.
@@ -319,8 +320,10 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
     - 그 함수는 `cacheLife("max")`를 호출합니다. `sw.js`는 빌드할 때만 바뀌는데, 기본 프로필(15분마다 다시 생성)을 쓰면 운영 서버가 뒤에서 번들링을 다시 시도합니다. esbuild가 없어 실패하고, 시도할 때마다 에러 로그가 남습니다. 어느 경우든 기존 `sw.js`는 계속 응답됩니다.
     - 그 결과 `sw.js`에는 `Cache-Control: s-maxage=2592000`(30일)이 붙습니다. 브라우저는 `s-maxage`를 무시하지만, 앱 앞에 공유 캐시(CDN이나 프록시 캐시)를 두면 배포 뒤에도 예전 서비스 워커가 나갈 수 있습니다. `/serwist/` 경로는 공유 캐시에서 제외합니다.
     - 서비스 워커나 이 라우트를 바꾼 뒤에는 `pnpm build` 결과에 `/serwist/sw.js`가 `●`로 나오는지, `.next/server/app/serwist/sw.js.body` 파일이 있는지 확인합니다.
+- 런타임 캐시(`app/sw.ts`): 같은 주소의 `/api/` 요청은 늘 `NetworkOnly`로 보내고 저장하지 않습니다(#188). 이 규칙을 Serwist `defaultCache` 앞에 둡니다. 기본 `/api/` 규칙은 GET 응답을 24시간 저장해 두고 오프라인이거나 10초 넘게 걸리면 대신 보여 주는데, 그러면 로그아웃·계정 전환 뒤에도 앞 계정의 데이터가 보일 수 있기 때문입니다. 나머지 `defaultCache` 규칙(정적 파일·이미지·페이지)은 그대로 씁니다.
 - 기기 푸시는 없습니다. 알림은 앱 안에서만 보여 줍니다: 모든 탭 화면 상단의 알림 띠(API 43)와 알림 화면(API 44). 서비스 워커는 푸시와 알림 클릭을 처리하지 않습니다.
-- TWA 배포 전 준비물: 192/512 PNG 아이콘, `public/.well-known/assetlinks.json`(앱 서명 SHA-256), HTTPS 도메인
+- 앱 아이콘(#188): `public/icons/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`를 `app/manifest.ts`에 등록했고, `app/apple-icon.png`(180)는 아이폰 홈 화면 아이콘, `app/favicon.ico`(16/32/48 PNG 묶음)는 브라우저 탭 아이콘으로 Next 파일 규칙에 따라 붙습니다. 모두 피그마 디자인 시스템 > 앱 아이콘(6318:5953: 1024×1024, 흰 배경을 끝까지 채우고 로고 폭 780으로 마스커블 안전 영역 안)에서 만들어서, 마스커블 아이콘도 같은 그림입니다. 로고가 바뀌면 그 프레임을 1024로 내보내 다섯 파일을 다시 만듭니다.
+- TWA 배포 전 남은 준비물: `public/.well-known/assetlinks.json`(앱 서명 SHA-256), HTTPS 도메인
 
 ### 7.1 뒤로가기로 시트 닫기
 

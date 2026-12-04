@@ -28,9 +28,10 @@
 -- - V2/V3: exact_dup_rows = rows equal to the previous one (same occurred_at): for CLIENT this is usually a batch sent
 --   twice. near_dup_rows = the same event and properties again within 2 seconds: for SERVER this means the action was
 --   recorded twice. Some repeats are real (a double tap, the same screen opened again), so check the cases in V3.
--- - V4: the current server code records SERVER events without session_id, platform and app_version
---   (EventTrackCommand.ofUser), while the contract asks for the X-Client-Platform / X-App-Version headers. No metric
---   in core_metrics_m00_m20.sql uses these columns. screen_null_unexpected counts SERVER rows without a screen,
+-- - V4: SERVER events take platform and app_version from the same request's X-Client-Platform / X-App-Version
+--   headers (since #196 COM-15; events stored before that have them empty). Scheduled and async jobs have no request,
+--   so these stay empty there, and SERVER session_id is always empty. No metric in core_metrics_m00_m20.sql uses
+--   these columns. screen_null_unexpected counts SERVER rows without a screen,
 --   except the events the code records without one (scheduled and async jobs, and E89).
 -- - V5: every column should be 0. Only the property key and the row count are shown; look at a row by id if needed.
 

@@ -11,6 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.remake.cart.application.port.in.GetCartItemsUseCase;
 import com.remake.cart.application.port.out.LoadCartItemPort;
+import com.remake.cart.domain.CartItem;
+import com.remake.global.error.BusinessException;
+import com.remake.global.error.ErrorCode;
 import com.remake.ingredient.application.port.in.GetIngredientCategoriesUseCase;
 import com.remake.ingredient.domain.IngredientCategory;
 import com.remake.recipe.application.port.in.GetCartRecipeTitlesUseCase;
@@ -27,7 +30,12 @@ class CartQueryService implements GetCartItemsUseCase {
 	@Override
 	@Transactional(readOnly = true)
 	public List<Item> getItems(Long userId) {
-		var items = cart.loadOwned(userId);
+		List<CartItem> items;
+		try {
+			items = CartItem.normalizeAll(cart.loadOwned(userId));
+		} catch (IllegalArgumentException e) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT, e.getMessage());
+		}
 		if (items.isEmpty()) {
 			return List.of();
 		}
