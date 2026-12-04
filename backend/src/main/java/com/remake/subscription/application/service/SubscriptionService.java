@@ -25,6 +25,7 @@ import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.quota.application.port.in.GetPremiumBenefitUsageSinceUseCase;
 import com.remake.subscription.application.port.in.CancelSubscriptionUseCase;
+import com.remake.subscription.application.port.in.EndSubscriptionForAccountBanUseCase;
 import com.remake.subscription.application.port.in.EndSubscriptionForWithdrawalUseCase;
 import com.remake.subscription.application.port.in.GetSubscriptionUseCase;
 import com.remake.subscription.application.port.in.PrepareBillingAuthUseCase;
@@ -48,18 +49,20 @@ import com.remake.user.domain.UserPlan;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 구독 조회·카드 등록 준비·첫 결제·해지 예약(#167), 탈퇴 시 즉시 종료(#258), 7일 전액 환불(#343).
- * 정기 자동결제 작업은 #168. 회원 조회·plan 변경은 user UseCase만 쓴다(#344).
+ * 구독 조회·카드 등록 준비·첫 결제·해지 예약(#167), 탈퇴 시 즉시 종료(#258), 7일 전액 환불(#343),
+ * 계정 정지 시 즉시 종료(#547). 정기 자동결제 작업은 #168. 회원 조회·plan 변경은 user UseCase만 쓴다(#344).
  */
 @Slf4j
 @Service
 public class SubscriptionService implements GetSubscriptionUseCase, PrepareBillingAuthUseCase, StartSubscriptionUseCase,
-		CancelSubscriptionUseCase, EndSubscriptionForWithdrawalUseCase, RefundSubscriptionUseCase,
-		RunSubscriptionAutoPaymentUseCase {
+		CancelSubscriptionUseCase, EndSubscriptionForWithdrawalUseCase, EndSubscriptionForAccountBanUseCase,
+		RefundSubscriptionUseCase, RunSubscriptionAutoPaymentUseCase {
 
 	/** 결제일(승인일)부터 전액 환불 가능한 달력 일수(#228). 결제 당일 포함 7일. */
 	static final int REFUND_WINDOW_DAYS = 7;
 	static final String AUTO_PAYMENT_END_REASON = "canceled";
+	/** 계정 정지({@code ACCOUNT_BAN})로 구독을 끊을 때 E88 {@code end_reason}(#547). */
+	static final String ACCOUNT_BAN_END_REASON = "account_banned";
 
 	private final GetUserUseCase getUserUseCase;
 	private final ChangeUserPlanUseCase changeUserPlanUseCase;
@@ -264,6 +267,15 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 			eventTracker.track(EventName.SUBSCRIPTION_ENDED, Screen.SETTING_MAIN,
 					Map.of("end_reason", "account_deleted", "subscribed_days", subscription.subscribedDays(now)),
 					EventTrackCommand.ofUser(userId));
+		});
+	}
+
+	@Override
+	@Transactional
+	public void endForAccountBan(Long userId) {
+		LocalDateTime now = LocalDateTime.now(clock);
+		loadSubscriptionPort.findUnfinishedByUserId(userId).ifPresent(subscription -> {
+			endSubscription(subscription, now, ACCOUNT_BAN_END_REASON);
 		});
 	}
 
