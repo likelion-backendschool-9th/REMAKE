@@ -5,7 +5,7 @@
 .DESCRIPTION
   - local 모드: remake-perf-postgres 컨테이너에서 perf-user-* 계정과 샘플 ID를 조회하고,
     로컬 JWT_SECRET으로 HS256 ACCESS_TOKEN을 즉시 서명해 Rate Limit 없이 최대 150개 계정을 준비한다.
-  - prod 모드: 운영 서버의 스모크 전용 예비 계정(tester21~tester24)으로 로그인해 쿠키를 추출한다.
+  - prod 모드: 운영 서버의 스모크 전용 예비 계정(tester21~tester23)으로 로그인해 쿠키를 추출한다.
     (공용 운영 서버는 VU 1~3 기준선 스모크 체크에만 사용한다.)
 #>
 param(
@@ -117,7 +117,7 @@ else {
         throw "prod 모드에서는 -TestAccountPasscode 또는 TEST_ACCOUNT_PASSCODE 환경 변수가 필요합니다."
     }
 
-    # 공용 운영 서버는 지표에서 제외되는 스모크 전용 예비 계정(tester21~tester24)만 사용
+    # 공용 운영 서버는 지표에서 제외되는 스모크 전용 예비 계정(tester21~tester23)만 사용
     $smokeAccounts = @("tester21", "tester22", "tester23")
     $users = @()
 

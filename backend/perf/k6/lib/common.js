@@ -2,7 +2,7 @@ import { SharedArray } from 'k6/data';
 import { check } from 'k6';
 import { Counter } from 'k6/metrics';
 
-export const BASE_URL = (__ENV.BASE_URL || 'http://host.docker.internal:18080').replace(/\/$/, '');
+export const BASE_URL = (__ENV.BASE_URL || 'http://perf-backend:8080').replace(/\/$/, '');
 const TOKENS_PATH = __ENV.TOKENS_FILE || '/perf/.tokens.local.json';
 
 export const rateLimitedCount = new Counter('remake_rate_limited');

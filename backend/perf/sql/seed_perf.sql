@@ -17,6 +17,12 @@ DO $$
 DECLARE
 	non_perf_users bigint;
 BEGIN
+	IF current_database() <> 'remake_perf' THEN
+		RAISE EXCEPTION
+			'perf seed refused: current database is %, expected remake_perf.',
+			current_database();
+	END IF;
+
 	SELECT count(*) INTO non_perf_users
 	FROM users
 	WHERE provider_user_id IS NULL OR provider_user_id NOT LIKE 'perf-user-%';

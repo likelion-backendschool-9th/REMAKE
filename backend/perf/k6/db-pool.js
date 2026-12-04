@@ -8,7 +8,7 @@ import http from 'k6/http';
 import { sleep } from 'k6';
 import { BASE_URL, authParams, kstCurrentMonth, pickUser, recordResponse } from './lib/common.js';
 
-const DURATION = __ENV.DURATION || '60s';
+const DURATION = __ENV.DURATION || '30s';
 
 export const options = {
   scenarios: {

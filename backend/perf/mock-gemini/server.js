@@ -144,7 +144,8 @@ const server = http.createServer((req, res) => {
 
     if (hasInlineImage) {
       delayMs = OCR_DELAY_MS;
-      payloadText = '이마트\n2026-12-01 12:30\n영수증번호 123456\n양파 1 3,000\n계란 1 5,000\n합계 8,000';
+      payloadText =
+        '상호: 이마트\n구매일: 2026-12-01 12:30\n품목명 수량 금액\n양파 1 3,000\n계란 1 5,000\n합계 8,000';
     } else if (isClassify) {
       delayMs = 50;
       payloadText = '[]';
