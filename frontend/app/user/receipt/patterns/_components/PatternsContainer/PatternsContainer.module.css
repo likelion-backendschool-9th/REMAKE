@@ -7,12 +7,13 @@
   padding-bottom: calc(2.5rem + env(safe-area-inset-bottom));
 }
 
-/* 월 탭: 높이 42, 옆 16, 아래 선 bg/subtle. 칸은 6등분, 고른 달은 text/title + 아래 파란 선 2 */
+/* 월 탭: 높이 42, 옆 16, 아래 선. 칸은 6등분, 고른 달은 text/title + 아래 파란 선 2.
+   아래 선은 흰 바탕에서 보이도록 #E0E4EA(bg/subtle #F2F4F7보다 진함) */
 .monthTabs {
   display: flex;
   height: 2.625rem;
   padding: 0 var(--layout-gutter);
-  border-bottom: 1px solid var(--color-bg-subtle);
+  border-bottom: 1px solid #e0e4ea;
 }
 
 .monthTab {
@@ -121,13 +122,13 @@
   border-radius: 0.125rem;
 }
 
-/* 한 주: 지출 아래 22, 위 선 1·아래 굵은 선 8(bg/subtle), 옆 16, 아래 4 */
+/* 한 주: 지출 아래 22, 위 선 1(#E0E4EA)·아래 굵은 선 8(bg/subtle #F2F4F7), 옆 16, 아래 4 */
 .week {
   display: flex;
   flex-direction: column;
   margin-top: 1.375rem;
   padding: 0 var(--layout-gutter) var(--space-4);
-  border-top: 1px solid var(--color-bg-subtle);
+  border-top: 1px solid #e0e4ea;
   border-bottom: 0.5rem solid var(--color-bg-subtle);
 }
 
