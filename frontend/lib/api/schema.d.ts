@@ -1761,6 +1761,11 @@ export interface components {
             amount: number;
             /** Format: int64 */
             price?: number;
+            /**
+             * @description 화면이 수량과 함께 보여 준 단위(API 14로 받은 값). 서버가 정한 단위와 다르면 INVALID_INPUT과 fieldErrors.confirmedUnit으로 거절합니다. 보내지 않으면 확인하지 않습니다.
+             * @enum {string|null}
+             */
+            confirmedUnit?: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET" | null;
         };
         IngredientResponse: {
             /** Format: int64 */
@@ -1904,6 +1909,11 @@ export interface components {
             expirationDate?: string;
             /** @description 사용·폐기한 적이 없는 재료만 고칠 수 있습니다. 단위는 받지 않고, 이름이나 카테고리를 바꾸면 서버가 단위를 다시 정합니다. */
             amount?: number;
+            /**
+             * @description 화면이 수량과 함께 보여 준 단위. 이름·카테고리를 바꿔 서버가 다시 정한 단위와 다르면 INVALID_INPUT과 fieldErrors.confirmedUnit으로 거절하고 아무것도 바꾸지 않습니다. 보내지 않으면 확인하지 않습니다.
+             * @enum {string|null}
+             */
+            confirmedUnit?: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET" | null;
             /**
              * Format: int64
              * @description 키를 보내지 않으면 그대로, null이면 가격을 지웁니다.
