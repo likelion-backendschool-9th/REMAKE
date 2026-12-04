@@ -1,5 +1,5 @@
 // 장바구니(p7) 값. 모양은 API 45(GET /user/cart-items) 응답 items 한 줄에서 화면이 쓰는 것만 따랐다.
-// 서버 목록은 페이징이 없다. 그림은 서버 imageUrl 대신 카테고리 기본 이미지를 쓴다.
+// 서버 목록은 페이징이 없다. 그림은 서버 imageUrl을 쓰고, 없으면 카테고리 기본 이미지를 쓴다.
 
 import { z } from "zod";
 
@@ -11,6 +11,7 @@ export type CartItem = {
   recipeTitle: string;
   name: string;
   categoryCode: CategoryCode;
+  imageUrl?: string;
   /** 없으면 "약간"(TO_TASTE) */
   amount: number | null;
   unit: RecipeUnit;
@@ -26,6 +27,7 @@ export type CartGroup = {
   name: string;
   unit: RecipeUnit;
   categoryCode: CategoryCode;
+  imageUrl?: string;
   /** 묶인 줄 수량의 합. 하나라도 없으면 없음("약간") */
   amount: number | null;
   /** 서버 순서(장바구니 id 오름차순) 그대로 */
@@ -50,6 +52,7 @@ export function groupCartItems(items: readonly CartItem[]): CartGroup[] {
         name: item.name,
         unit: item.unit,
         categoryCode: item.categoryCode,
+        imageUrl: item.imageUrl,
         amount: item.amount,
         items: [item],
       });
