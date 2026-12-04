@@ -38,6 +38,9 @@ export function WheelPicker({ columns, className }: WheelPickerProps) {
   );
 }
 
+/** 브라우저가 열을 굴리는 키(Page Up/Down·Home·End·스페이스). Tab으로 열에 들어와 쓸 수 있다 */
+const SCROLL_KEYS = ["PageDown", "PageUp", "Home", "End", " "];
+
 /** value가 options에 없을 때 대신 고를 값. 숫자면 가장 가까운 값(31일 → 28일), 아니면 첫 값 */
 function nearestOption(options: readonly WheelOption[], value: string): WheelOption | undefined {
   const target = Number(value);
@@ -71,22 +74,27 @@ function Column({ column }: { column: WheelColumn }) {
   // 처음 자리를 다 잡았는지. 잡기 전 스크롤은 사용자가 굴린 것이 아니므로 값으로 읽지 않는다
   const settledRef = useRef(false);
 
+  // 사용자가 직접 굴리는 중인지(휠·터치·스크롤바 누름·스크롤 키). 코드로 굴리는 중에는 지나가는 줄을 값으로 읽지 않는다
+  const userScrollRef = useRef(false);
+  // 사용자가 굴려서 고른 줄 번호. 이 줄로 바뀐 렌더에서는 코드로 다시 굴리지 않는다(스냅이 자리를 잡는다).
+  // 값이 아니라 줄 번호로 본다: 다른 열을 바꿔 목록 앞쪽이 줄면(식단 시작일: 27년 → 26년이면 일이 오늘부터)
+  // 값은 그대로여도 줄 번호가 바뀌므로, 그때는 새 줄 번호로 다시 굴려 보이는 값과 고른 값을 맞춘다
+  const scrolledIndexRef = useRef<number | null>(null);
+
   // 값이 바뀌면 그 줄을 가운데로 맞춘다. 처음 열 때는 바로 옮긴다:
   // 먼 줄까지 부드럽게 굴리면 중간에 멈춘 자리를 스크롤 처리기가 고른 값으로 읽어 값이 바뀔 수 있다.
   // 처음에는 다음 프레임에 한 번 더 맞춘다. 휠을 감싼 시트(InputSheet > OverlayScroll)가 같은 커밋의
   // effect에서 겹침 스크롤바를 붙이며 자식을 다시 붙이면 브라우저가 휠 scrollTop을 0으로 되돌린다.
   // 그대로 두면 첫 줄(올해 1월 1일)이 보이고, 크롬·사파리는 그 스크롤을 고른 값으로 읽어 값까지 바뀌었다.
-  // 사용자가 직접 굴리는 중인지(휠·터치·스크롤바 누름). 코드로 굴리는 중에는 지나가는 줄을 값으로 읽지 않는다
-  const userScrollRef = useRef(false);
-  // 사용자가 굴려서 고른 값. 이 값으로 바뀐 렌더에서는 코드로 다시 굴리지 않는다(스냅이 자리를 잡는다)
-  const scrolledValueRef = useRef<string | null>(null);
-
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
     const top = selectedIndex * rowHeight();
     if (settledRef.current) {
-      if (options[selectedIndex]?.value === scrolledValueRef.current) return;
+      if (selectedIndex === scrolledIndexRef.current) return;
+      // 이제부터 자리는 코드가 맞춘다. 옛 줄 번호가 남으면 목록이 다시 늘어 같은 번호로 돌아올 때
+      // (연도 27 → 26 → 27) 다시 굴리지 않아 보이는 값과 고른 값이 어긋난다
+      scrolledIndexRef.current = null;
       if (Math.abs(list.scrollTop - top) > 1) {
         userScrollRef.current = false;
         list.scrollTo({ top, behavior: "smooth" });
@@ -102,8 +110,7 @@ function Column({ column }: { column: WheelColumn }) {
       settledRef.current = true;
     });
     return () => window.cancelAnimationFrame(frame);
-    // options는 렌더마다 새 배열이라 넣지 않는다. 고른 줄 번호가 바뀔 때만 굴린다
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // 고른 줄 번호가 바뀔 때만 굴린다(값이 같아도 목록이 밀려 번호가 바뀌면 다시 맞춘다)
   }, [selectedIndex]);
 
   // 사용자가 굴리는 동안 가운데 줄이 바뀌면 바로 고른다. 멈춘 뒤 잠시 기다렸다 고르면
@@ -117,7 +124,7 @@ function Column({ column }: { column: WheelColumn }) {
     );
     const next = options[index];
     if (next && next.value !== value) {
-      scrolledValueRef.current = next.value;
+      scrolledIndexRef.current = index;
       onChange(next.value);
     }
   };
@@ -128,13 +135,17 @@ function Column({ column }: { column: WheelColumn }) {
 
   // 누르기·화살표 키로 고르면 코드로 그 줄까지 굴린다
   const choose = (next: string) => {
-    scrolledValueRef.current = null;
+    scrolledIndexRef.current = null;
     onChange(next);
   };
 
+  // 화살표 키는 한 줄씩 고른다. 그 밖의 스크롤 키는 사용자가 굴린 것으로 보고 가운데 줄을 값으로 읽는다
   const handleKeyDown = (event: KeyboardEvent) => {
     const delta = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (!delta) return;
+    if (!delta) {
+      if (SCROLL_KEYS.includes(event.key)) startUserScroll();
+      return;
+    }
     event.preventDefault();
     const next = options[selectedIndex + delta];
     if (next) choose(next.value);
