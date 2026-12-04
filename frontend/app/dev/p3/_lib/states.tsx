@@ -7,6 +7,8 @@ import {
   SAMPLE_DISCARDED,
   SAMPLE_DISCARDED_MANY,
   SAMPLE_EMPTY_DAY,
+  SAMPLE_EMPTY_MONTH,
+  SAMPLE_EMPTY_MONTH_DAY,
   SAMPLE_PATTERN,
 } from "../../../user/receipt/patterns/_lib/patterns";
 import { DiscardedContainer } from "../../../user/receipt/patterns/discarded/_components/DiscardedContainer/DiscardedContainer";
@@ -229,6 +231,18 @@ export const P3_STATES: PreviewState[] = [
     route: PATTERNS_ROUTE,
     render: () => (
       <PatternsContainer pattern={SAMPLE_PATTERN} dayItems={SAMPLE_EMPTY_DAY} today={TODAY} />
+    ),
+  },
+  {
+    slug: "patterns-empty-month",
+    label: "p3.4-소비 패턴-빈 달",
+    route: PATTERNS_ROUTE,
+    render: () => (
+      <PatternsContainer
+        pattern={SAMPLE_EMPTY_MONTH}
+        dayItems={SAMPLE_EMPTY_MONTH_DAY}
+        today={TODAY}
+      />
     ),
   },
   {
