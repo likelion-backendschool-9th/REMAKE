@@ -178,7 +178,7 @@ class MealPlanResultWriter {
 		MealPlan plan = generating.get();
 		plan.fail();
 		saveMealPlanPort.update(plan);
-		createMealPlanNotificationUseCase.notifyMealPlanFailed(plan.userId(), reason);
+		createMealPlanNotificationUseCase.notifyMealPlanFailed(plan.userId(), plan.id(), reason);
 		eventTracker.track(EventName.MEAL_PLAN_GENERATE_FAILED, null, Map.of(
 				"error_code", errorCode,
 				"duration_ms", durationMillis(acceptedAt)),

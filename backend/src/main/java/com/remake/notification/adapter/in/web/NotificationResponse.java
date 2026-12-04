@@ -7,12 +7,12 @@ import com.remake.notification.domain.NotificationType;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
-// mealPlanId는 MEAL_PLAN_COMPLETED가 아니면 null로 내려간다(API 44 명세).
+// mealPlanId는 완성·실패 알림만 값을 주고 나머지는 null(API 44).
 record NotificationResponse(
 		Long id,
 		NotificationType type,
 		String message,
-		@Schema(nullable = true) Long mealPlanId,
+		@Schema(nullable = true, description = "MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED일 때만. 그 외 null") Long mealPlanId,
 		LocalDateTime createdAt) {
 
 	static NotificationResponse from(Notification notification) {

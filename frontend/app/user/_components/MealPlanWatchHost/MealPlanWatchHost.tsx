@@ -29,7 +29,8 @@ function mealPlanResultToast(
   summary: Summary,
   mealPlanId: number,
 ): { message: string; variant: "success" | "error" } | null {
-  if (summary.latestType === "MEAL_PLAN_COMPLETED" && summary.latestMealPlanId === mealPlanId) {
+  if (summary.latestMealPlanId !== mealPlanId) return null;
+  if (summary.latestType === "MEAL_PLAN_COMPLETED") {
     return { message: "식단표가 완성됐어요", variant: "success" };
   }
   if (summary.latestType === "MEAL_PLAN_FAILED") {
@@ -65,12 +66,10 @@ export function MealPlanWatchHost() {
     };
 
     if (watch.seenLatestId === null) {
-      // 기준이 없을 때: 접수한 식단표의 완성만 바로 인정. 실패·다른 알림은 예전 잔여일 수 있어 기준으로만 잡는다.
-      if (
-        summary.latestType === "MEAL_PLAN_COMPLETED" &&
-        summary.latestMealPlanId === watch.mealPlanId
-      ) {
-        finishWithToast({ message: "식단표가 완성됐어요", variant: "success" });
+      // 기준이 없을 때: 접수한 식단표의 완성·실패만 바로 인정. 다른 알림은 기준으로만 잡는다.
+      const firstToast = mealPlanResultToast(summary, watch.mealPlanId);
+      if (firstToast) {
+        finishWithToast(firstToast);
         return;
       }
       if (latestId !== null) setMealPlanWatchSeenLatestId(latestId);

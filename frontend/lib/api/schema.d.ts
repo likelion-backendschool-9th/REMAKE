@@ -2181,7 +2181,7 @@ export interface components {
             latestType?: "EXPIRY_SOON" | "EXPIRED" | "MEAL_PLAN_COMPLETED" | "MEAL_PLAN_FAILED" | null;
             /**
              * Format: int64
-             * @description MEAL_PLAN_COMPLETED일 때만. 그 외 null
+             * @description MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED일 때만. 그 외 null
              */
             latestMealPlanId?: number | null;
             /** Format: int64 */

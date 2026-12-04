@@ -159,9 +159,10 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 
 	@Override
 	@Transactional
-	public void notifyMealPlanFailed(Long userId, MealPlanFailReason reason) {
+	public void notifyMealPlanFailed(Long userId, Long mealPlanId, MealPlanFailReason reason) {
 		Notification created = Notification.createMealPlanFailed(
 				userId,
+				mealPlanId,
 				NotificationMessages.mealPlanFailed(reason));
 		saveAndTrack(created, NotificationType.MEAL_PLAN_FAILED, 1);
 	}

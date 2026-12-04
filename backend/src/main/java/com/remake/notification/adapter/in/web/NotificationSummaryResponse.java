@@ -13,7 +13,7 @@ record NotificationSummaryResponse(
 		@Schema(nullable = true) Long latestId,
 		@Schema(nullable = true) String latestMessage,
 		@Schema(nullable = true) NotificationType latestType,
-		@Schema(nullable = true, description = "MEAL_PLAN_COMPLETED일 때만. 그 외 null") Long latestMealPlanId,
+		@Schema(nullable = true, description = "MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED일 때만. 그 외 null") Long latestMealPlanId,
 		long unreadCount,
 		List<String> unreadMessages) {
 

@@ -8,7 +8,7 @@ const KEY = "remake.meal-plan.watch";
 const WATCH_MS = 10 * 60 * 1000;
 
 /**
- * mealPlanId = 접수한 식단표 id(API 38). 완성 알림의 latestMealPlanId와 맞춰 결과를 판정한다.
+ * mealPlanId = 접수한 식단표 id(API 38). 완성·실패 알림의 latestMealPlanId와 맞춰 결과를 판정한다.
  * seenLatestId = 마지막으로 본 알림 id. 이보다 새 id가 오고 type이 결과일 때만 토스트를 띄운다(unread만 바뀐 경우 제외).
  */
 export type MealPlanWatch = {
