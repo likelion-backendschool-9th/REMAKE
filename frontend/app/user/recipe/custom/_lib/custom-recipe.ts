@@ -84,12 +84,16 @@ export type PickableIngredient = {
   expiryStatus: ExpiryStatus;
   /** 서버 문구 그대로. 예: "D-3", "D-DAY" */
   dDay: string;
+  /** 소비기한이 지난 재료(API 12 dDay < 0). true면 고를 수 없다. 없으면 만료 아님(미리보기 호환) */
+  isExpired?: boolean;
 };
 
 /** 화면 처음 값: 가구원 수(API 5, 식사 인원 기본값·제안), 내 냉장고 재료(API 12) */
 export type CustomRecipeDefaults = {
   householdSize: number;
   ingredients: PickableIngredient[];
+  /** 프로필(API 5)의 재료 보충 설정. 없으면 켜짐으로 본다(미리보기 호환) */
+  recipeSupplementEnabled?: boolean;
 };
 
 /** 식사 인원 범위: 가구원 수와 같은 1~50 */
