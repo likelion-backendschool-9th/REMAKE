@@ -3,6 +3,8 @@ package com.remake.share.application.port.in;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import com.remake.share.domain.SharedRecipeReportReason;
 import com.remake.share.domain.SharedRecipeReportResult;
 import com.remake.share.domain.SharedRecipeReportStatus;
@@ -17,8 +19,12 @@ public interface GetAdminSharedRecipeReportsUseCase {
 	record AdminReportList(long pendingCount, List<AdminReportItem> content, int page, int size, long totalElements,
 			boolean hasNext) { }
 
-	/** 같은 글의 신고는 한 행이다. result·handledAt·handledBy·sanction은 처리된 글(DONE)에만 채운다. */
-	record AdminReportItem(Long sharedRecipeId, String title, long reportCount, List<AdminReportReasonCount> reasonCounts,
+	/**
+	 * 같은 글의 신고는 한 행이다. result·handledAt·handledBy·sanction은 처리된 글(DONE)에만 채운다.
+	 * imageUrl은 공개(VISIBLE) 글에만 채운다(상세 API 66과 같음).
+	 */
+	record AdminReportItem(Long sharedRecipeId, String title, @Schema(nullable = true) String imageUrl,
+			long reportCount, List<AdminReportReasonCount> reasonCounts,
 			LocalDateTime lastReportedAt, long authorViolationCount, SharedRecipeReportStatus status,
 			SharedRecipeReportResult result, AdminReportSanctionSummary sanction, LocalDateTime handledAt, Long handledBy) { }
 

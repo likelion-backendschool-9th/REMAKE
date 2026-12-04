@@ -2466,6 +2466,11 @@ export interface components {
             /** Format: int64 */
             sharedRecipeId: number;
             title: string;
+            /**
+             * 공개(VISIBLE) 글 사진 URL. 숨김·삭제는 null
+             * @nullable
+             */
+            imageUrl?: string | null;
             /** Format: int64 */
             reportCount: number;
             reasonCounts: components["schemas"]["AdminReportReasonCount"][];

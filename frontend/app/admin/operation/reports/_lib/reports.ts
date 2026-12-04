@@ -20,6 +20,8 @@ export type ReportReasonCount = { label: string; count: number };
 export type PendingReportItem = {
   sharedRecipeId: number;
   title: string;
+  /** 공개 글 사진 URL. 없으면 회색 자리 */
+  imageUrl: string | null;
   reportCount: number;
   reasons: ReportReasonCount[];
   latestReportedAt: string;
@@ -30,6 +32,8 @@ export type PendingReportItem = {
 export type HandledReportItem = {
   sharedRecipeId: number;
   title: string;
+  /** 공개 글 사진 URL. 숨김·삭제면 null */
+  imageUrl: string | null;
   reportCount: number;
   result: ReportResult;
   /** 적용한 제재 요약. 없으면 null(문제 없음, 4차 뒤) */
@@ -211,6 +215,7 @@ export const SAMPLE_PENDING_REPORTS: PendingReportItem[] = [
   {
     sharedRecipeId: 101,
     title: "최저가 할인 링크 확인하세요!!",
+    imageUrl: "/images/recipe/sample-shared-photo.webp",
     reportCount: 5,
     reasons: [
       { label: "광고성 제목", count: 4 },
@@ -222,6 +227,7 @@ export const SAMPLE_PENDING_REPORTS: PendingReportItem[] = [
   {
     sharedRecipeId: 102,
     title: "반숙 계란 장조림",
+    imageUrl: "/images/recipe/sample-shared-photo.webp",
     reportCount: 3,
     reasons: [{ label: "위험한 조리법", count: 3 }],
     latestReportedAt: "11월 24일 11:40",
@@ -230,6 +236,7 @@ export const SAMPLE_PENDING_REPORTS: PendingReportItem[] = [
   {
     sharedRecipeId: 103,
     title: "다이어트 닭가슴살 샐러드",
+    imageUrl: "/images/recipe/sample-shared-photo.webp",
     reportCount: 2,
     reasons: [{ label: "불쾌한 이미지", count: 2 }],
     latestReportedAt: "11월 23일 21:05",
@@ -238,6 +245,7 @@ export const SAMPLE_PENDING_REPORTS: PendingReportItem[] = [
   {
     sharedRecipeId: 104,
     title: "초간단 김치볶음밥",
+    imageUrl: "/images/recipe/sample-shared-photo.webp",
     reportCount: 1,
     reasons: [{ label: "기타", count: 1 }],
     latestReportedAt: "11월 23일 18:30",
@@ -246,6 +254,7 @@ export const SAMPLE_PENDING_REPORTS: PendingReportItem[] = [
   {
     sharedRecipeId: 105,
     title: "연어 포케 볼",
+    imageUrl: "/images/recipe/sample-shared-photo.webp",
     reportCount: 1,
     reasons: [{ label: "불쾌한 이미지", count: 1 }],
     latestReportedAt: "11월 23일 09:12",
@@ -254,6 +263,7 @@ export const SAMPLE_PENDING_REPORTS: PendingReportItem[] = [
   {
     sharedRecipeId: 106,
     title: "남은 채소 카레",
+    imageUrl: "/images/recipe/sample-shared-photo.webp",
     reportCount: 1,
     reasons: [{ label: "광고성 제목", count: 1 }],
     latestReportedAt: "11월 22일 19:48",
@@ -262,6 +272,7 @@ export const SAMPLE_PENDING_REPORTS: PendingReportItem[] = [
   {
     sharedRecipeId: 107,
     title: "두부 강정",
+    imageUrl: "/images/recipe/sample-shared-photo.webp",
     reportCount: 1,
     reasons: [{ label: "기타", count: 1 }],
     latestReportedAt: "11월 22일 13:02",
@@ -273,6 +284,7 @@ export const SAMPLE_HANDLED_REPORTS: HandledReportItem[] = [
   {
     sharedRecipeId: 201,
     title: "초특가 마트 쿠폰 레시피",
+    imageUrl: null,
     reportCount: 3,
     result: "VIOLATION",
     appliedSanction: "1차 · 7일 공유 정지",
@@ -282,6 +294,7 @@ export const SAMPLE_HANDLED_REPORTS: HandledReportItem[] = [
   {
     sharedRecipeId: 202,
     title: "계란말이 꿀팁",
+    imageUrl: "/images/recipe/sample-shared-photo.webp",
     reportCount: 2,
     result: "NO_ISSUE",
     appliedSanction: null,
@@ -291,6 +304,7 @@ export const SAMPLE_HANDLED_REPORTS: HandledReportItem[] = [
   {
     sharedRecipeId: 203,
     title: "무료 체험 링크 공유",
+    imageUrl: null,
     reportCount: 6,
     result: "DELETED",
     appliedSanction: "3차 · 30일 계정 정지",
@@ -300,6 +314,7 @@ export const SAMPLE_HANDLED_REPORTS: HandledReportItem[] = [
   {
     sharedRecipeId: 204,
     title: "매운 떡볶이",
+    imageUrl: "/images/recipe/sample-shared-photo.webp",
     reportCount: 1,
     result: "NO_ISSUE",
     appliedSanction: null,
@@ -309,6 +324,7 @@ export const SAMPLE_HANDLED_REPORTS: HandledReportItem[] = [
   {
     sharedRecipeId: 205,
     title: "양배추 스테이크",
+    imageUrl: null,
     reportCount: 2,
     result: "VIOLATION",
     appliedSanction: "1차 · 7일 공유 정지",

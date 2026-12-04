@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import com.remake.share.application.port.out.LoadAdminSharedRecipeReportPort;
+import com.remake.share.domain.SharedRecipe;
 import com.remake.share.domain.SharedRecipeReportReason;
 import com.remake.share.domain.SharedRecipeReportResult;
 import com.remake.share.domain.SharedRecipeReportStatus;
@@ -63,7 +64,8 @@ class AdminSharedRecipeReportQueryPersistenceAdapter implements LoadAdminSharedR
 				SELECT p.id AS shared_recipe_id, p.title, rb.report_count, rb.last_reported_at, rb.pending_count,
 				       r.user_id AS author_id,
 				       (SELECT count(*) FROM user_sanctions us WHERE us.user_id = r.user_id) AS author_violation_count,
-				       l.result, l.handled_at, l.handled_by, s.level AS sanction_level, s.type AS sanction_type
+				       l.result, l.handled_at, l.handled_by, s.level AS sanction_level, s.type AS sanction_type,
+				       p.status, p.image_key, p.edited_at
 				FROM reports_by_post rb
 				JOIN shared_recipes p ON p.id = rb.shared_recipe_id
 				JOIN recipes r ON r.id = p.recipe_id
@@ -133,7 +135,10 @@ class AdminSharedRecipeReportQueryPersistenceAdapter implements LoadAdminSharedR
 				rs.getObject("handled_by") == null ? null : rs.getLong("handled_by"),
 				rs.getObject("sanction_level") == null ? null : rs.getInt("sanction_level"),
 				rs.getString("sanction_type") == null ? null
-						: UserSanctionPolicy.Type.valueOf(rs.getString("sanction_type")));
+						: UserSanctionPolicy.Type.valueOf(rs.getString("sanction_type")),
+				SharedRecipe.Status.valueOf(rs.getString("status")),
+				rs.getString("image_key"),
+				timestamp(rs, "edited_at"));
 	}
 
 	private static LocalDateTime timestamp(ResultSet rs, String column) throws SQLException {

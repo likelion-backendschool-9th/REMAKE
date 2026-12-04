@@ -140,6 +140,7 @@ function toPendingItem(item: AdminReportItem): PendingReportItem {
   return {
     sharedRecipeId: item.sharedRecipeId,
     title: item.title,
+    imageUrl: item.imageUrl ?? null,
     reportCount: item.reportCount,
     reasons: item.reasonCounts.map((reason) => ({
       label: REASON_LABEL[reason.reason],
@@ -154,6 +155,7 @@ function toDoneItem(item: AdminReportItem): HandledReportItem {
   return {
     sharedRecipeId: item.sharedRecipeId,
     title: item.title,
+    imageUrl: item.imageUrl ?? null,
     reportCount: item.reportCount,
     result: item.result,
     appliedSanction: item.sanction ? formatSanctionSummary(item.sanction) : null,
