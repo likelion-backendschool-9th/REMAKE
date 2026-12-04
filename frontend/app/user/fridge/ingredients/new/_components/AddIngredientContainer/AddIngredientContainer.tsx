@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { BottomBar } from "@/components/BottomBar/BottomBar";
@@ -49,6 +49,8 @@ function toCreateBody(draft: IngredientDraft): CreateIngredientBody | null {
  * p2.2 재료 추가. 가격을 뺀 값을 모두 채우면 "재료 추가" 버튼이 켜진다.
  * 재료명이나 카테고리를 바꾸면 서버가 정한 단위를 다시 받고(API 14), 저장하면(API 15) 냉장고로 돌아간다.
  * 상태: 빈 값(버튼 꺼짐) / 모두 채움 / 값 시트(재료명·카테고리·보관 위치·소비 기한·가격) / 저장 중(버튼 꺼짐) / 저장·단위 조회 실패 토스트.
+ * 떠난 화면은 지워지지 않고 숨겨진 채 입력이 남는다(cacheComponents의 Activity). 그래서 저장에 성공한 뒤에만
+ * 화면이 숨겨질 때 입력을 처음 값으로 되돌린다(#589). 저장하지 않고 나갔다 오면 쓰던 입력은 그대로 둔다.
  */
 export function AddIngredientContainer({
   live = false,
@@ -57,17 +59,33 @@ export function AddIngredientContainer({
 }: AddIngredientContainerProps) {
   const router = useRouter();
   const [draft, setDraft] = useState(initialDraft);
+  // 입력 폼을 새로 그릴 때 바꾸는 값. 폼 안의 시트·단위 조회 상태까지 처음으로 돌린다
+  const [formKey, setFormKey] = useState(0);
   const toast = useTimedToast<string>();
   const createMutation = useCreateIngredientMutation();
   const resolveUnit = useIngredientUnitResolver();
 
-  // E21: 재료 추가를 시작함(직접 입력). 개발 모드의 이중 실행에도 한 번만 보낸다
+  // E21: 재료 추가를 시작함(직접 입력). 개발 모드의 이중 실행·저장 없이 나갔다 온 경우에는 다시 보내지 않는다
   const started = useRef(false);
   useEffect(() => {
     if (!live || started.current) return;
     started.current = true;
     track("ingredient_add_started", { add_source: "manual" });
   }, [live]);
+
+  // 저장에 성공했으면 화면이 숨겨질 때(목록으로 간 뒤) 빈 입력으로 되돌리고, 다음에 들어오면 E21을 다시 보낸다.
+  // 숨기기 전에 동기로 도는 useLayoutEffect 정리 함수라 이전 값이 잠깐 보이지 않는다
+  const shouldReset = useRef(false);
+  useLayoutEffect(
+    () => () => {
+      if (!shouldReset.current) return;
+      shouldReset.current = false;
+      started.current = false;
+      setDraft(initialDraft);
+      setFormKey((key) => key + 1);
+    },
+    [initialDraft],
+  );
 
   const showError = (error: unknown) => {
     trackErrorShown(error);
@@ -78,7 +96,10 @@ export function AddIngredientContainer({
     const body = toCreateBody(draft);
     if (!live || !body || createMutation.isPending) return;
     createMutation.mutate(body, {
-      onSuccess: () => router.replace(LIST_PATH),
+      onSuccess: () => {
+        shouldReset.current = true;
+        router.replace(LIST_PATH);
+      },
       onError: showError,
     });
   };
@@ -88,6 +109,7 @@ export function AddIngredientContainer({
       <SubHeader title="재료 추가" />
       <main className={styles.main}>
         <IngredientForm
+          key={formKey}
           draft={draft}
           onChange={setDraft}
           initialSheet={initialSheet}
