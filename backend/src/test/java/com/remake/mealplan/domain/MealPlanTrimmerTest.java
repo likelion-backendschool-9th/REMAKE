@@ -106,6 +106,24 @@ class MealPlanTrimmerTest {
 	}
 
 	@Test
+	void 단위를_바꿀_수_있는_양념은_다른_재료처럼_남은_양으로_자른다() {
+		// PR #580 리뷰: 고추장 30G를 끼니마다 10G씩 쓰면 3일째까지만 된다(요리 완료 차감과 맞춤, #78·#158)
+		Set<MealType> meals = EnumSet.of(MealType.DINNER);
+		FridgeStock gochujang = new FridgeStock(SOY, "고추장", new BigDecimal("30"), IngredientUnit.G, FAR,
+				IngredientCategoryCode.SEASONING);
+		List<PlannedSlot> slots = new ArrayList<>();
+		for (int day = 1; day <= 5; day++) {
+			slots.add(slot(day, MealType.DINNER, fridge(PORK, "100", RecipeUnit.G), fridge(SOY, "10", RecipeUnit.G)));
+		}
+
+		TrimResult result = MealPlanTrimmer.trim(schedule(5, meals), slots,
+				ledger(List.of(stock(PORK, "1000", IngredientUnit.G), gochujang)));
+
+		assertThat(result.generatedDays()).isEqualTo(3);
+		assertThat(result.stop()).isEqualTo(TrimResult.Stop.OUT_OF_STOCK);
+	}
+
+	@Test
 	void 칸이_빠진_날에서_멈추면_AI가_못_만든_것으로_구분한다() {
 		Set<MealType> meals = EnumSet.of(MealType.DINNER);
 		// 3일째 칸이 없다(AI가 못 만듦으로 보낸 칸은 빠진 칸으로 넘어온다). 재료는 넉넉하다

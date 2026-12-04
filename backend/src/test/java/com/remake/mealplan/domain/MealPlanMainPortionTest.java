@@ -97,4 +97,51 @@ class MealPlanMainPortionTest {
 		assertThat(MealPlanMainPortion.meets(List.of(
 				new SlotIngredient(8L, "어묵", BigDecimal.valueOf(100), RecipeUnit.G)), fridge, 3)).isTrue();
 	}
+
+	@Test
+	void 다른_주재료를_적게_곁들여도_양을_판단할_수_없는_주재료가_있으면_지킨_것이다() {
+		// PR #580 리뷰: 3인분 돼지고기 1팩 + 김치 100G(3인분 300G 미달)를 김치 때문에 못 만든 칸으로 보지 않는다
+		FridgeStock porkPack = stock(7L, "돼지고기", "2", IngredientUnit.PACK, IngredientCategoryCode.MEAT);
+		Map<Long, FridgeStock> fridge = Map.of(4L, KIMCHI, 5L, ONION, 7L, porkPack);
+
+		assertThat(MealPlanMainPortion.meets(List.of(
+				new SlotIngredient(7L, "돼지고기", BigDecimal.ONE, RecipeUnit.PACK),
+				new SlotIngredient(4L, "김치", BigDecimal.valueOf(100), RecipeUnit.G),
+				new SlotIngredient(5L, "양파", BigDecimal.ONE, RecipeUnit.EA)), fridge, 3)).isTrue();
+		// 양을 판단할 수 있는 주재료만 있고 모두 미달이면 어긴 것이다
+		assertThat(MealPlanMainPortion.meets(List.of(
+				new SlotIngredient(4L, "김치", BigDecimal.valueOf(100), RecipeUnit.G),
+				new SlotIngredient(5L, "양파", BigDecimal.ONE, RecipeUnit.EA)), fridge, 3)).isFalse();
+	}
+
+	@Test
+	void 유제품과_단백질이_아닌_가공품은_주재료가_아니고_단백질_가공품과_계란은_주재료다() {
+		// PR #580 리뷰: 냉동야채·즉석밥·우유·치즈를 주재료로 보면 채소만 쓴 끼니가 통과한다
+		assertThat(MealPlanMainPortion.isMainKind(
+				stock(10L, "냉동야채", "2", IngredientUnit.PACK, IngredientCategoryCode.PROCESSED))).isFalse();
+		assertThat(MealPlanMainPortion.isMainKind(
+				stock(11L, "즉석밥", "3", IngredientUnit.EA, IngredientCategoryCode.PROCESSED))).isFalse();
+		assertThat(MealPlanMainPortion.isMainKind(
+				stock(12L, "우유", "1", IngredientUnit.PACK, IngredientCategoryCode.DAIRY_EGG))).isFalse();
+		assertThat(MealPlanMainPortion.isMainKind(
+				stock(13L, "치즈", "1", IngredientUnit.PACK, IngredientCategoryCode.DAIRY_EGG))).isFalse();
+
+		assertThat(MealPlanMainPortion.isMainKind(
+				stock(14L, "통조림햄", "1", IngredientUnit.EA, IngredientCategoryCode.PROCESSED))).isTrue();
+		assertThat(MealPlanMainPortion.isMainKind(
+				stock(15L, "냉동만두", "1", IngredientUnit.PACK, IngredientCategoryCode.PROCESSED))).isTrue();
+		assertThat(MealPlanMainPortion.isMainKind(
+				stock(16L, "소시지", "1", IngredientUnit.PACK, IngredientCategoryCode.MEAT))).isTrue();
+		assertThat(MealPlanMainPortion.isMainKind(
+				stock(17L, "참치캔", "2", IngredientUnit.EA, IngredientCategoryCode.SEAFOOD))).isTrue();
+		assertThat(MealPlanMainPortion.isMainKind(EGG)).isTrue();
+		assertThat(MealPlanMainPortion.isMainKind(
+				stock(18L, "메추리알", "10", IngredientUnit.EA, IngredientCategoryCode.DAIRY_EGG))).isTrue();
+
+		FridgeStock frozenVeg = stock(10L, "냉동야채", "2", IngredientUnit.PACK, IngredientCategoryCode.PROCESSED);
+		assertThat(MealPlanMainPortion.meets(List.of(
+				new SlotIngredient(10L, "냉동야채", BigDecimal.ONE, RecipeUnit.PACK),
+				new SlotIngredient(5L, "양파", BigDecimal.ONE, RecipeUnit.EA)), Map.of(5L, ONION, 10L, frozenVeg), 3))
+				.isFalse();
+	}
 }

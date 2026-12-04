@@ -23,10 +23,11 @@ final class CoreSides {
 	static final int CART_LINES = 2;
 	/**
 	 * 테스트 헬퍼 fridgeGrams가 만드는 냉장고 재료의 카테고리. 주재료가 없는 칸(채소만 쓴 칸)은 못 만든 칸이라(#556 E2,
-	 * MealPlanMainPortion.meets) 주재료가 될 수 있는 가공품으로 둔다. 무게 단위 가공품은 주재료 양을 판단하지 않으므로
-	 * 테스트가 칸마다 정한 양(100g 등)이 그대로 통과한다. 이름("대파" 등)은 원래 테스트 그대로 둔다.
+	 * MealPlanMainPortion.meets) 주재료가 될 수 있는 두부·콩으로 둔다. 이름에 "두부"가 없으면 주재료 양을 판단하지 않으므로
+	 * 테스트가 칸마다 정한 양(100g 등)이 그대로 통과한다. 이름("대파" 등)은 원래 테스트 그대로 둔다. 가공품은 단백질 이름만
+	 * 주재료라(PR #580 리뷰) 쓰지 않는다.
 	 */
-	static final String MAIN_CATEGORY = "PROCESSED";
+	static final String MAIN_CATEGORY = "BEAN_TOFU";
 
 	private CoreSides() {
 	}

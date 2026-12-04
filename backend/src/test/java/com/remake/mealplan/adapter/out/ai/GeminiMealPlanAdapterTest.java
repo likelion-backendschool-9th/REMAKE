@@ -302,6 +302,16 @@ class GeminiMealPlanAdapterTest {
 	}
 
 	@Test
+	void 지시문의_예시와_목적_문구는_주재료_규칙과_어긋나지_않는다() {
+		// PR #580 리뷰: 주재료 없는 감자국 예시, 고단백의 "채소로 칸을 만들고 skipped로 보내지 않는다", 면 요리 재료 수
+		String materialRules = MealPlanPrompt.systemInstruction(MealPurpose.BALANCED);
+		assertThat(materialRules).contains("두부감자국 = 두부(FRIDGE)", "면 말고 재료가 3가지 더",
+				"유제품과 냉동야채·즉석밥·통조림옥수수는 주재료가 아니다").doesNotContain("감자국 = 감자(FRIDGE)");
+		assertThat(MealPlanPrompt.systemInstruction(MealPurpose.HIGH_PROTEIN))
+				.contains("채소만으로 칸을 만들지 않고").doesNotContain("skipped로 보내지 않는다");
+	}
+
+	@Test
 	void 과부하_503은_따로_구분하고_오류_코드는_공급자_오류다() {
 		server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE)
 				.body("{\"error\":{\"status\":\"UNAVAILABLE\"}}"));

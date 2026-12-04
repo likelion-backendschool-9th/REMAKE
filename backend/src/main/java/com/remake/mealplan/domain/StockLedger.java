@@ -142,9 +142,9 @@ public final class StockLedger {
 						+ StockUnits.fromBase(linked.remaining(), linked.source().unit()).toPlainString()
 						+ linked.source().unit());
 			}
-			if (ingredient.isMeasured() && !serving.get().ignoresAmount()) {
+			if (ingredient.isMeasured() && !serving.get().ignoresAmount(ingredient)) {
 				serving.get().claim(ingredient);
-				usesFridge = true;
+				usesFridge |= !serving.get().isSeasoning();
 			}
 		}
 		return usesFridge ? Optional.empty() : Optional.of("냉장고 재료를 양 있게 쓰지 않음(양념 제외)");
@@ -160,7 +160,8 @@ public final class StockLedger {
 	 * AI나 이름 연결(MealPlanStockReader.relinkFridgeByName)이 빈 줄을 골라도 남은 줄이 있는 한 자르지 않으려는 것이다.
 	 * 한 재료 줄은 냉장고 한 줄에서만 뺀다(레시피 재료 줄 하나에 냉장고 id가 하나라 나눠 쓰지 않는다).
 	 *
-	 * <p>양념(SEASONING)은 기한만 보고 양은 빼지 않는다(12-04 E4, Stock.ignoresAmount). "냉장고 재료를 1개 이상"에도 세지 않는다.
+	 * <p>양념(SEASONING)은 냉장고 단위로 바꿀 수 없으면 기한만 보고 양은 빼지 않는다(12-04 E4, Stock.ignoresAmount). 바꿀 수 있으면
+	 * 다른 재료처럼 뺀다. 양념은 "냉장고 재료를 1개 이상"에 세지 않는다.
 	 */
 	private Optional<List<SlotIngredient>> tryClaim(LocalDate slotDate, List<SlotIngredient> ingredients) {
 		boolean usesFridge = false;
@@ -181,9 +182,9 @@ public final class StockLedger {
 				return Optional.empty();
 			}
 			Stock stock = serving.get();
-			if (ingredient.isMeasured() && !stock.ignoresAmount()) {
+			if (ingredient.isMeasured() && !stock.ignoresAmount(ingredient)) {
 				stock.claim(ingredient);
-				usesFridge = true;
+				usesFridge |= !stock.isSeasoning();
 			}
 			claimed.add(stock == linked ? ingredient : ingredient.withFridge(stock.source().ingredientId()));
 		}
@@ -208,7 +209,7 @@ public final class StockLedger {
 				continue;
 			}
 			Stock stock = stocks.get(ingredient.fridgeIngredientId());
-			if (stock != null && !stock.ignoresAmount()) {
+			if (stock != null && !stock.ignoresAmount(ingredient)) {
 				stock.claim(ingredient);
 			}
 		}
@@ -260,15 +261,21 @@ public final class StockLedger {
 
 		/** 이 재료를 그 칸에 쓸 수 있는지: 칸 날짜까지 기한이 남고, 양이 있는 줄이면 남은 양 안이다(양념은 양을 보지 않는다). */
 		boolean canServe(LocalDate slotDate, SlotIngredient ingredient) {
-			return !expiresBefore(slotDate) && (!ingredient.isMeasured() || ignoresAmount() || canClaim(ingredient));
+			return !expiresBefore(slotDate) && (!ingredient.isMeasured() || ignoresAmount(ingredient) || canClaim(ingredient));
 		}
 
 		/**
-		 * 남은 양으로 일수를 자르지 않는 재료인지: 양념(SEASONING). 12-04 실측(E4): 냉장고 설탕·소금은 g인데 AI가 작은술로 쓰면
-		 * 단위를 바꿀 수 없어 통째로 쓴 것으로 처리되고, 다음 칸에서 "남은 양 0"으로 잘렸다. 일주일 안에 양념이 떨어지는 일은 드물고
-		 * 양념별 부피·무게 환산표를 두기 어려워 양을 세지 않는다. 기한 지난 양념은 지금처럼 쓰지 않는다.
+		 * 이 줄의 양을 남은 양에서 빼지 않는지: 양념(SEASONING)인데 냉장고 단위로 바꿀 수 없을 때만. 12-04 실측(E4): 냉장고
+		 * 설탕·소금은 g인데 AI가 작은술로 쓰면 단위를 바꿀 수 없어 통째로 쓴 것으로 처리되고, 다음 칸에서 "남은 양 0"으로 잘렸다.
+		 * 양념별 부피·무게 환산표를 두기 어려워 그때만 양을 세지 않는다. g↔g처럼 바꿀 수 있는 양념은 다른 재료처럼 빼야 요리 완료
+		 * 차감과 맞는다(고추장 30g을 끼니마다 10g씩 7끼에 쓰지 않게, #78·#158, PR #580 리뷰). 기한 지난 양념은 쓰지 않는다.
 		 */
-		boolean ignoresAmount() {
+		boolean ignoresAmount(SlotIngredient ingredient) {
+			return isSeasoning() && sameDimension(ingredient).isEmpty();
+		}
+
+		/** 양념(SEASONING)인지. 양념은 "냉장고 재료를 1개 이상 쓴다"에 세지 않는다(E4). */
+		boolean isSeasoning() {
 			return source.categoryCode() == IngredientCategoryCode.SEASONING;
 		}
 

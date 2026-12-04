@@ -87,10 +87,13 @@ final class MealPlanPrompt {
 			  BUY로 적는다. 냉장고 재료만으로 %d가지가 안 되면 BUY 곁재료로 채운다(사야 할 재료는 장바구니에 담긴다).
 			  BUY 재료는 fridgeIngredients에 없는 이름으로 고른다(냉장고 재료가 다 떨어졌으면 그 재료를 BUY로 다시 쓰지 않는다).
 			  예: 냉장고에 달걀·대파만 있으면 달걀스크램블 = 달걀(FRIDGE) + 대파(FRIDGE) + 시금치(BUY).
-			  냉장고에 감자만 남았으면 감자국 = 감자(FRIDGE) + 느타리버섯(BUY) + 부추(BUY).
+			  냉장고에 두부·감자만 남았으면 두부감자국 = 두부(FRIDGE) + 감자(FRIDGE) + 부추(BUY).
 			  slots의 ingredients에는 coreIngredients의 재료를 모두 양을 정해 넣는다(BUY 재료는 fridgeIngredientId를 null로).
 			  쌀은 세지 않으므로 볶음밥·덮밥·죽은 주재료 외에 곁재료 2가지가 더 있어야 한다.
-			- 주재료는 냉장고의 고기·생선·계란·두부·가공품(햄·어묵 등)·김치·면 중 하나다. 채소·감자만으로 만든 칸은
+			  면도 세지 않으므로 면이 주재료인 국수·파스타·라면은 면 말고 재료가 %d가지 더 있어야 한다
+			  (예: 칼국수 = 칼국수면 + 애호박 + 양파 + 달걀).
+			- 주재료는 냉장고의 고기·생선·계란·두부·콩, 단백질 가공품(햄·소시지·어묵·참치캔·만두 등), 김치, 면 중 하나다.
+			  우유·치즈 같은 유제품과 냉동야채·즉석밥·통조림옥수수는 주재료가 아니다. 채소·감자만으로 만든 칸은
 			  서버가 못 만든 칸으로 보고 그날부터 식단을 자른다. 주재료로 쓸 냉장고 재료가 남지 않은 칸은 skipped=true로 보낸다.
 			- 칸마다 주재료(가장 많이 쓰는 재료)는 냉장고 재료로 하고, 냉장고 재료를 되도록 %d~%d가지 쓴다.
 			  일수를 채우려고 냉장고 재료를 칸마다 하나씩만 나눠 주지 않는다. 1일째 칸부터 차례로 제대로 된 한 끼를 만들고,
@@ -207,8 +210,8 @@ final class MealPlanPrompt {
 			- 되도록 끼니마다 고기·생선·계란·두부·콩 중 하나를 주재료로 쓴다.
 			- 냉장고에 단백질 재료가 없거나 한 가지뿐이면 계란·두부 같은 흔한 단백질 재료를 냉장고에 없는 재료로 넣어도 된다.
 			  같은 단백질 재료가 계속 반복되지 않게 한다. 그래도 어려우면 빼도 된다.
-			- 단백질 재료가 냉장고에 없거나 떨어져도 냉장고의 다른 재료(채소 등)로 칸을 만들고, 단백질은 냉장고에 없는 재료로 넣는다.
-			  단백질이 없다는 이유로 skipped로 보내지 않는다.""";
+			- 주재료는 2번 규칙대로 냉장고 재료다. 주재료로 쓸 냉장고 단백질 재료가 떨어지면 채소만으로 칸을 만들지 않고
+			  그 칸은 2번 규칙대로 skipped=true로 보낸다. 냉장고에 없는 단백질 재료는 곁재료로만 넣는다.""";
 
 	private static final String SIMPLE = """
 			간편 식단.
@@ -250,7 +253,7 @@ final class MealPlanPrompt {
 
 	static String systemInstruction(MealPurpose purpose) {
 		return COMMON.formatted(Arrays.toString(IngredientCategoryCode.values()), MealPlanCoreIngredients.MIN,
-				MealPlanCoreIngredients.MIN, MealPlanCoreIngredients.MIN, FRIDGE_PER_MEAL_MIN,
+				MealPlanCoreIngredients.MIN, MealPlanCoreIngredients.MIN, MealPlanCoreIngredients.MIN, FRIDGE_PER_MEAL_MIN,
 				FRIDGE_PER_MEAL_MAX, MealPlanMainPortion.MEAT_FISH_G.toPlainString(),
 				MealPlanMainPortion.EGG_EA.toPlainString(), MealPlanMainPortion.TOFU_EA.toPlainString(),
 				MealPlanMainPortion.KIMCHI_G.toPlainString(), MealPlanMainPortion.NOODLE_G.toPlainString(), PURCHASE_PER_MEAL, PURCHASE_KINDS, BREAKFAST_COOK_MINUTES, purposeBlock(purpose),
