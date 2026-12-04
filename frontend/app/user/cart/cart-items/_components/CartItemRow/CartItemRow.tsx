@@ -4,7 +4,7 @@ import Image from "next/image";
 import { Checkbox } from "@/components/Checkbox/Checkbox";
 import { SmallButton } from "@/components/SmallButton/SmallButton";
 import { TextButton } from "@/components/TextButton/TextButton";
-import { formatUnitAmount, getCategoryImage } from "@/lib/ingredients";
+import { formatUnitAmount, getIngredientImage } from "@/lib/ingredients";
 
 import type { CartGroup } from "../../_lib/cart";
 
@@ -59,7 +59,7 @@ export function CartItemRow({
           />
           <span className={styles.body}>
             <Image
-              src={getCategoryImage(group.categoryCode)}
+              src={getIngredientImage(group.categoryCode, group.imageUrl)}
               alt=""
               width={44}
               height={29}
