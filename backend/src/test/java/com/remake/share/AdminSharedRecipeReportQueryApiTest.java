@@ -76,6 +76,7 @@ class AdminSharedRecipeReportQueryApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.content[0].reasonCounts.length()").value(2))
 				.andExpect(jsonPath("$.content[0].status").value("PENDING"))
 				.andExpect(jsonPath("$.content[0].result").value(nullValue()))
+				.andExpect(jsonPath("$.content[0].imageUrl").value("/api/v1/user/shared-recipe-photos/" + many))
 				.andExpect(jsonPath("$.content[1].sharedRecipeId").value(single));
 	}
 
@@ -93,6 +94,7 @@ class AdminSharedRecipeReportQueryApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.content[0].sharedRecipeId").value(id))
 				.andExpect(jsonPath("$.content[0].status").value("DONE"))
 				.andExpect(jsonPath("$.content[0].result").value("VIOLATION"))
+				.andExpect(jsonPath("$.content[0].imageUrl").value(nullValue()))
 				.andExpect(jsonPath("$.content[0].handledBy").value(adminId))
 				.andExpect(jsonPath("$.content[0].handledAt").isNotEmpty())
 				.andExpect(jsonPath("$.content[0].authorViolationCount").value(1))
