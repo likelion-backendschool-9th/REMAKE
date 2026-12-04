@@ -29,7 +29,7 @@ type NotificationsContainerProps = {
  * p6 알림. "오늘", "1일 전" … 묶음으로 보인다(domain-rules 6).
  * 소비기한 알림은 누르는 동작이 없고, 식단표 완성·실패 알림은 식단표 화면으로 간다.
  * 화면을 열면 서버가 모두 읽음 처리한다(개별·모두 읽음 버튼 없음).
- * 상태: 목록(p6-알람) / 불러오는 중(p6-알람-스켈레톤) / 빈 목록(피그마 없음) / 불러오기 실패(피그마 네트워크 에러-요청 실패).
+ * 상태: 목록(p6-알람) / 불러오는 중(p6-알람-스켈레톤) / 빈 목록(p6-알람-빈 리스트) / 불러오기 실패(피그마 네트워크 에러-요청 실패).
  * 20개가 넘으면 목록 끝(footer, 공용 LoadMore)에서 이어 받는다(무한 스크롤: 받는 중 스피너, 실패하면 "다시 불러오기", 피그마 없음).
  */
 export function NotificationsContainer({
@@ -57,8 +57,11 @@ export function NotificationsContainer({
             </div>
           </section>
         ) : notifications.length === 0 ? (
-          // 빈 목록 화면은 피그마에 아직 없다(domain-rules 6 "screen pending"). 문구는 임시
-          <EmptyState>받은 알림이 없어요</EmptyState>
+          // 피그마 p6-알람-빈 리스트: 공용 빈 상태. 문구는 "현재 알림이 없어요".
+          // main 위 여백이 이미 피그마 위 여백(space/30) 자리라, 컴포넌트 위 여백만큼 올려 "오늘"과 같은 높이에서 시작한다
+          <div className={styles.empty}>
+            <EmptyState>현재 알림이 없어요</EmptyState>
+          </div>
         ) : (
           <>
             <NotificationGroups notifications={notifications} />

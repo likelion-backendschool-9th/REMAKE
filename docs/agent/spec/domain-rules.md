@@ -248,7 +248,7 @@ Used by the fridge filter, spending-pattern ratios, expiry estimation (receipts 
 - Banner: at the top of every tab screen. Shows the latest notification text and a red unread count. When there are 2+ unread messages, the banner rotates through up to 5 newest unread texts with a vertical fade (API 43 `unreadMessages`). Tap opens the notification screen.
 - Screen: grouped by 오늘, 1일 전, 2일 전. Expiry items have no tap action; meal-plan items open p5 at the plan's start date (completed) or the meal-plan setup screen (failed). Gray text is a text color, not a read marker.
 - Opening the screen marks all as read. No per-item or mark-all button.
-- Empty state (screen pending).
+- Empty state: "현재 알림이 없어요" (p6-알람-빈 리스트).
 - Expiry soon: each ingredient expiring today to 3 days later (D-3 to D-DAY) gets one notification per day during that period. D-DAY is "danger" on the fridge screen but "soon" in notifications, on purpose.
 - Expired: one notification per day with the count. The expired event fires once, when first found.
 - Daily job at 09:00 KST for expiry notifications. No expiry notifications for members who turned them off. Meal-plan notifications are created when the generation job ends, regardless of the setting. Notifications older than 30 days are deleted every early morning. No user-configurable thresholds or times.
