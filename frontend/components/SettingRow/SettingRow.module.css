@@ -18,6 +18,15 @@
   outline-offset: -2px;
 }
 
+.interactive:disabled {
+  cursor: default;
+}
+
+.interactive:disabled .value,
+.interactive:disabled .arrow {
+  color: var(--color-text-disabled);
+}
+
 .label {
   display: flex;
   flex: 1;

@@ -63,7 +63,7 @@ type IngredientFormProps = {
   onUnitError?: (error: unknown) => void;
   /**
    * 수량 입력. stepper=냉장고(p2.1·p2.2, 서버가 고른 단위로 칸을 움직임).
-   * sheet=영수증(p3.3.1·p3.3.2, 행을 누르면 단위 칩과 수량 시트가 열린다).
+   * sheet=영수증(p3.3.1·p3.3.2, 행을 누르면 수량 시트가 열린다. 단위는 서버 값을 유지).
    */
   amountInput?: "stepper" | "sheet";
   /** 수량이 없을 때 빨간 "측정 불가". OCR이 양을 못 읽은 수정 화면(p3.3.1) */
@@ -74,7 +74,7 @@ type IngredientFormProps = {
  * 재료 입력 카드와 안내 박스. 냉장고 재료 추가(p2.2)·수정(p2.1), 영수증 재료 추가(p3.3.2)·수정(p3.3.1)이 같이 쓴다.
  * 행을 누르면 값 시트가 열린다: 재료명·가격=글 입력, 카테고리·보관 위치=선택, 소비 기한=휠.
  * 냉장고 수량은 스테퍼이고, 재료명을 쓰기 전에는 꺼져 있다(단위를 서버가 재료명으로 고름, domain-rules 2).
- * 영수증 수량은 행을 누르면 단위와 수량을 고르는 시트가 열린다(피그마 p3.3.1).
+ * 영수증 수량은 행을 누르면 수량만 고르는 시트가 열린다. 단위는 서버가 정한 값을 유지한다(domain-rules 2, #588).
  */
 export function IngredientForm({
   draft,
@@ -193,6 +193,7 @@ export function IngredientForm({
                   : undefined
             }
             valueTone={(!unit || draft.amount <= 0) && unmeasuredAmount ? "danger" : undefined}
+            disabled={!unit}
             onClick={() => setSheet("amount")}
             className={styles.row}
           />
@@ -259,12 +260,12 @@ export function IngredientForm({
         defaultValues={draft.storage ? [draft.storage] : []}
         onConfirm={([storage]) => update({ storage })}
       />
-      {sheet === "amount" && (
+      {sheet === "amount" && unit && (
         <IngredientAmountSheet
           defaultAmount={draft.amount}
-          defaultUnit={draft.unit}
+          unit={unit}
           onClose={closeSheet}
-          onConfirm={({ amount, unit: nextUnit }) => update({ amount, unit: nextUnit })}
+          onConfirm={(amount) => update({ amount })}
         />
       )}
     </>

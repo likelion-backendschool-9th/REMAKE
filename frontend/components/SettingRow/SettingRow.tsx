@@ -28,6 +28,8 @@ type NavigableProps = BaseProps & {
   href?: string;
   /** 누르면 동작(시트 열기 등) */
   onClick?: () => void;
+  /** 아직 고를 수 없을 때. 예: 단위가 정해지기 전 수량 행 */
+  disabled?: boolean;
   control?: never;
 };
 
@@ -85,6 +87,7 @@ export function SettingRow(props: SettingRowProps) {
     showValue = true,
     href,
     onClick,
+    disabled = false,
   } = props;
   const content = (
     <>
@@ -111,6 +114,7 @@ export function SettingRow(props: SettingRowProps) {
       type="button"
       className={cx(styles.row, styles.interactive, className)}
       onClick={onClick}
+      disabled={disabled}
     >
       {content}
     </button>

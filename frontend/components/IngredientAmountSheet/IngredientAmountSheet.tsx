@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
@@ -8,14 +8,9 @@ import { z } from "zod";
 
 import { BottomSheet } from "@/components/BottomSheet/BottomSheet";
 import { Button } from "@/components/Button/Button";
-import { Chip } from "@/components/Chip/Chip";
 import { TextField } from "@/components/TextField/TextField";
 import { AMOUNT_MAX } from "@/lib/ingredient-form";
 import { FRIDGE_UNITS, type FridgeUnit } from "@/lib/ingredients";
-
-import styles from "./IngredientAmountSheet.module.css";
-
-const UNIT_CODES = Object.keys(FRIDGE_UNITS) as FridgeUnit[];
 
 const amountSchema = z.object({
   value: z
@@ -34,10 +29,10 @@ type AmountForm = z.infer<typeof amountSchema>;
 type IngredientAmountSheetProps = {
   /** 시트에 미리 넣을 수량. 0이면 빈 칸 */
   defaultAmount: number;
-  /** 미리 고를 단위. 없으면 개 */
-  defaultUnit: FridgeUnit | null;
+  /** 서버가 재료명으로 정한 단위. 시트에서는 바꾸지 않는다(#588 전까지) */
+  unit: FridgeUnit;
   onClose: () => void;
-  onConfirm: (value: { amount: number; unit: FridgeUnit }) => void;
+  onConfirm: (amount: number) => void;
 };
 
 /** 0보다 큰 수량을 입력칸 글자로. 정수는 소수점을 붙이지 않는다 */
@@ -47,17 +42,18 @@ function toAmountInput(amount: number): string {
 
 /**
  * 영수증 재료 수정·추가의 수량 시트(피그마 p3.3.1 재료 수량 수정).
- * 단위 칩 9개 중 하나와 소수점 아래 1자리 수량을 받고, "수정"으로 확정한다.
+ * 소수점 아래 1자리 수량만 받는다. 단위는 서버가 재료명으로 정한 값을 그대로 보여 준다.
+ * 사용자가 단위를 고르면 등록 때 confirmedUnit이 거절된다(#588 전까지).
  * 열 때마다 처음 값으로 시작하도록 쓰는 쪽에서 열려 있을 때만 그린다.
  */
 export function IngredientAmountSheet({
   defaultAmount,
-  defaultUnit,
+  unit,
   onClose,
   onConfirm,
 }: IngredientAmountSheetProps) {
   const formId = useId();
-  const [unit, setUnit] = useState<FridgeUnit>(defaultUnit ?? "EA");
+  const unitLabel = FRIDGE_UNITS[unit].label;
   const { register, handleSubmit, control } = useForm<AmountForm>({
     resolver: zodResolver(amountSchema),
     defaultValues: { value: toAmountInput(defaultAmount) },
@@ -78,33 +74,17 @@ export function IngredientAmountSheet({
     >
       <form
         id={formId}
-        className={styles.form}
-        onSubmit={handleSubmit(({ value: submitted }) =>
-          onConfirm({ amount: Number(submitted), unit }),
-        )}
+        onSubmit={handleSubmit(({ value: submitted }) => onConfirm(Number(submitted)))}
         noValidate
       >
-        <div className={styles.units} role="group" aria-label="단위">
-          {UNIT_CODES.map((code) => (
-            <Chip
-              key={code}
-              variant="soft"
-              className={styles.unit}
-              isSelected={unit === code}
-              onClick={() => setUnit(code)}
-            >
-              {FRIDGE_UNITS[code].label}
-            </Chip>
-          ))}
-        </div>
         <TextField
           {...register("value")}
-          aria-label={`재료 수량, ${FRIDGE_UNITS[unit].label}`}
+          aria-label={`재료 수량, ${unitLabel}`}
           placeholder="숫자와 소수점 아래 1자리 작성"
           inputMode="decimal"
           autoComplete="off"
           clearable={false}
-          unit={FRIDGE_UNITS[unit].label}
+          unit={unitLabel}
           errorMessage={value.trim() ? error : undefined}
           data-autofocus
         />
