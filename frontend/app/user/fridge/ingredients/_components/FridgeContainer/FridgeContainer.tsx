@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
 import { AddIcon } from "@solar-icons/react/linear";
 
@@ -16,6 +17,11 @@ import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { isApiError } from "@/lib/api/client";
+import {
+  COOK_FEEDBACK_QUERY_KEY,
+  parseCookFeedbackRecipeId,
+  submitCookFeedback,
+} from "@/lib/cook-feedback";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { formatDDay } from "@/lib/format";
@@ -44,6 +50,7 @@ import {
   STATUS_LABEL,
   STATUS_ORDER,
 } from "../../_lib/fridge";
+import { CookFeedbackSheet } from "../CookFeedbackSheet/CookFeedbackSheet";
 import { FridgeHero } from "../FridgeHero/FridgeHero";
 import { UseIngredientSheet, type UseKind } from "../UseIngredientSheet/UseIngredientSheet";
 
@@ -118,6 +125,10 @@ type FridgeContainerProps = {
    * 운영 화면에서는 넘기지 않는다.
    */
   initialToast?: FridgeToast;
+  /** 처음부터 레시피 추천 시트를 열 레시피 id. 미리보기용(p2-냉장고-레시피 추천 여부) */
+  initialFeedbackRecipeId?: number;
+  /** 추천 시트에서 처음부터 골라 둘 값. 미리보기용(p2-냉장고-레시피 추천 여부-선택) */
+  initialFeedbackRecommended?: boolean;
 };
 
 /**
@@ -128,6 +139,7 @@ type FridgeContainerProps = {
  * 상태: 기본 / 불러오는 중 / 재료 사용 시트 / 사용·폐기 성공·실패 토스트 / 재료 위치 시트 / 재료 종류 시트 / 빈 냉장고 / 거른 결과 없음 / 불러오기 실패.
  * live면 서버 값을 쓴다. 단계·위치·종류 거르기는 목록 API 쿼리로 보내고(서버가 가까운 소비기한 순으로 줌), 요약 숫자는 거르기와 상관없는 전체 기준이다.
  * 행을 누르면 사용·폐기 시트가 열리고, 확인하면 API 18로 남은 양을 줄인다(0이 되면 서버가 지움).
+ * 요리 차감(API 32) 뒤 ?cookFeedbackRecipeId=로 오면 "이 레시피 어땠나요?" 시트를 열고(#325), 보내기를 누르면 E50을 보낸다.
  */
 export function FridgeContainer({
   live = false,
@@ -137,6 +149,8 @@ export function FridgeContainer({
   initialUseId,
   simulateUseFailure = false,
   initialToast,
+  initialFeedbackRecipeId,
+  initialFeedbackRecommended,
 }: FridgeContainerProps) {
   const [localIngredients, setIngredients] = useState(initialIngredients ?? []);
   // 알림 띠는 재료 목록·요약과 따로 받는다. 요약이 실패해도 띠는 기본 문구로 그린다
@@ -147,6 +161,10 @@ export function FridgeContainer({
   const [placeFilter, setPlaceFilter] = useState<PlaceFilter | null>(null);
   const [sheet, setSheet] = useState<FridgeSheet | null>(initialSheet);
   const [usingId, setUsingId] = useState<number | null>(initialUseId ?? null);
+  // 요리를 마치고 온 레시피. 있으면 추천 시트가 열린다
+  const [feedbackRecipeId, setFeedbackRecipeId] = useState<number | null>(
+    initialFeedbackRecipeId ?? null,
+  );
 
   // 서버에는 거르기를 그대로 보낸다. 요약은 거르기와 상관없이 전체 기준이라 따로 부른다
   const listQuery = useIngredientsQuery({
@@ -374,6 +392,20 @@ export function FridgeContainer({
         </section>
       </main>
 
+      {live && (
+        <Suspense fallback={null}>
+          <CookFeedbackFromUrl onFound={setFeedbackRecipeId} />
+        </Suspense>
+      )}
+      <CookFeedbackSheet
+        recipeId={feedbackRecipeId}
+        initialRecommended={initialFeedbackRecommended}
+        onClose={() => setFeedbackRecipeId(null)}
+        onSubmit={(recipeId, recommended) => {
+          setFeedbackRecipeId(null);
+          if (live) submitCookFeedback(recipeId, recommended);
+        }}
+      />
       <UseIngredientSheet
         ingredient={usingIngredient}
         onClose={() => setUsingId(null)}
@@ -415,4 +447,24 @@ export function FridgeContainer({
       </div>
     </>
   );
+}
+
+/**
+ * 요리 차감 뒤 냉장고 주소(?cookFeedbackRecipeId=)에서 레시피 id를 읽어 추천 시트를 연다.
+ * 연 뒤에는 주소에서 그 값을 빼서(화면 이동 없이 주소만 바꿈) 새로 고침·다시 들어올 때 또 뜨지 않게 한다.
+ * 같은 레시피를 다시 요리하고 오면 주소 값이 다시 생기므로 또 열린다.
+ */
+function CookFeedbackFromUrl({ onFound }: { onFound: (recipeId: number) => void }) {
+  const searchParams = useSearchParams();
+  const recipeId = parseCookFeedbackRecipeId(searchParams.get(COOK_FEEDBACK_QUERY_KEY));
+
+  useEffect(() => {
+    if (recipeId === null) return;
+    onFound(recipeId);
+    const url = new URL(window.location.href);
+    url.searchParams.delete(COOK_FEEDBACK_QUERY_KEY);
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [recipeId, onFound]);
+
+  return null;
 }

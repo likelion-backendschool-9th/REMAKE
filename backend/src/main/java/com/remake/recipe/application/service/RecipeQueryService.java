@@ -39,7 +39,7 @@ class RecipeQueryService implements GetRecipeUseCase, GetRecipeListItemsUseCase,
 		Recipe recipe = (saved != null ? loadRecipePort.loadById(recipeId)
 				: loadRecipePort.loadByIdAndUserId(recipeId, userId))
 				.orElseThrow(() -> new BusinessException(ErrorCode.RECIPE_NOT_FOUND));
-		// 공유는 내가 만든 레시피만(남에게서 저장한 레시피는 공유 불가), 같은 원본은 주 1회
+		// 공유는 내가 만든 레시피만(남에게서 저장한 레시피는 공유 불가), 같은 주 공개/숨김 글이 있으면 중복 금지(삭제 후 재공유 허용, #564)
 		boolean shareable = recipe.userId().equals(userId)
 				&& !checkRecipeSharedThisWeekUseCase.isSharedThisWeek(recipeId);
 		return new RecipeDetail(recipe, saved != null, saved != null && saved.favorite(), shareable);

@@ -96,10 +96,12 @@ class WeeklyRankingDeletionSettlementTest extends IntegrationTestSupport {
 		mockMvc.perform(get("/api/v1/user/shared-recipes/ranking")
 				.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, author))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.totalElements").value(3))
 				.andExpect(jsonPath("$.content[0].id").value(second))
 				.andExpect(jsonPath("$.content[0].rank").value(1))
-				.andExpect(jsonPath("$.content[0].rankChange").value(1));
+				.andExpect(jsonPath("$.content[0].rankChange").value(1))
+				.andExpect(jsonPath("$.content[1].rank").value(org.hamcrest.Matchers.nullValue()))
+				.andExpect(jsonPath("$.content[2].rank").value(org.hamcrest.Matchers.nullValue()));
 	}
 
 	@Test

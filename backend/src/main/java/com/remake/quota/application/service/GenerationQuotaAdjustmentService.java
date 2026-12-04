@@ -12,6 +12,9 @@ import com.remake.quota.application.port.in.AdjustGenerationQuotaUseCase;
 import com.remake.quota.application.port.out.GenerationQuotaAdjustmentPort;
 import com.remake.quota.application.port.out.RecipeRewardPort;
 import com.remake.quota.application.port.out.UsageLogPort;
+import com.remake.share.application.port.in.CheckUserSanctionUseCase;
+import com.remake.user.application.port.in.GetUserUseCase;
+import com.remake.user.domain.User;
 
 import lombok.RequiredArgsConstructor;
 
@@ -22,6 +25,8 @@ class GenerationQuotaAdjustmentService implements AdjustGenerationQuotaUseCase {
 	private final UsageLogPort usageLogs;
 	private final RecipeRewardPort rewards;
 	private final GenerationQuotaAdjustmentPort adjustments;
+	private final GetUserUseCase users;
+	private final CheckUserSanctionUseCase sanctions;
 	private final Clock clock;
 
 	@Override
@@ -38,17 +43,21 @@ class GenerationQuotaAdjustmentService implements AdjustGenerationQuotaUseCase {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
 		if (delta == 0) {
-			throw new BusinessException(ErrorCode.QUOTA_ADJUST_INVALID);
+			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
 		// 생성 차감과 같은 회원 잠금을 쓴다. 조정과 차감이 동시에 같은 행을 빼지 않게 한다.
 		usageLogs.lockUser(userId);
-		if (!adjustments.userExists(userId)) {
-			throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+		User user = users.getUser(userId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+		// 화면(#437)과 같게 계정 정지·탈퇴 회원은 조정하지 않는다(#482).
+		// 존재·탈퇴는 user UseCase로 보고, 비 ADMIN 접근용 FORBIDDEN과 구분하려고 QUOTA_ADJUST_NOT_ALLOWED를 쓴다.
+		if (!user.isActive() || sanctions.isAccountSuspended(userId)) {
+			throw new BusinessException(ErrorCode.QUOTA_ADJUST_NOT_ALLOWED);
 		}
 		LocalDateTime now = LocalDateTime.now(clock);
 		if (delta < 0) {
 			if (-delta > rewards.remaining(userId, now)) {
-				throw new BusinessException(ErrorCode.QUOTA_ADJUST_INVALID);
+				throw new BusinessException(ErrorCode.INVALID_INPUT);
 			}
 			adjustments.deductNearestExpiry(userId, -delta, now);
 		}

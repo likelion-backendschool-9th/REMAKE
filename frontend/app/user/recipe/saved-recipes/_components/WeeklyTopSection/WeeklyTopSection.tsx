@@ -102,7 +102,7 @@ function WeeklyTopContent({
           ))}
         </div>
       ) : items.length === 0 ? (
-        <EmptyState className={styles.empty}>이번 주 공유된 레시피가 아직 없어요</EmptyState>
+        <EmptyState className={styles.empty}>이번 주 순위에 오른 레시피가 아직 없어요</EmptyState>
       ) : (
         <ol className={styles.cards}>
           {items.map((item) => (

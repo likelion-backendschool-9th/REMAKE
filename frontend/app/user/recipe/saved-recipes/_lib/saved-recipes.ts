@@ -1,8 +1,9 @@
 // 레시피 메인(p4.1) 값. API 49(금주의 레시피 TOP 3)·API 33(저장한 레시피) 응답 모양을 따른다.
-// 순위·재료 요약·바로 가능 여부는 서버가 정해 준다.
+// 순위·재료 요약은 서버가 정해 준다. 저장 목록 아래 "공유한 글" 보기는 내 공유 글 목록(GET /user/shared-recipes/mine)을 쓴다.
 
 import type { ClientEventProperties } from "@/lib/events";
 import type { SavedRecipesPageData } from "@/lib/queries/recipes";
+import type { MySharedRecipeItem } from "@/lib/queries/shared-recipes";
 
 /** 금주의 레시피 카드 한 장(API 49). 순위 변동은 보여 주지 않는다(domain-rules 7) */
 export type WeeklyTopItem = {
@@ -16,11 +17,33 @@ export type WeeklyTopItem = {
   extraIngredientCount: number;
 };
 
-export const SAVED_RECIPE_FILTER_VALUES = ["ALL", "FAVORITE", "AVAILABLE"] as const;
-export type SavedRecipeFilter = (typeof SAVED_RECIPE_FILTER_VALUES)[number];
+/** API 33 filter. 화면은 "바로 가능"(AVAILABLE)을 쓰지 않는다(12/3 피그마에서 칩 삭제) */
+export type SavedRecipeFilter = "ALL" | "FAVORITE" | "AVAILABLE";
+/** API 33 sort */
+export type SavedRecipeSort = "SAVED_DESC" | "SAVED_ASC";
 
-export const SAVED_RECIPE_SORT_VALUES = ["SAVED_DESC", "SAVED_ASC"] as const;
-export type SavedRecipeSort = (typeof SAVED_RECIPE_SORT_VALUES)[number];
+/**
+ * 저장 목록 보기. "저장한 레시피" 오른쪽 위 정렬을 누르면 뜨는 "레시피 정렬" 시트의 항목(피그마 6229-4773).
+ * 최신 저장순(기본)·오래된 순은 API 33 정렬, 즐겨찾기는 API 33 거르기, 공유한 글은 내 공유 글 목록이다.
+ */
+export const SAVED_RECIPE_VIEW_VALUES = ["SAVED_DESC", "SAVED_ASC", "FAVORITE", "SHARED"] as const;
+export type SavedRecipeView = (typeof SAVED_RECIPE_VIEW_VALUES)[number];
+
+export const SAVED_RECIPE_VIEW_LABEL: Record<SavedRecipeView, string> = {
+  SAVED_DESC: "최신 저장순",
+  SAVED_ASC: "오래된 순",
+  FAVORITE: "즐겨찾기",
+  SHARED: "공유한 글",
+};
+
+/** 저장 목록 보기 → API 33 filter·sort. 즐겨찾기는 최신 저장순으로 보인다 */
+export function toSavedRecipeQuery(view: Exclude<SavedRecipeView, "SHARED">): {
+  filter: SavedRecipeFilter;
+  sort: SavedRecipeSort;
+} {
+  if (view === "FAVORITE") return { filter: "FAVORITE", sort: "SAVED_DESC" };
+  return { filter: "ALL", sort: view };
+}
 
 /** 저장한 레시피 한 줄(API 33 content[]) */
 export type SavedRecipeRow = {
@@ -36,6 +59,15 @@ export type SavedRecipeList = {
   /** 저장한 레시피 전체 개수("저장한 레시피 N", 필터와 무관) */
   totalCount: number;
   content: SavedRecipeRow[];
+};
+
+/** 내가 공유한 글 한 줄(GET /user/shared-recipes/mine content[]) */
+export type MySharedRecipeRow = Pick<MySharedRecipeItem, "id" | "title" | "status" | "sharedAt">;
+
+/** 내가 공유한 글 목록. totalCount는 삭제한 글을 뺀 전체 개수 */
+export type MySharedRecipeList = {
+  totalCount: number;
+  content: MySharedRecipeRow[];
 };
 
 /** API 33 페이지 응답 배열을 화면 목록 값으로 합친다(페이지 경계 중복 recipeId는 한 번만 남긴다) */
@@ -76,18 +108,6 @@ export function toSavedListSortEventValue(
 ): ClientEventProperties["recipe_saved_list_viewed"]["list_sort"] {
   return sort === "SAVED_ASC" ? "saved_asc" : "saved_desc";
 }
-
-/** 칩 순서와 문구(피그마 p4.1). 바로 가능 = 지금 냉장고 재료로 만들 수 있음(서버가 거름) */
-export const SAVED_RECIPE_FILTERS: readonly { value: SavedRecipeFilter; label: string }[] = [
-  { value: "ALL", label: "전체" },
-  { value: "FAVORITE", label: "즐겨찾기" },
-  { value: "AVAILABLE", label: "바로 가능" },
-];
-
-export const SAVED_RECIPE_SORT_LABEL: Record<SavedRecipeSort, string> = {
-  SAVED_DESC: "최신 저장순",
-  SAVED_ASC: "오래된 저장순",
-};
 
 /** 미리보기용(피그마 p4.1 문구). 실제 라우트에서는 쓰지 않는다 */
 export const SAMPLE_WEEKLY_TOP: WeeklyTopItem[] = [
@@ -142,5 +162,25 @@ export const SAMPLE_SAVED_RECIPES: SavedRecipeList = {
       extraIngredientCount: 1,
       favorite: false,
     },
+  ],
+};
+
+/** 미리보기용 내 공유 글. 운영자가 숨긴 글은 제목이 없을 수 있다 */
+export const SAMPLE_MY_SHARED_RECIPES: MySharedRecipeList = {
+  totalCount: 3,
+  content: [
+    {
+      id: 201,
+      title: "참치 칠리 치즈 포케",
+      status: "VISIBLE",
+      sharedAt: "2026-12-01T09:30:00+09:00",
+    },
+    {
+      id: 202,
+      title: "버섯 들깨 칼국수",
+      status: "VISIBLE",
+      sharedAt: "2026-11-27T19:10:00+09:00",
+    },
+    { id: 203, title: null, status: "HIDDEN", sharedAt: "2026-11-20T12:00:00+09:00" },
   ],
 };

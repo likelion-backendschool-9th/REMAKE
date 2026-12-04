@@ -230,11 +230,30 @@ class AdminUserApiTest extends IntegrationTestSupport {
 		mockMvc.perform(post("/api/v1/admin/users/" + user + "/generation-quota-adjustments")
 						.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
 						.content("{\"delta\":-3,\"reason\":\"회수\"}"))
-				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("QUOTA_ADJUST_INVALID"));
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
 		mockMvc.perform(post("/api/v1/admin/users/" + user + "/generation-quota-adjustments")
 						.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
 						.content("{\"delta\":0,\"reason\":\"회수\"}"))
-				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("QUOTA_ADJUST_INVALID"));
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+	}
+
+	@Test
+	void 계정_정지_또는_탈퇴_회원은_조정할_수_없다() throws Exception {
+		Long adminId = admin();
+		Long banned = createUser();
+		sanction(banned, 3, LocalDateTime.now(clock).minusDays(1), LocalDateTime.now(clock).plusDays(29));
+		mockMvc.perform(post("/api/v1/admin/users/" + banned + "/generation-quota-adjustments")
+						.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
+						.content("{\"delta\":1,\"reason\":\"보상\"}"))
+				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("QUOTA_ADJUST_NOT_ALLOWED"));
+
+		Long withdrawn = createUser();
+		jdbcTemplate.update("UPDATE users SET deleted_at = ? WHERE id = ?",
+				Timestamp.valueOf(LocalDateTime.now(clock)), withdrawn);
+		mockMvc.perform(post("/api/v1/admin/users/" + withdrawn + "/generation-quota-adjustments")
+						.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
+						.content("{\"delta\":1,\"reason\":\"보상\"}"))
+				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("QUOTA_ADJUST_NOT_ALLOWED"));
 	}
 
 	@Test
@@ -273,6 +292,11 @@ class AdminUserApiTest extends IntegrationTestSupport {
 	void 없는_회원은_조정할_수_없고_델타가_없으면_400이다() throws Exception {
 		Long adminId = admin();
 		mockMvc.perform(post("/api/v1/admin/users/999999999/generation-quota-adjustments")
+						.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
+						.content("{\"delta\":1,\"reason\":\"보상\"}"))
+				.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
+		// int4 advisory lock 키 범위를 넘는 id도 ArithmeticException(500)이 아니라 USER_NOT_FOUND다.
+		mockMvc.perform(post("/api/v1/admin/users/3000000000/generation-quota-adjustments")
 						.cookie(cookie(adminId, UserRole.ADMIN)).contentType(MediaType.APPLICATION_JSON)
 						.content("{\"delta\":1,\"reason\":\"보상\"}"))
 				.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));

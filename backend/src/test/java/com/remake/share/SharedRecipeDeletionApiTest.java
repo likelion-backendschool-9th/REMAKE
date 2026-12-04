@@ -191,9 +191,13 @@ class SharedRecipeDeletionApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 삭제글은_공개목록상세사진저장신고에서_제외되고_동일주재공유는_불가하다() throws Exception {
+	void 삭제글은_공개목록상세사진저장신고에서_제외되고_같은주_새글로_재공유한다() throws Exception {
 		Long user = createUser(); Long reader = createUser(); Long original = recipe(user); Long id = post(user, original);
+		mockMvc.perform(get("/api/v1/user/recipes/" + original).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.shareable").value(false));
 		saves.save(reader, id); deletion.delete(user, id);
+		mockMvc.perform(get("/api/v1/user/recipes/" + original).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.shareable").value(true));
 		for (String url : List.of(ROOT + "/" + id, "/api/v1/user/shared-recipe-photos/" + id)) {
 			mockMvc.perform(get(url).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user)).andExpect(status().isNotFound());
 		}
@@ -206,9 +210,37 @@ class SharedRecipeDeletionApiTest extends IntegrationTestSupport {
 		}
 		assertThatThrownBy(() -> saves.save(reader, id)).isInstanceOfSatisfying(BusinessException.class,
 				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SHARED_RECIPE_NOT_FOUND));
+		Long republished = post(user, original);
+		assertThat(republished).isNotEqualTo(id);
+		deleted(id); visible(republished);
+		assertThat(jdbcTemplate.queryForObject("SELECT user_id FROM recipes WHERE id=?", Long.class, original)).isEqualTo(user);
+		assertThat(jdbcTemplate.queryForObject("SELECT shared_recipe_id FROM saved_recipes WHERE user_id=? AND recipe_id=?", Long.class, reader, original)).isEqualTo(id);
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM saved_recipes WHERE shared_recipe_id=?", Long.class, republished)).isZero();
+		mockMvc.perform(get("/api/v1/user/recipes/" + original).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.shareable").value(false));
 		assertThatThrownBy(() -> post(user, original)).isInstanceOfSatisfying(BusinessException.class,
 				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.ALREADY_SHARED));
-		clock.advance(Duration.ofDays(7)); assertThat(post(user, original)).isNotEqualTo(id);
+		clock.advance(Duration.ofDays(7)); assertThat(post(user, original)).isNotEqualTo(republished);
+	}
+
+	@Test
+	void 삭제후_동시재공유도_새글은_하나만_만들고_삭제이력은_유지한다() throws Exception {
+		Long user = createUser(); Long original = recipe(user); Long old = post(user, original);
+		deletion.delete(user, old);
+		CountDownLatch start = new CountDownLatch(1);
+		Callable<String> task = () -> {
+			start.await();
+			try { post(user, original); return "success"; }
+			catch (BusinessException e) { return e.getErrorCode().name(); }
+		};
+		try (var pool = Executors.newFixedThreadPool(2)) {
+			var first = pool.submit(task); var second = pool.submit(task); start.countDown();
+			assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+					.containsExactlyInAnyOrder("success", "ALREADY_SHARED");
+		}
+		deleted(old);
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM shared_recipes WHERE recipe_id=? AND status='VISIBLE'", Long.class, original)).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM shared_recipes WHERE recipe_id=? AND status='DELETED'", Long.class, original)).isEqualTo(1);
 	}
 
 	@Test
@@ -345,7 +377,7 @@ class SharedRecipeDeletionApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 공유와삭제가_동시에실행돼도_같은주이력은_보존되고_재공유할수없다() throws Exception {
+	void 공유와삭제가_동시에실행되면_삭제커밋_전에는_거절하고_이후에는_새글로_공유한다() throws Exception {
 		Long user = createUser(); Long original = recipe(user); Long id = post(user, original);
 		CountDownLatch start = new CountDownLatch(1);
 		try (var pool = Executors.newFixedThreadPool(2)) {
@@ -356,9 +388,13 @@ class SharedRecipeDeletionApiTest extends IntegrationTestSupport {
 				catch (BusinessException e) { return e.getErrorCode().name(); }
 			});
 			start.countDown(); remove.get(10, TimeUnit.SECONDS);
-			assertThat(republish.get(10, TimeUnit.SECONDS)).isEqualTo("ALREADY_SHARED");
+			String result = republish.get(10, TimeUnit.SECONDS);
+			assertThat(result).isIn("published", "ALREADY_SHARED");
+			// 삭제 커밋 전 조회는 거절될 수 있지만, 삭제 완료 후에는 반드시 새 공유가 가능하다.
+			if ("ALREADY_SHARED".equals(result)) { post(user, original); }
 		}
-		deleted(id); assertThat(count("shared_recipes")).isEqualTo(1);
+		deleted(id); assertThat(count("shared_recipes")).isEqualTo(2);
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM shared_recipes WHERE recipe_id=? AND status='VISIBLE'", Long.class, original)).isEqualTo(1);
 		assertThat(count("shared_recipe_photo_deletions")).isZero();
 	}
 

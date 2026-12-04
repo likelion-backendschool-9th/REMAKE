@@ -47,6 +47,31 @@ export const P2_STATES: PreviewState[] = [
     ),
   },
   {
+    slug: "fridge-cook-feedback",
+    label: "p2-냉장고-레시피 추천 여부 (요리 차감 뒤, 보내기 꺼짐)",
+    route: "/user/fridge/ingredients?cookFeedbackRecipeId=1",
+    render: () => (
+      <FridgeContainer
+        ingredients={SAMPLE_INGREDIENTS}
+        notice={SAMPLE_NOTICE}
+        initialFeedbackRecipeId={1}
+      />
+    ),
+  },
+  {
+    slug: "fridge-cook-feedback-selected",
+    label: "p2-냉장고-레시피 추천 여부-선택 (추천해요)",
+    route: "/user/fridge/ingredients?cookFeedbackRecipeId=1",
+    render: () => (
+      <FridgeContainer
+        ingredients={SAMPLE_INGREDIENTS}
+        notice={SAMPLE_NOTICE}
+        initialFeedbackRecipeId={1}
+        initialFeedbackRecommended
+      />
+    ),
+  },
+  {
     slug: "fridge-location",
     label: "p2-냉장고-재료 위치",
     route: "/user/fridge/ingredients",
