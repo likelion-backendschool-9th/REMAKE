@@ -5,6 +5,7 @@ import { PatternsContainer } from "../../../user/receipt/patterns/_components/Pa
 import {
   SAMPLE_DAILY_ITEMS,
   SAMPLE_DISCARDED,
+  SAMPLE_DISCARDED_MANY,
   SAMPLE_EMPTY_DAY,
   SAMPLE_PATTERN,
 } from "../../../user/receipt/patterns/_lib/patterns";
@@ -224,6 +225,12 @@ export const P3_STATES: PreviewState[] = [
     label: "p3.4.1-이번 달 버린 식재료",
     route: DISCARDED_ROUTE,
     render: () => <DiscardedContainer discarded={SAMPLE_DISCARDED} />,
+  },
+  {
+    slug: "discarded-many",
+    label: "p3.4.1-이번 달 버린 식재료-120건 (50줄씩 나눠 그리기, 피그마 없음)",
+    route: DISCARDED_ROUTE,
+    render: () => <DiscardedContainer discarded={SAMPLE_DISCARDED_MANY} />,
   },
   {
     slug: "discarded-skeleton",
