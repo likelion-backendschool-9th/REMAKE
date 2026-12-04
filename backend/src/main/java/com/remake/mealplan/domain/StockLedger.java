@@ -3,6 +3,7 @@ package com.remake.mealplan.domain;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -78,42 +79,74 @@ public final class StockLedger {
 		return result;
 	}
 
-	/** 그날 칸들을 배정한 새 장부. 칸 하나라도 배정할 수 없으면 비어 있다(장부는 그대로). */
-	Optional<StockLedger> reserveDay(List<PlannedSlot> slots) {
+	/**
+	 * 그날 칸들을 배정한 새 장부와 배정한 칸들. 칸 하나라도 배정할 수 없으면 비어 있다(장부는 그대로).
+	 * 배정한 칸의 재료는 같은 이름 다른 줄로 옮겨졌으면 그 줄 id로 바뀌어 있다(tryClaim).
+	 */
+	Optional<DayReservation> reserveDay(List<PlannedSlot> slots) {
 		StockLedger next = copy();
+		List<PlannedSlot> reserved = new ArrayList<>();
 		for (PlannedSlot slot : slots) {
-			if (!next.tryClaim(slot.date(), slot.ingredients())) {
+			Optional<List<SlotIngredient>> claimed = next.tryClaim(slot.date(), slot.ingredients());
+			if (claimed.isEmpty()) {
 				return Optional.empty();
 			}
+			reserved.add(new PlannedSlot(slot.date(), slot.mealType(), claimed.get()));
 		}
-		return Optional.of(next);
+		return Optional.of(new DayReservation(next, reserved));
+	}
+
+	/** 하루를 배정한 장부와 그날 칸들(재료 id는 실제로 배정한 줄). */
+	record DayReservation(StockLedger ledger, List<PlannedSlot> slots) {
 	}
 
 	/**
-	 * 칸 하나를 배정한다. 냉장고 재료를 1개 이상 써야 하고(양이 있는 것), 쓰는 냉장고 재료마다 남은 양 안이어야 한다.
-	 * 장부에 없는 냉장고 재료(기한 지남, 없는 id)나 칸 날짜 전에 소비기한이 끝나는 재료를 쓰면 배정할 수 없다.
+	 * 칸 하나를 배정하고 배정한 재료 줄을 돌려준다. 냉장고 재료를 1개 이상 써야 하고(양이 있는 것), 쓰는 냉장고 재료마다 남은 양
+	 * 안이어야 한다. 장부에 없는 냉장고 재료(기한 지남, 없는 id)를 쓰면 배정할 수 없다.
 	 * 기한은 양이 없거나 꼬집·약간인 줄도 본다(기한 지난 재료는 조금이라도 식단에 넣지 않는다). 양은 양이 있는 줄만 뺀다.
+	 *
+	 * <p>같은 이름 다른 줄로 넘기기(C1, 12-02): 연결된 줄이 모자라거나 칸 날짜 전에 기한이 끝나면, 이름이 같은 다른 냉장고 줄 중
+	 * 단위를 바꿔 셀 수 있고 그 칸에 쓸 수 있는 줄(기한이 가장 빠른 것)에서 뺀다. 영수증과 직접 등록으로 같은 재료가 두 줄이면
+	 * AI나 이름 연결(MealPlanStockReader.relinkFridgeByName)이 빈 줄을 골라도 남은 줄이 있는 한 자르지 않으려는 것이다.
+	 * 한 재료 줄은 냉장고 한 줄에서만 뺀다(레시피 재료 줄 하나에 냉장고 id가 하나라 나눠 쓰지 않는다).
 	 */
-	private boolean tryClaim(LocalDate slotDate, List<SlotIngredient> ingredients) {
+	private Optional<List<SlotIngredient>> tryClaim(LocalDate slotDate, List<SlotIngredient> ingredients) {
 		boolean usesFridge = false;
+		List<SlotIngredient> claimed = new ArrayList<>(ingredients.size());
 		for (SlotIngredient ingredient : ingredients) {
 			if (!ingredient.usesFridge()) {
+				claimed.add(ingredient);
 				continue;
 			}
-			Stock stock = stocks.get(ingredient.fridgeIngredientId());
-			if (stock == null || stock.expiresBefore(slotDate)) {
-				return false;
+			Stock linked = stocks.get(ingredient.fridgeIngredientId());
+			if (linked == null) {
+				return Optional.empty();
 			}
-			if (!ingredient.isMeasured()) {
-				continue;
+			Optional<Stock> serving = linked.canServe(slotDate, ingredient)
+					? Optional.of(linked)
+					: sameNameStock(linked, slotDate, ingredient);
+			if (serving.isEmpty()) {
+				return Optional.empty();
 			}
-			if (!stock.canClaim(ingredient)) {
-				return false;
+			Stock stock = serving.get();
+			if (ingredient.isMeasured()) {
+				stock.claim(ingredient);
+				usesFridge = true;
 			}
-			stock.claim(ingredient);
-			usesFridge = true;
+			claimed.add(stock == linked ? ingredient : ingredient.withFridge(stock.source().ingredientId()));
 		}
-		return usesFridge;
+		return usesFridge ? Optional.of(claimed) : Optional.empty();
+	}
+
+	/** 연결된 줄과 이름이 같은 다른 줄 중 이 재료를 그 칸에 쓸 수 있는 것(기한이 가장 빠른 것). 양은 같은 종류 단위로 셀 수 있어야 한다. */
+	private Optional<Stock> sameNameStock(Stock linked, LocalDate slotDate, SlotIngredient ingredient) {
+		String name = linked.source().name().strip();
+		return stocks.values().stream()
+				.filter(stock -> stock != linked)
+				.filter(stock -> stock.source().name().strip().equals(name))
+				.filter(stock -> !ingredient.isMeasured() || stock.sameDimension(ingredient).isPresent())
+				.filter(stock -> stock.canServe(slotDate, ingredient))
+				.min(Comparator.comparing(stock -> stock.source().expirationDate()));
 	}
 
 	/** 이미 있는 칸의 배정량을 뺀다. 남은 양을 넘어도 그대로 뺀다(남은 양은 0 아래로 내려가지 않는다). */
@@ -173,6 +206,11 @@ public final class StockLedger {
 			return source.expirationDate().isBefore(slotDate);
 		}
 
+		/** 이 재료를 그 칸에 쓸 수 있는지: 칸 날짜까지 기한이 남고, 양이 있는 줄이면 남은 양 안이다. */
+		boolean canServe(LocalDate slotDate, SlotIngredient ingredient) {
+			return !expiresBefore(slotDate) && (!ingredient.isMeasured() || canClaim(ingredient));
+		}
+
 		boolean canClaim(SlotIngredient ingredient) {
 			BigDecimal remaining = remaining();
 			return sameDimension(ingredient)
@@ -185,7 +223,7 @@ public final class StockLedger {
 		}
 
 		/** 같은 종류 단위면 기준 단위로 바꾼 필요량, 계산할 수 없으면 비어 있다. */
-		private Optional<BigDecimal> sameDimension(SlotIngredient ingredient) {
+		Optional<BigDecimal> sameDimension(SlotIngredient ingredient) {
 			return StockUnits.toBase(ingredient.amount(), ingredient.unit())
 					.filter(need -> need.dimension() == base.dimension())
 					.map(BaseAmount::amount);

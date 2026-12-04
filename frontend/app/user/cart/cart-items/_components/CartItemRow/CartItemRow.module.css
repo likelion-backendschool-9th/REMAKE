@@ -1,4 +1,4 @@
-/* 피그마 p7 장바구니 리스트: 위아래 5, 체크박스-그림 10, 그림-글 5, 글 줄 사이 2, 오른쪽 "수량 변경" */
+/* 피그마 p7 장바구니 리스트: 위아래 5, 체크박스-그림 10, 그림-글 5, 오른쪽 [레시피 확인]/[리스트 닫기] */
 .item {
   display: flex;
   flex-direction: column;
@@ -35,21 +35,6 @@
   object-fit: contain;
 }
 
-.text {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.recipe {
-  overflow: hidden;
-  color: var(--color-text-assist);
-  font: var(--font-assist);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .name {
   overflow: hidden;
   color: var(--color-text-title);
@@ -58,39 +43,14 @@
   white-space: nowrap;
 }
 
-/* 같은 재료 묶음의 펼치기 버튼. 줄 높이 안에서 누르기 쉽게 32×32 */
-.expand {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-text-body);
-  cursor: pointer;
-}
-
-.arrow {
-  width: 1.25rem;
-  height: 1.25rem;
-  transition: transform 0.15s ease;
-}
-
-.expand[aria-expanded="true"] .arrow {
-  transform: rotate(180deg);
-}
-
-/* 펼친 레시피별 줄: 그림 시작선(체크박스 20 + 간격 10)에 맞춘다 */
+/* 펼친 레시피별 줄(피그마 p7-장바구니-레시피 리스트 펼치기 6293-4911): 화면 폭 회색 띠(bg/subtle), 여백 12/16, 줄 높이 40.
+   재료 줄 아래 10(줄 여백 5 + 5), 다음 재료 줄과는 피그마처럼 붙인다(목록 간격 15 - 10 + 줄 여백 5) */
 .recipes {
   display: flex;
   flex-direction: column;
-  gap: var(--space-8);
-  margin: var(--space-6) 0 0 1.875rem;
-  padding: var(--space-4) 0 var(--space-4) var(--space-10);
-  border-left: 2px solid var(--color-border-default);
+  margin: 0.3125rem calc(-1 * var(--layout-gutter)) -0.625rem;
+  padding: var(--space-12) var(--layout-gutter);
+  background: var(--color-bg-subtle);
   list-style: none;
 }
 
@@ -99,25 +59,39 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-8);
+  min-height: 2.5rem;
 }
 
+/* 레시피 이름(text/body)·수량(text/assist): Remake/content, 사이 7 */
 .recipeText {
   display: flex;
-  align-items: baseline;
-  gap: var(--space-6);
+  align-items: center;
+  gap: 0.4375rem;
   min-width: 0;
+  font: var(--font-content);
 }
 
 .recipeTitle {
   overflow: hidden;
   color: var(--color-text-body);
-  font: var(--font-assist);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .recipeAmount {
   flex: none;
-  color: var(--color-text-title);
+  color: var(--color-text-assist);
+}
+
+/* [레시피 확인]/[리스트 닫기](피그마 6293-4922): 여백 6/8. 공용 작은 버튼(6/10)보다 먼저 적용되도록 부모 클래스를 붙인다 */
+.row .recipeToggle {
+  padding: var(--space-6) var(--space-8);
+}
+
+/* [레시피 삭제]: 빨강 텍스트 버튼, Remake/assist(12). 피그마처럼 오른쪽 끝에서 7 안쪽(위 [레시피 확인] 아래 가운데쯤).
+   공용 텍스트 버튼 글자 크기보다 먼저 적용되도록 부모 클래스를 붙인다 */
+.recipeRow .deleteRecipe {
+  flex: none;
+  margin-right: 0.4375rem;
   font: var(--font-assist);
 }

@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
 
 import type { ReceiptCapture } from "./capture";
 import type { ReceiptScanResponse } from "./queries";
-import type { ScanItem, ScanResult, toReceiptPayload } from "./scan";
+import type { ScanInfoEdit, ScanItem, ScanResult, toReceiptPayload } from "./scan";
 
 export type ReceiptScanState =
   | { status: "idle" | "pending"; data?: never; error?: never }
@@ -28,8 +28,11 @@ export const ReceiptScanContext = createContext<{
   editItem: (index: number, item: ScanItem) => void;
   deleteItem: (index: number) => void;
   addItem: (item: ScanItem) => void;
+  /** 매장명 또는 구매일을 고친다(p3.3 매장명·구매일 수정 시트, #321) */
+  editInfo: (info: ScanInfoEdit) => void;
   showError: (error: unknown) => void;
   startScan: (capture: ReceiptCapture) => void;
+  markResultEditable: () => void;
 } | null>(null);
 
 /** 등록 전의 OCR 응답과 편집 상태. 영속 저장하지 않는다. */

@@ -17,6 +17,10 @@ interface CartItemJpaRepository extends JpaRepository<CartItemJpaEntity, Long> {
 	@Query("select c from CartItemJpaEntity c where c.userId = :userId order by c.id")
 	List<CartItemJpaEntity> findAllOwnedForUpdate(@Param("userId") Long userId);
 
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select c from CartItemJpaEntity c where c.userId = :userId and c.recipeId = :recipeId order by c.id")
+	List<CartItemJpaEntity> findRecipeOwnedForUpdate(@Param("userId") Long userId, @Param("recipeId") Long recipeId);
+
 	long countByUserId(Long userId);
 
 	void deleteByUserId(Long userId);

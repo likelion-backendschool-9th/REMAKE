@@ -1,6 +1,7 @@
 // 백엔드 오류 code → 화면 문구. 문구는 docs/agent/spec/errors.md의 제안 문구를 따른다(화면에서 바꿀 수 있고 code는 바뀌지 않음).
 // 화면은 서버 message가 아니라 이 표를 쓴다. 모르는 code는 INTERNAL_ERROR 문구로 보인다(blueprint §10).
-// 보류 중인 code(ACCOUNT_SUSPENDED)와 화면에 보이지 않는 code(TOKEN_EXPIRED, EVENT_BATCH_TOO_LARGE)만 넣지 않는다.
+// 화면에 보이지 않는 code(TOKEN_EXPIRED, EVENT_BATCH_TOO_LARGE)만 넣지 않는다.
+// ACCOUNT_SUSPENDED는 로그인·refresh·보호 API에서 로그인 풀림과 함께 안내한다(#548). 정지 전용 화면(추가 페이지 15)은 보류.
 
 import { isApiError } from "@/lib/api/errors";
 
@@ -24,6 +25,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   OAUTH_FAILED: "로그인에 실패했어요. 다시 시도해 주세요",
   OAUTH_PROVIDER_UNSUPPORTED: "지원하지 않는 로그인 방식이에요",
   REFRESH_TOKEN_INVALID: "로그인 시간이 만료됐어요. 다시 로그인해 주세요",
+  ACCOUNT_SUSPENDED: "이용이 제한된 계정입니다",
   REAUTH_ACCOUNT_MISMATCH: "지금 로그인한 계정으로 다시 인증해 주세요",
   ACCOUNT_EMAIL_MISSING: "인증번호를 보낼 이메일이 없어요",
   DELETION_CODE_INVALID: "인증번호가 맞지 않아요",
