@@ -10,6 +10,7 @@ import java.util.Base64;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -18,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
-import com.remake.recipe.application.port.in.GetRecipeForSharingUseCase;
+import com.remake.recipe.application.port.in.GetRecipeIngredientSummariesUseCase;
 import com.remake.recipe.domain.IngredientSummary;
 import com.remake.share.application.port.in.GetSharedRecipeRankingUseCase;
 import com.remake.share.application.port.out.LoadSharedRecipeRankingPort;
@@ -35,7 +36,7 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 	private final LoadSharedRecipeRankingPort rankings;
-	private final GetRecipeForSharingUseCase recipes;
+	private final GetRecipeIngredientSummariesUseCase recipes;
 	private final Clock clock;
 	private final SharedRankingSnapshotPort snapshots;
 
@@ -43,8 +44,9 @@ class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 	public WeeklyTop weeklyTop() {
 		var rows = rankings.popular(SharedRecipe.weekStart(clock), now(), "", 0,
 				SharedRecipeRankingPolicy.TOP_LIMIT);
+		var summaries = summaries(rows.getContent());
 		return new WeeklyTop(rows.getContent().stream().map(row -> {
-			var summary = summary(row);
+			var summary = summary(row, summaries);
 			return new TopItem(row.rank(), row.id(), row.title(), imageUrl(row), summary.summary(),
 					summary.extraCount());
 		}).toList());
@@ -61,7 +63,7 @@ class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 		var rows = "popular".equals(sort) ? rankings.popularListing(weekStart, now(), search, page, size)
 				: rankings.latest(search, page, size);
 		return new Ranking(SharedRecipeRankingPolicy.weekLabel(weekStart.toLocalDate()),
-				rows.getContent().stream().map(this::item).toList(), page, size, rows.getTotalElements(),
+				items(rows.getContent()), page, size, rows.getTotalElements(),
 				rows.hasNext());
 	}
 
@@ -145,7 +147,7 @@ class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 		}
 		long total = rows.size() + rankings.countUnranked(snapshot.weekStart(), now(), snapshot.createdAt(), search, snapshot.id());
 		return new Ranking(SharedRecipeRankingPolicy.weekLabel(snapshot.weekStart().toLocalDate()),
-				selected.stream().map(this::item).toList(), 0, size, total, next != null, next);
+				items(selected), 0, size, total, next != null, next);
 	}
 
 	private Ranking latestCursor(String search, String queryHash, String cursor, int size) {
@@ -177,7 +179,7 @@ class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 					("l|" + last.sharedAt() + "|" + last.id() + "|" + queryHash).getBytes(StandardCharsets.UTF_8));
 		}
 		return new Ranking(SharedRecipeRankingPolicy.weekLabel(SharedRecipe.weekStart(clock).toLocalDate()),
-				selected.stream().map(this::item).toList(), 0, size,
+				items(selected), 0, size,
 				rankings.latest(search, 0, 1).getTotalElements(), hasNext, next);
 	}
 
@@ -195,15 +197,30 @@ class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 		snapshots.deleteBefore(now().minusHours(24));
 	}
 
-	private Item item(Row row) {
-		var summary = summary(row);
+	private List<Item> items(List<Row> rows) {
+		var summaries = summaries(rows);
+		return rows.stream().map(row -> item(row, summaries)).toList();
+	}
+
+	private Item item(Row row, Map<Long, IngredientSummary> summaries) {
+		var summary = summary(row, summaries);
 		return new Item(row.id(), row.rank(), SharedRecipeRankingPolicy.rankChange(row.rank(), row.previousRank()),
 				row.title(), imageUrl(row), summary.summary(), summary.extraCount(), row.sharedAt());
 	}
 
-	private IngredientSummary summary(Row row) {
-		return IngredientSummary.of(recipes.getSharedContent(row.recipeId()).ingredients().stream()
-				.map(ingredient -> ingredient.name()).toList());
+	private Map<Long, IngredientSummary> summaries(List<Row> rows) {
+		if (rows.isEmpty()) {
+			return Map.of();
+		}
+		return recipes.getIngredientSummaries(rows.stream().map(Row::recipeId).distinct().toList());
+	}
+
+	private IngredientSummary summary(Row row, Map<Long, IngredientSummary> summaries) {
+		var summary = summaries.get(row.recipeId());
+		if (summary == null) {
+			throw new BusinessException(ErrorCode.RECIPE_NOT_FOUND);
+		}
+		return summary;
 	}
 
 	private String imageUrl(Row row) {
