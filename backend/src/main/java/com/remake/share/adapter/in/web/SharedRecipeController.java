@@ -93,10 +93,19 @@ public class SharedRecipeController {
 	@Operation(summary = "공유 레시피 랭킹", description = "popular는 이번 주 유효 저장이 1건 이상인 공개 글의 TOP 100 안에서 제목을 검색하며 전체 순위를 유지합니다. latest는 저장 수와 관계없이 전체 공개 글의 공유 시각순이며 rank·rankChange는 null입니다. rankChange는 지난주 순위 - 현재 순위입니다.")
 	@GetMapping("/ranking")
 	public GetSharedRecipeRankingUseCase.Ranking ranking(
+			@LoginUserId Long userId,
 			@Parameter(schema = @Schema(allowableValues = {"popular", "latest"}, defaultValue = "popular"))
 			@RequestParam(defaultValue = "popular") String sort,
 			@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") int page,
-			@RequestParam(defaultValue = "20") int size) {
+			@RequestParam(defaultValue = "20") int size,
+			@Parameter(description = "생략하면 기존 offset. 빈 문자열이면 새 cursor 조회. 이후 nextCursor를 그대로 전달. 인기순 순서는 24시간 고정. 만료·조건 불일치는 INVALID_INPUT으로 처음부터 다시 조회.")
+			@RequestParam(required = false) String cursor) {
+		if (cursor != null) {
+			if (page != 0) {
+				throw new BusinessException(ErrorCode.INVALID_INPUT);
+			}
+			return rankings.rankingCursor(userId, sort, q, cursor, size);
+		}
 		return rankings.ranking(sort, q, page, size);
 	}
 
@@ -106,7 +115,7 @@ public class SharedRecipeController {
 		return saveSharedRecipe.save(userId, id);
 	}
 
-	@Operation(summary = "공유 레시피 저장 취소", description = "원본의 내 저장만 취소하고 장바구니와 수정 수량을 유지합니다. 반복 취소도 성공합니다.")
+	@Operation(summary = "공유 레시피 저장 취소", description = "원본의 내 저장과 연결 장바구니를 함께 삭제하고 cartRemovedCount를 반환합니다. 반복 취소는 0건으로 성공합니다.")
 	@DeleteMapping("/{id}/save")
 	public SaveSharedRecipeUseCase.UnsaveResult unsave(@LoginUserId Long userId, @PathVariable Long id) {
 		return saveSharedRecipe.unsave(userId, id);

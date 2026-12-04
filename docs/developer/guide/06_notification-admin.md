@@ -25,7 +25,7 @@
 | 알림 종류 | 소비기한 임박(EXPIRY_SOON), 기한 지난 재료(EXPIRED), 식단표 완성(MEAL_PLAN_COMPLETED), 식단표 생성 실패(MEAL_PLAN_FAILED) 네 가지 | 확정 |
 | 알림 문구 | "OO의 소비기한이 얼마 남지 않았어요. 제품의 포장지에서 사용 기한을 확인해 주세요", "기한이 지난 재료 N개가 있어요. 냉장고를 확인해 주세요". 식단표(05): "11월 24일부터 5일치 식단표가 완성됐어요"(제안), "식단표를 만들지 못했어요. 잠시 후 다시 만들어 주세요. 생성 횟수는 차감되지 않았어요", "냉장고 재료가 부족해 식단표를 만들지 못했어요. 생성 횟수는 차감되지 않았어요" | 확정 / 완성 문구는 제안 |
 | 채널 | 앱 안에서만(상단 알림 띠·알림 화면). 기기 푸시 없음 | 확정 |
-| 알림 띠 | 모든 탭 화면 상단에 최신 알림 한 줄 + 안 읽은 개수 빨간 숫자. 누르면 알림 화면 | 확정 |
+| 알림 띠 | 모든 탭 화면 상단에 최신 알림 문구 + 안 읽은 개수 빨간 숫자. 안 읽은 알림이 2건 이상이면 최신 최대 5건을 세로 페이드로 순환(API 43 `unreadMessages`). 누르면 알림 화면 | 확정 |
 | 알림 화면 | 오늘·1일 전·2일 전 묶음. 소비기한 알림 항목은 누르는 동작 없음. 식단표 완성 알림은 p5에서 그 식단표 시작일, 실패 알림은 식단표 생성 설정 화면으로 이동. 회색 글자는 읽음 표시가 아니라 글자 색 | 확정 |
 | 읽음 처리 | 알림 화면을 열면 모두 읽음. 개별 읽음·모두 읽음 버튼 없음 | 확정 |
 | 빈 화면 | 알림 0건 빈 화면(추가 예정) | 화면 대기 |
@@ -65,7 +65,7 @@
 
 | 번호 | 메서드 | 경로 | 설명 | 요청 | 응답 | 관련 테이블 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 43 | GET | `/user/notifications/summary` | 가장 최근 알림 문구와 안 읽은 수(11/21 답 30) | `-` | `200 { latestMessage, unreadCount }` | notifications |
+| 43 | GET | `/user/notifications/summary` | 가장 최근 알림 문구, 안 읽은 수, 안 읽은 문구 최대 5건(띠 페이드용) | `-` | `200 { latestMessage, unreadCount, unreadMessages: string[] }` | notifications |
 | 44 | GET | `/user/notifications` | 알림 목록(최근 것부터). 종류 EXPIRY_SOON·EXPIRED·MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED. 소비기한 알림은 누르는 동작 없음, 식단표 완성은 p5 시작일(`mealPlanId`), 실패는 생성 설정 화면. 이 목록을 불러오면 안 읽은 알림이 모두 읽음이 됨(따로 읽음 처리 API 없음, API 답 4) | `?page=0&size=20` | `200 { content: [{ id, type, message, mealPlanId, createdAt }], page, size, totalElements, hasNext }`(`mealPlanId`는 MEAL_PLAN_COMPLETED만, 나머지는 null) | notifications |
 
 기기 푸시가 없어 푸시 구독 API는 없어요.

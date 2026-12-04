@@ -75,7 +75,7 @@ class AutomaticCartDeductionTest extends IntegrationTestSupport {
 		assertThat(amount(foreign)).isEqualByComparingTo("4");
 		assertThat(amount(name)).isEqualByComparingTo("4");
 		assertThat(amount(unit)).isEqualByComparingTo("1000");
-		assertThat(amount(spoon)).isEqualByComparingTo("1");
+		assertThat(amount(spoon)).isEqualByComparingTo("15");
 	}
 
 	@Test

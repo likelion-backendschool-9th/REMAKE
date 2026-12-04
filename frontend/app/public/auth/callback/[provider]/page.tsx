@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { isSocialProvider } from "../../_lib/recent-provider";
+import { isSocialProvider } from "@/lib/auth/oauth";
+
 import { OAuthCallbackContainer } from "./_components/OAuthCallbackContainer/OAuthCallbackContainer";
 
 export const metadata: Metadata = {

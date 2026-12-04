@@ -27,7 +27,7 @@ class HiddenSharedRecipeExpiryService implements ExpireHiddenSharedRecipesUseCas
 	@Override
 	@Transactional
 	public int expire() {
-		if (!policy.enabled()) { return 0; }
+		if (!policy.restrictionsActive()) { return 0; }
 		// 운영자 처리·작성자 삭제·주간 확정과 동일한 잠금 순서를 유지한다.
 		management.lockDeletionAndSettlement();
 		LocalDateTime now = LocalDateTime.now(clock);

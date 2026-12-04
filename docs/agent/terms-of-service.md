@@ -23,7 +23,7 @@ The Service provides:
 
 1. Logging in with a Kakao, Naver, or Google account means the user agrees to these terms and has checked the privacy policy, and creates an account. The terms and the privacy policy can be read on the login screen.
 2. Logins with different social accounts are different accounts. Accounts are not merged.
-3. Users can delete their account at any time in Settings > Delete account. Deletion removes fridge ingredients, receipts, meal plans, cart, notifications, and the like. Recipes posted to the sharing space and not deleted stay as anonymous posts. An active premium subscription ends immediately.
+3. Users may withdraw in Settings > Delete account. Fridge ingredients, receipts, meal plans, cart, notifications and similar data are deleted; undeleted VISIBLE shared posts stay anonymous. If operator-hidden posts exist and the post-2027-01-01 hidden retention rules apply, their nonpublic status and cleanup deadline persist. Active premium subscriptions end immediately.
 
 ## Article 4. Usage limits
 
@@ -46,12 +46,14 @@ Generation limits by plan are below. Receipt scans have no limit.
 
 ## Article 6. Sharing space
 
-1. Only recipes made in the Service can be posted, with one cooking photo and a title.
-2. Posts do not show author information.
-3. The following may not be posted: offensive images, advertising titles, dangerous recipes, photos or text that infringe others' rights.
-4. Users can report a post with the flag button (once per post); the Operator reviews it and may hide the post.
-5. Rights to posted photos and text stay with the author, who agrees to their display within the Service. Authors can delete their posts at any time. Posts not deleted before account deletion stay as anonymous posts.
-6. If the Operator confirms a report as a rule violation, use is restricted by the number of violations:
+1. Only Service-generated recipes may be shared, with one cooking photo and a title.
+2. Author information is not shown.
+3. Offensive images, advertising titles, dangerous recipes and content infringing others' rights are prohibited.
+4. Users may report once per post. The Operator may hide a post after confirming a violation. Report submission alone does not restrict author editing/deletion.
+5. Rights remain with the author, who agrees to display within the Service. Authors may delete their VISIBLE posts. Operator-hidden posts leave the public list; authors may delete them until 1 January 2027.
+6. From 1 January 2027, operator-hidden posts cannot be edited or deleted by the author.
+7. From 1 January 2027, the system removes hidden shared titles/photos once 30 days have elapsed since the first operator hide time. Posts hidden before that date follow the same rule. Retain the existing minimum report-result/sanction/weekly-sharing/ranking/reward and relational history. Withdrawal neither republishes the post nor extends the deadline.
+8. Operator-confirmed violations incur the unchanged sanctions in the following table. After a finite sanction ends, eligible new sharing is allowed again unless another restriction applies, but the offending post is not automatically republished. Permanent account suspension has no automatic end.
 
 | Violation | Restriction |
 | --- | --- |
@@ -74,34 +76,25 @@ The Operator is not liable for damage caused by natural disasters, user fault, o
 
 ## Article 10. Changes to the terms
 
-Changes are announced in the Service 7 days before they take effect (30 days for changes unfavorable to users).
+Changes are announced in the Service 7 days before they take effect (30 days for changes unfavorable to users). Article 6 paragraphs 6–7 take effect on 1 January 2027, announced with this 2 December 2026 revision.
 
 ## Article 11. Disputes
 
 These terms follow the laws of the Republic of Korea. Contact: sjsk3358@gmail.com
 
-- Effective date: December 1, 2026
+- Effective date: December 2, 2026
 
-## Approved revision — hidden shared posts (#463, 2026-12-01)
+## #473 portfolio-test application record
 
-This is an approved revision awaiting activation, not the currently effective public terms. Preserve the current text above and the current public frontend export. After #464/#465 implementation, the existing Article 10 notice process and an effective date are confirmed, activate this wording and frontend/lib/legal/terms-of-service.ts TERMS_OF_SERVICE_REVISION. Do not backdate activation to the decision date.
+On 2 December 2026 the requester relayed an oral agreement with the Operator (Junho Lee). Apply this revision for the portfolio test with document effective date 2 December 2026 (deployment date). Unfavorable Article 6 paragraphs 6–7 are announced on that date and take effect on 1 January 2027 (30-day notice). Set `remake.share.hidden-post-policy.restrictions-effective-on` to the same date. After deployment, `enabled` stays true to preserve first-hide timestamp validation. The requester will update the Notion originals separately.
 
-### Replacement for Article 3, paragraph 3
+### Previous wording (displayed effective date: December 2, 2026)
 
-Users may withdraw in Settings > Delete account. Fridge ingredients, receipts, meal plans, cart, notifications and similar data are deleted; undeleted VISIBLE shared posts stay anonymous. Operator-hidden posts remain nonpublic with their original 30-day cleanup deadline. Active premium subscriptions end immediately.
+3. Users can delete their account at any time in Settings > Delete account. Deletion removes fridge ingredients, receipts, meal plans, cart, notifications, and the like. Recipes posted to the sharing space and not deleted stay as anonymous posts. An active premium subscription ends immediately.
 
-### Replace Article 6, paragraphs 1–6 with paragraphs 1–7 below
-
-1. Only Service-generated recipes may be shared, with one cooking photo and a title.
-2. Author information is not shown.
-3. Offensive images, advertising titles, dangerous recipes and content infringing others' rights are prohibited.
-4. Users may report once per post. The Operator may hide a post after confirming a violation. Report submission alone does not restrict author editing/deletion.
-5. Rights remain with the author, who agrees to display within the Service. Authors may delete their VISIBLE posts; after operator hiding they cannot edit or delete the hidden post.
-6. Retain the hidden shared title/photo privately for 30 days from the first operator hide time, then remove them through system cleanup. Retain the existing minimum report-result/sanction/weekly-sharing/ranking/reward and relational history. Withdrawal neither republishes the post nor extends the deadline.
-7. Operator-confirmed violations incur the unchanged sanction table above. After a finite sanction ends, eligible new sharing is allowed again unless another restriction applies, but the offending post is not automatically republished. Permanent account suspension has no automatic end.
-
-The existing sanction levels and durations are unchanged.
-
-- Revision effective date: pending notice and effective-date scheduling.
-
-Implementation status checked on 2026-12-02 (#466): backend #464 / PR #476, title/photo PATCH #455 / PR #459, and hidden FE #465 / PR #477 are merged into dev. Public mutation integration remains #299. Merge completion does not prove production activation or notice completion. #473 owns notice/effective dates, public-export switching and explicit policy activation; no effective date is assigned here.
+1. Only recipes made in the Service can be posted, with one cooking photo and a title.
+2. Posts do not show author information.
+3. The following may not be posted: offensive images, advertising titles, dangerous recipes, photos or text that infringe others' rights.
+4. Users can report a post with the flag button (once per post); the Operator reviews it and may hide the post.
+5. Rights to posted photos and text stay with the author, who agrees to their display within the Service. Authors can delete their posts at any time. Posts not deleted before account deletion stay as anonymous posts.
+6. If the Operator confirms a report as a rule violation, use is restricted by the number of violations:

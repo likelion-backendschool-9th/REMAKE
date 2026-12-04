@@ -9,6 +9,7 @@ import { parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
+import { SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
 import { Toast } from "@/components/Toast/Toast";
 import { useScreen } from "@/hooks/useScreen";
 import { useTimedToast } from "@/hooks/useTimedToast";
@@ -22,8 +23,11 @@ import {
   useSavedRecipesInfiniteQuery,
   useToggleFavoriteMutation,
 } from "@/lib/queries/recipes";
+import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
 import { RecipeGenerationStatus } from "../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
+import { RecipeQuotaSnackbar } from "../../../_components/RecipeQuotaSnackbar/RecipeQuotaSnackbar";
+import { markRecipeQuotaNotice } from "../../../_lib/quota-notice";
 import { CUSTOM_RECIPE_PATH, RECIPE_HOME_PATH, recipeResultPath } from "../../../_lib/recipe";
 import {
   SAVED_RECIPE_FILTER_VALUES,
@@ -49,6 +53,12 @@ type RecipesContainerProps = {
   notice?: { message: string; unreadCount: number };
   /** 빠른 레시피 생성 모달을 처음부터 연다. 미리보기용 */
   initialQuickModalOpen?: boolean;
+  /** 오늘 남은 레시피 생성 횟수. 미리보기용, 실제 화면은 API 27에서 받는다 */
+  remainingRecipes?: number;
+  /** 프리미엄 구독 중인지. 미리보기용, 실제 화면은 API 5 plan */
+  isPremium?: boolean;
+  /** 처음부터 횟수 소진 스낵바를 띄운다. 미리보기용(p4.1-레시피-생성 횟수 소진) */
+  initialQuotaSnackbar?: boolean;
   /** true면 빠른 생성(API 28)과 프로필(API 5)을 실제로 부른다. 미리보기(app/dev)는 false라 요청을 보내지 않는다 */
   live?: boolean;
 };
@@ -56,13 +66,17 @@ type RecipesContainerProps = {
 /**
  * p4.1 레시피. 위: 빠른·커스텀 레시피 생성 카드. 가운데: 금주의 레시피 TOP 3(전체 보기 → p4.1.4). 아래: 저장한 레시피
  * (전체·즐겨찾기·바로 가능, 최신 저장순, 줄을 누르면 레시피 상세).
- * 상태: 기본(p4.1-레시피) / 빠른 레시피 생성 모달 / 불러오는 중(p4.1-레시피-스켈레톤) / 빈 리스트(p4.1-레시피-빈 리스트).
+ * 상태: 기본(p4.1-레시피) / 빠른 레시피 생성 모달 / 불러오는 중(p4.1-레시피-스켈레톤) / 빈 리스트(p4.1-레시피-빈 리스트) /
+ * 생성 횟수 소진(p4.1-레시피-생성 횟수 소진: 두 카드의 화살표를 꺼진 색으로 두고, 누르면 모달·이동 대신 스낵바).
  */
 export function RecipesContainer({
   weeklyTop,
   savedRecipes,
   notice,
   initialQuickModalOpen = false,
+  remainingRecipes,
+  isPremium: isPremiumPreview = false,
+  initialQuotaSnackbar = false,
   live = false,
 }: RecipesContainerProps) {
   const router = useRouter();
@@ -75,6 +89,7 @@ export function RecipesContainer({
   /** 현재 화면에서 기다리고 있는 생성 요청이 있는지(이탈하면 바로 false로 풀어 즉시 재시도 가능) */
   const [isGenerating, setIsGenerating] = useState(false);
   const toast = useTimedToast<string>();
+  const quotaSnackbar = useTimedToast<true>(initialQuotaSnackbar || null, SNACKBAR_VISIBLE_MS);
   const mountedRef = useRef(false);
   /** 같은 렌더 틱 중복 클릭 방지용 활성 요청 플래그 */
   const activeRef = useRef(false);
@@ -97,6 +112,17 @@ export function RecipesContainer({
   // E39에 필요한 가구원 수·재료 보충 설정(API 5). 아직 못 불렀으면 1·false
   const { data: profile } = useProfileQuery({ enabled: live });
   const generateMutation = useGenerateRecipeMutation();
+  // 오늘 남은 생성 횟수(API 27). 받기 전에는 소진으로 보지 않는다(서버가 429로 막으면 소진 화면)
+  const quota = useUsageQuotasQuery({ enabled: live });
+  const remaining = live ? quota.data?.recipe.remaining : remainingRecipes;
+  const isQuotaExhausted = remaining === 0;
+  const isPremium = live ? profile?.plan === "PREMIUM" : isPremiumPreview;
+
+  /** 횟수를 다 썼으면 생성 카드 대신 스낵바(5초). 토스트와 겹치지 않게 토스트는 내린다 */
+  const showQuotaSnackbar = () => {
+    toast.dismiss();
+    quotaSnackbar.show(true);
+  };
 
   const startQuickGeneration = () => {
     if (!live || activeRef.current) return;
@@ -123,6 +149,8 @@ export function RecipesContainer({
           abortControllerRef.current = null;
           activeRef.current = false;
           setIsGenerating(false);
+          // 결과 화면에서 남은 횟수 토스트(0회면 스낵바)를 한 번 띄운다
+          markRecipeQuotaNotice(data.id);
           router.push(recipeResultPath(data.id));
         },
         onError: (error) => {
@@ -160,6 +188,7 @@ export function RecipesContainer({
           error={generationError}
           onRetry={startQuickGeneration}
           onBack={leaveGeneration}
+          isPremium={isPremium}
         />
         <ToastArea message={toast.value} isLeaving={toast.isLeaving} onLeft={toast.remove} />
       </>
@@ -188,19 +217,31 @@ export function RecipesContainer({
 
           <div className={styles.generators}>
             {/* 빠른 생성: 확인 모달 → 생성(API 28, 하루 횟수 차감) */}
+            {/* 횟수를 다 썼으면 화살표만 꺼진 색이고 누를 수 있다. 누르면 스낵바로 이유를 알린다 */}
             <button
               type="button"
               className={styles.generator}
               data-kind="quick"
-              aria-haspopup="dialog"
-              onClick={() => setIsQuickModalOpen(true)}
+              aria-haspopup={isQuotaExhausted ? undefined : "dialog"}
+              aria-disabled={isQuotaExhausted || undefined}
+              onClick={() => (isQuotaExhausted ? showQuotaSnackbar() : setIsQuickModalOpen(true))}
             >
               <GeneratorText
                 label="빠른 레시피 생성"
                 lines={["냉장고 재료 기반으로", "레시피 생성하기"]}
               />
             </button>
-            <Link href={CUSTOM_RECIPE_PATH} className={styles.generator} data-kind="custom">
+            <Link
+              href={CUSTOM_RECIPE_PATH}
+              className={styles.generator}
+              data-kind="custom"
+              aria-disabled={isQuotaExhausted || undefined}
+              onClick={(event) => {
+                if (!isQuotaExhausted) return;
+                event.preventDefault();
+                showQuotaSnackbar();
+              }}
+            >
               <GeneratorText
                 label="커스텀 레시피 생성"
                 lines={["사용자 취향 기반으로", "레시피 생성하기"]}
@@ -238,6 +279,13 @@ export function RecipesContainer({
       />
 
       <ToastArea message={toast.value} isLeaving={toast.isLeaving} onLeft={toast.remove} />
+
+      {/* 횟수 소진 스낵바: 피그마처럼 화면 아래 18 */}
+      <RecipeQuotaSnackbar
+        snackbar={quotaSnackbar}
+        isPremium={isPremium}
+        className={styles.snackbarArea}
+      />
     </>
   );
 }

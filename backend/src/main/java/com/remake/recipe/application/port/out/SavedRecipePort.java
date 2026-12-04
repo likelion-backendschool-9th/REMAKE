@@ -13,6 +13,9 @@ import com.remake.recipe.domain.SavedRecipeSort;
 /** 저장한 레시피(saved_recipes) 읽기·쓰기. 모두 회원 본인의 저장만 다룬다. */
 public interface SavedRecipePort {
 
+	/** 저장·취소의 경합을 같은 사용자/원본 레시피 키로 직렬화한다. */
+	void lock(Long userId, Long recipeId);
+
 	Optional<SavedRecipe> find(Long userId, Long recipeId);
 
 	/** 아직 저장하지 않았으면 넣고 true. 이미 있으면(동시에 두 번 눌러도) 아무것도 바꾸지 않고 false. */

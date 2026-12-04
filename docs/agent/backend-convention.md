@@ -47,7 +47,7 @@ Feature folders and tables (ERD v4):
 | `recipe` | recipes, recipe_ingredients, recipe_steps, saved_recipes |
 | `mealplan` | meal_plans, meal_plan_slots |
 | `cart` | cart_items |
-| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions |
+| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items |
 | `quota` | usage_logs, generation_quota_grants |
 | `notification` | notifications |
 | `event` | events |
@@ -60,8 +60,8 @@ Rules:
 - Services call only their own feature's `Port` interfaces and other features' `UseCase` interfaces.
 - Only JPA entities extend the shared base classes. Domain objects do not.
   - Tables whose values are updated (users, subscriptions, ingredients, meal_plans, meal_plan_slots, cart_items, shared_recipes) extend `BaseTimeEntity` (`created_at` + `updated_at`). Confirmed receipts are never edited, so `receipts` and `receipt_items` extend `BaseCreatedEntity`.
-  - All other tables extend `BaseCreatedEntity` (`created_at`).
-  - Join tables, reference data, and `events` extend neither. There is no daily aggregate table.
+  - Other JPA entities extend `BaseCreatedEntity` (`created_at`), except the rows listed below.
+  - Join tables, reference data, and `events` extend neither. Internal JDBC ranking snapshots (#398) also extend neither: sessions store Clock-based `created_at` explicitly, and immutable snapshot items have no auditing columns. There is no daily aggregate table.
 
 ### Using another feature's data
 
@@ -158,7 +158,7 @@ Use the same word in code, DB, and API.
 
 On success, return the Response DTO as-is without a wrapper. Never create success wrapper classes such as `ApiResponse` or `CommonResponse` (`{ data, meta }`, etc.). Distinguish success and failure by HTTP status code: 201 for creation, 204 for deletion without a body, 202 for accepted-now-processed-later (event collection and meal-plan generation), 200 for other successes.
 
-Paginate growing lists in this shape (`?page=0&size=20`, `PageResponse.from(page, XxxResponse::from)`). Do not use cursor pagination. Return fixed-size reference data (ingredient categories, etc.) as a plain array without paging.
+Paginate growing lists in this shape (`?page=0&size=20`, `PageResponse.from(page, XxxResponse::from)`). Exception: shared ranking (`GET /api/v1/user/shared-recipes/ranking`, #398 / PR #523) uses snapshot cursors for popular and shared-time/ID cursors for latest. Start with `cursor=&size=10`, then pass `nextCursor`; use `hasNext/nextCursor`, not `page` or `totalElements`, to continue. Omitted cursor retains legacy offset compatibility. See [domain rules](spec/domain-rules.md#sharing-weekly-recipes) for retention, visibility and restart behavior. Other lists retain offset pagination. Return fixed-size reference data (ingredient categories, etc.) as a plain array without paging.
 
 ```json
 { "content": [], "page": 0, "size": 20, "totalElements": 0, "hasNext": false }
@@ -238,6 +238,7 @@ Build new APIs by following the ingredient category list (`GET /api/v1/user/ingr
 | --- | --- | --- |
 | Expiry notifications | Daily 09:00 | `EXPIRY_SOON` (3 days or less, one per ingredient) and `EXPIRED` (one per day) (in-app only, no device push). Skip users with notifications off. Emit `ingredient_expired` and `notification_sent` |
 | Weekly ranking and reward | Monday 00:00 | Fix last week's TOP 100 in `shared_recipe_weekly_ranks` and give the authors of the top 3 recipes +10/+6/+3 recipe generations (valid one month), in one transaction. Rules in the [ERD](erd.md) table 22. Emit `weekly_reward_granted` |
+| Ranking snapshot cleanup | Hourly at minute 15, KST | Delete popular paging sessions created at least 24 hours ago and cascade their items (#398). No event |
 | Receipt cleanup | Daily early morning | Delete receipts older than 6 months by purchase date, with images and items |
 | Subscription auto-payment | Daily early morning | Charge ACTIVE subscriptions whose `next_billing_date` is on or before today (`<= today`, so a missed run is caught up) with the billingKey and extend one month; end CANCELED ones without charging. One run charges at most one period per subscription (further due periods wait for the next run). Charge outside the DB transaction (like first payment). Confirm failure only on Toss 4xx (`PAYMENT_FAILED`) or order lookup 404; lookup/decrypt/network upstream errors leave the subscription ACTIVE for retry. If charge succeeds but the save TX finds CANCELED/ENDED/due mismatch, cancel the Toss payment and do not renew. Isolate per-subscription errors so one failure does not stop the rest. On confirmed auto-payment failure, end the subscription immediately. Both endings set ENDED, clear `billing_key`, and set `users.plan` BASIC (11/24 payment terms). E88 `end_reason` uses `canceled` for both the scheduled end after cancel and the auto-payment failure path. Renewal keeps the signup day-of-month as the billing anchor (1/31 → 2/28 → 3/31) |
 | Event retention | Daily early morning | Delete raw events older than 180 days. No daily aggregation table |
