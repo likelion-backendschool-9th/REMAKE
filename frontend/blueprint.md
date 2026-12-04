@@ -319,8 +319,10 @@ Refer to the [Google SEO Starter Guide](https://developers.google.com/search/doc
   - That function calls `cacheLife("max")`. `sw.js` only changes per build; with the default profile (revalidate 15 minutes) the production server would retry bundling in the background, fail without esbuild, and log an error on every retry. The old `sw.js` keeps being served either way.
   - As a result `sw.js` is sent with `Cache-Control: s-maxage=2592000` (30 days). Browsers ignore `s-maxage`, but a shared cache (CDN or proxy cache) in front of the app would keep an old service worker after a deploy. Exclude `/serwist/` from any shared cache.
   - After changing the service worker or this route, check that `pnpm build` lists `/serwist/sw.js` as `●` and that `.next/server/app/serwist/sw.js.body` exists.
+- Runtime caching (`app/sw.ts`): same-origin `/api/` requests are always `NetworkOnly` and never stored (#188). The rule comes before Serwist's `defaultCache`, whose `/api/` rule would keep GET responses for 24 hours and serve them offline or after a 10-second timeout, showing the previous account's data after logout or an account switch. Other `defaultCache` rules (static assets, images, pages) stay as they are.
 - No device push. Notifications are in-app only: the top banner on every tab screen (API 43) and the notification screen (API 44). The service worker does not handle push or notification clicks.
-- Needed before the TWA release: 192/512 PNG icons, `public/.well-known/assetlinks.json` (app signing SHA-256), an HTTPS domain.
+- App icons (#188): `public/icons/icon-192.png`, `icon-512.png`, and `icon-maskable-512.png` are listed in `app/manifest.ts`; `app/apple-icon.png` (180) adds the iPhone home-screen icon and `app/favicon.ico` (16/32/48 PNG entries) the browser tab icon through the Next file convention. All come from Figma 디자인 시스템 > 앱 아이콘 (6318:5953: 1024×1024, white background filled to the edges, logo 780 wide inside the maskable safe zone), so the maskable icon is the same image. When the logo changes, export that frame at 1024 and regenerate all five files.
+- Still needed before the TWA release: `public/.well-known/assetlinks.json` (app signing SHA-256) and an HTTPS domain.
 
 ### 7.1 Back button closes sheets
 
