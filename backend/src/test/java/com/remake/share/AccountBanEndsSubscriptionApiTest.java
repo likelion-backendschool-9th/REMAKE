@@ -114,10 +114,11 @@ class AccountBanEndsSubscriptionApiTest extends IntegrationTestSupport {
 	}
 
 	private void assertSubscriptionEnded(Long userId, String endReason) {
-		assertThat(jdbcTemplate.queryForObject("SELECT status FROM subscriptions WHERE user_id = ?", String.class,
-				userId)).isEqualTo("ENDED");
-		assertThat(jdbcTemplate.queryForObject("SELECT billing_key FROM subscriptions WHERE user_id = ?", String.class,
-				userId)).isNull();
+		// billing_key는 null이라 queryForObject(String.class)가 EmptyResult로 터진다. 행 단위로 읽는다.
+		var row = jdbcTemplate.queryForMap(
+				"SELECT status, billing_key FROM subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT 1", userId);
+		assertThat(row.get("status")).isEqualTo("ENDED");
+		assertThat(row.get("billing_key")).isNull();
 		assertThat(jdbcTemplate.queryForObject("SELECT plan FROM users WHERE id = ?", String.class, userId))
 				.isEqualTo("BASIC");
 		String props = jdbcTemplate.queryForObject(
