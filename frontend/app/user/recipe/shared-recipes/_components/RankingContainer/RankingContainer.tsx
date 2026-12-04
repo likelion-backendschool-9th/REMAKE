@@ -247,7 +247,8 @@ function RankingView({
       <SelectSheet
         isOpen={isSortOpen}
         onClose={() => setIsSortOpen(false)}
-        title="레시피 정렬"
+        // 피그마 p4.1.4-이번 주 레시피 랭킹-바텀 시트(6353-4794): 제목 "정렬", 인기순·최신순 라디오 + 확인
+        title="정렬"
         options={RANKING_SORT_VALUES.map((value) => ({ value, label: RANKING_SORT_LABEL[value] }))}
         defaultValues={[sort]}
         onConfirm={([value]) => {
