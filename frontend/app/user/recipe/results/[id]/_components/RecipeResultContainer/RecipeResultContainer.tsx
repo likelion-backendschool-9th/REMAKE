@@ -7,6 +7,7 @@ import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { IconButton } from "@/components/IconButton/IconButton";
 import { ResultState } from "@/components/ResultState/ResultState";
+import { SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
@@ -14,6 +15,7 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
+import { useProfileQuery } from "@/lib/queries/profile";
 import {
   getRecipeMode,
   useRecipeDetailQuery,
@@ -26,14 +28,21 @@ import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 import { ReadingIndicator } from "../../../../_components/ReadingIndicator/ReadingIndicator";
 import { RecipeBody } from "../../../../_components/RecipeBody/RecipeBody";
 import { RecipeGenerationStatus } from "../../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
+import { RecipeQuotaSnackbar } from "../../../../_components/RecipeQuotaSnackbar/RecipeQuotaSnackbar";
 import { useStepReader } from "../../../../_hooks/useStepReader";
+import {
+  clearRecipeQuotaNotice,
+  markRecipeQuotaNotice,
+  peekRecipeQuotaNotice,
+  recipeQuotaLeftMessage,
+} from "../../../../_lib/quota-notice";
 import { RECIPE_HOME_PATH, recipePath, recipeResultPath } from "../../../../_lib/recipe";
 import { type RecipeResult, toRecipeResult } from "../../_lib/recipe-result";
 import { BookmarkIcon } from "../BookmarkIcon/BookmarkIcon";
 
 import styles from "./RecipeResultContainer.module.css";
 
-type ResultToast = { variant: "success" | "error"; message: string };
+type ResultToast = { variant: "default" | "success" | "error"; message: string };
 
 type RecipeResultContainerProps = {
   /** 생성 결과(API 28·29 응답, 상세와 같은 모양). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
@@ -42,6 +51,11 @@ type RecipeResultContainerProps = {
   remainingCount?: number;
   /** 주소의 레시피 id. 양의 정수가 아니면 null(잘못된 주소). live일 때만 쓴다 */
   recipeId?: number | null;
+  /**
+   * 생성·다시 받기 직후처럼 남은 횟수 알림을 처음부터 띄운다. 미리보기용.
+   * remainingCount가 1 이상이면 "레시피 N회 남았습니다" 토스트, 0이면 횟수 소진 스낵바
+   */
+  initialQuotaNotice?: boolean;
   /** true면 상세(API 30)·남은 횟수(API 27)·다시 받기(API 29)·저장/취소(API 34·35)를 실제로 부른다. 미리보기(app/dev)는 false라 요청을 보내지 않는다 */
   live?: boolean;
 };
@@ -58,10 +72,15 @@ export function RecipeResultContainer({
   recipe,
   remainingCount,
   recipeId = null,
+  initialQuotaNotice = false,
   live = false,
 }: RecipeResultContainerProps) {
   const router = useRouter();
-  const toast = useTimedToast<ResultToast>();
+  const previewNotice = !live && initialQuotaNotice ? remainingCount : undefined;
+  const toast = useTimedToast<ResultToast>(
+    previewNotice ? { variant: "default", message: recipeQuotaLeftMessage(previewNotice) } : null,
+  );
+  const quotaSnackbar = useTimedToast<true>(previewNotice === 0 || null, SNACKBAR_VISIBLE_MS);
   const mountedRef = useRef(false);
   /** 같은 렌더 틱 중복 클릭 방지용 활성 요청 플래그 */
   const activeRef = useRef(false);
@@ -90,6 +109,8 @@ export function RecipeResultContainer({
   // 생성 직후에는 캐시(setQueryData)를 바로 쓰고, 새로고침·직접 들어오면 API 30으로 불러온다
   const detailQuery = useRecipeDetailQuery(recipeId, { enabled: live && !recipe });
   const quotaQuery = useUsageQuotasQuery({ enabled: live && remainingCount === undefined });
+  // 프리미엄이면 횟수 소진 화면에 구독 안내를 두지 않는다(API 5 plan)
+  const { data: profile } = useProfileQuery({ enabled: live });
   const regenerateMutation = useRegenerateRecipeMutation();
   const saveMutation = useSaveRecipeMutation();
   const unsaveMutation = useUnsaveRecipeMutation();
@@ -101,6 +122,37 @@ export function RecipeResultContainer({
   );
   const effectiveRemainingCount =
     remainingCount ?? (live ? quotaQuery.data?.recipe.remaining : undefined);
+  const isPremium = profile?.plan === "PREMIUM";
+
+  // 생성·다시 받기로 횟수를 쓰고 이 화면에 왔으면, 성공 뒤 다시 받은 남은 횟수(API 27)를 한 번 알린다(#322).
+  // 1회 이상이면 "레시피 N회 남았습니다" 토스트, 0회면 횟수 소진 스낵바. 성공 전에 받아 둔 옛 값으로는 알리지 않는다
+  const quotaData = quotaQuery.data;
+  const quotaUpdatedAt = quotaQuery.dataUpdatedAt;
+  const isQuotaFetching = quotaQuery.isFetching;
+  const { show: showToast, dismiss: dismissToast } = toast;
+  const { show: showQuotaSnackbar } = quotaSnackbar;
+  useEffect(() => {
+    if (!live) return;
+    const notice = peekRecipeQuotaNotice(recipeId);
+    if (!notice || !quotaData || isQuotaFetching || quotaUpdatedAt < notice.at) return;
+    clearRecipeQuotaNotice(notice.recipeId);
+    const left = quotaData.recipe.remaining;
+    if (left === 0) {
+      dismissToast();
+      showQuotaSnackbar(true);
+    } else {
+      showToast({ variant: "default", message: recipeQuotaLeftMessage(left) });
+    }
+  }, [
+    live,
+    recipeId,
+    quotaData,
+    quotaUpdatedAt,
+    isQuotaFetching,
+    showToast,
+    dismissToast,
+    showQuotaSnackbar,
+  ]);
 
   const reader = useStepReader(effectiveRecipe?.steps);
   const isPlaying = reader.playingStepNo !== null;
@@ -206,6 +258,8 @@ export function RecipeResultContainer({
           abortControllerRef.current = null;
           activeRef.current = false;
           setIsRegenerating(false);
+          // 새 결과 화면에서 남은 횟수 토스트(0회면 스낵바)를 한 번 띄운다
+          markRecipeQuotaNotice(data.id);
           router.replace(recipeResultPath(data.id));
         },
         onError: (error) => {
@@ -246,6 +300,7 @@ export function RecipeResultContainer({
           onRetry={startRegenerate}
           onBack={leaveRegenerate}
           backLabel="기존 레시피로 돌아가기"
+          isPremium={isPremium}
         />
         <ToastArea toast={toast.value} isLeaving={toast.isLeaving} onLeft={toast.remove} />
       </>
@@ -343,6 +398,12 @@ export function RecipeResultContainer({
       )}
 
       <ToastArea toast={toast.value} isLeaving={toast.isLeaving} onLeft={toast.remove} />
+      {/* 마지막 횟수를 썼을 때 스낵바: 토스트와 같은 자리(아래 버튼 위) */}
+      <RecipeQuotaSnackbar
+        snackbar={quotaSnackbar}
+        isPremium={isPremium}
+        className={styles.toastArea}
+      />
     </>
   );
 }
