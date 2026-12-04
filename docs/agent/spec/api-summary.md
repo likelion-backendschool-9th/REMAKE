@@ -297,7 +297,7 @@ The 15 admin APIs that were on hold in the previous plan. Do not implement the r
 ## Open questions (do not decide in code; ask the PO)
 
 - Subscription cancellation screen details and integration: #170 (2026-11-27) confirms using the Figma cancellation screen; follow #169 rather than treating the screen choice as undecided.
-- What a sanctioned member sees in the app (sharing ban, account ban). Storage is decided (`user_sanctions`, 11/26); the app screens are on hold as "added page 15". Blocking is implemented in #231 (`SHARE_SUSPENDED` 403 on API 51 for sharing bans; `ACCOUNT_SUSPENDED` 403 on APIs 1, 2, and 51 for account bans). The sharing owner confirmed the API 51 contract; the login owner still has to confirm the full scope of the account ban, and blocking already-issued access tokens on other APIs is tracked in #448.
+- What a sanctioned member sees in the app (sharing ban, account ban). Storage is decided (`user_sanctions`, 11/26); the app screens are on hold as "added page 15". Blocking: #231 (`SHARE_SUSPENDED` 403 on API 51 for sharing bans; `ACCOUNT_SUSPENDED` 403 on APIs 1, 2, and 51 for account bans) and #448 A (authenticated requests check active `ACCOUNT_BAN` and return `ACCOUNT_SUSPENDED`, with allowlist for logout, account deletion, subscription cancel/refund, and owner shared-recipe DELETE).
 - Which E88 `end_reason` value marks an auto-payment failure ending?
 
 ## Decided (do not reopen in code)
