@@ -66,12 +66,17 @@ class UsageLogPersistenceAdapter implements UsageLogPort, DeleteUsageLogsForUser
 	/**
 	 * users 행을 잠그지 않고(다른 기능의 테이블) 트랜잭션 단위 권고 잠금을 건다. 트랜잭션이 끝나면 저절로 풀린다.
 	 * 다른 사용자끼리는 서로 기다리지 않는다.
+	 * {@code pg_advisory_xact_lock} 두 번째 키는 int4라, int 범위를 넘는 id는 잠금 없이 넘어간다
+	 * (호출 측 존재 확인이 {@code USER_NOT_FOUND} 등으로 처리).
 	 */
 	@Override
 	public void lockUser(Long userId) {
+		if (userId == null || userId < 1L || userId > Integer.MAX_VALUE) {
+			return;
+		}
 		entityManager.createNativeQuery("SELECT pg_advisory_xact_lock(:namespace, :userId)")
 				.setParameter("namespace", QUOTA_LOCK_NAMESPACE)
-				.setParameter("userId", Math.toIntExact(userId))
+				.setParameter("userId", userId.intValue())
 				.getSingleResult();
 	}
 

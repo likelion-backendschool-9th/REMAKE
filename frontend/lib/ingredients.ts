@@ -27,6 +27,13 @@ export function getCategoryImage(code: CategoryCode): string {
   return `/images/categories/${getCategory(code).image}.webp`;
 }
 
+/** 개별 이미지가 없으면 기존 카테고리 WebP를 표시한다. */
+export function getIngredientImage(code: CategoryCode, imageUrl?: string): string {
+  return imageUrl && !imageUrl.startsWith("/images/categories/")
+    ? imageUrl
+    : getCategoryImage(code);
+}
+
 /** 보관 위치. label=선택 시트·설정 값, place=재료 행 부제("냉동실 · 600g") */
 export const STORAGES = [
   { code: "FRIDGE", label: "냉장", place: "냉장실" },

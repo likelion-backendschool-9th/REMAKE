@@ -270,12 +270,18 @@ export function RecipeDetailContainer({
           isOpen={isMenuOpen}
           onClose={() => setIsMenuOpen(false)}
           title={effectiveRecipe.title}
+          truncateTitle
           options={[
             { value: "DELETE", label: "삭제하기", disabled: !effectiveRecipe.saved },
             { value: "SHARE", label: "공유하기", disabled: !effectiveRecipe.shareable },
           ]}
           defaultValues={initialMenuAction ? [initialMenuAction] : []}
           onConfirm={handleMenuConfirm}
+          notice={
+            !effectiveRecipe.shareable
+              ? "직접 만든 레시피만 공유할 수 있어요. 이번 주 공유 글이 남아 있으면 다시 공유할 수 없어요."
+              : undefined
+          }
         />
       )}
 

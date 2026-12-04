@@ -2,7 +2,7 @@
 
 WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/196). 정의서 80개 이벤트가 **실제로 한 번만** 쌓이는지 추적하는 QA 기록입니다. 계약 이름 정합은 `#172`·`EventContractTest`가 담당하고, 이 문서는 **발행 지점·누락**을 봅니다.
 
-조사 기준: `dev` (2026-11-30), `EventName` 80개(CLIENT 45 · SERVER 35). 장바구니 CLIENT 이벤트 3개만 2026-12-03에 다시 봤습니다(#530 머지 뒤 연결, #513으로 E64 폐기).
+조사 기준: `dev` (2026-12-04), `EventName` 80개(CLIENT 45 · SERVER 35). 처음 조사는 2026-11-30이고, 12/4에 CLIENT `track()` 호출을 코드에서 다시 셌습니다(`lib/events/catalog.ts`의 45개 이름마다 `track("이름"` 호출 검색).
 
 ## 요약
 
@@ -10,7 +10,7 @@ WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/19
 | --- | --- |
 | 계약(이름·주체·허용 속성) | 통과 (`EventContractTest`) |
 | SERVER 발행 지점(main `EventName` 참조) | **35/35 있음** (`EventEmissionSiteTest`) |
-| CLIENT `track()` 호출 | **25/45** (아래 미연결 19개, 보내지 않기로 한 1개) |
+| CLIENT `track()` 호출 | **43/45** (보내지 않기로 한 1개, 남은 1개는 #169) |
 | 공통 전송 | `#332` / PR #387 — `POST /api/v1/user/events`, 401이 로그인 풀림으로 이어지지 않음 |
 | 속성 소문자·storage 대문자 | `#172` 반영. 기존 대문자 행은 Flyway `V30` |
 | 화면 코드 | `Screen` 41개(+UNKNOWN) |
@@ -22,7 +22,7 @@ WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/19
 | 영역 | 이벤트 | 비고 |
 | --- | --- | --- |
 | 인증 | E09~E11, E13, E17~E18 | OAuth·온보딩·탈퇴 |
-| 구독 | E84~E89 | 시작·실패·갱신·해지·종료·환불. E86은 자동결제 Job(#168) |
+| 구독 | E84~E89 | 시작·실패·갱신·해지·종료·환불. E86은 자동결제 Job(#168, `SubscriptionService`) |
 | 냉장고 | E22, E25~E27 | 추가·사용·폐기·만료 Job |
 | 영수증 | E30·E31·E34 | OCR·저장 |
 | 레시피 | E07(일부), E40·E41, E44, E49 | 생성·실패·저장·요리완료 |
@@ -35,9 +35,11 @@ WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/19
 
 ## CLIENT (45) — `track()` 연결 현황
 
-### 연결됨 (25)
+### 연결됨 (43)
 
-`app_opened`, `screen_viewed`, `error_shown`, `fridge_list_viewed`, `fridge_filter_applied`, `ingredient_add_started`, `ingredient_edited`, `ingredient_deleted`, `receipt_scan_started`, `recipe_generate_started`, `recipe_regenerated`, `recipe_detail_viewed`, `recipe_unsaved`, `recipe_favorited`, `recipe_saved_list_viewed`, `step_play_started`, `meal_plan_setup_viewed`, `meal_plan_generate_started`, `meal_plan_overlap_answered`, `meal_calendar_viewed`, `meal_day_viewed`, `meal_slot_opened`, `notification_list_viewed`, `cart_viewed`, `cart_items_deleted`(장바구니 둘은 #530, `CartContainer`)
+`app_opened`, `screen_viewed`, `error_shown`, `login_started`, `onboarding_step_completed`, `setting_changed`, `excluded_ingredients_updated`, `logout_confirmed`, `fridge_list_viewed`, `fridge_filter_applied`, `ingredient_add_started`, `ingredient_edited`, `ingredient_deleted`, `receipt_scan_started`, `receipt_item_edited`, `receipt_item_added_manually`, `receipt_result_abandoned`, `receipt_list_viewed`, `receipt_detail_viewed`, `receipt_deleted`, `consumption_pattern_viewed`, `recipe_generate_started`, `recipe_regenerated`, `recipe_detail_viewed`, `recipe_unsaved`, `recipe_favorited`, `recipe_saved_list_viewed`, `step_play_started`, `cook_deduct_viewed`, `cook_feedback_answered`, `meal_plan_setup_viewed`, `meal_plan_generate_started`, `meal_calendar_viewed`, `meal_day_viewed`, `meal_slot_opened`, `meal_plan_overlap_answered`, `cart_viewed`, `cart_items_deleted`, `notification_banner_clicked`, `notification_list_viewed`, `ranking_viewed`, `shared_recipe_viewed`, `shared_write_started`
+
+`cook_feedback_answered`(E50)는 요리 차감 뒤 냉장고 추천 시트(PR #524, 12/4 머지)에서 보냅니다. 장바구니 `cart_items_deleted`는 삭제 모드와 레시피별 줄 삭제(`deleted_count: 1`)에서 보냅니다. PR #573이 병합되면 레시피별 줄은 냉장고 이동(#559)이라 보내지 않습니다.
 
 ### 보내지 않기로 함 (1)
 
@@ -47,31 +49,13 @@ WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/19
 | --- | --- |
 | `cart_amount_changed` (E64) | #513부터 장바구니 화면에 수량 변경이 없어 보내지 않음(`events.md` "stops sending") |
 
-### 아직 화면에서 안 보냄 (19)
+### 아직 화면에서 안 보냄 (1)
 
 기능 담당이 해당 화면 연동 PR에서 `track(...)`을 붙인다. QA(#196)가 대신 구현하지 않는다.
 
-| 이벤트 | 권장 담당 영역 | 비고 |
+| 이벤트 | 담당 이슈 | 비고 |
 | --- | --- | --- |
-| `login_started` | 인증 FE | 로그인 버튼 |
-| `onboarding_step_completed` | 인증 FE | 온보딩 단계 |
-| `setting_changed` | 인증 FE | 설정 저장 |
-| `excluded_ingredients_updated` | 인증 FE | 제외 재료 저장 |
-| `logout_confirmed` | 인증 FE | 로그아웃 직전 + `flushEvents("logout")` |
-| `subscription_checkout_started` | 인증 FE | 카드 등록 시작 |
-| `receipt_item_edited` | 영수증 FE | |
-| `receipt_item_added_manually` | 영수증 FE | |
-| `receipt_result_abandoned` | 영수증 FE | |
-| `receipt_list_viewed` | 영수증 FE | |
-| `receipt_detail_viewed` | 영수증 FE | |
-| `receipt_deleted` | 영수증 FE | |
-| `consumption_pattern_viewed` | 영수증 FE | |
-| `cook_deduct_viewed` | 레시피 FE | |
-| `cook_feedback_answered` | 레시피 FE | E50 |
-| `notification_banner_clicked` | 알림 FE | |
-| `ranking_viewed` | 공유 FE | |
-| `shared_recipe_viewed` | 공유 FE | |
-| `shared_write_started` | 공유 FE | |
+| `subscription_checkout_started` (E83) | #169 (담당 미정) | 카드 등록 창을 여는 곳에 `TODO(#169)`로 남아 있음(`SubscriptionContainer`) |
 
 ## 중복·전송·시드
 
@@ -83,14 +67,28 @@ WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/19
 | 보관 180일 | 정기 삭제 Job 있음 |
 | 전송 실패 | `createApiTransport`가 화면을 막지 않음(keep/drop) |
 
+## 1차 사용성 테스트 적재 점검 (12/2)
+
+[`usability_test_event_check.sql`](../../../backend/sql/metrics/usability_test_event_check.sql) V1~V6을 운영 DB에서 읽기 전용으로 돌린 결과입니다(tester01~20, 12/2 18:30까지, `is_seed = false`, 김재연 님이 실행). 자세한 표는 #196 댓글에 있습니다.
+
+| 항목 | 결과 | 판단 |
+| --- | --- | --- |
+| V1 P0 이벤트 적재 | 37개 중 32개 적재, 0건 5개 | `login_started`·`onboarding_step_completed`(테스트 계정은 `/test` 로그인), `login_failed`·`ingredient_expired`(실패·만료가 없었음)는 정상. `cook_feedback_answered`는 시트가 없어서였고 PR #524로 붙임 |
+| V2 중복 | `meal_day_viewed` 같은 초 24건, `app_opened` 같은 초 2건 | 코드상 한 번 고를 때 한 번만 보냄. 속성에 날짜가 없어 다른 날을 1초 안에 연달아 누르면 같은 행으로 잡힘. 코드는 고치지 않고 2차에서 다시 봄. `app_opened`는 탭을 두 개 연 경우로 봄 |
+| V2 그 밖의 2초 안 중복 | `ingredient_added`·`ingredient_used` 등 | 여러 재료를 한 번에 등록·차감해 ms 간격으로 쌓인 것. 정상 |
+| V4 공통 필드 | CLIENT 40종 모두 `session_id`·`platform`·`app_version` 있음 | 정상. `screen` 빈 값은 앱 열기·비동기 작업·알림뿐(정의대로) |
+| V5 개인정보·형식 | 속성 키에 `@`·한글, 중첩 값, 키 25개 초과 0건 | 통과 |
+| V6 적재 지연 | CLIENT 중앙값 14.7초·p95 30.2초, SERVER 0초 | 배치 주기와 맞음. CLIENT 음수 75건(2%)은 기기 시계 차이라 시간 계산은 SERVER 이벤트 기준 |
+
 ## 할 일 (#196)
 
 - [x] SERVER 발행 지점 전수(코드 참조) + 회귀 테스트
 - [x] CLIENT 연결/미연결 목록 작성
-- [ ] 미연결 CLIENT 19개를 영역 PR에 붙였는지 재확인(담당자 멘션)
-- [ ] P0 경로 수동/자동으로 events 1회 적재·중복 없음 확인(AUTH·냉장고·영수증 스캔·레시피·식단·알림)
-- [ ] 구독 Job·주간 보상·장바구니 세 경로 적재 확인
-- [ ] 개인정보 필터·공통 헤더(`X-Screen` 등) 스모크
+- [x] 미연결 CLIENT를 영역 PR에 붙였는지 재확인 → 43/45(12/4). 남은 E83은 #169
+- [x] P0 경로 events 1회 적재·중복 없음 확인: 1차 사용성 테스트(12/2) V1·V2
+- [ ] 2차 사용성 테스트(12/7) 뒤 같은 SQL로 다시 확인: `cook_feedback_answered`가 쌓이는지(#524 배포 뒤), `meal_day_viewed`·`app_opened` 같은 초 중복 비율, `cart_items_deleted`(E65, 1차 0건)를 한 번 눌러 쌓이는지
+- [ ] 구독 Job·주간 보상·장바구니 세 경로 적재 확인: 사용성 테스트에서 쓰지 않는 기능이라 테스트 데이터로는 확인되지 않음. 발행 코드는 있음(`EventEmissionSiteTest`)
+- [x] 개인정보 필터·공통 필드 스모크: 1차 V4·V5 통과
 
 ## 참고
 

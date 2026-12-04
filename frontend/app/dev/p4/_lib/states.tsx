@@ -12,6 +12,7 @@ import { RecipeResultContainer } from "../../../user/recipe/results/[id]/_compon
 import { SAMPLE_RECIPE_RESULT } from "../../../user/recipe/results/[id]/_lib/recipe-result";
 import { RecipesContainer } from "../../../user/recipe/saved-recipes/_components/RecipesContainer/RecipesContainer";
 import {
+  SAMPLE_MY_SHARED_RECIPES,
   SAMPLE_SAVED_RECIPES,
   SAMPLE_WEEKLY_TOP,
 } from "../../../user/recipe/saved-recipes/_lib/saved-recipes";
@@ -57,6 +58,7 @@ export const P4_STATES: PreviewState[] = [
       <RecipesContainer
         weeklyTop={SAMPLE_WEEKLY_TOP}
         savedRecipes={SAMPLE_SAVED_RECIPES}
+        mySharedRecipes={SAMPLE_MY_SHARED_RECIPES}
         notice={NOTICE}
       />
     ),
@@ -75,6 +77,20 @@ export const P4_STATES: PreviewState[] = [
     ),
   },
   {
+    slug: "recipes-sort",
+    label: "p4.1-레시피-레시피 정렬 시트",
+    route: HOME_ROUTE,
+    render: () => (
+      <RecipesContainer
+        weeklyTop={SAMPLE_WEEKLY_TOP}
+        savedRecipes={SAMPLE_SAVED_RECIPES}
+        mySharedRecipes={SAMPLE_MY_SHARED_RECIPES}
+        notice={NOTICE}
+        initialSortOpen
+      />
+    ),
+  },
+  {
     slug: "recipes-quota-exhausted",
     label: "p4.1-레시피-생성 횟수 소진 (화살표 꺼진 색, 카드 누르면 스낵바 5초)",
     route: HOME_ROUTE,
@@ -85,6 +101,34 @@ export const P4_STATES: PreviewState[] = [
         notice={NOTICE}
         remainingRecipes={0}
         initialQuotaSnackbar
+      />
+    ),
+  },
+  {
+    slug: "recipes-shared",
+    label: "p4.1-레시피-공유한 글 (숨긴 글 포함)",
+    route: `${HOME_ROUTE}?view=SHARED`,
+    render: () => (
+      <RecipesContainer
+        weeklyTop={SAMPLE_WEEKLY_TOP}
+        savedRecipes={SAMPLE_SAVED_RECIPES}
+        mySharedRecipes={SAMPLE_MY_SHARED_RECIPES}
+        notice={NOTICE}
+        initialSavedView="SHARED"
+      />
+    ),
+  },
+  {
+    slug: "recipes-shared-empty",
+    label: "p4.1-레시피-공유한 글-빈 리스트",
+    route: `${HOME_ROUTE}?view=SHARED`,
+    render: () => (
+      <RecipesContainer
+        weeklyTop={SAMPLE_WEEKLY_TOP}
+        savedRecipes={SAMPLE_SAVED_RECIPES}
+        mySharedRecipes={{ totalCount: 0, content: [] }}
+        notice={NOTICE}
+        initialSavedView="SHARED"
       />
     ),
   },
@@ -156,7 +200,7 @@ export const P4_STATES: PreviewState[] = [
   },
   {
     slug: "detail-menu-shared",
-    label: "p4.1.1-레시피 상세-케밥 클릭 (이번 주 공유함, 공유하기 막힘)",
+    label: "p4.1.1-레시피 상세-케밥 클릭 (공유 제한 안내)",
     route: DETAIL_ROUTE,
     render: () => (
       <RecipeDetailContainer
@@ -278,6 +322,12 @@ export const P4_STATES: PreviewState[] = [
     render: () => (
       <RankingContainer ranking={SAMPLE_LATEST} now={SAMPLE_NOW} initialSort="latest" />
     ),
+  },
+  {
+    slug: "ranking-sort",
+    label: "p4.1.4-이번 주 레시피 랭킹-바텀 시트 (정렬, 6353-4794)",
+    route: RANKING_ROUTE,
+    render: () => <RankingContainer ranking={SAMPLE_RANKING} now={SAMPLE_NOW} initialSortOpen />,
   },
   {
     slug: "ranking-skeleton",
@@ -413,6 +463,12 @@ export const P4_STATES: PreviewState[] = [
     label: "p4.1.1.2-레시피 사용 후 재료 차감-일부 해제 (쪽파를 쓰지 않음)",
     route: COOK_ROUTE,
     render: () => <CookContainer preview={SAMPLE_COOK_PREVIEW} initialCheckedIds={[11, 13]} />,
+  },
+  {
+    slug: "cook-none",
+    label: "p4.1.1.2-레시피 사용 후 재료 차감-모두 해제 (차감 없이 요리 완료)",
+    route: COOK_ROUTE,
+    render: () => <CookContainer preview={SAMPLE_COOK_PREVIEW} initialCheckedIds={[]} />,
   },
   {
     slug: "cook-amount",

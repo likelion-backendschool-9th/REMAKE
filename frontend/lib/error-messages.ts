@@ -1,6 +1,7 @@
 // 백엔드 오류 code → 화면 문구. 문구는 docs/agent/spec/errors.md의 제안 문구를 따른다(화면에서 바꿀 수 있고 code는 바뀌지 않음).
 // 화면은 서버 message가 아니라 이 표를 쓴다. 모르는 code는 INTERNAL_ERROR 문구로 보인다(blueprint §10).
-// 보류 중인 code(ACCOUNT_SUSPENDED)와 화면에 보이지 않는 code(TOKEN_EXPIRED, EVENT_BATCH_TOO_LARGE)만 넣지 않는다.
+// 화면에 보이지 않는 code(TOKEN_EXPIRED, EVENT_BATCH_TOO_LARGE)만 넣지 않는다.
+// ACCOUNT_SUSPENDED는 로그인·refresh·보호 API에서 로그인 풀림과 함께 안내한다(#548). 정지 전용 화면(추가 페이지 15)은 보류.
 
 import { isApiError } from "@/lib/api/errors";
 
@@ -24,6 +25,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   OAUTH_FAILED: "로그인에 실패했어요. 다시 시도해 주세요",
   OAUTH_PROVIDER_UNSUPPORTED: "지원하지 않는 로그인 방식이에요",
   REFRESH_TOKEN_INVALID: "로그인 시간이 만료됐어요. 다시 로그인해 주세요",
+  ACCOUNT_SUSPENDED: "이용이 제한된 계정입니다",
   REAUTH_ACCOUNT_MISMATCH: "지금 로그인한 계정으로 다시 인증해 주세요",
   ACCOUNT_EMAIL_MISSING: "인증번호를 보낼 이메일이 없어요",
   DELETION_CODE_INVALID: "인증번호가 맞지 않아요",
@@ -80,12 +82,10 @@ export const ERROR_MESSAGES: Record<string, string> = {
   SHARED_RECIPE_NOT_FOUND: "삭제되었거나 볼 수 없는 레시피예요",
   REPORT_ALREADY_EXISTS: "이미 신고한 레시피예요",
 
-  // 운영자
+  // 운영자. 조정 값 오류(delta 0·잔여 초과 감소)는 INVALID_INPUT 공통 문구를 쓴다(#481).
   FORBIDDEN: "운영자만 들어올 수 있어요",
   ADMIN_REASON_REQUIRED: "조정 사유를 입력해 주세요",
-  // 스펙(docs/agent/spec/errors.md)은 조정 값 오류를 INVALID_INPUT으로 보고 별도 문구를 두지 않는다.
-  // 백엔드는 현재 QUOTA_ADJUST_INVALID를 보내므로 같은 문구를 쓴다(code 불일치는 이슈로 확인 필요)
-  QUOTA_ADJUST_INVALID: "입력한 내용을 확인해 주세요",
+  QUOTA_ADJUST_NOT_ALLOWED: "계정 정지·탈퇴 회원은 횟수를 조정할 수 없어요",
   REPORT_ALREADY_HANDLED: "다른 운영자가 이미 처리한 신고예요",
   USER_NOT_FOUND: "회원을 찾을 수 없어요",
   REPORT_NOT_FOUND: "신고를 찾을 수 없어요",

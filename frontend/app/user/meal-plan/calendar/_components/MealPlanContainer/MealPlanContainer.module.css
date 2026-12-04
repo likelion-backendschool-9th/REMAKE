@@ -47,6 +47,13 @@
   padding: 0.625rem var(--layout-gutter) var(--space-16);
 }
 
+/* 제목 줄 + 횟수 소진 안내(피그마 6313:4528: 제목 아래 5) */
+.dayHead {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+}
+
 .dayTitleRow {
   display: flex;
   align-items: center;
@@ -62,6 +69,17 @@
 /* + 아이콘 24를 오른쪽 끝에 두면서 누르는 영역 44를 지킨다 */
 .add {
   margin-right: -0.625rem;
+}
+
+/* 횟수 소진: 누를 수는 있지만(스낵바) 꺼진 색 icon/disabled */
+.add[aria-disabled="true"] {
+  color: var(--color-icon-disabled);
+}
+
+/* "이번 달 식단표 생성 횟수를 전부 사용 했습니다": Remake/assist·text/assist */
+.quotaExhausted {
+  color: var(--color-text-assist);
+  font: var(--font-assist);
 }
 
 .slots {
@@ -121,8 +139,9 @@
   font: var(--font-header);
 }
 
-/* 지난 날 ⋮, 삭제·교체 실패, 장바구니 담음 토스트: 접힌 시트 위 16(bottom은 컴포넌트가 재서 넣는다) */
-.toastArea {
+/* 삭제·교체 실패, 장바구니 담음 토스트: 접힌 시트 위 16(bottom은 컴포넌트가 재서 넣는다) */
+.toastArea,
+.snackbarArea {
   position: fixed;
   right: 0;
   left: 0;
@@ -132,4 +151,9 @@
   margin: 0 auto;
   padding: 0 var(--layout-gutter);
   pointer-events: none;
+}
+
+/* 횟수 소진 스낵바: 피그마 6313:4528에서 화면 아래 18(시트 위에 겹침) */
+.snackbarArea {
+  bottom: calc(1.125rem + env(safe-area-inset-bottom));
 }

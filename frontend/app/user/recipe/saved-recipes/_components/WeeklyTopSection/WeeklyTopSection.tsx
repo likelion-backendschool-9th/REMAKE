@@ -11,11 +11,8 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { useWeeklyTopQuery } from "@/lib/queries/shared-recipes";
 
-import {
-  formatIngredientSummary,
-  SHARED_RECIPES_PATH,
-  sharedRecipePath,
-} from "../../../_lib/recipe";
+import { IngredientSummary } from "../../../_components/IngredientSummary/IngredientSummary";
+import { SHARED_RECIPES_PATH, sharedRecipePath } from "../../../_lib/recipe";
 import type { WeeklyTopItem } from "../../_lib/saved-recipes";
 
 import styles from "./WeeklyTopSection.module.css";
@@ -102,7 +99,7 @@ function WeeklyTopContent({
           ))}
         </div>
       ) : items.length === 0 ? (
-        <EmptyState className={styles.empty}>이번 주 공유된 레시피가 아직 없어요</EmptyState>
+        <EmptyState className={styles.empty}>이번 주 순위에 오른 레시피가 아직 없어요</EmptyState>
       ) : (
         <ol className={styles.cards}>
           {items.map((item) => (
@@ -127,9 +124,11 @@ function WeeklyTopContent({
                   </span>
                 </span>
                 <span className={styles.name}>{item.title}</span>
-                <span className={styles.ingredients}>
-                  {formatIngredientSummary(item.ingredientSummary, item.extraIngredientCount)}
-                </span>
+                <IngredientSummary
+                  className={styles.ingredients}
+                  summary={item.ingredientSummary}
+                  extraCount={item.extraIngredientCount}
+                />
               </Link>
             </li>
           ))}

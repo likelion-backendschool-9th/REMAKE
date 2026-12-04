@@ -172,8 +172,8 @@ function MealPlanSetupBody({
   }, [live, defaults.remainingPlans]);
 
   const closeSheet = () => setSheet(null);
-  // TODO: 횟수 소진 화면(정책: 생성 주소 안의 상태, 디자인 대기)이 생기면 여기서 그 화면을 보이고,
-  // 식단표 빈 화면·추가 시트의 "식단표 만들기"는 켜 두어 이 화면까지 들어오게 한다(#217 리뷰, #326)
+  // 횟수 소진은 식단표 화면(p5)에서 알린다: 시트의 +를 꺼진 색으로 두고 누르면 스낵바(피그마 6313:4528, #326).
+  // 이 화면은 따로 소진 화면 없이 남은 횟수가 0이면 "식단표 만들기"를 끈다(다른 기기에서 다 쓴 경우 등)
   const canSubmit = defaults.remainingPlans > 0 && meals.length > 0;
   const purposeLabel = MEAL_PURPOSES.find((item) => item.code === purpose)?.label;
   const mealsLabel = MEAL_TYPES.filter((meal) => meals.includes(meal.code))
