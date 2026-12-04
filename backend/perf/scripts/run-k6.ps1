@@ -49,7 +49,11 @@ if ($Target -eq "local") {
 
 # -ExtraEnv 우회 방지: 스크립트가 관리하는 대상/토큰 변수와 k6 내장 옵션(K6_*) 덮어쓰기 차단
 foreach ($key in $ExtraEnv.Keys) {
-    $k = "$key".Trim().ToUpperInvariant()
+    # 키는 환경 변수 이름 형식만 허용. 'BASE_URL=...'처럼 '='·공백을 넣으면 docker -e가 첫 '='에서 이름을 잘라 아래 검사를 우회한다
+    if ("$key" -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') {
+        throw "안전 수칙 위반: -ExtraEnv 키 '$key'는 영문·숫자·밑줄로만 지정하세요(첫 글자는 영문 또는 밑줄)."
+    }
+    $k = "$key".ToUpperInvariant()
     if ($k -in @("BASE_URL", "TOKENS_FILE") -or $k.StartsWith("K6_")) {
         throw "안전 수칙 위반: -ExtraEnv로 '$key'는 지정할 수 없습니다. -Target/-BaseUrl 및 허용된 시나리오 변수를 사용하세요."
     }
