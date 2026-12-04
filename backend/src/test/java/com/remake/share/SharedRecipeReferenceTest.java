@@ -1,0 +1,99 @@
+package com.remake.share;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import com.remake.share.application.port.in.GetReferenceSharedRecipesUseCase;
+import com.remake.share.application.port.in.ReferenceSharedRecipe;
+import com.remake.support.IntegrationTestSupport;
+
+/** 식단표 참고 레시피로 넘기는 공개 공유 레시피(#576). */
+class SharedRecipeReferenceTest extends IntegrationTestSupport {
+
+	@Autowired
+	private GetReferenceSharedRecipesUseCase useCase;
+
+	private Long author;
+	private LocalDateTime now;
+
+	@BeforeEach
+	void setUp() {
+		author = createUser();
+		now = LocalDateTime.now(clock);
+	}
+
+	@Test
+	void 공개_글만_누적_저장_수_순으로_돌려주고_같으면_최근_공유_순이며_저장_0번도_맨_뒤에_넣는다() {
+		Long few = recipe("감자조림", "감자", "간장");
+		Long many = recipe("돼지고기 김치찌개", "돼지고기", "김치");
+		Long older = recipe("계란말이", "계란");
+		Long none = recipe("두부부침", "두부");
+		Long hidden = recipe("숨긴 레시피", "양파");
+		Long deleted = recipe("지운 레시피", "양파");
+		Long fewPost = post(few, "VISIBLE", now.minusDays(1));
+		Long manyPost = post(many, "VISIBLE", now.minusDays(2));
+		Long olderPost = post(older, "VISIBLE", now.minusDays(3));
+		post(none, "VISIBLE", now);
+		save(post(hidden, "HIDDEN", now), createUser());
+		save(post(deleted, "DELETED", now), createUser());
+		save(manyPost, createUser());
+		save(manyPost, createUser());
+		save(fewPost, createUser());
+		save(olderPost, createUser());
+		// 작성자 본인의 저장은 공유 랭킹처럼 세지 않는다(세면 older가 2번이 되어 few보다 앞선다)
+		save(olderPost, author);
+
+		List<ReferenceSharedRecipe> found = useCase.getReferenceRecipes(10);
+
+		assertThat(found).extracting(ReferenceSharedRecipe::recipeId).containsExactly(many, few, older, none);
+		assertThat(found.getFirst().ingredientNames()).containsExactly("돼지고기", "김치");
+		assertThat(useCase.getReferenceRecipes(2)).extracting(ReferenceSharedRecipe::recipeId)
+				.containsExactly(many, few);
+	}
+
+	@Test
+	void 제목은_사용자가_쓴_공유_글_제목이_아니라_원본_레시피_제목이고_여러_주_공유는_하나로_묶는다() {
+		Long recipeId = recipe("버섯볶음", "버섯");
+		save(post(recipeId, "VISIBLE", now.minusWeeks(1)), createUser());
+		save(post(recipeId, "VISIBLE", now), createUser());
+
+		List<ReferenceSharedRecipe> found = useCase.getReferenceRecipes(10);
+
+		assertThat(found).hasSize(1);
+		assertThat(found.getFirst().title()).isEqualTo("버섯볶음").doesNotContain("공유 글 제목");
+	}
+
+	private Long recipe(String title, String... names) {
+		Long recipeId = createRecipe(author);
+		jdbcTemplate.update("UPDATE recipes SET title = ? WHERE id = ?", title, recipeId);
+		for (int i = 0; i < names.length; i++) {
+			jdbcTemplate.update("""
+					INSERT INTO recipe_ingredients (recipe_id, name, amount, unit, sort_order, created_at)
+					VALUES (?, ?, 1, 'EA', ?, ?)
+					""", recipeId, names[i], i, now);
+		}
+		return recipeId;
+	}
+
+	private Long post(Long recipeId, String status, LocalDateTime sharedAt) {
+		boolean deleted = status.equals("DELETED");
+		return jdbcTemplate.queryForObject("""
+				INSERT INTO shared_recipes (recipe_id, title, image_key, status, hidden_at, created_at, updated_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
+				""", Long.class, recipeId, deleted ? null : "공유 글 제목", deleted ? null : "reference-test.jpg",
+				status, status.equals("HIDDEN") ? sharedAt : null, sharedAt, sharedAt);
+	}
+
+	private void save(Long postId, Long userId) {
+		jdbcTemplate.update("""
+				INSERT INTO saved_recipes (user_id, recipe_id, shared_recipe_id, saved_at)
+				SELECT ?, recipe_id, id, ? FROM shared_recipes WHERE id = ?
+				""", userId, now, postId);
+	}
+}

@@ -85,6 +85,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 	private final MealPlanJobQueuePort jobQueuePort;
 	private final MealPlanResultWriter resultWriter;
 	private final MealPlanCombinationCheck combinationCheck;
+	private final MealPlanReferenceRecipeFinder referenceRecipeFinder;
 	private final Clock clock;
 	private final Duration retryDelay;
 	private final List<Duration> busyRetryDelays;
@@ -99,7 +100,8 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 			MealPlanStockReader stockReader, MealPlanIngredientCategories ingredientCategories,
 			GetUserGenerationPreferencesUseCase getUserGenerationPreferencesUseCase,
 			GenerateMealPlanAiPort generateMealPlanAiPort, MealPlanJobQueuePort jobQueuePort,
-			MealPlanResultWriter resultWriter, MealPlanCombinationCheck combinationCheck, Clock clock,
+			MealPlanResultWriter resultWriter, MealPlanCombinationCheck combinationCheck,
+			MealPlanReferenceRecipeFinder referenceRecipeFinder, Clock clock,
 			@Value("${remake.meal-plan.ai-retry-delay:1500ms}") Duration retryDelay,
 			@Value("${remake.meal-plan.ai-busy-retry-delays:3s,5s,7s,9s,10s,10s,10s,10s,10s}") String busyRetryDelays,
 			@Value("${remake.meal-plan.short-retry-min-remaining:40s}") Duration shortRetryMinRemaining) {
@@ -112,6 +114,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 		this.jobQueuePort = jobQueuePort;
 		this.resultWriter = resultWriter;
 		this.combinationCheck = combinationCheck;
+		this.referenceRecipeFinder = referenceRecipeFinder;
 		this.clock = clock;
 		this.retryDelay = retryDelay;
 		this.busyRetryDelays = Arrays.stream(busyRetryDelays.split(","))
@@ -195,8 +198,10 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 			throw new NoIngredientsException();
 		}
 
+		// 참고 레시피(#576): 공개 공유 레시피 가운데 냉장고 재료와 겹치는 것. 다시 부를 때도 같은 목록을 쓴다
 		MealPlanAiRequest aiRequest = new MealPlanAiRequest(plan.purpose(), plan.servings(), schedule, available,
-				excludedAllergens);
+				excludedAllergens,
+				referenceRecipeFinder.find(available, AllergenIngredients.of(excludedAllergens), plan.id()));
 		TrimmedPlan chosen = trim(schedule, generateWithRetry(job, schedule, aiRequest), fridge, ledger,
 				plan.servings(), job.mealPlanId());
 		if (shouldRetryShort(job, chosen)) {
