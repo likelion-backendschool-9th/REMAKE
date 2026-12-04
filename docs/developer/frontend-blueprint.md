@@ -170,7 +170,7 @@ components/Button/
 | `/user/receipt/scan/items/[index]/edit`      | p3.3.1 OCR 재료 수정              | 고친 값은 등록할 때까지 화면 상태로만 둠                                   |
 | `/user/receipt/patterns`                     | p3.4 나의 소비                    |                                                                            |
 | `/user/receipt/patterns/discarded`           | p3.4.1 이번 달 버린 식재료        | p3.4 "N월 버린 식비"를 누르면 들어옴. `?month=2026-11`                     |
-| `/user/recipe/saved-recipes`                 | p4.1 레시피(메인)                 | 금주 TOP 3, 저장 목록, 빠른 생성 모달이 이 화면 안                         |
+| `/user/recipe/saved-recipes`                 | p4.1 레시피(메인)                 | 금주 TOP 3, 저장 목록, 빠른 생성 모달·횟수 소진 스낵바가 이 화면 안       |
 | `/user/recipe/custom`                        | p4.1.2 커스텀 레시피              | 선택식만, 자유 입력 없음                                                   |
 | `/user/recipe/results/[id]`                  | p4.1.3 생성 결과                  | 로딩·실패·횟수 소진은 이 주소 안의 상태                                    |
 | `/user/recipe/recipes/[id]`                  | p4.1.1 레시피 상세                |                                                                            |
@@ -319,8 +319,10 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
     - 그 함수는 `cacheLife("max")`를 호출합니다. `sw.js`는 빌드할 때만 바뀌는데, 기본 프로필(15분마다 다시 생성)을 쓰면 운영 서버가 뒤에서 번들링을 다시 시도합니다. esbuild가 없어 실패하고, 시도할 때마다 에러 로그가 남습니다. 어느 경우든 기존 `sw.js`는 계속 응답됩니다.
     - 그 결과 `sw.js`에는 `Cache-Control: s-maxage=2592000`(30일)이 붙습니다. 브라우저는 `s-maxage`를 무시하지만, 앱 앞에 공유 캐시(CDN이나 프록시 캐시)를 두면 배포 뒤에도 예전 서비스 워커가 나갈 수 있습니다. `/serwist/` 경로는 공유 캐시에서 제외합니다.
     - 서비스 워커나 이 라우트를 바꾼 뒤에는 `pnpm build` 결과에 `/serwist/sw.js`가 `●`로 나오는지, `.next/server/app/serwist/sw.js.body` 파일이 있는지 확인합니다.
+- 런타임 캐시(`app/sw.ts`): 같은 주소의 `/api/` 요청은 늘 `NetworkOnly`로 보내고 저장하지 않습니다(#188). 이 규칙을 Serwist `defaultCache` 앞에 둡니다. 기본 `/api/` 규칙은 GET 응답을 24시간 저장해 두고 오프라인이거나 10초 넘게 걸리면 대신 보여 주는데, 그러면 로그아웃·계정 전환 뒤에도 앞 계정의 데이터가 보일 수 있기 때문입니다. 나머지 `defaultCache` 규칙(정적 파일·이미지·페이지)은 그대로 씁니다.
 - 기기 푸시는 없습니다. 알림은 앱 안에서만 보여 줍니다: 모든 탭 화면 상단의 알림 띠(API 43)와 알림 화면(API 44). 서비스 워커는 푸시와 알림 클릭을 처리하지 않습니다.
-- TWA 배포 전 준비물: 192/512 PNG 아이콘, `public/.well-known/assetlinks.json`(앱 서명 SHA-256), HTTPS 도메인
+- 앱 아이콘(#188): `public/icons/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`를 `app/manifest.ts`에 등록했고, `app/apple-icon.png`(180)는 아이폰 홈 화면 아이콘, `app/favicon.ico`(16/32/48 PNG 묶음)는 브라우저 탭 아이콘으로 Next 파일 규칙에 따라 붙습니다. 모두 피그마 디자인 시스템 > 앱 아이콘(6318:5953: 1024×1024, 흰 배경을 끝까지 채우고 로고 폭 780으로 마스커블 안전 영역 안)에서 만들어서, 마스커블 아이콘도 같은 그림입니다. 로고가 바뀌면 그 프레임을 1024로 내보내 다섯 파일을 다시 만듭니다.
+- TWA 배포 전 남은 준비물: `public/.well-known/assetlinks.json`(앱 서명 SHA-256), HTTPS 도메인
 
 ### 7.1 뒤로가기로 시트 닫기
 

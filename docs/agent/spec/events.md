@@ -6,6 +6,8 @@ Source of truth: the Korean "Remake event definition (Figma-based)" v2 (2026-11-
 - API numbers are the numbers in [`api-summary.md`](api-summary.md); error codes are from [`errors.md`](errors.md).
 - There are no admin events. The operator page (Figma, 11/26) shows the metrics in a1-a3 and the raw events in a6 (APIs 61-64).
 
+- #558: saved-recipe cancellation returns cartRemovedCount but emits no cart_items_deleted (E65) or new unsave event. Receipt cart_removed_count still counts actual rows deleted at zero after canonical measure-unit deduction, not quantity; partial deductions return 0. FE screen changes remain #559.
+
 ## Contract alignment and publication QA
 
 - PR [#290](https://github.com/likelion-backendschool-9th/REMAKE/pull/290) aligned event names and allowed properties and added `EventContractTest`. PR [#302](https://github.com/likelion-backendschool-9th/REMAKE/pull/302) aligned property values and screen codes and completed #172. Both PRs are merged; use their implementation as the baseline.
@@ -388,6 +390,8 @@ Values for `screen`, `screen_name`, and `previous_screen`. Screens marked "scree
 - #299 must check the existing event/screen contract before adding tracking for the owner's list/deletion UI. Any new tracking decision must be documented explicitly; never log author identifiers, shared titles/photos or other free text as event properties.
 
 - Author editing (#455) does not publish SHARED_RECIPE_PUBLISHED or introduce an edit event/screen code. Editing is not a new share. FE #299 must not send titles, photos, filenames or other free text as event properties.
+
+#558 count clarification: receipt E34 cart_removed_count counts only matched cart balances deleted at zero after purchase deduction. Internal legacy-unit duplicate compaction is not a purchase deduction or direct user delete, and does not increment E34 or emit E65. Saved-reference cancellation reports its actual persisted rows deleted in the API response and does not emit E65.
 
 ## Hidden-content expiry (#464)
 

@@ -70,15 +70,15 @@
   margin-top: 2.5rem;
 }
 
-/* 생성 카드: 높이 148, radius 14, 테두리 bg/skeleton 색, 흰 바탕 위 반투명 그라데이션. 글 왼쪽 19·위 66(테두리 1 포함),
-   글 사이 10. 오른쪽 여백은 화살표 자리 */
+/* 생성 카드: 높이 148, radius 14, 테두리 bg/skeleton 색, 흰 바탕 위 반투명 그라데이션. 글 왼쪽 19·위 56(테두리 1 포함,
+   피그마 6316:5339에서 10 올림), 글 사이 10. 오른쪽 여백은 화살표 자리 */
 .generator {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
   min-height: 9.25rem;
-  padding: 4.0625rem 4.5rem 0.5rem 1.125rem;
+  padding: 3.4375rem 4.5rem 0.5rem 1.125rem;
   border: 1px solid var(--color-bg-skeleton);
   border-radius: var(--radius-lg);
   color: inherit;
@@ -113,6 +113,25 @@
 .generator:focus-visible {
   outline: 2px solid var(--color-brand-primary);
   outline-offset: 2px;
+}
+
+/* 오늘 생성 횟수 소진: 누를 수는 있지만(스낵바) 화살표만 꺼진 색 icon/disabled */
+.generator[aria-disabled="true"] .generatorArrow {
+  color: var(--color-icon-disabled);
+}
+
+/* 횟수 소진 스낵바: 피그마 6316:5339에서 화면 아래 18 */
+.snackbarArea {
+  position: fixed;
+  right: 0;
+  bottom: calc(1.125rem + env(safe-area-inset-bottom));
+  left: 0;
+  z-index: var(--z-toast);
+  width: 100%;
+  max-width: var(--layout-max-width);
+  margin: 0 auto;
+  padding: 0 var(--layout-gutter);
+  pointer-events: none;
 }
 
 /* 생성 실패 토스트: 화면 아래에 고정 */
