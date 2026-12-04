@@ -6,9 +6,16 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
@@ -41,6 +48,7 @@ import com.remake.global.config.UploadProperties;
 import com.remake.global.security.RateLimitFilter;
 import com.remake.global.security.TestLoginAttributeFilter;
 import com.remake.mealplan.adapter.out.ai.GeminiMealPlanAdapter;
+import com.remake.mealplan.application.port.out.MealPlanJobQueuePort;
 import com.remake.receipt.adapter.out.ocr.GeminiReceiptTextAdapter;
 import com.remake.receipt.application.port.out.ReceiptImageStoragePort;
 import com.remake.recipe.adapter.out.ai.GeminiRecipeAdapter;
@@ -139,6 +147,10 @@ public abstract class IntegrationTestSupport {
 	@MockitoBean
 	protected GeminiMealPlanAdapter mealPlanAiAdapter;
 
+	// 식단표 작업 대기열 상태. 진짜 구현을 그대로 쓰되, 짧은 식단표 다시 만들기 테스트가 "기다리는 작업 있음"을 끼워 넣는다(#511).
+	@MockitoSpyBean
+	protected MealPlanJobQueuePort mealPlanJobQueue;
+
 	// 계정 삭제 인증번호 메일. 실제 SMTP를 쓰지 않고 테스트가 평문 번호를 가로챈다.
 	// (MockedAdapterWiringTest가 구체 어댑터 생성자를 검사하므로 포트가 아니라 어댑터를 바꾼다.)
 	@MockitoBean
@@ -168,6 +180,52 @@ public abstract class IntegrationTestSupport {
 	protected TossPaymentsAdapter tossPaymentsAdapter;
 
 	/** 테스트용 회원 한 명을 넣고 id를 돌려준다. provider_user_id는 호출마다 다르게 만든다. */
+	/**
+	 * 회원 행을 다른 트랜잭션이 잠근 동안 같은 요청을 requests번 동시에 보내고, 모두 그 잠금을 기다리는 것을 확인한 뒤 푼다.
+	 * 회원 행 잠금으로 동시 요청을 한 줄로 세우는 코드(#192 AUTH-27·59)를 시간 운 없이 검증한다.
+	 * 요청이 잠금을 기다리지 않으면(잠그지 않는 코드) 15초 뒤 실패한다. 결과는 보낸 순서대로 돌려준다.
+	 */
+	protected <T> List<T> sendWhileUserRowLocked(Long userId, int requests, Callable<T> request) throws Exception {
+		CountDownLatch locked = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		try (var executor = Executors.newFixedThreadPool(requests + 1)) {
+			Future<?> holder = executor.submit(() -> transactionTemplate.executeWithoutResult(status -> {
+				jdbcTemplate.queryForObject("SELECT id FROM users WHERE id = ? FOR UPDATE", Long.class, userId);
+				locked.countDown();
+				try {
+					release.await(15, TimeUnit.SECONDS);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			}));
+			try {
+				if (!locked.await(15, TimeUnit.SECONDS)) {
+					throw new IllegalStateException("회원 행을 잠그지 못했습니다.");
+				}
+				List<Future<T>> sent = new ArrayList<>();
+				for (int i = 0; i < requests; i++) {
+					sent.add(executor.submit(request));
+				}
+				Awaitility.await().atMost(Duration.ofSeconds(15)).until(() -> {
+					Integer waiting = jdbcTemplate.queryForObject("""
+							SELECT count(*) FROM pg_stat_activity
+							WHERE datname = current_database() AND wait_event_type = 'Lock'
+							""", Integer.class);
+					return waiting != null && waiting >= requests;
+				});
+				release.countDown();
+				holder.get(15, TimeUnit.SECONDS);
+				List<T> results = new ArrayList<>();
+				for (Future<T> future : sent) {
+					results.add(future.get(15, TimeUnit.SECONDS));
+				}
+				return results;
+			} finally {
+				release.countDown();
+			}
+		}
+	}
+
 	protected Long createUser() {
 		return createUser(AuthProvider.KAKAO, "test-" + System.nanoTime());
 	}

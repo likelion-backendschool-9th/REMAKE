@@ -16,6 +16,8 @@ import { type ReceiptCapture, useScanCapture } from "../../_lib/capture";
 import { useReceiptRegistrationMutation, useReceiptScanMutation } from "../../_lib/queries";
 import { receiptItemFieldError, receiptRegisteredMessage } from "../../_lib/registration";
 import {
+  applyScanInfoEdit,
+  type ScanInfoEdit,
   type ScanItem,
   scanItemEditHref,
   scanResponseToResult,
@@ -41,11 +43,10 @@ type Session = {
   originalIndices: (number | null)[];
   edited: Set<number>;
   deleted: Set<number>;
-  added: number;
   ocrCount: number;
 };
 
-/** 결과·편집 사이의 상태를 메모리에만 유지한다. 등록은 #102에서 연결한다. */
+/** 결과·편집 사이의 상태와 #497의 측정 시작 시각을 메모리에만 유지한다. */
 export function ReceiptScanProvider({ children }: { children: ReactNode }) {
   const { capture } = useScanCapture();
   const mutation = useReceiptScanMutation();
@@ -56,6 +57,7 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
     null,
   );
   const latestSession = useRef<Session | null>(null);
+  const editableStart = useRef<{ capture: ReceiptCapture; at: number } | null>(null);
   const toast = useTimedToast<string>();
   const router = useRouter();
   const client = useQueryClient();
@@ -76,13 +78,14 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
 
   const abandon = useCallback(() => {
     const current = latestSession.current;
+    editableStart.current = null;
     if (!current) return;
     latestSession.current = null;
     track("receipt_result_abandoned", {
       ocr_item_count: current.ocrCount,
       edited_item_count: current.edited.size,
       deleted_item_count: current.deleted.size,
-      added_item_count: current.added,
+      added_item_count: current.originalIndices.filter((index) => index === null).length,
     });
   }, []);
 
@@ -119,7 +122,6 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
             originalIndices: result.items.map((_, index) => index),
             edited: new Set(),
             deleted: new Set(),
-            added: 0,
             ocrCount: result.items.length,
           };
           latestSession.current = next;
@@ -139,6 +141,13 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
 
   const current = session?.capture === capture ? session : null;
   const payload = current ? toReceiptPayload(current.result) : null;
+  // OCR 응답 수신과 화면 표시를 구분한다. 수정 화면 왕복·실패 후 재시도에서는 유지한다.
+  const markResultEditable = useCallback(() => {
+    const current = latestSession.current;
+    if (current && editableStart.current?.capture !== current.capture) {
+      editableStart.current = { capture: current.capture, at: performance.now() };
+    }
+  }, []);
   const editItem = (index: number, item: ScanItem) => {
     if (submitting.current || !current || !current.result.items[index]) return;
     const previous = current.result.items[index];
@@ -191,7 +200,6 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
     if (submitting.current || !current) return;
     const next: Session = {
       ...current,
-      added: current.added + 1,
       originalIndices: [...current.originalIndices, null],
       result: {
         ...current.result,
@@ -206,12 +214,32 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
     setSession(next);
   };
 
+  const editInfo = (info: ScanInfoEdit) => {
+    if (submitting.current || !current) return;
+    const next: Session = { ...current, result: applyScanInfoEdit(current.result, info) };
+    latestSession.current = next;
+    setSession(next);
+  };
+
   const register = () => {
-    if (!current || !payload || submitting.current) return;
+    const start = editableStart.current;
+    if (!current || !payload || submitting.current || start?.capture !== current.capture) return;
     submitting.current = true;
     setSubmitting(true);
     registrationMutation.mutate(
-      { image: current.capture.image, payload },
+      {
+        image: current.capture.image,
+        payload: {
+          ...payload,
+          ocrStats: {
+            ocrItemCount: current.ocrCount,
+            editedItemCount: current.edited.size,
+            deletedItemCount: current.deleted.size,
+            addedItemCount: current.originalIndices.filter((index) => index === null).length,
+            durationSec: Math.max(0, Math.floor((performance.now() - start.at) / 1000)),
+          },
+        },
+      },
       {
         onSuccess: (result) => {
           if (startedCaptureRef.current !== current.capture) return;
@@ -282,6 +310,7 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
       value={{
         scan,
         startScan,
+        markResultEditable,
         result: current?.result ?? null,
         registration:
           current && payload
@@ -291,7 +320,7 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
                 ocrItemCount: current.ocrCount,
                 editedItemCount: current.edited.size,
                 deletedItemCount: current.deleted.size,
-                addedItemCount: current.added,
+                addedItemCount: current.originalIndices.filter((index) => index === null).length,
               }
             : null,
         isSubmitting,
@@ -299,6 +328,7 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
         editItem,
         deleteItem,
         addItem,
+        editInfo,
         showError,
       }}
     >

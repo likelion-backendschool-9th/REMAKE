@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-/** p1.3.3 계정 삭제 이메일 인증번호 */
+/** p1.3.3 계정 삭제 이메일 인증번호(카카오·구글). 재전송은 API 9, 삭제는 API 10(live) */
 export default function AccountDeletionPage() {
-  return <AccountDeletionContainer />;
+  return <AccountDeletionContainer live />;
 }

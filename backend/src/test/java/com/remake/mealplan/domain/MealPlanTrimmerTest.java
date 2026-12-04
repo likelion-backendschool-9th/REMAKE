@@ -67,6 +67,8 @@ class MealPlanTrimmerTest {
 
 		assertThat(result.generatedDays()).isEqualTo(3);
 		assertThat(result.hasNoDays()).isFalse();
+		assertThat(result.stop()).isEqualTo(TrimResult.Stop.COMPLETE);
+		assertThat(result.stoppedByStock()).isFalse();
 	}
 
 	@Test
@@ -78,6 +80,24 @@ class MealPlanTrimmerTest {
 				ledger(List.of(stock(PORK, "800", IngredientUnit.G))));
 
 		assertThat(result.generatedDays()).isEqualTo(2);
+		assertThat(result.stop()).isEqualTo(TrimResult.Stop.OUT_OF_STOCK);
+		assertThat(result.stoppedByStock()).isTrue();
+	}
+
+	@Test
+	void 칸이_빠진_날에서_멈추면_AI가_못_만든_것으로_구분한다() {
+		Set<MealType> meals = EnumSet.of(MealType.DINNER);
+		// 3일째 칸이 없다(AI가 못 만듦으로 보낸 칸은 빠진 칸으로 넘어온다). 재료는 넉넉하다
+		List<PlannedSlot> slots = List.of(
+				slot(1, MealType.DINNER, fridge(PORK, "100", RecipeUnit.G)),
+				slot(2, MealType.DINNER, fridge(PORK, "100", RecipeUnit.G)));
+
+		TrimResult result = MealPlanTrimmer.trim(schedule(3, meals), slots,
+				ledger(List.of(stock(PORK, "1000", IngredientUnit.G))));
+
+		assertThat(result.generatedDays()).isEqualTo(2);
+		assertThat(result.stop()).isEqualTo(TrimResult.Stop.SKIPPED_BY_AI);
+		assertThat(result.stoppedByStock()).isFalse();
 	}
 
 	@Test
@@ -349,5 +369,73 @@ class MealPlanTrimmerTest {
 			assertThat(stock.amount()).isEqualByComparingTo("0.7");
 			assertThat(stock.unit()).isEqualTo(IngredientUnit.KG);
 		});
+	}
+
+	// ---- 같은 이름 다른 줄로 넘기기(C1): 영수증·직접 등록으로 같은 재료가 두 줄일 때 ----
+
+	private static FridgeStock named(long id, String name, String amount, IngredientUnit unit, LocalDate expiration) {
+		return new FridgeStock(id, name, new BigDecimal(amount), unit, expiration);
+	}
+
+	private static SlotIngredient onion(long id) {
+		return new SlotIngredient(id, "양파", BigDecimal.ONE, RecipeUnit.EA);
+	}
+
+	/** days일 동안 저녁마다 양파 1개를 쓰고, 모두 firstId 줄에 연결된 칸들(AI가 한 줄만 고른 경우). */
+	private static List<PlannedSlot> onionEveryDinner(int days, long firstId) {
+		List<PlannedSlot> slots = new ArrayList<>();
+		for (int day = 1; day <= days; day++) {
+			slots.add(slot(day, MealType.DINNER, onion(firstId)));
+		}
+		return slots;
+	}
+
+	@Test
+	void 연결된_줄이_모자라면_같은_이름_다른_줄로_넘겨_자르지_않고_그_줄_id를_돌려준다() {
+		TrimResult result = MealPlanTrimmer.trim(schedule(3, EnumSet.of(MealType.DINNER)), onionEveryDinner(3, 10L),
+				ledger(List.of(named(10L, "양파", "1", IngredientUnit.EA, FAR),
+						named(11L, "양파", "3", IngredientUnit.EA, FAR.plusDays(5)))));
+
+		assertThat(result.generatedDays()).isEqualTo(3);
+		assertThat(result.slots()).extracting(slot -> slot.ingredients().getFirst().fridgeIngredientId())
+				.containsExactly(10L, 11L, 11L);
+	}
+
+	@Test
+	void 같은_이름_줄이_여럿이면_칸에_쓸_수_있는_것_중_기한이_가장_빠른_줄로_넘긴다() {
+		TrimResult result = MealPlanTrimmer.trim(schedule(2, EnumSet.of(MealType.DINNER)), onionEveryDinner(2, 10L),
+				ledger(List.of(named(10L, "양파", "1", IngredientUnit.EA, FAR),
+						named(11L, "양파", "3", IngredientUnit.EA, FAR.plusDays(9)),
+						named(12L, "양파", "3", IngredientUnit.EA, FAR.plusDays(2)))));
+
+		assertThat(result.slots()).extracting(slot -> slot.ingredients().getFirst().fridgeIngredientId())
+				.containsExactly(10L, 12L);
+	}
+
+	@Test
+	void 이름이_다르거나_단위를_셀_수_없거나_칸_날짜_전에_기한이_끝나는_줄로는_넘기지_않는다() {
+		Set<MealType> dinner = EnumSet.of(MealType.DINNER);
+		FridgeStock linked = named(10L, "양파", "1", IngredientUnit.EA, FAR);
+
+		assertThat(MealPlanTrimmer.trim(schedule(2, dinner), onionEveryDinner(2, 10L),
+				ledger(List.of(linked, named(11L, "대파", "3", IngredientUnit.EA, FAR)))).generatedDays())
+				.isEqualTo(1);
+		assertThat(MealPlanTrimmer.trim(schedule(2, dinner), onionEveryDinner(2, 10L),
+				ledger(List.of(linked, named(11L, "양파", "500", IngredientUnit.G, FAR)))).generatedDays())
+				.isEqualTo(1);
+		// 2일째 칸 날짜(TODAY + 1) 전에 끝나는 줄
+		assertThat(MealPlanTrimmer.trim(schedule(2, dinner), onionEveryDinner(2, 10L),
+				ledger(List.of(linked, named(11L, "양파", "3", IngredientUnit.EA, TODAY)))).generatedDays())
+				.isEqualTo(1);
+	}
+
+	@Test
+	void 연결된_줄로_충분하면_다른_줄로_넘기지_않는다() {
+		TrimResult result = MealPlanTrimmer.trim(schedule(2, EnumSet.of(MealType.DINNER)), onionEveryDinner(2, 11L),
+				ledger(List.of(named(10L, "양파", "5", IngredientUnit.EA, TODAY.plusDays(3)),
+						named(11L, "양파", "3", IngredientUnit.EA, FAR))));
+
+		assertThat(result.slots()).extracting(slot -> slot.ingredients().getFirst().fridgeIngredientId())
+				.containsExactly(11L, 11L);
 	}
 }

@@ -27,7 +27,7 @@ public record SharedRecipe(Long id, Long recipeId, String title, String imageKey
 		return imageKey.substring(imageKey.lastIndexOf('/') + 1);
 	}
 
-	/** 같은 원본은 이 시각부터 1주(KST 월요일 0시 시작) 안에 한 번만 공유한다. 게시(51)와 상세의 shareable(30)이 같이 쓴다. */
+	/** 같은 원본의 공개/숨김 글은 KST 월요일 0시 시작 주 안에 하나만 허용한다. 삭제 후 재공유는 가능하다(#564). 게시(51)와 상세의 shareable(30)이 같이 쓴다. */
 	public static LocalDateTime weekStart(Clock clock) {
 		return LocalDate.now(clock.withZone(KST))
 				.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay();

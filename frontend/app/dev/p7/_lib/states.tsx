@@ -7,7 +7,7 @@ import type { PreviewState } from "../../_lib/preview";
 
 const ROUTE = "/user/cart/cart-items";
 const NOTICE = { message: "당근의 소비기한이 임박했어요!", unreadCount: 2 };
-/** 피그마 p7-장바구니·수량 변경은 4건(목살 200g 줄 없음) */
+/** 피그마 p7-장바구니는 4건(목살 200g 줄 없음) */
 const FOUR_ITEMS = SAMPLE_CART_ITEMS.filter((item) => item.id !== 2);
 const SELECTED_FOUR = [1, 2, 3, 4];
 
@@ -40,17 +40,19 @@ export const P7_STATES: PreviewState[] = [
     ),
   },
   {
-    slug: "cart-amount",
-    label: "p7-장바구니-수량 변경 (목살)",
-    route: ROUTE,
-    render: () => <CartContainer items={FOUR_ITEMS} notice={NOTICE} initialAmountId={1} />,
-  },
-  {
     slug: "cart-grouped",
-    label: "p7-장바구니-같은 재료 묶음 펼침 (목살, 피그마 없음)",
+    label: "p7-장바구니-레시피 리스트 펼치기 (목살, 레시피 2개)",
     route: ROUTE,
     render: () => (
       <CartContainer items={SAMPLE_CART_ITEMS} notice={NOTICE} initialExpandedNames={["목살"]} />
+    ),
+  },
+  {
+    slug: "cart-expanded-single",
+    label: "p7-장바구니-레시피 리스트 펼치기 (양상추, 레시피 1개)",
+    route: ROUTE,
+    render: () => (
+      <CartContainer items={FOUR_ITEMS} notice={NOTICE} initialExpandedNames={["양상추"]} />
     ),
   },
   {

@@ -42,10 +42,11 @@ public enum ErrorCode {
 	// 운영자 신고 처리 (API 66·67)
 	REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "신고를 찾을 수 없어요"),
 	REPORT_ALREADY_HANDLED(HttpStatus.CONFLICT, "다른 운영자가 이미 처리한 신고예요"),
-	// 운영자 사용자 관리 (API 68~70)
+	// 운영자 사용자 관리 (API 68~70). 조정 값 오류(delta 0·잔여 초과 감소)는 INVALID_INPUT(#481).
 	USER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원을 찾을 수 없어요"),
 	ADMIN_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "조정 사유를 입력해 주세요"),
-	QUOTA_ADJUST_INVALID(HttpStatus.BAD_REQUEST, "이 횟수만큼은 조정할 수 없어요"),
+	/** 계정 정지(ACCOUNT_BAN)·탈퇴 회원 생성 횟수 조정(API 70). FORBIDDEN(운영자 권한)과 문구·화면이 겹치지 않게 둔다(#482, PR #493 리뷰). */
+	QUOTA_ADJUST_NOT_ALLOWED(HttpStatus.FORBIDDEN, "계정 정지·탈퇴 회원은 횟수를 조정할 수 없어요"),
 	// 공유 사진
 	PHOTO_REQUIRED(HttpStatus.BAD_REQUEST, "실제로 요리한 사진을 올려 주세요"),
 	UNSUPPORTED_FILE_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 파일 형식이에요"),

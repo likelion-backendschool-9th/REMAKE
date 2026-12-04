@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import com.remake.recipe.application.port.out.SavedRecipePort;
@@ -26,6 +27,13 @@ class SavedRecipePersistenceAdapter implements SavedRecipePort {
 	private static final List<String> NO_NAMES = List.of("");
 
 	private final SavedRecipeJpaRepository repository;
+	private final JdbcTemplate jdbc;
+
+	@Override
+	public void lock(Long userId, Long recipeId) {
+		// 저장 행이 아직 없거나 취소됐어도 같은 키를 잠근다. 충돌은 직렬화만 늘리며 데이터에 영향이 없다.
+		jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?, 558))", userId + ":" + recipeId);
+	}
 
 	@Override
 	public Optional<SavedRecipe> find(Long userId, Long recipeId) {

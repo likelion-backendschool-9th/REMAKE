@@ -26,8 +26,11 @@ export function AppProviders({ children }: { children: ReactNode }) {
   // PC 마우스 휠과 폰 터치 스크롤을 부드럽게 이어 준다(lib/smooth-scroll)
   useEffect(() => initSmoothScroll(), []);
 
-  // 로그인이 풀리면(refresh 실패·로그인 없음) 쿼리 캐시를 비우고 로그인 화면으로 보낸다(blueprint §5)
-  useEffect(() => setAuthFailureHandler(() => redirectToLogin(queryClient)), [queryClient]);
+  // 로그인이 풀리면(refresh 실패·로그인 없음·계정 정지) 쿼리 캐시를 비우고 로그인 화면으로 보낸다(blueprint §5, #548)
+  useEffect(
+    () => setAuthFailureHandler((code) => redirectToLogin(queryClient, { reason: code })),
+    [queryClient],
+  );
 
   return (
     // 개발 중이거나 MSW 사용 중에는 Serwist 서비스 워커를 끈다 (같은 scope 충돌 방지)

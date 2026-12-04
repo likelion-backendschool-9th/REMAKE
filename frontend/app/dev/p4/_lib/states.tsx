@@ -1,6 +1,6 @@
 // p4(레시피) 화면 상태 목록. /dev/p4가 이 순서로 목록을 보이고, /dev/p4/[state]가 하나를 그린다.
 // 상태를 더하면 여기에 한 줄 추가한다(blueprint §3.1 7번). 실제 라우트는 컨테이너 기본값(불러오는 중)을 쓰고, 마크업 확인용 값은 여기서만 넘긴다.
-// 피그마 "디자인" 페이지(디자인 v2)의 p4 프레임만 둔다. "추가 화면" 페이지 프레임(생성 중·실패·횟수 소진·정렬 선택 등)은 아직 없다.
+// 피그마 "디자인" 페이지(디자인 v2)의 p4 프레임과 "추가 화면" 페이지의 생성 중·실패·횟수 소진 프레임(p4.1.3, #322)을 둔다.
 
 import { CustomRecipeContainer } from "../../../user/recipe/custom/_components/CustomRecipeContainer/CustomRecipeContainer";
 import { SAMPLE_CUSTOM_DEFAULTS } from "../../../user/recipe/custom/_lib/custom-recipe";
@@ -26,6 +26,7 @@ import { SAMPLE_SHARED_RECIPE } from "../../../user/recipe/shared-recipes/[id]/_
 import { EditSharedRecipeContainer } from "../../../user/recipe/shared-recipes/[id]/edit/_components/EditSharedRecipeContainer/EditSharedRecipeContainer";
 import { ShareRecipeContainer } from "../../../user/recipe/shared-recipes/new/_components/ShareRecipeContainer/ShareRecipeContainer";
 import type { PreviewState } from "../../_lib/preview";
+import { SampleGenerationStatus } from "./SampleGenerationStatus";
 
 const HOME_ROUTE = "/user/recipe/saved-recipes";
 const DETAIL_ROUTE = "/user/recipe/recipes/[id]";
@@ -72,6 +73,44 @@ export const P4_STATES: PreviewState[] = [
         initialQuickModalOpen
       />
     ),
+  },
+  {
+    slug: "recipes-quota-exhausted",
+    label: "p4.1-레시피-생성 횟수 소진 (화살표 꺼진 색, 카드 누르면 스낵바 5초)",
+    route: HOME_ROUTE,
+    render: () => (
+      <RecipesContainer
+        weeklyTop={SAMPLE_WEEKLY_TOP}
+        savedRecipes={SAMPLE_SAVED_RECIPES}
+        notice={NOTICE}
+        remainingRecipes={0}
+        initialQuotaSnackbar
+      />
+    ),
+  },
+  {
+    slug: "generate-loading",
+    label: "p4.1.3-레시피 생성 중",
+    route: HOME_ROUTE,
+    render: () => <SampleGenerationStatus />,
+  },
+  {
+    slug: "generate-no-ingredients",
+    label: "p4.1.3-레시피 생성 실패-재료 부족",
+    route: HOME_ROUTE,
+    render: () => <SampleGenerationStatus code="NO_INGREDIENTS" httpStatus={422} />,
+  },
+  {
+    slug: "generate-ai-error",
+    label: "p4.1.3-레시피 생성 실패-AI 오류",
+    route: HOME_ROUTE,
+    render: () => <SampleGenerationStatus code="AI_UPSTREAM_ERROR" httpStatus={502} canRetry />,
+  },
+  {
+    slug: "generate-quota",
+    label: "p4.1.3-레시피 생성 횟수 소진 (다시 받기·커스텀 생성이 429로 막힐 때)",
+    route: HOME_ROUTE,
+    render: () => <SampleGenerationStatus code="GENERATION_LIMIT_EXCEEDED" httpStatus={429} />,
   },
   {
     slug: "recipes-skeleton",
@@ -193,6 +232,22 @@ export const P4_STATES: PreviewState[] = [
     label: "p4.1.3-레시피 생성 (저장 전)",
     route: RESULT_ROUTE,
     render: () => <RecipeResultContainer recipe={SAMPLE_RECIPE_RESULT} remainingCount={1} />,
+  },
+  {
+    slug: "result-quota-left",
+    label: 'p4.1.3-레시피 생성 직후 (남은 횟수 토스트 "레시피 1회 남았습니다")',
+    route: RESULT_ROUTE,
+    render: () => (
+      <RecipeResultContainer recipe={SAMPLE_RECIPE_RESULT} remainingCount={1} initialQuotaNotice />
+    ),
+  },
+  {
+    slug: "result-quota-exhausted",
+    label: "p4.1.3-레시피 생성 직후 마지막 횟수 사용 (횟수 소진 스낵바 5초)",
+    route: RESULT_ROUTE,
+    render: () => (
+      <RecipeResultContainer recipe={SAMPLE_RECIPE_RESULT} remainingCount={0} initialQuotaNotice />
+    ),
   },
   {
     slug: "result-saved",
@@ -358,6 +413,12 @@ export const P4_STATES: PreviewState[] = [
     label: "p4.1.1.2-레시피 사용 후 재료 차감-일부 해제 (쪽파를 쓰지 않음)",
     route: COOK_ROUTE,
     render: () => <CookContainer preview={SAMPLE_COOK_PREVIEW} initialCheckedIds={[11, 13]} />,
+  },
+  {
+    slug: "cook-none",
+    label: "p4.1.1.2-레시피 사용 후 재료 차감-모두 해제 (차감 없이 요리 완료)",
+    route: COOK_ROUTE,
+    render: () => <CookContainer preview={SAMPLE_COOK_PREVIEW} initialCheckedIds={[]} />,
   },
   {
     slug: "cook-amount",

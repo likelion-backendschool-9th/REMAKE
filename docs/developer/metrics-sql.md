@@ -168,7 +168,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 
 - V1: 테스터가 거치는 흐름의 이벤트가 0행이면 그 이벤트가 빠진 것입니다. 화면의 `track()`(CLIENT)이나 서버 발행 지점(SERVER)을 확인합니다. 테스트에서 쓰지 않는 화면(구독, 계정 삭제, 공유, 신고)의 이벤트는 0일 수 있습니다. `wrong_source_rows`는 0이어야 하고, `not in contract` 행이 없어야 합니다.
 - V2·V3: `exact_dup_rows`는 앞 행과 `occurred_at`까지 같은 행으로, 보통 CLIENT 묶음이 두 번 전송된 경우입니다. `near_dup_rows`는 같은 이벤트·속성이 2초 안에 다시 쌓인 행으로, SERVER라면 한 행동이 두 번 기록된 것입니다. 실제로 반복된 경우(두 번 누름, 같은 화면을 다시 엶)도 있으니 이슈를 올리기 전에 V3에서 한 건씩 봅니다.
-- V4: 지금 서버 코드는 SERVER 이벤트를 `session_id`·`platform`·`app_version` 없이 기록합니다(`EventTrackCommand.ofUser`). 계약은 `platform`·`app_version`을 `X-Client-Platform`·`X-App-Version` 헤더에서 받게 되어 있습니다. `core_metrics_m00_m20.sql`의 지표 중 이 열을 쓰는 것은 없습니다. `screen_null_unexpected`는 화면 없이 기록된 SERVER 행 수에서, 코드가 원래 화면 없이 기록하는 이벤트(스케줄·비동기 작업과 E89)를 뺀 값입니다.
+- V4: SERVER 이벤트는 같은 요청의 `X-Client-Platform`·`X-App-Version` 헤더로 `platform`·`app_version`을 채웁니다(#196 COM-15 수정 뒤부터, 그 전에 쌓인 행은 비어 있음). 요청이 없는 스케줄·비동기 작업은 비어 있고, SERVER 이벤트의 `session_id`는 늘 비어 있습니다. `core_metrics_m00_m20.sql`의 지표 중 이 열을 쓰는 것은 없습니다. `screen_null_unexpected`는 화면 없이 기록된 SERVER 행 수에서, 코드가 원래 화면 없이 기록하는 이벤트(스케줄·비동기 작업과 E89)를 뺀 값입니다.
 - V5: 모든 열이 0이어야 합니다. 속성 키와 행 수만 보여 줍니다. 필요할 때만 `first_event_id`로 행을 열어 보고, 속성 값을 이슈나 채팅에 붙여 넣지 않습니다.
 - V6: CLIENT 이벤트는 묶어서 보내므로 몇 초 늦는 것은 정상입니다. `negative_rows`는 기기 시계가 서버보다 빠른 경우이고, `over_10min_rows`는 기기에 남아 있다가(오프라인, 탭 닫음) 나중에 보내진 이벤트입니다.
 
