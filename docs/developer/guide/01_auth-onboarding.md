@@ -34,7 +34,7 @@
 | 가입·로그인 | 세 제공자 중 하나로 로그인하고, 처음이면 자동 가입 | 확정 |
 | 최근 로그인 | 마지막으로 성공한 제공자 버튼 위에 "최근 로그인" 말풍선. 값은 기기(localStorage)에 저장, 로그아웃해도 남음 | 확정 |
 | 약관 동의 | 별도 동의 화면·체크 박스 없음. 소셜 로그인하면 이용 약관에 동의하고 개인정보 처리방침을 확인한 것으로 봄(11/24 약관 결정) | 확정 |
-| 로그인 안내 문구 | 로그인 화면에 "로그인하면 이용 약관에 동의하는 것으로 봅니다" 안내 한 줄. 최종 문구는 피그마 기준(11/24 약관 결정) | 확정 |
+| 로그인 안내 문구 | 로그인 화면의 이용 약관·개인정보 처리방침 링크 아래에 "로그인하면 이용 약관에 동의한 것으로 간주됩니다" 안내 한 줄. 링크와 같은 보조 글자 스타일(피그마 5777:2510, #241, 11/24 약관 결정) | 확정 |
 | 약관 | 로그인 화면 링크는 공개 페이지로 이동한다. 이용 약관 `/public/legal/terms-of-service`, 개인정보 처리방침 `/public/legal/privacy-policy`. 로그인 없이 열리며 구글 로그인 동의 화면에 이 주소를 넣는다. 결제 약관은 구독 화면 "자세히 보기" 드로워. 본문은 docs 약관 md. 공통: 운영자 이준호, 이용 약관·처리방침 시행일 2026-12-02, 결제 약관 시행일 2026-12-01, 서비스 주소 https://remake.newlecture.com/ (11/24 약관 결정) | 확정 |
 | 온보딩 | 첫 로그인 직후 2단계: 가구원 수 → 레시피에서 제외할 재료. 두 값을 마지막에 한 번에 저장 | 확정(피그마) |
 | 온보딩 건너뛰기 | 건너뛰기 버튼 없음. 가구원 수는 입력해야 "다음", 알레르기는 0개로 넘어갈 수 있음 | 확정 |
@@ -108,9 +108,11 @@
 - `/api/v1/admin/**`는 서버 보안 설정에서 ADMIN만 통과시켜요(아니면 403 `FORBIDDEN`). 어드민은 11/26 피그마 '운영자 페이지'로 확정됐고, 프로필 응답(API 5)의 `role`로 프론트가 어드민 진입을 판단해요. 어드민 규칙은 [06 문서](06_notification-admin.md) "10. 어드민"을 보세요.
 - 온보딩은 p1.2 완료 때 `PUT /user/onboarding` 한 번으로 가구원 수와 제외 재료를 같이 저장해요. 건너뛰기 버튼은 없어요.
 - 프론트(#96): p1.1에서 넣은 가구원 수는 이 탭의 sessionStorage에 두었다가 p1.2 "완료" 때 고른 재료와 함께 API 4로 보내요. p1.2 주소로 바로 들어와 가구원 수가 없으면 p1.1로 돌려보내요. 저장되면 냉장고로 옮겨 가고, 뒤로 가기로 완료 화면에 돌아오지 않아요. 실패하면 서버 문구로 토스트를 띄우고 그 화면에 남아요.
+- 온보딩은 첫 로그인에만 해요(#443). 온보딩 두 화면은 서버 프로필(API 5)의 `onboardingCompleted`를 먼저 확인하고, 참이면 입력 화면을 그리지 않고 냉장고로 바로 보내요(`app/user/onboarding/_hooks/useOnboardedRedirect.ts`). 완료 여부를 브라우저 저장소에 기억하지 않아요. 저장이 실패하면 프로필을 다시 확인해, 다른 탭·기기에서 먼저 마쳤으면 냉장고로 보내요. 서버도 완료된 회원의 `PUT /user/onboarding`을 400 `INVALID_INPUT`으로 거절하고 아무것도 바꾸지 않아요.
 - 제외 재료는 칩 19개 코드(`allergenCodes`)로 주고받아요. 코드 목록은 ERD 부록 B, 화면은 프론트 상수예요.
 - 계정 삭제: 카카오·구글은 `POST /user/account/deletion-code`로 이메일 인증번호를 보내고 `POST /user/account/deletion` `{ method: "EMAIL_CODE", code }`로 확인해요. 인증번호는 해시만 `account_deletion_requests`에 저장하고, 재전송하면 새 행을 만들어요(5분 유효). 5번째로 틀리면 그 번호를 잠그고 `locked_at`에 시각을 남겨, 그때부터 10분 동안은 재전송(API 9)과 삭제 확인(API 10)을 모두 `DELETION_CODE_LOCKED`(429)로 거절해요(#442). 10분이 지나면 새 번호를 받을 수 있고, 잠긴 옛 번호는 유효 시간도 지나 `DELETION_CODE_EXPIRED`예요.
 - 네이버는 확인 모달 뒤 재인증(`auth_type=reauthenticate`)을 거쳐 `{ method: "REAUTH", oauthCode, redirectUri }`로 보내요. 지금 계정과 다른 네이버 계정이면 `REAUTH_ACCOUNT_MISMATCH`로 삭제하지 않아요.
+- 프론트(#98): 설정의 계정 삭제 모달에서 카카오·구글은 인증번호(API 9)를 보내는 동안 모달을 연 채 버튼을 막고, 보내면 인증번호 화면(`/user/setting/account-deletion`)으로 가요. 남은 시간은 API 9 응답의 `expiresAt`으로 세고(이 탭의 sessionStorage), 주소로 바로 들어오면 00:00이라 "재전송하기"로 받아요. 네이버는 모달 뒤 재인증 화면으로 보내고, 돌아오는 주소(`/public/auth/callback/naver`)가 인증을 시작할 때 남긴 목적을 보고 로그인 대신 API 10(REAUTH)을 불러요. 재인증을 취소하면 알림 없이, 다른 계정·오류면 서버 문구 토스트와 함께 설정으로 돌아가요. 삭제에 성공하면 로그아웃과 같은 순서(남은 이벤트 전송 → 로그인 표시 끄기 → API 10 → 서비스 워커 API 캐시 삭제)로 정리하고, "최근 로그인" 말풍선을 지운 뒤(지운 계정의 제공자를 권하지 않게) 쿼리 캐시를 비우고 "계정을 삭제했습니다" 성공 토스트와 함께 로그인 화면으로 가요(`lib/auth/account-deletion.ts`). 인증번호 메일 제목은 "[리메이크] 계정 삭제 인증번호"예요. 소셜 인증 시작·돌아오는 주소·인증 중 기억할 값은 로그인과 함께 `lib/auth/oauth.ts`, 최근 로그인 값은 `lib/auth/recent-provider.ts`에 있어요.
 - 탈퇴 처리: `users`는 `provider_user_id`·`email`을 비우고 `deleted_at`을 기록해 남겨요. 제외 재료·토큰·인증번호·냉장고 재료·사용 기록·영수증·식단표·장바구니·알림·`subscription_payments`는 지우고, 레시피는 남기고, 작성자가 지우지 않은 공유 레시피만 익명으로 남겨요(11/24 약관·#339). 구독은 바로 끝내요(ENDED, billingKey 비움).
 - 인증번호 메일 발송 코드는 포트 뒤 어댑터에 둬요. `SMTP_HOST`가 비면 mock(로컬·test는 번호만 로그, 이메일은 안 남김), 채워지면 SMTP(`SmtpDeletionCodeMailAdapter`)로 보냅니다. `SMTP_HOST`·`SMTP_PORT`·`SMTP_USERNAME`·`SMTP_PASSWORD`·`SMTP_FROM`·`SMTP_STARTTLS`는 `compose.prod.yml`·`prod.env.example`에 있고, 서버 `.env`는 배포 담당(@Yunsu0407)이 머지 전에 채웁니다.
 - 구독 흐름: 결제 약관 체크 → `POST /user/subscription/billing-auth` → 프론트가 토스 SDK `requestBillingAuth`로 카드 등록 창 → 토스가 성공 주소로 `authKey`·`customerKey`를 붙여 돌려보냄 → `POST /user/subscription`에서 billingKey 발급과 첫 달 9,900원 결제 → 성공하면 `users.plan = PREMIUM`. 첫 결제가 실패하면 구독을 만들지 않아요.
@@ -160,6 +162,6 @@
 - [ ] 비로그인 접근 차단과 로그인 후 원래 화면 복귀
 - [x] 온보딩 2단계 저장(제외 재료 0개 포함), 설정 수정이 이후 생성에 반영 (API 4~8. 생성 반영은 다른 영역이 `GetUserGenerationPreferencesUseCase`를 쓸 때)
 - [x] 계정 삭제(카카오·구글): 인증번호 발송·재전송·5분 만료·5회 잠금, 이메일 없을 때 `ACCOUNT_EMAIL_MISSING` (API 9·10 BE. 메일: `SMTP_HOST` 있으면 SMTP, 없으면 mock — #260)
-- [x] 계정 삭제(네이버): 재인증, 다른 계정이면 거부 (API 10 BE. FE 화면·취소 흐름은 #98)
+- [x] 계정 삭제(네이버): 재인증, 다른 계정이면 거부 (API 10 BE. FE 재인증·취소 흐름 #98)
 - [ ] 구독 시작·첫 결제 실패·해지 예약·다음 결제일 종료
 - [ ] admin API 403 테스트

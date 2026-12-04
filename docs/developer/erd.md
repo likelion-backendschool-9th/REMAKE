@@ -4,14 +4,14 @@
 
 2026-11-22 · 이준호. 원본은 노션 "ERD v4"(피그마 기준, 화면 근거 칸 포함)이고, 이 문서는 그 내용을 개발용으로 옮긴 것이에요. 화면 근거(피그마 노드)는 원본에서 보세요.
 
-- 이 문서의 테이블 31개: 피그마 기준 26개(11/26에 추가한 `user_sanctions` 포함), 단위 사전 `ingredient_catalog`, #73의 직접 등록 재료 지출 기록, #92의 내부 주간 확정 완료 기록, #266의 영수증 최초 반영 기록, #296의 사진 삭제 큐를 포함해요.
+- 이 문서의 테이블은 **36개**예요. 기존 34개에 #398의 내부 인기 랭킹 페이징 세션·고정 항목 테이블 2개를 추가했어요. 원본 기획 ERD의 26개 테이블과 이후 확장 이력은 아래 목록을 따릅니다.
 - 11/26 피그마 '운영자 페이지' 기준으로 `user_sanctions`를 추가하고, 신고 처리 결과(`result`·`handled_by`·`handled_at`), 운영자 횟수 조정(`grant_type`·`reason`·`admin_id`), 공유 글 `DELETED` 상태를 넣었어요. 기획 ERD는 테이블 26개·컬럼 219개·관계 42개로 세고 `user_sanctions`를 26번으로 매기지만, 이 문서는 레포 번호(30번)를 유지해요.
 - 알림은 앱 안에서만 보여요(휴대폰 푸시 없음).
 
 ## 공통 규칙
 
 - **타입**: 수량 `numeric(10,3)`, 금액 `bigint`(원), 시각 `timestamp`(한국 시간, Java `LocalDateTime`), JSON `jsonb`.
-- **시각 컬럼**: 앱이 만드는 행은 모두 `created_at`을 가짐(`BaseCreatedEntity`). 값이 바뀌는 테이블만 `updated_at`도 가짐(`BaseTimeEntity`). 시각은 서버 `Clock`이 넣고 `DEFAULT now()`는 쓰지 않음. 예외로 내부 공유 사진 삭제 큐는 감사 컬럼 대신 `requested_at`을 사용함(31번).
+- **시각 컬럼**: 앱이 만드는 행은 모두 `created_at`을 가짐(`BaseCreatedEntity`). 값이 바뀌는 테이블만 `updated_at`도 가짐(`BaseTimeEntity`). 시각은 서버 `Clock`이 넣고 `DEFAULT now()`는 쓰지 않음. 예외로 내부 공유 사진 삭제 큐는 감사 컬럼 대신 `requested_at`을 사용함(31번). 불변 랭킹 스냅샷 항목은 시각 컬럼이 없음(36번). 내부 JDBC 스냅샷 세션은 JPA 공통 엔티티 없이 Clock 기준 `created_at`을 직접 저장함(35번).
 - **기준 데이터**: `ingredient_categories`, `ingredient_catalog`는 Flyway 마이그레이션으로만 넣음. 머지된 마이그레이션 파일은 고치지 않고 새 번호를 추가함.
   - 예외(#288): 식단표 재료 조합 검사 데이터는 테이블이 아님. `scripts/mfds/build_combination_check.py`가 식약처 조리식품 레시피 DB로 만들어 `backend/src/main/resources/mfds/combination-check.json`에 쓰고, 백엔드는 앱이 켜질 때 이 파일을 읽음(파일이 없거나 망가지면 앱이 뜨지 않음). 목록(주의 재료·아침 재료·무리·이름 고침표)을 마감 전까지 다듬는 중이라, 테이블이면 고칠 때마다 새 마이그레이션이 필요하기 때문. 다른 기능의 포트 없이 이름을 맞추려고 `ingredient_catalog`의 이름·카테고리 사본(V5에서 읽음)도 파일에 들어 있음. 사전 마이그레이션이 바뀌면 스크립트를 다시 돌림.
 - **코드값**: 부록 C. enum 이름은 코드값과 같게.
@@ -54,6 +54,8 @@
 | 32 | `test_satisfaction_scores` | 테스트 만족도 점수 | 1·2차 사용성 테스트의 질문 코드별 1~5점. 테스트 계정만 저장(#441) | 1 로그인·설정 | 김재연 | 7 |
 | 33 | `test_satisfaction_reviews` | 테스트 만족도 후기 | 1·2차 사용성 테스트의 과제(레시피·영수증·식단표)별 짧은 후기 글 하나. 테스트 계정만 저장(#441) | 1 로그인·설정 | 김재연 | 7 |
 | 34 | `test_bug_reports` | 테스트 버그 신고 | 1·2차 사용성 테스트 중 테스터가 화면에서 보낸 버그 신고(심각도, 페이지, 내용). 테스트 계정만 저장(#460) | 1 로그인·설정 | 김재연 | 7 |
+| 35   | `shared_ranking_snapshots`         | 인기순 페이징 세션  | 고정 주차·검색 지문, 24시간 보관                                                                                        | 7 공유               | —      | 5       |
+| 36   | `shared_ranking_snapshot_items`    | 인기순 고정 목록    | 본문 사본 없이 ID·순위 보관                                                                                             | 7 공유               | —      | 4       |
 
 ## 관계도
 
@@ -108,6 +110,9 @@ erDiagram
   ingredients |o--o{ notifications : "ingredient_id"
   meal_plans |o--o{ notifications : "meal_plan_id"
   ingredient_categories ||--o{ ingredient_catalog : "category_id"
+  users ||--o{ shared_ranking_snapshots : "user_id"
+  shared_ranking_snapshots ||--o{ shared_ranking_snapshot_items : "snapshot_id"
+  shared_recipes ||--o{ shared_ranking_snapshot_items : "shared_recipe_id"
   users ||--o{ user_sanctions : "user_id"
   users ||--o{ user_sanctions : "admin_id"
   shared_recipes ||--o{ user_sanctions : "shared_recipe_id"
@@ -405,11 +410,25 @@ erDiagram
     int shelf_life_days
     boolean is_common_exclusion
   }
+  shared_ranking_snapshots {
+    uuid id PK
+    bigint user_id FK
+    varchar query_hash
+    timestamp week_start
+    timestamp created_at
+  }
+  shared_ranking_snapshot_items {
+    uuid snapshot_id PK,FK
+    int rank_no PK
+    bigint shared_recipe_id FK
+    int previous_rank
+  }
     shared_recipe_photo_deletions {
         varchar image_key PK
         timestamp requested_at
     }
 ```
+
 
 ## 테이블별 컬럼
 
@@ -713,6 +732,9 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 
 장바구니 중복 키(#89): `recipe_id IS NOT NULL`인 행의 `(user_id, recipe_id, name, unit)` 부분 유니크 인덱스로 동시 중복 담기를 막아요. 새 담기는 항상 원본 레시피 ID를 사용하고 기존 수량·최초 슬롯 출처를 유지해요. 수량은 양수예요. 냉장고 이동 시 냉장고 9개 단위는 보존하고 TBSP/TSP/CUP만 ML로 환산해요(15/5/200). 이름·카테고리·환산한 단위가 같은 행은 수량을 더해 냉장고에 한 줄로 넣어요(예: 간장 1큰술이 레시피 10개 → 150ml 한 줄). 숫자 범위를 넘으면(더한 뒤 포함) `INVALID_INPUT`으로 거절해요.
 
+
+#558 장바구니 수량·정리: 조회는 TBSP/TSP/CUP 잔량을 ML(15/5/200)로 표현하고 원본 레시피 재료 줄은 유지합니다. 영수증 차감·수량 수정·선택 이동 전 본인 행을 ID 순으로 잠그고 같은 트랜잭션에서 정규화합니다. 같은 사용자/레시피/재료명의 기준 단위가 겹치면 가장 이른 ID에 합산하고 최초 슬롯 출처·합산량·보수적인 수정 이력을 유지합니다. 조회도 같은 생존 ID를 표현하며 없어진 과거 ID는 CART_ITEM_NOT_FOUND 후 재조회합니다. 범위 초과 시 호출자를 롤백하며 스키마 마이그레이션은 없습니다. 저장 취소는 원본 레시피의 본인 장바구니 행을 초기 슬롯·수정 잔량과 무관하게 저장 연결과 함께 삭제하고 실제 cartRemovedCount를 반환합니다. 원본과 식단 칸은 유지하며 칸 제거의 조건부 정리와 구별합니다. 저장 취소에는 E65를 발행하지 않습니다. 영수증 cartRemovedCount/E34는 중복 행 정리 수를 빼고 구매 차감으로 0이 된 행만 세요. 저장 연결 취소는 계량 단위 병합 없이 해당 원본의 기존 장바구니 행을 잠가 삭제하고 그 행 수를 세요. 두 건수 기준을 혼동하지 않아요.
+
 ### 20. `shared_recipes` 공유 레시피
 
 공유 공간에 올린 글(완전 익명). 담당 최유리(7 공유 공간·장바구니).
@@ -720,7 +742,7 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | 아니오 |  | 고유 번호 |
-| `recipe_id` | bigint | FK | recipes | 아니오 |  | 공유한 레시피(같은 레시피는 한 주에 한 번) |
+| `recipe_id` | bigint | FK | recipes | 아니오 |  | 공유한 레시피(주별 VISIBLE/HIDDEN 1개, V44에서 DELETED 제외) |
 | `title` | text |  |  | 예 |  | V40: DELETED 또는 내용 정리가 끝난 HIDDEN은 NULL, 그 외에는 공백이 아닌 필수 값 |
 | `image_key` | varchar(255) |  |  | 예 |  | V40: DELETED 또는 내용 정리가 끝난 HIDDEN은 NULL. 이전 키는 실제 파일 정리 성공까지 삭제 큐에 임시 보관 |
 | `status` | varchar |  |  | 아니오 | VISIBLE | V33·Java enum에서 VISIBLE/HIDDEN/DELETED 지원. 작성자 삭제는 제목·키를 NULL로 비우고 행 보존 |
@@ -733,7 +755,7 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 작성자 삭제 저장 계약(#296, V33; 주간 확정 연동 #297):
 
 - 공유 테이블은 V33의 기존 id·recipe_id·created_at·updated_at과 `(recipe_id, date_trunc('week', created_at))` 고유 인덱스를 유지해요. V33에서 DELETED를 추가하고 title/image_key의 NOT NULL을 풀며 체크를 상태별 규칙으로 바꿔요. DELETED는 둘 다 NULL, VISIBLE/HIDDEN은 공백이 아닌 제목과 사진 키 필수예요. JPA도 nullable 컬럼과 맞추며 기존 마이그레이션은 수정하지 않아요.
-- 원본 레시피·타인 저장/즐겨찾기·장바구니 수정 수량·신고/순위/보상 연결을 보존해요. 기존 V14/V23 CASCADE와 V13/V26 SET NULL FK는 그대로이며 작성자 삭제는 공유 행을 물리 삭제하지 않아요. 같은 주 공유는 DELETED 이력도 ALREADY_SHARED로 막아요. 탈퇴로 삭제 글을 복원하지 않아요.
+- 원본 레시피·타인 저장/즐겨찾기·장바구니 수정 수량·신고/순위/보상 연결을 보존해요. 기존 V14/V23 CASCADE와 V13/V26 SET NULL FK는 그대로이며 작성자 삭제는 공유 행을 물리 삭제하지 않아요. V44는 주간 인덱스를 같은 이름의 WHERE status IN ('VISIBLE', 'HIDDEN') 부분 고유 인덱스로 바꿔요. DELETED 이력이 있어도 같은 KST 주에 새 글 ID로 공유할 수 있어요(#564). 기존 저장·신고·보상은 이전 ID에 그대로 연결돼요. 탈퇴로 삭제 글을 복원하지 않아요.
 - 삭제 상태와 같은 트랜잭션에서 사진 키를 큐에 넣고, 커밋 후 새 트랜잭션에서 실제 파일을 지워요. `shared_recipe_photo_deletions`는 파일 오류·프로세스 재시작 뒤에도 남아요. 작업자는 SKIP LOCKED를 사용해 실패를 뒤로 미루고 성공/이미 없는 파일의 키는 지워요. DB 롤백이면 사진은 유지돼요. 삭제된 공유 행에는 제목·사진 키가 남지 않으며 작업자 성공과 무관하게 공개 접근을 차단해요.
 - 잠금 순서는 `pg_advisory_xact_lock(230, 1)` → 본인 공유 글 행 → 큐/삭제 상태예요. 저장/취소도 공유 행을 먼저 잠근 뒤 저장·장바구니를 써요. #297에서 주간 확정의 첫 DB 작업으로 같은 권고 잠금을 받아 주 완료 기록 선점·대상 순위 조회·보상보다 앞서도록 했어요. 트랜잭션 종료까지 유지해 삭제가 먼저 커밋되면 제외하고, 확정이 먼저 커밋되면 이후 삭제해도 확정 순위·보상을 보존해요. 롤백은 부분 반영 없이 잠금을 해제해요. 전역 키 하나로 참여하는 삭제·확정을 다른 주까지 직렬화해요. 삭제가 이 잠금을 통과할 수 없으므로 확정 측에 추가 공유 글 행 잠금은 필요 없어요. 확정 행·보상 보존, 공개 과거 조회의 삭제 제외·재순위/대체 지급 금지, 과거 저장 복원 한계를 유지해요.
 - V33은 스키마와 상태 enum을 확장해요. 이전 앱 버전은 DELETED를 해석하지 못하므로 배포·롤백 검토에 반영해야 해요. 스키마 변경만으로 운영자 제재를 구현한 것은 아니에요. #297의 경합 보장은 활성 확정 작업자 모두가 이 잠금을 써야 성립하며 버전 공존·롤백 중 이전 작업자는 참여하지 않아요.
@@ -968,6 +990,31 @@ V38에서 `UNIQUE (user_id, round, task_key)`와 회차(1, 2)·과제·공백 �
 
 V39에서 회차(1, 2)·심각도·`/`로 시작하는 주소·공백 아님 CHECK, `user_id` 인덱스와 함께 만들어요. 글과 주소는 앞뒤 공백을 자르고 줄바꿈은 그대로 둬요. 없는 심각도, 빈 글, 500자를 넘는 글, `/`로 시작하지 않거나 300자를 넘는 주소, NUL 문자(`\u0000`, PostgreSQL이 저장하지 못함)는 `INVALID_INPUT`이에요. 결과 SQL은 `usability_test_bug_reports.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-버그-신고-460)).
 
+### 35. `shared_ranking_snapshots` (인기 랭킹 페이징 세션, #398)
+
+V43, #398 / PR #523의 스냅샷 페이징 구현이에요. 2026-12-02 작업 요청 후 @ggwg1121이 [2026-12-03 리뷰](https://github.com/likelion-backendschool-9th/REMAKE/pull/523#pullrequestreview-6162809892)에서 BE·마이그레이션·FE·문서 변경을 승인했어요. 리뷰 승인은 병합·배포나 Notion·Sheets 원본 갱신을 뜻하지 않아요. 내부 JDBC 행이며 JPA 엔티티나 레시피 내용 사본은 만들지 않아요.
+
+| 컬럼       | 타입        | 제약 / 의미                                                         |
+| ---------- | ----------- | ------------------------------------------------------------------- |
+| id         | uuid        | PK, 무작위 세션 ID                                                  |
+| user_id    | bigint      | NOT NULL, FK users(id), ON DELETE CASCADE                           |
+| query_hash | varchar(64) | NOT NULL, 앞뒤 공백을 제거한 검색어의 SHA-256, 원문은 저장하지 않음 |
+| week_start | timestamp   | NOT NULL, 첫 조회의 KST 주 시작 시각                                |
+| created_at | timestamp   | NOT NULL, 주입한 Clock 사용, 생성 후 24시간 만료                    |
+
+created_at 인덱스를 둬요. 다음 페이지가 있을 때만 만들고 cursor를 소유자·검색 지문에 연결해요. 만료 시 INVALID_INPUT으로 거부하며 매시 15분(KST)에 만료 행과 항목을 함께 지워요. 동시 정리는 멱등적이에요. PostgreSQL에 저장해 백엔드 재시작·슬롯 전환 후에도 세션을 유지해요.
+
+### 36. `shared_ranking_snapshot_items` (인기순 고정 목록, #398)
+
+| 컬럼             | 타입    | 제약 / 의미                                                  |
+| ---------------- | ------- | ------------------------------------------------------------ |
+| snapshot_id      | uuid    | NOT NULL, FK shared_ranking_snapshots(id), ON DELETE CASCADE |
+| shared_recipe_id | bigint  | NOT NULL, FK shared_recipes(id), ON DELETE CASCADE           |
+| rank_no          | integer | NOT NULL, 1~100, 첫 조회의 전체 순위                         |
+| previous_rank    | integer | NULL 허용, 첫 조회 때의 지난주 순위                          |
+
+PK는 (snapshot_id, rank_no), UNIQUE는 (snapshot_id, shared_recipe_id)예요. 변경하지 않는 세션 구성 행으로 조인 행처럼 감사 컬럼을 두지 않아요. cursor의 고정 순위 뒤에서 현재 VISIBLE 글만 조인하고 숨김·삭제 행은 건너뛰어 뒤의 항목으로 채워요. 기존 스냅샷에는 저장 자격·제목 검색을 재적용하지 않아요. 제목·사진 키·레시피 내용은 복사하지 않아요. 최신순은 상태를 저장하지 않는 created_at/id cursor를 사용하며 스냅샷 행을 만들지 않아요.
+
 ## 관계 목록
 
 | 부모 | 자식 | 연결 컬럼 | 관계 | 부모가 없어도 됨 | 부모 삭제 시 |
@@ -1024,6 +1071,10 @@ V39에서 회차(1, 2)·심각도·`/`로 시작하는 주소·공백 아님 CHE
 | `shared_recipes` | `user_sanctions` | shared_recipe_id | 1:N | 아니오 | RESTRICT(공유 글은 DELETED 상태로 남김) |
 | `users` | `shared_recipe_reports` | handled_by | 1:N | 예 | -(users 행은 지우지 않음) |
 | `users` | `generation_quota_grants` | admin_id | 1:N | 예 | -(users 행은 지우지 않음) |
+| `users` | `shared_ranking_snapshots` | user_id | 1:N | 아니요 | CASCADE |
+| `shared_ranking_snapshots` | `shared_ranking_snapshot_items` | snapshot_id | 1:N | 아니요 | CASCADE |
+| `shared_recipes` | `shared_ranking_snapshot_items` | shared_recipe_id | 1:N | 아니요 | CASCADE |
+
 
 ## 화면 값 중 저장하지 않고 계산하는 것
 
@@ -1042,7 +1093,7 @@ V39에서 회차(1, 2)·심각도·`/`로 시작하는 주소·공백 아님 CHE
 | p4.1·p4.1.4 | 금주 TOP3, 인기순 순위, 순위 변동 ↑↓ | 이번 주 saved_recipes.saved_at 개수 + shared_recipe_weekly_ranks(지난주) |
 | p4.1.1 케밥 시트 | "공유 하기" 비활성 | 이번 주에 같은 recipe_id로 올린 shared_recipes가 있는지 |
 | p4.1 모달·p4.1.3·p5 | 남은 레시피 생성 횟수(하루), 남은 식단표 생성(이번 달) | usage_logs 개수 + users.plan 한도 + generation_quota_grants.remaining |
-| 공통 상단 | 알림 띠 문구, 빨간 숫자 | 최근 notifications.message, read_at이 빈 개수 |
+| 공통 상단 | 알림 띠 문구, 빨간 숫자, 미읽음 페이드 문구 | 최근 notifications.message, read_at이 빈 개수, 안 읽은 최신 최대 5건 |
 | p7 장바구니 | 전체 선택(N건) | cart_items 개수 |
 | p1 로그인 | "최근 로그인" 말풍선 | DB 아님. 기기(localStorage)에 저장(11/20 결정) |
 | p1.3.4 구독 전 | 다음 결제일(오늘 구독하면) | 오늘 + 1달. 저장하지 않음 |
@@ -1062,7 +1113,7 @@ V39에서 회차(1, 2)·심각도·`/`로 시작하는 주소·공백 아님 CHE
 | 중복 영수증 | 내 영수증 중 판매처(지점명)·영수증 번호·구매 시각이 모두 같은 영수증(번호를 못 읽었으면 판매처·구매일·식재료 이름 목록, 시각을 못 읽었으면 구매일로 비교)이 있으면 등록을 막음. 스캔 때 확인하고 등록 때 한 번 더 확인 |
 | 삭제 후 재등록(#266) | `receipt_first_applications`에 사용자·매장·구매일·번호가 이미 있으면 영수증·품목만 다시 저장하고 냉장고·장바구니는 건너뜀(`ingredientCount`·`cartRemovedCount` 0). 번호 없으면 일반 등록. 재등록으로 보관 기간을 늘리지 않음 |
 | 장바구니 → 냉장고 | 카테고리의 default_storage·default_shelf_life_days로 보관 위치·소비기한을 채우고 가격은 비움. 카테고리는 장바구니에 담을 때 이미 정해짐. 이름·카테고리·환산한 단위가 같은 행은 더해서 냉장고에 한 줄로 넣음. 냉장고로 넘긴 항목은 cart_items에서 지움. `addedCount`는 냉장고 줄 수, `cart_moved_to_fridge.moved_count` 이벤트 속성은 지금처럼 옮긴 장바구니 행 수(M12) |
-| 영수증 장바구니 차감(#57) | 본인 행 중 최종 등록 재료명·단위가 정확히 일치하는 행을 자동 차감(환산 없음). 이름·단위별 등록량을 합산하고 행 잠금 후 ID 오름차순으로 총잔량까지만 차감하며, 초과분·불일치는 무시. 0이 된 행만 삭제하고 cartRemovedCount는 삭제 행 수. 영수증·냉장고 트랜잭션에 참여해 실패하면 모두 롤백. #314는 UseCase 제공, #315는 등록 API 전환 |
+| 영수증 장바구니 차감(#57) | 본인 행 중 장바구니 계량 단위를 ML로 정규화한 뒤 최종 등록 재료명·단위가 일치하는 행을 자동 차감(#558). 이름·단위별 등록량을 합산하고 행 잠금 후 ID 오름차순으로 총잔량까지만 차감하며, 초과분·불일치는 무시. 0이 된 행만 삭제하고 cartRemovedCount는 삭제 행 수. 영수증·냉장고 트랜잭션에 참여해 실패하면 모두 롤백. #314는 UseCase 제공, #315는 등록 API 전환 |
 | 식단 삭제·교체 | 삭제는 meal_plan_slots 행 삭제, 교체는 새 레시피를 만들어 recipe_id를 바꾸고 하루 레시피 생성 횟수 1회 차감(usage_logs RECIPE 한 줄). 오늘부터의 칸만, 지난 날짜 칸은 안 됨 |
 | 식단표 생성 | API 38이 시작일·횟수·겹침을 확인하고 `meal_plans`를 `GENERATING`으로 만든 뒤 202로 응답. 서버 작업이 칸과 장바구니를 채우고 `COMPLETED`로 바꾼 뒤 `usage_logs` 한 줄 차감, `MEAL_PLAN_COMPLETED` 알림을 만듦. 재료 부족·AI 오류·시간 초과면 `FAILED`, 차감 없음, `MEAL_PLAN_FAILED` 알림. 식단표 알림은 `notification_enabled`와 관계없이 만듦. 생성 중(`GENERATING`)에 다시 요청하면 `MEAL_PLAN_IN_PROGRESS`(409). `MEAL_PLAN_COMPLETED`는 `notifications.meal_plan_id`에 식단표를 연결(누르면 p5에서 시작일), `MEAL_PLAN_FAILED`는 생성 설정 화면으로. 실패 사유 칸은 두지 않음. 덮어쓸 때 겹치는 기존 칸은 작업이 완성될 때 지움(실패하면 기존 식단 유지). 상태별 달력·겹침(#144, 11/25 확정): 달력(39)의 기간·식단 있는 날짜와 `hasAnyMealPlan`에는 `COMPLETED`만 포함하고 `GENERATING`·`FAILED`는 제외. 겹침 검사는 식단표 상태와 무관하게 기존 칸 기준(생성 중·실패 식단표는 칸이 없음) |
 | 식단표 덮어쓰기 | 시작일은 오늘부터만 고를 수 있어서 지난 날 식단은 바뀌지 않음. 요청 기간(시작일부터 최대 일수, 재료가 모자라 못 만든 날 포함, #78) 안의 기존 칸은 지움. 단 오늘 칸 중 이미 요리한 끼니(cooked_at 있음)는 그 레시피로 남기고 새 식단표가 채우지 않음. 지우는 시점은 접수가 아니라 생성 작업이 완성될 때 |
@@ -1076,7 +1127,8 @@ V39에서 회차(1, 2)·심각도·`/`로 시작하는 주소·공백 아님 CHE
 | 구독 해지 | 해지 예약은 status = CANCELED, canceled_at 기록. 다음 결제일 전날까지 PREMIUM 유지, 다음 결제일 새벽에 결제하지 않고 ENDED·billing_key 비움·users.plan = BASIC. 그 뒤 한도는 일반 한도(이번 달 이미 쓴 횟수는 그대로 셈) |
 | 신고 처리(운영자) | 글 단위로 처리. 그 글의 PENDING 신고를 모두 DONE으로 하고 result·handled_by·handled_at 기록. VIOLATION이면 shared_recipes.status = HIDDEN, DELETED면 DELETED이고 둘 다 user_sanctions에 다음 단계 한 행(1차 SHARE_BAN 7일·2차 SHARE_BAN 30일·3차 ACCOUNT_BAN 30일·4차 ACCOUNT_BAN 영구). NO_ISSUE면 글·제재 그대로. 대기 신고가 없으면 409(이미 처리됨). 단계를 정할 때 작성자 users 행을 잠금(UK(user_id+level)은 마지막 안전장치). 새 제재는 처리 시각부터 시작(이전 제재에 이어 붙이지 않음). 4차 이후에는 VIOLATION·DELETED도 글만 바꿈. 이미 준 주간 보상은 회수하지 않음(11/26 PR #292 리뷰) |
 | 생성 횟수 조정(운영자) | 늘리면 ADMIN_ADJUST 행(remaining = amount, 한 달 유효). 줄이면 amount 음수·remaining 0 행을 남기고, 남은 보상 행에서 기한 가까운 것부터 뺌(남은 보상보다 많이 줄일 수 없음) |
-| 공통 규칙 | 수량 numeric(10,3), 금액 bigint(원), 시각 timestamp(한국 시간), JSON jsonb. created_at은 앱이 만드는 행 전부, updated_at은 값이 바뀌는 테이블만 |
+| 랭킹 스냅샷 정리(#398) | 매시 15분 KST에 `created_at <= 현재 시각 - 24시간`인 `shared_ranking_snapshots`를 삭제하고 FK cascade로 항목도 삭제. 정리 전에도 만료 cursor는 거부. 이벤트 없음 |
+| 공통 규칙 | 수량 numeric(10,3), 금액 bigint(원), 시각 timestamp(한국 시간), JSON jsonb. 앱이 만드는 행에는 created_at을 두되 사진 큐(requested_at)와 불변 스냅샷 항목(시각 컬럼 없음)은 예외, updated_at은 값이 바뀌는 테이블만 |
 
 ## 지금 코드와 다른 점
 
@@ -1090,13 +1142,13 @@ V39에서 회차(1, 2)·심각도·`/`로 시작하는 주소·공백 아님 CHE
 | `user_sanctions` | 코드에 없음 | 새 마이그레이션으로 테이블 생성(UK(user_id+level)·FK 포함) |
 | `shared_recipe_reports` | V14: `result`·`handled_by`·`handled_at` 없음 | 새 마이그레이션으로 NULL 허용 컬럼 3개 추가 |
 | `generation_quota_grants` | V26: `grant_type`·`reason`·`admin_id` 없음. `week_start`·`rank_no` NOT NULL. 검사 `ck_quota_grants_reward`(순위별 지급 수)·`ck_quota_grants_remaining`(0~`amount`) | 새 마이그레이션: 컬럼 추가(`grant_type` 기본 WEEKLY_REWARD), `week_start`·`rank_no` NULL 허용, 두 검사를 WEEKLY_REWARD 행에만 적용해 ADMIN_ADJUST 행(음수 `amount`, `remaining` 0)을 허용 |
-| `shared_recipes` | V33에서 DELETED·상태별 nullable 제목/키 지원. 레시피/주 인덱스·전체 FK 보존 | 작성자 삭제는 #296, 주간 확정 잠금 참여는 #297 구현. 운영자 처리는 별도 |
+| `shared_recipes` | V33에서 DELETED·상태별 nullable 제목/키 지원. V44에서 레시피/주 인덱스를 VISIBLE/HIDDEN 대상 부분 고유 인덱스로 변경, 전체 FK 보존 | 작성자 삭제는 #296, 주간 확정 잠금 참여는 #297 구현. 운영자 처리는 별도 |
 
 ## 이전 ERD v3(32개)와 차이
 
 요약: 변경 17개, 유지 7개, 삭제 8개, 추가 3개 → 새 ERD 27개. 새로 생긴 테이블은 11/22 구독 추가로 생긴 subscriptions, subscription_payments와 11/26 운영자 페이지로 생긴 user_sanctions예요. admin_audit_logs는 보류에서 삭제로 바뀌었어요(11/26). 기획 ERD는 `ingredient_catalog`를 목록에 넣지 않아 "변경 16, 유지 7, 삭제 9, 추가 3 → 26개"로 적어요.
 
-이후 #73의 `manual_ingredient_expenses`, #92의 `shared_recipe_weekly_settlements`, #266의 `receipt_first_applications`, 11/26 `user_sanctions`가 추가되어 위 목록에 문서화한 테이블은 30개였고, #296 공유 사진 삭제 큐를 포함해 31개, #441 `test_satisfaction_scores`·`test_satisfaction_reviews`를 포함해 33개, #460 `test_bug_reports`를 포함해 34개예요.
+이후 #73의 `manual_ingredient_expenses`, #92의 `shared_recipe_weekly_settlements`, #266의 `receipt_first_applications`, 11/26 `user_sanctions`가 추가되어 위 목록에 문서화한 테이블은 30개였고, #296 공유 사진 삭제 큐를 포함해 31개, #441 `test_satisfaction_scores`·`test_satisfaction_reviews`를 포함해 33개, #460 `test_bug_reports`를 포함해 34개였으며, #398의 `shared_ranking_snapshots`·`shared_ranking_snapshot_items`를 더해 36개예요.
 
 | 이전 테이블 | 상태 | 추가 컬럼 | 뺀 컬럼 | 이유 |
 | --- | --- | --- | --- | --- |
@@ -1134,6 +1186,8 @@ V39에서 회차(1, 2)·심각도·`/`로 시작하는 주소·공백 아님 CHE
 | `idempotency_keys` | 삭제 | - | (테이블 전체) | 화면·결정 근거 없음. 2단계 API에서 필요하면 다시 |
 | `subscriptions` | 추가 | id, user_id, status, customer_key, billing_key, price, current_period_start, next_billing_date, canceled_at, ended_at, created_at, updated_at | - | p1.3.4 구독 관리(11/22 피그마 추가), 토스페이먼츠 자동결제(11/22 답 1·2·4) |
 | `subscription_payments` | 추가 | id, subscription_id, user_id, order_id, payment_key, amount, status, failure_code, period_start, period_end, approved_at, created_at | - | 구독 첫 결제·자동 결제 기록(11/22 답 1·2) |
+| `shared_ranking_snapshots` | 추가 | id, user_id, query_hash, week_start, created_at | - | #398 / PR #523, V43: 인기순 조회 세션, 24시간 보관, 검색어·내용 복사 없음 |
+| `shared_ranking_snapshot_items` | 추가 | snapshot_id, shared_recipe_id, rank_no, previous_rank | - | #398 / PR #523, V43: 불변 순서·순위 구성 행, 시각 컬럼 없음 |
 | `user_sanctions` | 추가 | id, user_id, shared_recipe_id, level, type, starts_at, ends_at, admin_id, created_at | - | 운영자 페이지 a4.1·a5 제재(11/26), 제재 단계는 11/24 약관 답 |
 
 ## 부록 A. 재료 카테고리 12개

@@ -16,6 +16,7 @@ import { SearchField } from "@/components/SearchField/SearchField";
 import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
+import { TextButton } from "@/components/TextButton/TextButton";
 import { useDebounce } from "@/hooks/useDebounce";
 import { dayjs } from "@/lib/dayjs";
 import { getErrorMessage } from "@/lib/error-messages";
@@ -108,7 +109,19 @@ function LiveRankingContainer() {
       }
       onRetry={() => void rankingQuery.refetch()}
       isFetching={rankingQuery.isFetching}
-      loadMore={rankingQuery.data && <LoadMore query={rankingQuery} automatic={false} />}
+      loadMore={
+        rankingQuery.data &&
+        (rankingQuery.needsRestart ? (
+          <div role="status">
+            <p>목록을 새로 불러와 주세요.</p>
+            <TextButton tone="neutral" onClick={() => void rankingQuery.restart()}>
+              처음부터 불러오기
+            </TextButton>
+          </div>
+        ) : (
+          <LoadMore query={rankingQuery} automatic={false} />
+        ))
+      }
     />
   );
 }

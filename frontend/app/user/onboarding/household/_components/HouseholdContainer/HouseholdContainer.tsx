@@ -11,6 +11,7 @@ import { track } from "@/lib/events";
 import { HouseholdSizeField } from "../../../../_components/HouseholdSizeField/HouseholdSizeField";
 import { QuestionLayout } from "../../../../_components/QuestionLayout/QuestionLayout";
 import { getHouseholdError, type HouseholdForm, householdSchema } from "../../../../_lib/household";
+import { useOnboardedRedirect } from "../../../_hooks/useOnboardedRedirect";
 import { saveHouseholdDraft } from "../../../_lib/onboarding-draft";
 
 import styles from "./HouseholdContainer.module.css";
@@ -28,12 +29,14 @@ type HouseholdContainerProps = {
  * p1.1 가구원 수(온보딩 1단계). 숫자 1~50만 받고, 입력 전에는 "다음"이 비활성이다.
  * 상태: 입력 전(p1.1-가구원 수) / 입력됨·포커스(p1.1-가구원 수 포커스) / 범위 밖 오류.
  * 저장은 p1.2 완료 때 한 번에 하므로(API 4) 여기서는 값을 보관만 한다(#96).
+ * 이미 온보딩을 마친 회원이면 그리지 않고 냉장고로 보낸다(#443).
  */
 export function HouseholdContainer({
   defaultHouseholdSize = "",
   live = false,
 }: HouseholdContainerProps) {
   const router = useRouter();
+  const { ready } = useOnboardedRedirect(live);
   const { register, handleSubmit, control } = useForm<HouseholdForm>({
     resolver: zodResolver(householdSchema),
     defaultValues: { householdSize: defaultHouseholdSize },
@@ -48,6 +51,8 @@ export function HouseholdContainer({
     }
     router.push("/user/onboarding/allergies");
   };
+
+  if (!ready) return null;
 
   return (
     <QuestionLayout

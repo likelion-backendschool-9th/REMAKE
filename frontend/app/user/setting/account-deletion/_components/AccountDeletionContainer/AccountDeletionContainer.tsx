@@ -1,12 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+
+import { useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/Button/Button";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
+import { isApiError } from "@/lib/api/errors";
+import {
+  ACCOUNT_DELETED_MESSAGE,
+  deleteAccount,
+  readDeletionCodeExpiresAt,
+  requestDeletionCode,
+} from "@/lib/auth/account-deletion";
+import { LOGIN_PATH } from "@/lib/auth/login-redirect";
 import { getErrorMessageByCode } from "@/lib/error-messages";
+import { trackErrorShown } from "@/lib/events";
+import { showFlashToast } from "@/lib/flash-toast";
 
 import { QuestionLayout } from "../../../../_components/QuestionLayout/QuestionLayout";
 import { CODE_LENGTH, DeletionCodeInput } from "../DeletionCodeInput/DeletionCodeInput";
@@ -17,29 +30,69 @@ import styles from "./AccountDeletionContainer.module.css";
 /** 인증번호 유효 시간 5분(정책). 피그마는 보낸 직후 04:59 */
 const CODE_VALID_SECONDS = 299;
 const EMPTY_DIGITS = Array.from({ length: CODE_LENGTH }, () => "");
+/** 인증번호 칸을 빨갛게 하는 오류. 나머지 오류는 토스트만 띄운다 */
+const CODE_ERRORS = new Set([
+  "DELETION_CODE_INVALID",
+  "DELETION_CODE_EXPIRED",
+  "DELETION_CODE_LOCKED",
+]);
+/** ApiError가 아닌 실패(네트워크 등). 오류 문구 표에 없어 공통 문구가 나온다 */
+const UNKNOWN_ERROR = "UNKNOWN_ERROR";
+
+/** 서버가 준 만료 시각까지 남은 초. 기기 시계가 어긋나도 0~5분 안으로 둔다 */
+function secondsUntil(expiresAtMs: number | null): number {
+  if (expiresAtMs === null) return 0;
+  return Math.min(CODE_VALID_SECONDS, Math.max(0, Math.ceil((expiresAtMs - Date.now()) / 1000)));
+}
+
+function errorCodeOf(error: unknown): string {
+  return isApiError(error) ? error.code : UNKNOWN_ERROR;
+}
 
 type AccountDeletionContainerProps = {
   /** 처음 입력값. 미리보기용, 기본 빈칸 */
   defaultDigits?: string[];
   /** 처음부터 보일 오류 code. 미리보기용(p1.3.3-계정 삭제-실패). 예: "DELETION_CODE_INVALID" */
   defaultErrorCode?: string;
+  /** 실제 화면. API 9로 재전송하고 API 10으로 삭제한다. 미리보기(/dev)는 끈다 */
+  live?: boolean;
 };
 
 /**
  * p1.3.3 계정 삭제 이메일 인증번호(카카오·구글 회원). 6자리를 다 넣어야 "계정 삭제"가 활성이 된다.
  * 틀림·만료·횟수 초과는 칸을 빨갛게 하고 오류 토스트로 알린다(에러 정의서 11/22: 칸 아래 빨간 글자 대신 토스트).
  * 상태: 빈칸(p1.3.3-계정 삭제) / 입력 중(포커스) / 6자리(액티브) / 틀림(실패).
+ * 번호는 설정의 계정 삭제 모달이 API 9로 보낸 뒤 이 화면으로 온다. 남은 시간은 그 응답의 expiresAt으로 센다(#98).
+ * 주소로 바로 들어오면 보낸 번호가 없어 00:00이고 "재전송하기"로 받는다. 5번 틀리면 10분 동안 재전송·삭제가 막힌다(#442).
+ * 삭제(API 10)에 성공하면 서버가 로그인 쿠키를 지운다. 쿼리 캐시를 비우고 "계정을 삭제했습니다" 토스트와 함께 로그인 화면으로 간다.
  */
 export function AccountDeletionContainer({
   defaultDigits = EMPTY_DIGITS,
   defaultErrorCode,
+  live = false,
 }: AccountDeletionContainerProps) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const [digits, setDigits] = useState(defaultDigits);
   const [errorCode, setErrorCode] = useState(defaultErrorCode);
+  const [isResending, setIsResending] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   // 오류 토스트: 아래에서 올라와 3초 뒤 내려가며 사라진다
   const toast = useTimedToast<string>(defaultErrorCode ?? null);
   const { seconds, restart } = useCountdown(CODE_VALID_SECONDS);
   const isComplete = digits.every((digit) => digit !== "");
+
+  // 설정에서 보낸 번호의 만료 시각으로 맞춘다(서버 렌더링에는 저장소가 없어 화면에 붙은 뒤 읽는다)
+  useEffect(() => {
+    if (live) restart(secondsUntil(readDeletionCodeExpiresAt()));
+  }, [live, restart]);
+
+  const showError = (error: unknown) => {
+    trackErrorShown(error);
+    const code = errorCodeOf(error);
+    if (CODE_ERRORS.has(code)) setErrorCode(code);
+    toast.show(code);
+  };
 
   const handleChange = (next: string[]) => {
     setDigits(next);
@@ -48,17 +101,45 @@ export function AccountDeletionContainer({
     toast.dismiss();
   };
 
-  const handleResend = () => {
-    // TODO: API 9(POST /user/account/deletion-code)로 새 번호를 받고 expiresAt으로 남은 시간을 맞춘다
-    setDigits(EMPTY_DIGITS);
-    setErrorCode(undefined);
-    toast.dismiss();
-    restart(CODE_VALID_SECONDS);
+  const handleResend = async () => {
+    if (!live) {
+      setDigits(EMPTY_DIGITS);
+      setErrorCode(undefined);
+      toast.dismiss();
+      restart(CODE_VALID_SECONDS);
+      return;
+    }
+    if (isResending || isDeleting) return;
+    setIsResending(true);
+    try {
+      const expiresAt = await requestDeletionCode();
+      setDigits(EMPTY_DIGITS);
+      setErrorCode(undefined);
+      toast.dismiss();
+      restart(secondsUntil(expiresAt));
+    } catch (error) {
+      // DELETION_CODE_LOCKED(5번 틀린 뒤 10분), ACCOUNT_EMAIL_MISSING 등
+      showError(error);
+    } finally {
+      setIsResending(false);
+    }
   };
 
-  const handleDelete = () => {
-    // TODO: API 10({ method: "EMAIL_CODE", code })으로 삭제. 성공하면 로그인 화면으로.
-    // DELETION_CODE_INVALID·EXPIRED·LOCKED면 setErrorCode(code)와 toast.show(code)로 알린다
+  const handleDelete = async () => {
+    if (!live || isDeleting || isResending) return;
+    setIsDeleting(true);
+    try {
+      await deleteAccount({ method: "EMAIL_CODE", code: digits.join("") });
+    } catch (error) {
+      setIsDeleting(false);
+      // DELETION_CODE_INVALID(남은 횟수)·EXPIRED·LOCKED는 칸을 빨갛게 하고 토스트로 알린다
+      showError(error);
+      return;
+    }
+    // 지운 계정의 화면 값이 남지 않게 캐시를 비우고, 뒤로 가기로 돌아오지 않게 바꿔 끼운다
+    queryClient.clear();
+    showFlashToast(ACCOUNT_DELETED_MESSAGE, "success", LOGIN_PATH);
+    router.replace(LOGIN_PATH);
   };
 
   return (
@@ -67,7 +148,13 @@ export function AccountDeletionContainer({
         title="계정 삭제를 위해 인증 번호를 전송했습니다"
         description="인증 번호 6자리를 이메일로 전송했습니다"
         footer={
-          <Button tone="danger" disabled={!isComplete} onClick={handleDelete}>
+          <Button
+            tone="danger"
+            disabled={!isComplete}
+            // 성공하면 로그인 화면으로 옮겨 갈 때까지 다시 누르지 못하게 한다
+            isLoading={isDeleting}
+            onClick={() => void handleDelete()}
+          >
             계정 삭제
           </Button>
         }
@@ -79,7 +166,12 @@ export function AccountDeletionContainer({
               <span className={styles.srOnly}>남은 시간 </span>
               <time>{formatCountdown(seconds)}</time>
             </p>
-            <TextButton tone="danger" className={styles.resendButton} onClick={handleResend}>
+            <TextButton
+              tone="danger"
+              className={styles.resendButton}
+              disabled={isResending || isDeleting}
+              onClick={() => void handleResend()}
+            >
               재전송하기
             </TextButton>
           </div>

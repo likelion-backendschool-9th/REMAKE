@@ -34,6 +34,7 @@ type SubscriptionContainerProps = {
 /**
  * p1.3.4 구독 관리. 구독 전이면 결제 약관 동의 후 "구독 결제", 구독 중이면 "구독 중" 배지와 "구독 해지하기".
  * 상태: 구독 전(p1.3.4-구독하기) / 약관 동의 / 결제 약관 드로워 / 구독 중(p1.3.4-구독 해지) / 해지 확인 모달(p1.3.4-구독혜지 모달).
+ * 해지 예약(CANCELED) 뒤에도 피그마 구독 해지 화면을 그대로 쓴다(#170 결정). 결제 실패는 billing-fail에서 돌아와 토스트로 알린다.
  */
 export function SubscriptionContainer({
   subscription,
@@ -47,16 +48,17 @@ export function SubscriptionContainer({
   const [isAgreed, setIsAgreed] = useState(defaultAgreed);
   const [isTermsOpen, setIsTermsOpen] = useState(initialOpenTerms);
   const [isCancelOpen, setIsCancelOpen] = useState(initialOpenCancel);
-  // 해지 예약(CANCELED) 뒤 화면은 미결이라 구독 중과 같게 그린다
+  // 해지 예약(CANCELED) 뒤에도 구독 중과 같은 피그마 구독 해지 화면을 쓴다(#170 결정, 별도 화면 없음)
   const isSubscribed = subscription !== undefined && subscription.status !== "NONE";
 
   const handleSubscribe = () => {
-    // TODO: E83 subscription_checkout_started → API 58로 받은 값으로 토스 SDK requestBillingAuth(카드 등록 창)
+    // TODO(#169): E83 subscription_checkout_started → API 58로 받은 값으로 토스 SDK requestBillingAuth(카드 등록 창).
+    // successUrl은 billing-success, failUrl은 BILLING_FAIL_PATH(실패·취소면 "결제 실패" 토스트와 함께 이 화면으로)
   };
 
   const handleCancel = () => {
     setIsCancelOpen(false);
-    // TODO: API 60 해지 예약(E87 subscription_canceled는 서버가 기록). 해지 예약 뒤 화면은 미결(정책)
+    // TODO(#169): API 60 해지 예약(E87 subscription_canceled는 서버가 기록). 해지 예약 뒤에도 이 화면을 그대로 쓴다(#170)
   };
 
   return (

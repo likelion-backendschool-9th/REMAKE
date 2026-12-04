@@ -1,6 +1,9 @@
 package com.remake.cart.domain;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 import com.remake.recipe.domain.RecipeUnit;
 
@@ -17,6 +20,32 @@ public record CartItem(Long id, Long userId, Long recipeId, Long mealPlanSlotId,
 			throw new IllegalArgumentException("수량은 정수 7자리, 소수 3자리 이내여야 합니다.");
 		}
 	}
+
+	/** 장보기 기준 단위. 레시피 원본 단위와 식단 출처는 변경하지 않는다. */
+	public CartItem normalized() {
+		CartFridgeQuantity quantity = CartFridgeQuantity.from(amount, unit);
+		return new CartItem(id, userId, recipeId, mealPlanSlotId, categoryId, name,
+				quantity.amount(), RecipeUnit.valueOf(quantity.unit().name()));
+	}
+
+	/** ID 순으로 받은 행의 기준 단위 충돌을 가장 이른 ID로 합친 조회 결과. */
+	public static List<CartItem> normalizeAll(List<CartItem> items) {
+		Map<CanonicalKey, CartItem> result = new LinkedHashMap<>();
+		for (CartItem stored : items) {
+			CartItem item = stored.normalized();
+			var key = new CanonicalKey(item.userId(), item.recipeId(), item.recipeId() == null ? item.id() : null,
+					item.name(), item.unit());
+			result.merge(key, item, (first, next) -> {
+				BigDecimal sum = first.amount().add(next.amount());
+				validateAmount(sum);
+				return new CartItem(first.id(), first.userId(), first.recipeId(), first.mealPlanSlotId(),
+						first.categoryId(), first.name(), sum, first.unit());
+			});
+		}
+		return List.copyOf(result.values());
+	}
+
+	private record CanonicalKey(Long userId, Long recipeId, Long unlinkedId, String name, RecipeUnit unit) { }
 
 	public CartItem subtract(BigDecimal deduction) {
 		validateAmount(deduction);

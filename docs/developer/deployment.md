@@ -141,6 +141,21 @@ DB 스키마는 Flyway로 관리한다. 테이블 변경은 `backend/src/main/re
 | 외부에 등록하는 주소는 개발 서버 도메인 | 앱은 `https://remake.newlecture.com` 뒤에서 동작한다. 원래 요청이 HTTPS임은 호스트 Nginx가 넘긴 헤더로 인식한다(`server.forward-headers-strategy: native`). | 소셜 로그인 등 외부 연동이 운영에서만 실패한다. | 소셜 로그인 redirect URI 등은 `https://remake.newlecture.com/...`으로 등록한다. |
 | 로그는 콘솔(표준 출력)로 | `docker logs`와 로그 크기 제한(10MB × 3개)은 콘솔 출력에만 적용된다. | 컨테이너 안에 로그 파일이 크기 제한 없이 쌓이고, 재배포 때 사라진다. | Spring 기본 설정(콘솔 출력)을 그대로 쓰고, 로그 파일 설정을 따로 추가하지 않는다. |
 
+## 안드로이드 앱(TWA) 출시 (#188, #190)
+
+안드로이드 앱은 PWA를 PWABuilder로 감싼 TWA(Trusted Web Activity)입니다. 앱은 `https://remake.newlecture.com`을 그대로 열고, 따로 배포할 앱 코드는 없습니다. 패키지 이름은 `com.newlecture.remake`입니다(2026-12-03 결정, 플레이에 처음 올린 뒤에는 바꿀 수 없음).
+
+웹 앱이 이미 갖춘 것: `app/manifest.ts`(`id`, `scope`, `start_url`, `display: standalone`, 흰색 `background_color`·`theme_color`, 192/512 아이콘과 512 마스커블 아이콘), 서비스 워커, HTTPS(HTTP는 301로 이동)입니다.
+
+1. 아이콘 변경을 병합·배포한 뒤 `https://remake.newlecture.com/manifest.webmanifest`에 아이콘 3개가 보이는지 확인합니다.
+2. https://www.pwabuilder.com 에 `https://remake.newlecture.com`을 넣고 Package for stores → Android → Generate package를 고릅니다.
+3. 옵션: Package ID `com.newlecture.remake`, 앱 이름·짧은 이름 `REMAKE`, 버전 `1.0.0`·버전 코드 `1`, 호스트 `remake.newlecture.com`·시작 주소 `/`, 표시 방식 standalone, 상태 바·내비게이션 바·스플래시 색 `#FFFFFF`, 알림 위임·위치 위임·구글 플레이 결제는 끔(기기 푸시 없음, 결제는 토스), 서명 키는 새로 만들기.
+4. 내려받은 zip에는 업로드용 번들(`.aab`), 테스트용 `.apk`, 서명 키 저장소(keystore)와 키 정보(별칭·비밀번호), `assetlinks.json`이 있습니다. keystore와 키 정보는 팀의 비공개 저장소에 보관합니다. 저장소에 커밋하거나 이슈·채팅에 붙이거나 다른 곳에 올리지 않습니다. 업로드 키를 잃어버리면 플레이 지원팀을 통해서만 다시 만들 수 있습니다.
+5. `assetlinks.json`의 내용(패키지 이름과 SHA-256 지문, 둘 다 공개 값)만 `frontend/public/.well-known/assetlinks.json`에 넣고 배포합니다. `https://remake.newlecture.com/.well-known/assetlinks.json`이 그 JSON을 돌려주는지 확인합니다.
+6. 테스트용 `.apk`를 안드로이드 폰에 설치합니다. 앱에 주소창이 없으면 도메인 연결이 된 것입니다(QA COM-38). 주소창이 보이면 `assetlinks.json`의 지문이나 패키지 이름이 맞지 않는 것입니다.
+7. 구글 플레이 개발자 계정 주인이 플레이 콘솔에서 앱을 만들고 `.aab`를 비공개 테스트 트랙에 올립니다. 플레이 앱 서명이 구글 키로 다시 서명하므로, 플레이 콘솔 → 테스트 및 출시 → 앱 무결성의 "앱 서명 키 인증서" SHA-256을 `assetlinks.json`에 두 번째 지문으로 더합니다. 이 값이 없으면 플레이에서 설치한 앱에 주소창이 보입니다.
+8. 테스터를 추가하고 비공개 테스트를 시작합니다. 시작일과 콘솔 확인 결과는 #190에 남깁니다.
+
 ## 숨김 공유 글 정책 활성화 (#464 / #473)
 
 #464 최초 배포는 V40과 호환 서버를 `remake.share.hidden-post-policy.enabled: false`로 제공했어요. #473에서는 2026-12-02 작업 요청자가 전달한 포트폴리오 테스트 구두 협의에 따라 기본 true로 전환하고, 개정 공개 약관·처리방침의 문서 시행일을 2026-12-02(배포일)로 맞춰요. 작성자 제한·30일 정리는 `restrictions-effective-on: 2027-01-01`과 약관·처리방침 제10조·제9조 고지(2026-12-02 공지, 30일 전)를 같이 써요. 새 환경 변수는 없으며 새 운영자 숨김 처리부터 최초 시각을 기록하는 동작도 유지해요.
@@ -150,3 +165,11 @@ DB 스키마는 Flyway로 관리한다. 테이블 변경은 `backend/src/main/re
 활성화 후 설정을 끄거나 정리된 HIDDEN에 작성자 조회·삭제를 허용하는 구버전으로 되돌리지 않아요. 호환되는 수정 버전으로 대응해요. 마이그레이션은 컬럼을 추가하지만 활성화와 내용 제거로 롤백 안전 조건이 달라져요. 기존 사진 공유 볼륨과 영속 재시도 큐는 그대로 사용해요. #464에서 공개 약관 화면을 자동 전환하지 않아요.
 
 호환 보호(#464): 이미 내용이 정리된 HIDDEN은 설정이 실수로 꺼져도 작성자 접근·삭제를 거절하고 내용을 반환하지 않아요. 아직 정리되지 않은 HIDDEN까지 안전해지는 것은 아니므로 설정 해제를 허용하는 의미는 아니에요. 정리 스케줄러는 기존 숨김 시각의 시작 검증을 통과한 뒤 ApplicationReadyEvent를 받은 후에만 실행해요.
+
+## 장바구니 수량 정규화 (#558)
+
+마이그레이션·환경 변수 변경은 없습니다. 새 담기는 기준 단위를 사용하고 조회는 기존 계량 단위를 환산해 표현하며, 변경 경로는 본인 행을 잠근 뒤 같은 트랜잭션에서 기존 행을 정규화합니다. 따라서 Blue/Green 배포 중 구 슬롯이 담은 계량 단위 행도 지원합니다. 기준 단위 충돌은 가장 이른 ID·초기 출처·수정 잔량 이력을 보존합니다. 합쳐져 없어진 과거 선택 ID는 CART_ITEM_NOT_FOUND 후 재조회합니다. 배포 후 실제 영수증 등록·장바구니 잔량·냉장고 수량·cartRemovedCount를 확인하며 CD 성공만으로 실동작 검증을 완료하지 않습니다. DELETE 200 응답·cartRemovedCount 토스트는 #559와 조율하고 서버가 먼저 기준 단위와 건수를 제공합니다.
+
+### 삭제 후 같은 주 재공유(#564)
+
+V44는 트랜잭션 안에서 `uk_shared_recipes_recipe_week`를 VISIBLE/HIDDEN 대상 부분 고유 인덱스로 교체해요. 기존 배포 절차에 따라 마이그레이션 전 백업하세요. 행이나 연결을 지우지 않고 환경 변수도 추가하지 않아요. 버전 공존 중에는 새 버전이 요청을 처리할 때까지 구 백엔드가 삭제 이력을 거절할 수 있어요. 앱 롤백 시 더 엄격한 구 조회 동작으로 돌아가며, 같은 주 새 글이 생긴 뒤에는 해당 데이터가 위반하므로 기존 전체 고유 인덱스를 복원하지 마세요. 삭제 후 원본 shareable과 새 글 게시, VISIBLE/HIDDEN 중복 거절을 검증하세요. 로컬 테스트는 배포 검증을 뜻하지 않아요.
