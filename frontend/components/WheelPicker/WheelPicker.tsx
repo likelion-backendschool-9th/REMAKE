@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, useEffect, useId, useRef } from "react";
+import { type KeyboardEvent, useEffect, useEffectEvent, useId, useRef } from "react";
 
 import { cx } from "@/lib/cx";
 
@@ -24,7 +24,7 @@ type WheelPickerProps = {
 
 /**
  * 피그마 디자인 시스템 > 6. 겹쳐 뜨는 것 > 입력 시트의 휠. 세 줄이 보이고 가운데 줄이 고른 값이다.
- * 스크롤·누르기·위아래 화살표 키로 고른다. 날짜 범위(윤년, 월별 일수)는 쓰는 쪽에서 options로 넘긴다.
+ * 스크롤·누르기·위아래 화살표 키로 고른다. 마우스 휠·트랙패드는 한 칸에 한 줄씩 넘긴다. 날짜 범위(윤년, 월별 일수)는 쓰는 쪽에서 options로 넘긴다.
  * options가 바뀌어 지금 value가 없어지면(1월 31일 → 2월) 가장 가까운 값으로 onChange를 불러 맞춘다.
  */
 export function WheelPicker({ columns, className }: WheelPickerProps) {
@@ -74,12 +74,16 @@ function Column({ column }: { column: WheelColumn }) {
   // 처음 자리를 다 잡았는지. 잡기 전 스크롤은 사용자가 굴린 것이 아니므로 값으로 읽지 않는다
   const settledRef = useRef(false);
 
-  // 사용자가 직접 굴리는 중인지(휠·터치·스크롤바 누름·스크롤 키). 코드로 굴리는 중에는 지나가는 줄을 값으로 읽지 않는다
+  // 사용자가 직접 굴리는 중인지(터치·스크롤바 누름·스크롤 키). 마우스 휠은 코드로 한 줄씩 고른다(아래 handleWheel). 코드로 굴리는 중에는 지나가는 줄을 값으로 읽지 않는다
   const userScrollRef = useRef(false);
   // 사용자가 굴려서 고른 줄 번호. 이 줄로 바뀐 렌더에서는 코드로 다시 굴리지 않는다(스냅이 자리를 잡는다).
   // 값이 아니라 줄 번호로 본다: 다른 열을 바꿔 목록 앞쪽이 줄면(식단 시작일: 27년 → 26년이면 일이 오늘부터)
   // 값은 그대로여도 줄 번호가 바뀌므로, 그때는 새 줄 번호로 다시 굴려 보이는 값과 고른 값을 맞춘다
   const scrolledIndexRef = useRef<number | null>(null);
+  // 휠로 모은 움직임(픽셀)과 휠로 넘긴 줄 번호(아래 handleWheel). 줄 번호는 값이 화면에 반영되기 전에
+  // 다음 칸이 와도 이어서 세려고 둔다. 고른 줄이 바뀌면(아래 effect) 비운다
+  const wheelDeltaRef = useRef(0);
+  const wheelIndexRef = useRef<number | null>(null);
 
   // 값이 바뀌면 그 줄을 가운데로 맞춘다. 처음 열 때는 바로 옮긴다:
   // 먼 줄까지 부드럽게 굴리면 중간에 멈춘 자리를 스크롤 처리기가 고른 값으로 읽어 값이 바뀔 수 있다.
@@ -87,6 +91,7 @@ function Column({ column }: { column: WheelColumn }) {
   // effect에서 겹침 스크롤바를 붙이며 자식을 다시 붙이면 브라우저가 휠 scrollTop을 0으로 되돌린다.
   // 그대로 두면 첫 줄(올해 1월 1일)이 보이고, 크롬·사파리는 그 스크롤을 고른 값으로 읽어 값까지 바뀌었다.
   useEffect(() => {
+    wheelIndexRef.current = null;
     const list = listRef.current;
     if (!list) return;
     const top = selectedIndex * rowHeight();
@@ -139,6 +144,42 @@ function Column({ column }: { column: WheelColumn }) {
     onChange(next);
   };
 
+  // 휠 한 칸에 한 줄씩 고른다. 브라우저 기본 스크롤은 한 칸에 2~4줄 가므로 막는다(#575 리뷰).
+  // 트랙패드는 작은 움직임이 이어서 오므로 모았다가 한 줄 높이가 찰 때마다 한 줄 넘긴다. 마우스 한 칸(보통 100px 이상)은 한 줄이다
+  const handleWheel = useEffectEvent((event: WheelEvent) => {
+    // 확대(트랙패드 집기, ctrl+휠)와 가로 스크롤은 브라우저에 맡긴다
+    if (event.ctrlKey || event.deltaY === 0) return;
+    event.preventDefault();
+    const row = rowHeight();
+    // Firefox 등은 줄·쪽 단위로 준다. 픽셀로 바꿔 같은 기준으로 센다
+    const unit =
+      event.deltaMode === WheelEvent.DOM_DELTA_LINE
+        ? row
+        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+          ? row * 3
+          : 1;
+    const delta = event.deltaY * unit;
+    // 방향이 바뀌면 모은 값을 버린다
+    if (Math.sign(delta) !== Math.sign(wheelDeltaRef.current)) wheelDeltaRef.current = 0;
+    wheelDeltaRef.current += delta;
+    if (Math.abs(wheelDeltaRef.current) < row) return;
+    wheelDeltaRef.current = 0;
+    const nextIndex = (wheelIndexRef.current ?? selectedIndex) + Math.sign(delta);
+    const next = options[nextIndex];
+    if (!next) return;
+    wheelIndexRef.current = nextIndex;
+    choose(next.value);
+  });
+
+  // 기본 스크롤을 막으려면 passive가 아닌 리스너가 필요하다(React onWheel은 passive라 막을 수 없다)
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const listener = (event: WheelEvent) => handleWheel(event);
+    list.addEventListener("wheel", listener, { passive: false });
+    return () => list.removeEventListener("wheel", listener);
+  }, []);
+
   // 화살표 키는 한 줄씩 고른다. 그 밖의 스크롤 키는 사용자가 굴린 것으로 보고 가운데 줄을 값으로 읽는다
   const handleKeyDown = (event: KeyboardEvent) => {
     const delta = { ArrowDown: 1, ArrowUp: -1 }[event.key];
@@ -160,7 +201,6 @@ function Column({ column }: { column: WheelColumn }) {
       aria-activedescendant={`${idPrefix}-${selectedIndex}`}
       tabIndex={0}
       onScroll={handleScroll}
-      onWheel={startUserScroll}
       onTouchStart={startUserScroll}
       onPointerDown={startUserScroll}
       onKeyDown={handleKeyDown}
