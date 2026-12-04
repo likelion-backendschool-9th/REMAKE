@@ -193,7 +193,7 @@ Used by the fridge filter, spending-pattern ratios, expiry estimation (receipts 
 - Remaining-count notice (#322, decided 12/03): after each successful quick, custom, or regenerate request (one count used), the result screen refetches API 27 and shows the toast "레시피 N회 남았습니다" with the server's `recipe.remaining`; when it is 0, it shows the quota-used-up snackbar above instead. The frontend never subtracts the count itself.
 - Generated recipes are stored but hidden from lists until saved. Recipes are never edited after creation.
 - Save via the bookmark. Supplemented missing ingredients go to the cart on save, with a count toast (screen pending).
-- Saved list: "저장한 레시피 N", chips 전체 · 즐겨찾기 · 바로 가능 (makeable with current fridge ingredients), sort newest saved (default) / oldest (sort sheet pending). No save limit (proposal).
+- Saved list (Figma p4.1 6229-4548, 12/3): "저장한 레시피 N" with the sort control on the right; no chip row. The control opens the "레시피 정렬" sheet (6229-4773) with one choice among 최신 저장순 (default) · 오래된 순 · 즐겨찾기 · 공유한 글 (#323). The first three map to API 33 (`SAVED_DESC` / `SAVED_ASC` / `filter=FAVORITE`); 공유한 글 lists my shared posts in the same place from `GET /user/shared-recipes/mine` (newest shared first, title and shared date, no star; a row opens the shared detail). The screen no longer offers 바로 가능; API 33 keeps `AVAILABLE`. The URL keeps the choice as `?view=`. No save limit (proposal).
 - Favorite: star on saved rows, ☆ on detail, ★ on meal rows. Unsaving removes it.
 - Detail: name, ☆, ⋮, "재료 준비 · N인분 · N분 이내", ingredients (name + amount), steps, Tips!, 요리 완료. No "in my fridge" marks on my recipe detail (shared detail marks missing ones with a red border).
 - Read-aloud: "만드는 방법 재생하기" reads steps one by one with the device voice; "중단하기" while playing.
@@ -342,7 +342,7 @@ Apply #57, the [ERD](../erd.md#19-cart_items-cart), and the subsequently approve
 
 ### Author deletion (BE #296/#297; owner UI #328; mutation integration #299)
 
-- Enter a public shared detail from the existing ranking/TOP 3, then use its owner menu. No dedicated owner list/entry or mine FE integration is planned. #328 / PR #456 provides the screen and #299 connects DELETE/PATCH. #230 and #295 remain historical decisions/documentation; #463 supersedes hidden-owner deletion at activation. Confirmation: "공유 글을 삭제할까요? 공유 사진과 글은 삭제되며, 다른 사람이 저장한 레시피는 유지됩니다." Removing a recipe from my saved list remains separate.
+- Enter a public shared detail from the existing ranking/TOP 3, or from 공유한 글 in the recipe tab's sort sheet (mine API, 12/3 Figma, #323), then use its owner menu. There is no separate owner list screen. #328 / PR #456 provides the screen and #299 connects DELETE/PATCH. #230 and #295 remain historical decisions/documentation; #463 supersedes hidden-owner deletion at activation. Confirmation: "공유 글을 삭제할까요? 공유 사진과 글은 삭제되며, 다른 사람이 저장한 레시피는 유지됩니다." Removing a recipe from my saved list remains separate.
 - #296 implements `GET /api/v1/user/shared-recipes/mine`: only the token owner's VISIBLE/HIDDEN posts, ordered by shared time descending then ID descending. `page=0`, `size=20`, page >= 0 and size 1–100; common page envelope with `{ id, title, imageUrl, status, sharedAt, canDelete }`. Rows also include `canEdit` and nullable `editedAt` from #455. Unpurged HIDDEN retains title and canDelete=true only while the hidden policy is off; when enabled or purged, title/imageUrl=null and both permissions=false. VISIBLE photos use the authenticated, versioned URL.
 - Shared detail adds `canDelete` based on the original recipe author. For an unpurged HIDDEN post only while the policy is off, the author can still read detail for deletion with null imageUrl. When enabled or purged, owner GET/PATCH/DELETE return the content-free 403 described above; others still get SHARED_RECIPE_NOT_FOUND. Photo delivery remains VISIBLE-only even for the author. No author identifiers are returned.
 - `DELETE /api/v1/user/shared-recipes/{id}` verifies ownership through `recipes.user_id`. Successful VISIBLE deletion and repeated deletion of an owned DELETED post return 204; owned HIDDEN deletion follows the policy guard above; missing/foreign IDs return `SHARED_RECIPE_NOT_FOUND` (404), including foreign DELETED rows. Nonpositive/malformed IDs and invalid paging return `INVALID_INPUT` (400); login is required (401).
@@ -405,7 +405,7 @@ Compatibility safeguard (#464): an already-purged HIDDEN post remains owner-deni
 | Work | Status / source |
 | --- | --- |
 | Initial author deletion policy and docs | #230 / #295 are historical decisions; #463 supersedes HIDDEN handling at activation |
-| Design / existing owner screens | #298 closed after partial frame additions; #328 / merged PR #456 supplies owner menus/edit screens, not a dedicated owner list |
+| Design / existing owner screens | #298 closed after partial frame additions; #328 / merged PR #456 supplies owner menus/edit screens. My posts appear as 공유한 글 in the recipe tab's saved list (#323), not a separate screen |
 | Hidden backend / storage | #464 / merged PR #476, V40 first-hide and purge timestamps |
 | Title/photo edit API | #455 / merged PR #459, V41 edited_at; no new API number or event |
 | Hidden FE access and cache handling | #465 / merged PR #477; ordinary FORBIDDEN is not HIDDEN |

@@ -302,7 +302,7 @@ The 15 admin APIs that were on hold in the previous plan. Do not implement the r
 
 ## Decided (do not reopen in code)
 
-- **Author deletion** (#230): existing public detail owner menu → delete; no dedicated owner list/entry or mine FE integration. Keep the BE mine API and independent canDelete/canEdit as described above. Preserve originals, others' saves/cart and settled rewards; block/remove shared title/photo and public access. Decision complete; #296 implements list/delete/detail and durable photo cleanup. #297 implements weekly-settlement integration; #328 supplies owner UI, #465 supplies hidden feedback, and #299 remains public mutation integration.
+- **Author deletion** (#230): existing public detail owner menu → delete; no separate owner list screen. The recipe tab's saved list shows my posts through the mine API as 공유한 글 (#323, 12/3 Figma). Keep the BE mine API and independent canDelete/canEdit as described above. Preserve originals, others' saves/cart and settled rewards; block/remove shared title/photo and public access. Decision complete; #296 implements list/delete/detail and durable photo cleanup. #297 implements weekly-settlement integration; #328 supplies owner UI, #465 supplies hidden feedback, and #299 remains public mutation integration.
 
 - **7-day full refund** (#228, docs #318, #343): request from the Figma refund page via `POST /user/subscription/refund` (API 73). Eligible when, since payment, meal-plan generation = 0 and AI recipe generation above BASIC daily limit = 0. On success: Toss payment cancel, subscription ENDED, `users.plan` BASIC, billingKey cleared; keep payment rows (no in-app history screen). Server event E89 `subscription_refunded` only (not E88).
 
