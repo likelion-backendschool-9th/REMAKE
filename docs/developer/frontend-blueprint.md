@@ -149,8 +149,8 @@ components/Button/
 | `/public/legal/terms-of-service`             | 이용 약관                         | 로그인 없이 여는 공개 페이지. 구글 로그인 동의 화면에 넣는 주소            |
 | `/public/legal/privacy-policy`               | 개인정보 처리방침                 | 로그인 없이 여는 공개 페이지. 구글 로그인 동의 화면에 넣는 주소            |
 | `/public/auth/callback/[provider]`           | (화면 없음)                       | 소셜 인증 되돌아오는 주소. API 1(로그인) 또는 API 10(네이버 재인증) 호출   |
-| `/user/onboarding/household`                 | p1.1 가구원 수                    | 1~50, 숫자만. 입력 전 "다음" 비활성                                        |
-| `/user/onboarding/allergies`                 | p1.2 알레르기 선택                | 칩 19개, 0개 가능. 온보딩 값 두 개를 한 번에 저장(API 4)                   |
+| `/user/onboarding/household`                 | p1.1 가구원 수                    | 1~50, 숫자만. 입력 전 "다음" 비활성. 온보딩을 마친 회원은 냉장고로(#443)   |
+| `/user/onboarding/allergies`                 | p1.2 알레르기 선택                | 칩 19개, 0개 가능. 온보딩 값 두 개를 한 번에 저장(API 4). 온보딩을 마친 회원은 냉장고로(#443) |
 | `/user/setting/profile`                      | p1.3 설정                         | 로그아웃 모달, 계정 삭제 모달이 이 화면 안                                 |
 | `/user/setting/household`                    | p1.3.1 가구원 설정                |                                                                            |
 | `/user/setting/excluded-ingredients`         | p1.3.2 알레르기 재료 제외         | 0개 가능                                                                   |
@@ -229,10 +229,11 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
 - **페이지 목록(무한 스크롤)**: `?page=&size=`에 `{ content, page, hasNext }`로 답하는 API(저장 레시피, 알림, 어드민 목록)는 `useInfiniteQuery`에 `lib/api/paging.ts`의 `initialPageParam: FIRST_PAGE`, `getNextPageParam`, `PAGE_SIZE`를 넣고, `select`에서 `flattenPages`로 페이지를 이어 붙이며(페이지 사이에 같은 id가 다시 오면 처음 것만 남김), 첫 페이지를 받은 뒤 목록 아래에 `<LoadMore query={query} />`(`components/LoadMore`)를 둡니다. `LoadMore`는 목록 끝이 화면에서 200px 안으로 들어오면 다음 페이지를 받고(`hooks/useInfiniteScroll.ts`, IntersectionObserver), 받는 동안 공용 `Spinner`(`components/Spinner`, 24px)를 보이며, 다음 페이지가 실패하면 문구와 "다시 불러오기"를 보이고(자동으로 되풀이하지 않음), 마지막 페이지면 아무것도 그리지 않습니다. 이후 받기가 실패해도 이미 보인 페이지는 그대로 두고, 화면 전체 오류는 캐시 데이터가 없을 때만 보입니다(`isError && data === undefined`). 다시 열 때마다 0페이지부터 받으려는 목록(예: 알림, `staleTime: 0`)은 `gcTime: 0`으로 두어 화면이 없어지면 캐시를 바로 지우고, 다시 열 때 첫 페이지만 받게 합니다(`resetQueries`를 unmount cleanup에서 부르면 관찰자가 남은 채로 첫 페이지를 다시 받으니 쓰지 않습니다). 예: `app/user/notification/notifications`.
 - **에러**: 백엔드 에러 `code`를 사용자 문구로 바꾸는 표는 `lib/error-messages.ts` 하나로 관리합니다(§10 에러).
 - **중복 제출과 호출 제한**(#444): POST·PUT·PATCH·DELETE를 보내는 버튼(저장·삭제·결제·생성·신고)은 요청이 끝날 때까지 누르지 못하게 합니다. `Button`에 `isLoading` 또는 `disabled={mutation.isPending}`을 넘기고(`isLoading`도 버튼을 막습니다), 한 번 누르면 여러 단계가 이어지는 경우는 ref로 핸들러를 막습니다. 아직 API를 붙이지 않은 화면은 붙일 때 같이 넣습니다. 서버도 1분 호출 수를 제한하고(공개 API IP당 20회, 로그인 API 회원당 120회, AI·OCR API 회원당 5회. `backend/src/main/resources/application.yml`의 `remake.rate-limit`), 넘으면 `429 RATE_LIMITED`와 `Retry-After`(초)를 돌려줍니다. 다른 에러처럼 `getErrorMessage`로 보여 주고("잠시 후 다시 시도해 주세요"), 자동으로 다시 보내지 않습니다.
-- **401 처리** (상태 코드가 아니라 `code`로 판단합니다. [`errors.md`](../agent/spec/errors.md), 영문):
+- **로그인 풀림·인증 실패 처리** (상태 코드가 아니라 `code`로 판단합니다. [`errors.md`](../agent/spec/errors.md), 영문):
     - `TOKEN_EXPIRED`(30분이 지나 액세스 쿠키 만료): `POST /api/v1/public/auth/refresh`(API 2)를 한 번 부르고, 원래 요청을 한 번 다시 보냅니다. 사용자에게는 아무것도 보여 주지 않습니다. 여러 요청이 함께 만료되면 재발급은 한 번만 하고 나머지는 그 결과를 기다립니다.
     - `REFRESH_TOKEN_INVALID`(재발급 실패: 14일이 지났거나 지워졌거나 위조된 리프레시 토큰)와 `UNAUTHORIZED`(액세스 쿠키가 없거나 위조됨): TanStack Query 캐시를 비우고 `/public/auth/login`으로 보낸 뒤, 로그인하면 원래 주소로 돌아갑니다. 이 처리는 `lib/auth/login-redirect.ts`가 하고 `providers/app-providers.tsx`에서 등록합니다. 원래 주소는 `?next=`에 담고, `/user`·`/admin` 경로일 때만 따릅니다. `/user`·`/admin` 화면에서만 보냅니다. 스플래시(`/`)는 API 5로 직접 확인해 로그인·온보딩·냉장고로 이동하고, `/test`도 API 5로 확인해 로그인 입력란이나 과제를 보입니다.
-    - 이 처리는 `lib/api/client.ts` 한 곳에서 합니다. 화면에서는 이 코드들을 다루지 않습니다.
+    - `ACCOUNT_SUSPENDED`(보호 API·refresh·스플래시 프로필의 403, `AccountBanFilter` 등, #548): TanStack Query 캐시를 비우고, 로그아웃 이벤트 없이 쿠키·API 응답 캐시만 지우며(`lib/auth/logout.ts`의 `clearSessionBestEffort`, `reportAuthFailure: false`로 정지 처리가 다시 돌지 않게 함), **`?next=` 없이** `/public/auth/login?suspended=1`로 보냅니다. 정지 중에는 보호 화면으로 돌아가도 막히기 때문입니다. 로그인 화면은 정지 안내 토스트를 한 번 띄운 뒤 주소에서 `suspended`를 뺍니다. `/user`·`/admin`만 공용 리다이렉트를 쓰고, 스플래시(`/`)는 프로필 호출에서 `reportAuthFailure`를 끄고 직접 처리해 이동이 겹치지 않게 합니다. `SHARE_SUSPENDED`·`FORBIDDEN`은 로그인 풀림으로 보지 않습니다.
+    - 이 처리는 `lib/api/client.ts`(`createApiFetch` / `setAuthFailureHandler`) 한 곳에서 합니다. 화면에서는 이 코드들을 다루지 않습니다.
 - **Zustand**에는 진짜 전역 상태(로그인 사용자 요약, UI 설정)와, props로 내리면 3단계를 넘는 상태만 둡니다.
 - **URL 상태**: 필터·탭·정렬·월 선택은 nuqs로 URL에 둡니다. 바텀시트·모달·드로어는 URL에 넣지 않고 로컬 상태로 관리합니다(뒤로가기: §7.1).
 - **환경 변수**: 브라우저에 노출해도 되는 값만 `NEXT_PUBLIC_`을 붙입니다. 비밀 값은 서버에서만 씁니다.
