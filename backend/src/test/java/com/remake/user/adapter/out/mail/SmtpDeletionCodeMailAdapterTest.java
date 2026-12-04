@@ -32,7 +32,7 @@ class SmtpDeletionCodeMailAdapterTest {
 		SimpleMailMessage message = captor.getValue();
 		org.assertj.core.api.Assertions.assertThat(message.getFrom()).isEqualTo("noreply@example.com");
 		org.assertj.core.api.Assertions.assertThat(message.getTo()).containsExactly("member@example.com");
-		org.assertj.core.api.Assertions.assertThat(message.getSubject()).contains("인증번호");
+		org.assertj.core.api.Assertions.assertThat(message.getSubject()).isEqualTo("[리메이크] 계정 삭제 인증번호");
 		org.assertj.core.api.Assertions.assertThat(message.getText()).contains("123456");
 	}
 

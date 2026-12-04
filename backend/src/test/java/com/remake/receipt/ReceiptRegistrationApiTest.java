@@ -378,6 +378,29 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 참기름_한큰술은_320ml_영수증으로_삭제되고_냉장고에는_구매량을_저장한다() throws Exception {
+		cartItem(userId, "SEASONING", "참기름", "TBSP", "1");
+		mockMvc.perform(receiptWithItems("""
+				{"name":"참기름","categoryCode":"SEASONING","amount":320,"storage":"PANTRY"}
+				""")).andExpect(status().isCreated()).andExpect(jsonPath("$.cartRemovedCount").value(1));
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM cart_items", Long.class)).isZero();
+		assertThat(jdbcTemplate.queryForObject("SELECT trim_scale(amount) || ':' || unit FROM ingredients", String.class))
+				.isEqualTo("320:ML");
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject("SELECT (properties->>'cart_removed_count')::int FROM events WHERE event_name='receipt_saved'", Integer.class)).isEqualTo(1);
+	}
+
+	@Test
+	void 참기름_한큰술에서_5ml를_구매하면_잔량10ml를_정확히_보존한다() throws Exception {
+		Long id = cartItem(userId, "SEASONING", "참기름", "TBSP", "1");
+		mockMvc.perform(receiptWithItems("""
+				{"name":"참기름","categoryCode":"SEASONING","amount":5,"storage":"PANTRY"}
+				""")).andExpect(status().isCreated()).andExpect(jsonPath("$.cartRemovedCount").value(0));
+		assertThat(cartAmount(id)).isEqualByComparingTo("10");
+		assertThat(jdbcTemplate.queryForObject("SELECT unit FROM cart_items WHERE id=?", String.class, id)).isEqualTo("ML");
+	}
+
+	@Test
 	void 장바구니_잔량을_초과해도_잔량까지만_차감하고_다른_사용자의_행은_유지한다() throws Exception {
 		cartItem(userId, "1");
 		Long other = cartItem(createUser(), "2");

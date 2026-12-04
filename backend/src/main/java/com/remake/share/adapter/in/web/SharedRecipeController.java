@@ -115,7 +115,7 @@ public class SharedRecipeController {
 		return saveSharedRecipe.save(userId, id);
 	}
 
-	@Operation(summary = "공유 레시피 저장 취소", description = "원본의 내 저장만 취소하고 장바구니와 수정 수량을 유지합니다. 반복 취소도 성공합니다.")
+	@Operation(summary = "공유 레시피 저장 취소", description = "원본의 내 저장과 연결 장바구니를 함께 삭제하고 cartRemovedCount를 반환합니다. 반복 취소는 0건으로 성공합니다.")
 	@DeleteMapping("/{id}/save")
 	public SaveSharedRecipeUseCase.UnsaveResult unsave(@LoginUserId Long userId, @PathVariable Long id) {
 		return saveSharedRecipe.unsave(userId, id);

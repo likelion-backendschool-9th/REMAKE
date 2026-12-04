@@ -238,6 +238,21 @@ class OcrReceiptItemParserTest {
 	}
 
 	@Test
+	void 단가가_없는_세_열_줄에서도_괄호_단가를_떼고_내부_개수를_읽는다() {
+		var items = parser.parse("""
+				품목명 수량 금액
+				(990)청양고추(봉) 1 990
+				대란30구(판) 1 3,980
+				""");
+
+		assertThat(items).hasSize(2);
+		assertThat(items.getFirst().name()).isEqualTo("청양고추(봉)");
+		assertThat(items.getFirst().nameWithoutPackageVolume()).isEqualTo("청양고추");
+		assertThat(items.getLast().unitsPerPackage()).isEqualByComparingTo("30");
+		assertThat(items.getLast().nameWithoutPackageVolume()).isEqualTo("대란");
+	}
+
+	@Test
 	void 상품코드_표에서_깨진_코드와_순번이_없는_행사_품목을_읽는다() {
 		assertThat(parser.parse("""
 				삼품(코드)   단가 수량 금액

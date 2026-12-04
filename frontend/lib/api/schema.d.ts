@@ -2177,6 +2177,7 @@ export interface components {
             latestMessage?: string | null;
             /** Format: int64 */
             unreadCount: number;
+            unreadMessages: string[];
         };
         MealPlanDayResponse: {
             /** Format: date */

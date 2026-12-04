@@ -237,7 +237,7 @@ public class Ingredient {
 		return price;
 	}
 
-	/** 등록 시점 사전 이미지 스냅샷. null이면 카테고리 이미지를 쓴다. */
+	/** 저장된 이미지 주소를 변경한다. null이거나 공백이면 개별 이미지 주소를 지운다. */
 	public void changeImageUrl(String imageUrl) {
 		this.imageUrl = imageUrl == null || imageUrl.isBlank() ? null : imageUrl;
 	}

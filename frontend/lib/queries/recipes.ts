@@ -4,10 +4,11 @@
 // 33 GET /user/saved-recipes, 34 PUT /user/saved-recipes/{recipeId}, 35 DELETE /user/saved-recipes/{recipeId},
 // 36 PUT /user/saved-recipes/{recipeId}/favorite, 37 DELETE /user/saved-recipes/{recipeId}/favorite).
 // 생성은 동기 응답(서버 최대 60초)이라 TIMEOUT_MS.ai(120초) fetch를 쓴다.
-// 하루 횟수는 성공할 때만 차감되므로, 남은 횟수 캐시는 onSuccess에서만 무효화한다(실패 시 건드리지 않음).
+// 하루 횟수는 성공할 때만 차감되므로, 남은 횟수 캐시는 onSuccess에서 무효화한다. 실패 중에는 횟수 소진(429)일 때만 다시 받는다.
 
 import {
   type InfiniteData,
+  type QueryClient,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -188,7 +189,18 @@ export function useGenerateRecipeMutation() {
       setRecipeMode(data.id, variables.body.mode === "CUSTOM" ? "custom" : "quick");
       void queryClient.invalidateQueries({ queryKey: usageQuotaKeys.all });
     },
+    onError: (error) => invalidateQuotaIfUsedUp(queryClient, error),
   });
+}
+
+/**
+ * 서버가 횟수 소진(429 GENERATION_LIMIT_EXCEEDED)으로 막으면 남은 횟수를 다시 받는다.
+ * 다른 기기에서 다 쓴 경우에도 레시피 홈 카드가 소진 상태(스낵바)로 바뀌게 한다(#322)
+ */
+function invalidateQuotaIfUsedUp(queryClient: QueryClient, error: unknown) {
+  if (isApiError(error) && error.code === "GENERATION_LIMIT_EXCEEDED") {
+    void queryClient.invalidateQueries({ queryKey: usageQuotaKeys.all });
+  }
 }
 
 export function useRegenerateRecipeMutation() {
@@ -208,6 +220,7 @@ export function useRegenerateRecipeMutation() {
       if (prevMode) setRecipeMode(data.id, prevMode);
       void queryClient.invalidateQueries({ queryKey: usageQuotaKeys.all });
     },
+    onError: (error) => invalidateQuotaIfUsedUp(queryClient, error),
   });
 }
 

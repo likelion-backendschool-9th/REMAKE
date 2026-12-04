@@ -39,6 +39,11 @@ public record GeneratedMealSlot(LocalDate date, MealType mealType, String title,
 		return new GeneratedMealSlot(date, mealType, newTitle, cookMinutes, tips, ingredients, steps, skipped);
 	}
 
+	/** 재료만 바꾼 칸(일수 자르기가 같은 이름 다른 냉장고 줄로 넘긴 id를 저장할 때). */
+	public GeneratedMealSlot withIngredients(List<SlotIngredient> newIngredients) {
+		return new GeneratedMealSlot(date, mealType, title, cookMinutes, tips, newIngredients, steps, skipped);
+	}
+
 	public MealSlotKey key() {
 		return new MealSlotKey(date, mealType);
 	}
