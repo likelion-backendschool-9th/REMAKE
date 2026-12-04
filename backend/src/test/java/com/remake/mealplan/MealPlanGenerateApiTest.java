@@ -1182,8 +1182,8 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 						row -> ((BigDecimal) row.get("amount")).stripTrailingZeros(), row -> row.get("unit"),
 						row -> row.get("code"), row -> row.get("recipe_id"), row -> row.get("meal_plan_slot_id"))
 				.containsExactly(
-						tuple("간장", BigDecimal.valueOf(2), "TBSP", "SEASONING", slot.get("recipe_id"), slot.get("id")),
-						tuple("용과 소스", BigDecimal.valueOf(2), "TBSP", "SEASONING", slot.get("recipe_id"),
+						tuple("간장", BigDecimal.valueOf(30).stripTrailingZeros(), "ML", "SEASONING", slot.get("recipe_id"), slot.get("id")),
+						tuple("용과 소스", BigDecimal.valueOf(30).stripTrailingZeros(), "ML", "SEASONING", slot.get("recipe_id"),
 								slot.get("id")));
 		assertThat(eventProperty("meal_plan_generated", "cart_added_count")).isEqualTo("2");
 		assertThat(eventProperty("cart_item_added", "cart_source")).isEqualTo("meal_plan");

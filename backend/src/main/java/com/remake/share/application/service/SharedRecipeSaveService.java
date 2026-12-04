@@ -67,9 +67,9 @@ class SharedRecipeSaveService implements SaveSharedRecipeUseCase {
 	@Override
 	public UnsaveResult unsave(Long userId, Long sharedRecipeId) {
 		SharedRecipe post = visiblePost(sharedRecipeId);
-		saves.unsaveReference(userId, post.recipeId());
+		int removed = saves.unsaveReference(userId, post.recipeId());
 		var state = states.getSaveState(userId, post.recipeId(), post.id());
-		return new UnsaveResult(state.saveCount(), state.saved());
+		return new UnsaveResult(state.saveCount(), state.saved(), removed);
 	}
 
 	private SharedRecipe visiblePost(Long id) {

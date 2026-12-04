@@ -109,17 +109,17 @@ class SharedRecipeSaveApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 취소와_재저장은_기존수정량을_유지하고_현재없는재료만_추가한다() throws Exception {
+	void 취소는_수정량도_삭제하고_재저장은_현재없는재료를_새로담는다() throws Exception {
 		createIngredient(reader, "VEGETABLE", "당근", LocalDate.now(clock));
 		save().andExpect(jsonPath("$.cartAddedCount").value(1));
 		Long cartId = jdbcTemplate.queryForObject("SELECT id FROM cart_items WHERE user_id=?", Long.class, reader);
 		jdbcTemplate.update("UPDATE cart_items SET amount=7 WHERE id=?", cartId);
-		unsave().andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(false)).andExpect(jsonPath("$.saveCount").value(0));
-		unsave().andExpect(status().isOk()).andExpect(jsonPath("$.saveCount").value(0));
-		assertThat(count("cart_items")).isEqualTo(1);
+		unsave().andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(false)).andExpect(jsonPath("$.saveCount").value(0)).andExpect(jsonPath("$.cartRemovedCount").value(1));
+		unsave().andExpect(status().isOk()).andExpect(jsonPath("$.saveCount").value(0)).andExpect(jsonPath("$.cartRemovedCount").value(0));
+		assertThat(count("cart_items")).isZero();
 		clock.advance(Duration.ofDays(1));
-		save().andExpect(status().isOk()).andExpect(jsonPath("$.cartAddedCount").value(1)).andExpect(jsonPath("$.saveCount").value(1));
-		assertThat(jdbcTemplate.queryForObject("SELECT amount FROM cart_items WHERE id=?", BigDecimal.class, cartId)).isEqualByComparingTo("7");
+		save().andExpect(status().isOk()).andExpect(jsonPath("$.cartAddedCount").value(2)).andExpect(jsonPath("$.saveCount").value(1));
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM cart_items WHERE id=?", Long.class, cartId)).isZero();
 		assertThat(count("cart_items")).isEqualTo(2);
 		assertThat(events("recipe_saved")).isEqualTo(2);
 		assertThat(events("cart_item_added")).isEqualTo(2);
@@ -241,7 +241,7 @@ class SharedRecipeSaveApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 미분류제외후_반복저장은_담지않고_재저장만_새분류재료를담으며_수정량을보존한다() throws Exception {
+	void 미분류제외후_반복저장은_수정량을유지하고_취소후재저장은_현재부족분을새로담는다() throws Exception {
 		jdbcTemplate.update("UPDATE recipe_ingredients SET name='미분류양파', category_code=NULL WHERE recipe_id=? AND name='양파'", recipeId);
 		save().andExpect(status().isOk()).andExpect(jsonPath("$.cartAddedCount").value(1));
 		Long cartId = jdbcTemplate.queryForObject("SELECT id FROM cart_items WHERE user_id=? AND name='당근'", Long.class, reader);
@@ -250,16 +250,22 @@ class SharedRecipeSaveApiTest extends IntegrationTestSupport {
 		save().andExpect(status().isOk()).andExpect(jsonPath("$.cartAddedCount").value(0));
 		assertThat(count("cart_items")).isEqualTo(1);
 		assertThat(events("recipe_saved")).isEqualTo(1);
-		unsave().andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(false));
-		save().andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(true))
-				.andExpect(jsonPath("$.saveCount").value(1)).andExpect(jsonPath("$.cartAddedCount").value(1));
 		assertThat(jdbcTemplate.queryForObject("SELECT amount FROM cart_items WHERE id=?", BigDecimal.class, cartId)).isEqualByComparingTo("7");
+		unsave().andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(false))
+				.andExpect(jsonPath("$.cartRemovedCount").value(1));
+		assertThat(count("cart_items")).isZero();
+		unsave().andExpect(status().isOk()).andExpect(jsonPath("$.cartRemovedCount").value(0));
+		save().andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(true))
+				.andExpect(jsonPath("$.saveCount").value(1)).andExpect(jsonPath("$.cartAddedCount").value(2));
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM cart_items WHERE id=?", Long.class, cartId)).isZero();
+		assertThat(jdbcTemplate.queryForObject("SELECT amount FROM cart_items WHERE user_id=? AND name='당근'", BigDecimal.class, reader)).isEqualByComparingTo("1");
+		assertThat(jdbcTemplate.queryForObject("SELECT amount FROM cart_items WHERE user_id=? AND name='미분류양파'", BigDecimal.class, reader)).isEqualByComparingTo("2");
 		assertThat(jdbcTemplate.queryForList("SELECT name FROM cart_items WHERE user_id=?", String.class, reader))
 				.containsExactlyInAnyOrder("당근", "미분류양파");
 		assertThat(events("recipe_saved")).isEqualTo(2);
 		assertThat(events("cart_item_added")).isEqualTo(2);
-		assertThat(jdbcTemplate.queryForList("SELECT properties->>'cart_added_count' FROM events WHERE user_id=? AND event_name='recipe_saved'", String.class, reader)).containsExactlyInAnyOrder("1", "1");
-		assertThat(jdbcTemplate.queryForList("SELECT properties->>'item_count' FROM events WHERE user_id=? AND event_name='cart_item_added'", String.class, reader)).containsExactlyInAnyOrder("1", "1");
+		assertThat(jdbcTemplate.queryForList("SELECT properties->>'cart_added_count' FROM events WHERE user_id=? AND event_name='recipe_saved'", String.class, reader)).containsExactlyInAnyOrder("1", "2");
+		assertThat(jdbcTemplate.queryForList("SELECT properties->>'item_count' FROM events WHERE user_id=? AND event_name='cart_item_added'", String.class, reader)).containsExactlyInAnyOrder("1", "2");
 	}
 
 	@Test
@@ -272,7 +278,7 @@ class SharedRecipeSaveApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 사전미등록도_확정카테고리로담고_반복과재저장은_수정량과이벤트를보존한다() throws Exception {
+	void 사전미등록도_확정카테고리로담고_취소후재저장은_새로담고이벤트를기록한다() throws Exception {
 		jdbcTemplate.update("UPDATE recipe_ingredients SET name='사전에없는채소', category_code='VEGETABLE' WHERE recipe_id=? AND name='양파'", recipeId);
 		save().andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(true))
 				.andExpect(jsonPath("$.saveCount").value(1)).andExpect(jsonPath("$.cartAddedCount").value(2));
@@ -285,15 +291,15 @@ class SharedRecipeSaveApiTest extends IntegrationTestSupport {
 		assertThat(events("recipe_saved")).isEqualTo(1);
 		assertThat(events("cart_item_added")).isEqualTo(1);
 		unsave().andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(false));
-		assertThat(count("cart_items")).isEqualTo(2);
+		assertThat(count("cart_items")).isZero();
 		jdbcTemplate.update("DELETE FROM cart_items WHERE user_id=? AND name='당근'", reader);
-		save().andExpect(status().isOk()).andExpect(jsonPath("$.cartAddedCount").value(1));
-		assertThat(jdbcTemplate.queryForObject("SELECT amount FROM cart_items WHERE id=?", BigDecimal.class, cartId)).isEqualByComparingTo("7");
+		save().andExpect(status().isOk()).andExpect(jsonPath("$.cartAddedCount").value(2));
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM cart_items WHERE id=?", Long.class, cartId)).isZero();
 		assertThat(count("cart_items")).isEqualTo(2);
 		assertThat(events("recipe_saved")).isEqualTo(2);
 		assertThat(events("cart_item_added")).isEqualTo(2);
-		assertThat(jdbcTemplate.queryForList("SELECT properties->>'cart_added_count' FROM events WHERE user_id=? AND event_name='recipe_saved'", String.class, reader)).containsExactlyInAnyOrder("2", "1");
-		assertThat(jdbcTemplate.queryForList("SELECT properties->>'item_count' FROM events WHERE user_id=? AND event_name='cart_item_added'", String.class, reader)).containsExactlyInAnyOrder("2", "1");
+		assertThat(jdbcTemplate.queryForList("SELECT properties->>'cart_added_count' FROM events WHERE user_id=? AND event_name='recipe_saved'", String.class, reader)).containsExactlyInAnyOrder("2", "2");
+		assertThat(jdbcTemplate.queryForList("SELECT properties->>'item_count' FROM events WHERE user_id=? AND event_name='cart_item_added'", String.class, reader)).containsExactlyInAnyOrder("2", "2");
 	}
 
 	@Test

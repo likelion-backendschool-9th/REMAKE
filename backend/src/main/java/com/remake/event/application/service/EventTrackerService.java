@@ -10,6 +10,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import com.remake.event.application.port.in.EventTrackCommand;
 import com.remake.event.application.port.in.EventTracker;
+import com.remake.event.application.port.out.LoadClientContextPort;
+import com.remake.event.domain.EventCommonFields;
 import com.remake.event.domain.EventName;
 import com.remake.event.domain.EventPropertyFilter;
 import com.remake.event.domain.EventRecord;
@@ -23,6 +25,8 @@ import lombok.extern.slf4j.Slf4j;
  * 서버 EventTracker. CLIENT 이벤트·필터 거절은 조용히 무시한다.
  * 활성 트랜잭션이 있으면 커밋 뒤에만 적재해 롤백된 행동이 남지 않게 한다.
  * afterCommit·비동기 제출 실패도 삼켜서 호출 API(예: 영수증 등록) 성공 응답을 유지한다.
+ * platform·app_version은 command에 없으면 같은 요청의 헤더(X-Client-Platform·X-App-Version)에서 채운다(#196, COM-15).
+ * 요청이 없는 스케줄·비동기 작업은 지금처럼 비워 둔다.
  */
 @Slf4j
 @Service
@@ -31,6 +35,7 @@ public class EventTrackerService implements EventTracker {
 
 	private final EventWriteService eventWriteService;
 	private final Clock clock;
+	private final LoadClientContextPort clientContextPort;
 
 	@Override
 	public void track(EventName name, Screen screen, Map<String, Object> properties, EventTrackCommand command) {
@@ -44,15 +49,18 @@ public class EventTrackerService implements EventTracker {
 				log.warn("서버 이벤트 속성 거절 name={}", name.getWireName());
 				return;
 			}
+			LoadClientContextPort.ClientContext request = command.platform() == null || command.appVersion() == null
+					? clientContextPort.current()
+					: LoadClientContextPort.ClientContext.NONE;
 			EventRecord record = new EventRecord(
 					name,
 					command.userId(),
-					command.sessionId(),
+					EventCommonFields.sessionId(command.sessionId()),
 					EventSource.SERVER,
 					screen == null ? null : screen.getCode(),
 					filtered.get(),
-					command.platform(),
-					command.appVersion(),
+					EventCommonFields.platform(command.platform() != null ? command.platform() : request.platform()),
+					EventCommonFields.appVersion(command.appVersion() != null ? command.appVersion() : request.appVersion()),
 					command.seed(),
 					LocalDateTime.now(clock));
 			scheduleSave(record);

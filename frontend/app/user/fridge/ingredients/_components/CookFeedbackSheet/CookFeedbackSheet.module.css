@@ -1,0 +1,43 @@
+/* 피그마 p2-냉장고-레시피 추천 여부: 안내 Remake/content-regular·text/sub, 안내-선택 줄-버튼 간격 space/20.
+   선택 버튼(작은 버튼): 높이 48·간격 8·radius/md·여백 6/10·Remake/assist-strong.
+   안 고름 bg/subtle·text/body, 고름 bg/primary-subtle·text/primary. 보내기는 고르기 전까지 꺼 둔다 */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-20);
+}
+
+.description {
+  color: var(--color-text-sub);
+  font: var(--font-content-regular);
+}
+
+.choices {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.choice {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 3rem;
+  padding: var(--space-6) var(--space-10);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-body);
+  font: var(--font-assist-strong);
+}
+
+.choice[aria-checked="true"] {
+  background: var(--color-bg-primary-subtle);
+  color: var(--color-text-primary);
+}
+
+.choice:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
