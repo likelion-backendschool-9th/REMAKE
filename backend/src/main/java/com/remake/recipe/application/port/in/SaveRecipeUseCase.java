@@ -16,8 +16,8 @@ public interface SaveRecipeUseCase {
 	/** 이미 저장돼 있어도 같은 결과를 돌려준다(그때 장바구니·이벤트는 없음). */
 	SaveResult save(Long userId, Long recipeId);
 
-	/** 저장 목록에서만 뺀다. 레시피 원본·공유 글·장바구니는 그대로(#57). */
-	void unsave(Long userId, Long recipeId);
+	/** 저장과 연결 장바구니를 함께 정리하고 실제 삭제 행 수를 반환한다. 원본·공유 글은 유지한다. */
+	int unsave(Long userId, Long recipeId);
 
 	/** 바꾼 뒤의 즐겨찾기 값을 돌려준다. 같은 값으로 다시 보내도 된다. */
 	boolean setFavorite(Long userId, Long recipeId, boolean favorite);

@@ -55,7 +55,8 @@ public class CartDeductionService implements DeductCartItemsUseCase {
 		}
 		int removedCount = 0;
 		// 입력 순서와 무관하게 모든 행을 ID 순서로 잠가 교착과 동시 초과 차감을 막는다.
-		for (CartItem item : loadCartItemPort.loadOwnedForUpdate(userId)) {
+		for (CartItem stored : loadCartItemPort.loadOwnedForUpdate(userId)) {
+			CartItem item = stored.normalized();
 			var key = new MatchKey(item.name(), item.unit().name());
 			BigDecimal requested = remaining.get(key);
 			if (requested == null || requested.signum() == 0) {
