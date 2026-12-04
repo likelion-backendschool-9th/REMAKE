@@ -21,6 +21,7 @@ import { Toast } from "@/components/Toast/Toast";
 import { type WheelOption, WheelPicker } from "@/components/WheelPicker/WheelPicker";
 import { useIsClient } from "@/hooks/useIsClient";
 import { useTimedToast } from "@/hooks/useTimedToast";
+import { isApiError } from "@/lib/api/errors";
 import { dayjs, todayInKst } from "@/lib/dayjs";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
@@ -72,6 +73,15 @@ type ToastMessage = { variant: "success" | "error"; message: string };
 
 /** 레시피 교체(API 42)가 실패했을 때. 기존 칸은 그대로 남고 횟수도 차감하지 않는다 */
 const REPLACE_FAIL_MESSAGE = "레시피 교체에 실패했습니다";
+const REPLACE_NO_INGREDIENTS_MESSAGE =
+  "냉장고 재료가 부족해 레시피를 바꾸지 못했어요. 횟수는 차감되지 않았어요";
+
+function replaceFailureMessage(error: unknown): string {
+  if (!isApiError(error)) return REPLACE_FAIL_MESSAGE;
+  if (error.code === "MEAL_PLAN_NO_INGREDIENTS") return REPLACE_NO_INGREDIENTS_MESSAGE;
+  if (error.code === "GENERATION_LIMIT_EXCEEDED") return getErrorMessage(error);
+  return REPLACE_FAIL_MESSAGE;
+}
 /** 피그마 p5-식단표-식단표 횟수 모두 소진(6313:4528): 시트 제목 아래 안내와 + 를 눌렀을 때 스낵바 */
 const QUOTA_EXHAUSTED_NOTICE = "이번 달 식단표 생성 횟수를 전부 사용 했습니다";
 const QUOTA_EXHAUSTED_SNACKBAR = "식단표 생성 횟수를 모두 소진 했습니다";
@@ -457,7 +467,8 @@ function MealPlanBody({
       deleteSlot.mutate(slotId, { onError: (error) => showSlotError(error), onSettled: release });
       return;
     }
-    // 교체: AI가 새 레시피를 만드는 동안 그 줄에 스피너. 실패·횟수 초과는 차감 없이 기존 칸을 두고 실패 토스트
+    // 교체: AI가 새 레시피를 만드는 동안 그 줄에 스피너. 실패는 차감 없이 기존 칸을 둔다.
+    // 재료 부족·레시피 횟수 소진만 이유를 알리고, 그 외는 공통 실패 토스트.
     replaceSlot.mutate(slotId, {
       onSuccess: (data) => {
         // 새 레시피의 부족한 재료를 담았을 때만(레시피 저장과 같은 문구, domain-rules 5)
@@ -468,7 +479,7 @@ function MealPlanBody({
           });
         }
       },
-      onError: (error) => showSlotError(error, REPLACE_FAIL_MESSAGE),
+      onError: (error) => showSlotError(error, replaceFailureMessage(error)),
       onSettled: release,
     });
   };
