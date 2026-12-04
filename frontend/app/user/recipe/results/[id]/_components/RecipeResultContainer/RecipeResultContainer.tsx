@@ -15,6 +15,7 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
+import { CART_REMOVED_TOAST } from "@/lib/queries/cart";
 import { useProfileQuery } from "@/lib/queries/profile";
 import {
   getRecipeMode,
@@ -217,8 +218,13 @@ export function RecipeResultContainer({
     unsaveMutation.mutate(
       { recipeId: effectiveRecipe.id },
       {
-        onSuccess: () => {
+        onSuccess: (data) => {
           track("recipe_unsaved", { save_source: "own" });
+          if (!mountedRef.current) return;
+          // 저장할 때 담은 장바구니 재료를 서버가 지웠으면 알리고, 아니면 남은 "담았어요" 토스트를 내린다(#559)
+          if (data.cartRemovedCount > 0)
+            toast.show({ variant: "success", message: CART_REMOVED_TOAST });
+          else toast.dismiss();
         },
         onError: (error) => {
           if (isApiError(error) && error.code === "SAVED_RECIPE_NOT_FOUND") {

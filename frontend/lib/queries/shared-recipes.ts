@@ -235,7 +235,10 @@ export function useSharedRecipeSaveMutation(id: number) {
     mutationFn: async (saved: boolean) => {
       const params = { path: { id } };
       return saved
-        ? { ...unwrap(await api.PUT("/api/v1/user/shared-recipes/{id}/save", { params })) }
+        ? {
+            ...unwrap(await api.PUT("/api/v1/user/shared-recipes/{id}/save", { params })),
+            cartRemovedCount: 0,
+          }
         : {
             ...unwrap(await api.DELETE("/api/v1/user/shared-recipes/{id}/save", { params })),
             cartAddedCount: 0,

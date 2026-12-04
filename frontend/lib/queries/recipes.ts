@@ -353,18 +353,17 @@ export function useSaveRecipeMutation() {
 /**
  * 내 저장 레시피 취소(API 35 DELETE /user/saved-recipes/{recipeId}).
  * 저장 목록에서 빼고, 서버가 그 레시피로 담긴 내 장바구니 행도 함께 지운다(#558). 원본 레시피·공유 글은 남는다.
- * 지운 장바구니 행 수와 상관없이 장바구니 목록을 다시 받는다(#559).
+ * 응답은 200 { saved: false, cartRemovedCount }(이전 204). 지운 장바구니 행 수와 상관없이 장바구니 목록을 다시 받는다(#559).
  */
 export function useUnsaveRecipeMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (variables: UnsaveRecipeVariables): Promise<void> => {
+    mutationFn: async (variables: UnsaveRecipeVariables) =>
       unwrap(
         await api.DELETE("/api/v1/user/saved-recipes/{recipeId}", {
           params: { path: { recipeId: variables.recipeId } },
         }),
-      );
-    },
+      ),
     onSuccess: (_data, variables) => {
       queryClient.setQueryData<RecipeDetailData>(recipeKeys.detail(variables.recipeId), (prev) =>
         prev ? { ...prev, saved: false, favorite: false } : prev,
