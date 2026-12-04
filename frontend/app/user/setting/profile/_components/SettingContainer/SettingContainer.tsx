@@ -27,7 +27,12 @@ import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
 import { SETTINGS_HREF } from "@/lib/navigation";
 import { useProfileQuery, useUpdateProfileMutation } from "@/lib/queries/profile";
-import { getTestSession, subscribeTestSession, TEST_PATH } from "@/lib/test-session";
+import {
+  getTestSession,
+  hasTestSession,
+  subscribeTestSession,
+  TEST_PATH,
+} from "@/lib/test-session";
 
 import {
   formatExcludedCount,
@@ -123,8 +128,10 @@ export function SettingContainer({
       return;
     }
     // 이전 계정의 화면 값이 남지 않게 페이지를 새로 연다. 테스트 계정이면 테스트 계정 로그인(/test)으로 간다.
-    // 브라우저의 테스트 표시가 아니라 지금 로그인한 계정으로 정한다(#577, 표시는 /test를 써 본 브라우저에 남는다)
-    window.location.replace(profile?.provider === "TEST" ? TEST_PATH : LOGIN_PATH);
+    // 브라우저의 테스트 표시가 아니라 지금 로그인한 계정으로 정한다(#577, 표시는 /test를 써 본 브라우저에 남는다).
+    // 프로필을 아직 못 불러왔으면(불러오는 중·실패) 테스터가 /test로 돌아가도록 표시로 정한다
+    const isTestAccount = profile ? profile.provider === "TEST" : hasTestSession();
+    window.location.replace(isTestAccount ? TEST_PATH : LOGIN_PATH);
   };
 
   const handleDelete = async () => {
