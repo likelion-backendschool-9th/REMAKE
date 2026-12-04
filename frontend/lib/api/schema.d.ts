@@ -2174,7 +2174,16 @@ export interface components {
             hasNext: boolean;
         };
         NotificationSummaryResponse: {
+            /** Format: int64 */
+            latestId?: number | null;
             latestMessage?: string | null;
+            /** @enum {string|null} */
+            latestType?: "EXPIRY_SOON" | "EXPIRED" | "MEAL_PLAN_COMPLETED" | "MEAL_PLAN_FAILED" | null;
+            /**
+             * Format: int64
+             * @description MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED일 때만. 그 외 null
+             */
+            latestMealPlanId?: number | null;
             /** Format: int64 */
             unreadCount: number;
             unreadMessages: string[];

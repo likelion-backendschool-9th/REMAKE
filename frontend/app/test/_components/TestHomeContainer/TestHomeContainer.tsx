@@ -13,6 +13,7 @@ import { api, unwrap } from "@/lib/api/client";
 import { HOME_PATH } from "@/lib/auth/login-redirect";
 import { dayjs } from "@/lib/dayjs";
 import { flushEvents, setEventsAuthenticated } from "@/lib/events";
+import { stopMealPlanWatch } from "@/lib/meal-plan-generation-watch";
 import { useSatisfactionScoresQuery } from "@/lib/queries/satisfaction-scores";
 import {
   bugSeverityLabel,
@@ -90,6 +91,8 @@ export function TestHomeContainer() {
     // 로그아웃 전에 쌓인 이벤트를 보낸다(blueprint §11). 실패해도 계정 바꾸기는 진행한다
     await flushEvents("logout").catch(() => undefined);
     await api.POST("/api/v1/user/auth/logout").catch(() => undefined);
+    // lib/auth/logout.ts를 타지 않으므로 식단표 감시도 여기서 지운다(공용 QA에서 A→B 전환 시 A 결과 토스트 방지)
+    stopMealPlanWatch();
     // 로그인 확인 표시를 지운다. 남으면 로그인 화면 새로고침에서 로그인 전 이벤트를 먼저 빼 버린다
     setEventsAuthenticated(false);
     refreshAccount();

@@ -33,10 +33,15 @@ class NotificationApiTest extends IntegrationTestSupport {
 
 	private void insertNotification(Long userId, String type, String message, LocalDateTime createdAt,
 			LocalDateTime readAt) {
+		insertNotification(userId, type, message, createdAt, readAt, null);
+	}
+
+	private void insertNotification(Long userId, String type, String message, LocalDateTime createdAt,
+			LocalDateTime readAt, Long mealPlanId) {
 		jdbcTemplate.update("""
-				INSERT INTO notifications (user_id, type, message, read_at, created_at)
-				VALUES (?, ?, ?, ?, ?)
-				""", userId, type, message, readAt, createdAt);
+				INSERT INTO notifications (user_id, type, message, read_at, created_at, meal_plan_id)
+				VALUES (?, ?, ?, ?, ?, ?)
+				""", userId, type, message, readAt, createdAt, mealPlanId);
 	}
 
 	@Test
@@ -49,13 +54,36 @@ class NotificationApiTest extends IntegrationTestSupport {
 	void 알림이_없으면_요약은_빈_값이다() throws Exception {
 		mockMvc.perform(as(me, get(BASE + "/summary")))
 				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.latestId").doesNotExist())
 				.andExpect(jsonPath("$.latestMessage").doesNotExist())
+				.andExpect(jsonPath("$.latestType").doesNotExist())
+				.andExpect(jsonPath("$.latestMealPlanId").doesNotExist())
 				.andExpect(jsonPath("$.unreadCount").value(0))
 				.andExpect(jsonPath("$.unreadMessages.length()").value(0));
 	}
 
 	@Test
-	void 요약은_최근_문구와_안_읽은_수와_안_읽은_문구를_돌려준다() throws Exception {
+	void 요약은_최근_알림_식별자와_문구와_안_읽은_수를_돌려준다() throws Exception {
+		LocalDateTime t0 = LocalDateTime.now(clock);
+		insertNotification(me, "EXPIRED", "오래된", t0, t0);
+		clock.advance(Duration.ofMinutes(1));
+		LocalDateTime t1 = LocalDateTime.now(clock);
+		insertNotification(me, "EXPIRY_SOON", "최신 임박", t1, null);
+		insertNotification(other, "EXPIRED", "남의것", t1, null);
+
+		mockMvc.perform(as(me, get(BASE + "/summary")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.latestMessage").value("최신 임박"))
+				.andExpect(jsonPath("$.latestType").value("EXPIRY_SOON"))
+				.andExpect(jsonPath("$.latestMealPlanId").doesNotExist())
+				.andExpect(jsonPath("$.latestId").isNumber())
+				.andExpect(jsonPath("$.unreadCount").value(1))
+				.andExpect(jsonPath("$.unreadMessages.length()").value(1))
+				.andExpect(jsonPath("$.unreadMessages[0]").value("최신 임박"));
+	}
+
+	@Test
+	void 요약은_안_읽은_문구와_최신_type을_함께_돌려준다() throws Exception {
 		LocalDateTime t0 = LocalDateTime.now(clock);
 		insertNotification(me, "EXPIRED", "오래된", t0, t0);
 		clock.advance(Duration.ofMinutes(1));
@@ -69,10 +97,30 @@ class NotificationApiTest extends IntegrationTestSupport {
 		mockMvc.perform(as(me, get(BASE + "/summary")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.latestMessage").value("완료"))
+				.andExpect(jsonPath("$.latestType").value("MEAL_PLAN_COMPLETED"))
+				.andExpect(jsonPath("$.latestId").isNumber())
 				.andExpect(jsonPath("$.unreadCount").value(2))
 				.andExpect(jsonPath("$.unreadMessages.length()").value(2))
 				.andExpect(jsonPath("$.unreadMessages[0]").value("완료"))
 				.andExpect(jsonPath("$.unreadMessages[1]").value("임박1"));
+	}
+
+	@Test
+	void 요약의_식단표_완성_알림은_type과_mealPlanId를_준다() throws Exception {
+		LocalDateTime t0 = LocalDateTime.now(clock);
+		Long mealPlanId = jdbcTemplate.queryForObject("""
+				INSERT INTO meal_plans (user_id, start_date, purpose, meal_types, servings, generated_days, status, created_at, updated_at)
+				VALUES (?, ?, 'BALANCED', 'BREAKFAST,LUNCH,DINNER', 2, 5, 'COMPLETED', ?, ?)
+				RETURNING id
+				""", Long.class, me, t0.toLocalDate(), t0, t0);
+		insertNotification(me, "MEAL_PLAN_COMPLETED", "11월 24일부터 5일치 식단표가 완성됐어요", t0, null, mealPlanId);
+
+		mockMvc.perform(as(me, get(BASE + "/summary")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.latestType").value("MEAL_PLAN_COMPLETED"))
+				.andExpect(jsonPath("$.latestMealPlanId").value(mealPlanId))
+				.andExpect(jsonPath("$.unreadCount").value(1))
+				.andExpect(jsonPath("$.unreadMessages.length()").value(1));
 	}
 
 	@Test
@@ -87,7 +135,9 @@ class NotificationApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.unreadCount").value(6))
 				.andExpect(jsonPath("$.unreadMessages.length()").value(5))
 				.andExpect(jsonPath("$.unreadMessages[0]").value("미읽음6"))
-				.andExpect(jsonPath("$.unreadMessages[4]").value("미읽음2"));
+				.andExpect(jsonPath("$.unreadMessages[4]").value("미읽음2"))
+				.andExpect(jsonPath("$.latestType").value("EXPIRY_SOON"))
+				.andExpect(jsonPath("$.latestId").isNumber());
 	}
 
 	@Test

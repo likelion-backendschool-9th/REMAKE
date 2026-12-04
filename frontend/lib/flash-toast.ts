@@ -1,6 +1,6 @@
-// 다음 화면에 한 번 띄우는 토스트. 화면을 옮기면서 결과를 알릴 때 쓴다
-// (예: 식단표 생성 접수 → 냉장고로 가서 "식단을 완성하면 알림을 보내드려요", domain-rules 5).
-// 옮겨 간 화면이 따로 받지 않아도 /user 공통 레이아웃의 FlashToastHost가 띄운다. 클라이언트 이동(router.push) 전에 부른다.
+// /user 공통 FlashToastHost가 띄우는 짧은 토스트.
+// 화면 이동 직전(router.push 전)뿐 아니라, 같은 화면에서 식단표 생성 결과가 왔을 때에도 쓴다.
+// 여러 건이 겹치면 큐에 넣어 한 건이 끝난 뒤 다음을 띄운다(화면 안 토스트와 자리가 겹치지 않게 FlashToastHost는 한 단 위에 둔다).
 
 type FlashToast = {
   message: string;
@@ -9,27 +9,43 @@ type FlashToast = {
   destination?: string;
 };
 
-let pending: FlashToast | null = null;
+const queue: FlashToast[] = [];
 let lastId = 0;
 const listeners = new Set<() => void>();
 
-/** 다음에 그려지는 /user 화면에 토스트를 한 번 띄운다. 예: showFlashToast("식단을 완성하면 알림을 보내드려요") */
+function notify() {
+  for (const listener of listeners) listener();
+}
+
+/**
+ * FlashToastHost에 토스트를 한 번 띄운다.
+ * 예: showFlashToast("식단을 완성하면 알림을 보내드려요")
+ * destination이 있으면 그 pathname에 도착했을 때만 꺼낸다.
+ */
 export function showFlashToast(
   message: string,
   variant: FlashToast["variant"] = "default",
   destination?: string,
 ) {
   lastId += 1;
-  pending = { message, variant, id: lastId, destination };
-  for (const listener of listeners) listener();
+  queue.push({ message, variant, id: lastId, destination });
+  notify();
 }
 
-/** 띄울 토스트를 꺼내고 비운다(FlashToastHost만 부른다) */
+/**
+ * 지금 pathname에 맞는 다음 토스트를 꺼낸다(FlashToastHost만 부른다).
+ * destination이 다른 건 건너뛰지 않고 큐 앞에 남겨 둔다.
+ */
 export function takeFlashToast(pathname?: string): FlashToast | null {
-  if (pending?.destination && pending.destination !== pathname) return null;
-  const next = pending;
-  pending = null;
-  return next;
+  const index = queue.findIndex((item) => !item.destination || item.destination === pathname);
+  if (index < 0) return null;
+  const [next] = queue.splice(index, 1);
+  return next ?? null;
+}
+
+/** 큐에 대기 중인 토스트가 있는지(Host가 보이는 중이면 다음을 이어 받기 위해 구독) */
+export function hasFlashToast(): boolean {
+  return queue.length > 0;
 }
 
 export function subscribeFlashToast(listener: () => void) {

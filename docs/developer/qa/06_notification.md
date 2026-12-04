@@ -30,7 +30,7 @@ v3에서 사라진 것: 웹 푸시·`push_subscriptions`, 영수증 완료 알�
 
 | ID | 화면·API | 전제 | 행동·입력 | 기대 결과 | 방법 | 근거 | 우선 | 연결 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| NOTI-13 | 43 · 알림 띠 | 안 읽은 알림 3건 | 아무 탭 화면 열기 | 상단 띠에 안 읽은 문구를 **세로 페이드로 순환**(최대 5건, `unreadMessages`) + 안 읽은 개수 빨간 숫자 3. `{latestMessage, unreadCount, unreadMessages}` | A, E | 확정 | P0 | #110 |
+| NOTI-13 | 43 · 알림 띠 | 안 읽은 알림 3건 | 아무 탭 화면 열기 | 상단 띠에 안 읽은 문구를 **세로 페이드로 순환**(최대 5건, `unreadMessages`) + 안 읽은 개수 빨간 숫자 3. `{latestId, latestMessage, latestType, latestMealPlanId, unreadCount, unreadMessages}` | A, E | 확정 | P0 | #110 |
 | NOTI-14 | 43 | 알림 0건 | 띠 | 응답에 `latestMessage` 필드가 없다(값이 없으면 생략, `NON_NULL`). `unreadCount` 0. 띠가 숨겨지거나 빈 상태인지는 화면 기준 확인 | A, E | 확정/확인 | P1 | |
 | NOTI-15 | 43, 44 | 알림 띠 | 띠를 누름 | 알림 화면으로 이동. 이벤트 `notification_banner_clicked`(`unread_count`) | E, V | 확정 | P0 | E67 |
 | NOTI-16 | notification_list · 44 | 알림 25건 | 알림 화면 열기 | 최근 것부터, 오늘·1일 전·2일 전 묶음, `size=20`로 페이징(`hasNext`). 이벤트 `notification_list_viewed`(`unread_count`) | A, E, V | 확정 | P0 | E68 |

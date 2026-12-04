@@ -16,5 +16,5 @@ public interface CreateMealPlanNotificationUseCase {
 	void notifyMealPlanCompleted(Long userId, Long mealPlanId, LocalDate startDate, int generatedDays, int maxDays,
 			int cartAddedCount);
 
-	void notifyMealPlanFailed(Long userId, MealPlanFailReason reason);
+	void notifyMealPlanFailed(Long userId, Long mealPlanId, MealPlanFailReason reason);
 }
