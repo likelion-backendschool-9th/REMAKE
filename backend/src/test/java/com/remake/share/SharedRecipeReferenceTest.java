@@ -69,6 +69,37 @@ class SharedRecipeReferenceTest extends IntegrationTestSupport {
 		assertThat(found.getFirst().title()).isEqualTo("버섯볶음").doesNotContain("공유 글 제목");
 	}
 
+	@Test
+	void 같은_원본의_숨김_삭제_글_저장은_순위에_세지_않고_공개_글이_모두_없어지면_후보에서_빠진다() {
+		Long mixed = recipe("감자조림", "감자");
+		Long other = recipe("두부부침", "두부");
+		Long noVisible = recipe("양파볶음", "양파");
+		// mixed: 공개 글 저장 1번, 같은 원본의 숨김·삭제 글 저장 3번씩(세면 other보다 앞선다)
+		Long mixedVisible = post(mixed, "VISIBLE", now.minusWeeks(2));
+		save(mixedVisible, createUser());
+		Long mixedHidden = post(mixed, "HIDDEN", now.minusWeeks(1));
+		Long mixedDeleted = post(mixed, "DELETED", now);
+		for (int i = 0; i < 3; i++) {
+			save(mixedHidden, createUser());
+			save(mixedDeleted, createUser());
+		}
+		Long otherPost = post(other, "VISIBLE", now.minusWeeks(3));
+		save(otherPost, createUser());
+		save(otherPost, createUser());
+		save(post(noVisible, "HIDDEN", now.minusWeeks(1)), createUser());
+		save(post(noVisible, "DELETED", now), createUser());
+
+		assertThat(useCase.getReferenceRecipes(10)).extracting(ReferenceSharedRecipe::recipeId)
+				.containsExactly(other, mixed);
+
+		// 마지막 공개 글까지 삭제되면 원본이 후보에서 빠진다
+		jdbcTemplate.update("UPDATE shared_recipes SET status = 'DELETED', title = NULL, image_key = NULL WHERE id = ?",
+				mixedVisible);
+
+		assertThat(useCase.getReferenceRecipes(10)).extracting(ReferenceSharedRecipe::recipeId)
+				.containsExactly(other);
+	}
+
 	private Long recipe(String title, String... names) {
 		Long recipeId = createRecipe(author);
 		jdbcTemplate.update("UPDATE recipes SET title = ? WHERE id = ?", title, recipeId);
