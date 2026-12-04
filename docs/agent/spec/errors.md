@@ -115,7 +115,7 @@ Same shape as [`../backend-convention.md`](../backend-convention.md) §Responses
 | 51 | meal plan (한윤수) | `SLOT_NOT_FOUND` | 404 | 41, 42 | Missing or not owned slot (including slots removed by overwrite) | 식단을 찾을 수 없어요 | Reload the calendar (p5) | - |
 | 52 | sharing/cart (최유리) | `CART_ITEM_NOT_FOUND` | 404 | 46, 47, 48 | Missing or not owned cart item. If any of several ids is missing, process none | 이미 삭제된 항목이에요 | Reload the cart (p7) | No change |
 | 53 | sharing/cart (최유리) | `RECIPE_NOT_SHAREABLE` | 400 | 51 | Not my generated recipe (including others' recipes saved from the shared space) | 공유할 수 없는 레시피예요 | Does not happen in the normal flow | - |
-| 54 | sharing/cart (최유리) | `ALREADY_SHARED` | 409 | 51 | Same recipe already shared this week (week starts Monday) | 이번 주에 이미 공유한 레시피예요 | "Share" is disabled first; if it happens close the share screen | - |
+| 54 | sharing/cart (최유리) | `ALREADY_SHARED` | 409 | 51 | Same recipe has a VISIBLE/HIDDEN post this week (week starts Monday); DELETED excluded (#564) | 이번 주에 이미 공유한 레시피예요 | "Share" is disabled first; if it happens close the share screen | - |
 | 55 | sharing/cart (최유리) | `PHOTO_REQUIRED` | 400 | 51 | Share without a cooking photo | 실제로 요리한 사진을 올려 주세요 | Rare (button enabled only with title and photo) | - |
 | 56 | sharing/cart (최유리) | `SHARED_RECIPE_NOT_FOUND` | 404 | 52, 53, 54, 55 | Missing or hidden (HIDDEN) shared recipe | 삭제되었거나 볼 수 없는 레시피예요 | Back to the weekly popular list (p4.1.4) | - |
 | 57 | sharing/cart (최유리) | `REPORT_ALREADY_EXISTS` | 409 | 55 | Already reported (UK reporter_id + shared_recipe_id) | 이미 신고한 레시피예요 | Common toast | Not saved |
@@ -271,7 +271,7 @@ No data returns 200 with empty values; the screen draws its empty state.
 | Cook deduction pressed twice | Same. The server locks the ingredient row and checks the remaining amount before subtracting; `INSUFFICIENT_QUANTITY` if short. If the first request used the last stock, the row is gone and the second gets `INGREDIENT_NOT_FOUND` (404) |
 | Same ingredient edited on two devices | Requests are handled one by one (row lock, no `version`), so the last request wins. Use/discard as above |
 | Same recipe saved twice | PUT, same result (not an error). `saved_recipes` UK(user_id + recipe_id) |
-| Same recipe shared twice in a week | `ALREADY_SHARED` |
+| Same recipe has two VISIBLE/HIDDEN posts in a week (DELETED excluded) | `ALREADY_SHARED` |
 | Same post reported twice | `REPORT_ALREADY_EXISTS` |
 | Weekly reward job runs twice | `generation_quota_grants` UK(week_start + rank_no), no double grant |
 | Today's meal cooked during overwrite | Cooked meals (`cooked_at` set) are not overwritten |
