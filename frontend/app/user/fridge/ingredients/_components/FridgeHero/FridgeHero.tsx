@@ -47,30 +47,36 @@ export function FridgeHero({
       </div>
 
       <div className={styles.copy}>
-        {isLoading ? (
-          <>
-            <h1 id="fridge-hero-title" className={styles.srOnly}>
-              냉장고
+        <div className={styles.titleSlot}>
+          {isLoading ? (
+            <>
+              <h1 id="fridge-hero-title" className={styles.srOnly}>
+                냉장고
+              </h1>
+              <Skeleton width="7.5625rem" height="2.375rem" />
+            </>
+          ) : (
+            <h1
+              id="fridge-hero-title"
+              className={styles.title}
+              data-empty={total === 0 || undefined}
+            >
+              {total === 0 ? (
+                <>
+                  냉장고가
+                  <br />
+                  비어 있어요
+                </>
+              ) : (
+                <>
+                  냉장고에 재료가
+                  <br />
+                  {total}개 있어요
+                </>
+              )}
             </h1>
-            <Skeleton width="7.5625rem" height="2.375rem" />
-          </>
-        ) : (
-          <h1 id="fridge-hero-title" className={styles.title} data-empty={total === 0 || undefined}>
-            {total === 0 ? (
-              <>
-                냉장고가
-                <br />
-                비어 있어요
-              </>
-            ) : (
-              <>
-                냉장고에 재료가
-                <br />
-                {total}개 있어요
-              </>
-            )}
-          </h1>
-        )}
+          )}
+        </div>
         <Link href="/user/recipe/saved-recipes" className={styles.recipeLink}>
           AI를 활용해 레시피 생성하기
           <ArrowRightIcon className={styles.arrow} aria-hidden="true" />

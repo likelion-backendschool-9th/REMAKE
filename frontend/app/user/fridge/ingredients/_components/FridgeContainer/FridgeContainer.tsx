@@ -366,8 +366,12 @@ export function FridgeContainer({
             />
           ) : isLoading || isListStale ? (
             <div className={styles.skeletons}>
-              <Skeleton width="100%" height="2.25rem" />
-              <Skeleton width="100%" height="2.25rem" />
+              <div className={styles.skeletonRow}>
+                <Skeleton width="100%" height="3.125rem" />
+              </div>
+              <div className={styles.skeletonRow}>
+                <Skeleton width="100%" height="3.125rem" />
+              </div>
             </div>
           ) : visible.length === 0 ? (
             <EmptyState>
@@ -381,6 +385,7 @@ export function FridgeContainer({
                   <IngredientRow
                     name={item.name}
                     imageSrc={getIngredientImage(item.categoryCode, item.imageUrl)}
+                    imageFrame="square"
                     description={`${getStorage(item.storage).place} · ${formatAmount(item.amount, item.unit)}`}
                     trailing={<ExpiryLabel status={item.expiryStatus} text={item.dDay} />}
                     onClick={() => setUsingId(item.id)}
