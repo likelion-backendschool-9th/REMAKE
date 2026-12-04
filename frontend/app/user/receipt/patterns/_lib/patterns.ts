@@ -243,3 +243,13 @@ export const SAMPLE_DISCARDED: DiscardedMonth = {
     { name: "두부", categoryCode: "BEAN_TOFU", discardedOn: "2026-11-10", amount: null },
   ],
 };
+
+/** 버린 기록이 많은 달(#561: 50줄씩 나눠 그리기 확인용). 미리보기(app/dev)에서만 쓴다 */
+export const SAMPLE_DISCARDED_MANY: DiscardedMonth = {
+  month: "2026-11",
+  totalAmount: 120 * 1000,
+  items: Array.from({ length: 120 }, (_, index) => ({
+    ...SAMPLE_DISCARDED.items[index % SAMPLE_DISCARDED.items.length],
+    amount: 1000,
+  })),
+};
