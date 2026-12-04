@@ -48,6 +48,7 @@ import com.remake.global.config.UploadProperties;
 import com.remake.global.security.RateLimitFilter;
 import com.remake.global.security.TestLoginAttributeFilter;
 import com.remake.mealplan.adapter.out.ai.GeminiMealPlanAdapter;
+import com.remake.share.application.port.in.CheckUserSanctionUseCase;
 import com.remake.share.application.service.AccountBanStatusCache;
 import com.remake.mealplan.application.port.out.MealPlanJobQueuePort;
 import com.remake.receipt.adapter.out.ocr.GeminiReceiptTextAdapter;
@@ -129,6 +130,9 @@ public abstract class IntegrationTestSupport {
 	// 계정 정지 조회 캐시(#549). DB를 비운 뒤 회원 id가 다시 쓰이므로 테스트마다 지운다.
 	@Autowired
 	private AccountBanStatusCache accountBanStatusCache;
+
+	@Autowired
+	private CheckUserSanctionUseCase checkUserSanctionUseCase;
 
 	// 이벤트 비동기 적재가 truncate 전에 끝나게 기다린다. SyncTaskExecutor로 바꾸지 않는다.
 	@Autowired
@@ -338,6 +342,14 @@ public abstract class IntegrationTestSupport {
 					Object limiter = ReflectionTestUtils.getField(filter, "limiter");
 					((Map<?, ?>) ReflectionTestUtils.getField(limiter, "windows")).clear();
 				});
+	}
+
+	/**
+	 * JDBC로 {@code ACCOUNT_BAN}을 넣은 뒤 호출한다. 로그인·보호 API가 캐시에 남은 "미정지"를 쓰지 않게 한다(#549).
+	 * 운영 경로(신고 처리)는 저장 커밋 후 스스로 {@link CheckUserSanctionUseCase#evictAccountBanCache}를 부른다.
+	 */
+	protected void evictAccountBanCache(Long userId) {
+		checkUserSanctionUseCase.evictAccountBanCache(userId);
 	}
 
 	@AfterEach

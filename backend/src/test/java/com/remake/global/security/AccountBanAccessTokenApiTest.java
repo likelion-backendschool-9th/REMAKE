@@ -46,6 +46,7 @@ class AccountBanAccessTokenApiTest extends IntegrationTestSupport {
 				VALUES (?, ?, 3, 'ACCOUNT_BAN', ?, ?, ?, ?)
 				""", userId, post, Timestamp.valueOf(startsAt),
 				endsAt == null ? null : Timestamp.valueOf(endsAt), createUser(), Timestamp.valueOf(startsAt));
+		evictAccountBanCache(userId);
 	}
 
 	private void shareBan(Long userId) {
