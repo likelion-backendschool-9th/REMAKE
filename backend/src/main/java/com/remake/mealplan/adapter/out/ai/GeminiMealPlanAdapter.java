@@ -362,7 +362,9 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 			data.put("avoidMainIngredientIds", request.avoidMainIngredientIds());
 			data.put("avoidTitles", request.avoidTitles());
 		}
-		// 참고 레시피(#576): 찾은 것이 있을 때만 넣는다(없으면 지금과 같은 데이터)
+		// 참고 레시피(#576): 찾은 것이 있을 때만 넣는다(없으면 지금과 같은 데이터).
+		// 재료는 ReferenceRecipe.select가 이미 재료 사전 이름으로 바꾼 것이라 공유한 회원이 적은 원문이 들어가지 않는다
+
 		if (!request.referenceRecipes().isEmpty()) {
 			data.put("referenceRecipes", request.referenceRecipes().stream().map(GeminiMealPlanAdapter::referenceItem)
 					.toList());

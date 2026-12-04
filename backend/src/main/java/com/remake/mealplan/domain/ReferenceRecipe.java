@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -12,10 +13,13 @@ import java.util.stream.Collectors;
 /**
  * 식단표 AI 요청에 참고 자료로 넣는 레시피(#576, 검색 증강 생성).
  * 다른 사용자들이 공개로 공유하고 저장한 레시피 가운데 냉장고 재료와 겹치는 것을 고른다.
- * 제목은 원본 레시피(AI가 만든 것)의 제목이라 사용자가 입력한 글이 아니다.
+ * <p>
+ * 원본 레시피의 재료 이름에는 공유한 회원이 냉장고에 직접 적은 이름("엄마표 김치" 등)이 그대로 남아 있을 수 있다.
+ * 사용자가 입력한 글은 AI에 넣지 않으므로(AGENTS.md 제품 규칙 2), {@link #select}가 돌려주는 레시피의 재료는
+ * 원문 대신 재료 사전 이름({@link MealPlanCombinationRules#keyOf})만 담는다. 제목은 원본 레시피(AI가 만든 것)의 제목이다.
  *
  * @param title           원본 레시피 제목
- * @param ingredientNames 재료 이름
+ * @param ingredientNames 재료 이름. 후보는 원문, select 결과는 재료 사전 이름(양념·물·사전에 없는 이름은 빠짐)
  */
 public record ReferenceRecipe(String title, List<String> ingredientNames) {
 
@@ -31,6 +35,7 @@ public record ReferenceRecipe(String title, List<String> ingredientNames) {
 	 * 양념·물은 모든 레시피에 들어가 순위를 흐리므로 세지 않는다(keyOf가 비어 있다).</li>
 	 * <li>1개 이상 겹치는 것만, 겹친 수가 많은 순으로 max개. 같으면 후보 순서(누적 저장 수 많은 순)를 지킨다.
 	 * 같은 제목은 하나만 넣는다.</li>
+	 * <li>고른 레시피의 재료는 재료 사전 이름으로 바꿔 돌려준다(원본 재료 순서, 중복 없음).</li>
 	 * </ol>
 	 */
 	public static List<ReferenceRecipe> select(List<ReferenceRecipe> candidates, Collection<String> fridgeNames,
@@ -44,10 +49,11 @@ public record ReferenceRecipe(String title, List<String> ingredientNames) {
 			if (candidate.contains(allergens)) {
 				continue;
 			}
-			Set<String> overlap = keys(candidate.ingredientNames(), rules);
+			Set<String> keys = keys(candidate.ingredientNames(), rules);
+			Set<String> overlap = new HashSet<>(keys);
 			overlap.retainAll(fridgeKeys);
 			if (!overlap.isEmpty()) {
-				scored.add(new Scored(candidate, overlap.size()));
+				scored.add(new Scored(new ReferenceRecipe(candidate.title(), List.copyOf(keys)), overlap.size()));
 			}
 		}
 		// List.sort는 안정 정렬이라 겹친 수가 같으면 후보 순서가 남는다
@@ -69,11 +75,12 @@ public record ReferenceRecipe(String title, List<String> ingredientNames) {
 		return allergens.matches(title) || ingredientNames.stream().anyMatch(allergens::matches);
 	}
 
+	/** 재료 사전 이름(원래 순서, 중복 없음). 양념·물·사전에 없는 이름은 빠진다 */
 	private static Set<String> keys(Collection<String> names, MealPlanCombinationRules rules) {
 		return names.stream()
 				.map(rules::keyOf)
 				.flatMap(Optional::stream)
-				.collect(Collectors.toCollection(HashSet::new));
+				.collect(Collectors.toCollection(LinkedHashSet::new));
 	}
 
 	private record Scored(ReferenceRecipe recipe, int overlap) {

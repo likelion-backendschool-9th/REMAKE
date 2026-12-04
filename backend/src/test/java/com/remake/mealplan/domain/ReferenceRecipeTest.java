@@ -27,6 +27,7 @@ class ReferenceRecipeTest {
 		catalog.put("계란", IngredientCategoryCode.DAIRY_EGG);
 		catalog.put("새우", IngredientCategoryCode.SEAFOOD);
 		catalog.put("간장", IngredientCategoryCode.SEASONING);
+		catalog.put("김치", IngredientCategoryCode.SIDE_DISH);
 		return new MealPlanCombinationRules(catalog, Map.of("계란", "달걀"), Map.of(), Map.of(), Set.of(), Set.of(),
 				List.of(), Set.of(), Set.of(), Set.of(), Map.of());
 	}
@@ -45,7 +46,17 @@ class ReferenceRecipeTest {
 		List<ReferenceRecipe> selected = ReferenceRecipe.select(List.of(one, none, two, otherOne),
 				List.of("감자", "돼지고기", "두부"), rules(), NONE, 3);
 
-		assertThat(selected).containsExactly(two, one, otherOne);
+		assertThat(selected).extracting(ReferenceRecipe::title).containsExactly("돼지고기 감자볶음", "감자조림", "두부부침");
+	}
+
+	@Test
+	void 고른_레시피의_재료는_원문_대신_재료_사전_이름만_담는다() {
+		// 공유한 회원이 냉장고에 직접 적은 이름이 레시피 재료에 남아 있어도 다른 회원의 프롬프트에 원문이 들어가지 않게 한다
+		ReferenceRecipe typed = recipe("김치찌개", "엄마표 김치", "계란", "간장", "우리집 비법소스", "김치");
+
+		List<ReferenceRecipe> selected = ReferenceRecipe.select(List.of(typed), List.of("김치"), rules(), NONE, 3);
+
+		assertThat(selected).containsExactly(new ReferenceRecipe("김치찌개", List.of("김치", "달걀")));
 	}
 
 	@Test
@@ -56,7 +67,7 @@ class ReferenceRecipeTest {
 		List<ReferenceRecipe> selected = ReferenceRecipe.select(List.of(seasoning, egg), List.of("달걀", "간장"),
 				rules(), NONE, 3);
 
-		assertThat(selected).containsExactly(egg);
+		assertThat(selected).containsExactly(new ReferenceRecipe("계란말이", List.of("달걀")));
 	}
 
 	@Test
@@ -71,11 +82,12 @@ class ReferenceRecipeTest {
 
 		List<ReferenceRecipe> selected = ReferenceRecipe.select(
 				List.of(byIngredient, byTitle, first, sameTitle, third), List.of("감자", "양파"), rules(), shrimp, 3);
-		// 같은 제목 "감자국"은 겹친 수가 많은 sameTitle만 남는다
-		assertThat(selected).containsExactly(sameTitle, third);
+		// 같은 제목 "감자국"은 겹친 수가 많은 sameTitle(감자·양파)만 남는다
+		assertThat(selected).containsExactly(new ReferenceRecipe("감자국", List.of("감자", "양파")),
+				new ReferenceRecipe("감자전", List.of("감자")));
 
 		assertThat(ReferenceRecipe.select(List.of(first, second, third), List.of("감자", "양파"), rules(), NONE, 2))
-				.containsExactly(second, first);
+				.extracting(ReferenceRecipe::title).containsExactly("양파 감자볶음", "감자국");
 	}
 
 	@Test

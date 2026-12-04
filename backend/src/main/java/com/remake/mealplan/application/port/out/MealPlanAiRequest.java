@@ -18,7 +18,8 @@ import com.remake.user.domain.AllergenCode;
  *                               AI가 만든 레시피 제목이라 사용자가 쓴 글이 아니다. 생성은 빈 목록
  * @param avoidMainIngredientIds 칸 교체에서 주재료로 쓰지 않을 냉장고 재료 id(바꾸기 전 레시피가 쓰던 것). 생성은 빈 목록
  * @param referenceRecipes       참고 레시피(#576). 공개 공유 레시피 가운데 냉장고 재료와 겹치는 것. 원본 레시피(AI가 만든 것)의
- *                               제목과 재료 이름이라 사용자가 쓴 글이 아니다. 생성에만 넣고, 교체와 찾지 못한 경우는 빈 목록
+ *                               제목과 재료 사전 이름만 담는다(재료 원문에는 공유한 회원이 직접 적은 냉장고 이름이 남아 있을 수
+ *                               있어 넣지 않는다, ReferenceRecipe.select). 생성에만 넣고, 교체와 찾지 못한 경우는 빈 목록
  */
 public record MealPlanAiRequest(MealPurpose purpose, int servings, MealSchedule schedule,
 		List<FridgeStock> ingredients, List<AllergenCode> excludedAllergenCodes, List<String> avoidTitles,

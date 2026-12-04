@@ -42,14 +42,14 @@ class MealPlanReferenceRecipeFinderTest {
 	}
 
 	@Test
-	void 공유_레시피_후보를_읽어_겹치는_레시피를_원본_제목으로_고른다() {
+	void 공유_레시피_후보를_읽어_겹치는_레시피를_원본_제목과_재료_사전_이름으로_고른다() {
 		given(useCase.getReferenceRecipes(MealPlanReferenceRecipeFinder.CANDIDATES)).willReturn(List.of(
-				new ReferenceSharedRecipe(10L, "감자조림", List.of("감자", "간장")),
+				new ReferenceSharedRecipe(10L, "감자조림", List.of("햇감자(직접 입력)", "간장")),
 				new ReferenceSharedRecipe(11L, "콜라", List.of("콜라"))));
 
 		List<ReferenceRecipe> found = new MealPlanReferenceRecipeFinder(useCase, rulesPort, true).find(FRIDGE, NONE, 1L);
 
-		assertThat(found).containsExactly(new ReferenceRecipe("감자조림", List.of("감자", "간장")));
+		assertThat(found).containsExactly(new ReferenceRecipe("감자조림", List.of("감자")));
 	}
 
 	@Test
