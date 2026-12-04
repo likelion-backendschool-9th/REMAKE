@@ -7,23 +7,28 @@ import type { PreviewState } from "../../_lib/preview";
 
 const ROUTE = "/user/cart/cart-items";
 const NOTICE = { message: "당근의 소비기한이 임박했어요!", unreadCount: 2 };
-/** 피그마 p7-장바구니는 4건(목살 200g 줄 없음) */
-const FOUR_ITEMS = SAMPLE_CART_ITEMS.filter((item) => item.id !== 2);
-const SELECTED_FOUR = [1, 2, 3, 4];
+/** 목살(레시피 3개)·양상추·마요네즈를 고른 상태. 묶은 줄은 안의 항목을 모두 골라야 체크된다 */
+const SELECTED_THREE_LINES = [1, 2, 3, 4, 5];
+/** 레시피가 하나뿐인 재료만 있는 장바구니(목살은 목살 필라프 하나) */
+const ONE_RECIPE_EACH = SAMPLE_CART_ITEMS.filter((item) => item.id !== 2 && item.id !== 3);
 
 export const P7_STATES: PreviewState[] = [
   {
     slug: "cart",
     label: "p7-장바구니",
     route: ROUTE,
-    render: () => <CartContainer items={FOUR_ITEMS} notice={NOTICE} />,
+    render: () => <CartContainer items={SAMPLE_CART_ITEMS} notice={NOTICE} />,
   },
   {
     slug: "cart-selected",
     label: "p7-장바구니-항목 선택",
     route: ROUTE,
     render: () => (
-      <CartContainer items={SAMPLE_CART_ITEMS} notice={NOTICE} initialSelectedIds={SELECTED_FOUR} />
+      <CartContainer
+        items={SAMPLE_CART_ITEMS}
+        notice={NOTICE}
+        initialSelectedIds={SELECTED_THREE_LINES}
+      />
     ),
   },
   {
@@ -34,14 +39,14 @@ export const P7_STATES: PreviewState[] = [
       <CartContainer
         items={SAMPLE_CART_ITEMS}
         notice={NOTICE}
-        initialSelectedIds={SELECTED_FOUR}
+        initialSelectedIds={SELECTED_THREE_LINES}
         initialDeleteMode
       />
     ),
   },
   {
     slug: "cart-grouped",
-    label: "p7-장바구니-레시피 리스트 펼치기 (목살, 레시피 2개)",
+    label: "p7-장바구니-레시피 리스트 펼치기 (목살, 레시피 3개)",
     route: ROUTE,
     render: () => (
       <CartContainer items={SAMPLE_CART_ITEMS} notice={NOTICE} initialExpandedNames={["목살"]} />
@@ -52,7 +57,7 @@ export const P7_STATES: PreviewState[] = [
     label: "p7-장바구니-레시피 리스트 펼치기 (양상추, 레시피 1개)",
     route: ROUTE,
     render: () => (
-      <CartContainer items={FOUR_ITEMS} notice={NOTICE} initialExpandedNames={["양상추"]} />
+      <CartContainer items={ONE_RECIPE_EACH} notice={NOTICE} initialExpandedNames={["양상추"]} />
     ),
   },
   {

@@ -1,4 +1,5 @@
-/* 피그마 p7 장바구니 리스트: 위아래 5, 체크박스-그림 10, 그림-글 5, 오른쪽 [레시피 확인]/[리스트 닫기] */
+/* 피그마 p7 장바구니 리스트(5776-2348·6293-4911): 위아래 10(줄 높이 49, 줄 사이 0), 체크박스-그림 10, 그림-글 5,
+   오른쪽 [레시피 확인]/[리스트 닫기] */
 .item {
   display: flex;
   flex-direction: column;
@@ -9,7 +10,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-8);
-  padding: 0.3125rem 0;
+  padding: var(--space-10) 0;
 }
 
 .select {
@@ -43,14 +44,28 @@
   white-space: nowrap;
 }
 
-/* 펼친 레시피별 줄(피그마 p7-장바구니-레시피 리스트 펼치기 6293-4911): 화면 폭 회색 띠(bg/subtle), 여백 12/16, 줄 높이 40.
-   재료 줄 아래 10(줄 여백 5 + 5), 다음 재료 줄과는 피그마처럼 붙인다(목록 간격 15 - 10 + 줄 여백 5) */
+/* 펼친 영역(피그마 p7-장바구니-레시피 리스트 펼치기 6293-4911): 화면 폭 회색 띠(bg/subtle), 여백 12/16, 줄 높이 40.
+   맨 위 "총 합계" 줄, 그 아래 레시피별 줄. 재료 줄(아래 여백 10)과 다음 재료 줄에 바로 붙는다 */
 .recipes {
   display: flex;
   flex-direction: column;
-  margin: 0.3125rem calc(-1 * var(--layout-gutter)) -0.625rem;
+  margin: 0 calc(-1 * var(--layout-gutter));
   padding: var(--space-12) var(--layout-gutter);
   background: var(--color-bg-subtle);
+}
+
+/* "총 600g": Remake/content·text/title */
+.total {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  color: var(--color-text-title);
+  font: var(--font-content);
+}
+
+.recipeList {
+  display: flex;
+  flex-direction: column;
   list-style: none;
 }
 
@@ -88,9 +103,19 @@
   padding: var(--space-6) var(--space-8);
 }
 
-/* [레시피 삭제]: 빨강 텍스트 버튼, Remake/assist(12). 피그마처럼 오른쪽 끝에서 7 안쪽(위 [레시피 확인] 아래 가운데쯤).
+/* 펼쳤을 때 [리스트 닫기]는 빨강(bg/badge-danger·text/danger) */
+.row .recipeToggle[aria-expanded="true"] {
+  background: var(--color-bg-badge-danger);
+  color: var(--color-text-danger);
+}
+
+.row .recipeToggle[aria-expanded="true"]:disabled {
+  color: var(--color-text-disabled);
+}
+
+/* [냉장고 추가]: 파랑 텍스트 버튼(text/primary), Remake/assist(12). 피그마처럼 오른쪽 끝에서 7 안쪽(위 [레시피 확인] 아래 가운데쯤).
    공용 텍스트 버튼 글자 크기보다 먼저 적용되도록 부모 클래스를 붙인다 */
-.recipeRow .deleteRecipe {
+.recipeRow .moveRecipe {
   flex: none;
   margin-right: 0.4375rem;
   font: var(--font-assist);

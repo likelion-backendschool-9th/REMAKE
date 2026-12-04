@@ -1,5 +1,5 @@
 /* 피그마 p7-장바구니: 메인 헤더 아래 회색 띠 10(bg/subtle), 띠 아래 28에 "전체 선택" 줄,
-   그 아래 25에 목록(줄 사이 15), 옆 여백 16. 아래 고정 버튼(BottomBar)에 가리지 않게 아래 여백 */
+   그 줄([재료 삭제] 높이 29) 아래 15에 목록(줄 사이 0, 줄마다 위아래 10), 옆 여백 16. 아래 고정 버튼(BottomBar)에 가리지 않게 아래 여백 */
 .main {
   display: flex;
   flex-direction: column;
@@ -42,8 +42,7 @@
 .list {
   display: flex;
   flex-direction: column;
-  gap: 0.9375rem;
-  margin-top: 1.5625rem;
+  margin-top: 0.9375rem;
   padding: 0 var(--layout-gutter);
   list-style: none;
 }

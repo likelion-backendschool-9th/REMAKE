@@ -45,8 +45,8 @@ type CartContainerProps = {
  * "재료 삭제"를 누르면 삭제 모드(체크가 빨강, 버튼은 "삭제 취소"·"N개의 재료 삭제", 피그마 5783-4620), 다시 누르면 돌아온다.
  * 상태: 불러오는 중 / 기본(p7-장바구니) / 항목 선택 / 항목 삭제 / 레시피 리스트 펼치기 / 빈 리스트.
  * 이름·단위가 같은 재료는 레시피가 달라도 한 줄로 묶는다(groupCartItems). 선택·건수는 묶은 줄 기준이고,
- * 서버에는 묶인 장바구니 항목 id를 모두 보낸다. 펼친 레시피별 줄의 [레시피 삭제]는 확인 없이 그 항목 하나만
- * 선택 삭제 API로 지우고 E65를 보낸다(#513). 수량 변경 화면은 없다(API 46은 서버에만 남음).
+ * 서버에는 묶인 장바구니 항목 id를 모두 보낸다. 펼친 레시피별 줄의 [냉장고 추가]는 확인 없이 그 항목 하나만
+ * 냉장고로 옮기기 API(47)로 보낸다(#559). 이동 이벤트(E82)는 서버가 남긴다. 수량 변경 화면은 없다(API 46은 서버에만 남음).
  */
 export function CartContainer({
   items: initialItems,
@@ -131,10 +131,19 @@ export function CartContainer({
   const toggleAll = () =>
     setSelectedIds(isAllSelected ? new Set() : new Set(items.map((item) => item.id)));
 
+  /** 없어진 묶음의 펼침 상태를 지운다. 같은 재료가 다시 담겨도 접힌 채로 보이게 */
+  const collapse = (keys: readonly string[]) =>
+    setExpandedKeys((prev) => {
+      const next = new Set(prev);
+      for (const key of keys) next.delete(key);
+      return next;
+    });
+
   const removeSelected = () => {
     const ids = new Set(selectedItemIds());
     setItems((prev) => prev.filter((item) => !ids.has(item.id)));
     setSelectedIds(new Set());
+    collapse(selectedGroups.map((group) => group.key));
   };
 
   const showError = (error: unknown) => {
@@ -150,9 +159,11 @@ export function CartContainer({
       return;
     }
     requestLock.current = true;
+    const movedKeys = selectedGroups.map((group) => group.key);
     try {
       const data = await mutation.mutateAsync({ type: "move", ids: selectedItemIds() });
       setSelectedIds(new Set());
+      collapse(movedKeys);
       if (data.type === "move")
         toast.show({
           variant: "success",
@@ -176,9 +187,11 @@ export function CartContainer({
     // 이벤트 deleted_count는 지금처럼 지운 장바구니 항목 수(M12 보조 지표가 항목 수 기준)
     const ids = selectedItemIds();
     const wasSelectAll = isAllSelected;
+    const deletedKeys = selectedGroups.map((group) => group.key);
     try {
       await mutation.mutateAsync({ type: "delete", ids });
       setSelectedIds(new Set());
+      collapse(deletedKeys);
       setIsDeleteMode(false);
       track("cart_items_deleted", { deleted_count: ids.length, was_select_all: wasSelectAll });
     } catch (error) {
@@ -188,25 +201,34 @@ export function CartContainer({
     }
   };
 
-  // 레시피별 줄 하나(장바구니 항목 하나)만 지운다. 실패하면 목록을 그대로 두고 오류 토스트
-  const handleDeleteRecipe = async (id: number) => {
+  // 레시피별 줄 하나(장바구니 항목 하나)만 냉장고로 옮긴다. 실패하면 목록을 그대로 두고 오류 토스트.
+  // 항목이 이미 없으면(CART_ITEM_NOT_FOUND) 공용 mutation이 목록을 다시 받는다
+  const handleMoveRecipe = async (group: CartGroup, id: number) => {
     if (requestLock.current || isDisabled) return;
-    const forgetSelection = () =>
+    const forget = () => {
       setSelectedIds((prev) => {
         const next = new Set(prev);
         next.delete(id);
         return next;
       });
+      // 마지막 줄을 옮기면 재료 줄이 사라지므로 펼침도 지운다
+      if (group.items.length === 1) collapse([group.key]);
+    };
     if (!live) {
       setItems((prev) => prev.filter((item) => item.id !== id));
-      forgetSelection();
+      forget();
+      toast.show({ variant: "success", message: "냉장고에 1개 넣었어요" });
       return;
     }
     requestLock.current = true;
     try {
-      await mutation.mutateAsync({ type: "delete", ids: [id] });
-      forgetSelection();
-      track("cart_items_deleted", { deleted_count: 1, was_select_all: false });
+      const data = await mutation.mutateAsync({ type: "move", ids: [id] });
+      forget();
+      if (data.type === "move")
+        toast.show({
+          variant: "success",
+          message: `냉장고에 ${data.result.addedCount}개 넣었어요`,
+        });
     } catch (error) {
       showError(error);
     } finally {
@@ -277,7 +299,7 @@ export function CartContainer({
                   isExpanded={expandedKeys.has(group.key)}
                   onToggle={() => toggle(group)}
                   onToggleExpand={() => toggleExpand(group.key)}
-                  onDeleteRecipe={(id) => void handleDeleteRecipe(id)}
+                  onMoveRecipe={(id) => void handleMoveRecipe(group, id)}
                 />
               </li>
             ))}
