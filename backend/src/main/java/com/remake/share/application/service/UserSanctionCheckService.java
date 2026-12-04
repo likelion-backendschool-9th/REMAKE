@@ -1,12 +1,15 @@
 package com.remake.share.application.service;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.remake.share.application.port.in.CheckUserSanctionUseCase;
+import com.remake.share.application.port.out.ActiveAccountBan;
 import com.remake.share.application.port.out.LoadActiveUserSanctionPort;
 import com.remake.share.domain.UserSanctionPolicy;
 
@@ -17,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 class UserSanctionCheckService implements CheckUserSanctionUseCase {
 
 	private final LoadActiveUserSanctionPort sanctions;
+	private final AccountBanStatusCache accountBanCache;
 	private final Clock clock;
 
 	@Override
@@ -28,6 +32,21 @@ class UserSanctionCheckService implements CheckUserSanctionUseCase {
 	@Override
 	@Transactional(readOnly = true)
 	public boolean isAccountSuspended(Long userId) {
-		return sanctions.existsActive(userId, UserSanctionPolicy.Type.ACCOUNT_BAN, LocalDateTime.now(clock));
+		LocalDateTime now = LocalDateTime.now(clock);
+		Instant instant = clock.instant();
+		Optional<Boolean> cached = accountBanCache.get(userId, now, instant);
+		if (cached.isPresent()) {
+			return cached.get();
+		}
+		Optional<ActiveAccountBan> ban = sanctions.findActiveAccountBan(userId, now);
+		boolean suspended = ban.isPresent();
+		LocalDateTime endsAt = ban.map(ActiveAccountBan::endsAt).orElse(null);
+		accountBanCache.put(userId, suspended, endsAt, instant);
+		return suspended;
+	}
+
+	@Override
+	public void evictAccountBanCache(Long userId) {
+		accountBanCache.evict(userId);
 	}
 }

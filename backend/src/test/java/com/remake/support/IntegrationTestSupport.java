@@ -48,6 +48,7 @@ import com.remake.global.config.UploadProperties;
 import com.remake.global.security.RateLimitFilter;
 import com.remake.global.security.TestLoginAttributeFilter;
 import com.remake.mealplan.adapter.out.ai.GeminiMealPlanAdapter;
+import com.remake.share.application.service.AccountBanStatusCache;
 import com.remake.mealplan.application.port.out.MealPlanJobQueuePort;
 import com.remake.receipt.adapter.out.ocr.GeminiReceiptTextAdapter;
 import com.remake.receipt.application.port.out.ReceiptImageStoragePort;
@@ -124,6 +125,10 @@ public abstract class IntegrationTestSupport {
 	// 요청 제한 필터(RateLimitFilter)의 호출 횟수 기록을 테스트마다 지우려고 보안 필터 목록을 받는다.
 	@Autowired
 	private FilterChainProxy filterChainProxy;
+
+	// 계정 정지 조회 캐시(#549). DB를 비운 뒤 회원 id가 다시 쓰이므로 테스트마다 지운다.
+	@Autowired
+	private AccountBanStatusCache accountBanStatusCache;
 
 	// 이벤트 비동기 적재가 truncate 전에 끝나게 기다린다. SyncTaskExecutor로 바꾸지 않는다.
 	@Autowired
@@ -342,6 +347,7 @@ public abstract class IntegrationTestSupport {
 		clock.reset();
 		Mockito.reset(rateLimitProperties);
 		clearRateLimitCounts();
+		accountBanStatusCache.clear();
 		testDatabase.cleanUp();
 		// 파일 저장 어댑터는 가짜로 바꾸지 않는다. 테스트 전용 폴더의 파일만 지운다.
 		Path root = Path.of(uploadProperties.rootDirectory());
