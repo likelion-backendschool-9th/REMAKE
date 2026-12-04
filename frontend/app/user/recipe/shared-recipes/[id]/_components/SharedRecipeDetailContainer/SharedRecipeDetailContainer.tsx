@@ -180,7 +180,8 @@ export function SharedRecipeDetailContainer({
     }
     const nextHref =
       live && sharedRecipeId !== null ? sharedRecipeEditPath(sharedRecipeId) : editHref;
-    if (nextHref) router.push(nextHref);
+    // 상세와 수정은 같은 방문 기록을 쓴다. 저장 후 상세로 돌아와도 이전 상세가 쌓이지 않는다.
+    if (nextHref) router.replace(nextHref);
   };
 
   const handleDeleteConfirm = async () => {
