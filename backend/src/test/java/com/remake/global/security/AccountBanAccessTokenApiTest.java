@@ -171,17 +171,15 @@ class AccountBanAccessTokenApiTest extends IntegrationTestSupport {
 		Cookie access = accessCookie(user);
 		accountBan(user, LocalDateTime.now(clock).plusDays(30));
 
+		// createUser()는 email·탈퇴 코드가 없어 필터를 통과한 뒤 비즈니스 오류가 난다
 		mockMvc.perform(post("/api/v1/user/account/deletion")
 						.cookie(access)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
 								{ "method": "EMAIL_CODE", "code": "000000" }
 								"""))
-				.andExpect(result -> {
-					String body = result.getResponse().getContentAsString();
-					org.assertj.core.api.Assertions.assertThat(body).doesNotContain("ACCOUNT_SUSPENDED");
-					org.assertj.core.api.Assertions.assertThat(result.getResponse().getStatus()).isNotEqualTo(403);
-				});
+				.andExpect(status().isUnprocessableEntity())
+				.andExpect(jsonPath("$.code").value("DELETION_CODE_INVALID"));
 	}
 
 	@Test
