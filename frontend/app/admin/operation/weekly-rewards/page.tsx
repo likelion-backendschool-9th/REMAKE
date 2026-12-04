@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { WeeklyRewardsContainer } from "./_components/WeeklyRewardsContainer/WeeklyRewardsContainer";
+import { WeeklyRewardsScreen } from "./_components/WeeklyRewardsScreen/WeeklyRewardsScreen";
 
 export const metadata: Metadata = {
   title: "랭킹·보상",
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function AdminWeeklyRewardsPage() {
   return (
     <Suspense>
-      <WeeklyRewardsContainer />
+      <WeeklyRewardsScreen />
     </Suspense>
   );
 }

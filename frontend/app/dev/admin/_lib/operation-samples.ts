@@ -140,7 +140,8 @@ export const SAMPLE_REWARDS: WeeklyRewardsData = {
       weekStart: weeks[1],
       weekEnd: "2026-11-16",
       grantedAt: "2026-11-17",
-      top: [{ ...top[0], saveCount: 12 }],
+      // 탈퇴 작성자: 정책 보상값은 남기고 granted=false → 화면은 '미지급'
+      top: [{ ...top[0], saveCount: 12, granted: false }],
     },
     { weekStart: weeks[2], weekEnd: "2026-11-09", top: [] },
   ],

@@ -149,8 +149,8 @@ components/Button/
 | `/public/legal/terms-of-service`             | 이용 약관                         | 로그인 없이 여는 공개 페이지. 구글 로그인 동의 화면에 넣는 주소            |
 | `/public/legal/privacy-policy`               | 개인정보 처리방침                 | 로그인 없이 여는 공개 페이지. 구글 로그인 동의 화면에 넣는 주소            |
 | `/public/auth/callback/[provider]`           | (화면 없음)                       | 소셜 인증 되돌아오는 주소. API 1(로그인) 또는 API 10(네이버 재인증) 호출   |
-| `/user/onboarding/household`                 | p1.1 가구원 수                    | 1~50, 숫자만. 입력 전 "다음" 비활성                                        |
-| `/user/onboarding/allergies`                 | p1.2 알레르기 선택                | 칩 19개, 0개 가능. 온보딩 값 두 개를 한 번에 저장(API 4)                   |
+| `/user/onboarding/household`                 | p1.1 가구원 수                    | 1~50, 숫자만. 입력 전 "다음" 비활성. 온보딩을 마친 회원은 냉장고로(#443)   |
+| `/user/onboarding/allergies`                 | p1.2 알레르기 선택                | 칩 19개, 0개 가능. 온보딩 값 두 개를 한 번에 저장(API 4). 온보딩을 마친 회원은 냉장고로(#443) |
 | `/user/setting/profile`                      | p1.3 설정                         | 로그아웃 모달, 계정 삭제 모달이 이 화면 안                                 |
 | `/user/setting/household`                    | p1.3.1 가구원 설정                |                                                                            |
 | `/user/setting/excluded-ingredients`         | p1.3.2 알레르기 재료 제외         | 0개 가능                                                                   |
@@ -170,7 +170,7 @@ components/Button/
 | `/user/receipt/scan/items/[index]/edit`      | p3.3.1 OCR 재료 수정              | 고친 값은 등록할 때까지 화면 상태로만 둠                                   |
 | `/user/receipt/patterns`                     | p3.4 나의 소비                    |                                                                            |
 | `/user/receipt/patterns/discarded`           | p3.4.1 이번 달 버린 식재료        | p3.4 "N월 버린 식비"를 누르면 들어옴. `?month=2026-11`                     |
-| `/user/recipe/saved-recipes`                 | p4.1 레시피(메인)                 | 금주 TOP 3, 저장 목록, 빠른 생성 모달이 이 화면 안                         |
+| `/user/recipe/saved-recipes`                 | p4.1 레시피(메인)                 | 금주 TOP 3, 저장 목록, 빠른 생성 모달·횟수 소진 스낵바가 이 화면 안       |
 | `/user/recipe/custom`                        | p4.1.2 커스텀 레시피              | 선택식만, 자유 입력 없음                                                   |
 | `/user/recipe/results/[id]`                  | p4.1.3 생성 결과                  | 로딩·실패·횟수 소진은 이 주소 안의 상태                                    |
 | `/user/recipe/recipes/[id]`                  | p4.1.1 레시피 상세                |                                                                            |
@@ -178,11 +178,11 @@ components/Button/
 | `/user/recipe/shared-recipes`                | p4.1.4 금주의 인기 레시피         | 랭킹, 검색                                                                 |
 | `/user/recipe/shared-recipes/new`            | p4.1.1.1 레시피 공유 작성         |                                                                            |
 | `/user/recipe/shared-recipes/[id]`           | p4.1.4.1 공유 레시피 상세         | 신고 시트. 작성자(`canDelete`)는 p4.1.4.2 메뉴(삭제·수정), 저장 바 없음    |
-| `/user/recipe/shared-recipes/[id]/edit`      | p4.1.4.2.1 내 공유 레시피 수정    | 제목·사진만. PATCH API 병합(#459), FE 요청 연결은 #299 후속                                          |
+| `/user/recipe/shared-recipes/[id]/edit`      | p4.1.4.2.1 내 공유 레시피 수정    | 제목·사진만. 작성자 삭제·수정 API 연동(#299)                               |
 | `/user/meal-plan/calendar`                   | p5 식단표                         | 빈 화면, 월 달력, 날짜 시트, ⋮ 시트(삭제·교체)                             |
 | `/user/meal-plan/meal-plans/new`             | p5 식단표 생성 설정               | 겹침 모달, 횟수 소진이 이 화면 안. 생성은 비동기(§5)                       |
 | `/user/notification/notifications`           | p6 알림                           |                                                                            |
-| `/user/cart/cart-items`                      | p7 장바구니                       | 수량 시트, 삭제 모드                                                       |
+| `/user/cart/cart-items`                      | p7 장바구니                       | 삭제 모드, 레시피 리스트 펼치기("레시피 삭제"). 수량 시트 없음(#513)       |
 
 아직 위치가 정해지지 않은 화면(화면 대기): 이번 달 버린 식재료 금액, 레시피 추천 여부.
 
@@ -226,16 +226,19 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
 - **API 클라이언트**: 모든 호출은 `lib/api/client.ts`를 거칩니다. 쿠키를 함께 보냅니다(`credentials: "include"`). 타임아웃은 `AbortSignal.timeout`으로 겁니다. 개발 중에는 넉넉하게 기본 30초, OCR 60초, AI 레시피 생성 120초로 둡니다. 프론트 타임아웃은 백엔드 제한(위 참고)보다 길어야 합니다. 그래야 프론트가 먼저 끊지 않고 서버의 `OCR_TIMEOUT`·`AI_TIMEOUT` 응답을 화면에서 처리할 수 있습니다. 최종 값은 개발 막바지에 #122에서 정합니다.
 - **재시도**: GET만 1회 재시도합니다. POST·PUT·PATCH·DELETE는 재시도하지 않습니다. TanStack Query는 기본으로 3회 재시도하므로 query는 1, mutation은 0으로 설정합니다.
 - **캐싱**: 자주 안 바뀌는 데이터(카테고리, 마트 목록, 알레르기 목록, 금주의 레시피)는 `staleTime`을 길게(수 분~1시간) 둡니다. 자주 바뀌는 데이터(냉장고 재료, 장바구니)는 짧게 두고, 바꾼 뒤에는 `invalidateQueries`를 합니다.
-- **페이지 목록(무한 스크롤)**: `?page=&size=`에 `{ content, page, hasNext }`로 답하는 API(저장 레시피, 알림, 공유 랭킹, 어드민 목록)는 `useInfiniteQuery`에 `lib/api/paging.ts`의 `initialPageParam: FIRST_PAGE`, `getNextPageParam`, `PAGE_SIZE`를 넣고, `select`에서 `flattenPages`로 페이지를 이어 붙이며(페이지 사이에 같은 id가 다시 오면 처음 것만 남김), 첫 페이지를 받은 뒤 목록 아래에 `<LoadMore query={query} />`(`components/LoadMore`)를 둡니다. `LoadMore`는 목록 끝이 화면에서 200px 안으로 들어오면 다음 페이지를 받고(`hooks/useInfiniteScroll.ts`, IntersectionObserver), 받는 동안 공용 `Spinner`(`components/Spinner`, 24px)를 보이며, 다음 페이지가 실패하면 문구와 "다시 불러오기"를 보이고(자동으로 되풀이하지 않음), 마지막 페이지면 아무것도 그리지 않습니다. 이후 받기가 실패해도 이미 보인 페이지는 그대로 두고, 화면 전체 오류는 캐시 데이터가 없을 때만 보입니다(`isError && data === undefined`). 다시 열 때마다 0페이지부터 받으려는 목록(예: 알림, `staleTime: 0`)은 `gcTime: 0`으로 두어 화면이 없어지면 캐시를 바로 지우고, 다시 열 때 첫 페이지만 받게 합니다(`resetQueries`를 unmount cleanup에서 부르면 관찰자가 남은 채로 첫 페이지를 다시 받으니 쓰지 않습니다). 예: `app/user/notification/notifications`.
+- **페이지 목록(무한 스크롤)**: `?page=&size=`에 `{ content, page, hasNext }`로 답하는 API(저장 레시피, 알림, 어드민 목록)는 `useInfiniteQuery`에 `lib/api/paging.ts`의 `initialPageParam: FIRST_PAGE`, `getNextPageParam`, `PAGE_SIZE`를 넣고, `select`에서 `flattenPages`로 페이지를 이어 붙이며(페이지 사이에 같은 id가 다시 오면 처음 것만 남김), 첫 페이지를 받은 뒤 목록 아래에 `<LoadMore query={query} />`(`components/LoadMore`)를 둡니다. `LoadMore`는 목록 끝이 화면에서 200px 안으로 들어오면 다음 페이지를 받고(`hooks/useInfiniteScroll.ts`, IntersectionObserver), 받는 동안 공용 `Spinner`(`components/Spinner`, 24px)를 보이며, 다음 페이지가 실패하면 문구와 "다시 불러오기"를 보이고(자동으로 되풀이하지 않음), 마지막 페이지면 아무것도 그리지 않습니다. 이후 받기가 실패해도 이미 보인 페이지는 그대로 두고, 화면 전체 오류는 캐시 데이터가 없을 때만 보입니다(`isError && data === undefined`). 다시 열 때마다 0페이지부터 받으려는 목록(예: 알림, `staleTime: 0`)은 `gcTime: 0`으로 두어 화면이 없어지면 캐시를 바로 지우고, 다시 열 때 첫 페이지만 받게 합니다(`resetQueries`를 unmount cleanup에서 부르면 관찰자가 남은 채로 첫 페이지를 다시 받으니 쓰지 않습니다). 예: `app/user/notification/notifications`.
 - **에러**: 백엔드 에러 `code`를 사용자 문구로 바꾸는 표는 `lib/error-messages.ts` 하나로 관리합니다(§10 에러).
 - **중복 제출과 호출 제한**(#444): POST·PUT·PATCH·DELETE를 보내는 버튼(저장·삭제·결제·생성·신고)은 요청이 끝날 때까지 누르지 못하게 합니다. `Button`에 `isLoading` 또는 `disabled={mutation.isPending}`을 넘기고(`isLoading`도 버튼을 막습니다), 한 번 누르면 여러 단계가 이어지는 경우는 ref로 핸들러를 막습니다. 아직 API를 붙이지 않은 화면은 붙일 때 같이 넣습니다. 서버도 1분 호출 수를 제한하고(공개 API IP당 20회, 로그인 API 회원당 120회, AI·OCR API 회원당 5회. `backend/src/main/resources/application.yml`의 `remake.rate-limit`), 넘으면 `429 RATE_LIMITED`와 `Retry-After`(초)를 돌려줍니다. 다른 에러처럼 `getErrorMessage`로 보여 주고("잠시 후 다시 시도해 주세요"), 자동으로 다시 보내지 않습니다.
-- **401 처리** (상태 코드가 아니라 `code`로 판단합니다. [`errors.md`](../agent/spec/errors.md), 영문):
+- **로그인 풀림·인증 실패 처리** (상태 코드가 아니라 `code`로 판단합니다. [`errors.md`](../agent/spec/errors.md), 영문):
     - `TOKEN_EXPIRED`(30분이 지나 액세스 쿠키 만료): `POST /api/v1/public/auth/refresh`(API 2)를 한 번 부르고, 원래 요청을 한 번 다시 보냅니다. 사용자에게는 아무것도 보여 주지 않습니다. 여러 요청이 함께 만료되면 재발급은 한 번만 하고 나머지는 그 결과를 기다립니다.
     - `REFRESH_TOKEN_INVALID`(재발급 실패: 14일이 지났거나 지워졌거나 위조된 리프레시 토큰)와 `UNAUTHORIZED`(액세스 쿠키가 없거나 위조됨): TanStack Query 캐시를 비우고 `/public/auth/login`으로 보낸 뒤, 로그인하면 원래 주소로 돌아갑니다. 이 처리는 `lib/auth/login-redirect.ts`가 하고 `providers/app-providers.tsx`에서 등록합니다. 원래 주소는 `?next=`에 담고, `/user`·`/admin` 경로일 때만 따릅니다. `/user`·`/admin` 화면에서만 보냅니다. 스플래시(`/`)는 API 5로 직접 확인해 로그인·온보딩·냉장고로 이동하고, `/test`도 API 5로 확인해 로그인 입력란이나 과제를 보입니다.
-    - 이 처리는 `lib/api/client.ts` 한 곳에서 합니다. 화면에서는 이 코드들을 다루지 않습니다.
+    - `ACCOUNT_SUSPENDED`(보호 API·refresh·스플래시 프로필의 403, `AccountBanFilter` 등, #548): TanStack Query 캐시를 비우고, 로그아웃 이벤트 없이 쿠키·API 응답 캐시만 지우며(`lib/auth/logout.ts`의 `clearSessionBestEffort`, `reportAuthFailure: false`로 정지 처리가 다시 돌지 않게 함), **`?next=` 없이** `/public/auth/login?suspended=1`로 보냅니다. 정지 중에는 보호 화면으로 돌아가도 막히기 때문입니다. 로그인 화면은 정지 안내 토스트를 한 번 띄운 뒤 주소에서 `suspended`를 뺍니다. `/user`·`/admin`만 공용 리다이렉트를 쓰고, 스플래시(`/`)는 프로필 호출에서 `reportAuthFailure`를 끄고 직접 처리해 이동이 겹치지 않게 합니다. `SHARE_SUSPENDED`·`FORBIDDEN`은 로그인 풀림으로 보지 않습니다.
+    - 이 처리는 `lib/api/client.ts`(`createApiFetch` / `setAuthFailureHandler`) 한 곳에서 합니다. 화면에서는 이 코드들을 다루지 않습니다.
 - **Zustand**에는 진짜 전역 상태(로그인 사용자 요약, UI 설정)와, props로 내리면 3단계를 넘는 상태만 둡니다.
 - **URL 상태**: 필터·탭·정렬·월 선택은 nuqs로 URL에 둡니다. 바텀시트·모달·드로어는 URL에 넣지 않고 로컬 상태로 관리합니다(뒤로가기: §7.1).
 - **환경 변수**: 브라우저에 노출해도 되는 값만 `NEXT_PUBLIC_`을 붙입니다. 비밀 값은 서버에서만 씁니다.
+
+- **공유 랭킹(#398)**: `useInfiniteQuery`의 첫 페이지는 빈 cursor, 이후는 서버의 nextCursor로 조회합니다. 인기순은 첫 검색의 TOP 100 순서·순위·주차를 PostgreSQL에 24시간 고정하되 매 페이지의 공개 상태·내용은 현재 값을 확인하고, 최신순은 공유 시각·ID 뒤에서 이어 받습니다. 10개씩 수동 LoadMore와 flattenPages를 유지합니다. 비활성 랭킹 캐시는 `gcTime: 0`으로 지우고 검색·정렬 변경 시 새 쿼리를 시작합니다. 다음 cursor가 INVALID_INPUT으로 거부되면 기존 행을 유지하고 “처음부터 불러오기”를 제공하며, 누르면 해당 쿼리를 초기화하고 새 첫 페이지를 받습니다. 독립 배포 중 nextCursor가 없는 구 BE에 한해서만 기존 offset으로 이어 받습니다. 전체 계약은 [공유·장바구니 가이드](guide/07_shared-cart.md)의 공유 규칙을 따릅니다.
 
 ## 6. 스타일 규칙
 
@@ -317,8 +320,10 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
     - 그 함수는 `cacheLife("max")`를 호출합니다. `sw.js`는 빌드할 때만 바뀌는데, 기본 프로필(15분마다 다시 생성)을 쓰면 운영 서버가 뒤에서 번들링을 다시 시도합니다. esbuild가 없어 실패하고, 시도할 때마다 에러 로그가 남습니다. 어느 경우든 기존 `sw.js`는 계속 응답됩니다.
     - 그 결과 `sw.js`에는 `Cache-Control: s-maxage=2592000`(30일)이 붙습니다. 브라우저는 `s-maxage`를 무시하지만, 앱 앞에 공유 캐시(CDN이나 프록시 캐시)를 두면 배포 뒤에도 예전 서비스 워커가 나갈 수 있습니다. `/serwist/` 경로는 공유 캐시에서 제외합니다.
     - 서비스 워커나 이 라우트를 바꾼 뒤에는 `pnpm build` 결과에 `/serwist/sw.js`가 `●`로 나오는지, `.next/server/app/serwist/sw.js.body` 파일이 있는지 확인합니다.
+- 런타임 캐시(`app/sw.ts`): 같은 주소의 `/api/` 요청은 늘 `NetworkOnly`로 보내고 저장하지 않습니다(#188). 이 규칙을 Serwist `defaultCache` 앞에 둡니다. 기본 `/api/` 규칙은 GET 응답을 24시간 저장해 두고 오프라인이거나 10초 넘게 걸리면 대신 보여 주는데, 그러면 로그아웃·계정 전환 뒤에도 앞 계정의 데이터가 보일 수 있기 때문입니다. 나머지 `defaultCache` 규칙(정적 파일·이미지·페이지)은 그대로 씁니다.
 - 기기 푸시는 없습니다. 알림은 앱 안에서만 보여 줍니다: 모든 탭 화면 상단의 알림 띠(API 43)와 알림 화면(API 44). 서비스 워커는 푸시와 알림 클릭을 처리하지 않습니다.
-- TWA 배포 전 준비물: 192/512 PNG 아이콘, `public/.well-known/assetlinks.json`(앱 서명 SHA-256), HTTPS 도메인
+- 앱 아이콘(#188): `public/icons/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`를 `app/manifest.ts`에 등록했고, `app/apple-icon.png`(180)는 아이폰 홈 화면 아이콘, `app/favicon.ico`(16/32/48 PNG 묶음)는 브라우저 탭 아이콘으로 Next 파일 규칙에 따라 붙습니다. 모두 피그마 디자인 시스템 > 앱 아이콘(6318:5953: 1024×1024, 흰 배경을 끝까지 채우고 로고 폭 780으로 마스커블 안전 영역 안)에서 만들어서, 마스커블 아이콘도 같은 그림입니다. 로고가 바뀌면 그 프레임을 1024로 내보내 다섯 파일을 다시 만듭니다.
+- TWA 배포 전 남은 준비물: `public/.well-known/assetlinks.json`(앱 서명 SHA-256), HTTPS 도메인
 
 ### 7.1 뒤로가기로 시트 닫기
 
@@ -358,8 +363,8 @@ TypeScript는 `strict` 모드이고 `any`는 쓰지 않습니다(ESLint로 막�
 - **수량 입력**: 수량 버튼 간격은 g·ml 50, kg·L 0.5, EA/PACK/BUNCH/PIECE/SHEET 1. 직접 입력은 숫자와 소수만 받고 분수는 받지 않습니다. 냉장고는 단위 9개(G, KG, ML, L, EA, PACK, BUNCH, PIECE, SHEET)만, 레시피는 14개 모두 쓰고 레시피 수량은 1/2, 1/3, 1/4로 보여 줄 수 있습니다.
 - **공유**: 사진 딱 1장(필수)과 제목(필수). 둘 다 있어야 공유 버튼이 켜집니다. 확인 모달은 없습니다. 같은 레시피는 한 주에 한 번 공유할 수 있습니다. 작성자 정보는 어디에도 보여 주지 않습니다.
 - **식단표**: 월간 달력, 끼니 행을 누르면 레시피 상세. 빈 칸에 직접 넣는 기능은 없습니다("+"는 식단표 추가 시트 → 생성 설정). 끼니 ⋮ 시트에는 "식단 삭제"(그 칸만 지움)와 "레시피 교체"(새 레시피, 레시피 하루 횟수 1회 사용. 응답 `cartAddedCount`는 새 레시피의 부족 재료를 장바구니에 담은 개수이고, 1개 이상이면 레시피 저장과 같은 개수 토스트를 띄웁니다. #91, 2026-11-26 기획 확인)가 있습니다. 오늘 이후만 되고, 지난 날짜는 `PAST_DATE_NOT_ALLOWED` 토스트를 띄웁니다. 남은 횟수는 `GET /api/v1/user/usage-quotas` 값으로 보여 줍니다.
-- **장바구니**: API는 항목마다 한 행이고 출처 레시피명을 함께 줍니다(같은 재료라도 출처 레시피가 다르면 따로). 화면은 이름·단위가 같은 행을 한 줄로 묶어 합계와 "레시피 N개"를 보여 주고, 화살표를 누르면 레시피별 줄이 펼쳐지며 수량은 거기서 한 행씩 바꿉니다(API 46). 묶인 줄을 선택하면 그 안의 행이 모두 선택되고, "전체 선택(N건)"은 묶은 줄 수입니다. 레시피가 하나뿐인 재료는 지금과 같습니다. 항목은 자동으로만 담깁니다(식단표 부족 재료, 재료 보충으로 만든 내 레시피 저장, 공유 레시피 저장). 사용자는 수량 변경, 선택 삭제, 선택 항목 냉장고에 추가를 할 수 있습니다. 결제나 외부 링크는 없습니다. API 45의 저장된 행은 수량이 null이 아닌 양수입니다. 레시피 저장 취소 시 장바구니 행과 수정 수량은 유지합니다. 식단 칸에서 레시피가 빠지면(칸 삭제·교체·덮어쓰기) 그 칸에서 담은 행 중 손대지 않은 행은 빠지고, 수량을 고친 행과 저장한 레시피의 행은 남습니다(#91). 장바구니 선택 삭제는 레시피 저장·식단 배정에 영향을 주지 않습니다. nullable 최초 출처 슬롯 FK는 서버 메타데이터이며 새 응답 필드가 아닙니다. 영수증 등록은 명시적으로 선택한 행만 차감하고 0이 되어 삭제된 행 수를 반환합니다. 세 담기 경로 모두 `amount=null`, PINCH, TO_TASTE 재료는 장바구니에서 제외하고 레시피에는 유지하며 임의 수량으로 대체하지 않습니다. [PR #216의 장바구니 담당자 결정](https://github.com/likelion-backendschool-9th/REMAKE/pull/216#issuecomment-7123595032)으로 확정됐으며 미리보기 데이터로 API 수량의 nullable 여부를 판단하지 않습니다. 미리보기의 방어적인 null 표시는 유지해도 됩니다.
-- **알림**: 앱 안에서만(기기 푸시 없음). 종류는 `EXPIRY_SOON`, `EXPIRED`, `MEAL_PLAN_COMPLETED`, `MEAL_PLAN_FAILED`. 모든 탭 화면 상단 알림 띠에 최신 문구와 안 읽은 개수를 보여 줍니다. 소비기한 알림은 눌러도 동작이 없고, `MEAL_PLAN_COMPLETED`는 그 식단표 시작일의 식단표로, `MEAL_PLAN_FAILED`는 식단표 생성 설정으로 갑니다.
+- **장바구니**: API는 항목마다 한 행이고 출처 레시피명을 함께 줍니다(같은 재료라도 출처 레시피가 다르면 따로). 화면은 이름·단위가 같은 행을 한 줄로 묶어 레시피 이름 없이 재료와 합계 수량을 보여 줍니다. 레시피가 하나뿐인 재료를 포함해 모든 줄에 "레시피 확인"이 있고, 누르면 레시피별 줄(레시피 이름·수량·빨간 "레시피 삭제")이 펼쳐지며 버튼은 "리스트 닫기"로 바뀝니다. "레시피 삭제"는 API 48에 id 하나를 보내 그 행만 지웁니다. 합계가 그만큼 줄고 마지막 행을 지우면 줄도 사라지며, 실패하면 목록을 그대로 두고 오류를 알립니다. 화면에는 수량 변경과 수량 변경 시트가 없습니다. API 46은 서버에 남지만 쓰지 않고, `cart_amount_changed`도 보내지 않습니다(#513, 피그마 `p7-장바구니-레시피 리스트 펼치기` 2026-12-02 확정). "레시피 삭제"는 확인 창 없이 바로 지우고 `cart_items_deleted`를 `deleted_count: 1`, `was_select_all: false`로 보냅니다. 오른쪽 위 "재료 삭제"는 이전 "선택 삭제"의 이름만 바뀐 것으로 같은 삭제 모드를 열고, "삭제 취소"로 되돌립니다(#513, 2026-12-03 결정, PR #530). 묶인 줄을 선택하면 그 안의 행이 모두 선택되고, "전체 선택(N건)"은 묶은 줄 수입니다. 항목은 자동으로만 담깁니다(식단표 부족 재료, 재료 보충으로 만든 내 레시피 저장, 공유 레시피 저장). 사용자는 선택 삭제, 레시피별 행 삭제, 선택 항목 냉장고에 추가를 할 수 있습니다. 결제나 외부 링크는 없습니다. API 45의 저장된 행은 수량이 null이 아닌 양수입니다. 레시피 저장 취소 시 장바구니 행과 수정 수량은 유지합니다. 식단 칸에서 레시피가 빠지면(칸 삭제·교체·덮어쓰기) 그 칸에서 담은 행 중 손대지 않은 행은 빠지고, 수량을 고친 행과 저장한 레시피의 행은 남습니다(#91). 장바구니 선택 삭제는 레시피 저장·식단 배정에 영향을 주지 않습니다. nullable 최초 출처 슬롯 FK는 서버 메타데이터이며 새 응답 필드가 아닙니다. 영수증 등록은 명시적으로 선택한 행만 차감하고 0이 되어 삭제된 행 수를 반환합니다. 세 담기 경로 모두 `amount=null`, PINCH, TO_TASTE 재료는 장바구니에서 제외하고 레시피에는 유지하며 임의 수량으로 대체하지 않습니다. [PR #216의 장바구니 담당자 결정](https://github.com/likelion-backendschool-9th/REMAKE/pull/216#issuecomment-7123595032)으로 확정됐으며 미리보기 데이터로 API 수량의 nullable 여부를 판단하지 않습니다. 미리보기의 방어적인 null 표시는 유지해도 됩니다.
+- **알림**: 앱 안에서만(기기 푸시 없음). 종류는 `EXPIRY_SOON`, `EXPIRED`, `MEAL_PLAN_COMPLETED`, `MEAL_PLAN_FAILED`. 모든 탭 화면 상단 알림 띠에 최신 문구와 안 읽은 개수를 보여 주고, 안 읽은 알림이 2건 이상이면 최신 최대 5건을 세로 페이드로 순환합니다. 소비기한 알림은 눌러도 동작이 없고, `MEAL_PLAN_COMPLETED`는 그 식단표 시작일의 식단표로, `MEAL_PLAN_FAILED`는 식단표 생성 설정으로 갑니다.
 - **프리미엄**: 토스페이먼츠 카드 자동결제로 구독을 연동합니다(`/user/setting/subscription`, API 57~60). 현재 시연·배포는 토스 테스트 API·테스트 키를 사용하므로 실제 카드 대금은 청구되지 않으며, 로컬 HTTP mock과 구분합니다(#170, 결제 약관 8항). 토스 시크릿 키와 자동결제 키(billingKey)는 프론트에 보내거나 저장하지 않습니다.
 - **에러**: 메시지와 동작은 `message`가 아니라 `code`([`docs/agent/spec/errors.md`](../agent/spec/errors.md), 영문)로 정합니다. 모르는 코드는 `INTERNAL_ERROR` 화면으로 처리합니다. `traceId`는 "문의하기" 상세에만 보여 주고 주 메시지로 쓰지 않습니다.
 - **표기 형식**: API는 날짜를 `2026-11-19`, 시각을 `+09:00`이 붙은 ISO 8601, 금액을 원 단위 정수로 보냅니다. 날짜와 금액은 `lib/format.ts`의 공통 함수(`@/lib/dayjs` 기반)로만, 정책정의서의 표기 형식대로 표시합니다. 사용자에게 보이는 문구는 한국어입니다.
@@ -391,9 +396,14 @@ TypeScript는 `strict` 모드이고 `any`는 쓰지 않습니다(ESLint로 막�
 
 ## 숨김 공유 글 접근 연동 (#465, API #464 / PR #476)
 
-- 기존 공유 상세·수정 경로와 EmptyState/SubHeader/SmallButton을 재사용해요. 내 공유 글 목록·전용 진입점·새 알림/라우트는 추가하지 않아요. 공개 글 DELETE/PATCH 요청 연결은 #299 범위로 유지해요.
+- 기존 공유 상세·수정 경로와 EmptyState/SubHeader/SmallButton을 재사용해요. 내 공유 글 목록·전용 진입점·새 알림/라우트는 추가하지 않아요.
 - 작성자 HIDDEN은 403 FORBIDDEN 및 details의 status=HIDDEN, canEdit=false, canDelete=false로 구분해요. 서버 문구나 작성자 ID로 추정하지 않으며 일반 FORBIDDEN을 숨김으로 처리하지 않아요. 안내만 표시하고 제목·사진·본문·수정/삭제/저장/신고 조작을 표시하지 않아요. 타인의 404에는 숨김 상태를 알려 주지 않아요.
-- 작성자 메뉴의 수정 항목과 수정 경로는 canEdit를 사용하고, 삭제는 canDelete를 별도로 사용해요. 제재 중 공개 글 삭제는 유지하며 수정만 막아요. 제목·사진 수정 PATCH는 #455/PR #459로 병합됐으며 FE 요청 연결은 #299에 남아 있어요.
+- 작성자 메뉴의 수정 항목과 수정 경로는 canEdit를 사용하고, 삭제는 canDelete를 별도로 사용해요. 제재 중 공개 글 삭제는 유지하며 수정만 막아요. 제목·사진 수정 PATCH는 #455/PR #459로 병합됐고 FE 삭제·수정 연동은 #299로 연결했어요.
 - 공유 상세는 staleTime=0, gcTime=0, refetchOnMount=always와 no-store 요청을 사용해요. 재진입·권한 재확인 중 이전 성공 내용을 그리지 않고, 숨김/접근 불가 응답은 원문이 없는 상태로 캐시해요. 공개 랭킹/TOP 3 캐시에서 해당 행·사진을 즉시 제거하고 목록을 무효화해요. 원본·타인 저장/즐겨찾기·장바구니 캐시는 제거하지 않아요. 기존 사진 API는 no-store이며 화면에서 더 이상 요청하지 않아요.
 - 수정 화면에서 접근이 거절되면 폼을 해제해 임시 사진 URL과 진행 중 사진 처리 결과를 버려요. 30일 정리 후에도 작성자 안내는 같고 탈퇴·제재 종료를 자동 복원으로 해석하지 않아요.
-- OpenAPI는 병합된 #476·#459를 포함한 로컬 백엔드의 /v3/api-docs로 pnpm gen:api를 실행해 생성해요. #465 당시 생성 이후의 스키마 갱신·공개 글 요청 연결은 #299에서 진행해요. 실제 정책 활성화·공지·공개 약관 전환은 #473의 별도 절차이며 FE 구현으로 활성화하지 않아요.
+- OpenAPI 스키마는 병합된 #476·#459를 포함한 로컬 서버의 /v3/api-docs로 pnpm gen:api를 실행해 갱신해요. 스키마 재생성과 공개 글 삭제·수정 요청 연결은 #299로 완료했어요. 기존 #465 FE 구현으로 정책을 활성화하지 않았어요. #473에서 아래 포트폴리오 테스트 합의에 따라 공개 약관과 BE 활성화 설정을 준비하며 실제 배포는 별도로 확인해요.
+
+## 포트폴리오 테스트 약관·정책 적용 (#473)
+
+- 작업 요청자가 2026-12-02 운영자와의 구두 협의를 전달했어요. #463 개정안을 포트폴리오 테스트 기준으로 적용하고 약관·처리방침 문서 시행일은 배포일인 2026-12-02로 정해요. 작성자 제한·30일 정리는 `restrictions-effective-on: 2027-01-01`과 공개 개정 고지(30일 전)로 맞춰요. 노션은 작업 요청자가 별도로 갱신해요.
+- 공개 약관 페이지는 기존 TERMS_OF_SERVICE·PRIVACY_POLICY export를 유지하면서 숨김 글 제한·30일 보관 문구를 표시해요. 라우트나 동의 UI는 추가하지 않아요. BE application.yml에서 정책을 활성화하며 배포 전 호환 버전과 최초 숨김 시각을 확인해요.

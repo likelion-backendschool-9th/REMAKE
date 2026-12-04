@@ -45,7 +45,7 @@ v3에서 사라진 것: `/user/settings`, `/user/account/withdrawal/start·verif
 | AUTH-25 | 4 · 5 | 온보딩 완료 | 로그아웃 후 다시 로그인 | `onboardingCompleted` true라 온보딩을 다시 보여주지 않고 냉장고로 간다 | A, E | 확정 | P0 | |
 | AUTH-26 | 4 | 온보딩 중간(가구원 수만 입력)에 앱 종료 | 다시 로그인 | 아무것도 저장되지 않았고 `onboardingCompleted` false라 온보딩을 처음부터 다시 본다 | A, E | 확정 | P1 | |
 | AUTH-27 | 4 | 온보딩을 두 번 연달아 저장(더블 탭) | 동시 요청 | 같은 결과로 한 번만 저장된다(중복 행 없음). 회원 행을 잠가 차례로 처리하고, 늦은 요청은 이미 완료된 회원이라 400 `INVALID_INPUT`(500 없음) | A, D | 확정(#192) | P1 | ING-43 유형 |
-| AUTH-28 | 4 | 온보딩 완료 계정에 다시 `PUT /user/onboarding` | 호출 | 현재 동작 확인(덮어쓰기인지 거부인지). 정의서에 없다 | A | 확인 | P2 | |
+| AUTH-28 | 4 · onboarding_household | 온보딩 완료 계정 | `PUT /user/onboarding` 다시 호출, 온보딩 주소로 접속 | API는 400 `INVALID_INPUT`, 가구원 수·제외 재료·이벤트 그대로. 화면은 입력 화면 없이 냉장고로 이동(완료 여부는 서버 프로필 기준) | A, E | 확정(#443) | P2 | #443 |
 
 ### 설정 (p1.3 · API 5, 6, 7, 8)
 

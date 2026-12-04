@@ -71,7 +71,7 @@ class GeminiMealPlanAdapterTest {
 		RestClient.Builder builder = RestClient.builder();
 		server = MockRestServiceServer.bindTo(builder).build();
 		RestClient restClient = builder.baseUrl(BASE_URL).build();
-		return new GeminiMealPlanAdapter(restClient, restClient,
+		return new GeminiMealPlanAdapter(restClient, restClient, restClient,
 				new GeminiProperties(apiKey, "test-model", BASE_URL, Duration.ofSeconds(25)), JSON);
 	}
 
@@ -291,6 +291,19 @@ class GeminiMealPlanAdapterTest {
 		assertThatThrownBy(() -> adapter.generate(request()))
 				.isInstanceOfSatisfying(MealPlanAiBusyException.class,
 						e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_UPSTREAM_ERROR));
+		server.verify();
+	}
+
+	@Test
+	void 짧은_식단표_다시_만들기는_과부하_503도_쉬며_다시_부르지_않는_공급자_오류다() {
+		server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE)
+				.body("{\"error\":{\"status\":\"UNAVAILABLE\"}}"));
+
+		assertThatThrownBy(() -> adapter.generateOnce(request()))
+				.isInstanceOfSatisfying(BusinessException.class, e -> {
+					assertThat(e).isNotInstanceOf(MealPlanAiBusyException.class);
+					assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_UPSTREAM_ERROR);
+				});
 		server.verify();
 	}
 

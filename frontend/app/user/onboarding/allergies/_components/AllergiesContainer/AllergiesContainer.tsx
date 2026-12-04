@@ -16,6 +16,7 @@ import {
   toggleAllergen,
 } from "../../../../_components/AllergenSelector/AllergenSelector";
 import { QuestionLayout } from "../../../../_components/QuestionLayout/QuestionLayout";
+import { useOnboardedRedirect } from "../../../_hooks/useOnboardedRedirect";
 import { clearOnboardingDraft, readHouseholdDraft } from "../../../_lib/onboarding-draft";
 
 const ALLERGIES_PATH = "/user/onboarding/allergies";
@@ -31,7 +32,7 @@ type AllergiesContainerProps = {
  * p1.2 알레르기 선택(온보딩 2단계). 칩 19개 중 여러 개를 고른다. 0개여도 "완료"할 수 있다(정책).
  * 상태: 0개(p1.2-알러지 선택) / N개 선택(p1.2-알러지 선택 포커스).
  * "완료"는 1단계 가구원 수와 고른 코드를 API 4(PUT /user/onboarding)로 한 번에 저장하고 냉장고로 간다(#96).
- * 1단계 값이 없으면(주소로 바로 들어옴) 1단계로 돌려보낸다.
+ * 1단계 값이 없으면(주소로 바로 들어옴) 1단계로 돌려보낸다. 이미 온보딩을 마친 회원이면 그리지 않고 냉장고로 보낸다(#443).
  */
 export function AllergiesContainer({
   defaultSelected = [],
@@ -42,10 +43,12 @@ export function AllergiesContainer({
     () => new Set(defaultSelected),
   );
   const completeOnboarding = useCompleteOnboardingMutation();
+  const { ready, recheck } = useOnboardedRedirect(live);
 
   useEffect(() => {
-    if (live && readHouseholdDraft() === null) router.replace(ONBOARDING_PATH);
-  }, [live, router]);
+    // 마친 회원은 냉장고로 가므로, 완료 여부를 확인한 뒤에만 1단계로 돌려보낸다
+    if (live && ready && readHouseholdDraft() === null) router.replace(ONBOARDING_PATH);
+  }, [live, ready, router]);
 
   const handleComplete = () => {
     if (!live) return;
@@ -66,10 +69,14 @@ export function AllergiesContainer({
         onError: (error) => {
           trackErrorShown(error);
           showFlashToast(getErrorMessage(error), "error", ALLERGIES_PATH);
+          // 다른 탭·기기에서 먼저 마쳐 400이 났다면 냉장고로 보낸다
+          recheck();
         },
       },
     );
   };
+
+  if (!ready) return null;
 
   return (
     <QuestionLayout
