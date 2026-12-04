@@ -12,3 +12,10 @@
   color: var(--color-text-title);
   font: var(--font-title);
 }
+
+/* 레시피처럼 긴 데이터 제목에만 적용하는 선택 옵션. 전체 제목은 DOM에 남긴다. */
+.title[data-truncate] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

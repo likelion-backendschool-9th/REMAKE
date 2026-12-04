@@ -3,8 +3,11 @@ package com.remake.ingredient.application.service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,10 +23,12 @@ import com.remake.ingredient.application.port.in.RegisterIngredientCommand;
 import com.remake.ingredient.application.port.in.RegisterIngredientUseCase;
 import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase;
 import com.remake.ingredient.application.port.in.SeedIngredientsUseCase;
+import com.remake.ingredient.application.port.out.LoadIngredientCatalogPort;
 import com.remake.ingredient.application.port.out.LoadIngredientCategoryPort;
 import com.remake.ingredient.application.port.out.SaveIngredientPort;
 import com.remake.ingredient.domain.ExpiryPolicy;
 import com.remake.ingredient.domain.Ingredient;
+import com.remake.ingredient.domain.IngredientCatalogItem;
 import com.remake.ingredient.domain.IngredientCategory;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.receipt.application.port.in.RecordManualIngredientExpenseUseCase;
@@ -45,6 +50,7 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 		DIRECT, CART, SEED
 	}
 
+	private final LoadIngredientCatalogPort loadIngredientCatalogPort;
 	private final LoadIngredientCategoryPort loadIngredientCategoryPort;
 	private final SaveIngredientPort saveIngredientPort;
 	private final RecordManualIngredientExpenseUseCase manualExpenses;
@@ -55,7 +61,7 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 	@Override
 	@Transactional
 	public Long registerIngredient(RegisterIngredientCommand command) {
-		return register(command, LocalDateTime.now(clock), Origin.DIRECT).id();
+		return register(command, LocalDateTime.now(clock), Origin.DIRECT, loadImageUrls(Collections.singletonList(command))).id();
 	}
 
 	@Override
@@ -65,8 +71,9 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "등록할 재료가 없습니다.");
 		}
 		LocalDateTime registeredAt = LocalDateTime.now(clock);
+		Map<String, String> imageUrls = loadImageUrls(commands);
 		return commands.stream()
-				.map(command -> register(command, registeredAt, Origin.DIRECT).id())
+				.map(command -> register(command, registeredAt, Origin.DIRECT, imageUrls).id())
 				.toList();
 	}
 
@@ -78,7 +85,8 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
 		LocalDateTime registeredAt = LocalDateTime.now(clock);
-		return commands.stream().map(command -> register(command, registeredAt, Origin.CART).id()).toList();
+		Map<String, String> imageUrls = loadImageUrls(commands);
+		return commands.stream().map(command -> register(command, registeredAt, Origin.CART, imageUrls).id()).toList();
 	}
 
 	@Override
@@ -88,10 +96,34 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
 		LocalDateTime registeredAt = LocalDateTime.now(clock);
-		return commands.stream().map(command -> register(command, registeredAt, Origin.SEED).id()).toList();
+		Map<String, String> imageUrls = loadImageUrls(commands);
+		return commands.stream().map(command -> register(command, registeredAt, Origin.SEED, imageUrls).id()).toList();
 	}
 
-	private Ingredient register(RegisterIngredientCommand command, LocalDateTime registeredAt, Origin origin) {
+	/**
+	 * 등록할 재료명(앞뒤 공백을 뗀 최종 이름)과 정확히 일치하는 사전 항목의 이미지를 한 번에 읽는다(#542).
+	 * 사전에 없거나 이미지가 없는 이름은 결과에 없고, 그 재료는 이미지 스냅샷 없이(null) 저장되어 카테고리 이미지를 쓴다.
+	 * 부분 일치·유사 일치는 하지 않는다. 이름이 잘못된 명령은 여기서 거르지 않고 register가 기존대로 거절한다.
+	 */
+	private Map<String, String> loadImageUrls(List<RegisterIngredientCommand> commands) {
+		List<String> names = commands.stream()
+				.filter(Objects::nonNull)
+				.map(RegisterIngredientCommand::name)
+				.filter(name -> name != null && !name.isBlank())
+				.map(String::strip)
+				.distinct()
+				.toList();
+		Map<String, String> imageUrls = new HashMap<>();
+		for (IngredientCatalogItem item : loadIngredientCatalogPort.loadByNames(names)) {
+			if (item.imageUrl() != null && !item.imageUrl().isBlank()) {
+				imageUrls.put(item.name(), item.imageUrl());
+			}
+		}
+		return imageUrls;
+	}
+
+	private Ingredient register(RegisterIngredientCommand command, LocalDateTime registeredAt, Origin origin,
+			Map<String, String> imageUrls) {
 		if (command == null || command.categoryCode() == null) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "카테고리는 필수입니다.");
 		}
@@ -112,7 +144,7 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 		try {
 			Ingredient ingredient = Ingredient.register(command.userId(), category.id(), command.receiptItemId(),
 					command.name(), command.storage(), expirationDate, command.amount(), unit,
-					command.price());
+					command.price(), command.name() == null ? null : imageUrls.get(command.name().strip()));
 			Ingredient saved = saveIngredientPort.save(ingredient);
 			// 영수증 재료는 영수증 삭제 후에도 직접 등록 지출로 취급하지 않는다. 시드 재료는 산 것이 아니라 지출이 없다.
 			if (command.receiptItemId() == null && origin != Origin.SEED) {

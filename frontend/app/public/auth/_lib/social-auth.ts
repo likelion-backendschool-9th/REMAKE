@@ -18,6 +18,7 @@ import { saveRecentProvider } from "@/lib/auth/recent-provider";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { setEventsAuthenticated } from "@/lib/events";
 import { SETTINGS_HREF } from "@/lib/navigation";
+import { clearTestSession } from "@/lib/test-session";
 
 /** 로그인 인증 화면 주소. 앱 키가 없거나 저장소를 못 쓰면 null */
 export function startSocialLogin(provider: SocialProvider, next: string | null): string | null {
@@ -46,6 +47,7 @@ let inflight: { key: string; promise: Promise<SocialLoginResult> } | null = null
  * 돌아온 code로 로그인한다(API 1). 같은 code로 두 번 불려도(개발 모드의 effect 두 번 실행) 요청은 한 번만 보낸다.
  * code는 한 번만 쓸 수 있어서, 두 번째 요청은 실패해 성공한 로그인을 실패로 보이게 한다.
  * 성공하면 이 제공자를 "최근 로그인"으로 남기고, 이벤트 전송을 로그인 상태로 바꾼다.
+ * 테스트 진행 표시도 지운다(#577). 남으면 이 계정도 로그인이 풀릴 때 /test로 가고 버그 신고 버튼이 보인다.
  * 네이버 재인증으로 시작한 것이면 로그인 대신 계정을 삭제한다(#98).
  */
 export function completeSocialLogin(
@@ -88,6 +90,8 @@ async function runSocialLogin(
       }),
     );
     saveRecentProvider(provider);
+    // 테스터는 소셜 로그인을 하지 않으므로, 이 브라우저는 더 이상 테스트 중이 아니다(#577)
+    clearTestSession();
     // 로그인 직후 첫 이동·새로고침에서도 떠날 때(keepalive) 이벤트 큐를 먼저 빼게 한다(테스트 계정 로그인과 같다)
     setEventsAuthenticated(true);
     return {

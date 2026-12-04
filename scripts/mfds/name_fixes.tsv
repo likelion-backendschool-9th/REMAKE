@@ -40,6 +40,7 @@
 물김치국물	-
 고추기름	-	SEASONING
 고추냉이	-	SEASONING
+고추냉이갠것	-	SEASONING
 실고추	-	SEASONING
 건고추	-	SEASONING
 라면스프	-	SEASONING
@@ -65,8 +66,7 @@
 잘게다진새우젓	젓갈
 청국장가루	-	SEASONING
 검은콩두유	두유
-양상추	-	VEGETABLE
-재료양상추	-	VEGETABLE
+재료양상추	양상추
 찹쌀가루	-	GRAIN
 현미쌀가루	-	GRAIN
 다시마국물	-
@@ -223,7 +223,6 @@
 다진실파	쪽파
 참치	참치캔
 통조림참치	참치캔
-떡볶이떡	떡
 누들떡볶이떡	떡
 관자	-	SEAFOOD
 샐러리	셀러리
@@ -260,7 +259,6 @@
 멥쌀	쌀
 불린쌀	쌀
 강황쌀	쌀
-흑미	잡곡
 율무	잡곡
 조	잡곡
 서리태	검은콩
@@ -295,7 +293,6 @@
 우렁이	-	SEAFOOD
 날치알	-	SEAFOOD
 뒤포리	-	SEAFOOD
-흰살생선	-	SEAFOOD
 미더덕	-	SEAFOOD
 멍게살	-	SEAFOOD
 조개	조개류

@@ -23,7 +23,8 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { useSharedRankingQuery } from "@/lib/queries/shared-recipes";
 
-import { formatIngredientSummary, RECIPE_HOME_PATH, sharedRecipePath } from "../../../_lib/recipe";
+import { IngredientSummary } from "../../../_components/IngredientSummary/IngredientSummary";
+import { RECIPE_HOME_PATH, sharedRecipePath } from "../../../_lib/recipe";
 import {
   formatSharedAgo,
   RANKING_SORT_LABEL,
@@ -247,7 +248,8 @@ function RankingView({
       <SelectSheet
         isOpen={isSortOpen}
         onClose={() => setIsSortOpen(false)}
-        title="레시피 정렬"
+        // 피그마 p4.1.4-이번 주 레시피 랭킹-바텀 시트(6353-4794): 제목 "정렬", 인기순·최신순 라디오 + 확인
+        title="정렬"
         options={RANKING_SORT_VALUES.map((value) => ({ value, label: RANKING_SORT_LABEL[value] }))}
         defaultValues={[sort]}
         onConfirm={([value]) => {
@@ -308,9 +310,11 @@ function RankingList({
             </span>
             <span className={styles.text}>
               <span className={styles.name}>{item.title}</span>
-              <span className={styles.ingredients}>
-                {formatIngredientSummary(item.ingredientSummary, item.extraIngredientCount)}
-              </span>
+              <IngredientSummary
+                className={styles.ingredients}
+                summary={item.ingredientSummary}
+                extraCount={item.extraIngredientCount}
+              />
             </span>
             {sort === "latest" ? (
               <span className={styles.ago}>{formatSharedAgo(item.sharedAt, now)}</span>

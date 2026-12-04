@@ -72,15 +72,20 @@ export function scanResponseToResult(response: ReceiptScanResponse): ScanResult 
   };
 }
 
+/** 등록 조건과 화면 안내에서 공유하는 수량 미확정 판정. 자동 보정하지 않는다. */
+export function needsQuantityConfirmation(
+  item: Pick<ScanItem, "amount" | "requiresQuantityConfirmation">,
+) {
+  return item.amount == null || item.amount <= 0 || item.requiresQuantityConfirmation === true;
+}
+
 /** #102에서 원본 capture.image와 함께 API 21로 보낼 최종 편집값. */
 export function toReceiptPayload(result: ScanResult) {
   if (
     !result.storeName?.trim() ||
     !result.purchasedOn ||
     result.items.length === 0 ||
-    result.items.some(
-      (item) => item.amount == null || item.amount <= 0 || item.requiresQuantityConfirmation,
-    )
+    result.items.some(needsQuantityConfirmation)
   )
     return null;
   return {

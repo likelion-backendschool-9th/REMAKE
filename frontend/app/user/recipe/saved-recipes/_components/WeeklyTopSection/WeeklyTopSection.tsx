@@ -11,11 +11,8 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { useWeeklyTopQuery } from "@/lib/queries/shared-recipes";
 
-import {
-  formatIngredientSummary,
-  SHARED_RECIPES_PATH,
-  sharedRecipePath,
-} from "../../../_lib/recipe";
+import { IngredientSummary } from "../../../_components/IngredientSummary/IngredientSummary";
+import { SHARED_RECIPES_PATH, sharedRecipePath } from "../../../_lib/recipe";
 import type { WeeklyTopItem } from "../../_lib/saved-recipes";
 
 import styles from "./WeeklyTopSection.module.css";
@@ -127,9 +124,11 @@ function WeeklyTopContent({
                   </span>
                 </span>
                 <span className={styles.name}>{item.title}</span>
-                <span className={styles.ingredients}>
-                  {formatIngredientSummary(item.ingredientSummary, item.extraIngredientCount)}
-                </span>
+                <IngredientSummary
+                  className={styles.ingredients}
+                  summary={item.ingredientSummary}
+                  extraCount={item.extraIngredientCount}
+                />
               </Link>
             </li>
           ))}

@@ -20,7 +20,7 @@ export const P6_STATES: PreviewState[] = [
   },
   {
     slug: "notifications-empty",
-    label: "p6-알람-빈 목록 (피그마 없음)",
+    label: "p6-알람-빈 리스트",
     route: "/user/notification/notifications",
     render: () => <NotificationsContainer notifications={[]} />,
   },
