@@ -59,9 +59,37 @@ export const P5_STATES: PreviewState[] = [
   },
   {
     slug: "calendar-past",
-    label: "p5-식단표-지난 날 (11월 16일, ⋮ 누르면 토스트, 피그마 없음)",
+    label: "p5-식단표-지난 날 (11월 16일, ⋮ 없음)",
     route: ROUTE,
     render: () => <MealPlanContainer {...BASE} initialDate="2026-11-16" />,
+  },
+  {
+    slug: "calendar-quota-exhausted",
+    label: "p5-식단표-식단표 횟수 모두 소진 (+ 꺼진 색, 스낵바 5초)",
+    route: ROUTE,
+    render: () => <MealPlanContainer {...BASE} remainingPlans={0} initialQuotaSnackbar />,
+  },
+  {
+    slug: "calendar-replace-failed",
+    label: "p5-식단표-레시피 교체 실패 (기존 칸 유지 + 토스트)",
+    route: ROUTE,
+    render: () => (
+      <MealPlanContainer
+        {...BASE}
+        initialToast={{ variant: "error", message: "레시피 교체에 실패했습니다" }}
+      />
+    ),
+  },
+  {
+    slug: "calendar-replace-no-ingredients",
+    label: "p5-식단표-레시피 교체 실패 재료 부족 (토스트 두 줄 이내)",
+    route: ROUTE,
+    render: () => (
+      <MealPlanContainer
+        {...BASE}
+        initialToast={{ variant: "error", message: "재료가 부족해 레시피를 변경에 실패했어요" }}
+      />
+    ),
   },
   {
     slug: "calendar-no-plan-month",
