@@ -163,6 +163,30 @@ class GeneratedRecipeValidatorTest {
 		assertThat(recipe.customOptions()).isEqualTo(options);
 	}
 
+	@Test
+	void 제목에_카레가_있는데_재료에_카레가_없으면_형식_오류다() {
+		assertInvalid(quickRequest(true), new GeneratedRecipe("돼지고기 카레 볶음", 15, null,
+				List.of(item(EGG_ID, "계란", "3", "EA"), item(null, "돼지고기", "200", "G")), STEPS));
+	}
+
+	@Test
+	void 제목에_카레가_있고_재료에_카레가루가_있으면_통과한다() {
+		Recipe recipe = GeneratedRecipeValidator.toRecipe(USER_ID, quickRequest(true),
+				new GeneratedRecipe("돼지고기 카레 볶음", 15, null,
+						List.of(item(EGG_ID, "계란", "3", "EA"), item(null, "카레가루", "2", "TBSP")), STEPS));
+
+		assertThat(recipe.title()).isEqualTo("돼지고기 카레 볶음");
+	}
+
+	@Test
+	void 제목에_김치가_있고_재료에_배추김치가_있으면_통과한다() {
+		Recipe recipe = GeneratedRecipeValidator.toRecipe(USER_ID, quickRequest(true),
+				new GeneratedRecipe("김치 계란볶음", 15, null,
+						List.of(item(EGG_ID, "계란", "3", "EA"), item(null, "배추김치", "100", "G")), STEPS));
+
+		assertThat(recipe.title()).isEqualTo("김치 계란볶음");
+	}
+
 	private static void assertInvalid(RecipeAiRequest request, GeneratedRecipe generated) {
 		assertThatThrownBy(() -> GeneratedRecipeValidator.toRecipe(USER_ID, request, generated))
 				.isInstanceOfSatisfying(BusinessException.class,

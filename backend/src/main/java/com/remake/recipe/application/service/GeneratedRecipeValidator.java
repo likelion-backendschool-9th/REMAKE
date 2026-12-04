@@ -38,6 +38,10 @@ final class GeneratedRecipeValidator {
 	/** 재료 보충이 꺼져 있어도 냉장고에 없이 쓸 수 있는 유일한 재료. 물은 냉장고에 등록하는 품목이 아니다(레시피 영역 담당 결정) */
 	static final String WATER = "물";
 
+	/** 제목에 있으면 재료에도 있어야 하는 키워드. 오탐이 없도록 명확한 식재료·양념 이름만 둔다 */
+	private static final List<String> TITLE_KEYWORDS = List.of("카레", "김치", "된장", "고추장", "크림", "토마토",
+			"치즈", "버터", "마요네즈", "쌈장", "굴소스", "참치", "스팸", "어묵");
+
 	private static final int AMOUNT_SCALE = 3;
 
 	private GeneratedRecipeValidator() {
@@ -81,6 +85,10 @@ final class GeneratedRecipeValidator {
 			ingredients.add(line.withCategoryCode(category));
 		}
 
+		if (hasMissingTitleKeyword(generated.title(), ingredients)) {
+			throw invalid();
+		}
+
 		try {
 			return Recipe.create(userId, request.source(), generated.title(), request.servings(),
 					generated.cookMinutes(), generated.tips(), request.customOptions(), ingredients,
@@ -103,6 +111,20 @@ final class GeneratedRecipeValidator {
 	private static BigDecimal normalizeAmount(BigDecimal amount) {
 		BigDecimal stripped = amount.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP).stripTrailingZeros();
 		return stripped.scale() < 0 ? stripped.setScale(0) : stripped;
+	}
+
+	/**
+	 * 제목에 핵심 양념·주재료 키워드가 있는데 최종 재료 이름 어디에도 그 키워드가 없는지.
+	 * ("돼지고기 카레 볶음"인데 카레가 재료에 없는 응답을 거른다.)
+	 */
+	private static boolean hasMissingTitleKeyword(String title, List<RecipeIngredient> ingredients) {
+		if (title == null) {
+			return false;
+		}
+		return TITLE_KEYWORDS.stream()
+				.filter(title::contains)
+				.anyMatch(keyword -> ingredients.stream()
+						.noneMatch(ingredient -> ingredient.name() != null && ingredient.name().contains(keyword)));
 	}
 
 	/** 물인지. 물은 냉장고에 없어도 부족한 재료로 세지 않는다(장바구니에도 담지 않는다) */
