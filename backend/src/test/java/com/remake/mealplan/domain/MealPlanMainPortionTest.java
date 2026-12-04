@@ -75,13 +75,26 @@ class MealPlanMainPortionTest {
 	}
 
 	@Test
-	void 최소량을_정할_수_있는_재료를_쓰지_않았거나_냉장고에_없는_재료면_판단하지_않는다() {
-		// 채소 주재료
+	void 주재료가_될_수_있는_냉장고_재료를_쓰지_않은_칸은_어긴_것이다() {
+		// 채소만 쓴 칸(12-04 E2: "양파볶음"처럼 주재료 없이 일수를 채움)
 		assertThat(MealPlanMainPortion.meets(List.of(
-				new SlotIngredient(5L, "양파", new BigDecimal("1"), RecipeUnit.EA)), FRIDGE, 4)).isTrue();
-		// 사야 할 고기(냉장고 재료 아님)와 양 없는 줄
+				new SlotIngredient(5L, "양파", new BigDecimal("1"), RecipeUnit.EA)), FRIDGE, 4)).isFalse();
+		// 사야 할 고기(냉장고 재료 아님)와 양 없는 줄만 있으면 냉장고 주재료가 없는 것이다
 		assertThat(MealPlanMainPortion.meets(List.of(
 				new SlotIngredient(null, "소고기", new BigDecimal("100"), RecipeUnit.G),
-				new SlotIngredient(1L, "돼지고기", null, RecipeUnit.TO_TASTE)), FRIDGE, 4)).isTrue();
+				new SlotIngredient(1L, "돼지고기", null, RecipeUnit.TO_TASTE)), FRIDGE, 4)).isFalse();
+	}
+
+	@Test
+	void 주재료가_될_수_있지만_단위를_바꿀_수_없으면_양은_판단하지_않고_지킨_것으로_본다() {
+		FridgeStock porkPack = stock(7L, "돼지고기", "2", IngredientUnit.PACK, IngredientCategoryCode.MEAT);
+		FridgeStock fishCake = stock(8L, "어묵", "300", IngredientUnit.G, IngredientCategoryCode.PROCESSED);
+		Map<Long, FridgeStock> fridge = Map.of(5L, ONION, 7L, porkPack, 8L, fishCake);
+
+		assertThat(MealPlanMainPortion.meets(List.of(
+				new SlotIngredient(7L, "돼지고기", BigDecimal.ONE, RecipeUnit.PACK),
+				new SlotIngredient(5L, "양파", BigDecimal.ONE, RecipeUnit.EA)), fridge, 3)).isTrue();
+		assertThat(MealPlanMainPortion.meets(List.of(
+				new SlotIngredient(8L, "어묵", BigDecimal.valueOf(100), RecipeUnit.G)), fridge, 3)).isTrue();
 	}
 }

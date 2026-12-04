@@ -36,6 +36,7 @@ import com.remake.mealplan.application.port.out.ReplaceMealSlotAiPort;
 import com.remake.mealplan.domain.AllergenIngredients;
 import com.remake.mealplan.domain.FridgeStock;
 import com.remake.mealplan.domain.MealPlan;
+import com.remake.mealplan.domain.MealPlanCoreIngredients;
 import com.remake.mealplan.domain.MealPlanMainPortion;
 import com.remake.mealplan.domain.MealPlanSlot;
 import com.remake.mealplan.domain.MealPlanTrimmer;
@@ -260,7 +261,7 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 	/**
 	 * 생성과 같은 검사(칸 모양·레시피 한도·조합·제외 재료) 뒤, 칸이 장부 안에서 배정되는지 본다: 냉장고 재료를 1개 이상 쓰고 남은 양을
 	 * 넘지 않아야 한다. 쓸 냉장고 재료가 있는데 "못 만듦"(skipped)으로 오거나 배정되지 않으면 형식 오류로 보고 다시 부른다(생성은
-	 * 그날에서 자르지만 교체는 칸이 하나뿐이라 자를 수 없다). 주재료가 인분보다 적은 칸(#556)도 같은 이유로 형식 오류로 본다.
+	 * 그날에서 자르지만 교체는 칸이 하나뿐이라 자를 수 없다). 주재료가 인분보다 적은 칸과 재료가 3가지보다 적은 칸(#556)도 같은 이유로 형식 오류로 본다.
 	 */
 	private GeneratedMealSlot checked(Long slotId, MealSchedule schedule, List<GeneratedMealSlot> generated,
 			List<FridgeStock> fridge, StockLedger ledger, AllergenIngredients allergens, int servings) {
@@ -274,6 +275,9 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 				.collect(Collectors.toMap(FridgeStock::ingredientId, stock -> stock, (first, second) -> first));
 		if (!MealPlanMainPortion.meets(slot.ingredients(), fridgeById, servings)) {
 			throw invalid("주재료가 인분보다 적음");
+		}
+		if (!MealPlanCoreIngredients.meets(slot.ingredients(), fridgeById)) {
+			throw invalid("재료가 " + MealPlanCoreIngredients.MIN + "가지보다 적음");
 		}
 		TrimResult trim = MealPlanTrimmer.trim(schedule, List.of(slot.toPlannedSlot()), ledger);
 		if (trim.hasNoDays()) {

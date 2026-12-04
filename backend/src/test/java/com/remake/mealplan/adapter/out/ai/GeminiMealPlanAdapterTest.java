@@ -218,6 +218,22 @@ class GeminiMealPlanAdapterTest {
 	}
 
 	@Test
+	void 채소에는_인분만큼의_한_끼_곁재료_양과_그_양으로_쓸_수_있는_끼니_수가_붙는다() {
+		// 12-04 E3: 3인분에 대파 1단씩 써서 곁재료가 먼저 떨어지던 것. 대파 1인분 0.1단 × 3 = 0.3단, 3단 ÷ 0.3 = 10끼
+		MealSchedule schedule = new MealSchedule(LocalDate.of(2026, 3, 4), 1, Set.of(MealType.DINNER), Set.of());
+		FridgeStock greenOnion = new FridgeStock(41L, "대파", new BigDecimal("3"), IngredientUnit.BUNCH,
+				LocalDate.of(2026, 3, 20), IngredientCategoryCode.VEGETABLE);
+		MealPlanAiRequest request = new MealPlanAiRequest(MealPurpose.BALANCED, 3, schedule, List.of(greenOnion),
+				List.of());
+
+		Map<String, Object> data = GeminiMealPlanAdapter.promptData(request, false);
+
+		assertThat(data.get("fridgeIngredients")).isEqualTo(List.of(
+				Map.of("ingredientId", 41L, "name", "대파", "amount", new BigDecimal("3"), "unit", "BUNCH",
+						"usableUntilDay", 17L, "sideAmountPerMeal", new BigDecimal("0.3"), "sideMealsPossible", 10)));
+	}
+
+	@Test
 	void 요청에는_JSON_응답_스키마와_고른_목적의_지시만_담고_키와_기한_날짜는_넣지_않는다() {
 		server.expect(requestTo(ENDPOINT))
 				.andExpect(content().string(allOf(
@@ -264,7 +280,7 @@ class GeminiMealPlanAdapterTest {
 
 		assertThat(instruction).contains("냉장고 재료를 되도록 2~3가지", "하나씩만 나눠 주지 않는다",
 				"끼니당 2가지 안, 식단표 전체에서 8종류 안", "사야 할 재료로도 다시 쓰지 않는다",
-				"재료가 1가지뿐인 요리는 만들지 않는다", "재료 3가지 이상(아침은 2가지 이상)", "1인분 기준량",
+				"모든 칸(아침 포함)은", "서로 다른 재료를 반드시 3가지 이상", "대파 0.2BUNCH, 마늘 2EA", "1인분 기준량",
 				"한 칸에 양을 몰아넣지 않는다", "밥과 곁들여 먹으라고",
 				"remainingAfter가 0보다 작아지는 칸에는 그 재료를 쓰지 않는다", "고기·생선은 1인분 150G를 넘기지 않는다");
 		assertThat(GeminiMealPlanAdapter.RESPONSE_SCHEMA.toString()).contains("stock", "remainingAfter");

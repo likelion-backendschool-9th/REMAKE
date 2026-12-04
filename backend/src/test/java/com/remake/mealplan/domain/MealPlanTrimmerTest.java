@@ -11,6 +11,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.recipe.domain.RecipeUnit;
 
@@ -82,6 +83,26 @@ class MealPlanTrimmerTest {
 		assertThat(result.generatedDays()).isEqualTo(2);
 		assertThat(result.stop()).isEqualTo(TrimResult.Stop.OUT_OF_STOCK);
 		assertThat(result.stoppedByStock()).isTrue();
+		// 로그용 설명: 처음 막힌 칸과 재료(이름 대신 냉장고 id), 그날 앞 끼니를 뺀 남은 양
+		assertThat(result.stopDetail()).isEqualTo("2026-11-27 DINNER 남은 양 부족 fridgeId=1 필요=100G 남음=0G");
+	}
+
+	@Test
+	void 양념은_단위를_바꿀_수_없어도_남은_양으로_자르지_않는다() {
+		// 12-04 E4: 냉장고 설탕은 g인데 작은술로 쓰면 통째로 쓴 것으로 처리돼 다음 칸에서 "남은 양 0"으로 잘렸다
+		Set<MealType> meals = EnumSet.of(MealType.DINNER);
+		FridgeStock sugar = new FridgeStock(SOY, "설탕", new BigDecimal("10"), IngredientUnit.G, FAR,
+				IngredientCategoryCode.SEASONING);
+		List<PlannedSlot> slots = new ArrayList<>();
+		for (int day = 1; day <= 3; day++) {
+			slots.add(slot(day, MealType.DINNER, fridge(PORK, "100", RecipeUnit.G), fridge(SOY, "1", RecipeUnit.TSP)));
+		}
+
+		TrimResult result = MealPlanTrimmer.trim(schedule(3, meals), slots,
+				ledger(List.of(stock(PORK, "1000", IngredientUnit.G), sugar)));
+
+		assertThat(result.generatedDays()).isEqualTo(3);
+		assertThat(result.stop()).isEqualTo(TrimResult.Stop.COMPLETE);
 	}
 
 	@Test
@@ -98,6 +119,7 @@ class MealPlanTrimmerTest {
 		assertThat(result.generatedDays()).isEqualTo(2);
 		assertThat(result.stop()).isEqualTo(TrimResult.Stop.SKIPPED_BY_AI);
 		assertThat(result.stoppedByStock()).isFalse();
+		assertThat(result.stopDetail()).isEqualTo("2026-11-27 빠진 끼니 [DINNER]");
 	}
 
 	@Test

@@ -33,7 +33,9 @@ import com.remake.mealplan.application.port.out.MealPlanAiRequest;
 import com.remake.mealplan.application.port.out.ReplaceMealSlotAiPort;
 import com.remake.mealplan.domain.AllergenIngredients;
 import com.remake.mealplan.domain.FridgeStock;
+import com.remake.mealplan.domain.MealPlanCoreIngredients;
 import com.remake.mealplan.domain.MealPlanMainPortion;
+import com.remake.mealplan.domain.MealPlanSidePortion;
 import com.remake.mealplan.domain.MealSchedule;
 import com.remake.mealplan.domain.MealType;
 import com.remake.mealplan.domain.SlotIngredient;
@@ -377,6 +379,11 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 			item.put("mainAmountPerMeal", perMeal);
 			item.put("mainMealsPossible", MealPlanMainPortion.mealsPossible(stock, servings).orElseThrow());
 		});
+		// 채소 곁재료 한 끼 양(12-04 E3: 3인분에 대파 1단씩 써서 곁재료가 먼저 떨어짐)
+		MealPlanSidePortion.perMeal(stock, servings).ifPresent(perMeal -> {
+			item.put("sideAmountPerMeal", perMeal);
+			item.put("sideMealsPossible", MealPlanSidePortion.mealsPossible(stock, servings).orElseThrow());
+		});
 		return item;
 	}
 
@@ -421,6 +428,10 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 	 * 메뉴 목록. 칸마다 이름·주재료·조리법만 먼저 쓰게 해 같은 요리 반복을 줄인다
 	 * (11-24 실측: 같은 이름 2번, 아침이 매일 계란+김치). 칸마다 쓸 냉장고 재료도 먼저 적게 해 냉장고 재료 없는 칸이
 	 * 앞쪽 날에 끼어 일수가 0일로 잘리는 것을 줄인다(11-24 냉장고 B·C 실측). 서버는 읽지 않는다.
+	 * <p>
+	 * coreIngredients(#556, 12-04): 양념·물·쌀·면·빵을 뺀 재료를 칸마다 3개 이상 먼저 정하게 한다(minItems).
+	 * 지시문에 "반드시 3가지"만 두니 AI가 냉장고 재료만 2가지 쓰고 사야 할 곁재료를 넣지 않아 36칸 중 7칸만 통과했다
+	 * (round3/ai-raw.md). 주재료 양을 서버 계산값으로 풀었을 때처럼 규칙보다 형식으로 강제한다.
 	 */
 	private static final Map<String, Object> MENU_PLAN_SCHEMA = Map.of(
 			"type", "ARRAY",
@@ -431,11 +442,22 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 							"mealType", Map.of("type", "STRING", "enum", MEAL_TYPES),
 							"title", Map.of("type", "STRING"),
 							"mainIngredient", Map.of("type", "STRING"),
+							"coreIngredients", Map.of("type", "ARRAY", "minItems", MealPlanCoreIngredients.MIN,
+									"description", "양념·물·쌀·면·빵을 뺀 서로 다른 재료. 냉장고 재료가 모자라면 BUY(사야 할 재료)로 채운다",
+									"items", Map.of(
+											"type", "OBJECT",
+											"properties", Map.of(
+													"name", Map.of("type", "STRING"),
+													"source", Map.of("type", "STRING", "enum", List.of("FRIDGE", "BUY"))),
+											"propertyOrdering", List.of("name", "source"),
+											"required", List.of("name", "source"))),
 							"fridgeIngredientIds", Map.of("type", "ARRAY", "items", Map.of("type", "INTEGER"), "description",
 									"이 칸에 쓸 냉장고 재료 id. 냉장고 재료가 남아 있는 동안은 1개 이상"),
 							"method", Map.of("type", "STRING", "description", "볶음·국·찌개·구이·무침·조림·찜·죽 같은 조리법")),
-					"propertyOrdering", List.of("day", "mealType", "title", "mainIngredient", "fridgeIngredientIds", "method"),
-					"required", List.of("day", "mealType", "title", "mainIngredient", "fridgeIngredientIds", "method")));
+					"propertyOrdering", List.of("day", "mealType", "title", "mainIngredient", "coreIngredients",
+							"fridgeIngredientIds", "method"),
+					"required", List.of("day", "mealType", "title", "mainIngredient", "coreIngredients",
+							"fridgeIngredientIds", "method")));
 
 	/**
 	 * Gemini 응답 스키마(OpenAPI 부분집합). 메뉴 목록(menuPlan) → 배분표(fridgePlan) → 칸(slots) 순서로 쓰게 한다.

@@ -18,8 +18,9 @@ import com.remake.recipe.domain.UnitConversion;
  * 일수를 채웠다(3인분 주재료 미달 칸 61%). 그래서 서버가 재료마다 한 끼 주재료 양과 주재료로 쓸 수 있는 끼니 수를 계산해
  * AI에 보내고({@link #perMeal}, {@link #mealsPossible}), 그래도 어긴 칸은 일수 자르기에서 못 만든 칸으로 본다({@link #meets}).
  * <p>
- * 최소량을 정할 수 있는 재료만 본다: 고기·생선(g·kg), 계란(개), 두부(개·팩 = 모), 김치(g·kg), 면(g·kg).
- * 그 밖의 재료(채소 등)나 다른 단위(고기 1팩 등)는 판단하지 않는다(사람이 먹는 양을 서버가 정할 수 없음).
+ * 양은 최소량을 정할 수 있는 재료만 본다: 고기·생선(g·kg), 계란(개), 두부(개·팩 = 모), 김치(g·kg), 면(g·kg).
+ * 다른 단위(고기 1팩 등)는 양을 판단하지 않는다(사람이 먹는 양을 서버가 정할 수 없음). 주재료가 될 수 있는 재료를
+ * 하나도 쓰지 않은 칸(채소만 쓴 칸)은 어긴 것으로 본다({@link #meets}, 12-04 E2).
  */
 public final class MealPlanMainPortion {
 
@@ -33,6 +34,10 @@ public final class MealPlanMainPortion {
 	private static final BigDecimal G_PER_KG = BigDecimal.valueOf(1000);
 	private static final Set<IngredientCategoryCode> MEAT_FISH = Set.of(IngredientCategoryCode.MEAT,
 			IngredientCategoryCode.SEAFOOD);
+	/** 주재료가 될 수 있는 카테고리(E2). 가공품은 햄·소시지·어묵·참치캔 같은 것이다. 김치(반찬)·면(곡물)은 이름으로 본다. */
+	private static final Set<IngredientCategoryCode> MAIN_KINDS = Set.of(IngredientCategoryCode.MEAT,
+			IngredientCategoryCode.SEAFOOD, IngredientCategoryCode.DAIRY_EGG, IngredientCategoryCode.BEAN_TOFU,
+			IngredientCategoryCode.PROCESSED);
 	/** 카테고리를 모를 때(테스트 등) 이름으로 고기를 알아본다. */
 	private static final List<String> MEAT_NAMES = List.of("돼지고기", "소고기", "닭고기", "닭가슴살", "닭다리", "고기");
 	private static final List<String> EGG_NAMES = List.of("달걀", "계란");
@@ -53,12 +58,17 @@ public final class MealPlanMainPortion {
 
 	/**
 	 * 칸이 주재료 n인분 기준을 지키는지. 최소량을 정할 수 있는 냉장고 재료 중 하나라도 n인분 이상이면 지킨 것이다.
-	 * 그런 재료를 하나도 쓰지 않았거나(채소 주재료 등) 단위를 바꿀 수 없으면 판단하지 않고 지킨 것으로 본다.
+	 * 그런 재료를 썼는데 모두 n인분에 못 미치면 어긴 것이다.
+	 * <p>
+	 * 주재료가 될 수 있는 냉장고 재료(고기·생선·계란·두부·가공품·김치·면)를 하나도 쓰지 않은 칸도 어긴 것이다(12-04 사용자 결정 E2):
+	 * 주재료가 떨어진 뒤 "양파볶음(양파 0.5 + 대파 0.1단 + 당근 0.3)"처럼 3인분인데 채소만 쓴 끼니로 일수를 채웠다.
+	 * 그런 재료를 썼지만 단위를 바꿀 수 없으면(고기 1팩, 닭다리 4개 등) 양은 판단하지 않고 지킨 것으로 본다.
 	 *
 	 * @param fridgeById 냉장고 재료(id → 재료). 칸 재료의 fridgeIngredientId로 찾는다
 	 */
 	public static boolean meets(List<SlotIngredient> ingredients, Map<Long, FridgeStock> fridgeById, int servings) {
 		boolean judged = false;
+		boolean unjudgedMain = false;
 		for (SlotIngredient ingredient : ingredients) {
 			FridgeStock stock = ingredient.fridgeIngredientId() == null ? null
 					: fridgeById.get(ingredient.fridgeIngredientId());
@@ -67,15 +77,25 @@ public final class MealPlanMainPortion {
 			}
 			Optional<BigDecimal> perMeal = perMeal(stock, servings);
 			Optional<BigDecimal> used = UnitConversion.convert(ingredient.amount(), ingredient.unit(), stock.unit());
-			if (perMeal.isEmpty() || used.isEmpty()) {
-				continue;
+			if (perMeal.isPresent() && used.isPresent()) {
+				if (used.get().compareTo(perMeal.get()) >= 0) {
+					return true;
+				}
+				judged = true;
+			} else if (isMainKind(stock)) {
+				unjudgedMain = true;
 			}
-			if (used.get().compareTo(perMeal.get()) >= 0) {
-				return true;
-			}
-			judged = true;
 		}
-		return !judged;
+		return !judged && unjudgedMain;
+	}
+
+	/** 주재료가 될 수 있는 냉장고 재료인지(양을 판단할 수 없는 단위여도). 채소·과일·곡물·양념·반찬(김치 제외)·기타는 아니다. */
+	static boolean isMainKind(FridgeStock stock) {
+		IngredientCategoryCode category = stock.categoryCode();
+		String name = stock.name();
+		return MAIN_KINDS.contains(category) || (category == null && containsAny(name, MEAT_NAMES))
+				|| containsAny(name, EGG_NAMES) || name.contains("두부") || name.contains("김치")
+				|| containsAny(name, NOODLE_NAMES);
 	}
 
 	private static Optional<BigDecimal> perServing(FridgeStock stock) {

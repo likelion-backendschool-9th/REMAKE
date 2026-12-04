@@ -162,7 +162,7 @@ class MealPlanDayApiTest extends IntegrationTestSupport {
 			List<GeneratedMealSlot> slots = new ArrayList<>();
 			for (LocalDate date : request.schedule().dates()) {
 				for (MealType mealType : request.schedule().mealTypesOn(date)) {
-					slots.add(new GeneratedMealSlot(date, mealType, "대파 볶음 " + date, 15, null, List.of(
+					slots.add(new GeneratedMealSlot(date, mealType, "대파 볶음 " + date, 15, null, CoreSides.with(
 							new SlotIngredient(fridgeId, "대파", BigDecimal.valueOf(100), RecipeUnit.G),
 							new SlotIngredient(null, "간장", BigDecimal.ONE, RecipeUnit.TBSP)),
 							List.of("대파를 썬다", "볶는다")));
@@ -184,7 +184,7 @@ class MealPlanDayApiTest extends IntegrationTestSupport {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.slots[0].mealType").value("DINNER"))
 				.andExpect(jsonPath("$.slots[0].title").value("대파 볶음 " + TODAY))
-				.andExpect(jsonPath("$.slots[0].ingredientSummary").value("대파 · 간장"))
+				.andExpect(jsonPath("$.slots[0].ingredientSummary").value("대파 · 간장 · 표고버섯"))
 				.andExpect(jsonPath("$.slots[0].cooked").value(false));
 		Long slotId = jdbcTemplate.queryForObject("""
 				SELECT s.id FROM meal_plan_slots s JOIN meal_plans p ON p.id = s.meal_plan_id
@@ -215,6 +215,6 @@ class MealPlanDayApiTest extends IntegrationTestSupport {
 				                         unit, price, created_at, updated_at)
 				VALUES (?, ?, ?, 'FRIDGE', ?, ?, ?, 'G', NULL, ?, ?)
 				RETURNING id
-				""", Long.class, userId, categoryId("VEGETABLE"), name, TODAY.plusDays(30), grams, grams, now, now);
+				""", Long.class, userId, categoryId(CoreSides.MAIN_CATEGORY), name, TODAY.plusDays(30), grams, grams, now, now);
 	}
 }
