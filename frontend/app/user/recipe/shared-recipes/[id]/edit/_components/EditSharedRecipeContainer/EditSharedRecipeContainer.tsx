@@ -73,10 +73,14 @@ export function EditSharedRecipeContainer(props: EditSharedRecipeContainerProps)
   const requestLock = useRef(false);
   const hasError = live && (sharedRecipeId === null || query.isError);
   const forbidden = live && query.data !== undefined && query.data.canEdit !== true;
+  const handleBack = () => {
+    if (live && sharedRecipeId !== null) router.replace(sharedRecipePath(sharedRecipeId));
+    else router.back();
+  };
   if (hasError || forbidden) {
     return (
       <>
-        <SubHeader title="레시피 수정하기" />
+        <SubHeader title="레시피 수정하기" onBack={handleBack} />
         <main className={styles.main}>
           <EmptyState>
             <span role="alert">
@@ -119,6 +123,7 @@ export function EditSharedRecipeContainer(props: EditSharedRecipeContainerProps)
       {...props}
       loaded={query.data ? toSharedRecipeDetail(query.data) : undefined}
       onSubmit={handleSubmit}
+      onBack={handleBack}
       isSubmitting={live && mutation.isPending}
     />
   );
@@ -130,9 +135,14 @@ function EditSharedRecipeForm({
   initialTitle = "",
   initialTitleFocused = false,
   onSubmit,
+  onBack,
   loaded,
   isSubmitting = false,
-}: EditSharedRecipeContainerProps & { loaded?: SharedRecipeDetail; isSubmitting?: boolean }) {
+}: EditSharedRecipeContainerProps & {
+  loaded?: SharedRecipeDetail;
+  isSubmitting?: boolean;
+  onBack?: () => void;
+}) {
   const recipe: RecipeContent | undefined = previewRecipe ?? loaded;
   const requestLock = useRef(false);
   const photoInputId = useId();
@@ -224,7 +234,7 @@ function EditSharedRecipeForm({
 
   return (
     <>
-      <SubHeader title="레시피 수정하기" />
+      <SubHeader title="레시피 수정하기" onBack={onBack} />
       <main
         className={styles.main}
         aria-busy={!recipe || isProcessingPhoto || isSubmitting || undefined}
