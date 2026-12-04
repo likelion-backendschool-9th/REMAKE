@@ -52,6 +52,9 @@ class UserSanctionEnforcementApiTest extends IntegrationTestSupport {
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 				""", userId, post, level, type, Timestamp.valueOf(startsAt),
 				endsAt == null ? null : Timestamp.valueOf(endsAt), createUser(), Timestamp.valueOf(startsAt));
+		if ("ACCOUNT_BAN".equals(type)) {
+			evictAccountBanCache(userId);
+		}
 	}
 
 	private int publishStatus(Long userId, Long recipeId) throws Exception {

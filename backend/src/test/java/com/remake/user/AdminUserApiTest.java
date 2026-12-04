@@ -52,6 +52,9 @@ class AdminUserApiTest extends IntegrationTestSupport {
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 				""", userId, post, level, type, Timestamp.valueOf(startsAt),
 				endsAt == null ? null : Timestamp.valueOf(endsAt), admin(), Timestamp.valueOf(startsAt));
+		if ("ACCOUNT_BAN".equals(type)) {
+			evictAccountBanCache(userId);
+		}
 	}
 
 	/** 관리자 조정이 아닌 주간 보상 행을 직접 넣는다. 주·순위는 테스트마다 다른 주를 써서 유일 제약과 겹치지 않게 한다. */
