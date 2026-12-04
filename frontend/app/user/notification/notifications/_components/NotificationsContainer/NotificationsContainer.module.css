@@ -66,3 +66,8 @@
   gap: 0.75rem;
   margin-top: -0.4375rem;
 }
+
+/* 빈 목록: 공용 빈 상태의 위 여백(space/30)을 거스른다. main 여백과 겹치면 "오늘"보다 아래로 내려간다 */
+.empty {
+  margin-top: calc(-1 * var(--space-30));
+}
