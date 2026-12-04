@@ -45,6 +45,7 @@ import com.remake.mealplan.domain.MealPurpose;
 import com.remake.mealplan.domain.MealSchedule;
 import com.remake.mealplan.domain.MealSlotKey;
 import com.remake.mealplan.domain.MealType;
+import com.remake.mealplan.domain.ReferenceRecipe;
 import com.remake.mealplan.domain.SlotIngredient;
 import com.remake.recipe.domain.RecipeUnit;
 import com.remake.user.domain.AllergenCode;
@@ -448,6 +449,22 @@ class GeminiMealPlanAdapterTest {
 		assertThat(data.get("fridgeIngredients")).isEqualTo(List.of(
 				Map.of("ingredientId", 31L, "name", "버섯", "amount", new BigDecimal("200"), "unit", "G",
 						"usableUntilDay", 4L)));
+	}
+
+	@Test
+	void 참고_레시피가_있으면_제목과_재료_이름만_데이터에_넣고_제목이_빠진_것은_재료만_넣고_없으면_키를_넣지_않는다() {
+		MealPlanAiRequest base = request();
+		MealPlanAiRequest withReferences = new MealPlanAiRequest(base.purpose(), base.servings(), base.schedule(),
+				base.ingredients(), base.excludedAllergenCodes(),
+				List.of(new ReferenceRecipe("버섯 돼지고기 덮밥", List.of("돼지고기", "버섯", "간장")),
+						new ReferenceRecipe(null, List.of("김치", "돼지고기"))));
+
+		assertThat(GeminiMealPlanAdapter.promptData(withReferences, false).get("referenceRecipes")).isEqualTo(List.of(
+				Map.of("title", "버섯 돼지고기 덮밥", "ingredients", List.of("돼지고기", "버섯", "간장")),
+				Map.of("ingredients", List.of("김치", "돼지고기"))));
+		assertThat(GeminiMealPlanAdapter.promptData(base, false)).doesNotContainKey("referenceRecipes");
+		assertThat(GeminiMealPlanAdapter.promptData(replaceRequest(), true)).doesNotContainKey("referenceRecipes");
+		assertThat(MealPlanPrompt.systemInstruction(MealPurpose.BALANCED)).contains("referenceRecipes");
 	}
 
 	@Test

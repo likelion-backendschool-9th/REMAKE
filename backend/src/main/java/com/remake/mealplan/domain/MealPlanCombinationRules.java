@@ -155,6 +155,26 @@ public record MealPlanCombinationRules(Map<String, IngredientCategoryCode> catal
 	}
 
 	/**
+	 * 재료 이름이 재료 사전 이름이나 별칭과 정확히 같은지(띄어쓰기·괄호 안 글은 무시, #576 참고 레시피 제목 거르기).
+	 * "엄마표 김치"처럼 사전 이름을 품고 있을 뿐이거나({@link #keyOf}는 "김치"로 맞추지만 원문) 아예 못 맞추는 이름은 false다.
+	 * 무리로 묶이는 이름("삼겹살")이나 양념("간장")도 사전에 있는 이름이면 true다.
+	 * {@link #keyOf}가 쌀로 보는 4글자 이하 "○○밥"(밥·흰밥·현미밥)도 true다. 사전에는 없지만 흔한 재료 이름이라
+	 * 원문으로 보면 "김치볶음밥" 같은 제목이 모두 빠진다.
+	 */
+	public boolean isDictionaryName(String name) {
+		if (name == null || name.isBlank()) {
+			return false;
+		}
+		String compact = name.strip().replace(" ", "");
+		String base = PARENTHESES.matcher(compact).replaceAll("");
+		if (base.endsWith("밥") && base.length() <= RICE_MAX_LENGTH && !RICE_EXCEPT.contains(base)) {
+			return true;
+		}
+		return List.of(compact, base).stream().anyMatch(candidate -> aliases.containsKey(candidate)
+				|| catalog.containsKey(candidate) || synonyms.containsKey(candidate));
+	}
+
+	/**
 	 * 요리 이름에 들었지만 재료 목록에 없는 재료(이름에 나온 순서, 정리 스크립트 Rules.title_missing과 같다).
 	 * 예: 재료가 계란·김치·물·소금인 "양파계란국" → [양파]. 비어 있으면 이름과 재료가 맞다.
 	 */

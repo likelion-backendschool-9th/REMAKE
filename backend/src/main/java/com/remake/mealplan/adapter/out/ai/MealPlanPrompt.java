@@ -143,6 +143,8 @@ final class MealPlanPrompt {
 			- 같은 날 끼니끼리 주재료(가장 많이 쓰는 재료)가 겹치는 것은 피한다.
 			- 이틀 연속 같은 끼니에 같은 조리법(예: 이틀 연속 저녁 볶음)을 쓰는 것은 피한다.
 			- 아침도 날마다 주재료와 조리법을 바꾼다(예: 매일 계란 요리나 매일 죽이 되지 않게).
+			- referenceRecipes가 있으면 다른 사용자들이 많이 저장한 레시피다. menuPlan을 정할 때 메뉴 아이디어로만 참고한다.
+			  그대로 따라 하지 않아도 되고, 1번 안전·2번 재료 규칙과 부딪히는 재료는 쓰지 않는다.
 			- 답의 맨 앞 menuPlan에 칸마다 요리 이름(title)·주재료(mainIngredient)·재료 목록(coreIngredients)·조리법(method)·
 			  그 칸에 쓸 냉장고 재료 id(fridgeIngredientIds)만 먼저 적는다. 냉장고 재료가 남아 있는 동안 fridgeIngredientIds는 비우지 않는다.
 			  다 적은 뒤 위 기준(같은 title, 같은 날 같은 mainIngredient, 이틀 연속 같은 끼니의 같은 method)을 확인해 고치고,

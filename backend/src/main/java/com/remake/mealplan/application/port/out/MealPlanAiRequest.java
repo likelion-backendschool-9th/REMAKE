@@ -5,6 +5,7 @@ import java.util.List;
 import com.remake.mealplan.domain.FridgeStock;
 import com.remake.mealplan.domain.MealPurpose;
 import com.remake.mealplan.domain.MealSchedule;
+import com.remake.mealplan.domain.ReferenceRecipe;
 import com.remake.user.domain.AllergenCode;
 
 /**
@@ -16,21 +17,39 @@ import com.remake.user.domain.AllergenCode;
  * @param avoidTitles            칸 교체에서 피할 요리 이름. 첫 번째가 바꾸기 전 레시피, 나머지는 같은 날 다른 끼니.
  *                               AI가 만든 레시피 제목이라 사용자가 쓴 글이 아니다. 생성은 빈 목록
  * @param avoidMainIngredientIds 칸 교체에서 주재료로 쓰지 않을 냉장고 재료 id(바꾸기 전 레시피가 쓰던 것). 생성은 빈 목록
+ * @param referenceRecipes       참고 레시피(#576). 공개 공유 레시피 가운데 냉장고 재료와 겹치는 것. 원본 레시피(AI가 만든 것)의
+ *                               제목과 재료 사전 이름만 담는다(재료 원문에는 공유한 회원이 직접 적은 냉장고 이름이 남아 있을 수
+ *                               있어 넣지 않는다, ReferenceRecipe.select). 제목에 그 원문이 들어 있으면 제목도 빼고(null)
+ *                               재료만 담는다. 생성에만 넣고, 교체와 찾지 못한 경우는 빈 목록
  */
 public record MealPlanAiRequest(MealPurpose purpose, int servings, MealSchedule schedule,
 		List<FridgeStock> ingredients, List<AllergenCode> excludedAllergenCodes, List<String> avoidTitles,
-		List<Long> avoidMainIngredientIds) {
+		List<Long> avoidMainIngredientIds, List<ReferenceRecipe> referenceRecipes) {
 
 	public MealPlanAiRequest {
 		ingredients = List.copyOf(ingredients);
 		excludedAllergenCodes = excludedAllergenCodes == null ? List.of() : List.copyOf(excludedAllergenCodes);
 		avoidTitles = avoidTitles == null ? List.of() : List.copyOf(avoidTitles);
 		avoidMainIngredientIds = avoidMainIngredientIds == null ? List.of() : List.copyOf(avoidMainIngredientIds);
+		referenceRecipes = referenceRecipes == null ? List.of() : List.copyOf(referenceRecipes);
+	}
+
+	/** 칸 교체(참고 레시피 없음). */
+	public MealPlanAiRequest(MealPurpose purpose, int servings, MealSchedule schedule, List<FridgeStock> ingredients,
+			List<AllergenCode> excludedAllergenCodes, List<String> avoidTitles, List<Long> avoidMainIngredientIds) {
+		this(purpose, servings, schedule, ingredients, excludedAllergenCodes, avoidTitles, avoidMainIngredientIds,
+				List.of());
 	}
 
 	/** 식단표 생성(피할 요리·재료 없음). */
 	public MealPlanAiRequest(MealPurpose purpose, int servings, MealSchedule schedule, List<FridgeStock> ingredients,
+			List<AllergenCode> excludedAllergenCodes, List<ReferenceRecipe> referenceRecipes) {
+		this(purpose, servings, schedule, ingredients, excludedAllergenCodes, List.of(), List.of(), referenceRecipes);
+	}
+
+	/** 식단표 생성(피할 요리·재료·참고 레시피 없음). */
+	public MealPlanAiRequest(MealPurpose purpose, int servings, MealSchedule schedule, List<FridgeStock> ingredients,
 			List<AllergenCode> excludedAllergenCodes) {
-		this(purpose, servings, schedule, ingredients, excludedAllergenCodes, List.of(), List.of());
+		this(purpose, servings, schedule, ingredients, excludedAllergenCodes, List.of());
 	}
 }
