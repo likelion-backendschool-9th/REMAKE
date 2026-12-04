@@ -62,11 +62,12 @@
   list-style: none;
 }
 
-/* 스켈레톤: 피그마 행 자리 2개(높이 36, 간격 21) */
+/* 스켈레톤 막대(높이 36)의 위쪽을 재료 행 위쪽에 맞춘다.
+   행 한 칸(높이 54 + 간격 5)이 약 60이라 막대 사이는 24. 21로 두면 둘째 막대가 둘째 행보다 3px 위에 있다 */
 .skeletons {
   display: flex;
   flex-direction: column;
-  gap: 1.3125rem;
+  gap: 1.5rem;
 }
 
 .srOnly {

@@ -59,6 +59,14 @@
   background: var(--color-text-safe);
 }
 
+/* 개수(Remake/header 줄 높이) 자리를 스켈레톤에도 유지한다. 19px 막대는 그 칸 가운데 */
+.countSlot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(1.125rem * 1.4);
+}
+
 .count {
   color: var(--color-text-strong);
   font: var(--font-header);
