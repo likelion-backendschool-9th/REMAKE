@@ -39,7 +39,7 @@ WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/19
 
 `app_opened`, `screen_viewed`, `error_shown`, `login_started`, `onboarding_step_completed`, `setting_changed`, `excluded_ingredients_updated`, `logout_confirmed`, `fridge_list_viewed`, `fridge_filter_applied`, `ingredient_add_started`, `ingredient_edited`, `ingredient_deleted`, `receipt_scan_started`, `receipt_item_edited`, `receipt_item_added_manually`, `receipt_result_abandoned`, `receipt_list_viewed`, `receipt_detail_viewed`, `receipt_deleted`, `consumption_pattern_viewed`, `recipe_generate_started`, `recipe_regenerated`, `recipe_detail_viewed`, `recipe_unsaved`, `recipe_favorited`, `recipe_saved_list_viewed`, `step_play_started`, `cook_deduct_viewed`, `cook_feedback_answered`, `meal_plan_setup_viewed`, `meal_plan_generate_started`, `meal_calendar_viewed`, `meal_day_viewed`, `meal_slot_opened`, `meal_plan_overlap_answered`, `cart_viewed`, `cart_items_deleted`, `notification_banner_clicked`, `notification_list_viewed`, `ranking_viewed`, `shared_recipe_viewed`, `shared_write_started`
 
-`cook_feedback_answered`(E50)는 요리 차감 뒤 냉장고 추천 시트(PR #524, 12/4 머지)에서 보냅니다. 장바구니 `cart_items_deleted`는 삭제 모드에서만 보내고, 레시피별 줄은 #559부터 냉장고 이동이라 보내지 않습니다(PR #573).
+`cook_feedback_answered`(E50)는 요리 차감 뒤 냉장고 추천 시트(PR #524, 12/4 머지)에서 보냅니다. 장바구니 `cart_items_deleted`는 삭제 모드와 레시피별 줄 삭제(`deleted_count: 1`)에서 보냅니다. PR #573이 병합되면 레시피별 줄은 냉장고 이동(#559)이라 보내지 않습니다.
 
 ### 보내지 않기로 함 (1)
 
@@ -69,7 +69,7 @@ WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/19
 
 ## 1차 사용성 테스트 적재 점검 (12/2)
 
-[`usability_test_event_check.sql`](../../../backend/sql/metrics/usability_test_event_check.sql) V1~V6을 운영 DB에서 읽기 전용으로 돌린 결과입니다(tester01~20, 12/2 하루, `is_seed = false`, 김재연 님이 실행). 자세한 표는 #196 댓글에 있습니다.
+[`usability_test_event_check.sql`](../../../backend/sql/metrics/usability_test_event_check.sql) V1~V6을 운영 DB에서 읽기 전용으로 돌린 결과입니다(tester01~20, 12/2 18:30까지, `is_seed = false`, 김재연 님이 실행). 자세한 표는 #196 댓글에 있습니다.
 
 | 항목 | 결과 | 판단 |
 | --- | --- | --- |
@@ -86,7 +86,7 @@ WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/19
 - [x] CLIENT 연결/미연결 목록 작성
 - [x] 미연결 CLIENT를 영역 PR에 붙였는지 재확인 → 43/45(12/4). 남은 E83은 #169
 - [x] P0 경로 events 1회 적재·중복 없음 확인: 1차 사용성 테스트(12/2) V1·V2
-- [ ] 2차 사용성 테스트(12/7) 뒤 같은 SQL로 다시 확인: `cook_feedback_answered`가 쌓이는지(#524 배포 뒤), `meal_day_viewed`·`app_opened` 같은 초 중복 비율
+- [ ] 2차 사용성 테스트(12/7) 뒤 같은 SQL로 다시 확인: `cook_feedback_answered`가 쌓이는지(#524 배포 뒤), `meal_day_viewed`·`app_opened` 같은 초 중복 비율, `cart_items_deleted`(E65, 1차 0건)를 한 번 눌러 쌓이는지
 - [ ] 구독 Job·주간 보상·장바구니 세 경로 적재 확인: 사용성 테스트에서 쓰지 않는 기능이라 테스트 데이터로는 확인되지 않음. 발행 코드는 있음(`EventEmissionSiteTest`)
 - [x] 개인정보 필터·공통 필드 스모크: 1차 V4·V5 통과
 
