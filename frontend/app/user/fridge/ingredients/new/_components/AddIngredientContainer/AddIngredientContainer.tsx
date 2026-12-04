@@ -59,8 +59,10 @@ export function AddIngredientContainer({
 }: AddIngredientContainerProps) {
   const router = useRouter();
   const [draft, setDraft] = useState(initialDraft);
-  // 입력 폼을 새로 그릴 때 바꾸는 값. 폼 안의 시트·단위 조회 상태까지 처음으로 돌린다
+  // 입력 폼을 새로 그릴 때 바꾸는 값. 폼 안의 시트·단위 조회 상태까지 처음으로 돌린다.
+  // ref는 지금 폼의 번호: 초기화 뒤 늦게 온 이전 폼의 단위 응답·오류가 빈 입력에 이전 값을 되살리지 않게 거른다
   const [formKey, setFormKey] = useState(0);
+  const activeFormKey = useRef(0);
   const toast = useTimedToast<string>();
   const createMutation = useCreateIngredientMutation();
   const resolveUnit = useIngredientUnitResolver();
@@ -74,15 +76,16 @@ export function AddIngredientContainer({
   }, [live]);
 
   // 저장에 성공했으면 화면이 숨겨질 때(목록으로 간 뒤) 빈 입력으로 되돌리고, 다음에 들어오면 E21을 다시 보낸다.
-  // 숨기기 전에 동기로 도는 useLayoutEffect 정리 함수라 이전 값이 잠깐 보이지 않는다
+  // 숨겨질 때 도는 useLayoutEffect 정리 함수에서 바꾼다(저장 성공 때만. 그냥 나갔다 오면 쓰던 입력과 진행 중 단위 조회를 그대로 둔다)
   const shouldReset = useRef(false);
   useLayoutEffect(
     () => () => {
       if (!shouldReset.current) return;
       shouldReset.current = false;
       started.current = false;
+      activeFormKey.current += 1;
       setDraft(initialDraft);
-      setFormKey((key) => key + 1);
+      setFormKey(activeFormKey.current);
     },
     [initialDraft],
   );
@@ -111,10 +114,14 @@ export function AddIngredientContainer({
         <IngredientForm
           key={formKey}
           draft={draft}
-          onChange={setDraft}
+          onChange={(next) => {
+            if (formKey === activeFormKey.current) setDraft(next);
+          }}
           initialSheet={initialSheet}
           resolveUnit={live ? resolveUnit : undefined}
-          onUnitError={showError}
+          onUnitError={(error) => {
+            if (formKey === activeFormKey.current) showError(error);
+          }}
         />
       </main>
       <BottomBar>
