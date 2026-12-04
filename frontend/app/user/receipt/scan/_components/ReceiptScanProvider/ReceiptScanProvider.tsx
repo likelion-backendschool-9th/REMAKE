@@ -159,6 +159,11 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
         if (originalIndex !== null) edited.add(originalIndex);
       }
     }
+    // 수량 시트에서 숫자 없이 단위만 바꾼 경우. edit_field에는 unit이 없어 수량 수정으로 센다
+    if (previous.unit !== item.unit && previous.amount === item.amount) {
+      track("receipt_item_edited", { item_index: index, edit_field: "amount" });
+      if (originalIndex !== null) edited.add(originalIndex);
+    }
     const next = {
       ...current,
       edited,

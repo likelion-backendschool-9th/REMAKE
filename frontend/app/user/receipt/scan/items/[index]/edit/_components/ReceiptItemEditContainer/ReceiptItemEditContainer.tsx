@@ -55,7 +55,8 @@ type ReceiptItemEditContainerProps = {
 /**
  * p3.3.1 영수증 재료 수정. 냉장고 재료 수정(p2.1)과 같은 화면: 위에 OCR 값 요약, 아래 입력 카드, 오른쪽 위 휴지통.
  * 고친 값은 서버로 보내지 않고 OCR 결과 화면 상태만 바꾼다. 등록(API 21) 때 한꺼번에 보낸다(domain-rules 3).
- * 상태: 불러오는 중(p3.3.1-재료 수정-스켈레톤) / 기본 / 값 시트(재료명·카테고리·보관 위치·소비 기한·가격) / 삭제 모달.
+ * 상태: 불러오는 중(p3.3.1-재료 수정-스켈레톤) / 기본 / 값 시트(재료명·카테고리·보관 위치·소비 기한·가격·수량) / 삭제 모달.
+ * 수량이 없으면 행에 빨간 "측정 불가"를 보이고, 행을 누르면 단위와 수량을 고르는 시트가 열린다.
  */
 export function ReceiptItemEditContainer({
   item,
@@ -143,6 +144,8 @@ function ReceiptItemEditBody({
             onUnitError={context?.showError}
             textSheetCopy={RECEIPT_TEXT_SHEET_COPY}
             initialSheet={initialSheet}
+            amountInput="sheet"
+            unmeasuredAmount
           />
         </div>
       </main>

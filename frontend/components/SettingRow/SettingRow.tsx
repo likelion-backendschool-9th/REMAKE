@@ -20,6 +20,8 @@ type NavigableProps = BaseProps & {
    * 피그마 오른쪽=화살표만: value와 placeholder를 모두 생략하고 showValue={false}.
    */
   value?: string;
+  /** 값 글자색. danger=빨간 값(영수증 "측정 불가") */
+  valueTone?: "danger";
   placeholder?: string;
   showValue?: boolean;
   /** 누르면 이동(링크) */
@@ -76,12 +78,19 @@ export function SettingRow(props: SettingRowProps) {
     );
   }
 
-  const { value, placeholder = "선택하지 않음", showValue = true, href, onClick } = props;
+  const {
+    value,
+    valueTone,
+    placeholder = "선택하지 않음",
+    showValue = true,
+    href,
+    onClick,
+  } = props;
   const content = (
     <>
       {labelNode}
       {showValue && (
-        <span className={styles.value} data-empty={!value || undefined}>
+        <span className={styles.value} data-empty={!value || undefined} data-tone={valueTone}>
           {value || placeholder}
         </span>
       )}

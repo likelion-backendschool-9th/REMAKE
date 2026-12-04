@@ -32,7 +32,8 @@ type ReceiptItemAddContainerProps = {
 /**
  * p3.3.2 영수증 재료 추가. 냉장고 재료 추가(p2.2)와 같은 화면. 가격을 뺀 값을 모두 채우면 "재료 추가"가 켜진다.
  * 추가한 품목은 서버로 보내지 않고 OCR 결과 화면 상태에 더한다. 등록(API 21) 때 한꺼번에 보낸다(domain-rules 3).
- * 상태: 불러오는 중(p3.3.2-재료 추가-스켈레톤) / 빈 값 / 값 시트(재료명·카테고리·보관 위치·소비 기한·가격).
+ * 상태: 불러오는 중(p3.3.2-재료 추가-스켈레톤) / 빈 값 / 값 시트(재료명·카테고리·보관 위치·소비 기한·가격·수량).
+ * 수량 행을 누르면 단위와 수량을 고르는 시트가 열린다(피그마 p3.3.1과 같은 시트).
  */
 export function ReceiptItemAddContainer({
   isLoading = false,
@@ -66,6 +67,7 @@ export function ReceiptItemAddContainer({
             onUnitError={context?.showError}
             textSheetCopy={RECEIPT_TEXT_SHEET_COPY}
             initialSheet={initialSheet}
+            amountInput="sheet"
           />
         )}
       </main>

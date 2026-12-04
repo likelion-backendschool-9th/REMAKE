@@ -6,6 +6,7 @@ import { AltArrowRightIcon } from "@solar-icons/react/linear";
 
 import { ExpiryDateSheet } from "@/components/ExpiryDateSheet/ExpiryDateSheet";
 import { InfoBox } from "@/components/InfoBox/InfoBox";
+import { IngredientAmountSheet } from "@/components/IngredientAmountSheet/IngredientAmountSheet";
 import {
   IngredientTextSheet,
   type TextSheetCopyByKind,
@@ -37,7 +38,7 @@ import { amountAfterUnitLookup } from "./unit-amount";
 
 import styles from "./IngredientForm.module.css";
 
-export type IngredientSheet = "name" | "category" | "storage" | "expiry" | "price";
+export type IngredientSheet = "name" | "category" | "storage" | "expiry" | "price" | "amount";
 
 const CATEGORY_OPTIONS = CATEGORIES.map(({ code, name }) => ({ value: code, label: name }));
 const STORAGE_OPTIONS = STORAGES.map(({ code, label }) => ({ value: code, label }));
@@ -60,12 +61,20 @@ type IngredientFormProps = {
   resetAmountOnUnitChange?: boolean;
   /** 단위를 받지 못했을 때(네트워크 오류 등). 화면이 토스트로 알린다 */
   onUnitError?: (error: unknown) => void;
+  /**
+   * 수량 입력. stepper=냉장고(p2.1·p2.2, 서버가 고른 단위로 칸을 움직임).
+   * sheet=영수증(p3.3.1·p3.3.2, 행을 누르면 단위 칩과 수량 시트가 열린다).
+   */
+  amountInput?: "stepper" | "sheet";
+  /** 수량이 없을 때 빨간 "측정 불가". OCR이 양을 못 읽은 수정 화면(p3.3.1) */
+  unmeasuredAmount?: boolean;
 };
 
 /**
  * 재료 입력 카드와 안내 박스. 냉장고 재료 추가(p2.2)·수정(p2.1), 영수증 재료 추가(p3.3.2)·수정(p3.3.1)이 같이 쓴다.
  * 행을 누르면 값 시트가 열린다: 재료명·가격=글 입력, 카테고리·보관 위치=선택, 소비 기한=휠.
- * 수량은 재료명을 쓰기 전에는 꺼져 있다(단위를 서버가 재료명으로 고름, domain-rules 2).
+ * 냉장고 수량은 스테퍼이고, 재료명을 쓰기 전에는 꺼져 있다(단위를 서버가 재료명으로 고름, domain-rules 2).
+ * 영수증 수량은 행을 누르면 단위와 수량을 고르는 시트가 열린다(피그마 p3.3.1).
  */
 export function IngredientForm({
   draft,
@@ -76,6 +85,8 @@ export function IngredientForm({
   keepUnit = false,
   resetAmountOnUnitChange = false,
   onUnitError,
+  amountInput = "stepper",
+  unmeasuredAmount = false,
 }: IngredientFormProps) {
   const [sheet, setSheet] = useState<IngredientSheet | null>(initialSheet);
   const closeSheet = () => setSheet(null);
@@ -171,22 +182,38 @@ export function IngredientForm({
           onClick={() => setSheet("price")}
           className={styles.row}
         />
-        <SettingRow
-          label="재료 수량"
-          className={styles.amountRow}
-          control={() => (
-            <Stepper
-              label="재료 수량"
-              value={draft.amount}
-              step={unit ? FRIDGE_UNITS[unit].step : 1}
-              min={unit ? FRIDGE_UNITS[unit].step : 0}
-              max={AMOUNT_MAX}
-              disabled={!unit}
-              formatValue={(value) => (unit ? formatAmount(value, unit) : "-")}
-              onChange={(amount) => onChange({ ...draft, amount })}
-            />
-          )}
-        />
+        {amountInput === "sheet" ? (
+          <SettingRow
+            label="재료 수량"
+            value={
+              unit && draft.amount > 0
+                ? formatAmount(draft.amount, unit)
+                : unmeasuredAmount
+                  ? "측정 불가"
+                  : undefined
+            }
+            valueTone={(!unit || draft.amount <= 0) && unmeasuredAmount ? "danger" : undefined}
+            onClick={() => setSheet("amount")}
+            className={styles.row}
+          />
+        ) : (
+          <SettingRow
+            label="재료 수량"
+            className={styles.amountRow}
+            control={() => (
+              <Stepper
+                label="재료 수량"
+                value={draft.amount}
+                step={unit ? FRIDGE_UNITS[unit].step : 1}
+                min={unit ? FRIDGE_UNITS[unit].step : 0}
+                max={AMOUNT_MAX}
+                disabled={!unit}
+                formatValue={(value) => (unit ? formatAmount(value, unit) : "-")}
+                onChange={(amount) => onChange({ ...draft, amount })}
+              />
+            )}
+          />
+        )}
       </div>
 
       <IngredientInfo />
@@ -232,6 +259,14 @@ export function IngredientForm({
         defaultValues={draft.storage ? [draft.storage] : []}
         onConfirm={([storage]) => update({ storage })}
       />
+      {sheet === "amount" && (
+        <IngredientAmountSheet
+          defaultAmount={draft.amount}
+          defaultUnit={draft.unit}
+          onClose={closeSheet}
+          onConfirm={({ amount, unit: nextUnit }) => update({ amount, unit: nextUnit })}
+        />
+      )}
     </>
   );
 }
@@ -245,11 +280,18 @@ function IngredientInfo() {
   );
 }
 
-const SKELETON_LABELS = ["재료명", "카테고리", "보관 위치", "소비 기한", "재료 가격"] as const;
+const SKELETON_LABELS = [
+  "재료명",
+  "카테고리",
+  "보관 위치",
+  "소비 기한",
+  "재료 가격",
+  "재료 수량",
+] as const;
 
 /**
- * 불러오는 중 입력 카드(피그마 p3.3.1·p3.3.2 스켈레톤): 이름은 그대로, 값 자리만 회색, 수량 스테퍼는 꺼짐.
- * 누를 수 있는 것이 없도록 행을 버튼으로 만들지 않는다.
+ * 불러오는 중 입력 카드(피그마 p3.3.1·p3.3.2 스켈레톤): 이름은 그대로, 값 자리만 회색.
+ * 수량도 다른 행과 같은 회색 칸과 화살표다. 누를 수 있는 것이 없도록 행을 버튼으로 만들지 않는다.
  */
 export function IngredientFormSkeleton() {
   return (
@@ -268,19 +310,6 @@ export function IngredientFormSkeleton() {
             )}
           />
         ))}
-        <SettingRow
-          label="재료 수량"
-          className={styles.amountRow}
-          control={() => (
-            <Stepper
-              label="재료 수량"
-              value={0}
-              disabled
-              formatValue={() => <Skeleton width="1.25rem" height="1rem" />}
-              onChange={() => {}}
-            />
-          )}
-        />
       </div>
       <IngredientInfo />
     </>

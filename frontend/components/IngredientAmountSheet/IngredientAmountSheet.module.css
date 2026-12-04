@@ -1,0 +1,17 @@
+/* 피그마 p3.3.1 수량 수정: 단위 칩(줄 간격 5·가로 10) 아래 10에 입력칸 */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+
+.units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3125rem var(--space-10);
+}
+
+/* 선택 칩은 피그마처럼 브랜드 파랑 10% 배경. 공용 soft(20%)보다 연하다 */
+.units .unit[data-variant="soft"][aria-pressed="true"] {
+  background: rgba(49, 130, 246, 0.1);
+}

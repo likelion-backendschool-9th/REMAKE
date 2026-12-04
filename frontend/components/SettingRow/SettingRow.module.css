@@ -43,6 +43,10 @@
   color: var(--color-text-sub);
 }
 
+.value[data-tone="danger"] {
+  color: var(--color-text-danger);
+}
+
 .arrow {
   flex: none;
   width: 1rem;
