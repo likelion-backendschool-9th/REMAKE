@@ -23,6 +23,11 @@ class UserPersistenceAdapter implements LoadUserPort, SaveUserPort {
 	}
 
 	@Override
+	public Optional<User> findByIdForUpdate(Long id) {
+		return repository.findByIdForUpdate(id).map(UserJpaEntity::toDomain);
+	}
+
+	@Override
 	public Optional<User> findByProviderAndProviderUserId(AuthProvider provider, String providerUserId) {
 		return repository.findByProviderAndProviderUserId(provider, providerUserId).map(UserJpaEntity::toDomain);
 	}
