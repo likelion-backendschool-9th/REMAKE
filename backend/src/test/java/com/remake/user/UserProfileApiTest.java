@@ -137,6 +137,25 @@ class UserProfileApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 온보딩을_동시에_두_번_보내면_한_번만_저장되고_나머지는_INVALID_INPUT이다() throws Exception {
+		var statuses = sendWhileUserRowLocked(me, 2, () -> mockMvc.perform(asMe(put("/api/v1/user/onboarding"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "householdSize": 3, "allergenCodes": ["EGG", "MILK"] }
+								"""))
+				.andReturn().getResponse().getStatus());
+
+		// 500 없이 하나는 저장(204), 늦은 하나는 이미 완료된 회원이라 400
+		assertThat(statuses).containsExactlyInAnyOrder(204, 400);
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM user_excluded_ingredients WHERE user_id = ?",
+				Integer.class, me)).isEqualTo(2);
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'onboarding_completed' AND user_id = ?", Integer.class,
+				me)).isEqualTo(1);
+	}
+
+	@Test
 	void 온보딩_가구원_수가_소수나_문자열이면_잘라_넣지_않고_INVALID_INPUT이다() throws Exception {
 		for (String householdSize : new String[] { "2.5", "2.0", "\"3\"" }) {
 			mockMvc.perform(asMe(put("/api/v1/user/onboarding"))

@@ -42,6 +42,7 @@ type LoginContainerProps = {
  * 인증 취소·실패는 이 화면으로 돌아와 오류 토스트가 뜬다.
  * 계정 정지(#548)는 ?suspended=1 또는 OAuth 콜백 flash로 같은 안내 토스트를 띄운다.
  * 이용 약관·개인정보 처리방침은 공개 페이지로 연다(구글 로그인 동의 화면에 그 주소를 넣는다).
+ * 그 아래에 로그인하면 이용 약관에 동의한 것으로 본다는 안내 한 줄을 둔다(#241).
  * 상태: 기본 / 최근 로그인(p1-로그인-최근 로그인) / 로그인 실패 토스트.
  */
 export function LoginContainer({ recentProvider }: LoginContainerProps) {
@@ -119,6 +120,8 @@ export function LoginContainer({ recentProvider }: LoginContainerProps) {
           <Link href={PRIVACY_POLICY_PATH} className={styles.link}>
             {PRIVACY_POLICY.title}
           </Link>
+          {/* 별도 동의 화면 없이 소셜 로그인 = 이용 약관 동의(11/24 약관 결정, 피그마 5777:2510) */}
+          <p className={styles.notice}>로그인하면 이용 약관에 동의한 것으로 간주됩니다</p>
         </div>
       </div>
 
