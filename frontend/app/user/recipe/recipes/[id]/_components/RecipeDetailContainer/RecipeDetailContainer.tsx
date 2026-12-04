@@ -18,6 +18,8 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { type ClientEventProperties, track, trackErrorShown } from "@/lib/events";
+import { showFlashToast } from "@/lib/flash-toast";
+import { CART_REMOVED_TOAST } from "@/lib/queries/cart";
 import { recipeKeys, useRecipeDetailQuery, useUnsaveRecipeMutation } from "@/lib/queries/recipes";
 
 import { ReadingIndicator } from "../../../../_components/ReadingIndicator/ReadingIndicator";
@@ -146,10 +148,17 @@ export function RecipeDetailContainer({
     unsaveMutation.mutate(
       { recipeId: effectiveRecipe.id },
       {
-        onSuccess: () => {
+        onSuccess: (data) => {
           reader.stop();
           track("recipe_unsaved", { save_source: "own" });
-          if (mountedRef.current) router.replace(RECIPE_HOME_PATH);
+          if (!mountedRef.current) return;
+          // 레시피 목록으로 옮겨 간 뒤 알린다. 장바구니 행도 지웠으면 그 사실을, 아니면 삭제만(#559)
+          showFlashToast(
+            data.cartRemovedCount > 0 ? CART_REMOVED_TOAST : "저장한 레시피를 삭제했어요",
+            "success",
+            RECIPE_HOME_PATH,
+          );
+          router.replace(RECIPE_HOME_PATH);
         },
         onError: (error) => {
           if (isApiError(error) && error.code === "SAVED_RECIPE_NOT_FOUND") {

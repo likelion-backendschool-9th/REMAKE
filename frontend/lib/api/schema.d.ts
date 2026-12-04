@@ -20,7 +20,7 @@ export interface paths {
         post?: never;
         /**
          * 공유 레시피 저장 취소
-         * @description 원본의 내 저장만 취소하고 장바구니와 수정 수량을 유지합니다. 반복 취소도 성공합니다.
+         * @description 원본의 내 저장과 연결 장바구니를 함께 삭제하고 cartRemovedCount를 반환합니다. 반복 취소는 0건으로 성공합니다.
          */
         delete: operations["unsave"];
         options?: never;
@@ -45,7 +45,7 @@ export interface paths {
         post?: never;
         /**
          * 저장 취소
-         * @description 저장 목록에서만 뺍니다. 레시피·공유 글·장바구니는 그대로입니다.
+         * @description 저장과 해당 레시피의 장바구니 행을 함께 삭제합니다. cartRemovedCount는 삭제 행 수입니다. 원본·공유 글·식단 칸은 유지합니다.
          */
         delete: operations["unsave_1"];
         options?: never;
@@ -2671,6 +2671,13 @@ export interface components {
             /** Format: int64 */
             saveCount: number;
             saved: boolean;
+            /** Format: int32 */
+            cartRemovedCount: number;
+        };
+        UnsaveRecipeResponse: {
+            saved: boolean;
+            /** Format: int32 */
+            cartRemovedCount: number;
         };
         ErrorResponse: {
             code: string;
@@ -2828,12 +2835,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "*/*": components["schemas"]["UnsaveRecipeResponse"];
+                };
             };
             /** @description 오류 응답 */
             default: {
