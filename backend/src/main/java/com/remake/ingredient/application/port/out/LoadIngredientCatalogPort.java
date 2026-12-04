@@ -15,6 +15,9 @@ public interface LoadIngredientCatalogPort {
 
 	Optional<IngredientCatalogItem> loadByName(String name);
 
+	/** 이름이 정확히 일치하는 항목들. 없는 이름은 결과에 없다. */
+	List<IngredientCatalogItem> loadByNames(Collection<String> names);
+
 	/** 한 카테고리의 모든 항목. 단위를 정할 때 재료명 안에 들어 있는 사전 이름을 찾는 데 쓴다. */
 	List<IngredientCatalogItem> loadByCategoryId(Long categoryId);
 }
