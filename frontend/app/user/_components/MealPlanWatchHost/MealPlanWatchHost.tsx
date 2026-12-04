@@ -4,7 +4,6 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
 import {
   getMealPlanWatch,
@@ -60,7 +59,8 @@ export function MealPlanWatchHost() {
     const finishWithToast = (toast: { message: string; variant: "success" | "error" }) => {
       stopMealPlanWatch();
       showFlashToast(toast.message, toast.variant);
-      if (toast.variant === "error") trackErrorShown("MEAL_PLAN_FAILED");
+      // 실패 집계는 서버 E54가 errors.md 코드로 이미 보낸다. 여기 토스트는 결과 안내라
+      // E03(error_shown)을 보내지 않는다(알림 type만 있어 MEAL_PLAN_NO_INGREDIENTS·AI_*를 구분할 수 없음).
       void queryClient.invalidateQueries({ queryKey: mealPlanKeys.all });
       void queryClient.invalidateQueries({ queryKey: usageQuotaKeys.all });
     };
