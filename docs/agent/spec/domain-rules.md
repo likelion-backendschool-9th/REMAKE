@@ -96,7 +96,7 @@ Used by the fridge filter, spending-pattern ratios, expiry estimation (receipts 
 
 - First login creates the account automatically. Changing providers means a different account (no merging, proposal).
 - "최근 로그인" bubble over the last successful provider. Stored on the device (localStorage) and kept after logout.
-- Onboarding right after the first login, 2 steps: household size → ingredients to exclude. Both values are saved once at the end. No skip button. Household size is required to continue; allergies may be 0. Never shown again once finished.
+- Onboarding right after the first login, 2 steps: household size → ingredients to exclude. Both values are saved once at the end. No skip button. Household size is required to continue; allergies may be 0. Never shown again once finished: the onboarding screens send a member whose profile has `onboardingCompleted` true straight to the fridge, and `PUT /user/onboarding` after completion returns `INVALID_INPUT` (400) without changing anything (#443, decided 2026-12-01). The server value is the only source; do not remember completion in browser storage.
 - Excluded ingredient chips (19): 난류, 우유, 메밀, 땅콩, 대두, 밀, 고등어, 갑각류, 돼지고기, 새우, 아황산류, 복숭아, 오징어, 닭고기, 쇠고기, 굴, 게, 잣, 어패류. Multiple choice; shows "N개의 재료 제외".
 - 0 excluded ingredients: onboarding (p1.2) and settings (p1.3.2) still allow finishing. Only the custom-recipe allergy sheet disables its button at 0.
 - Household size: 1–50, digits only. Quick recipes use it as servings.
