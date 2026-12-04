@@ -44,6 +44,13 @@ const SCROLL_KEYS = ["PageDown", "PageUp", "Home", "End", " "];
 /** 휠 신호가 이만큼 끊기면 새로 굴리는 것으로 보고 모은 움직임을 버린다(트랙패드 신호는 16ms쯤 간격으로 온다) */
 const WHEEL_IDLE_MS = 200;
 
+/**
+ * 쉬었다가 새로 굴린 첫 신호가 이만큼(px) 이상이면 한 줄 높이가 안 돼도 바로 한 줄 넘긴다.
+ * 마우스를 천천히 한 칸씩 굴리면 칸마다 새로 굴리는 것이 되는데, 한 칸이 작게 오는 환경(Mac의 Chrome·Safari는
+ * 4px 안팎)에서는 모으기만 하면 줄이 넘어가지 않는다. 트랙패드에 손만 스친 1~3px 움직임은 넘기지 않는다
+ */
+const WHEEL_START_MIN_PX = 4;
+
 /** value가 options에 없을 때 대신 고를 값. 숫자면 가장 가까운 값(31일 → 28일), 아니면 첫 값 */
 function nearestOption(options: readonly WheelOption[], value: string): WheelOption | undefined {
   const target = Number(value);
@@ -157,7 +164,8 @@ function Column({ column }: { column: WheelColumn }) {
     event.preventDefault();
     // 잠시 멈췄다 다시 굴리면 새로 센다. 남은 움직임 때문에 살짝만 건드려도 한 줄 넘어가지 않고,
     // 부모가 값을 바꾸지 않아 위 effect가 돌지 않아도 휠 줄 번호가 고른 줄에서 계속 멀어지지 않는다
-    if (event.timeStamp - lastWheelAtRef.current > WHEEL_IDLE_MS) {
+    const fresh = event.timeStamp - lastWheelAtRef.current > WHEEL_IDLE_MS;
+    if (fresh) {
       wheelDeltaRef.current = 0;
       wheelIndexRef.current = null;
     }
@@ -174,7 +182,8 @@ function Column({ column }: { column: WheelColumn }) {
     // 방향이 바뀌면 모은 값을 버린다
     if (Math.sign(delta) !== Math.sign(wheelDeltaRef.current)) wheelDeltaRef.current = 0;
     wheelDeltaRef.current += delta;
-    if (Math.abs(wheelDeltaRef.current) < row) return;
+    const startStep = fresh && Math.abs(delta) >= WHEEL_START_MIN_PX;
+    if (!startStep && Math.abs(wheelDeltaRef.current) < row) return;
     wheelDeltaRef.current = 0;
     const nextIndex = (wheelIndexRef.current ?? selectedIndex) + Math.sign(delta);
     const next = options[nextIndex];
