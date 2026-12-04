@@ -49,7 +49,8 @@ class GenerationQuotaAdjustmentService implements AdjustGenerationQuotaUseCase {
 		usageLogs.lockUser(userId);
 		User user = users.getUser(userId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-		// 화면(#437)과 같게 계정 정지·탈퇴 회원은 조정하지 않는다(#482). 존재·탈퇴는 user UseCase로 본다.
+		// 화면(#437)과 같게 계정 정지·탈퇴 회원은 조정하지 않는다(#482).
+		// 존재·탈퇴는 user UseCase로 보고, 비 ADMIN 접근용 FORBIDDEN과 구분하려고 QUOTA_ADJUST_NOT_ALLOWED를 쓴다.
 		if (!user.isActive() || sanctions.isAccountSuspended(userId)) {
 			throw new BusinessException(ErrorCode.QUOTA_ADJUST_NOT_ALLOWED);
 		}
