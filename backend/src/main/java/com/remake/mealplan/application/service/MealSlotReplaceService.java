@@ -41,6 +41,7 @@ import com.remake.mealplan.domain.MealPlanTrimmer;
 import com.remake.mealplan.domain.MealSchedule;
 import com.remake.mealplan.domain.SlotIngredient;
 import com.remake.mealplan.domain.StockLedger;
+import com.remake.mealplan.domain.TrimResult;
 import com.remake.quota.application.port.in.ConsumeRecipeQuotaUseCase;
 import com.remake.quota.application.port.in.GetUsageQuotasUseCase;
 import com.remake.quota.domain.RecipeQuota;
@@ -268,10 +269,12 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 		if (slot.skipped()) {
 			throw invalid("재료가 있는데 못 만듦으로 옴");
 		}
-		if (MealPlanTrimmer.trim(schedule, List.of(slot.toPlannedSlot()), ledger).hasNoDays()) {
+		TrimResult trim = MealPlanTrimmer.trim(schedule, List.of(slot.toPlannedSlot()), ledger);
+		if (trim.hasNoDays()) {
 			throw invalid("냉장고 재료를 쓰지 않거나 남은 양보다 많이 씀");
 		}
-		return slot;
+		// 연결된 줄이 모자라 같은 이름 다른 냉장고 줄로 넘겼으면 그 줄 id로 저장한다(생성과 같은 기준, StockLedger)
+		return slot.withIngredients(trim.slots().getFirst().ingredients());
 	}
 
 	/**

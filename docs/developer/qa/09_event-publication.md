@@ -2,7 +2,7 @@
 
 WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/196). 정의서 80개 이벤트가 **실제로 한 번만** 쌓이는지 추적하는 QA 기록입니다. 계약 이름 정합은 `#172`·`EventContractTest`가 담당하고, 이 문서는 **발행 지점·누락**을 봅니다.
 
-조사 기준: `dev` (2026-11-30), `EventName` 80개(CLIENT 45 · SERVER 35).
+조사 기준: `dev` (2026-11-30), `EventName` 80개(CLIENT 45 · SERVER 35). 장바구니 CLIENT 이벤트 3개만 2026-12-03에 다시 봤습니다(#530 머지 뒤 연결, #513으로 E64 폐기).
 
 ## 요약
 
@@ -10,7 +10,7 @@ WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/19
 | --- | --- |
 | 계약(이름·주체·허용 속성) | 통과 (`EventContractTest`) |
 | SERVER 발행 지점(main `EventName` 참조) | **35/35 있음** (`EventEmissionSiteTest`) |
-| CLIENT `track()` 호출 | **23/45** (아래 미연결 22개) |
+| CLIENT `track()` 호출 | **25/45** (아래 미연결 19개, 보내지 않기로 한 1개) |
 | 공통 전송 | `#332` / PR #387 — `POST /api/v1/user/events`, 401이 로그인 풀림으로 이어지지 않음 |
 | 속성 소문자·storage 대문자 | `#172` 반영. 기존 대문자 행은 Flyway `V30` |
 | 화면 코드 | `Screen` 41개(+UNKNOWN) |
@@ -35,11 +35,19 @@ WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/19
 
 ## CLIENT (45) — `track()` 연결 현황
 
-### 연결됨 (23)
+### 연결됨 (25)
 
-`app_opened`, `screen_viewed`, `error_shown`, `fridge_list_viewed`, `fridge_filter_applied`, `ingredient_add_started`, `ingredient_edited`, `ingredient_deleted`, `receipt_scan_started`, `recipe_generate_started`, `recipe_regenerated`, `recipe_detail_viewed`, `recipe_unsaved`, `recipe_favorited`, `recipe_saved_list_viewed`, `step_play_started`, `meal_plan_setup_viewed`, `meal_plan_generate_started`, `meal_plan_overlap_answered`, `meal_calendar_viewed`, `meal_day_viewed`, `meal_slot_opened`, `notification_list_viewed`
+`app_opened`, `screen_viewed`, `error_shown`, `fridge_list_viewed`, `fridge_filter_applied`, `ingredient_add_started`, `ingredient_edited`, `ingredient_deleted`, `receipt_scan_started`, `recipe_generate_started`, `recipe_regenerated`, `recipe_detail_viewed`, `recipe_unsaved`, `recipe_favorited`, `recipe_saved_list_viewed`, `step_play_started`, `meal_plan_setup_viewed`, `meal_plan_generate_started`, `meal_plan_overlap_answered`, `meal_calendar_viewed`, `meal_day_viewed`, `meal_slot_opened`, `notification_list_viewed`, `cart_viewed`, `cart_items_deleted`(장바구니 둘은 #530, `CartContainer`)
 
-### 아직 화면에서 안 보냄 (22)
+### 보내지 않기로 함 (1)
+
+계약에는 남지만 화면에서 보낼 곳이 없어진 이벤트입니다. `track(...)`을 붙이지 않습니다.
+
+| 이벤트 | 이유 |
+| --- | --- |
+| `cart_amount_changed` (E64) | #513부터 장바구니 화면에 수량 변경이 없어 보내지 않음(`events.md` "stops sending") |
+
+### 아직 화면에서 안 보냄 (19)
 
 기능 담당이 해당 화면 연동 PR에서 `track(...)`을 붙인다. QA(#196)가 대신 구현하지 않는다.
 
@@ -60,9 +68,6 @@ WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/19
 | `consumption_pattern_viewed` | 영수증 FE | |
 | `cook_deduct_viewed` | 레시피 FE | |
 | `cook_feedback_answered` | 레시피 FE | E50 |
-| `cart_viewed` | 장바구니 FE | |
-| `cart_amount_changed` | 장바구니 FE | |
-| `cart_items_deleted` | 장바구니 FE | |
 | `notification_banner_clicked` | 알림 FE | |
 | `ranking_viewed` | 공유 FE | |
 | `shared_recipe_viewed` | 공유 FE | |
@@ -82,7 +87,7 @@ WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/19
 
 - [x] SERVER 발행 지점 전수(코드 참조) + 회귀 테스트
 - [x] CLIENT 연결/미연결 목록 작성
-- [ ] 미연결 CLIENT 22개를 영역 PR에 붙였는지 재확인(담당자 멘션)
+- [ ] 미연결 CLIENT 19개를 영역 PR에 붙였는지 재확인(담당자 멘션)
 - [ ] P0 경로 수동/자동으로 events 1회 적재·중복 없음 확인(AUTH·냉장고·영수증 스캔·레시피·식단·알림)
 - [ ] 구독 Job·주간 보상·장바구니 세 경로 적재 확인
 - [ ] 개인정보 필터·공통 헤더(`X-Screen` 등) 스모크

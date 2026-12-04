@@ -135,7 +135,7 @@ No manual "add meal to an empty slot" and no lazy slot-detail generation: every 
 
 | No. | Method | Path | Description | Request | Response | Events |
 | --- | --- | --- | --- | --- | --- | --- |
-| 43 | GET | `/user/notifications/summary` | Latest notification text and unread count | - | `200 { latestMessage, unreadCount }` | |
+| 43 | GET | `/user/notifications/summary` | Latest notification text, unread count, and up to 5 newest unread messages (for the banner fade) | - | `200 { latestMessage, unreadCount, unreadMessages: string[] }` | |
 | 44 | GET | `/user/notifications` | Notification list, newest first. Types `EXPIRY_SOON`, `EXPIRED`, `MEAL_PLAN_COMPLETED`, `MEAL_PLAN_FAILED`. Tap: expiry items do nothing; `MEAL_PLAN_COMPLETED` opens p5 at the plan's start date (`mealPlanId`); `MEAL_PLAN_FAILED` opens the meal-plan setup screen. Loading this list marks all unread as read (no separate read API) | `?page=0&size=20` | `200 { content: [{ id, type, message, mealPlanId, createdAt }], page, size, totalElements, hasNext }` (`mealPlanId` only for `MEAL_PLAN_COMPLETED`, otherwise null) | |
 
 In-app only: no push subscription APIs.
@@ -145,9 +145,9 @@ In-app only: no push subscription APIs.
 | No. | Method | Path | Description | Request | Response | Events |
 | --- | --- | --- | --- | --- | --- | --- |
 | 45 | GET | `/user/cart-items` | Cart list | - | `200 { items: [{ id, recipeId, recipeTitle, name, categoryCode, imageUrl, amount, unit }] }` | |
-| 46 | PATCH | `/user/cart-items/{id}` | Change amount | `{ amount }` | `200 { id, amount, unit }` | |
+| 46 | PATCH | `/user/cart-items/{id}` | Change amount. Kept on the server, but the cart screen no longer calls it after #513 | `{ amount }` | `200 { id, amount, unit }` | |
 | 47 | POST | `/user/cart-items/move-to-fridge` | Put the chosen items into the fridge without input. Storage and expiry from category defaults, no price. Moved items leave the cart | `{ ids: [] }` | `200 { addedCount }` (fridge rows added; rows with the same name, category and converted unit are summed into one) | ingredient_added, cart_moved_to_fridge |
-| 48 | POST | `/user/cart-items/delete` | Delete selected | `{ ids: [] }` | `204` | |
+| 48 | POST | `/user/cart-items/delete` | Delete selected. The cart screen's per-recipe "레시피 삭제" also sends one ID (#513) | `{ ids: [] }` | `204` | |
 | 49 | GET | `/user/shared-recipes/weekly-top` | Up to 3 visible posts with at least one valid save this week; return 0–2 if fewer qualify, never fill with zero-save posts | - | `200 { items: [{ rank, id, title, imageUrl, ingredientSummary, extraIngredientCount }] }` | |
 | 50  | GET    | `/user/shared-recipes/ranking`      | Popular = snapshot of title matches within the first query's global TOP 100 eligible posts; frozen ranks/week, current visibility/content. Latest = current visible title matches after shared time/ID; no rank                                                                                                                                                                                     | `?sort=popular\|latest &q= &cursor=&size=20 (omit cursor for legacy page/size)` | `200 { weekLabel, content: [{ id, rank?, rankChange?, title, imageUrl, ingredientSummary, extraIngredientCount, sharedAt }], page, size, totalElements, hasNext, nextCursor? }`                 |                                        |
 | 51 | POST | `/user/shared-recipes` | Share. Title (1–100 UTF-16 code units, nonblank) and one photo required, no confirm modal. #174 final policy: image must be JPEG/PNG/WebP and <= 5 MiB (5,242,880 bytes). FE converts HEIC to JPEG/WebP before upload (#329 preprocessing, #112 API integration); raw HEIC is rejected. FE conversion implementation/verification remains separate. The same recipe once per week | multipart `image` + `payload { recipeId, title }` | `201 { id }` | shared_recipe_published |

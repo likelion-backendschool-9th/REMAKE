@@ -69,11 +69,13 @@ export function useNoticeBarQuery({ enabled }: { enabled: boolean }) {
   // 스켈레톤은 처음 받을 때만. 화면마다 헤더를 새로 그려 마운트마다 다시 받는데, 받아 둔 값이 있으면 그 값을 보이고,
   // 한 번 실패해 값이 없을 때(다시 받는 동안 pending으로 돌아감)도 탭을 옮길 때마다 스켈레톤이 깜빡이지 않게 기본 문구를 둔다
   const isLoading = enabled && query.isPending && query.errorUpdateCount === 0;
+  const unreadMessages = (query.data?.unreadMessages ?? []).filter((line) => line.length > 0);
   return {
     notice:
       enabled && !isLoading
         ? {
             message: query.data?.latestMessage || EMPTY_NOTICE_MESSAGE,
+            messages: unreadMessages.length > 0 ? unreadMessages : undefined,
             unreadCount: query.data?.unreadCount ?? 0,
             isEmpty: !query.data?.latestMessage,
           }

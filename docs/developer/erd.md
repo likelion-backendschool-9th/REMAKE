@@ -1090,7 +1090,7 @@ PK는 (snapshot_id, rank_no), UNIQUE는 (snapshot_id, shared_recipe_id)예요. �
 | p4.1·p4.1.4 | 금주 TOP3, 인기순 순위, 순위 변동 ↑↓ | 이번 주 saved_recipes.saved_at 개수 + shared_recipe_weekly_ranks(지난주) |
 | p4.1.1 케밥 시트 | "공유 하기" 비활성 | 이번 주에 같은 recipe_id로 올린 shared_recipes가 있는지 |
 | p4.1 모달·p4.1.3·p5 | 남은 레시피 생성 횟수(하루), 남은 식단표 생성(이번 달) | usage_logs 개수 + users.plan 한도 + generation_quota_grants.remaining |
-| 공통 상단 | 알림 띠 문구, 빨간 숫자 | 최근 notifications.message, read_at이 빈 개수 |
+| 공통 상단 | 알림 띠 문구, 빨간 숫자, 미읽음 페이드 문구 | 최근 notifications.message, read_at이 빈 개수, 안 읽은 최신 최대 5건 |
 | p7 장바구니 | 전체 선택(N건) | cart_items 개수 |
 | p1 로그인 | "최근 로그인" 말풍선 | DB 아님. 기기(localStorage)에 저장(11/20 결정) |
 | p1.3.4 구독 전 | 다음 결제일(오늘 구독하면) | 오늘 + 1달. 저장하지 않음 |

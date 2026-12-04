@@ -1090,7 +1090,7 @@ These values appear on screens but have no column. They are computed from the so
 | p4.1, p4.1.4 | Weekly TOP 3, popular rank, rank change arrows | Count of this week's `saved_recipes.saved_at` + `shared_recipe_weekly_ranks` (last week) |
 | p4.1.1 kebab sheet | "Share" disabled | Whether a `shared_recipes` row with the same `recipe_id` exists this week |
 | p4.1 modal, p4.1.3, p5 | Remaining recipe generations (today), remaining meal plans (this month) | Count of `usage_logs` + `users.plan` limits + `generation_quota_grants.remaining` |
-| Common header | Notification banner text, red count | Latest `notifications.message`, count with empty `read_at` |
+| Common header | Notification banner text, red count, unread fade texts | Latest `notifications.message`, count with empty `read_at`, up to 5 newest unread messages |
 | p7 cart | Select all (N) | Count of `cart_items` |
 | p1 login | "Recent login" bubble | Not in the DB. Stored on the device (localStorage) |
 | p1.3.4 before subscribing | Next billing date (if subscribing today) | Today + 1 month. Not stored |

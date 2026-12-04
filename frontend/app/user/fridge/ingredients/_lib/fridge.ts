@@ -70,11 +70,21 @@ export const SAMPLE_INGREDIENTS: FridgeIngredient[] = [
   },
 ];
 
-/** 알림 띠 한 줄(서버가 주는 가장 급한 알림) */
-export type FridgeNotice = { message: string; unreadCount: number };
+/** 알림 띠(서버 요약). messages가 있으면 세로 페이드로 순환 */
+export type FridgeNotice = {
+  message: string;
+  messages?: readonly string[];
+  unreadCount: number;
+};
 
 /** 알림 띠 예시. 미리보기(app/dev)에서만 쓴다 */
 export const SAMPLE_NOTICE: FridgeNotice = {
   message: "당근의 소비기한이 임박했어요!",
-  unreadCount: 2,
+  messages: [
+    "당근의 소비기한이 임박했어요!",
+    "우유의 소비기한이 지났어요!",
+    "식단표 생성이 완료됐어요!",
+    "식단표 생성에 실패했어요.",
+  ],
+  unreadCount: 4,
 };
