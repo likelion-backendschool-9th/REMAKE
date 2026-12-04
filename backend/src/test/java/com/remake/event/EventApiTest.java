@@ -2,16 +2,23 @@ package com.remake.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 
 import com.remake.event.adapter.in.web.EventController;
+import com.remake.event.application.port.in.EventTrackCommand;
+import com.remake.event.application.port.in.EventTracker;
+import com.remake.event.domain.EventName;
+import com.remake.event.domain.Screen;
 import com.remake.global.web.LoginUserIdArgumentResolver;
 import com.remake.support.IntegrationTestSupport;
 
@@ -131,5 +138,101 @@ class EventApiTest extends IntegrationTestSupport {
 						.content("{\"events\":[" + events + "]}"))
 				.andExpect(status().isContentTooLarge())
 				.andExpect(jsonPath("$.code").value("EVENT_BATCH_TOO_LARGE"));
+	}
+
+	@Autowired
+	private EventTracker eventTracker;
+
+	@Test
+	void 공통_헤더가_틀리거나_길어도_500_없이_저장하고_그_값만_비운다() throws Exception {
+		Long userId = createUser();
+		String longSession = "s".repeat(101);
+		String longScreen = "x".repeat(101);
+		String body = """
+				{
+				  "events": [
+				    {
+				      "name": "app_opened",
+				      "screen": "%s",
+				      "sessionId": "%s",
+				      "properties": { "entry_source": "direct", "is_standalone": false }
+				    }
+				  ]
+				}
+				""".formatted(longScreen, longSession);
+
+		mockMvc.perform(post("/api/v1/user/events")
+						.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, userId)
+						.contentType(MediaType.APPLICATION_JSON)
+						.header(EventController.HEADER_PLATFORM, "p".repeat(300))
+						.header(EventController.HEADER_APP_VERSION, "9".repeat(51))
+						.content(body))
+				.andExpect(status().isAccepted())
+				.andExpect(jsonPath("$.accepted").value(1))
+				.andExpect(jsonPath("$.rejected").value(0));
+
+		var row = jdbcTemplate.queryForMap("SELECT platform, app_version, session_id, screen FROM events");
+		assertThat(row.get("platform")).isNull();
+		assertThat(row.get("app_version")).isNull();
+		assertThat(row.get("session_id")).isNull();
+		assertThat(row.get("screen")).isNull();
+	}
+
+	@Test
+	void 플랫폼_헤더는_대소문자와_상관없이_정의된_값만_남긴다() throws Exception {
+		Long userId = createUser();
+
+		mockMvc.perform(post("/api/v1/user/events")
+						.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, userId)
+						.contentType(MediaType.APPLICATION_JSON)
+						.header(EventController.HEADER_PLATFORM, " twa ")
+						.header(EventController.HEADER_APP_VERSION, "0.1.0")
+						.content("""
+								{ "events": [ { "name": "app_opened", "screen": "login",
+								  "properties": { "entry_source": "direct", "is_standalone": true } } ] }
+								"""))
+				.andExpect(status().isAccepted());
+
+		var row = jdbcTemplate.queryForMap("SELECT platform, app_version FROM events");
+		assertThat(row.get("platform")).isEqualTo("TWA");
+		assertThat(row.get("app_version")).isEqualTo("0.1.0");
+	}
+
+	@Test
+	void 서버_이벤트는_같은_요청의_플랫폼과_앱_버전_헤더를_남긴다() throws Exception {
+		Long userId = createUser();
+
+		mockMvc.perform(put("/api/v1/user/onboarding")
+						.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, userId)
+						.contentType(MediaType.APPLICATION_JSON)
+						.header(EventController.HEADER_PLATFORM, "PWA")
+						.header(EventController.HEADER_APP_VERSION, "0.2.0")
+						.content("""
+								{ "householdSize": 2, "allergenCodes": [] }
+								"""))
+				.andExpect(status().isNoContent());
+
+		awaitEventWrites();
+		var row = jdbcTemplate.queryForMap(
+				"SELECT source, platform, app_version FROM events WHERE event_name = 'onboarding_completed' AND user_id = ?",
+				userId);
+		assertThat(row.get("source")).isEqualTo("SERVER");
+		assertThat(row.get("platform")).isEqualTo("PWA");
+		assertThat(row.get("app_version")).isEqualTo("0.2.0");
+	}
+
+	@Test
+	void 요청_밖에서_남긴_서버_이벤트는_플랫폼과_앱_버전을_비운다() {
+		Long userId = createUser();
+
+		// 스케줄·비동기 작업처럼 HTTP 요청이 없는 곳에서 남긴다
+		eventTracker.track(EventName.LOGIN_SUCCEEDED, Screen.LOGIN,
+				Map.of("provider", "kakao", "is_new_user", false), EventTrackCommand.ofUser(userId));
+
+		awaitEventWrites();
+		var row = jdbcTemplate.queryForMap(
+				"SELECT platform, app_version FROM events WHERE event_name = 'login_succeeded' AND user_id = ?", userId);
+		assertThat(row.get("platform")).isNull();
+		assertThat(row.get("app_version")).isNull();
 	}
 }
