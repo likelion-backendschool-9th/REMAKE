@@ -207,6 +207,7 @@ erDiagram
     numeric initial_amount
     varchar unit
     bigint price
+    varchar image_url
     timestamp created_at
     timestamp updated_at
   }
@@ -409,6 +410,7 @@ erDiagram
     varchar unit
     int shelf_life_days
     boolean is_common_exclusion
+    varchar image_url
   }
   shared_ranking_snapshots {
     uuid id PK
@@ -559,6 +561,7 @@ One fridge ingredient. The row is deleted when the amount reaches 0. Owner 김�
 | `initial_amount` | numeric(10,3) |  |  | no |  | Initial amount (for the discarded cost). Same as `amount` at registration. An amount edit changes both; it is rejected once a use/discard log exists (#128) |
 | `unit` | varchar |  |  | no |  | Unit code (Appendix C). The backend picks it from the ingredient name and picks it again when the name changes, also when logs exist (logs keep their own unit) |
 | `price` | bigint |  |  | yes |  | Price (KRW). Empty when not entered or when it came from the cart |
+| `image_url` | varchar(500) |  |  | yes |  | V45, #542: snapshot of `ingredient_catalog.image_url` copied at registration. NULL when the final name has no exact catalog match or the catalog image is empty; responses then fall back to the category image. Refresh it only when the ingredient name changes. Amount edits, use/discard and catalog changes keep the stored URL. No backfill for existing rows |
 | `created_at` | timestamp |  |  | no |  | Registered time |
 | `updated_at` | timestamp |  |  | no |  | Update time |
 
@@ -866,8 +869,10 @@ Internal reference data that maps an ingredient name to a unit, category and she
 | `unit` | varchar |  |  | no |  | Default unit of this ingredient (one of the 9 fridge units, Appendix C) |
 | `shelf_life_days` | int |  |  | yes |  | Shelf life. Empty means the category default |
 | `is_common_exclusion` | boolean |  |  | no | false | Representative-allergen flag added in PR #140. Allergies are stored as `user_excluded_ingredients.allergen_code` (19 chips), so screens and APIs do not use it |
+| `image_url` | varchar(500) |  |  | yes |  | V45, #542: image path of this ingredient. NULL means the category image. V46 maps 200 initial 150×150 WebP assets and adds 33 missing catalog entries. Some new entries copy the shelf-life values of equivalent catalog entries. Automatic receipt and fridge expiry estimates use the category default. Read at registration and on name changes (see `ingredients.image_url`); never exposed by its own API |
 
 - The server picks the unit for an ingredient name in this order (decided in #145): (1) the name equals a dictionary name exactly, so use its unit; (2) otherwise the dictionary names contained in the name, in the same category only, two characters or more, the longest one wins, so use its unit; (3) otherwise `EA`. A unit printed on a receipt (for example the `g` in "300g") does not override the dictionary unit.
+- Registration also copies the image (#542): the common registration UseCase (direct, receipt, cart and seed paths) looks up `ingredient_catalog.image_url` by the exact final stripped ingredient name (no partial or similar match) and stores it in `ingredients.image_url`. The fridge list and detail responses return that saved snapshot, or the category image when it is NULL, and never read the current catalog URL.
 
 ### 27. `manual_ingredient_expenses` (Manual ingredient expenses)
 
@@ -1004,6 +1009,8 @@ V43, snapshot paging implementation for #398 / PR #523. Work was requested on 20
 
 Index: `created_at`. Create only when another page exists. Bind cursors to the owner and search fingerprint. Reject expired sessions with INVALID_INPUT, and delete them hourly at minute 15 (KST), cascading items. Concurrent cleanup is idempotent. Store in PostgreSQL so sessions survive backend restarts and slot switches.
 
+#567: ranked items still contain only ranks 1–100. A discovery session can have no ranked items when only zero-save posts exist. Its created_at is the unranked publication cutoff, and week_start/user_id/query_hash bind both cursor phases. Zero-save tail rows are queried live with time/ID keysets and are not inserted into shared_ranking_snapshot_items. Exclude all snapshot item IDs from that tail to prevent duplicates after save cancellation. No schema change.
+
 ### 36. `shared_ranking_snapshot_items` (Frozen popular order, #398)
 
 | Column           | Type    | Constraints / meaning                                        |
@@ -1136,7 +1143,7 @@ Tables already in `dev` Flyway. Never edit merged migrations; match this ERD wit
 
 | Table | Current code | To match this ERD |
 | --- | --- | --- |
-| `users` / `refresh_tokens` | Matched in #171 (V32): no `users.status`, no `refresh_tokens.revoked_at`; logout deletes the refresh row. Members with an active `ACCOUNT_BAN` (`user_sanctions`) get `ACCOUNT_SUSPENDED` at login, token refresh, and sharing (51) (#231); already-issued access tokens are not blocked, and the suspended-member screen is still on hold as "added page 15" | Nothing left for these two columns |
+| `users` / `refresh_tokens` | Matched in #171 (V32): no `users.status`, no `refresh_tokens.revoked_at`; logout deletes the refresh row. Members with an active `ACCOUNT_BAN` (`user_sanctions`) get `ACCOUNT_SUSPENDED` at login, token refresh, sharing (51), and other authenticated APIs including already-issued access tokens (#231, #448 A; `AccountBanFilter` skips `/api/v1/public/**`; allowlist: logout, account deletion, subscription cancel/refund, owner shared-recipe DELETE). The suspended-member screen is still on hold as "added page 15" | Nothing left for these two columns |
 | `ingredient_catalog` | V5 (#140, merged): has `unit`. No autocomplete API | Nothing to change |
 | `events` | Same | Nothing to change |
 | `user_sanctions` | Not in code | Create the table with `UK(user_id + level)` and its FKs in a new migration |

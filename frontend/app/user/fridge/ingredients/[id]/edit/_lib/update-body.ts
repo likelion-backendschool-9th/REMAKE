@@ -16,6 +16,7 @@ export function toIngredientDetail(data: IngredientDetailData): IngredientDetail
     id: data.id,
     name: data.name,
     categoryCode: data.categoryCode,
+    imageUrl: data.imageUrl,
     storage: data.storage,
     expirationDate: data.expirationDate,
     price: data.price ?? null,

@@ -208,12 +208,29 @@ class GeminiMealPlanAdapterTest {
 				Map.of("day", 1L, "date", "2026-03-04", "mealType", "DINNER"),
 				Map.of("day", 2L, "date", "2026-03-05", "mealType", "BREAKFAST"),
 				Map.of("day", 2L, "date", "2026-03-05", "mealType", "DINNER")));
-		// 소비기한은 날짜 대신 며칠째까지(기한 = 시작일이면 1, 7일 뒤면 8)
+		// 소비기한은 날짜 대신 며칠째까지(기한 = 시작일이면 1, 7일 뒤면 8).
+		// 주재료 최소량을 정할 수 있는 재료(고기)만 2인분 한 끼 주재료 양(100G × 2)과 그 양으로 만들 수 있는 끼니 수(300 ÷ 200 = 1)가 붙는다
 		assertThat(data.get("fridgeIngredients")).isEqualTo(List.of(
 				Map.of("ingredientId", 31L, "name", "버섯", "amount", new BigDecimal("200"), "unit", "G",
 						"usableUntilDay", 1L),
 				Map.of("ingredientId", 33L, "name", "돼지고기", "amount", new BigDecimal("300"), "unit", "G",
-						"usableUntilDay", 8L)));
+						"usableUntilDay", 8L, "mainAmountPerMeal", new BigDecimal("200"), "mainMealsPossible", 1)));
+	}
+
+	@Test
+	void 채소에는_인분만큼의_한_끼_곁재료_양과_그_양으로_쓸_수_있는_끼니_수가_붙는다() {
+		// 12-04 E3: 3인분에 대파 1단씩 써서 곁재료가 먼저 떨어지던 것. 대파 1인분 0.1단 × 3 = 0.3단, 3단 ÷ 0.3 = 10끼
+		MealSchedule schedule = new MealSchedule(LocalDate.of(2026, 3, 4), 1, Set.of(MealType.DINNER), Set.of());
+		FridgeStock greenOnion = new FridgeStock(41L, "대파", new BigDecimal("3"), IngredientUnit.BUNCH,
+				LocalDate.of(2026, 3, 20), IngredientCategoryCode.VEGETABLE);
+		MealPlanAiRequest request = new MealPlanAiRequest(MealPurpose.BALANCED, 3, schedule, List.of(greenOnion),
+				List.of());
+
+		Map<String, Object> data = GeminiMealPlanAdapter.promptData(request, false);
+
+		assertThat(data.get("fridgeIngredients")).isEqualTo(List.of(
+				Map.of("ingredientId", 41L, "name", "대파", "amount", new BigDecimal("3"), "unit", "BUNCH",
+						"usableUntilDay", 17L, "sideAmountPerMeal", new BigDecimal("0.3"), "sideMealsPossible", 10)));
 	}
 
 	@Test
@@ -263,13 +280,35 @@ class GeminiMealPlanAdapterTest {
 
 		assertThat(instruction).contains("냉장고 재료를 되도록 2~3가지", "하나씩만 나눠 주지 않는다",
 				"끼니당 2가지 안, 식단표 전체에서 8종류 안", "사야 할 재료로도 다시 쓰지 않는다",
-				"재료가 1가지뿐인 요리는 만들지 않는다", "재료 3가지 이상(아침은 2가지 이상)", "1인분 기준량",
-				"기준량의 0.5~2배", "한 칸에 양을 몰아넣지 않는다", "밥과 곁들여 먹으라고",
+				"모든 칸(아침 포함)은", "서로 다른 재료를 반드시 3가지 이상", "대파 0.2BUNCH, 마늘 2EA", "1인분 기준량",
+				"한 칸에 양을 몰아넣지 않는다", "밥과 곁들여 먹으라고",
 				"remainingAfter가 0보다 작아지는 칸에는 그 재료를 쓰지 않는다", "고기·생선은 1인분 150G를 넘기지 않는다");
 		assertThat(GeminiMealPlanAdapter.RESPONSE_SCHEMA.toString()).contains("stock", "remainingAfter");
 		for (MealPurpose purpose : MealPurpose.values()) {
 			assertThat(MealPlanPrompt.systemInstruction(purpose)).doesNotContain("%d", "%s");
 		}
+	}
+
+	@Test
+	void 지시문은_주재료를_인분만큼_쓰고_모자라면_양을_줄이지_않고_다른_재료나_빈_칸으로_가게_한다() {
+		String instruction = MealPlanPrompt.systemInstruction(MealPurpose.BALANCED);
+		String materialRules = instruction.substring(instruction.indexOf("2. 재료 규칙"), instruction.indexOf("3. 끼니별 규칙"));
+
+		assertThat(materialRules).contains("1인분 최소량 × servings 이상", "고기·생선 100G, 계란 1EA, 두부 0.3EA, 김치 100G, 면 100G",
+				"mainAmountPerMeal 이상", "mainMealsPossible 이하", "돼지고기를 주재료로 쓰는 칸은 2개까지", "양을 줄이지 말고",
+				"skipped=true로 보낸다", "servings인분보다 적은 양으로 만들지 않는다");
+		assertThat(instruction).doesNotContain("0.5~2배");
+		assertThat(MealPlanPrompt.replaceInstruction(MealPurpose.BALANCED)).contains("1인분 최소량 × servings 이상");
+	}
+
+	@Test
+	void 지시문의_예시와_목적_문구는_주재료_규칙과_어긋나지_않는다() {
+		// PR #580 리뷰: 주재료 없는 감자국 예시, 고단백의 "채소로 칸을 만들고 skipped로 보내지 않는다", 면 요리 재료 수
+		String materialRules = MealPlanPrompt.systemInstruction(MealPurpose.BALANCED);
+		assertThat(materialRules).contains("두부감자국 = 두부(FRIDGE)", "면 말고 재료가 3가지 더",
+				"유제품과 냉동야채·즉석밥·통조림옥수수는 주재료가 아니다").doesNotContain("감자국 = 감자(FRIDGE)");
+		assertThat(MealPlanPrompt.systemInstruction(MealPurpose.HIGH_PROTEIN))
+				.contains("채소만으로 칸을 만들지 않고").doesNotContain("skipped로 보내지 않는다");
 	}
 
 	@Test

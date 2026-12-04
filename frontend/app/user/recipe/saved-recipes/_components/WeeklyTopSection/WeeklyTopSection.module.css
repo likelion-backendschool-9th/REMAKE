@@ -108,13 +108,10 @@
   white-space: nowrap;
 }
 
-/* 재료 요약: Remake/assist·text/sub, 한 줄 */
+/* 재료 요약: Remake/assist·text/sub. 한 줄이고, 넘치면 이름만 자르고 "+N"으로 끝난다 */
 .ingredients {
-  overflow: hidden;
   color: var(--color-text-sub);
   font: var(--font-assist);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* 피그마 p4.1-레시피-스켈레톤: 사진 자리 140×140 */

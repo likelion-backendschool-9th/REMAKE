@@ -27,10 +27,12 @@ public class Ingredient {
 	private BigDecimal amount;
 	private BigDecimal initialAmount;
 	private Long price;
+	// 등록 또는 이름 수정 때 선택한 사전 이미지. null이면 카테고리 이미지를 쓴다.
+	private String imageUrl;
 
 	private Ingredient(Long id, Long userId, Long categoryId, Long receiptItemId, String name, StorageLocation storage,
 			LocalDate expirationDate, BigDecimal amount, BigDecimal initialAmount, IngredientUnit unit,
-			Long price) {
+			Long price, String imageUrl) {
 		this.id = id;
 		this.userId = userId;
 		this.categoryId = categoryId;
@@ -42,6 +44,7 @@ public class Ingredient {
 		this.initialAmount = initialAmount;
 		this.unit = unit;
 		this.price = price;
+		this.imageUrl = imageUrl;
 	}
 
 	/**
@@ -50,6 +53,13 @@ public class Ingredient {
 	public static Ingredient register(Long userId, Long categoryId, Long receiptItemId, String name,
 			StorageLocation storage, LocalDate expirationDate, BigDecimal amount, IngredientUnit unit,
 			Long price) {
+		return register(userId, categoryId, receiptItemId, name, storage, expirationDate, amount, unit, price, null);
+	}
+
+	/** imageUrl은 등록 시점에 사전에서 찾은 이미지 스냅샷이다. 없으면 null(카테고리 이미지). */
+	public static Ingredient register(Long userId, Long categoryId, Long receiptItemId, String name,
+			StorageLocation storage, LocalDate expirationDate, BigDecimal amount, IngredientUnit unit,
+			Long price, String imageUrl) {
 		requireNonNull(userId, "사용자");
 		requireNonNull(categoryId, "카테고리");
 		requireNonNull(storage, "보관 위치");
@@ -59,15 +69,15 @@ public class Ingredient {
 		validateAmount(amount);
 		validatePrice(price);
 		return new Ingredient(null, userId, categoryId, receiptItemId, normalizedName, storage, expirationDate,
-				amount, amount, unit, price);
+				amount, amount, unit, price, imageUrl == null || imageUrl.isBlank() ? null : imageUrl);
 	}
 
 	/** 저장된 값으로 되살린다. 저장소 어댑터만 쓴다. 이미 저장된 값이라 규칙을 다시 확인하지 않는다. */
 	public static Ingredient restore(Long id, Long userId, Long categoryId, Long receiptItemId, String name,
 			StorageLocation storage, LocalDate expirationDate, BigDecimal amount, BigDecimal initialAmount,
-			IngredientUnit unit, Long price) {
+			IngredientUnit unit, Long price, String imageUrl) {
 		return new Ingredient(id, userId, categoryId, receiptItemId, name, storage, expirationDate,
-				amount, initialAmount, unit, price);
+				amount, initialAmount, unit, price, imageUrl);
 	}
 
 	public void changeName(String newName) {
@@ -225,6 +235,15 @@ public class Ingredient {
 
 	public Long price() {
 		return price;
+	}
+
+	/** 저장된 이미지 주소를 변경한다. null이거나 공백이면 개별 이미지 주소를 지운다. */
+	public void changeImageUrl(String imageUrl) {
+		this.imageUrl = imageUrl == null || imageUrl.isBlank() ? null : imageUrl;
+	}
+
+	public String imageUrl() {
+		return imageUrl;
 	}
 
 }

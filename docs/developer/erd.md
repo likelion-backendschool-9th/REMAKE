@@ -207,6 +207,7 @@ erDiagram
     numeric initial_amount
     varchar unit
     bigint price
+    varchar image_url
     timestamp created_at
     timestamp updated_at
   }
@@ -409,6 +410,7 @@ erDiagram
     varchar unit
     int shelf_life_days
     boolean is_common_exclusion
+    varchar image_url
   }
   shared_ranking_snapshots {
     uuid id PK
@@ -560,6 +562,7 @@ erDiagram
 | `initial_amount` | numeric(10,3) |  |  | 아니오 |  | 처음 수량(버린 금액 계산용). 등록할 때 `amount`와 같음. 수량을 수정하면 둘 다 바뀌고, 사용·버림 기록이 있으면 수정 불가(#128) |
 | `unit` | varchar |  |  | 아니오 |  | 단위 코드(PRD 부록 A). 백엔드가 재료에 맞춰 정함. 재료명을 바꾸면 다시 정함(기록이 있어도 같음, 기록은 당시 단위를 따로 가짐) |
 | `price` | bigint |  |  | 예 |  | 재료 가격(원). 안 넣거나 장바구니에서 오면 비움 |
+| `image_url` | varchar(500) |  |  | 예 |  | V45, #542: 등록 시점에 `ingredient_catalog.image_url`을 복사해 둔 스냅샷. 최종 재료명이 사전 이름과 정확히 같지 않거나 사전 이미지가 비어 있으면 NULL이며, 이때 응답은 카테고리 이미지로 대체함. 재료명을 바꾸면 새 사전 이미지로 갱신함. 수량 수정, 사용·버림, 사전 변경 시 저장된 URL은 유지함. 기존 행은 채우지 않음 |
 | `created_at` | timestamp |  |  | 아니오 |  | 등록 시각 |
 | `updated_at` | timestamp |  |  | 아니오 |  | 수정 시각 |
 
@@ -867,8 +870,10 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | `unit` | varchar |  |  | 아니오 |  | 이 재료의 기본 단위(냉장고 단위 9개 중 하나, 부록 C) |
 | `shelf_life_days` | int |  |  | 예 |  | 보관 일수. 비면 카테고리 기본값 |
 | `is_common_exclusion` | boolean |  |  | 아니오 | false | PR #140에서 넣은 대표 알레르기 표시. 알레르기는 `user_excluded_ingredients.allergen_code`(칩 19개)로 저장하므로 화면·API에서는 쓰지 않음 |
+| `image_url` | varchar(500) |  |  | 예 |  | V45, #542: 이 재료의 이미지 경로. NULL이면 카테고리 이미지. V46에서 초기 150×150 WebP 200장을 연결하고 누락된 사전 항목 33개를 추가함. 일부 신규 항목의 소비기한은 유사 사전 항목을 기준으로 채움. 영수증·냉장고의 자동 소비기한 추정에는 카테고리 기본값을 사용함. 등록하거나 재료명을 바꿀 때 읽고(`ingredients.image_url` 참고) 자체 API로는 노출하지 않음 |
 
 - 서버는 재료명으로 단위를 이 순서로 정해요(#145에서 결정). (1) 재료명이 사전 이름과 정확히 같으면 그 단위, (2) 아니면 재료명 안에 들어 있는 사전 이름 중 같은 카테고리의 두 글자 이상인 것, 여러 개면 가장 긴 이름의 단위, (3) 그래도 없으면 `EA`. 영수증에 찍힌 용량 단위(예: "300g"의 g)는 사전 단위보다 앞서지 않아요.
+- 등록할 때 이미지도 함께 복사해요(#542). 공통 등록 UseCase(직접·영수증·장바구니·시드 경로)가 앞뒤 공백을 뗀 최종 재료명과 정확히 같은 `ingredient_catalog.image_url`을 찾아 `ingredients.image_url`에 저장해요(부분·유사 일치 없음). 냉장고 목록·상세 응답은 이 저장된 스냅샷을 쓰고, NULL이면 카테고리 이미지를 쓰며, 사전의 지금 URL은 읽지 않아요.
 
 ### 27. `manual_ingredient_expenses` 직접 등록 재료 지출
 
@@ -1004,6 +1009,8 @@ V43, #398 / PR #523의 스냅샷 페이징 구현이에요. 2026-12-02 작업 �
 
 created_at 인덱스를 둬요. 다음 페이지가 있을 때만 만들고 cursor를 소유자·검색 지문에 연결해요. 만료 시 INVALID_INPUT으로 거부하며 매시 15분(KST)에 만료 행과 항목을 함께 지워요. 동시 정리는 멱등적이에요. PostgreSQL에 저장해 백엔드 재시작·슬롯 전환 후에도 세션을 유지해요.
 
+#567: 고정 항목은 계속 순위 1~100만 저장해요. 저장 0건 글만 있으면 순위 항목이 없는 조회 세션도 생길 수 있어요. created_at을 추가 목록의 게시 시각 상한으로, week_start/user_id/query_hash를 두 cursor 구간의 주차·사용자·검색 조건으로 사용해요. 저장 0건 추가 행은 시각/ID keyset으로 현재 조회하고 shared_ranking_snapshot_items에 넣지 않아요. 저장 취소 후 중복을 막기 위해 고정 항목의 모든 ID를 추가 목록에서 제외해요. 스키마 변경은 없어요.
+
 ### 36. `shared_ranking_snapshot_items` (인기순 고정 목록, #398)
 
 | 컬럼             | 타입    | 제약 / 의미                                                  |
@@ -1136,7 +1143,7 @@ PK는 (snapshot_id, rank_no), UNIQUE는 (snapshot_id, shared_recipe_id)예요. �
 
 | 테이블 | 지금 코드 | 이 ERD에 맞추려면 |
 | --- | --- | --- |
-| `users` / `refresh_tokens` | #171(V32)로 맞춤: `users.status`·`refresh_tokens.revoked_at` 없음, 로그아웃은 리프레시 행 삭제. 유효한 `ACCOUNT_BAN`(user_sanctions)이 있는 회원은 로그인·토큰 갱신·공유 글 올리기(51)에서 `ACCOUNT_SUSPENDED`(#231). 이미 발급된 액세스 토큰은 막지 않고, 제재 중인 회원이 보는 화면은 추가될 페이지 15로 보류 | 이 두 컬럼은 남은 작업 없음 |
+| `users` / `refresh_tokens` | #171(V32)로 맞춤: `users.status`·`refresh_tokens.revoked_at` 없음, 로그아웃은 리프레시 행 삭제. 유효한 `ACCOUNT_BAN`(user_sanctions)이 있는 회원은 로그인·토큰 갱신·공유 글 올리기(51)·그 외 인증 API(이미 발급된 액세스 토큰 포함)에서 `ACCOUNT_SUSPENDED`(#231, #448 A). `AccountBanFilter`는 `/api/v1/public/**`를 건너뜀. 허용 목록: 로그아웃, 회원 탈퇴, 구독 해지·환불, 소유 공유 글 DELETE. 제재 중인 회원이 보는 화면은 추가될 페이지 15로 보류 | 이 두 컬럼은 남은 작업 없음 |
 | `ingredient_catalog` | V5(#140, 머지됨): `unit` 있음. 자동완성 API 없음 | 바꿀 것 없음 |
 | `events` | 같음 | 바꿀 것 없음 |
 | `user_sanctions` | 코드에 없음 | 새 마이그레이션으로 테이블 생성(UK(user_id+level)·FK 포함) |

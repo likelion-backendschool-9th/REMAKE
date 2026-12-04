@@ -166,10 +166,14 @@ After activation, do not turn the flag off or roll back to code that permits aut
 
 Compatibility safeguard (#464): an already-purged HIDDEN post remains owner-denied/content-free even if the flag is accidentally disabled. This does not make disabling the flag safe for other unpurged HIDDEN posts. The expiry scheduler waits for ApplicationReadyEvent, after the legacy-time startup validation succeeds, before running.
 
+## Unranked popular-list cursor (#567)
+
+No schema or environment changes. Deploy the backend for the added zero-save rows; existing FE accepts null ranks and opaque nextCursor. The `z` cursor uses the same snapshot expiry/user/search checks. During backend version overlap or application rollback, an old backend can reject a new z cursor with INVALID_INPUT; the existing frontend offers a fresh first query. Existing p sessions remain readable by the new backend.
+
 ## Cart quantity normalization (#558)
 
 No migration or environment change is required. New cart additions use canonical quantities; GET projects legacy measure units and mutation paths normalize existing rows under user-owned row locks in the same transaction. This supports legacy measure rows written by an older slot during Blue/Green overlap. Canonical collisions preserve the earliest ID, initial source and changed-balance history. Old selected IDs merged away return CART_ITEM_NOT_FOUND and require a reload. After deployment verify actual receipt registration, cart balance, fridge quantity and cartRemovedCount; CD success alone is not that verification. Coordinate #559 for the DELETE 200 response/cartRemovedCount toast; backend supplies canonical units and counts first.
 
-### Same-week republishing after deletion (#564)
+## Same-week republishing after deletion (#564)
 
 V44 transactionally replaces `uk_shared_recipes_recipe_week` with a partial unique index for VISIBLE/HIDDEN. Back up before migration using the existing deployment procedure. No rows or references are removed and no environment variable is added. During version overlap, the old backend can still reject deleted history until the new version serves the request. Rolling back the application restores that stricter query behavior; do not recreate the old full index after new same-week posts exist, because those rows violate it. Verify original shareable and a fresh post after deletion, plus VISIBLE/HIDDEN duplicate rejection. Local tests do not establish deployment verification.

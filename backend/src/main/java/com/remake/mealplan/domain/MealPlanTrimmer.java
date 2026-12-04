@@ -36,18 +36,25 @@ public final class MealPlanTrimmer {
 		for (LocalDate date : schedule.dates()) {
 			Optional<List<PlannedSlot>> slots = slotsOn(date, schedule.mealTypesOn(date), byKey);
 			if (slots.isEmpty()) {
-				return new TrimResult(days, shortages, kept, Stop.SKIPPED_BY_AI);
+				return new TrimResult(days, shortages, kept, Stop.SKIPPED_BY_AI,
+						date + " 빠진 끼니 " + missingMealTypes(date, schedule.mealTypesOn(date), byKey));
 			}
 			Optional<StockLedger.DayReservation> next = current.reserveDay(slots.get());
 			if (next.isEmpty()) {
-				return new TrimResult(days, shortages, kept, Stop.OUT_OF_STOCK);
+				return new TrimResult(days, shortages, kept, Stop.OUT_OF_STOCK, current.explainDay(slots.get()));
 			}
 			current = next.get().ledger();
 			days++;
 			kept.addAll(next.get().slots());
 			next.get().slots().forEach(slot -> addShortages(slot, shortages));
 		}
-		return new TrimResult(days, shortages, kept, Stop.COMPLETE);
+		return new TrimResult(days, shortages, kept, Stop.COMPLETE, "");
+	}
+
+	/** 그날 칸이 없는 끼니들(로그용). */
+	private static List<MealType> missingMealTypes(LocalDate date, Set<MealType> mealTypes,
+			Map<MealSlotKey, PlannedSlot> byKey) {
+		return mealTypes.stream().filter(mealType -> !byKey.containsKey(new MealSlotKey(date, mealType))).toList();
 	}
 
 	/** 그날 채울 끼니의 칸들(끼니 순). 하나라도 없으면 비어 있다. */

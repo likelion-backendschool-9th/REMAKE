@@ -25,6 +25,7 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -673,6 +674,52 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 		try (var files = Files.list(imageDirectory())) {
 			assertThat(files).isEmpty();
 		}
+	}
+
+	// 재료 사전은 테스트 사이에 비워지지 않는 기준 데이터라 이미지를 바꾼 이름은 원래 값으로 되돌린다(#542).
+	private final java.util.Map<String, String> originalCatalogImages = new java.util.HashMap<>();
+
+	@AfterEach
+	void restoreCatalogImages() {
+		originalCatalogImages.forEach((name, url) ->
+				jdbcTemplate.update("UPDATE ingredient_catalog SET image_url = ? WHERE name = ?", url, name));
+	}
+
+	private void setCatalogImage(String name, String imageUrl) {
+		if (!originalCatalogImages.containsKey(name)) {
+			originalCatalogImages.put(name, jdbcTemplate.queryForObject(
+					"SELECT image_url FROM ingredient_catalog WHERE name = ?", String.class, name));
+		}
+		jdbcTemplate.update("UPDATE ingredient_catalog SET image_url = ? WHERE name = ?", imageUrl, name);
+	}
+
+	private String imageUrlOf(String ingredientName, int ordinal) {
+		return jdbcTemplate.queryForList("SELECT image_url FROM ingredients WHERE name = ? ORDER BY id",
+				String.class, ingredientName).get(ordinal);
+	}
+
+	@Test
+	void 영수증으로_등록한_재료는_등록_시점_사전_이미지를_저장하고_사전이_바뀌어도_이전_재료는_그대로다() throws Exception {
+		setCatalogImage("양파", "/images/ingredients/onion-v1.png");
+		setCatalogImage("우유", null);
+
+		mockMvc.perform(request("양파", "우유")).andExpect(status().isCreated());
+
+		setCatalogImage("양파", "/images/ingredients/onion-v2.png");
+		mockMvc.perform(receiptRequest("양파", "우유", "000124").cookie(accessToken(userId)))
+				.andExpect(status().isCreated());
+
+		assertThat(imageUrlOf("양파", 0)).isEqualTo("/images/ingredients/onion-v1.png");
+		assertThat(imageUrlOf("양파", 1)).isEqualTo("/images/ingredients/onion-v2.png");
+		// 사전에 이미지가 없으면 스냅샷도 없고 응답은 카테고리 이미지로 대체한다.
+		assertThat(imageUrlOf("우유", 0)).isNull();
+		mockMvc.perform(get("/api/v1/user/ingredients").cookie(accessToken(userId)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[?(@.name == '양파')].imageUrl").value(
+						org.hamcrest.Matchers.containsInAnyOrder("/images/ingredients/onion-v1.png",
+								"/images/ingredients/onion-v2.png")))
+				.andExpect(jsonPath("$.items[?(@.name == '우유')].imageUrl").value(
+						org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("/images/categories/dairy-egg.png"))));
 	}
 
 	private MockMultipartHttpServletRequestBuilder request(String selectedName, String otherName) {

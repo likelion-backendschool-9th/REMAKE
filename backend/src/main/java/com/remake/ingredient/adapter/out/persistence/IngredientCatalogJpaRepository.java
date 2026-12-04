@@ -1,5 +1,6 @@
 package com.remake.ingredient.adapter.out.persistence;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,6 +13,8 @@ interface IngredientCatalogJpaRepository extends JpaRepository<IngredientCatalog
 	List<String> findCatalogNames();
 
 	Optional<IngredientCatalogJpaEntity> findByName(String name);
+
+	List<IngredientCatalogJpaEntity> findByNameIn(Collection<String> names);
 
 	List<IngredientCatalogJpaEntity> findByCategoryId(Long categoryId);
 }

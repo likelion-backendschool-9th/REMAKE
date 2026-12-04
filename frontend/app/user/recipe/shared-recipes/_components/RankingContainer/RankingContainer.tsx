@@ -23,7 +23,8 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { useSharedRankingQuery } from "@/lib/queries/shared-recipes";
 
-import { formatIngredientSummary, RECIPE_HOME_PATH, sharedRecipePath } from "../../../_lib/recipe";
+import { IngredientSummary } from "../../../_components/IngredientSummary/IngredientSummary";
+import { RECIPE_HOME_PATH, sharedRecipePath } from "../../../_lib/recipe";
 import {
   formatSharedAgo,
   RANKING_SORT_LABEL,
@@ -49,6 +50,8 @@ type RankingContainerProps = {
   initialQuery?: string;
   /** 지금 시각(최신순 "N분 전"). 미리보기용, 기본은 화면을 연 시각 */
   now?: string;
+  /** 처음부터 정렬 시트를 열어 둔다. 미리보기용(p4.1.4-정렬) */
+  initialSortOpen?: boolean;
 };
 
 /**
@@ -129,6 +132,7 @@ function PreviewRankingContainer({
   initialSort = "popular",
   initialQuery = "",
   now,
+  initialSortOpen,
 }: Omit<RankingContainerProps, "live">) {
   const [sort, setSort] = useState<RankingSort>(initialSort);
   const [query, setQuery] = useState(initialQuery);
@@ -150,6 +154,7 @@ function PreviewRankingContainer({
       onQueryChange={setQuery}
       onSortChange={setSort}
       now={now}
+      initialSortOpen={initialSortOpen}
     />
   );
 }
@@ -166,6 +171,7 @@ function RankingView({
   onRetry,
   isFetching = false,
   loadMore,
+  initialSortOpen = false,
 }: {
   ranking?: RankingPage;
   sort: RankingSort;
@@ -178,8 +184,9 @@ function RankingView({
   onRetry?: () => void;
   isFetching?: boolean;
   loadMore?: ReactNode;
+  initialSortOpen?: boolean;
 }) {
-  const [isSortOpen, setIsSortOpen] = useState(false);
+  const [isSortOpen, setIsSortOpen] = useState(initialSortOpen);
   const router = useRouter();
   return (
     <>
@@ -241,7 +248,8 @@ function RankingView({
       <SelectSheet
         isOpen={isSortOpen}
         onClose={() => setIsSortOpen(false)}
-        title="레시피 정렬"
+        // 피그마 p4.1.4-이번 주 레시피 랭킹-바텀 시트(6353-4794): 제목 "정렬", 인기순·최신순 라디오 + 확인
+        title="정렬"
         options={RANKING_SORT_VALUES.map((value) => ({ value, label: RANKING_SORT_LABEL[value] }))}
         defaultValues={[sort]}
         onConfirm={([value]) => {
@@ -272,7 +280,7 @@ function RankingList({
     // 피그마 p4.1.4-이번 주 레시피 랭킹-검색 결과 없음. 검색 없이 비었을 때 문구는 피그마에 없어 따로 둔다
     return (
       <EmptyState className={styles.empty}>
-        {keyword ? `'${keyword}' 검색 결과가 없어요` : "이번 주 공유된 레시피가 아직 없어요"}
+        {keyword ? `'${keyword}' 검색 결과가 없어요` : "표시할 공유 레시피가 없어요"}
       </EmptyState>
     );
   }
@@ -302,9 +310,11 @@ function RankingList({
             </span>
             <span className={styles.text}>
               <span className={styles.name}>{item.title}</span>
-              <span className={styles.ingredients}>
-                {formatIngredientSummary(item.ingredientSummary, item.extraIngredientCount)}
-              </span>
+              <IngredientSummary
+                className={styles.ingredients}
+                summary={item.ingredientSummary}
+                extraCount={item.extraIngredientCount}
+              />
             </span>
             {sort === "latest" ? (
               <span className={styles.ago}>{formatSharedAgo(item.sharedAt, now)}</span>
@@ -318,7 +328,7 @@ function RankingList({
   );
 }
 
-/** 순위 칸: "1위"(1~3위 굵게) / 최신순은 "—" */
+/** 순위 칸: "1위"(1~3위 굵게) / 저장 0건 추가 글·최신순은 "—" */
 function RankCell({ item }: { item: RankingItem }) {
   if (item.rank === null) {
     return (

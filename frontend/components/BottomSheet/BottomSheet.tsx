@@ -13,6 +13,7 @@ type BottomSheetProps = {
   isOpen: boolean;
   onClose: () => void;
   title: string;
+  truncateTitle?: boolean;
   children: ReactNode;
   /** 시트 아래 버튼 영역. 예: <Button>확인</Button> */
   footer?: ReactNode;
@@ -31,6 +32,7 @@ export function BottomSheet({
   isOpen,
   onClose,
   title,
+  truncateTitle = false,
   children,
   footer,
   isHeaderHidden = false,
@@ -61,7 +63,12 @@ export function BottomSheet({
               {title}
             </h2>
           ) : (
-            <SheetHeader title={title} titleId={titleId} onClose={onClose} />
+            <SheetHeader
+              title={title}
+              titleId={titleId}
+              onClose={onClose}
+              truncateTitle={truncateTitle}
+            />
           )}
           <div className={styles.body}>{children}</div>
         </div>

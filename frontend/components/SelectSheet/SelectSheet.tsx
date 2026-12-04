@@ -15,6 +15,7 @@ type SelectSheetProps<T extends string> = {
   isOpen: boolean;
   onClose: () => void;
   title: string;
+  truncateTitle?: boolean;
   options: readonly Option<T>[];
   /** 열 때 미리 골라 둘 값. 단일 선택이면 0~1개 */
   defaultValues: readonly T[];
@@ -40,6 +41,7 @@ export function SelectSheet<T extends string>({
   isOpen,
   onClose,
   title,
+  truncateTitle = false,
   options,
   defaultValues,
   onConfirm,
@@ -73,6 +75,7 @@ export function SelectSheet<T extends string>({
       isOpen={isOpen}
       onClose={onClose}
       title={title}
+      truncateTitle={truncateTitle}
       footer={
         <Button
           tone={tone}

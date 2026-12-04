@@ -29,6 +29,8 @@ import com.remake.mealplan.application.port.out.MealPlanJobQueuePort;
 import com.remake.mealplan.domain.AllergenIngredients;
 import com.remake.mealplan.domain.FridgeStock;
 import com.remake.mealplan.domain.MealPlan;
+import com.remake.mealplan.domain.MealPlanCoreIngredients;
+import com.remake.mealplan.domain.MealPlanMainPortion;
 import com.remake.mealplan.domain.MealPlanSlot;
 import com.remake.mealplan.domain.MealPlanStatus;
 import com.remake.mealplan.domain.MealPlanTrimmer;
@@ -195,7 +197,8 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 
 		MealPlanAiRequest aiRequest = new MealPlanAiRequest(plan.purpose(), plan.servings(), schedule, available,
 				excludedAllergens);
-		TrimmedPlan chosen = trim(schedule, generateWithRetry(job, schedule, aiRequest), fridge, ledger);
+		TrimmedPlan chosen = trim(schedule, generateWithRetry(job, schedule, aiRequest), fridge, ledger,
+				plan.servings(), job.mealPlanId());
 		if (shouldRetryShort(job, chosen)) {
 			chosen = longerAfterShortRetry(job, schedule, aiRequest, fridge, ledger, chosen);
 		}
@@ -216,17 +219,46 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 				fridge);
 	}
 
-	/** 냉장고 연결을 고친 뒤, 재고로 만들 수 있는 날까지 자른다. 장부는 바뀌지 않는다. */
+	/**
+	 * 냉장고 연결을 고치고 끼니 기준(주재료 n인분·재료 3가지)을 못 지킨 칸을 "못 만듦"으로 바꾼 뒤(skipIncompleteSlots), 재고로
+	 * 만들 수 있는 날까지 자른다. 장부는 바뀌지 않는다. 처음 결과와 다시 만든 결과에 똑같이 써서, 양을 줄이거나 재료 하나로 길게
+	 * 만든 결과가 더 긴 쪽으로 뽑히지 않게 한다.
+	 */
 	private static TrimmedPlan trim(MealSchedule schedule, List<GeneratedMealSlot> checked, List<FridgeStock> fridge,
-			StockLedger ledger) {
-		List<GeneratedMealSlot> generated = checked.stream()
+			StockLedger ledger, int servings, Long mealPlanId) {
+		List<GeneratedMealSlot> normalized = checked.stream()
 				.map(slot -> MealPlanStockReader.normalizeFridgeLinks(slot, fridge))
 				.toList();
+		List<GeneratedMealSlot> generated = skipIncompleteSlots(normalized, fridge, servings, mealPlanId);
 		TrimResult trim = MealPlanTrimmer.trim(schedule,
 				// "못 만듦" 칸은 빠진 칸으로 넘겨 그날에서 자르기가 멈추게 한다
 				generated.stream().filter(slot -> !slot.skipped()).map(GeneratedMealSlot::toPlannedSlot).toList(),
 				ledger);
-		return new TrimmedPlan(withReservedIngredients(generated, trim), trim);
+		if (trim.stop() != TrimResult.Stop.COMPLETE) {
+			// 일수가 왜 줄었는지 운영·실측에서 알 수 있게 남긴다(재료 이름 대신 냉장고 id, StockLedger.explainDay)
+			log.info("식단표 자르기 멈춤 mealPlanId={} days={} stop={} detail={}", mealPlanId, trim.generatedDays(),
+					trim.stop(), trim.stopDetail());
+		}
+		return new TrimmedPlan(withReservedIngredients(generated, trim), trim,
+				stoppedByServerCheck(schedule, normalized, generated, trim));
+	}
+
+	/**
+	 * 서버 끼니 기준 때문에 멈췄는지: 멈춘 날에 AI는 레시피를 보냈는데 서버가 "못 만듦"으로 바꾼 칸이 있다.
+	 * AI가 직접 "못 만듦"으로 보낸 칸만 있으면 재료가 정말 모자란 것이라 아니다.
+	 */
+	private static boolean stoppedByServerCheck(MealSchedule schedule, List<GeneratedMealSlot> before,
+			List<GeneratedMealSlot> after, TrimResult trim) {
+		if (trim.stop() != TrimResult.Stop.SKIPPED_BY_AI) {
+			return false;
+		}
+		LocalDate stopDate = schedule.startDate().plusDays(trim.generatedDays());
+		for (int i = 0; i < before.size(); i++) {
+			if (before.get(i).date().equals(stopDate) && !before.get(i).skipped() && after.get(i).skipped()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -247,7 +279,8 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 	/**
 	 * 짧은 식단표를 다시 만들지. 모두 맞아야 한다.
 	 * <ul>
-	 * <li>재고(장부)가 모자라 잘렸다. AI가 "못 만듦"으로 보낸 경우는 재료가 정말 모자란 것이라 다시 불러도 같다.</li>
+	 * <li>재고(장부)가 모자라 잘렸거나, 서버 끼니 기준(주재료 n인분·재료 3가지)으로 바꾼 칸에서 잘렸다(#556, 12-04 실측에서
+	 * 15칸 중 8칸이 걸려 1일이 됐는데 다시 만들지 않았다). AI가 "못 만듦"으로 보낸 경우는 재료가 정말 모자란 것이라 다시 불러도 같다.</li>
 	 * <li>만든 일수가 최대 일수의 절반 미만이다(5일이면 0~2일, 7일이면 0~3일, 0일 포함).</li>
 	 * <li>접수 + 120초까지 shortRetryMinRemaining(40초) 이상 남았다. generateOnce가 최대 35초라 제한 시각 전에 끝난다.</li>
 	 * <li>대기열에 기다리는 작업이 없다. 있으면 다시 만드는 시간만큼 다른 회원 작업이 늦어져 120초에 걸릴 수 있다.</li>
@@ -255,7 +288,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 	 */
 	private boolean shouldRetryShort(MealPlanGenerationJob job, TrimmedPlan plan) {
 		TrimResult trim = plan.trim();
-		return trim.stoppedByStock()
+		return (trim.stoppedByStock() || plan.stoppedByServerCheck())
 				&& trim.generatedDays() * 2 < job.maxDays()
 				&& !clock.instant().plus(shortRetryMinRemaining).isAfter(job.deadline())
 				&& !jobQueuePort.hasWaitingJobs();
@@ -272,7 +305,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 		try {
 			TrimmedPlan second = trim(schedule,
 					check(schedule, aiRequest, generateMealPlanAiPort.generateOnce(aiRequest), job.mealPlanId()), fridge,
-					ledger);
+					ledger, aiRequest.servings(), job.mealPlanId());
 			int secondDays = second.trim().generatedDays();
 			log.info("식단표 다시 만들기 결과 mealPlanId={} days={}→{}", job.mealPlanId(), firstDays, secondDays);
 			return secondDays > firstDays ? second : first;
@@ -286,8 +319,50 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 		}
 	}
 
-	/** AI 응답(냉장고 연결을 고친 것)과 그 자르기 결과. */
-	private record TrimmedPlan(List<GeneratedMealSlot> generated, TrimResult trim) {
+	/** AI 응답(냉장고 연결을 고친 것)과 그 자르기 결과, 서버 끼니 기준 때문에 멈췄는지. */
+	private record TrimmedPlan(List<GeneratedMealSlot> generated, TrimResult trim, boolean stoppedByServerCheck) {
+	}
+
+	/**
+	 * 끼니 기준을 못 지킨 칸은 "못 만듦"으로 바꿔 그날에서 자르기가 멈추게 한다(#556). 재고가 모자라면 양을 줄이지 않고 일수를
+	 * 줄이는 규칙(#78)과 같다. AI에 기준을 지시해도 어긴 칸을 막는 안전장치다.
+	 * <ul>
+	 * <li>주재료가 n인분에 못 미침(MealPlanMainPortion.meets)</li>
+	 * <li>양념·물과 쌀·면·빵을 빼고 재료가 3가지보다 적음(MealPlanCoreIngredients.meets, 12-04 사용자 결정, 아침 포함)</li>
+	 * </ul>
+	 */
+	static List<GeneratedMealSlot> skipIncompleteSlots(List<GeneratedMealSlot> slots, List<FridgeStock> fridge,
+			int servings, Long mealPlanId) {
+		Map<Long, FridgeStock> fridgeById = fridge.stream()
+				.collect(Collectors.toMap(FridgeStock::ingredientId, Function.identity(), (first, second) -> first));
+		List<String> thin = new ArrayList<>();
+		List<String> few = new ArrayList<>();
+		List<GeneratedMealSlot> result = new ArrayList<>(slots.size());
+		for (GeneratedMealSlot slot : slots) {
+			if (slot.skipped()) {
+				result.add(slot);
+				continue;
+			}
+			boolean mainOk = MealPlanMainPortion.meets(slot.ingredients(), fridgeById, servings);
+			boolean countOk = MealPlanCoreIngredients.meets(slot.ingredients(), fridgeById);
+			if (!mainOk) {
+				thin.add(slot.date() + " " + slot.mealType());
+			}
+			if (!countOk) {
+				few.add(slot.date() + " " + slot.mealType());
+			}
+			result.add(mainOk && countOk ? slot : GeneratedMealSlot.skipped(slot.date(), slot.mealType()));
+		}
+		// 자르기 로그에는 AI가 보낸 "못 만듦" 칸과 똑같이 빠진 끼니로 보이므로 어느 칸인지 남긴다
+		if (!thin.isEmpty()) {
+			log.info("주재료가 인분보다 적은 칸을 못 만든 칸으로 봄 mealPlanId={} slots={} servings={} at={}", mealPlanId,
+					thin.size(), servings, thin);
+		}
+		if (!few.isEmpty()) {
+			log.info("재료가 {}가지보다 적은 칸을 못 만든 칸으로 봄 mealPlanId={} slots={} at={}", MealPlanCoreIngredients.MIN,
+					mealPlanId, few.size(), few);
+		}
+		return result;
 	}
 
 	/**

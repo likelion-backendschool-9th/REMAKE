@@ -35,6 +35,7 @@ export type IngredientDraft = {
 /** API 13 응답 중 수정 화면이 쓰는 값 */
 export type IngredientDetail = {
   id: number;
+  imageUrl?: string;
   name: string;
   categoryCode: CategoryCode;
   storage: StorageCode;

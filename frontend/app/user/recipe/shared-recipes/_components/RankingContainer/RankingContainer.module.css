@@ -111,18 +111,15 @@
   min-width: 0;
 }
 
-.name,
-.ingredients {
+.name {
   overflow: hidden;
+  color: var(--color-text-title);
+  font: var(--font-content);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.name {
-  color: var(--color-text-title);
-  font: var(--font-content);
-}
-
+/* 재료는 말줄임 없이 이름만 자르고 "+N"으로 끝난다 */
 .ingredients {
   color: var(--color-text-sub);
   font: var(--font-content-regular);
