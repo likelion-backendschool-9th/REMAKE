@@ -38,10 +38,11 @@ class UserSanctionCheckService implements CheckUserSanctionUseCase {
 		if (cached.isPresent()) {
 			return cached.get();
 		}
+		long generation = accountBanCache.generation(userId);
 		Optional<ActiveAccountBan> ban = sanctions.findActiveAccountBan(userId, now);
 		boolean suspended = ban.isPresent();
 		LocalDateTime endsAt = ban.map(ActiveAccountBan::endsAt).orElse(null);
-		accountBanCache.put(userId, suspended, endsAt, instant);
+		accountBanCache.putIfGeneration(userId, generation, suspended, endsAt, instant);
 		return suspended;
 	}
 

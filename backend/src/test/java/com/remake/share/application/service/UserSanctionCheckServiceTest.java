@@ -83,4 +83,20 @@ class UserSanctionCheckServiceTest {
 		verify(sanctions, times(1)).findActiveAccountBan(eq(1L), any());
 		verify(sanctions, never()).existsActive(any(), any(), any());
 	}
+
+	@Test
+	void 조회_중_evict되면_옛_미정지를_캐시에_넣지_않는다() {
+		LocalDateTime now = LocalDateTime.now(clock);
+		when(sanctions.findActiveAccountBan(1L, now)).thenAnswer(invocation -> {
+			service.evictAccountBanCache(1L);
+			return Optional.empty();
+		});
+
+		assertThat(service.isAccountSuspended(1L)).isFalse();
+
+		when(sanctions.findActiveAccountBan(1L, now))
+				.thenReturn(Optional.of(new ActiveAccountBan(null)));
+		assertThat(service.isAccountSuspended(1L)).isTrue();
+		verify(sanctions, times(2)).findActiveAccountBan(eq(1L), any());
+	}
 }

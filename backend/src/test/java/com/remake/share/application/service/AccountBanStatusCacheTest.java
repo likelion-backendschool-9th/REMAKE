@@ -67,4 +67,27 @@ class AccountBanStatusCacheTest {
 
 		assertThat(cache.get(1L, now.plusYears(1), instant.plus(Duration.ofSeconds(1)))).contains(true);
 	}
+
+	@Test
+	void 기간_정지_항목을_영구_정지가_대체하면_종료_시각_해제로_덮지_않는다() {
+		LocalDateTime endsAt = LocalDateTime.parse("2026-12-04T09:10:00");
+		Instant cachedAt = Instant.parse("2026-12-04T00:00:00Z");
+		cache.put(1L, true, endsAt, cachedAt);
+		cache.put(1L, true, null, cachedAt.plusSeconds(1));
+
+		// endsAt이 지난 now여도 영구 정지(endsAt null)는 true를 유지한다(replace로 옛 항목만 지움)
+		assertThat(cache.get(1L, endsAt.plusMinutes(1), cachedAt.plusSeconds(2))).contains(true);
+	}
+
+	@Test
+	void 세대가_바뀌면_옛_조회_결과는_넣지_않는다() {
+		LocalDateTime now = LocalDateTime.parse("2026-12-04T09:00:00");
+		Instant instant = Instant.parse("2026-12-04T00:00:00Z");
+		long generation = cache.generation(1L);
+		cache.evict(1L);
+
+		cache.putIfGeneration(1L, generation, false, null, instant);
+
+		assertThat(cache.get(1L, now, instant)).isEmpty();
+	}
 }
