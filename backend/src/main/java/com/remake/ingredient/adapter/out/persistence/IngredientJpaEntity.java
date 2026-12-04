@@ -67,6 +67,10 @@ class IngredientJpaEntity extends BaseTimeEntity {
 	// 구매 금액(원). 직접 추가했고 입력하지 않았으면 null
 	private Long price;
 
+	// 등록 또는 이름 수정 때 선택한 사전 이미지. null이면 카테고리 이미지를 쓴다.
+	@Column(length = 500)
+	private String imageUrl;
+
 	/** 새 재료를 저장하려고 도메인 객체에서 엔티티를 만든다. */
 	static IngredientJpaEntity from(Ingredient ingredient) {
 		IngredientJpaEntity entity = new IngredientJpaEntity();
@@ -86,10 +90,11 @@ class IngredientJpaEntity extends BaseTimeEntity {
 		this.amount = ingredient.amount();
 		this.initialAmount = ingredient.initialAmount();
 		this.price = ingredient.price();
+		this.imageUrl = ingredient.imageUrl();
 	}
 
 	Ingredient toDomain() {
 		return Ingredient.restore(id, userId, categoryId, receiptItemId, name, storage, expirationDate,
-				amount, initialAmount, unit, price);
+				amount, initialAmount, unit, price, imageUrl);
 	}
 }
