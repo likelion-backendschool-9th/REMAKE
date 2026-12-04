@@ -142,10 +142,16 @@ public class AccountDeletionService
 		return saved.expiresAt();
 	}
 
+	/**
+	 * 계정 삭제. 회원 행을 잠그고 시작해 같은 회원의 동시 삭제 요청을 한 줄로 세운다(#192 AUTH-59).
+	 * 늦은 요청은 앞 요청이 커밋된 뒤 탈퇴한 회원을 보고 401 UNAUTHORIZED로 끝난다(500·부분 삭제 없음).
+	 */
 	@Override
 	@Transactional
 	public void delete(DeleteAccountUseCase.Command command) {
-		User user = requireActiveUser(command.userId());
+		User user = loadUserPort.findByIdForUpdate(command.userId())
+				.filter(User::isActive)
+				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 		DeletionMethod method = command.method();
 		if (method == null) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "삭제 확인 방식을 보내 주세요.");

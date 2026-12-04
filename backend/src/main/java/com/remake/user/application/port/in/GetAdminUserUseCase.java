@@ -14,7 +14,8 @@ public interface GetAdminUserUseCase {
 
 	/**
 	 * todayRemaining은 오늘 기본 생성 횟수의 남은 수, rewardRemaining은 만료 전 보상 잔여다.
-	 * blocked는 지금 유효한 계정 정지(ACCOUNT_BAN) 제재가 있다는 뜻이며, 이때 운영자는 횟수를 조정할 수 없다.
+	 * blocked는 지금 유효한 계정 정지(ACCOUNT_BAN) 제재가 있다는 뜻이며, 이때·탈퇴(deletedAt) 회원은
+	 * 횟수를 조정할 수 없다(API 70은 QUOTA_ADJUST_NOT_ALLOWED).
 	 */
 	record AdminUserQuota(int todayRemaining, int rewardRemaining, boolean blocked) { }
 

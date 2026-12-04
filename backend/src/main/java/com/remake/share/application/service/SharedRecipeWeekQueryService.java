@@ -12,7 +12,7 @@ import com.remake.share.domain.SharedRecipe;
 
 import lombok.RequiredArgsConstructor;
 
-/** 게시(SharedRecipePublishingService)의 ALREADY_SHARED 검사와 같은 기준. 숨긴 글도 이번 주 공유로 센다. */
+/** 게시(SharedRecipePublishingService)의 ALREADY_SHARED 검사와 같은 기준. 공개·숨김 글은 세고 삭제 글은 제외해 같은 주 재공유를 허용한다(#564). */
 @Service
 @RequiredArgsConstructor
 class SharedRecipeWeekQueryService implements CheckRecipeSharedThisWeekUseCase {

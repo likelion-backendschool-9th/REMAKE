@@ -17,11 +17,39 @@
   padding: var(--space-8) var(--layout-gutter) 1.5rem;
 }
 
-/* 마트: 배지 44 + 간격 12 + 이름(Remake/display·text/strong). 스켈레톤은 간격 10 */
+/* 마트: 배지 44 + 간격 12 + 이름(Remake/display·text/strong). 스켈레톤은 간격 10.
+   OCR이 못 읽었으면 눌러서 고친다(버튼): 배지 없이 "매장 정보를 읽을 수 없습니다"(text/title) + 간격 10 + 연필 20 */
 .store {
   display: flex;
   align-items: center;
   gap: var(--space-12);
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.store {
+  cursor: pointer;
+}
+
+.store[data-empty] {
+  gap: var(--space-10);
+}
+
+.store:disabled {
+  cursor: default;
+}
+
+.store:focus-visible,
+.purchase:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
 }
 
 .store[data-skeleton] {
@@ -35,8 +63,15 @@
   overflow-wrap: anywhere;
 }
 
-.storeName[data-empty] {
-  color: var(--color-text-sub);
+.store[data-empty] .storeName {
+  color: var(--color-text-title);
+}
+
+.storePen {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-text-title);
 }
 
 /* 구매일: 이름 48(text/sub) + 간격 12 + 값(text/title), Remake/content */
@@ -60,6 +95,39 @@
 .fact dd {
   margin: 0;
   color: var(--color-text-title);
+}
+
+/* 구매일 값: 눌러서 고친다(버튼). 못 읽었으면 "현재 구매일을 읽을 수 없습니다" + 간격 7 + 연필 14 */
+.purchase {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.purchase:disabled {
+  cursor: default;
+}
+
+.purchasePen {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* 구분선(border/default) 아래 식재료 금액: "식재료 금액" Remake/subheader·text/title, 금액 Remake/display·text/strong */

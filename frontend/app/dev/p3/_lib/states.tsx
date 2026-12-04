@@ -45,6 +45,15 @@ const ITEM_SHEETS = [
 ] as const;
 const NOTICE = { message: "당근의 소비기한이 임박했어요!", unreadCount: 2 };
 const TODAY = "2026-11-24";
+/** 피그마 p3.3-ocr 결과-구매일, 매장명 읽지 못했을 경우: 매장명·구매일·매장 코드가 비었다 */
+const INFO_MISSING_RESULT = {
+  ...SAMPLE_SCAN_RESULT,
+  storeName: null,
+  storeCode: null,
+  purchasedOn: null,
+  purchasedTime: null,
+  ocrMissing: { storeName: true, purchase: true },
+};
 
 export const P3_STATES: PreviewState[] = [
   {
@@ -125,6 +134,28 @@ export const P3_STATES: PreviewState[] = [
         }}
         today={TODAY}
       />
+    ),
+  },
+  {
+    slug: "result-info-missing",
+    label: "p3.3-ocr 결과-구매일, 매장명 읽지 못했을 경우 (등록 버튼 꺼짐)",
+    route: RESULT_ROUTE,
+    render: () => <ReceiptResultContainer result={INFO_MISSING_RESULT} today={TODAY} />,
+  },
+  {
+    slug: "result-store-edit",
+    label: "p3.3-ocr 결과-매장명 읽지 못했을 경우-수정",
+    route: RESULT_ROUTE,
+    render: () => (
+      <ReceiptResultContainer result={INFO_MISSING_RESULT} today={TODAY} initialSheet="store" />
+    ),
+  },
+  {
+    slug: "result-purchase-edit",
+    label: "p3.3-ocr 결과-구매일 읽지 못했을 경우-수정",
+    route: RESULT_ROUTE,
+    render: () => (
+      <ReceiptResultContainer result={INFO_MISSING_RESULT} today={TODAY} initialSheet="purchase" />
     ),
   },
   {

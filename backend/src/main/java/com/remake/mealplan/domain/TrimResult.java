@@ -8,15 +8,17 @@ import java.util.Objects;
  *
  * @param generatedDays 시작일부터 만든 일수. 0이면 하루도 못 만든 것(MEAL_PLAN_NO_INGREDIENTS)
  * @param shortages     남긴 날의 칸에서 냉장고에 없는 재료(장바구니에 담을 것). 칸마다 따로, 합치지 않는다
+ * @param slots         남긴 날의 칸(날짜·끼니 순). 재료의 냉장고 id는 장부가 실제로 배정한 줄이다(같은 이름 다른 줄로 넘긴 경우 그 줄)
  * @param stop          자르기가 어디서 왜 멈췄는지
  */
-public record TrimResult(int generatedDays, List<Shortage> shortages, Stop stop) {
+public record TrimResult(int generatedDays, List<Shortage> shortages, List<PlannedSlot> slots, Stop stop) {
 
 	public TrimResult {
 		if (generatedDays < 0) {
 			throw new IllegalArgumentException("만든 일수는 0 이상이어야 합니다.");
 		}
 		shortages = List.copyOf(shortages);
+		slots = List.copyOf(slots);
 		Objects.requireNonNull(stop, "stop");
 	}
 

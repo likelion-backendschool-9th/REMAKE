@@ -23,6 +23,7 @@ import { useProfileQuery } from "@/lib/queries/profile";
 import { type GenerateRecipeVariables, useGenerateRecipeMutation } from "@/lib/queries/recipes";
 
 import { RecipeGenerationStatus } from "../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
+import { markRecipeQuotaNotice } from "../../../_lib/quota-notice";
 import { recipeResultPath } from "../../../_lib/recipe";
 import {
   COOK_TIMES,
@@ -121,6 +122,7 @@ export function CustomRecipeContainer({
         defaults={resolvedDefaults}
         live={live}
         supplementEnabled={profile?.recipeSupplementEnabled ?? false}
+        isPremium={profile?.plan === "PREMIUM"}
         {...rest}
       />
     );
@@ -165,6 +167,7 @@ function CustomRecipeForm({
   defaults,
   live = false,
   supplementEnabled = false,
+  isPremium = false,
   initialPanel = null,
   initialIngredientIds = [],
   initialAllergens = [],
@@ -172,6 +175,8 @@ function CustomRecipeForm({
   defaults: CustomRecipeDefaults;
   /** E39 supplement_enabled(프로필의 재료 보충 설정) */
   supplementEnabled?: boolean;
+  /** 프리미엄이면 횟수 소진 화면에 구독 안내를 두지 않는다(API 5 plan) */
+  isPremium?: boolean;
 }) {
   const router = useRouter();
   const generateMutation = useGenerateRecipeMutation();
@@ -240,6 +245,8 @@ function CustomRecipeForm({
           abortControllerRef.current = null;
           activeRef.current = false;
           setIsGenerating(false);
+          // 결과 화면에서 남은 횟수 토스트(0회면 스낵바)를 한 번 띄운다
+          markRecipeQuotaNotice(data.id);
           router.push(recipeResultPath(data.id));
         },
         onError: (error) => {
@@ -300,6 +307,7 @@ function CustomRecipeForm({
           error={generationError}
           onRetry={lastRequest ? () => startGeneration(lastRequest) : undefined}
           onBack={leaveGeneration}
+          isPremium={isPremium}
         />
       )}
 

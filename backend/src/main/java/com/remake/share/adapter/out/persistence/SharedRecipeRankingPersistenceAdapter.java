@@ -3,6 +3,8 @@ package com.remake.share.adapter.out.persistence;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -21,19 +23,22 @@ import lombok.RequiredArgsConstructor;
 class SharedRecipeRankingPersistenceAdapter implements LoadSharedRecipeRankingPort {
 	/** 제안: 저장 수 동점은 먼저 공유한 글 우선. 같은 공유 시각은 ID로 순서를 고정한다. */
 	private static final String POPULAR_ORDER = "weekly_save_count DESC, created_at ASC, id ASC";
-	private static final String POPULAR = """
+	private static final String COUNTS = """
 			WITH counts AS (
 				SELECT p.id, p.recipe_id, p.title, p.created_at, p.image_key, p.edited_at, COUNT(s.id) AS weekly_save_count
 				FROM shared_recipes p
 				JOIN recipes r ON r.id = p.recipe_id
 				LEFT JOIN saved_recipes s ON s.shared_recipe_id = p.id
-					AND s.saved_at >= :weekStart AND s.saved_at <= :now
+					AND s.saved_at >= :weekStart AND s.saved_at < :weekEnd AND s.saved_at <= :now
 					AND (NOT :excludeOwn OR s.user_id <> r.user_id)
 				WHERE p.status = 'VISIBLE'
 				GROUP BY p.id
-				HAVING COUNT(s.id) > 0
-			), ranked AS (
+			)
+			""";
+	private static final String POPULAR = COUNTS + """
+			, ranked AS (
 				SELECT counts.*, ROW_NUMBER() OVER (ORDER BY %s) AS rank_no FROM counts
+				WHERE weekly_save_count > 0
 			)
 			""".formatted(POPULAR_ORDER);
 	private static final String SEARCH = "strpos(lower(title), lower(:query)) > 0";
@@ -41,7 +46,7 @@ class SharedRecipeRankingPersistenceAdapter implements LoadSharedRecipeRankingPo
 
 	@Override
 	public Page<Row> popular(LocalDateTime weekStart, LocalDateTime now, String query, int page, int size) {
-		var params = parameters(query, page, size).addValue("weekStart", weekStart).addValue("now", now)
+		var params = parameters(query, page, size).addValue("weekStart", weekStart).addValue("weekEnd", weekStart.plusWeeks(1)).addValue("now", now)
 				.addValue("previousWeek", weekStart.toLocalDate().minusWeeks(1))
 				.addValue("excludeOwn", SharedRecipeRankingPolicy.EXCLUDE_OWN_SAVES)
 				.addValue("limit", SharedRecipeRankingPolicy.POPULAR_LIMIT);
@@ -57,6 +62,67 @@ class SharedRecipeRankingPersistenceAdapter implements LoadSharedRecipeRankingPo
 				ORDER BY p.rank_no LIMIT :size OFFSET :offset
 				""", params, (rs, number) -> row(rs, rs.getInt("rank_no"), rs.getObject("previous_rank", Integer.class)));
 		return new PageImpl<>(rows, PageRequest.of(page, size), total);
+	}
+
+	/** 순위 없는 공개 글은 TOP 100 뒤에 최신순으로 붙이며 TOP 3 조회에는 사용하지 않는다. */
+	@Override
+	public Page<Row> popularListing(LocalDateTime weekStart, LocalDateTime now, String query, int page, int size) {
+		var params = rankingParameters(weekStart, now, query, page, size);
+		String listing = POPULAR + """
+				, listing AS (
+					SELECT * FROM ranked WHERE rank_no <= :limit
+					UNION ALL
+					SELECT counts.*, NULL::bigint AS rank_no FROM counts WHERE weekly_save_count = 0
+				)
+				""";
+		Long total = jdbc.queryForObject(listing + "SELECT COUNT(*) FROM listing WHERE " + SEARCH, params, Long.class);
+		var rows = jdbc.query(listing + """
+				SELECT p.*, previous.rank_no AS previous_rank FROM listing p
+				LEFT JOIN shared_recipe_weekly_ranks previous
+				ON previous.shared_recipe_id = p.id AND previous.week_start = :previousWeek
+				WHERE
+				""" + SEARCH + """
+				 ORDER BY p.rank_no ASC NULLS LAST, p.created_at DESC, p.id DESC LIMIT :size OFFSET :offset
+				""", params, (rs, number) -> row(rs, (rs.getObject("rank_no") == null ? null : rs.getInt("rank_no")), rs.getObject("previous_rank", Integer.class)));
+		return new PageImpl<>(rows, PageRequest.of(page, size), total);
+	}
+
+	private static final String UNRANKED = """
+			 FROM counts WHERE weekly_save_count = 0 AND created_at <= :publishedBefore
+			 AND NOT EXISTS (SELECT 1 FROM shared_ranking_snapshot_items i
+				 WHERE i.snapshot_id = :snapshot AND i.shared_recipe_id = counts.id)
+			 AND
+			""" + SEARCH;
+
+	@Override
+	public List<Row> unrankedAfter(LocalDateTime weekStart, LocalDateTime now, LocalDateTime publishedBefore,
+			String query, UUID snapshotId, LocalDateTime sharedAt, long id, int size) {
+		var params = unrankedParameters(weekStart, now, publishedBefore, query, snapshotId)
+				.addValue("time", sharedAt).addValue("id", id).addValue("size", size);
+		String boundary = sharedAt == null ? "" : " AND (created_at, id) < (:time, :id)";
+		return jdbc.query(COUNTS + "SELECT *" + UNRANKED + boundary
+				+ " ORDER BY created_at DESC, id DESC LIMIT :size", params, (rs, number) -> row(rs, null, null));
+	}
+
+	@Override
+	public long countUnranked(LocalDateTime weekStart, LocalDateTime now, LocalDateTime publishedBefore,
+			String query, UUID snapshotId) {
+		return jdbc.queryForObject(COUNTS + "SELECT COUNT(*)" + UNRANKED,
+				unrankedParameters(weekStart, now, publishedBefore, query, snapshotId), Long.class);
+	}
+
+	private MapSqlParameterSource rankingParameters(LocalDateTime weekStart, LocalDateTime now,
+			String query, int page, int size) {
+		return parameters(query, page, size).addValue("weekStart", weekStart).addValue("weekEnd", weekStart.plusWeeks(1)).addValue("now", now)
+				.addValue("previousWeek", weekStart.toLocalDate().minusWeeks(1))
+				.addValue("excludeOwn", SharedRecipeRankingPolicy.EXCLUDE_OWN_SAVES)
+				.addValue("limit", SharedRecipeRankingPolicy.POPULAR_LIMIT);
+	}
+
+	private MapSqlParameterSource unrankedParameters(LocalDateTime weekStart, LocalDateTime now,
+			LocalDateTime publishedBefore, String query, UUID snapshotId) {
+		return rankingParameters(weekStart, now, query, 0, 1)
+				.addValue("publishedBefore", publishedBefore).addValue("snapshot", snapshotId);
 	}
 
 	@Override

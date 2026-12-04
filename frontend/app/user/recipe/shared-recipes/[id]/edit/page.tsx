@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { EditSharedRecipeContainer } from "./_components/EditSharedRecipeContainer/EditSharedRecipeContainer";
 
 export const metadata: Metadata = {
-  title: "레시피 공유하기",
+  title: "레시피 수정하기",
   robots: { index: false },
 };
 

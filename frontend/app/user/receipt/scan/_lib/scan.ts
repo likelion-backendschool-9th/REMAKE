@@ -39,6 +39,11 @@ export type ScanResult = {
   purchasedTime: string | null;
   receiptNumber: string | null;
   items: ScanItem[];
+  /**
+   * OCR이 못 읽은 칸. 이 칸만 사용자가 고칠 수 있고, OCR이 읽은 매장명·구매일은 고치지 않는다(#321, 12/03 결정).
+   * 사용자가 채운 뒤에도 다시 고칠 수 있게 처음 OCR 결과로 정한다. 없으면(미리보기) 지금 값이 비었는지로 본다
+   */
+  ocrMissing?: { storeName: boolean; purchase: boolean };
 };
 
 /** 최신 API 20 계약. 생성 스키마에 아직 없는 #173 필드는 여기서 보완한다. */
@@ -56,6 +61,7 @@ export function scanResponseToResult(response: ReceiptScanResponse): ScanResult 
     purchasedOn: response.purchasedOn ?? null,
     purchasedTime: response.purchasedTime ?? null,
     receiptNumber: response.receiptNumber ?? null,
+    ocrMissing: { storeName: !response.storeName?.trim(), purchase: !response.purchasedOn },
     items: response.items.map((item) => ({
       ...item,
       amount: item.amount ?? null,
@@ -129,6 +135,66 @@ export function scanItemToDetail(item: ScanItem, index: number): IngredientDetai
 export function formatScanPurchase(purchasedOn: string, purchasedTime: string | null): string {
   const date = dayjs(purchasedOn).format("YYYY. M. D.(ddd)");
   return purchasedTime ? `${date} ${purchasedTime.slice(0, 5)}` : date;
+}
+
+/** 사용자가 고친 매장명 또는 구매일(p3.3 수정 시트, #321) */
+export type ScanInfoEdit =
+  { storeName: string } | { purchasedOn: string; purchasedTime: string | null };
+
+/** 매장명·구매일 수정을 결과에 반영한다. 매장 코드(배지)는 OCR 값을 그대로 두고, 고칠 수 있는 칸(ocrMissing)도 그대로 둔다 */
+export function applyScanInfoEdit(result: ScanResult, info: ScanInfoEdit): ScanResult {
+  return { ...result, ...info };
+}
+
+/** 매장명 직접 입력 최대 글자 수(#321). 서버는 빈 값만 막는다 */
+export const STORE_NAME_MAX = 50;
+
+/**
+ * 구매일 입력 형식(피그마 p3.3-ocr 결과-구매일 수정): "YYMMDD-시간-분", 시간·분은 없어도 된다.
+ * 숫자 키패드에 "-"가 없는 기기도 있어 "2612031430"처럼 붙여 써도 받는다
+ */
+const PURCHASE_INPUT = /^(\d{2})(\d{2})(\d{2})(?:-(\d{1,2})-(\d{1,2})|(\d{2})(\d{2}))?$/;
+export const PURCHASE_FORMAT_MESSAGE = "YYMMDD-시간-분으로 작성해 주세요";
+
+export type PurchaseInputResult =
+  | { purchasedOn: string; purchasedTime: string | null; error?: never }
+  | { error: string; purchasedOn?: never; purchasedTime?: never };
+
+/**
+ * 구매일 입력 "261203-14-30" → purchasedOn "2026-12-03", purchasedTime "14:30"(시간이 없으면 null).
+ * 없는 날짜·시각, 오늘(KST) 이후, 6개월이 지난 날(RECEIPT_TOO_OLD와 같은 기준)은 오류 문구를 돌려준다.
+ * 6개월 기준은 서버가 등록 때 다시 확인한다(domain-rules 3)
+ */
+export function parsePurchaseInput(value: string, today: string): PurchaseInputResult {
+  const match = PURCHASE_INPUT.exec(value.trim());
+  if (!match) return { error: PURCHASE_FORMAT_MESSAGE };
+  const [, yy, mm, dd] = match;
+  const hour = match[4] ?? match[6];
+  const minute = match[5] ?? match[7];
+  const purchasedOn = `20${yy}-${mm}-${dd}`;
+  // 2월 30일처럼 없는 날짜는 다른 날로 넘어가므로 다시 써서 같은지 본다
+  if (dayjs(purchasedOn).format("YYYY-MM-DD") !== purchasedOn) {
+    return { error: "없는 날짜예요" };
+  }
+  if (purchasedOn > today) return { error: "오늘 이후 날짜는 작성할 수 없어요" };
+  if (dayjs(purchasedOn).isBefore(dayjs(today).subtract(6, "month"), "day")) {
+    return { error: "6개월이 지난 영수증은 등록할 수 없어요" };
+  }
+  if (hour === undefined || minute === undefined) return { purchasedOn, purchasedTime: null };
+  const h = Number(hour);
+  const m = Number(minute);
+  if (h > 23 || m > 59) return { error: "없는 시각이에요" };
+  return {
+    purchasedOn,
+    purchasedTime: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`,
+  };
+}
+
+/** 구매일 수정 시트의 처음 값: "2026-11-21" + "14:32" → "261121-14-32". 날짜가 없으면 빈 칸 */
+export function toPurchaseInput(purchasedOn: string | null, purchasedTime: string | null): string {
+  if (!purchasedOn) return "";
+  const date = dayjs(purchasedOn).format("YYMMDD");
+  return purchasedTime ? `${date}-${purchasedTime.slice(0, 2)}-${purchasedTime.slice(3, 5)}` : date;
 }
 
 /** 다 채운 입력 값 → OCR 품목. 필수 값이 비면 null(버튼이 꺼져 있어 보통 오지 않음) */
