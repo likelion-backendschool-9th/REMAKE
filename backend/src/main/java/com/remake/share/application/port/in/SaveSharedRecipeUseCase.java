@@ -5,5 +5,5 @@ public interface SaveSharedRecipeUseCase {
 	UnsaveResult unsave(Long userId, Long sharedRecipeId);
 
 	record SaveResult(long saveCount, boolean saved, int cartAddedCount) { }
-	record UnsaveResult(long saveCount, boolean saved) { }
+	record UnsaveResult(long saveCount, boolean saved, int cartRemovedCount) { }
 }

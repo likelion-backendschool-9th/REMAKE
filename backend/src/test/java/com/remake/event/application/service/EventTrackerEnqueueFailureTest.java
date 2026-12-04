@@ -16,6 +16,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.remake.event.application.port.in.EventTrackCommand;
+import com.remake.event.application.port.out.LoadClientContextPort;
 import com.remake.event.domain.EventName;
 import com.remake.event.domain.EventRecord;
 import com.remake.event.domain.Screen;
@@ -28,7 +29,8 @@ class EventTrackerEnqueueFailureTest {
 		doThrow(new RejectedExecutionException("queue full")).when(writeService).saveAsync(any(EventRecord.class));
 		EventTrackerService tracker = new EventTrackerService(
 				writeService,
-				Clock.fixed(Instant.parse("2026-03-04T01:00:00Z"), ZoneId.of("Asia/Seoul")));
+				Clock.fixed(Instant.parse("2026-03-04T01:00:00Z"), ZoneId.of("Asia/Seoul")),
+				() -> LoadClientContextPort.ClientContext.NONE);
 
 		assertThatCode(() -> tracker.track(
 				EventName.RECEIPT_SAVED,
@@ -51,7 +53,8 @@ class EventTrackerEnqueueFailureTest {
 		doThrow(new RejectedExecutionException("queue full")).when(writeService).saveAsync(any(EventRecord.class));
 		EventTrackerService tracker = new EventTrackerService(
 				writeService,
-				Clock.fixed(Instant.parse("2026-03-04T01:00:00Z"), ZoneId.of("Asia/Seoul")));
+				Clock.fixed(Instant.parse("2026-03-04T01:00:00Z"), ZoneId.of("Asia/Seoul")),
+				() -> LoadClientContextPort.ClientContext.NONE);
 
 		TransactionSynchronizationManager.initSynchronization();
 		try {

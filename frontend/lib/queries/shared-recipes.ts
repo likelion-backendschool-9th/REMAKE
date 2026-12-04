@@ -8,7 +8,8 @@ import {
 } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api/client";
-import { FIRST_PAGE, flattenPages, getNextPageParam } from "@/lib/api/paging";
+import { isApiError } from "@/lib/api/errors";
+import { FIRST_PAGE, flattenPages, getNextPageParam, PAGE_SIZE } from "@/lib/api/paging";
 import type { components } from "@/lib/api/schema";
 import { env } from "@/lib/env";
 
@@ -20,6 +21,8 @@ export type SharedRecipeData = components["schemas"]["SharedRecipeDetail"];
 export type SharedRecipeUpdateResult = components["schemas"]["UpdatedSharedRecipe"];
 export type SharedReportReason = components["schemas"]["ReportSharedRecipeRequest"]["reason"];
 type SharedRankingData = components["schemas"]["Ranking"];
+type MySharedRecipesPage = components["schemas"]["PageResponseMySharedRecipeItem"];
+export type MySharedRecipeItem = components["schemas"]["MySharedRecipeItem"];
 export type SharedRankingSort = "popular" | "latest";
 /** 랭킹은 정렬에 관계없이 10개씩 더 불러온다. */
 const RANKING_PAGE_SIZE = 10;
@@ -31,13 +34,15 @@ function sharedPhotoUrl(imageUrl: string): string {
     : imageUrl;
 }
 
-// 공개 랭킹·TOP 3가 같은 목록 키를 사용한다. 별도 내 공유 글 목록은 추가하지 않는다.
+// 공개 랭킹·TOP 3·내 공유 글이 같은 목록 키 아래에 있다.
 export const sharedRecipeKeys = {
   all: ["shared-recipes"] as const,
   lists: () => ["shared-recipes", "list"] as const,
   weeklyTop: () => [...sharedRecipeKeys.lists(), "weekly-top"] as const,
   ranking: (sort: SharedRankingSort, q: string) =>
     [...sharedRecipeKeys.lists(), "ranking", { sort, q }] as const,
+  /** 내 공유 글. 목록 아래에 둬서 공유·수정·삭제 뒤 목록을 다시 받을 때 함께 다시 받는다 */
+  mine: () => [...sharedRecipeKeys.lists(), "mine"] as const,
   details: () => ["shared-recipes", "detail"] as const,
   detail: (id: number) => ["shared-recipes", "detail", id] as const,
 };
@@ -55,13 +60,23 @@ export function useWeeklyTopQuery() {
   });
 }
 
-/** 현재 page/size 계약을 사용한다. cursor 전환 검토는 #398에서 진행한다. */
+/** cursor를 생략한 기존 BE와의 배포 호환을 위해서만 page를 사용한다. */
+type RankingPageParam = { cursor: string; page?: never } | { page: number; cursor?: never };
+
+/** 인기순은 서버가 첫 조회 순서를 고정한다. 최신순은 공유 시각·ID 뒤에서 이어 받는다. */
 export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
-  return useInfiniteQuery({
+  const queryClient = useQueryClient();
+  const query = useInfiniteQuery({
     queryKey: sharedRecipeKeys.ranking(sort, q),
-    initialPageParam: FIRST_PAGE,
-    getNextPageParam,
+    initialPageParam: { cursor: "" } as RankingPageParam,
+    getNextPageParam: (lastPage: SharedRankingData): RankingPageParam | undefined => {
+      if (!lastPage.hasNext) return undefined;
+      // 구 BE는 nextCursor 필드 자체가 없다. 새 BE의 null은 목록 끝이다.
+      if (lastPage.nextCursor === undefined) return { page: lastPage.page + 1 };
+      return lastPage.nextCursor === null ? undefined : { cursor: lastPage.nextCursor };
+    },
     staleTime: 0,
+    gcTime: 0,
     queryFn: async ({ pageParam, signal }): Promise<SharedRankingData> =>
       unwrap(
         await api.GET("/api/v1/user/shared-recipes/ranking", {
@@ -69,7 +84,7 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
             query: {
               sort,
               q,
-              page: pageParam,
+              ...pageParam,
               size: RANKING_PAGE_SIZE,
             },
           },
@@ -91,6 +106,14 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
       ),
     }),
   });
+  const needsRestart =
+    query.isFetchNextPageError && isApiError(query.error) && query.error.code === "INVALID_INPUT";
+  return {
+    ...query,
+    needsRestart,
+    restart: () =>
+      queryClient.resetQueries({ queryKey: sharedRecipeKeys.ranking(sort, q), exact: true }),
+  };
 }
 
 /** 이미 숨김/접근 불가로 확인된 행·사진은 이전 공개 목록 캐시에서도 즉시 제거한다. */
@@ -127,6 +150,33 @@ async function cacheSharedRecipeDenial(queryClient: QueryClient, id: number, err
   removeUnavailableSharedRecipe(queryClient, id);
 }
 
+/**
+ * 내가 공유한 글(GET /user/shared-recipes/mine). 레시피 탭 저장 목록의 "공유한 글" 보기에서 쓴다.
+ * 최신 공유순이고 삭제한 글은 빠진다. 운영자가 숨긴 글은 status=HIDDEN이고 제목이 없을 수 있다.
+ */
+export function useMySharedRecipesQuery(options?: { enabled?: boolean }) {
+  return useInfiniteQuery({
+    queryKey: sharedRecipeKeys.mine(),
+    initialPageParam: FIRST_PAGE,
+    getNextPageParam,
+    enabled: options?.enabled ?? true,
+    queryFn: async ({ pageParam, signal }): Promise<MySharedRecipesPage> =>
+      unwrap(
+        await api.GET("/api/v1/user/shared-recipes/mine", {
+          params: { query: { page: pageParam, size: PAGE_SIZE } },
+          signal,
+        }),
+      ),
+    select: (data) => ({
+      totalCount: data.pages[0]?.totalElements ?? 0,
+      content: flattenPages(
+        data.pages,
+        (page) => page.content,
+        (item) => item.id,
+      ),
+    }),
+  });
+}
 export function useSharedRecipeQuery(id: number | null, options?: { enabled?: boolean }) {
   const queryClient = useQueryClient();
   const query = useQuery({
@@ -259,7 +309,7 @@ export function useReportSharedRecipeMutation(id: number) {
   });
 }
 
-/** 작성자 삭제(204). 상세 캐시 제거·공개 목록만 갱신한다. 원본·저장·장바구니는 건드리지 않는다. */
+/** 작성자 삭제(204). 공유 캐시 정리 후 원본 shareable을 다시 조회해 같은 주 재공유를 허용한다(#564). */
 export function useDeleteSharedRecipeMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -277,6 +327,7 @@ export function useDeleteSharedRecipeMutation() {
       await queryClient.cancelQueries({ queryKey: sharedRecipeKeys.detail(id), exact: true });
       queryClient.removeQueries({ queryKey: sharedRecipeKeys.detail(id), exact: true });
       removeUnavailableSharedRecipe(queryClient, id);
+      await queryClient.invalidateQueries({ queryKey: recipeKeys.all });
     },
   });
 }

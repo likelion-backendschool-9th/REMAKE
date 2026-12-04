@@ -1,13 +1,11 @@
 package com.remake.recipe.adapter.in.web;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.remake.global.config.OpenApiConfig;
@@ -56,12 +54,13 @@ public class SavedRecipeController {
 		return new SaveRecipeResponse(result.saved(), result.cartAddedCount());
 	}
 
-	@Operation(summary = "저장 취소", description = "저장 목록에서만 뺍니다. 레시피·공유 글·장바구니는 그대로입니다.")
+	@Operation(summary = "저장 취소", description = "저장과 해당 레시피의 장바구니 행을 함께 삭제합니다. cartRemovedCount는 삭제 행 수입니다. 원본·공유 글·식단 칸은 유지합니다.")
 	@DeleteMapping("/{recipeId}")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	public void unsave(@LoginUserId Long userId, @PathVariable Long recipeId) {
-		saveRecipeUseCase.unsave(userId, recipeId);
+	public UnsaveRecipeResponse unsave(@LoginUserId Long userId, @PathVariable Long recipeId) {
+		return new UnsaveRecipeResponse(false, saveRecipeUseCase.unsave(userId, recipeId));
 	}
+
+	public record UnsaveRecipeResponse(boolean saved, int cartRemovedCount) { }
 
 	@Operation(summary = "즐겨찾기 켜기", description = "저장한 레시피만 됩니다. 아니면 SAVED_RECIPE_NOT_FOUND(404)입니다.")
 	@PutMapping("/{recipeId}/favorite")

@@ -47,7 +47,7 @@ com.remake
 | `recipe` | recipes, recipe_ingredients, recipe_steps, saved_recipes |
 | `mealplan` | meal_plans, meal_plan_slots |
 | `cart` | cart_items |
-| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions |
+| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items |
 | `quota` | usage_logs, generation_quota_grants |
 | `notification` | notifications |
 | `event` | events |
@@ -60,8 +60,8 @@ com.remake
 - Service는 자기 기능의 `Port` 인터페이스와 다른 기능의 `UseCase` 인터페이스만 부릅니다.
 - 공통 클래스는 JPA Entity만 상속합니다. domain 객체는 상속하지 않습니다.
   - 값이 수정되는 테이블(users, subscriptions, ingredients, meal_plans, meal_plan_slots, cart_items, shared_recipes)은 `BaseTimeEntity`(`created_at` + `updated_at`)를 상속합니다. 확정한 영수증은 수정하지 않으므로 `receipts`, `receipt_items`는 `BaseCreatedEntity`를 상속합니다.
-  - 나머지 테이블은 `BaseCreatedEntity`(`created_at`)를 상속합니다.
-  - 연결 테이블, 기준 데이터, `events`는 상속하지 않습니다. 일별 집계 테이블은 없습니다.
+  - 나머지 JPA 엔티티는 아래 예외를 제외하고 `BaseCreatedEntity`(`created_at`)를 상속합니다.
+  - 연결 테이블, 기준 데이터, `events`는 상속하지 않습니다. 내부 JDBC 랭킹 스냅샷(#398)도 둘 다 상속하지 않으며, 세션은 Clock 기준 `created_at`을 직접 저장하고 불변 스냅샷 항목에는 감사 컬럼이 없습니다. 일별 집계 테이블은 없습니다.
 
 ### 다른 기능의 데이터 쓰기
 
@@ -158,7 +158,7 @@ com.remake
 
 성공하면 Response DTO를 감싸지 않고 그대로 돌려줍니다. `ApiResponse`, `CommonResponse`처럼 성공 응답을 감싸는 클래스(`{ data, meta }` 등)는 만들지 않습니다. 성공과 실패는 HTTP 상태 코드로 구분합니다. 생성은 201, 본문 없는 삭제는 204, 접수만 하고 나중에 처리(이벤트 수집, 식단표 생성)는 202, 나머지 성공은 200입니다.
 
-계속 늘어나는 목록은 아래 모양으로 페이징합니다(`?page=0&size=20`, `PageResponse.from(page, XxxResponse::from)`). 커서 방식은 쓰지 않습니다. 개수가 정해진 기준 데이터(재료 카테고리 등)는 페이징하지 않고 배열로 줍니다.
+계속 늘어나는 목록은 아래 모양으로 페이징합니다(`?page=0&size=20`, `PageResponse.from(page, XxxResponse::from)`). 예외로 공유 랭킹(`GET /api/v1/user/shared-recipes/ranking`, #398 / PR #523)은 인기순에 스냅샷 cursor, 최신순에 공유 시각·ID cursor를 사용합니다. `cursor=&size=10`으로 시작한 뒤 `nextCursor`를 보내며, 다음 조회는 `page`나 `totalElements`가 아닌 `hasNext/nextCursor`로 판단합니다. cursor를 생략하면 기존 offset 호환을 유지합니다. 보관·공개 상태·재시작 동작은 [공유 가이드](guide/07_shared-cart.md)를 봅니다. 다른 목록은 offset을 유지합니다. 개수가 정해진 기준 데이터(재료 카테고리 등)는 페이징하지 않고 배열로 줍니다.
 
 ```json
 { "content": [], "page": 0, "size": 20, "totalElements": 0, "hasNext": false }
@@ -187,6 +187,7 @@ com.remake
 - 에러 코드는 `global/error/ErrorCode` 하나에 모읍니다. 이름은 API 정의서·에러 정의서의 코드와 같게 씁니다.
 - 로그인이 필요함(401)과 권한 없음(403)은 Security 필터 단계에서 막혀 `GlobalExceptionHandler`를 거치지 않습니다. `global/security`의 `AuthenticationEntryPoint`(401)와 `AccessDeniedHandler`(403)에서도 같은 모양으로 응답합니다.
 - 호출 제한(#444, QA COM-06): `RateLimitFilter`(`global/security`, `AuthCookieFilter` 바로 뒤)가 1분 고정 창으로 호출 수를 서버 메모리에서 세고, 넘으면 같은 에러 모양으로 `429 RATE_LIMITED`와 `Retry-After`(초)를 돌려줍니다. 한도는 `application.yml`의 `remake.rate-limit`입니다(환경 변수 없음): `/api/v1/public/**`는 IP당 20회, 로그인한 `/api/v1/user/**`·`/api/v1/admin/**`는 회원당 120회, AI·OCR 호출(레시피 생성·다시 받기, 식단 생성, 식단 칸 교체, 영수증 스캔)은 이와 따로 회원당 5회입니다. `/api/v1/user/events`, `OPTIONS`, `/api/` 밖 경로는 세지 않습니다. IP는 `request.getRemoteAddr()`입니다(운영은 `forward-headers-strategy: native`라 사용자 IP). 블루·그린 전환 중 두 슬롯이 몇십 초 같이 떠 있는 동안은 슬롯마다 따로 셉니다. AI나 OCR을 부르는 API를 새로 만들면 `RateLimitFilter.HEAVY_PATHS`에 경로를 추가합니다. 통합 테스트는 끄고(`application-test.yml`), `RateLimitApiTest`만 켭니다.
+- 발급된 액세스 토큰의 계정 정지(#448 A): `AccountBanFilter`(`global/security`, `RateLimitFilter` 바로 뒤)가 인증된 요청마다 유효한 `ACCOUNT_BAN`을 보고, 같은 에러 모양으로 `403 ACCOUNT_SUSPENDED`를 돌려줍니다. `/api/v1/public/**`는 통째로 건너뛰어 정지 회원의 남은 액세스 쿠키가 다른 계정의 로그인·갱신을 막지 않게 합니다(그 엔드포인트의 정지 판정은 계속 `AuthService`). 허용 목록(인증은 유지): 로그아웃, 회원 탈퇴 코드·탈퇴, 구독 해지·환불, `DELETE /api/v1/user/shared-recipes/{id}`. `@Component`로 두지 않습니다(`RateLimitFilter`와 같은 이유). 제재 조회가 실패하면 `SecurityErrorWriter`로 `SERVICE_UNAVAILABLE`을 씁니다.
 - `Idempotency-Key` 헤더와 중복 요청 키 테이블은 없습니다. 등록·차감 같은 버튼은 프론트가 요청이 끝날 때까지 비활성으로 막습니다.
 - 인증 방식은 [#42](https://github.com/likelion-backendschool-9th/REMAKE/issues/42)에서 A안으로 확정했습니다. 액세스(30분)·리프레시(14일) JWT를 모두 HttpOnly 쿠키(`Secure; SameSite=Lax`)로 둡니다. 토큰은 `Authorization` 헤더가 아니라 쿠키에서 읽습니다. 로그인·재발급 응답에는 `accessToken`을 넣지 않습니다.
 
@@ -238,6 +239,7 @@ com.remake
 | --- | --- | --- |
 | 소비기한 알림 | 매일 09:00 | `EXPIRY_SOON`(3일 이하, 재료마다), `EXPIRED`(하루 한 건) 생성(앱 안 알림만, 기기 푸시 없음). 알림을 끈 사용자는 제외. `ingredient_expired`, `notification_sent` 발행 |
 | 주간 랭킹·보상 | 월요일 0시 | 지난주 TOP 100을 `shared_recipe_weekly_ranks`에 확정하고, 상위 레시피 3개의 작성자에게 레시피 생성 +10/+6/+3회(한 달 유효)를 한 트랜잭션에서 지급. 규칙은 [ERD](erd.md) 22번 테이블. `weekly_reward_granted` 발행 |
+| 랭킹 스냅샷 정리 | 매시 15분, KST | 생성 후 24시간 이상 지난 인기순 조회 세션과 연결 항목을 함께 삭제(#398). 이벤트 없음 |
 | 영수증 정리 | 매일 새벽 | 구매일 기준 6개월 지난 영수증을 이미지·품목과 함께 삭제 |
 | 구독 자동 결제 | 매일 새벽 | `next_billing_date`가 오늘 이하(`<= 오늘`, 놓친 실행 포함)인 ACTIVE 구독을 billingKey로 결제하고 한 달 연장. CANCELED는 결제 없이 종료. 한 실행에서는 구독당 한 주기만 청구하고 남은 도래분은 다음 배치에서 처리. 결제는 DB 트랜잭션 밖(첫 결제와 동일). 실패 확정은 토스 4xx(`PAYMENT_FAILED`) 또는 주문 조회 404만; 조회·복호화·네트워크 업스트림 오류는 구독을 ACTIVE로 두고 재시도. 승인 직후 저장 TX에서 CANCELED/ENDED·청구일 불일치면 토스 결제를 취소하고 연장하지 않음. 구독마다 예외를 격리해 한 건 실패가 나머지를 막지 않음. 확정된 자동 결제 실패 시 즉시 종료. 두 종료 모두 ENDED·`billing_key` 비움·`users.plan` BASIC(11/24 결제 약관). E88 `end_reason`은 해지 만료·자동 결제 실패 모두 `canceled`. 연장은 가입일의 일을 청구 앵커로 유지(1/31 → 2/28 → 3/31) |
 | 이벤트 보관 | 매일 새벽 | 180일 지난 원본 이벤트 삭제. 일별 집계 테이블 없음 |

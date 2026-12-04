@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.time.LocalDateTime;
 
 import jakarta.servlet.http.Cookie;
@@ -31,6 +32,7 @@ import com.remake.support.IntegrationTestSupport;
 import com.remake.user.domain.UserRole;
 
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 class ReceiptScanApiTest extends IntegrationTestSupport {
 
@@ -268,6 +270,54 @@ class ReceiptScanApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.items[4].requiresQuantityConfirmation").value(false))
 				.andExpect(jsonPath("$.items[5].purchaseQuantity").doesNotExist())
 				.andExpect(jsonPath("$.items[5].requiresQuantityConfirmation").value(true));
+	}
+
+	@Test
+	void 괄호_포장과_복주머니_양파는_낱개_수량을_확인한_뒤_등록한다() throws Exception {
+		when(receiptText.read(any(byte[].class), any(Duration.class))).thenReturn("""
+				상호: 이마트
+				판매일 2025-09-04 14:25:08
+				상품명 단가 수량 금액
+				* (990)청양고추(봉) 990 1 990
+				* 친환경복주머니양파 3,980 1 3,980
+				* 양파 1,000 1 1,000
+				""");
+		var scan = mockMvc.perform(multipart(SCAN_PATH).file(receiptImage()).cookie(accessToken()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items.length()").value(3))
+				.andExpect(jsonPath("$.items[0].name").value("청양고추"))
+				.andExpect(jsonPath("$.items[1].name").value("양파"))
+				.andExpect(jsonPath("$.items[2].amount").value(1))
+				.andExpect(jsonPath("$.items[2].requiresQuantityConfirmation").value(false));
+		for (String path : List.of("$.items[0]", "$.items[1]")) {
+			scan.andExpect(jsonPath(path + ".amount").doesNotExist())
+					.andExpect(jsonPath(path + ".unit").value("EA"))
+					.andExpect(jsonPath(path + ".purchaseQuantity").value(1))
+					.andExpect(jsonPath(path + ".packageUnit").value("PACK"))
+					.andExpect(jsonPath(path + ".requiresQuantityConfirmation").value(true));
+		}
+
+		var mapper = JsonMapper.builder().build();
+		var payload = mapper.readTree("""
+				{"storeName":"이마트","purchasedOn":"2025-09-04","items":[
+				  {"name":"청양고추","categoryCode":"VEGETABLE","storage":"FRIDGE","purchaseQuantity":1,"packageUnit":"PACK"},
+				  {"name":"양파","categoryCode":"VEGETABLE","storage":"FRIDGE","purchaseQuantity":1,"packageUnit":"PACK"}
+				]}
+				""");
+		mockMvc.perform(multipart("/api/v1/user/receipts").file(receiptImage()).file(
+				new MockMultipartFile("payload", "", "application/json", mapper.writeValueAsBytes(payload)))
+				.cookie(accessToken()))
+				.andExpect(status().isBadRequest());
+
+		((ObjectNode) payload.get("items").get(0)).put("amount", 6).put("confirmedUnit", "EA");
+		((ObjectNode) payload.get("items").get(1)).put("amount", 3).put("confirmedUnit", "EA");
+		mockMvc.perform(multipart("/api/v1/user/receipts").file(receiptImage()).file(
+				new MockMultipartFile("payload", "", "application/json", mapper.writeValueAsBytes(payload)))
+				.cookie(accessToken()))
+				.andExpect(status().isCreated());
+		assertThat(jdbcTemplate.queryForList("SELECT amount FROM ingredients ORDER BY id", BigDecimal.class))
+				.satisfiesExactly(amount -> assertThat(amount).isEqualByComparingTo("6"),
+						amount -> assertThat(amount).isEqualByComparingTo("3"));
 	}
 
 	@Test

@@ -1,6 +1,6 @@
 # Error contract
 
-Source: error and exception definition v2 (Figma-based, Korean, kept in Notion; not in the repo). Codes are fixed UPPER_SNAKE_CASE; never rename. Clients branch on `code`; `message` is Korean user-facing text (the texts below are proposals; screens may change wording, codes do not change). API numbers refer to `api-summary.md`. 11/26: 5 admin codes (60-64) were added from the Figma "운영자 페이지" (operator page); of the 7 codes on hold, 4 were restored and 2 removed, and only `ACCOUNT_SUSPENDED` stays on hold. #343 added `REFUND_NOT_ELIGIBLE` (65). #231 restored `ACCOUNT_SUSPENDED` (66) and added `SHARE_SUSPENDED` (67). #494 added `SATISFACTION_ALREADY_SUBMITTED` (68) for the usability test rating. The sharing owner confirmed in #231 the sharing API (51) contract: `SHARE_SUSPENDED` with 403 for sharing bans and `ACCOUNT_SUSPENDED` with 403 for account bans. The full scope of the account ban is still to be confirmed by the login owner. 68 codes. The planning definition numbers the admin codes 59-63 (63 codes, vs the previous version: 38 kept, 11 changed, 14 added, 10 removed, 1 on hold); the repo keeps `MEAL_PLAN_IN_PROGRESS` (added 11/22) as 59, so the admin codes are 60-64 here (the repo numbering is the reference).
+Source: error and exception definition v2 (Figma-based, Korean, kept in Notion; not in the repo). Codes are fixed UPPER_SNAKE_CASE; never rename. Clients branch on `code`; `message` is Korean user-facing text (the texts below are proposals; screens may change wording, codes do not change). API numbers refer to `api-summary.md`. 11/26: 5 admin codes (60-64) were added from the Figma "운영자 페이지" (operator page); of the 7 codes on hold, 4 were restored and 2 removed, and only `ACCOUNT_SUSPENDED` stays on hold. #343 added `REFUND_NOT_ELIGIBLE` (65). #231 restored `ACCOUNT_SUSPENDED` (66) and added `SHARE_SUSPENDED` (67). #494 added `SATISFACTION_ALREADY_SUBMITTED` (68) for the usability test rating. #482 / PR #493 added `QUOTA_ADJUST_NOT_ALLOWED` (69) so account-banned or withdrawn quota adjustments do not reuse `FORBIDDEN`. The sharing owner confirmed in #231 the sharing API (51) contract: `SHARE_SUSPENDED` with 403 for sharing bans and `ACCOUNT_SUSPENDED` with 403 for account bans. The full scope of the account ban is still to be confirmed by the login owner. 69 codes. The planning definition numbers the admin codes 59-63 (63 codes, vs the previous version: 38 kept, 11 changed, 14 added, 10 removed, 1 on hold); the repo keeps `MEAL_PLAN_IN_PROGRESS` (added 11/22) as 59, so the admin codes are 60-64 here (the repo numbering is the reference).
 
 ## Response body
 
@@ -84,7 +84,7 @@ Same shape as [`../backend-convention.md`](../backend-convention.md) §Responses
 | 24 | login/settings (이준호) | `PAYMENT_FAILED` | 402 | 59 | Toss declined the first payment (balance/limit, suspended card). `details.reason` = Toss reason (only user-safe text) | 결제에 실패했어요. 다른 카드로 다시 시도해 주세요 | Back to the before-subscribe screen with the common toast | No subscription or `subscription_payments` row; record E85 `subscription_payment_failed` only (`is_renewal` = false) (#340, #351) |
 | 25 | login/settings (이준호) | `PAYMENT_UPSTREAM_ERROR` | 502 | 59, 73 | Toss server error or no response (timeout included). Also refund cancel failure on API 73 | 결제 서비스에 문제가 있어요. 잠시 후 다시 시도해 주세요 | Common toast. Never auto-retry the payment (no double charge). If the result is unknown, the server checks the payment with Toss by order id before deciding. On refund: leave the subscription unchanged | No subscription until the result is confirmed; refund: no state change |
 | 65 | login/settings (이준호) | `REFUND_NOT_ELIGIBLE` | 422 | 73 | Outside the 7-day window, premium benefits used since payment, or no DONE payment to cancel. `details.reason` = `WINDOW_EXPIRED` / `BENEFIT_USED` / `NO_PAYMENT` (#343) | 지금은 전액 환불을 받을 수 없어요 | Common toast on the Figma refund page; user can cancel instead | No Toss cancel, subscription unchanged |
-| 66 | login/settings (이준호) | `ACCOUNT_SUSPENDED` | 403 | 1, 2 | The member has an unexpired `ACCOUNT_BAN` sanction (3rd: 30 days, 4th: permanent) at login, token refresh, or sharing a recipe (51). Already-issued access tokens are not blocked for other APIs (#231) | 이용이 제한된 계정입니다 (proposal) | Not shown yet: the suspended-member screen is "added page 15" | No token issued |
+| 66 | login/settings (이준호) | `ACCOUNT_SUSPENDED` | 403 | 1, 2, and authenticated `/user/**`·`/admin/**` (allowlist excepted) | The member has an unexpired `ACCOUNT_BAN` sanction (3rd: 30 days, 4th: permanent) at login, token refresh, or authenticated user/admin APIs including already-issued access tokens (#231, #448 A). Not returned for the allowlist: logout, account deletion, subscription cancel/refund, owner VISIBLE shared-recipe DELETE | 이용이 제한된 계정입니다 (proposal) | Login-screen toast and session clear (#548). Dedicated suspended-member screen (added page 15) still deferred | No token issued on login/refresh; other protected APIs rejected (allowlist still reachable); FE clears cookies on protected-API / Splash hits |
 | 67 | sharing/cart (최유리) | `SHARE_SUSPENDED` | 403 | 51 | The member has an unexpired `SHARE_BAN` sanction (1st: 7 days, 2nd: 30 days) when sharing a recipe. A member with an unexpired `ACCOUNT_BAN` sanction gets `ACCOUNT_SUSPENDED` (66) instead (#231) | 지금은 레시피를 공유할 수 없어요 (proposal) | Not shown yet: the suspended-member screen is "added page 15"; common toast meanwhile | Not shared, no file saved |
 | 68 | login/settings (김재연) | `SATISFACTION_ALREADY_SUBMITTED` | 409 | T2 | The test account already saved scores or reviews this round (1st or 2nd usability test); resubmitting never overwrites (#494) | 이번 테스트 평가는 이미 보냈어요 | The rating page opens the "already finished" screen (`/test/rating/finished`) instead of the form; if the error still comes back, go to that screen | Not saved |
 | 26 | fridge (김재연) | `INGREDIENT_NOT_FOUND` | 404 | 13, 16, 17, 18, 28 (custom `ingredientIds`) | Missing or not owned, including ingredients deleted at 0 | 재료를 찾을 수 없어요 | Back to the fridge list (p2) and reload | - |
@@ -100,7 +100,7 @@ Same shape as [`../backend-convention.md`](../backend-convention.md) §Responses
 | 36 | receipts / sharing | `FILE_TOO_LARGE` | 413 | 20, 21, 51 | Receipt over 10 MB; cooking photo over 5 MiB (#64) | 영수증: 파일이 너무 커요 (최대 10MB) / 공유: 파일이 너무 커요 (최대 5MiB) | Pick another photo. The frontend checks before upload. Common toast | No OCR call |
 | 37 | receipts / sharing | `UNSUPPORTED_FILE_TYPE` | 415 | 20, 21, 51 | Receipt: not jpg/png/heic; cooking photo: not JPEG/PNG/WebP, or MIME/header mismatch (#64/#174). Raw HEIC is rejected; FE converts it before upload (#329/#112) | 지원하지 않는 파일 형식이에요 | Same as above | No OCR call |
 | 38 | receipts (이동준) | `CAMERA_UNAVAILABLE` | (client) | - | Camera permission denied or camera unavailable on p3.1 (no server request). p3.1 opens the device camera app (11/25), so this is a rare fallback | 카메라를 쓸 수 없어요. 갤러리에서 골라 주세요 | Suggest the gallery. Common toast | No OCR call |
-| 39 | AI recipes (김종수) | `GENERATION_LIMIT_EXCEEDED` | 429 | 28, 29, 42 | Daily recipe count used up (basic 2, premium 4, + rewards). Regenerate and meal-slot replace use the same count. `details.remaining` = 0 | 오늘의 레시피 생성 횟수를 모두 사용했어요 | Quota exhausted screen | Not charged |
+| 39 | AI recipes (김종수) | `GENERATION_LIMIT_EXCEEDED` | 429 | 28, 29, 42 | Daily recipe count used up (basic 2, premium 4, + rewards). Regenerate and meal-slot replace use the same count. `details.remaining` = 0 | 오늘의 레시피 생성 횟수를 모두 사용했어요 | Recipe home: known from API 27 before calling, so the cards show a snackbar instead (#322). A 429 that still arrives (custom generate, regenerate): quota exhausted screen; the frontend refreshes API 27 | Not charged |
 | 40 | AI recipes (김종수) | `NO_INGREDIENTS` | 422 | 28 | Recipe supplement off and too few fridge (or chosen) ingredients, including an empty fridge | 냉장고 재료가 부족해서 레시피를 만들지 못했어요. 설정에서 레시피 재료 보충을 켜 보세요 | Generation failure screen | Not charged |
 | 41 | AI recipes (김종수) | `RECIPE_NOT_FOUND` | 404 | 29, 30, 31, 32, 34-37, 51 | Missing or not visible (neither generated nor saved by me) | 레시피를 찾을 수 없어요 | Back to recipes (p4.1) and reload | - |
 | 42 | AI recipes (김종수) | `COOK_ITEM_INVALID` | 400 | 32 | A deduction item is not my ingredient, or amount <= 0, or the same ingredient appears twice | 차감할 재료를 확인해 주세요 | Re-check items on p4.1.1.2 | No change |
@@ -115,7 +115,7 @@ Same shape as [`../backend-convention.md`](../backend-convention.md) §Responses
 | 51 | meal plan (한윤수) | `SLOT_NOT_FOUND` | 404 | 41, 42 | Missing or not owned slot (including slots removed by overwrite) | 식단을 찾을 수 없어요 | Reload the calendar (p5) | - |
 | 52 | sharing/cart (최유리) | `CART_ITEM_NOT_FOUND` | 404 | 46, 47, 48 | Missing or not owned cart item. If any of several ids is missing, process none | 이미 삭제된 항목이에요 | Reload the cart (p7) | No change |
 | 53 | sharing/cart (최유리) | `RECIPE_NOT_SHAREABLE` | 400 | 51 | Not my generated recipe (including others' recipes saved from the shared space) | 공유할 수 없는 레시피예요 | Does not happen in the normal flow | - |
-| 54 | sharing/cart (최유리) | `ALREADY_SHARED` | 409 | 51 | Same recipe already shared this week (week starts Monday) | 이번 주에 이미 공유한 레시피예요 | "Share" is disabled first; if it happens close the share screen | - |
+| 54 | sharing/cart (최유리) | `ALREADY_SHARED` | 409 | 51 | Same recipe has a VISIBLE/HIDDEN post this week (week starts Monday); DELETED excluded (#564) | 이번 주에 이미 공유한 레시피예요 | "Share" is disabled first; if it happens close the share screen | - |
 | 55 | sharing/cart (최유리) | `PHOTO_REQUIRED` | 400 | 51 | Share without a cooking photo | 실제로 요리한 사진을 올려 주세요 | Rare (button enabled only with title and photo) | - |
 | 56 | sharing/cart (최유리) | `SHARED_RECIPE_NOT_FOUND` | 404 | 52, 53, 54, 55 | Missing or hidden (HIDDEN) shared recipe | 삭제되었거나 볼 수 없는 레시피예요 | Back to the weekly popular list (p4.1.4) | - |
 | 57 | sharing/cart (최유리) | `REPORT_ALREADY_EXISTS` | 409 | 55 | Already reported (UK reporter_id + shared_recipe_id) | 이미 신고한 레시피예요 | Common toast | Not saved |
@@ -126,10 +126,11 @@ Same shape as [`../backend-convention.md`](../backend-convention.md) §Responses
 | 62 | admin operations (이상호) | `REPORT_ALREADY_HANDLED` | 409 | 67 | Another operator handled it first; the post has no pending report | 다른 운영자가 이미 처리한 신고예요 | Toast "다른 운영자가 이미 처리한 신고예요. 목록을 새로 불러올게요", then reload the list | Not handled |
 | 63 | admin operations (이상호) | `USER_NOT_FOUND` | 404 | 69, 70 | Unknown member number | 회원을 찾을 수 없어요 | Same display as the a0 load failure. The list search (68) returns an empty result, not an error | - |
 | 64 | admin operations (이상호) | `REPORT_NOT_FOUND` | 404 | 66, 67 | Shared recipe id with no report at all | 신고를 찾을 수 없어요 | Back to the report list (a4) | - |
+| 69 | admin operations (이상호) | `QUOTA_ADJUST_NOT_ALLOWED` | 403 | 70 | Generation count adjustment for a member with an active `ACCOUNT_BAN` or with `deleted_at` set (#482). Not the same as `FORBIDDEN` (non-ADMIN) | 계정 정지·탈퇴 회원은 횟수를 조정할 수 없어요 | Common toast on a5; the adjust button is already hidden when `blocked` or withdrawn | Not saved |
 
 ## Codes per API
 
-Every `user` and `admin` API can also return the common codes (`UNAUTHORIZED`, `TOKEN_EXPIRED`, `RATE_LIMITED`, `INTERNAL_ERROR`, `SERVICE_UNAVAILABLE`); they are not repeated.
+Every `user` and `admin` API can also return the common codes (`UNAUTHORIZED`, `TOKEN_EXPIRED`, `RATE_LIMITED`, `INTERNAL_ERROR`, `SERVICE_UNAVAILABLE`, `ACCOUNT_SUSPENDED`); they are not repeated. `ACCOUNT_SUSPENDED` still appears explicitly on login (1), refresh (2), and sharing (51) because those APIs return it for reasons other than the access-token filter alone.
 
 | No. | API | Codes |
 | --- | --- | --- |
@@ -178,15 +179,15 @@ Every `user` and `admin` API can also return the common codes (`UNAUTHORIZED`, `
 | 42 | `POST /user/meal-plan-slots/{slotId}/replace` | GENERATION_LIMIT_EXCEEDED, MEAL_PLAN_NO_INGREDIENTS, AI_UPSTREAM_ERROR, AI_TIMEOUT, AI_INVALID_RESPONSE, PAST_DATE_NOT_ALLOWED, SLOT_NOT_FOUND |
 | 43 | `GET /user/notifications/summary` | common only |
 | 44 | `GET /user/notifications` | INVALID_INPUT |
-| 45 | `GET /user/cart-items` | common only |
+| 45 | `GET /user/cart-items` | INVALID_INPUT (legacy canonical conversion/sum exceeds numeric(10,3), #558); common errors |
 | 46 | `PATCH /user/cart-items/{id}` | INVALID_INPUT, CART_ITEM_NOT_FOUND |
 | 47 | `POST /user/cart-items/move-to-fridge` | INVALID_INPUT, CART_ITEM_NOT_FOUND |
 | 48 | `POST /user/cart-items/delete` | INVALID_INPUT, CART_ITEM_NOT_FOUND |
 | 49 | `GET /user/shared-recipes/weekly-top` | common only |
-| 50 | `GET /user/shared-recipes/ranking` | INVALID_INPUT |
+| 50 | `GET /user/shared-recipes/ranking` | INVALID_INPUT (invalid sort/page/size; malformed, wrong-sort or wrong-search cursor; page > 0 with cursor; popular cursor also rejects wrong owner or age >= 24 hours. Latest has no user binding or expiry) |
 | 51 | `POST /user/shared-recipes` | INVALID_INPUT, FILE_TOO_LARGE, UNSUPPORTED_FILE_TYPE, RECIPE_NOT_FOUND, RECIPE_NOT_SHAREABLE, ALREADY_SHARED, PHOTO_REQUIRED, SHARE_SUSPENDED, ACCOUNT_SUSPENDED |
 | 52 | `GET /user/shared-recipes/{id}` | SHARED_RECIPE_NOT_FOUND, FORBIDDEN (owner HIDDEN after #464 activation) |
-| 53 | `PUT /user/shared-recipes/{id}/save` | INVALID_INPUT (eligible cart shortage without an exact catalog category or persisted recipe category; whole save/cart rollback, #245), SHARED_RECIPE_NOT_FOUND |
+| 53 | `PUT /user/shared-recipes/{id}/save` | INVALID_INPUT (other invalid cart input; missing category alone is filtered by the save service and no longer fails the save, #301/#535), SHARED_RECIPE_NOT_FOUND |
 | 54 | `DELETE /user/shared-recipes/{id}/save` | SHARED_RECIPE_NOT_FOUND |
 | 55 | `POST /user/shared-recipes/{id}/reports` | INVALID_INPUT, SHARED_RECIPE_NOT_FOUND, REPORT_ALREADY_EXISTS |
 | 56 | `POST /user/events` | INVALID_INPUT, EVENT_BATCH_TOO_LARGE |
@@ -204,7 +205,7 @@ Every `user` and `admin` API can also return the common codes (`UNAUTHORIZED`, `
 | 67 | `PATCH /admin/reports/{sharedRecipeId}` | INVALID_INPUT, FORBIDDEN, REPORT_NOT_FOUND, REPORT_ALREADY_HANDLED |
 | 68 | `GET /admin/users` | INVALID_INPUT, FORBIDDEN |
 | 69 | `GET /admin/users/{userId}` | FORBIDDEN, USER_NOT_FOUND |
-| 70 | `POST /admin/users/{userId}/generation-quota-adjustments` | INVALID_INPUT (delta 0, decreasing more than the remaining reward), FORBIDDEN, USER_NOT_FOUND, ADMIN_REASON_REQUIRED |
+| 70 | `POST /admin/users/{userId}/generation-quota-adjustments` | INVALID_INPUT (delta 0, decreasing more than the remaining reward), FORBIDDEN (caller not ADMIN), QUOTA_ADJUST_NOT_ALLOWED (target is account-banned or withdrawn), USER_NOT_FOUND, ADMIN_REASON_REQUIRED |
 | 71 | `GET /admin/weekly-rewards` | INVALID_INPUT, FORBIDDEN |
 
 ## Quota charging and failures
@@ -271,7 +272,7 @@ No data returns 200 with empty values; the screen draws its empty state.
 | Cook deduction pressed twice | Same. The server locks the ingredient row and checks the remaining amount before subtracting; `INSUFFICIENT_QUANTITY` if short. If the first request used the last stock, the row is gone and the second gets `INGREDIENT_NOT_FOUND` (404) |
 | Same ingredient edited on two devices | Requests are handled one by one (row lock, no `version`), so the last request wins. Use/discard as above |
 | Same recipe saved twice | PUT, same result (not an error). `saved_recipes` UK(user_id + recipe_id) |
-| Same recipe shared twice in a week | `ALREADY_SHARED` |
+| Same recipe has two VISIBLE/HIDDEN posts in a week (DELETED excluded) | `ALREADY_SHARED` |
 | Same post reported twice | `REPORT_ALREADY_EXISTS` |
 | Weekly reward job runs twice | `generation_quota_grants` UK(week_start + rank_no), no double grant |
 | Today's meal cooked during overwrite | Cooked meals (`cooked_at` set) are not overwritten |
@@ -280,7 +281,7 @@ Errors are also recorded as events (see `events.md`).
 
 ## Codes on hold and removed
 
-On hold: none. `ACCOUNT_SUSPENDED` was on hold until #231 and is now returned by login (1), token refresh (2), and sharing (51) for members with an active `ACCOUNT_BAN`; sharing (51) returns `SHARE_SUSPENDED` for members with an active `SHARE_BAN`. Only these checks exist: already-issued access tokens are not blocked for other APIs, and the app screen a suspended member sees is still not in Figma ("added page 15", 11/26).
+On hold: none. `ACCOUNT_SUSPENDED` was on hold until #231 and is now returned by login (1), token refresh (2), and authenticated `/user/**` and `/admin/**` APIs for members with an active `ACCOUNT_BAN` (#448 A: per-request `user_sanctions` check), except logout, account deletion, subscription cancel/refund, and owner VISIBLE shared-recipe DELETE. Sharing (51) also returns `ACCOUNT_SUSPENDED` for account bans and `SHARE_SUSPENDED` for active `SHARE_BAN`. The app screen a suspended member sees is still not in Figma ("added page 15", 11/26).
 
 Restored on 11/26 for the operator page: `FORBIDDEN` (a0 no permission), `USER_NOT_FOUND` (a5), `REPORT_NOT_FOUND` (a4.1), `ADMIN_REASON_REQUIRED` (a5 empty reason). `FORBIDDEN` also covers owner-only HIDDEN notice/denial in #464 after policy activation; keep returning 404 for others' resources in `user` APIs. `REPORT_ALREADY_HANDLED` was added (a4.1 already handled).
 

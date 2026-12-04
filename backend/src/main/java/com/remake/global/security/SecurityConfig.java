@@ -16,6 +16,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 import com.remake.global.config.RateLimitProperties;
 import com.remake.global.error.ErrorCode;
+import com.remake.share.application.port.in.CheckUserSanctionUseCase;
 
 import lombok.RequiredArgsConstructor;
 
@@ -25,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 public class SecurityConfig {
 
 	private final AuthCookieFilter authCookieFilter;
+	private final CheckUserSanctionUseCase checkUserSanctionUseCase;
 	private final SecurityErrorWriter securityErrorWriter;
 	private final ObjectProvider<OptionalAuthPreFilter> optionalAuthPreFilter;
 	private final RateLimitProperties rateLimitProperties;
@@ -60,7 +62,10 @@ public class SecurityConfig {
 				.addFilterBefore(authCookieFilter, UsernamePasswordAuthenticationFilter.class)
 				// 회원 기준으로 세려면 로그인 사용자가 정해진 뒤여야 한다(#444)
 				.addFilterAfter(new RateLimitFilter(rateLimitProperties, securityErrorWriter, clock),
-						AuthCookieFilter.class);
+						AuthCookieFilter.class)
+				// 계정 정지는 rate limit 뒤에서 본다(#448). 정지 회원 연타도 제한에 잡히고, 허용 목록만 통과한다.
+				.addFilterAfter(new AccountBanFilter(checkUserSanctionUseCase, securityErrorWriter),
+						RateLimitFilter.class);
 		optionalAuthPreFilter.ifAvailable(filter ->
 				http.addFilterBefore(filter, AuthCookieFilter.class));
 		return http.build();

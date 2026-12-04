@@ -16,6 +16,7 @@ import { SearchField } from "@/components/SearchField/SearchField";
 import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
+import { TextButton } from "@/components/TextButton/TextButton";
 import { useDebounce } from "@/hooks/useDebounce";
 import { dayjs } from "@/lib/dayjs";
 import { getErrorMessage } from "@/lib/error-messages";
@@ -48,6 +49,8 @@ type RankingContainerProps = {
   initialQuery?: string;
   /** 지금 시각(최신순 "N분 전"). 미리보기용, 기본은 화면을 연 시각 */
   now?: string;
+  /** 처음부터 정렬 시트를 열어 둔다. 미리보기용(p4.1.4-정렬) */
+  initialSortOpen?: boolean;
 };
 
 /**
@@ -106,7 +109,19 @@ function LiveRankingContainer() {
       }
       onRetry={() => void rankingQuery.refetch()}
       isFetching={rankingQuery.isFetching}
-      loadMore={rankingQuery.data && <LoadMore query={rankingQuery} automatic={false} />}
+      loadMore={
+        rankingQuery.data &&
+        (rankingQuery.needsRestart ? (
+          <div role="status">
+            <p>목록을 새로 불러와 주세요.</p>
+            <TextButton tone="neutral" onClick={() => void rankingQuery.restart()}>
+              처음부터 불러오기
+            </TextButton>
+          </div>
+        ) : (
+          <LoadMore query={rankingQuery} automatic={false} />
+        ))
+      }
     />
   );
 }
@@ -116,6 +131,7 @@ function PreviewRankingContainer({
   initialSort = "popular",
   initialQuery = "",
   now,
+  initialSortOpen,
 }: Omit<RankingContainerProps, "live">) {
   const [sort, setSort] = useState<RankingSort>(initialSort);
   const [query, setQuery] = useState(initialQuery);
@@ -137,6 +153,7 @@ function PreviewRankingContainer({
       onQueryChange={setQuery}
       onSortChange={setSort}
       now={now}
+      initialSortOpen={initialSortOpen}
     />
   );
 }
@@ -153,6 +170,7 @@ function RankingView({
   onRetry,
   isFetching = false,
   loadMore,
+  initialSortOpen = false,
 }: {
   ranking?: RankingPage;
   sort: RankingSort;
@@ -165,8 +183,9 @@ function RankingView({
   onRetry?: () => void;
   isFetching?: boolean;
   loadMore?: ReactNode;
+  initialSortOpen?: boolean;
 }) {
-  const [isSortOpen, setIsSortOpen] = useState(false);
+  const [isSortOpen, setIsSortOpen] = useState(initialSortOpen);
   const router = useRouter();
   return (
     <>
@@ -259,7 +278,7 @@ function RankingList({
     // 피그마 p4.1.4-이번 주 레시피 랭킹-검색 결과 없음. 검색 없이 비었을 때 문구는 피그마에 없어 따로 둔다
     return (
       <EmptyState className={styles.empty}>
-        {keyword ? `'${keyword}' 검색 결과가 없어요` : "이번 주 공유된 레시피가 아직 없어요"}
+        {keyword ? `'${keyword}' 검색 결과가 없어요` : "표시할 공유 레시피가 없어요"}
       </EmptyState>
     );
   }
@@ -305,7 +324,7 @@ function RankingList({
   );
 }
 
-/** 순위 칸: "1위"(1~3위 굵게) / 최신순은 "—" */
+/** 순위 칸: "1위"(1~3위 굵게) / 저장 0건 추가 글·최신순은 "—" */
 function RankCell({ item }: { item: RankingItem }) {
   if (item.rank === null) {
     return (

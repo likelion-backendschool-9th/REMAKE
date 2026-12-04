@@ -4,14 +4,14 @@
 
 2026-11-22 · 이준호. Source: Notion "ERD v4" (Figma-based, with a screen-evidence column). This file carries the same content for development; see the source for the Figma node evidence.
 
-- Tables documented here: 31 — 26 Figma-based tables (including `user_sanctions`, added 11/26), the unit dictionary `ingredient_catalog`, manual ingredient expense history added in #73, the internal weekly settlement record added in #92, receipt first applications added in #266, and the photo deletion queue added in #296.
+- Tables documented here: **36** — the previous 34 plus two internal popular-ranking paging tables from #398. The original planning ERD has 26 tables; the inventory below includes subsequent additions.
 - 11/26, from the Figma "운영자 페이지" (operator page): added `user_sanctions`, report handling results (`result`, `handled_by`, `handled_at`), operator quota adjustments (`grant_type`, `reason`, `admin_id`), and the shared post status `DELETED`. The planning ERD counts 26 tables, 219 columns, and 42 relationships; it numbers `user_sanctions` 26, while this file keeps the repo numbering (30).
 - Notifications are in-app only (no device push).
 
 ## Common rules
 
 - **Types**: amounts `numeric(10,3)`, money `bigint` (KRW), time `timestamp` (Korea time, Java `LocalDateTime`), JSON `jsonb`.
-- **Time columns**: every row the app creates has `created_at` (`BaseCreatedEntity`). Only tables whose values change also have `updated_at` (`BaseTimeEntity`). The server `Clock` sets times; do not use `DEFAULT now()`. Exception: the internal shared-photo deletion queue uses `requested_at` rather than auditing columns (section 31).
+- **Time columns**: every row the app creates has `created_at` (`BaseCreatedEntity`). Only tables whose values change also have `updated_at` (`BaseTimeEntity`). The server `Clock` sets times; do not use `DEFAULT now()`. Exceptions: the internal shared-photo deletion queue uses `requested_at` rather than auditing columns (section 31); immutable ranking snapshot items have no time columns (section 36). Internal JDBC snapshot sessions store Clock-based `created_at` explicitly without a JPA base entity (section 35).
 - **Reference data**: `ingredient_categories` and `ingredient_catalog` are inserted only by Flyway migrations. Never edit a merged migration file; add a new numbered one.
   - Exception (#288): the meal-plan ingredient combination check data is not a table. `scripts/mfds/build_combination_check.py` builds it from the MFDS cooking recipe DB and writes `backend/src/main/resources/mfds/combination-check.json`; the backend reads the file at startup (a missing or broken file stops startup). The lists (caution, breakfast, groups, name fixes) are still being tuned before the deadline, and each change would otherwise need a new migration. The file also carries a copy of the `ingredient_catalog` names and categories (read from V5) so meal plans can match names without another feature's port; rerun the script when the catalog migration changes.
 - **Code values**: Appendix C. Enum names equal the code values.
@@ -54,6 +54,8 @@
 | 32 | `test_satisfaction_scores` | Test satisfaction scores | 1-5 score per question code for the 1st and 2nd usability tests. Test accounts only (#441) | 1 login/settings | 김재연 | 7 |
 | 33 | `test_satisfaction_reviews` | Test satisfaction reviews | One short free-text review per task (recipe, receipt, meal) for the 1st and 2nd usability tests. Test accounts only (#441) | 1 login/settings | 김재연 | 7 |
 | 34 | `test_bug_reports` | Test bug reports | Bug reports testers send from the screen during the 1st and 2nd usability tests (severity, page, text). Test accounts only (#460) | 1 login/settings | 김재연 | 7 |
+| 35  | `shared_ranking_snapshots`         | Popular paging sessions          | Frozen week and search fingerprint, 24-hour retention                                                                                           | 7 sharing        | —      | 5       |
+| 36  | `shared_ranking_snapshot_items`    | Frozen popular order             | IDs and ranks without copied content                                                                                                            | 7 sharing        | —      | 4       |
 
 ## ERD diagram
 
@@ -108,6 +110,9 @@ erDiagram
   ingredients |o--o{ notifications : "ingredient_id"
   meal_plans |o--o{ notifications : "meal_plan_id"
   ingredient_categories ||--o{ ingredient_catalog : "category_id"
+  users ||--o{ shared_ranking_snapshots : "user_id"
+  shared_ranking_snapshots ||--o{ shared_ranking_snapshot_items : "snapshot_id"
+  shared_recipes ||--o{ shared_ranking_snapshot_items : "shared_recipe_id"
   users ||--o{ user_sanctions : "user_id"
   users ||--o{ user_sanctions : "admin_id"
   shared_recipes ||--o{ user_sanctions : "shared_recipe_id"
@@ -404,6 +409,19 @@ erDiagram
     varchar unit
     int shelf_life_days
     boolean is_common_exclusion
+  }
+  shared_ranking_snapshots {
+    uuid id PK
+    bigint user_id FK
+    varchar query_hash
+    timestamp week_start
+    timestamp created_at
+  }
+  shared_ranking_snapshot_items {
+    uuid snapshot_id PK,FK
+    int rank_no PK
+    bigint shared_recipe_id FK
+    int previous_rank
   }
     shared_recipe_photo_deletions {
         varchar image_key PK
@@ -713,6 +731,9 @@ Missing-ingredient list (added automatically when saving a shared recipe, saving
 
 Cart identity (#89): a partial unique index on `(user_id, recipe_id, name, unit)` where `recipe_id IS NOT NULL` prevents concurrent duplicate additions. New additions always use an original recipe ID. Existing quantities and initial slot sources are preserved. `amount` is positive. On cart-to-fridge movement, preserve the nine fridge units and convert only TBSP/TSP/CUP to ML (15/5/200); rows with the same name, category and converted unit are summed into one fridge row (e.g. soy sauce 1 TBSP × 10 recipes → 150 ML, one row); reject numeric overflow, including after the sum, with `INVALID_INPUT`.
 
+
+#558 cart quantity/cleanup: GET projects TBSP/TSP/CUP balances as ML (15/5/200), leaving original recipe lines unchanged. Before receipt deduction, amount update or selected movement, lock owned cart rows in ID order and normalize them in the same transaction. Merge same user/recipe/name canonical collisions into the earliest ID, keeping its initial slot source, summed amount and conservative edited marker. GET projects that same survivor; stale removed IDs follow CART_ITEM_NOT_FOUND/reload. Overflow rolls back the caller. No schema migration. Save cancellation deletes owned rows for the original recipe regardless of initial slot or edited balance, atomically with the saved reference, and returns actual cartRemovedCount. Original recipes and meal slots remain. This differs from slot removal’s conditional cleanup. No E65 for cancellation. Receipt cartRemovedCount/E34 excludes duplicate-row compaction; it counts only purchase deductions reaching zero. Saved-reference cancellation locks/deletes the original persisted matching rows without measure compaction and counts those rows. These two count boundaries must not be conflated.
+
 ### 20. `shared_recipes` (Shared recipes)
 
 Posts in the shared space (fully anonymous). Owner 최유리 (7 sharing/cart).
@@ -720,7 +741,7 @@ Posts in the shared space (fully anonymous). Owner 최유리 (7 sharing/cart).
 | Column | Type | Key | Ref | Null | Default | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | no |  | ID |
-| `recipe_id` | bigint | FK | recipes | no |  | Shared recipe (the same recipe once per week) |
+| `recipe_id` | bigint | FK | recipes | no |  | Shared recipe (one VISIBLE/HIDDEN post per recipe per week; DELETED excluded by V44) |
 | `title` | text |  |  | yes |  | V40: NULL for DELETED or purged HIDDEN; otherwise nonblank and required |
 | `image_key` | varchar(255) |  |  | yes |  | V40: NULL for DELETED or purged HIDDEN; old key stays in the deletion queue until physical cleanup succeeds |
 | `status` | varchar |  |  | no | VISIBLE | VISIBLE/HIDDEN/DELETED supported by V33 and Java enum. Author deletion nulls title/key and preserves the row |
@@ -733,7 +754,7 @@ Posts in the shared space (fully anonymous). Owner 최유리 (7 sharing/cart).
 Author-deletion storage (#296, V33; settlement integration #297):
 
 - The original V33 post columns retain id, recipe_id, created_at, updated_at and the unique `(recipe_id, date_trunc('week', created_at))` index. V33 adds DELETED, drops title/image_key NOT NULL and replaces the checks with a state-dependent rule: DELETED requires both NULL; VISIBLE/HIDDEN require nonblank title and a non-null photo key. JPA matches these nullable columns; original migrations remain unchanged.
-- Preserve original recipes, others' saved/favorite rows, cart edited quantities and report/rank/reward links. Existing V14/V23 CASCADE and V13/V26 SET NULL FK actions remain unchanged; author deletion never physically deletes the shared row. Same-week sharing still rejects DELETED history with ALREADY_SHARED. Withdrawal cannot restore it.
+- Preserve original recipes, others' saved/favorite rows, cart edited quantities and report/rank/reward links. Existing V14/V23 CASCADE and V13/V26 SET NULL FK actions remain unchanged; author deletion never physically deletes the shared row. V44 replaces the weekly index with the same-name partial unique index WHERE status IN ('VISIBLE', 'HIDDEN'). DELETED history permits a fresh post ID in the same KST week (#564); old saves/reports/rewards remain attached to the old ID. Withdrawal cannot restore it.
 - Enqueue the photo key in the same transaction as the tombstone, then delete the physical file only after commit in a new transaction. `shared_recipe_photo_deletions` survives file errors and process restarts; workers use SKIP LOCKED, defer failures and remove successful/missing-file keys. DB rollback preserves the photo. The deleted post no longer carries its title/photo key and public access is blocked independently of worker success.
 - Lock order: `pg_advisory_xact_lock(230, 1)` → owned shared-post row → enqueue/tombstone. Save/unsave take the post row before saved/cart writes. #297 makes weekly settlement take the same advisory lock as its first DB operation, before claiming the week, reading eligible ranks or granting rewards. Hold it until transaction completion: deletion commits first → exclude it; settlement commits first → preserve its final rank/reward on later deletion; rollback releases the lock without partial effects. A single global key serializes participating deletions and settlements, including different weeks. No extra post-row lock is needed in settlement because deletion cannot pass this lock. Preserve final rows/grants, omit deleted posts from public history without reranking/replacements and keep the historical-save limitation.
 - V33 expands the schema and status enum. Old application versions cannot interpret DELETED; deployment/rollback review must account for this. The schema change alone does not implement operator moderation. The #297 protocol requires all active settlement workers to use this lock; old workers do not participate, including during version overlap or rollback.
@@ -969,6 +990,33 @@ Bug reports testers leave from the screen during the 1st (12/2) and 2nd (12/7) u
 
 V39 creates it with CHECKs for round (1, 2), severity, a path starting with `/`, and a non-blank text, plus an index on `user_id`. The text and path are trimmed at both ends and newlines stay. An unknown severity, a blank text, a text over 500 characters, a path not starting with `/` or over 300 characters, or a NUL character (`\u0000`, which PostgreSQL cannot store) is `INVALID_INPUT`. The result SQL is `usability_test_bug_reports.sql` ([metrics-sql](metrics-sql.md#usability-test-bug-reports-460)).
 
+### 35. `shared_ranking_snapshots` (Popular ranking paging sessions, #398)
+
+V43, snapshot paging implementation for #398 / PR #523. Work was requested on 2026-12-02; @ggwg1121 approved the BE, migration, FE and document changes in the [2026-12-03 review](https://github.com/likelion-backendschool-9th/REMAKE/pull/523#pullrequestreview-6162809892). Review approval does not indicate merge/deployment or updates to the Notion/Sheets originals. Internal JDBC rows; no JPA entity or copied recipe content.
+
+| Column     | Type        | Constraints / meaning                                             |
+| ---------- | ----------- | ----------------------------------------------------------------- |
+| id         | uuid        | PK, random session ID                                             |
+| user_id    | bigint      | NOT NULL, FK users(id), ON DELETE CASCADE                         |
+| query_hash | varchar(64) | NOT NULL, SHA-256 of the stripped search string; no original text |
+| week_start | timestamp   | NOT NULL, first query's KST week start                            |
+| created_at | timestamp   | NOT NULL, injected Clock; expires after 24 hours                  |
+
+Index: `created_at`. Create only when another page exists. Bind cursors to the owner and search fingerprint. Reject expired sessions with INVALID_INPUT, and delete them hourly at minute 15 (KST), cascading items. Concurrent cleanup is idempotent. Store in PostgreSQL so sessions survive backend restarts and slot switches.
+
+#567: ranked items still contain only ranks 1–100. A discovery session can have no ranked items when only zero-save posts exist. Its created_at is the unranked publication cutoff, and week_start/user_id/query_hash bind both cursor phases. Zero-save tail rows are queried live with time/ID keysets and are not inserted into shared_ranking_snapshot_items. Exclude all snapshot item IDs from that tail to prevent duplicates after save cancellation. No schema change.
+
+### 36. `shared_ranking_snapshot_items` (Frozen popular order, #398)
+
+| Column           | Type    | Constraints / meaning                                        |
+| ---------------- | ------- | ------------------------------------------------------------ |
+| snapshot_id      | uuid    | NOT NULL, FK shared_ranking_snapshots(id), ON DELETE CASCADE |
+| shared_recipe_id | bigint  | NOT NULL, FK shared_recipes(id), ON DELETE CASCADE           |
+| rank_no          | integer | NOT NULL, 1..100, global rank from the first query           |
+| previous_rank    | integer | Nullable, previous week's rank at first query                |
+
+PK `(snapshot_id, rank_no)`; UNIQUE `(snapshot_id, shared_recipe_id)`. These are immutable session members, without auditing columns (like join rows). Read strictly after the cursor's frozen rank and join current VISIBLE posts; skip hidden/deleted rows and fill from later members. Do not reapply save eligibility or title search to an existing snapshot. Titles, image keys and recipe content are never copied. Latest paging uses a stateless created_at/id cursor and creates no snapshot rows.
+
 ## Relationships
 
 | Parent | Child | Column | Relation | Parent optional | On parent delete |
@@ -1025,6 +1073,10 @@ V39 creates it with CHECKs for round (1, 2), severity, a path starting with `/`,
 | `shared_recipes` | `user_sanctions` | shared_recipe_id | 1:N | no | RESTRICT (shared posts stay with the DELETED status) |
 | `users` | `shared_recipe_reports` | handled_by | 1:N | yes | - (users rows are never deleted) |
 | `users` | `generation_quota_grants` | admin_id | 1:N | yes | - (users rows are never deleted) |
+| `users` | `shared_ranking_snapshots` | user_id | 1:N | no | CASCADE |
+| `shared_ranking_snapshots` | `shared_ranking_snapshot_items` | snapshot_id | 1:N | no | CASCADE |
+| `shared_recipes` | `shared_ranking_snapshot_items` | shared_recipe_id | 1:N | no | CASCADE |
+
 
 ## Screen values computed instead of stored
 
@@ -1043,7 +1095,7 @@ These values appear on screens but have no column. They are computed from the so
 | p4.1, p4.1.4 | Weekly TOP 3, popular rank, rank change arrows | Count of this week's `saved_recipes.saved_at` + `shared_recipe_weekly_ranks` (last week) |
 | p4.1.1 kebab sheet | "Share" disabled | Whether a `shared_recipes` row with the same `recipe_id` exists this week |
 | p4.1 modal, p4.1.3, p5 | Remaining recipe generations (today), remaining meal plans (this month) | Count of `usage_logs` + `users.plan` limits + `generation_quota_grants.remaining` |
-| Common header | Notification banner text, red count | Latest `notifications.message`, count with empty `read_at` |
+| Common header | Notification banner text, red count, unread fade texts | Latest `notifications.message`, count with empty `read_at`, up to 5 newest unread messages |
 | p7 cart | Select all (N) | Count of `cart_items` |
 | p1 login | "Recent login" bubble | Not in the DB. Stored on the device (localStorage) |
 | p1.3.4 before subscribing | Next billing date (if subscribing today) | Today + 1 month. Not stored |
@@ -1063,7 +1115,7 @@ These values appear on screens but have no column. They are computed from the so
 | Duplicate receipt | Block registration if one of my receipts has the same store (branch name), receipt number, and purchase time (if the number is unreadable compare store, purchase date, and the list of food names; if the time is unreadable compare by purchase date). Check at scan and again at registration |
 | Receipt re-register after delete (#266) | If `receipt_first_applications` already has user + store + purchase date + receipt number, save receipt and items again but skip fridge and cart (`ingredientCount`/`cartRemovedCount` 0). No number → full register. Do not extend the row's retention on re-register |
 | Cart -> fridge | Fill storage and expiry from the category's `default_storage` and `default_shelf_life_days`; leave the price empty. The category was set when the item was added. Sum rows with the same name, category and converted unit into one fridge row. Delete moved items from `cart_items`. `addedCount` is the number of fridge rows; the `cart_moved_to_fridge.moved_count` event property stays the number of cart rows moved (M12) |
-| Receipt cart deduction (#57) | Automatically match owned rows by exact final registered name and identical unit (no conversion). Sum registration amounts per name/unit and deduct in ascending ID order under row locks, capped at the total remaining quantity; ignore excess and unmatched inputs. Delete only at zero; cartRemovedCount counts deleted rows. Join the receipt/fridge transaction; failures roll back all changes. #314 provides the UseCase, #315 migrates the endpoint |
+| Receipt cart deduction (#57) | Automatically match owned rows by exact final registered name and unit after cart measures normalize to ML (#558). Sum registration amounts per name/unit and deduct in ascending ID order under row locks, capped at the total remaining quantity; ignore excess and unmatched inputs. Delete only at zero; cartRemovedCount counts deleted rows. Join the receipt/fridge transaction; failures roll back all changes. #314 provides the UseCase, #315 migrates the endpoint |
 | Meal delete / replace | Delete removes the `meal_plan_slots` row. Replace generates a new recipe, changes `recipe_id`, and uses one daily recipe generation (one `usage_logs` RECIPE row). Only slots from today on; past slots cannot be changed |
 | Meal-plan generation | API 38 checks the start date, quota, and overlap, creates `meal_plans` as `GENERATING`, and replies 202. A server job fills the slots and the cart, sets `COMPLETED`, charges one `usage_logs` row, and creates a `MEAL_PLAN_COMPLETED` notification. Too few ingredients, AI error, or timeout set `FAILED`, charge nothing, and create `MEAL_PLAN_FAILED`. Meal-plan notifications ignore `notification_enabled`. A new request while one is `GENERATING` → `MEAL_PLAN_IN_PROGRESS` (409). `MEAL_PLAN_COMPLETED` sets `notifications.meal_plan_id` (tap opens p5 at the start date); `MEAL_PLAN_FAILED` opens the setup screen. No failure-reason column. Overwrite deletes the old overlapping slots when the job completes, so a failed job keeps the existing plan. Calendar and overlap (#144, decided 11/25): only `COMPLETED` plans count for calendar (39) periods, dates with meals, and `hasAnyMealPlan`; `GENERATING`/`FAILED` are excluded. Overlap is checked against existing slots regardless of plan status (generating/failed plans have no slots) |
 | Meal-plan overwrite | The start date can only be today or later, so past days never change. Delete existing slots on dates in the requested period (start date through the maximum days, including days not made for lack of ingredients, #78), except today's meals already cooked (`cooked_at` set): they keep their recipe and the new plan does not fill them. The delete happens when the generation job completes, not at acceptance |
@@ -1077,7 +1129,8 @@ These values appear on screens but have no column. They are computed from the so
 | Subscription cancel | Cancel request sets `status` = CANCELED and `canceled_at`. PREMIUM stays until the day before the next billing date; on that date's early morning do not charge, set ENDED, clear `billing_key`, set `users.plan` = BASIC. Basic limits apply afterwards (counts already used this month still count) |
 | Report handling (operator) | Handle per post. Set all of the post's PENDING reports to DONE and record `result`, `handled_by`, `handled_at`. VIOLATION sets `shared_recipes.status` = HIDDEN and DELETED sets DELETED; both add one `user_sanctions` row at the next step (1st SHARE_BAN 7 days, 2nd SHARE_BAN 30 days, 3rd ACCOUNT_BAN 30 days, 4th ACCOUNT_BAN permanent). NO_ISSUE leaves the post and sanctions unchanged. No pending report -> 409 (already handled). Lock the author's `users` row while deciding the level (`UK(user_id + level)` is the last guard). A new sanction starts at the handling time, not after the previous one. After the 4th ban, VIOLATION and DELETED only change the post. Weekly rewards already granted are not taken back (11/26, PR #292 review) |
 | Generation count adjustment (operator) | An increase adds an ADMIN_ADJUST row (`remaining` = `amount`, valid one month). A decrease keeps a row with a negative `amount` and `remaining` 0, and subtracts from the remaining reward rows, nearest expiry first (cannot exceed the remaining reward) |
-| Common | Amounts `numeric(10,3)`, money `bigint` (KRW), time `timestamp` (Korea time), JSON `jsonb`. `created_at` on every app-created row, `updated_at` only on tables whose values change |
+| Ranking snapshot cleanup (#398) | Every hour at minute 15 KST, delete `shared_ranking_snapshots` with `created_at <= now - 24 hours`; FK cascade deletes items. Expired cursors are rejected even before cleanup. No event |
+| Common | Amounts `numeric(10,3)`, money `bigint` (KRW), time `timestamp` (Korea time), JSON `jsonb`. `created_at` on app-created rows except the photo queue (`requested_at`) and immutable snapshot items (no time column); `updated_at` only on tables whose values change |
 
 ## Differences from the current code
 
@@ -1085,19 +1138,19 @@ Tables already in `dev` Flyway. Never edit merged migrations; match this ERD wit
 
 | Table | Current code | To match this ERD |
 | --- | --- | --- |
-| `users` / `refresh_tokens` | Matched in #171 (V32): no `users.status`, no `refresh_tokens.revoked_at`; logout deletes the refresh row. Members with an active `ACCOUNT_BAN` (`user_sanctions`) get `ACCOUNT_SUSPENDED` at login, token refresh, and sharing (51) (#231); already-issued access tokens are not blocked, and the suspended-member screen is still on hold as "added page 15" | Nothing left for these two columns |
+| `users` / `refresh_tokens` | Matched in #171 (V32): no `users.status`, no `refresh_tokens.revoked_at`; logout deletes the refresh row. Members with an active `ACCOUNT_BAN` (`user_sanctions`) get `ACCOUNT_SUSPENDED` at login, token refresh, sharing (51), and other authenticated APIs including already-issued access tokens (#231, #448 A; `AccountBanFilter` skips `/api/v1/public/**`; allowlist: logout, account deletion, subscription cancel/refund, owner shared-recipe DELETE). The suspended-member screen is still on hold as "added page 15" | Nothing left for these two columns |
 | `ingredient_catalog` | V5 (#140, merged): has `unit`. No autocomplete API | Nothing to change |
 | `events` | Same | Nothing to change |
 | `user_sanctions` | Not in code | Create the table with `UK(user_id + level)` and its FKs in a new migration |
 | `shared_recipe_reports` | V14: no `result`, `handled_by`, `handled_at` | Add the three nullable columns in a new migration |
 | `generation_quota_grants` | V26: no `grant_type`, `reason`, `admin_id`; `week_start` and `rank_no` NOT NULL; checks `ck_quota_grants_reward` (rank-based amounts) and `ck_quota_grants_remaining` (0 to `amount`) | New migration: add the columns (`grant_type` default WEEKLY_REWARD), make `week_start` and `rank_no` nullable, and limit the two checks to WEEKLY_REWARD rows so ADMIN_ADJUST rows (negative `amount`, `remaining` 0) are allowed |
-| `shared_recipes` | V33 supports DELETED and state-dependent nullable title/image_key; recipe/week index and all FKs retained | Author deletion implemented in #296 and weekly settlement lock participation in #297; operator handling remains separate |
+| `shared_recipes` | V33 supports DELETED and state-dependent nullable title/image_key; V44 narrows the recipe/week unique index to VISIBLE/HIDDEN; all FKs retained | Author deletion implemented in #296 and weekly settlement lock participation in #297; operator handling remains separate |
 
 ## Differences from ERD v3 (32 tables)
 
 Summary: 17 changed, 7 kept, 8 removed, 3 added -> 27 tables in the new ERD. The new tables are `subscriptions` and `subscription_payments` (subscription, 11/22) and `user_sanctions` (operator page, 11/26); `admin_audit_logs` moved from on hold to removed (11/26). The planning ERD writes "16 changed, 7 kept, 9 removed, 3 added -> 26" because it does not list `ingredient_catalog`.
 
-Later additions in #73 (`manual_ingredient_expenses`), #92 (`shared_recipe_weekly_settlements`), #266 (`receipt_first_applications`), and `user_sanctions` (11/26) bring the table inventory documented above to 30; the #296 shared-photo deletion queue brings it to 31, the #441 `test_satisfaction_scores` and `test_satisfaction_reviews` bring it to 33, and the #460 `test_bug_reports` brings it to 34.
+Later additions in #73 (`manual_ingredient_expenses`), #92 (`shared_recipe_weekly_settlements`), #266 (`receipt_first_applications`), and `user_sanctions` (11/26) bring the table inventory documented above to 30; the #296 shared-photo deletion queue brings it to 31, the #441 `test_satisfaction_scores` and `test_satisfaction_reviews` bring it to 33, the #460 `test_bug_reports` brings it to 34, and #398 adds `shared_ranking_snapshots` and `shared_ranking_snapshot_items` for a total of 36.
 
 | Previous table | Status | Added columns | Removed columns | Reason |
 | --- | --- | --- | --- | --- |
@@ -1135,6 +1188,8 @@ Later additions in #73 (`manual_ingredient_expenses`), #92 (`shared_recipe_weekl
 | `idempotency_keys` | removed | - | (whole table) | No screen or decision basis |
 | `subscriptions` | added | id, user_id, status, customer_key, billing_key, price, current_period_start, next_billing_date, canceled_at, ended_at, created_at, updated_at | - | p1.3.4 subscription management (added to Figma 11/22), Toss auto-billing |
 | `subscription_payments` | added | id, subscription_id, user_id, order_id, payment_key, amount, status, failure_code, period_start, period_end, approved_at, created_at | - | First payment and auto-payment records |
+| `shared_ranking_snapshots` | added | id, user_id, query_hash, week_start, created_at | - | #398 / PR #523, V43: popular paging sessions; 24-hour retention, no search/content copy |
+| `shared_ranking_snapshot_items` | added | snapshot_id, shared_recipe_id, rank_no, previous_rank | - | #398 / PR #523, V43: immutable order/rank members, without time columns |
 | `user_sanctions` | added | id, user_id, shared_recipe_id, level, type, starts_at, ends_at, admin_id, created_at | - | Operator page a4.1 and a5 sanctions (11/26); sanction steps from the 11/24 terms decision |
 
 ## Appendix A. 12 ingredient categories
