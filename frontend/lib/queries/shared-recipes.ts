@@ -8,7 +8,8 @@ import {
 } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api/client";
-import { FIRST_PAGE, flattenPages, getNextPageParam } from "@/lib/api/paging";
+import { isApiError } from "@/lib/api/errors";
+import { flattenPages } from "@/lib/api/paging";
 import type { components } from "@/lib/api/schema";
 import { env } from "@/lib/env";
 
@@ -55,13 +56,23 @@ export function useWeeklyTopQuery() {
   });
 }
 
-/** 현재 page/size 계약을 사용한다. cursor 전환 검토는 #398에서 진행한다. */
+/** cursor를 생략한 기존 BE와의 배포 호환을 위해서만 page를 사용한다. */
+type RankingPageParam = { cursor: string; page?: never } | { page: number; cursor?: never };
+
+/** 인기순은 서버가 첫 조회 순서를 고정한다. 최신순은 공유 시각·ID 뒤에서 이어 받는다. */
 export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
-  return useInfiniteQuery({
+  const queryClient = useQueryClient();
+  const query = useInfiniteQuery({
     queryKey: sharedRecipeKeys.ranking(sort, q),
-    initialPageParam: FIRST_PAGE,
-    getNextPageParam,
+    initialPageParam: { cursor: "" } as RankingPageParam,
+    getNextPageParam: (lastPage: SharedRankingData): RankingPageParam | undefined => {
+      if (!lastPage.hasNext) return undefined;
+      // 구 BE는 nextCursor 필드 자체가 없다. 새 BE의 null은 목록 끝이다.
+      if (lastPage.nextCursor === undefined) return { page: lastPage.page + 1 };
+      return lastPage.nextCursor === null ? undefined : { cursor: lastPage.nextCursor };
+    },
     staleTime: 0,
+    gcTime: 0,
     queryFn: async ({ pageParam, signal }): Promise<SharedRankingData> =>
       unwrap(
         await api.GET("/api/v1/user/shared-recipes/ranking", {
@@ -69,7 +80,7 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
             query: {
               sort,
               q,
-              page: pageParam,
+              ...pageParam,
               size: RANKING_PAGE_SIZE,
             },
           },
@@ -91,6 +102,14 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
       ),
     }),
   });
+  const needsRestart =
+    query.isFetchNextPageError && isApiError(query.error) && query.error.code === "INVALID_INPUT";
+  return {
+    ...query,
+    needsRestart,
+    restart: () =>
+      queryClient.resetQueries({ queryKey: sharedRecipeKeys.ranking(sort, q), exact: true }),
+  };
 }
 
 /** 이미 숨김/접근 불가로 확인된 행·사진은 이전 공개 목록 캐시에서도 즉시 제거한다. */

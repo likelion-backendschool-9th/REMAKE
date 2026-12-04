@@ -1,5 +1,7 @@
 package com.remake.notification.adapter.in.web;
 
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.remake.notification.domain.NotificationSummary;
 import com.remake.notification.domain.NotificationType;
@@ -12,7 +14,8 @@ record NotificationSummaryResponse(
 		@Schema(nullable = true) String latestMessage,
 		@Schema(nullable = true) NotificationType latestType,
 		@Schema(nullable = true, description = "MEAL_PLAN_COMPLETED일 때만. 그 외 null") Long latestMealPlanId,
-		long unreadCount) {
+		long unreadCount,
+		List<String> unreadMessages) {
 
 	static NotificationSummaryResponse from(NotificationSummary summary) {
 		return new NotificationSummaryResponse(
@@ -20,6 +23,7 @@ record NotificationSummaryResponse(
 				summary.latestMessage(),
 				summary.latestType(),
 				summary.latestMealPlanId(),
-				summary.unreadCount());
+				summary.unreadCount(),
+				summary.unreadMessages());
 	}
 }

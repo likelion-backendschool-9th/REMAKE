@@ -19,7 +19,6 @@ import { useCartItemsQuery, useCartMutation } from "@/lib/queries/cart";
 import { useNoticeBarQuery } from "@/lib/queries/notifications";
 
 import { type CartGroup, type CartItem, groupCartItems } from "../../_lib/cart";
-import { CartAmountSheet } from "../CartAmountSheet/CartAmountSheet";
 import { CartItemRow } from "../CartItemRow/CartItemRow";
 
 import styles from "./CartContainer.module.css";
@@ -37,18 +36,17 @@ type CartContainerProps = {
   initialSelectedIds?: number[];
   /** 삭제 모드로 시작. 미리보기용(p7-장바구니-항목 삭제) */
   initialDeleteMode?: boolean;
-  /** 처음부터 수량 변경 시트를 열 항목 id. 미리보기용(p7-장바구니-수량 변경) */
-  initialAmountId?: number;
-  /** 처음부터 레시피별 줄을 펼칠 재료 이름. 미리보기용 */
+  /** 처음부터 레시피별 줄을 펼칠 재료 이름. 미리보기용(p7-장바구니-레시피 리스트 펼치기) */
   initialExpandedNames?: string[];
 };
 
 /**
  * p7 장바구니. 자동으로 담긴 재료(식단표 부족분·레시피 저장 시 보충 재료)를 고른 뒤 냉장고에 넣거나 지운다(domain-rules 7).
- * "선택 삭제"를 누르면 삭제 모드(체크가 빨강, 버튼은 "삭제 해제"·"N개의 재료 삭제"), 다시 누르면 돌아온다.
- * 상태: 불러오는 중 / 기본(p7-장바구니) / 항목 선택 / 항목 삭제 / 수량 변경 시트 / 빈 리스트.
+ * "재료 삭제"를 누르면 삭제 모드(체크가 빨강, 버튼은 "삭제 취소"·"N개의 재료 삭제", 피그마 5783-4620), 다시 누르면 돌아온다.
+ * 상태: 불러오는 중 / 기본(p7-장바구니) / 항목 선택 / 항목 삭제 / 레시피 리스트 펼치기 / 빈 리스트.
  * 이름·단위가 같은 재료는 레시피가 달라도 한 줄로 묶는다(groupCartItems). 선택·건수는 묶은 줄 기준이고,
- * 서버에는 묶인 장바구니 항목 id를 모두 보낸다. 수량은 펼친 레시피별 줄에서 한 항목씩 바꾼다.
+ * 서버에는 묶인 장바구니 항목 id를 모두 보낸다. 펼친 레시피별 줄의 [레시피 삭제]는 확인 없이 그 항목 하나만
+ * 선택 삭제 API로 지우고 E65를 보낸다(#513). 수량 변경 화면은 없다(API 46은 서버에만 남음).
  */
 export function CartContainer({
   items: initialItems,
@@ -56,7 +54,6 @@ export function CartContainer({
   isPreview = false,
   initialSelectedIds = [],
   initialDeleteMode = false,
-  initialAmountId,
   initialExpandedNames = [],
 }: CartContainerProps) {
   const selectAllId = useId();
@@ -89,7 +86,6 @@ export function CartContainer({
           .map((group) => group.key),
       ),
   );
-  const [amountId, setAmountId] = useState<number | null>(initialAmountId ?? null);
   const toast = useTimedToast<{ variant: "success" | "error"; message: string }>();
   const viewedTracked = useRef(false);
   useEffect(() => {
@@ -108,7 +104,6 @@ export function CartContainer({
   const selectedCount = selectedGroups.length;
   const isEmpty = !isLoading && items.length === 0;
   const isAllSelected = groups.length > 0 && selectedCount === groups.length;
-  const amountItem = items.find((item) => item.id === amountId) ?? null;
   /** 서버에 보낼 장바구니 항목 id(선택한 묶음의 항목 전부) */
   const selectedItemIds = () =>
     selectedGroups.flatMap((group) => group.items.map((item) => item.id));
@@ -193,18 +188,25 @@ export function CartContainer({
     }
   };
 
-  const handleAmount = async (amount: number) => {
-    if (!amountItem || requestLock.current || isDisabled) return;
+  // 레시피별 줄 하나(장바구니 항목 하나)만 지운다. 실패하면 목록을 그대로 두고 오류 토스트
+  const handleDeleteRecipe = async (id: number) => {
+    if (requestLock.current || isDisabled) return;
+    const forgetSelection = () =>
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
     if (!live) {
-      setItems((prev) => prev.map((item) => (item.id === amountId ? { ...item, amount } : item)));
-      setAmountId(null);
+      setItems((prev) => prev.filter((item) => item.id !== id));
+      forgetSelection();
       return;
     }
     requestLock.current = true;
     try {
-      await mutation.mutateAsync({ type: "amount", id: amountItem.id, amount });
-      setAmountId(null);
-      track("cart_amount_changed", {});
+      await mutation.mutateAsync({ type: "delete", ids: [id] });
+      forgetSelection();
+      track("cart_items_deleted", { deleted_count: 1, was_select_all: false });
     } catch (error) {
       showError(error);
     } finally {
@@ -239,11 +241,12 @@ export function CartContainer({
           </label>
           <SmallButton
             tone="neutral"
+            className={styles.deleteModeButton}
             disabled={isDisabled || isEmpty}
             aria-pressed={isDeleteMode}
             onClick={() => setIsDeleteMode((prev) => !prev)}
           >
-            {isDeleteMode ? "삭제 해제" : "선택 삭제"}
+            {isDeleteMode ? "삭제 취소" : "재료 삭제"}
           </SmallButton>
         </div>
 
@@ -274,7 +277,7 @@ export function CartContainer({
                   isExpanded={expandedKeys.has(group.key)}
                   onToggle={() => toggle(group)}
                   onToggleExpand={() => toggleExpand(group.key)}
-                  onChangeAmount={setAmountId}
+                  onDeleteRecipe={(id) => void handleDeleteRecipe(id)}
                 />
               </li>
             ))}
@@ -293,13 +296,6 @@ export function CartContainer({
           </Button>
         )}
       </BottomBar>
-
-      <CartAmountSheet
-        item={amountItem}
-        isPending={isBusy}
-        onClose={() => setAmountId(null)}
-        onConfirm={handleAmount}
-      />
 
       {/* 문구를 바꿔 끼우면 읽히도록 항상 그려 두는 영역(blueprint §6.3) */}
       <div className={styles.toastArea} role="status" aria-live="polite">

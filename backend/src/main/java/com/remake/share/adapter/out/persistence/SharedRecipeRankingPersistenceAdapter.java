@@ -70,6 +70,16 @@ class SharedRecipeRankingPersistenceAdapter implements LoadSharedRecipeRankingPo
 		return new PageImpl<>(rows, PageRequest.of(page, size), total);
 	}
 
+	@Override
+	public java.util.List<Row> latestAfter(String query, LocalDateTime sharedAt, long id, int size) {
+		var params = new MapSqlParameterSource("query", query).addValue("time", sharedAt)
+				.addValue("id", id).addValue("size", size);
+		String boundary = sharedAt == null ? "" : " AND (created_at, id) < (:time, :id)";
+		return jdbc.query("SELECT id, recipe_id, title, created_at, image_key, edited_at FROM shared_recipes"
+				+ " WHERE status = 'VISIBLE' AND " + SEARCH + boundary
+				+ " ORDER BY created_at DESC, id DESC LIMIT :size", params, (rs, n) -> row(rs, null, null));
+	}
+
 	private MapSqlParameterSource parameters(String query, int page, int size) {
 		return new MapSqlParameterSource("query", query).addValue("size", size)
 				.addValue("offset", (long) page * size);

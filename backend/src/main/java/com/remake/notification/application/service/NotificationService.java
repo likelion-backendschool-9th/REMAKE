@@ -49,6 +49,8 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 		DeleteUserNotificationsUseCase {
 
 	private static final int RETENTION_DAYS = 30;
+	/** 알림 띠에서 세로 페이드로 돌릴 안 읽은 문구 상한 */
+	private static final int UNREAD_BANNER_LIMIT = 5;
 
 	private final LoadNotificationPort loadNotificationPort;
 	private final SaveNotificationPort saveNotificationPort;
@@ -61,10 +63,20 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 	@Override
 	@Transactional(readOnly = true)
 	public NotificationSummary getSummary(Long userId) {
-		long unread = loadNotificationPort.countUnreadByUserId(userId);
-		return loadNotificationPort.findLatestByUserId(userId)
-				.map(latest -> NotificationSummary.from(latest, unread))
-				.orElseGet(() -> new NotificationSummary(null, null, null, null, unread));
+		// 안 읽은 문구를 먼저 읽어 count·latest를 맞춘다(READ COMMITTED라 문장마다 스냅샷은 다를 수 있음).
+		// 목록을 열면 모두 읽음이므로, 안 읽은 알림이 있으면 그중 최신이 곧 latest(식단표 감시용 id·type 포함)다.
+		List<Notification> unread = loadNotificationPort.findUnreadByUserId(userId, UNREAD_BANNER_LIMIT);
+		List<String> unreadMessages = unread.stream().map(Notification::message).toList();
+		if (unread.isEmpty()) {
+			return loadNotificationPort.findLatestByUserId(userId)
+					.map(latest -> NotificationSummary.from(latest, 0, List.of()))
+					.orElseGet(NotificationSummary::empty);
+		}
+		// 상한 이상일 때만 count 쿼리. 조회 직후 다른 탭이 모두 읽어도 배지 없이 순환하지 않게 목록 길이를 하한으로 둔다.
+		long unreadCount = unread.size() < UNREAD_BANNER_LIMIT
+				? unread.size()
+				: Math.max(loadNotificationPort.countUnreadByUserId(userId), unread.size());
+		return NotificationSummary.from(unread.getFirst(), unreadCount, unreadMessages);
 	}
 
 	@Override

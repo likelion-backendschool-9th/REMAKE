@@ -26,7 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class SmtpDeletionCodeMailAdapter implements SendDeletionCodeMailPort {
 
-	private static final String SUBJECT = "[레메케] 계정 삭제 인증번호";
+	private static final String SUBJECT = "[리메이크] 계정 삭제 인증번호";
 
 	private final JavaMailSender mailSender;
 	private final RemakeMailProperties mailProperties;
@@ -42,7 +42,7 @@ public class SmtpDeletionCodeMailAdapter implements SendDeletionCodeMailPort {
 		message.setTo(toEmail);
 		message.setSubject(SUBJECT);
 		message.setText("""
-				레메케 계정 삭제 인증번호입니다.
+				리메이크 계정 삭제 인증번호입니다.
 
 				인증번호: %s
 

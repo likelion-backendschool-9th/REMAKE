@@ -26,23 +26,14 @@ export function useCartItemsQuery(options?: { enabled?: boolean }) {
   });
 }
 
-/** API 46~48. 성공한 행만 캐시에 반영한 뒤 목록을 다시 받는다. */
+/**
+ * API 47·48(선택 삭제·냉장고로 옮기기). 성공한 행만 캐시에서 뺀 뒤 목록을 다시 받는다.
+ * 수량 변경(API 46)은 서버에만 남고 화면에서는 쓰지 않는다(#513).
+ */
 export function useCartMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (
-      action:
-        { type: "amount"; id: number; amount: number } | { type: "delete" | "move"; ids: number[] },
-    ) => {
-      if (action.type === "amount") {
-        const result = unwrap(
-          await api.PATCH("/api/v1/user/cart-items/{id}", {
-            params: { path: { id: action.id } },
-            body: { amount: action.amount },
-          }),
-        );
-        return { type: "amount" as const, result };
-      }
+    mutationFn: async (action: { type: "delete" | "move"; ids: number[] }) => {
       if (action.type === "move") {
         return {
           type: "move" as const,
@@ -54,21 +45,14 @@ export function useCartMutation() {
       unwrap(await api.POST("/api/v1/user/cart-items/delete", { body: { ids: action.ids } }));
       return { type: "delete" as const };
     },
-    onSuccess: async (data, action) => {
+    onSuccess: async (_data, action) => {
       // 변경 전 시작한 조회가 성공 결과를 덮어쓰지 않도록 취소한다.
       await queryClient.cancelQueries({ queryKey: cartKeys.items() });
       queryClient.setQueryData<CartItemsData>(cartKeys.items(), (prev) =>
         prev
           ? {
               ...prev,
-              items:
-                action.type === "amount" && data.type === "amount"
-                  ? prev.items.map((item) =>
-                      item.id === data.result.id ? { ...item, ...data.result } : item,
-                    )
-                  : action.type !== "amount"
-                    ? prev.items.filter((item) => !action.ids.includes(item.id))
-                    : prev.items,
+              items: prev.items.filter((item) => !action.ids.includes(item.id)),
             }
           : prev,
       );
