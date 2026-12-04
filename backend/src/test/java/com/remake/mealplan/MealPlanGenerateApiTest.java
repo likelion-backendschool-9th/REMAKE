@@ -1182,8 +1182,8 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 						row -> ((BigDecimal) row.get("amount")).stripTrailingZeros(), row -> row.get("unit"),
 						row -> row.get("code"), row -> row.get("recipe_id"), row -> row.get("meal_plan_slot_id"))
 				.containsExactly(
-						tuple("간장", BigDecimal.valueOf(2), "TBSP", "SEASONING", slot.get("recipe_id"), slot.get("id")),
-						tuple("용과 소스", BigDecimal.valueOf(2), "TBSP", "SEASONING", slot.get("recipe_id"),
+						tuple("간장", BigDecimal.valueOf(30).stripTrailingZeros(), "ML", "SEASONING", slot.get("recipe_id"), slot.get("id")),
+						tuple("용과 소스", BigDecimal.valueOf(30).stripTrailingZeros(), "ML", "SEASONING", slot.get("recipe_id"),
 								slot.get("id")));
 		assertThat(eventProperty("meal_plan_generated", "cart_added_count")).isEqualTo("2");
 		assertThat(eventProperty("cart_item_added", "cart_source")).isEqualTo("meal_plan");
@@ -1292,5 +1292,55 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 				WHERE r.user_id = ? AND i.unit = 'BUNCH' AND i.ingredient_id IS NULL
 				""", userId)).isEqualTo(5);
 		assertThat(count("SELECT COUNT(*) FROM cart_items WHERE user_id = ?", userId)).isZero();
+	}
+
+	// ---- 같은 이름 냉장고 재료가 두 줄일 때(C1, 영수증 + 기본 재료): 한 줄이 바닥나면 다른 줄로 넘긴다 ----
+
+	private List<Long> savedFridgeIds(Long userId, Long planId) {
+		return jdbcTemplate.queryForList("""
+				SELECT i.ingredient_id FROM meal_plan_slots s JOIN recipe_ingredients i ON i.recipe_id = s.recipe_id
+				WHERE s.meal_plan_id = ? AND i.ingredient_id IS NOT NULL ORDER BY s.slot_date
+				""", Long.class, planId);
+	}
+
+	@Test
+	void AI가_같은_이름_두_줄_중_한_줄만_계속_쓰면_바닥난_뒤에는_다른_줄로_넘겨_저장한다() throws Exception {
+		Long userId = createUser();
+		Long small = fridgeGrams(userId, "대파", 100, TODAY.plusDays(5));
+		Long large = fridgeGrams(userId, "대파", 1000);
+		aiUses(small, 100);
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		Long planId = newestPlanId(userId);
+		assertThat(mealPlan(planId)).containsEntry("status", "COMPLETED").containsEntry("generated_days", 5);
+		assertThat(savedFridgeIds(userId, planId)).containsExactly(small, large, large, large, large);
+		// 짧은 식단표 다시 만들기에 걸리지 않았다
+		verify(mealPlanAiAdapter, times(1)).generate(any());
+	}
+
+	@Test
+	void AI가_이름만_쓴_재료를_기한_빠른_줄에_연결했다가_바닥나면_같은_이름_다른_줄로_넘긴다() throws Exception {
+		Long userId = createUser();
+		Long small = fridgeGrams(userId, "대파", 100, TODAY.plusDays(5));
+		Long large = fridgeGrams(userId, "대파", 1000);
+		given(mealPlanAiAdapter.generate(any())).willAnswer(invocation -> {
+			MealPlanAiRequest request = invocation.getArgument(0);
+			List<GeneratedMealSlot> slots = new ArrayList<>();
+			for (LocalDate date : request.schedule().dates()) {
+				slots.add(new GeneratedMealSlot(date, MealType.DINNER, "대파 볶음 " + date, 15, null,
+						List.of(new SlotIngredient(null, "대파", BigDecimal.valueOf(100), RecipeUnit.G)),
+						List.of("대파를 썬다", "볶는다")));
+			}
+			return slots;
+		});
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		Long planId = newestPlanId(userId);
+		assertThat(mealPlan(planId)).containsEntry("status", "COMPLETED").containsEntry("generated_days", 5);
+		assertThat(savedFridgeIds(userId, planId)).containsExactly(small, large, large, large, large);
 	}
 }

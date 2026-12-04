@@ -7,7 +7,12 @@ import Link from "next/link";
 import { SocialLoginButton } from "@/components/SocialLoginButton/SocialLoginButton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
-import { LOGIN_PATH, readNextPath } from "@/lib/auth/login-redirect";
+import {
+  LOGIN_PATH,
+  readNextPath,
+  readSuspendedNotice,
+  SUSPENDED_PARAM,
+} from "@/lib/auth/login-redirect";
 import { SOCIAL_PROVIDERS, type SocialProvider } from "@/lib/auth/oauth";
 import { getRecentProvider, subscribeRecentProvider } from "@/lib/auth/recent-provider";
 import { getErrorMessageByCode } from "@/lib/error-messages";
@@ -35,6 +40,7 @@ type LoginContainerProps = {
  * p1 로그인 화면. 화면 가운데에 로고, 소셜 로그인 버튼(최근 로그인 말풍선), 약관 링크.
  * 버튼을 누르면 그 제공자 인증 화면으로 가고, 돌아오는 화면(/public/auth/callback/{provider})이 로그인한다(#95).
  * 인증 취소·실패는 이 화면으로 돌아와 오류 토스트가 뜬다.
+ * 계정 정지(#548)는 ?suspended=1 또는 OAuth 콜백 flash로 같은 안내 토스트를 띄운다.
  * 이용 약관·개인정보 처리방침은 공개 페이지로 연다(구글 로그인 동의 화면에 그 주소를 넣는다).
  * 상태: 기본 / 최근 로그인(p1-로그인-최근 로그인) / 로그인 실패 토스트.
  */
@@ -54,6 +60,16 @@ export function LoginContainer({ recentProvider }: LoginContainerProps) {
     };
     showPending();
     return subscribeFlashToast(showPending);
+  }, [show]);
+
+  // 보호 API·refresh가 ACCOUNT_SUSPENDED로 보낸 ?suspended=1 안내(#548). 주소에서 빼 새로고침 때 반복되지 않게 한다
+  useEffect(() => {
+    if (!readSuspendedNotice(window.location.search)) return;
+    show({ message: getErrorMessageByCode("ACCOUNT_SUSPENDED"), variant: "error" });
+    const params = new URLSearchParams(window.location.search);
+    params.delete(SUSPENDED_PARAM);
+    const qs = params.toString();
+    window.history.replaceState(null, "", qs ? `${LOGIN_PATH}?${qs}` : LOGIN_PATH);
   }, [show]);
 
   const handleLogin = (provider: SocialProvider) => {
