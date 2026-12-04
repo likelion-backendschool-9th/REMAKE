@@ -233,6 +233,29 @@ class AccountDeletionApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 계정_삭제를_동시에_두_번_보내면_한_번만_처리되고_나머지는_UNAUTHORIZED다() throws Exception {
+		Long userId = createUserWithEmail(AuthProvider.GOOGLE, "google-double-delete", "double@example.com");
+		String code = captureDeletionCode(userId);
+
+		var statuses = sendWhileUserRowLocked(userId, 2, () -> mockMvc.perform(
+						asUser(userId, post("/api/v1/user/account/deletion"))
+								.contentType(MediaType.APPLICATION_JSON)
+								.content("""
+										{ "method": "EMAIL_CODE", "code": "%s" }
+										""".formatted(code)))
+				.andReturn().getResponse().getStatus());
+
+		// 500·부분 삭제 없이 하나만 탈퇴(204), 늦은 하나는 이미 탈퇴한 회원이라 401
+		assertThat(statuses).containsExactlyInAnyOrder(204, 401);
+		assertThat(jdbcTemplate.queryForObject("SELECT deleted_at FROM users WHERE id = ?", Object.class, userId))
+				.isNotNull();
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'account_deleted' AND user_id = ?", Integer.class,
+				userId)).isEqualTo(1);
+	}
+
+	@Test
 	void 틀린_인증번호를_동시에_보내도_다섯_번에_잠긴다() throws Exception {
 		Long userId = createUserWithEmail(AuthProvider.KAKAO, "kakao-race", "race@example.com");
 		captureDeletionCode(userId);

@@ -45,9 +45,15 @@ public class UserProfileService implements CompleteOnboardingUseCase, GetProfile
 	private final SaveExcludedIngredientPort saveExcludedIngredientPort;
 	private final EventTracker eventTracker;
 
+	/**
+	 * 온보딩 완료. 회원 행을 잠그고 읽어 같은 회원의 동시 요청(더블 탭)을 한 줄로 세운다(#192 AUTH-27).
+	 * 늦은 요청은 앞 요청이 커밋된 뒤 이미 완료된 회원을 보고 400 INVALID_INPUT으로 끝난다(500·중복 행 없음).
+	 */
 	@Override
 	public void complete(CompleteOnboardingUseCase.Command command) {
-		User user = requireUser(command.userId());
+		User user = loadUserPort.findByIdForUpdate(command.userId())
+				.filter(User::isActive)
+				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 		List<AllergenCode> codes = normalizeCodes(command.allergenCodes());
 		try {
 			user = user.completeOnboarding(command.householdSize());

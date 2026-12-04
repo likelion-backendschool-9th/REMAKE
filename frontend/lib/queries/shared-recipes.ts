@@ -278,7 +278,7 @@ export function useReportSharedRecipeMutation(id: number) {
   });
 }
 
-/** 작성자 삭제(204). 상세 캐시 제거·공개 목록만 갱신한다. 원본·저장·장바구니는 건드리지 않는다. */
+/** 작성자 삭제(204). 공유 캐시 정리 후 원본 shareable을 다시 조회해 같은 주 재공유를 허용한다(#564). */
 export function useDeleteSharedRecipeMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -296,6 +296,7 @@ export function useDeleteSharedRecipeMutation() {
       await queryClient.cancelQueries({ queryKey: sharedRecipeKeys.detail(id), exact: true });
       queryClient.removeQueries({ queryKey: sharedRecipeKeys.detail(id), exact: true });
       removeUnavailableSharedRecipe(queryClient, id);
+      await queryClient.invalidateQueries({ queryKey: recipeKeys.all });
     },
   });
 }
