@@ -395,6 +395,33 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 주재료가_인분보다_적은_칸은_못_만든_칸으로_보고_그날부터_자른다() throws Exception {
+		Long userId = createUser();
+		Long porkId = fridgeItem(userId, "돼지고기", "MEAT", 1000, "G");
+		// 2인분이면 주재료 고기는 한 끼 200G 이상. 첫날은 200G, 둘째 날부터는 150G로 양을 줄여 일수를 채운 답
+		given(mealPlanAiAdapter.generate(any())).willAnswer(invocation -> {
+			MealPlanAiRequest request = invocation.getArgument(0);
+			List<GeneratedMealSlot> slots = new ArrayList<>();
+			for (LocalDate date : request.schedule().dates()) {
+				int grams = date.equals(TODAY) ? 200 : 150;
+				slots.add(new GeneratedMealSlot(date, MealType.DINNER, "돼지고기 볶음 " + date, 15, null, List.of(
+						new SlotIngredient(porkId, "돼지고기", BigDecimal.valueOf(grams), RecipeUnit.G),
+						new SlotIngredient(null, "양파", BigDecimal.ONE, RecipeUnit.EA)),
+						List.of("돼지고기와 양파를 썬다", "볶는다")));
+			}
+			return slots;
+		});
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		Long planId = newestPlanId(userId);
+		assertThat(mealPlan(planId)).containsEntry("status", "COMPLETED").containsEntry("generated_days", 1);
+		assertThat(slotDates(planId)).containsExactly(TODAY);
+		assertThat(completedMessage(planId)).contains("재료가 부족해 1일치만 만들었어요");
+	}
+
+	@Test
 	void 다른_식단표에_배정된_양은_빼고_AI에_보낸다() throws Exception {
 		Long userId = createUser();
 		Long fridgeId = fridgeGrams(userId, "대파", 1000);

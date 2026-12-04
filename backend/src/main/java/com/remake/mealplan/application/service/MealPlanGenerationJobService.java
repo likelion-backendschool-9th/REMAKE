@@ -29,6 +29,7 @@ import com.remake.mealplan.application.port.out.MealPlanJobQueuePort;
 import com.remake.mealplan.domain.AllergenIngredients;
 import com.remake.mealplan.domain.FridgeStock;
 import com.remake.mealplan.domain.MealPlan;
+import com.remake.mealplan.domain.MealPlanMainPortion;
 import com.remake.mealplan.domain.MealPlanSlot;
 import com.remake.mealplan.domain.MealPlanStatus;
 import com.remake.mealplan.domain.MealPlanTrimmer;
@@ -195,7 +196,8 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 
 		MealPlanAiRequest aiRequest = new MealPlanAiRequest(plan.purpose(), plan.servings(), schedule, available,
 				excludedAllergens);
-		TrimmedPlan chosen = trim(schedule, generateWithRetry(job, schedule, aiRequest), fridge, ledger);
+		TrimmedPlan chosen = trim(schedule, generateWithRetry(job, schedule, aiRequest), fridge, ledger,
+				plan.servings(), job.mealPlanId());
 		if (shouldRetryShort(job, chosen)) {
 			chosen = longerAfterShortRetry(job, schedule, aiRequest, fridge, ledger, chosen);
 		}
@@ -216,12 +218,15 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 				fridge);
 	}
 
-	/** 냉장고 연결을 고친 뒤, 재고로 만들 수 있는 날까지 자른다. 장부는 바뀌지 않는다. */
+	/**
+	 * 냉장고 연결을 고치고 주재료가 인분보다 적은 칸을 "못 만듦"으로 바꾼 뒤(skipThinSlots), 재고로 만들 수 있는 날까지 자른다.
+	 * 장부는 바뀌지 않는다. 처음 결과와 다시 만든 결과에 똑같이 써서, 양을 줄여 길게 만든 결과가 더 긴 쪽으로 뽑히지 않게 한다.
+	 */
 	private static TrimmedPlan trim(MealSchedule schedule, List<GeneratedMealSlot> checked, List<FridgeStock> fridge,
-			StockLedger ledger) {
-		List<GeneratedMealSlot> generated = checked.stream()
+			StockLedger ledger, int servings, Long mealPlanId) {
+		List<GeneratedMealSlot> generated = skipThinSlots(checked.stream()
 				.map(slot -> MealPlanStockReader.normalizeFridgeLinks(slot, fridge))
-				.toList();
+				.toList(), fridge, servings, mealPlanId);
 		TrimResult trim = MealPlanTrimmer.trim(schedule,
 				// "못 만듦" 칸은 빠진 칸으로 넘겨 그날에서 자르기가 멈추게 한다
 				generated.stream().filter(slot -> !slot.skipped()).map(GeneratedMealSlot::toPlannedSlot).toList(),
@@ -272,7 +277,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 		try {
 			TrimmedPlan second = trim(schedule,
 					check(schedule, aiRequest, generateMealPlanAiPort.generateOnce(aiRequest), job.mealPlanId()), fridge,
-					ledger);
+					ledger, aiRequest.servings(), job.mealPlanId());
 			int secondDays = second.trim().generatedDays();
 			log.info("식단표 다시 만들기 결과 mealPlanId={} days={}→{}", job.mealPlanId(), firstDays, secondDays);
 			return secondDays > firstDays ? second : first;
@@ -288,6 +293,26 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 
 	/** AI 응답(냉장고 연결을 고친 것)과 그 자르기 결과. */
 	private record TrimmedPlan(List<GeneratedMealSlot> generated, TrimResult trim) {
+	}
+
+	/**
+	 * 주재료가 n인분에 못 미치는 칸(MealPlanMainPortion.meets)은 "못 만듦"으로 바꿔 그날에서 자르기가 멈추게 한다(#556).
+	 * 재고가 모자라면 양을 줄이지 않고 일수를 줄이는 규칙(#78)과 같다. AI에 한 끼 양과 끼니 수를 보내도 어긴 칸을 막는 안전장치다.
+	 */
+	static List<GeneratedMealSlot> skipThinSlots(List<GeneratedMealSlot> slots, List<FridgeStock> fridge, int servings,
+			Long mealPlanId) {
+		Map<Long, FridgeStock> fridgeById = fridge.stream()
+				.collect(Collectors.toMap(FridgeStock::ingredientId, Function.identity(), (first, second) -> first));
+		List<GeneratedMealSlot> result = slots.stream()
+				.map(slot -> slot.skipped() || MealPlanMainPortion.meets(slot.ingredients(), fridgeById, servings) ? slot
+						: GeneratedMealSlot.skipped(slot.date(), slot.mealType()))
+				.toList();
+		long thin = result.stream().filter(GeneratedMealSlot::skipped).count()
+				- slots.stream().filter(GeneratedMealSlot::skipped).count();
+		if (thin > 0) {
+			log.info("주재료가 인분보다 적은 칸을 못 만든 칸으로 봄 mealPlanId={} slots={} servings={}", mealPlanId, thin, servings);
+		}
+		return result;
 	}
 
 	/**

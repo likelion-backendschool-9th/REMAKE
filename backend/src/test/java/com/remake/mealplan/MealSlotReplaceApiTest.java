@@ -472,6 +472,38 @@ class MealSlotReplaceApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 주재료가_인분보다_적으면_형식_오류로_보고_다시_불러_인분만큼_쓴_답으로_바꾼다() throws Exception {
+		Long target = slot(TODAY, "DINNER", "대파볶음밥", 100);
+		LocalDateTime now = LocalDateTime.now(clock);
+		Long pork = jdbcTemplate.queryForObject("""
+				INSERT INTO ingredients (user_id, category_id, name, storage, expiration_date, amount, initial_amount,
+				                         unit, price, created_at, updated_at)
+				VALUES (?, ?, '돼지고기', 'FRIDGE', ?, 1000, 1000, 'G', NULL, ?, ?)
+				RETURNING id
+				""", Long.class, me, categoryId("MEAT"), TODAY.plusDays(30), now, now);
+		// 식단표는 2인분이라 주재료 고기는 200G 이상. 첫 답은 150G, 두 번째 답은 200G
+		given(mealPlanAiAdapter.replace(any()))
+				.willAnswer(invocation -> List.of(porkSlot(invocation.getArgument(0), pork, 150)))
+				.willAnswer(invocation -> List.of(porkSlot(invocation.getArgument(0), pork, 200)));
+
+		replace(me, target).andExpect(status().isOk());
+
+		verify(mealPlanAiAdapter, times(2)).replace(any());
+		assertThat(count("""
+				SELECT COUNT(*) FROM recipe_ingredients ri JOIN meal_plan_slots s ON s.recipe_id = ri.recipe_id
+				WHERE s.id = ? AND ri.ingredient_id = ? AND ri.amount = 200
+				""", target, pork)).isOne();
+	}
+
+	private static GeneratedMealSlot porkSlot(MealPlanAiRequest request, Long porkId, int grams) {
+		LocalDate date = request.schedule().startDate();
+		return new GeneratedMealSlot(date, request.schedule().mealTypesOn(date).iterator().next(), "돼지고기볶음", 15, null,
+				List.of(new SlotIngredient(porkId, "돼지고기", BigDecimal.valueOf(grams), RecipeUnit.G),
+						new SlotIngredient(null, "양파", BigDecimal.ONE, RecipeUnit.EA)),
+				List.of("돼지고기와 양파를 썬다", "센불에 볶는다", "간한다"));
+	}
+
+	@Test
 	void 남은_양보다_많이_쓰거나_냉장고_재료를_안_쓰면_형식_오류다() throws Exception {
 		Long target = slot(TODAY, "DINNER", "대파볶음밥", 100);
 		// 첫 번째: 대파 600g(남은 양 500g 초과), 두 번째: 냉장고 재료 없이(다른 회원의 재료 id는 냉장고에 없는 재료로 바뀌고,
