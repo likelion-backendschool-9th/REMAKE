@@ -60,6 +60,27 @@ class ReferenceRecipeTest {
 	}
 
 	@Test
+	void 제목에_재료_원문이_들어_있으면_제목을_빼고_재료만_담는다() {
+		// AI가 냉장고에 적힌 이름을 그대로 넣어 지은 제목은 원문이 섞이므로 빼고, 사전 이름만 든 제목은 그대로 둔다
+		ReferenceRecipe typedInTitle = recipe("엄마표 김치찌개", "엄마표 김치", "돼지고기");
+		ReferenceRecipe typedInParentheses = recipe("햇감자 조림", "햇감자(직접 입력)", "간장");
+		ReferenceRecipe unmatchedInTitle = recipe("우리집비법소스 두부조림", "두부", "우리집 비법소스");
+		ReferenceRecipe typedNotInTitle = recipe("돼지고기 김치찌개", "엄마표 김치", "돼지고기");
+		ReferenceRecipe dictionaryOnly = recipe("간장 계란 감자조림", "감자", "계란", "간장");
+
+		List<ReferenceRecipe> selected = ReferenceRecipe.select(
+				List.of(typedInTitle, typedInParentheses, unmatchedInTitle, typedNotInTitle, dictionaryOnly),
+				List.of("김치", "돼지고기", "감자", "두부"), rules(), NONE, 5);
+
+		// 제목이 빠진 것끼리는 같은 제목 검사를 하지 않는다
+		assertThat(selected).containsExactly(new ReferenceRecipe(null, List.of("김치", "돼지고기")),
+				new ReferenceRecipe("돼지고기 김치찌개", List.of("김치", "돼지고기")),
+				new ReferenceRecipe(null, List.of("감자")),
+				new ReferenceRecipe(null, List.of("두부")),
+				new ReferenceRecipe("간장 계란 감자조림", List.of("감자", "달걀")));
+	}
+
+	@Test
 	void 사전_이름으로_맞추고_양념만_겹치면_고르지_않는다() {
 		ReferenceRecipe egg = recipe("계란말이", "계란");
 		ReferenceRecipe seasoning = recipe("간장 양념", "간장");

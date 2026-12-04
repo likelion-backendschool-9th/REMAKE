@@ -82,6 +82,23 @@ class MealPlanCombinationRulesTest {
 	}
 
 	@Test
+	void 사전_이름이나_별칭과_정확히_같은_이름만_사전_이름으로_본다() {
+		// 무리로 묶이는 이름, 양념, 별칭, 같은 재료 다른 표기, 띄어쓰기·괄호만 다른 이름
+		assertThat(rules().isDictionaryName("대파")).isTrue();
+		assertThat(rules().isDictionaryName("간장")).isTrue();
+		assertThat(rules().isDictionaryName("간장 소스")).isTrue();
+		assertThat(rules().isDictionaryName("계란")).isTrue();
+		assertThat(rules().isDictionaryName("딸기(냉동)")).isTrue();
+		// keyOf가 쌀로 보는 짧은 밥
+		assertThat(rules().isDictionaryName("현미밥")).isTrue();
+		// 사전 이름을 품고 있을 뿐인 이름(keyOf는 맞추지만 원문)과 못 맞추는 이름
+		assertThat(rules().isDictionaryName("유기농 두부")).isFalse();
+		assertThat(rules().isDictionaryName("우리집 비법소스")).isFalse();
+		assertThat(rules().isDictionaryName("볶음밥")).isFalse();
+		assertThat(rules().isDictionaryName(" ")).isFalse();
+	}
+
+	@Test
 	void 네_글자_이하_밥은_쌀로_보고_볶음밥은_그대로_둔다() {
 		assertThat(rules().keyOf("밥")).hasValue("쌀");
 		assertThat(rules().keyOf("현미밥")).hasValue("쌀");
