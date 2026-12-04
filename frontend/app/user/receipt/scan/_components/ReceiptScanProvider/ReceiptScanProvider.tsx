@@ -16,6 +16,8 @@ import { type ReceiptCapture, useScanCapture } from "../../_lib/capture";
 import { useReceiptRegistrationMutation, useReceiptScanMutation } from "../../_lib/queries";
 import { receiptItemFieldError, receiptRegisteredMessage } from "../../_lib/registration";
 import {
+  applyScanInfoEdit,
+  type ScanInfoEdit,
   type ScanItem,
   scanItemEditHref,
   scanResponseToResult,
@@ -212,6 +214,13 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
     setSession(next);
   };
 
+  const editInfo = (info: ScanInfoEdit) => {
+    if (submitting.current || !current) return;
+    const next: Session = { ...current, result: applyScanInfoEdit(current.result, info) };
+    latestSession.current = next;
+    setSession(next);
+  };
+
   const register = () => {
     const start = editableStart.current;
     if (!current || !payload || submitting.current || start?.capture !== current.capture) return;
@@ -319,6 +328,7 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
         editItem,
         deleteItem,
         addItem,
+        editInfo,
         showError,
       }}
     >

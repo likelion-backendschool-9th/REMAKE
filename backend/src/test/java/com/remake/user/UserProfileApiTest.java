@@ -137,6 +137,58 @@ class UserProfileApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 온보딩_가구원_수가_소수나_문자열이면_잘라_넣지_않고_INVALID_INPUT이다() throws Exception {
+		for (String householdSize : new String[] { "2.5", "2.0", "\"3\"" }) {
+			mockMvc.perform(asMe(put("/api/v1/user/onboarding"))
+							.contentType(MediaType.APPLICATION_JSON)
+							.content("""
+									{ "householdSize": %s, "allergenCodes": [] }
+									""".formatted(householdSize)))
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+		}
+
+		mockMvc.perform(asMe(get("/api/v1/user/profile")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.householdSize").doesNotExist())
+				.andExpect(jsonPath("$.onboardingCompleted").value(false));
+	}
+
+	@Test
+	void 설정_가구원_수가_소수면_INVALID_INPUT이고_값은_그대로다() throws Exception {
+		mockMvc.perform(asMe(put("/api/v1/user/onboarding"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "householdSize": 2, "allergenCodes": [] }
+								"""))
+				.andExpect(status().isNoContent());
+
+		mockMvc.perform(asMe(patch("/api/v1/user/profile"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "householdSize": 3.7 }
+								"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+		// 정수와 null(보내지 않은 것과 같음)은 지금처럼 받는다
+		mockMvc.perform(asMe(patch("/api/v1/user/profile"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "householdSize": null, "notificationEnabled": false }
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.householdSize").value(2));
+		mockMvc.perform(asMe(patch("/api/v1/user/profile"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "householdSize": 50 }
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.householdSize").value(50));
+	}
+
+	@Test
 	void 프로필_부분_수정과_제외_재료_교체() throws Exception {
 		mockMvc.perform(asMe(put("/api/v1/user/onboarding"))
 						.contentType(MediaType.APPLICATION_JSON)
