@@ -60,6 +60,8 @@ final class MealPlanPrompt {
 
 			1. 안전
 			- excludedAllergenCodes의 알레르기 재료는 어떤 칸에도 절대 쓰지 않는다.
+			  excludedIngredientNames의 말이 이름에 들어간 재료(양념·가공품 포함)도 쓰지 않는다.
+			  예: 목록에 "간장"이 있으면 진간장·국간장도 쓰지 않는다. 냉장고에 없는 재료를 더할 때도 같다.
 
 			2. 재료 규칙
 			- fridgeIngredients의 재료를 쓸 때는 그 재료의 ingredientId를 fridgeIngredientId에 그대로 넣는다.

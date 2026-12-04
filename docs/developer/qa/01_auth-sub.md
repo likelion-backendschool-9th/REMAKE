@@ -75,7 +75,7 @@ v3에서 사라진 것: `/user/settings`, `/user/account/withdrawal/start·verif
 | AUTH-45 | 10 | 올바른 번호 | 삭제 | 204, 쿠키 삭제, 로그인 화면으로. 이벤트 `account_deletion_requested`(요청 도착 때, 확인 전) + `account_deleted`(`tenure_days`·`deletion_method`) | A, E, V | 확정 | P0 | E17, E18 |
 | AUTH-46 | 10 | 틀린 번호 | 삭제 | 400 `DELETION_CODE_INVALID`(`details.remainingAttempts`), 시도 횟수 +1, 오류 토스트 | A, E | 확정 | P0 | |
 | AUTH-47 | 10 | 5분 지난 번호 | 삭제 | 400 `DELETION_CODE_EXPIRED`, "재전송 하기"로 새 번호 | A, E | 확정 | P0 | |
-| AUTH-48 | 10 | 같은 번호를 5회 넘게 틀림 | 6번째 | 429 `DELETION_CODE_LOCKED`. 그 번호는 맞게 입력해도 쓸 수 없고 재전송하면 새 행(시도 0부터) | A, E | 확정 | P0 | |
+| AUTH-48 | 9, 10 | 같은 번호를 4번 틀림 | 5번째 오답, 그 뒤 10분 안에 재전송·삭제, 10분 뒤 재전송 | 5번째 오답에 429 `DELETION_CODE_LOCKED`("입력 횟수를 넘었어요. 10분 뒤에 다시 시도해 주세요"). 그때부터 10분 동안 재전송(9)과 삭제(10)도 429. 10분 뒤 재전송하면 새 행(시도 0부터), 잠긴 옛 번호는 `DELETION_CODE_EXPIRED`로 못 씀 | A, E | 확정(#442) | P0 | #442 |
 | AUTH-49 | 9 | 재전송 | 두 번 발송 | 새 행이 생기고 이전 번호는 못 쓴다(최신 번호만 유효하다) | A, D | 확정/확인 | P1 | |
 | AUTH-50 | 10 | 네이버 회원, 같은 네이버 계정으로 재인증 | 삭제 | 204. `{method:"REAUTH", oauthCode, redirectUri}` | A, E | 확정 | P0 | |
 | AUTH-51 | 10 | 네이버 회원, **다른** 네이버 계정으로 재인증 | 삭제 | 403 `REAUTH_ACCOUNT_MISMATCH`, 삭제하지 않고 설정으로 | A, E | 확정 | P0 | |
@@ -117,8 +117,8 @@ API: 57 구독 조회, 58 카드 등록 준비, 59 구독 시작, 60 해지 예�
 | SUB-06 | 59 | 토스가 첫 결제를 거절(한도·정지 카드, 목) | 구독 시작 | 402 `PAYMENT_FAILED`(`details.reason`은 사용자에게 보여도 되는 문구만), 구독 없음, **`subscription_payments` 행 없음**, 이벤트 `subscription_payment_failed`(`is_renewal` false)만 | A, E, D, V | 확정(#340) | P0 | E85, #270, #351 |
 | SUB-07 | 59 | 토스 서버 오류·시간 초과(목) | 구독 시작 | 502 `PAYMENT_UPSTREAM_ERROR`. **자동 재시도하지 않는다**(이중 결제 방지). 결과를 모르면 주문 번호로 토스에 결제를 확인한 뒤 정한다. 확인 전에는 구독을 만들지 않는다 | A, D | 확정 | P0 | |
 | SUB-08 | 59 | 이미 구독 중 / 해지 예약 기간 | 구독 시작 | 409 `ALREADY_SUBSCRIBED`. **해지 예약 기간에는 다시 구독할 수 없다**(끝난 뒤에는 처음처럼) | A | 확정 | P0 | 결제 약관 3항 |
-| SUB-09 | 59 | 구독 시작을 두 번 동시에(더블 클릭) | 동시 요청 | **한 번만 결제**되고 구독이 하나다(`subscriptions` 중복 없음). 두 번째는 409 | A, D | 확인 | P0 | ING-43 유형 |
-| SUB-10 | 59 | 결제는 성공했으나 DB 저장 중 서버 오류(목) | 구독 시작 | 결제와 구독이 어긋나지 않는다(결제 성공인데 구독 없음이면 결함, 결제 취소·복구 방안 확인) | A, D | 확인 | P0 | |
+| SUB-09 | 59 | 구독 시작을 두 번 동시에(더블 클릭) | 동시 요청 | **한 번만 결제**되고 구독이 하나다(`subscriptions` 중복 없음). 두 번째는 409 | A, D | 확인 | P0 | ING-43 유형, #423 |
+| SUB-10 | 59 | 결제는 성공했으나 DB 저장 중 서버 오류(목) | 구독 시작 | 결제와 구독이 어긋나지 않는다. 저장이 실패(롤백)하면 토스 결제를 바로 취소한다. 다른 경로로 구독이 먼저 생긴 경우(유니크 위반)는 409 `ALREADY_SUBSCRIBED`. 취소도 실패하면 orderId를 에러 로그로 남겨 수동 환불 | A, D | 확정(#423) | P0 | #423 |
 | SUB-11 | 60 · subscription_manage | 구독 중 | "구독 해지 하기" | 200 `status: CANCELED`. 바로 끝나지 않고 **다음 결제일 전날까지** 구독 한도가 유지된다. 이벤트 `subscription_canceled`(`subscribed_days`). 해지 화면은 #170의 피그마 사용 결정에 따르며 상세·연동은 #169 확인 | A, E, V | 확정 / 화면 상세 확인 | P0 | E87, #170, #169 |
 | SUB-12 | 60 | 이미 해지 예약 | 다시 해지 | 그대로 200(멱등), 이벤트는 한 번만 | A, V | 확정 | P1 | |
 | SUB-13 | 60 | 구독이 없음 | 해지 | 404 `SUBSCRIPTION_NOT_FOUND` | A | 확정 | P1 | |

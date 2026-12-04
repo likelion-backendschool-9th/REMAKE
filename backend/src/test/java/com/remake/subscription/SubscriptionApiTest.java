@@ -8,6 +8,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -21,6 +22,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
@@ -169,6 +174,109 @@ class SubscriptionApiTest extends IntegrationTestSupport {
 		assertThat(jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM events WHERE event_name = 'subscription_payment_failed' AND user_id = ?",
 				Integer.class, userId)).isEqualTo(1);
+	}
+
+	@Test
+	void 동시에_구독을_시작하면_한_번만_결제하고_나머지는_ALREADY_SUBSCRIBED다() throws Exception {
+		Long userId = createUser();
+		CountDownLatch charging = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		when(tossPaymentsAdapter.issueBillingKey(anyString(), anyString()))
+				.thenAnswer(invocation -> new TossBillingPort.IssuedBillingKey("billing-" + invocation.getArgument(1)));
+		when(tossPaymentsAdapter.charge(anyString(), anyString(), anyString(), anyString(), eq(9900L)))
+				.thenAnswer(invocation -> {
+					charging.countDown();
+					release.await(15, TimeUnit.SECONDS);
+					return new TossBillingPort.ChargedPayment("pay-" + invocation.getArgument(1), 9900L);
+				});
+
+		try (var executor = Executors.newSingleThreadExecutor()) {
+			Future<Integer> first = executor.submit(() -> mockMvc
+					.perform(startRequest(userId, "auth-concurrent", "cust-concurrent-a"))
+					.andReturn().getResponse().getStatus());
+			try {
+				assertThat(charging.await(15, TimeUnit.SECONDS)).isTrue();
+				// 첫 요청이 결제 중일 때 같은 customerKey와 다른 customerKey로 다시 보낸다
+				mockMvc.perform(startRequest(userId, "auth-concurrent", "cust-concurrent-a"))
+						.andExpect(status().isConflict())
+						.andExpect(jsonPath("$.code").value("ALREADY_SUBSCRIBED"));
+				mockMvc.perform(startRequest(userId, "auth-concurrent-b", "cust-concurrent-b"))
+						.andExpect(status().isConflict())
+						.andExpect(jsonPath("$.code").value("ALREADY_SUBSCRIBED"));
+			} finally {
+				release.countDown();
+			}
+			assertThat(first.get(15, TimeUnit.SECONDS)).isEqualTo(201);
+		}
+
+		verify(tossPaymentsAdapter, times(1)).issueBillingKey(anyString(), anyString());
+		verify(tossPaymentsAdapter, times(1)).charge(anyString(), anyString(), anyString(), anyString(), anyLong());
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM subscriptions WHERE user_id = ?", Integer.class,
+				userId)).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM subscription_payments WHERE user_id = ?",
+				Integer.class, userId)).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject("SELECT plan FROM users WHERE id = ?", String.class, userId))
+				.isEqualTo("PREMIUM");
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'subscription_started' AND user_id = ?", Integer.class,
+				userId)).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'subscription_payment_failed' AND user_id = ?",
+				Integer.class, userId)).isEqualTo(0);
+	}
+
+	@Test
+	void 결제_뒤_구독_저장이_실패하면_결제를_취소하고_ALREADY_SUBSCRIBED다() throws Exception {
+		Long userId = createUser();
+		when(tossPaymentsAdapter.issueBillingKey(anyString(), anyString()))
+				.thenReturn(new TossBillingPort.IssuedBillingKey("billing-plain"));
+		when(tossPaymentsAdapter.charge(anyString(), anyString(), anyString(), anyString(), eq(9900L)))
+				.thenAnswer(invocation -> {
+					// 결제 승인 직후, 다른 연결에서 같은 회원의 구독이 먼저 저장된 상황을 만든다
+					try (var executor = Executors.newSingleThreadExecutor()) {
+						executor.submit(() -> jdbcTemplate.update("""
+								INSERT INTO subscriptions (user_id, status, customer_key, billing_key, price,
+								    current_period_start, next_billing_date, created_at, updated_at)
+								VALUES (?, 'ACTIVE', 'cust-other-path', 'enc', 9900, DATE '2026-03-04',
+								    DATE '2026-04-04', now(), now())
+								""", userId)).get(15, TimeUnit.SECONDS);
+					}
+					return new TossBillingPort.ChargedPayment("pay-orphan", 9900L);
+				});
+
+		mockMvc.perform(startRequest(userId, "auth-orphan", "cust-orphan"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("ALREADY_SUBSCRIBED"));
+
+		verify(tossPaymentsAdapter).cancelPayment(eq("pay-orphan"), anyString(), eq(9900L));
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM subscriptions WHERE customer_key = 'cust-orphan'",
+				Integer.class)).isEqualTo(0);
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM subscription_payments WHERE user_id = ?",
+				Integer.class, userId)).isEqualTo(0);
+		assertThat(jdbcTemplate.queryForObject("SELECT plan FROM users WHERE id = ?", String.class, userId))
+				.isEqualTo("BASIC");
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'subscription_started' AND user_id = ?", Integer.class,
+				userId)).isEqualTo(0);
+	}
+
+	@Test
+	void 결제가_거절된_뒤에는_다시_구독을_시작할_수_있다() throws Exception {
+		Long userId = createUser();
+		when(tossPaymentsAdapter.issueBillingKey(anyString(), anyString()))
+				.thenReturn(new TossBillingPort.IssuedBillingKey("billing-plain"));
+		when(tossPaymentsAdapter.charge(anyString(), anyString(), anyString(), anyString(), eq(9900L)))
+				.thenThrow(new BusinessException(ErrorCode.PAYMENT_FAILED))
+				.thenReturn(new TossBillingPort.ChargedPayment("pay-retry", 9900L));
+
+		mockMvc.perform(startRequest(userId, "auth-retry", "cust-retry-1"))
+				.andExpect(status().isPaymentRequired())
+				.andExpect(jsonPath("$.code").value("PAYMENT_FAILED"));
+		mockMvc.perform(startRequest(userId, "auth-retry", "cust-retry-2"))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.status").value("ACTIVE"));
 	}
 
 	@Test
@@ -601,6 +709,14 @@ class SubscriptionApiTest extends IntegrationTestSupport {
 		mockMvc.perform(asUser(userId, post("/api/v1/user/subscription/refund")))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("SUBSCRIPTION_NOT_FOUND"));
+	}
+
+	private MockHttpServletRequestBuilder startRequest(Long userId, String authKey, String customerKey) {
+		return asUser(userId, post("/api/v1/user/subscription"))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{ "authKey": "%s", "customerKey": "%s" }
+						""".formatted(authKey, customerKey));
 	}
 
 	private void startSubscription(Long userId, String authKey, String customerKey) throws Exception {

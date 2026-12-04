@@ -1,0 +1,10 @@
+/* 토스 결제 창에서 실패·취소로 돌아와 구독 관리로 옮겨 가는 잠깐: 화면 가운데 로딩만(피그마 없음) */
+.main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 100dvh;
+  background: var(--color-bg-surface);
+}

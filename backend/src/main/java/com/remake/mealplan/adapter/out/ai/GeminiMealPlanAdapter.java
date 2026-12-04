@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpTimeoutException;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -30,6 +31,7 @@ import com.remake.mealplan.application.port.out.GeneratedMealSlot;
 import com.remake.mealplan.application.port.out.MealPlanAiBusyException;
 import com.remake.mealplan.application.port.out.MealPlanAiRequest;
 import com.remake.mealplan.application.port.out.ReplaceMealSlotAiPort;
+import com.remake.mealplan.domain.AllergenIngredients;
 import com.remake.mealplan.domain.FridgeStock;
 import com.remake.mealplan.domain.MealSchedule;
 import com.remake.mealplan.domain.MealType;
@@ -65,15 +67,18 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 
 	private final RestClient restClient;
 	private final RestClient replaceRestClient;
+	private final RestClient shortRetryRestClient;
 	private final GeminiProperties properties;
 	private final JsonMapper jsonMapper;
 
 	public GeminiMealPlanAdapter(
 			@Qualifier(GeminiMealPlanClientConfig.GEMINI_MEAL_PLAN_REST_CLIENT) RestClient restClient,
 			@Qualifier(GeminiMealPlanClientConfig.GEMINI_MEAL_SLOT_REPLACE_REST_CLIENT) RestClient replaceRestClient,
+			@Qualifier(GeminiMealPlanClientConfig.GEMINI_MEAL_PLAN_SHORT_RETRY_REST_CLIENT) RestClient shortRetryRestClient,
 			GeminiProperties properties, JsonMapper jsonMapper) {
 		this.restClient = restClient;
 		this.replaceRestClient = replaceRestClient;
+		this.shortRetryRestClient = shortRetryRestClient;
 		this.properties = properties;
 		this.jsonMapper = jsonMapper;
 	}
@@ -81,7 +86,16 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 	@Override
 	public List<GeneratedMealSlot> generate(MealPlanAiRequest request) {
 		requireApiKey();
-		JsonNode response = call(restClient, requestBody(request, false), true);
+		JsonNode response = call(restClient, requestBody(request, false), true, GeminiMealPlanClientConfig.READ_TIMEOUT);
+		return parse(extractText(response), request.schedule().startDate());
+	}
+
+	/** 짧은 식단표 다시 만들기. 35초 클라이언트로 한 번만 부르고, 과부하(503)·분당 한도 초과(429)는 AI_UPSTREAM_ERROR로 던진다. */
+	@Override
+	public List<GeneratedMealSlot> generateOnce(MealPlanAiRequest request) {
+		requireApiKey();
+		JsonNode response = call(shortRetryRestClient, requestBody(request, false), false,
+				GeminiMealPlanClientConfig.SHORT_RETRY_READ_TIMEOUT);
 		return parse(extractText(response), request.schedule().startDate());
 	}
 
@@ -89,7 +103,8 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 	@Override
 	public List<GeneratedMealSlot> replace(MealPlanAiRequest request) {
 		requireApiKey();
-		JsonNode response = call(replaceRestClient, requestBody(request, true), false);
+		JsonNode response = call(replaceRestClient, requestBody(request, true), false,
+				GeminiMealPlanClientConfig.SLOT_REPLACE_READ_TIMEOUT);
 		return parse(extractText(response), request.schedule().startDate());
 	}
 
@@ -100,8 +115,11 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 		}
 	}
 
-	/** @param busyAsRetryable 503·429를 MealPlanAiBusyException으로 던질지(서버 작업만 쉬며 더 부른다) */
-	private JsonNode call(RestClient client, Map<String, Object> body, boolean busyAsRetryable) {
+	/**
+	 * @param busyAsRetryable 503·429를 MealPlanAiBusyException으로 던질지(서버 작업만 쉬며 더 부른다)
+	 * @param readTimeout     client의 읽기 제한(시간 초과 로그에만 쓴다)
+	 */
+	private JsonNode call(RestClient client, Map<String, Object> body, boolean busyAsRetryable, Duration readTimeout) {
 		try {
 			return client.post()
 					.uri("/v1beta/models/{model}:generateContent", properties.model())
@@ -122,9 +140,7 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 			throw new BusinessException(ErrorCode.AI_UPSTREAM_ERROR);
 		} catch (ResourceAccessException e) {
 			if (isTimeout(e)) {
-				log.warn("Gemini 식단표 호출 시간 초과: {}",
-						busyAsRetryable ? GeminiMealPlanClientConfig.READ_TIMEOUT
-								: GeminiMealPlanClientConfig.SLOT_REPLACE_READ_TIMEOUT);
+				log.warn("Gemini 식단표 호출 시간 초과: {}", readTimeout);
 				throw new BusinessException(ErrorCode.AI_TIMEOUT);
 			}
 			log.warn("Gemini 식단표 연결 실패: {}", e.getClass().getSimpleName());
@@ -335,6 +351,8 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 		data.put("slots", slots);
 		data.put("fridgeIngredients", request.ingredients().stream().map(stock -> fridgeItem(stock, startDate)).toList());
 		data.put("excludedAllergenCodes", request.excludedAllergenCodes().stream().map(Enum::name).toList());
+		// 코드만으로는 간장(대두·밀)·마요네즈(난류) 같은 가공품을 AI가 놓치므로 서버의 재료 이름 표도 보낸다(#192 MEAL-11)
+		data.put("excludedIngredientNames", AllergenIngredients.of(request.excludedAllergenCodes()).names());
 		if (replace) {
 			data.put("avoidMainIngredientIds", request.avoidMainIngredientIds());
 			data.put("avoidTitles", request.avoidTitles());

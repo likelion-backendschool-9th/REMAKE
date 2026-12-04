@@ -77,7 +77,7 @@ Same shape as [`../backend-convention.md`](../backend-convention.md) §Responses
 | 17 | login/settings (이준호) | `ACCOUNT_EMAIL_MISSING` | 422 | 9 | Kakao/Google member has no email to send the code to | 인증번호를 보낼 이메일이 없어요 | Should not happen (Kakao requires email consent at login, Google always provides it). Show support guidance | Nothing sent |
 | 18 | login/settings (이준호) | `DELETION_CODE_INVALID` | 400 | 10 | Wrong code, or no code was sent. `details.remainingAttempts` | 인증번호가 맞지 않아요 | Error toast on p1.3.3 (11/22; replaces red text under the boxes) | `account_deletion_requests.attempts` +1 |
 | 19 | login/settings (이준호) | `DELETION_CODE_EXPIRED` | 400 | 10 | More than 5 minutes after sending | 인증번호 유효 시간이 지났어요. 다시 받아 주세요 | Get a new code with "resend". Error toast | - |
-| 20 | login/settings (이준호) | `DELETION_CODE_LOCKED` | 429 | 10 | More than 5 wrong attempts on the same code | 입력 횟수를 넘었어요. 인증번호를 다시 받아 주세요 | "Resend" gives a new code (new row, attempts from 0). Error toast | That code can no longer be used |
+| 20 | login/settings (이준호) | `DELETION_CODE_LOCKED` | 429 | 9, 10 | The 5th wrong attempt on the same code, and every resend (9) or deletion (10) for 10 minutes after it (#442, decided 2026-12-01) | 입력 횟수를 넘었어요. 10분 뒤에 다시 시도해 주세요 | Error toast. After 10 minutes "resend" gives a new code (new row, attempts from 0) | That code can no longer be used (after the 10 minutes it answers `DELETION_CODE_EXPIRED`). Resend and deletion are refused for 10 minutes |
 | 21 | login/settings (이준호) | `ALREADY_SUBSCRIBED` | 409 | 58, 59 | Subscribing again while ACTIVE or CANCELED (scheduled) | 이미 구독 중이에요 | Rare (the subscribed screen has no subscribe button). Common toast, then reload subscription management | No charge |
 | 22 | login/settings (이준호) | `SUBSCRIPTION_NOT_FOUND` | 404 | 60, 73 | Cancel or refund without a subscription | 구독 중인 멤버십이 없어요 | Does not happen in the normal flow. Common toast | - |
 | 23 | login/settings (이준호) | `BILLING_AUTH_FAILED` | 400 | 59 | No billingKey from the returned `authKey`/`customerKey` (expired, forged, another member's key) | 카드 등록에 실패했어요. 다시 시도해 주세요 | Back to the p1.3.4 before-subscribe screen with the common toast | No subscription created |
@@ -141,7 +141,7 @@ Every `user` and `admin` API can also return the common codes (`UNAUTHORIZED`, `
 | 6 | `PATCH /user/profile` | INVALID_INPUT |
 | 7 | `GET /user/excluded-ingredients` | common only |
 | 8 | `PUT /user/excluded-ingredients` | INVALID_INPUT |
-| 9 | `POST /user/account/deletion-code` | ACCOUNT_EMAIL_MISSING |
+| 9 | `POST /user/account/deletion-code` | ACCOUNT_EMAIL_MISSING, DELETION_CODE_LOCKED |
 | 10 | `POST /user/account/deletion` | INVALID_INPUT, OAUTH_FAILED, REAUTH_ACCOUNT_MISMATCH, DELETION_CODE_INVALID, DELETION_CODE_EXPIRED, DELETION_CODE_LOCKED |
 | 11 | `GET /user/ingredients/summary` | common only |
 | 12 | `GET /user/ingredients` | INVALID_INPUT |
@@ -183,7 +183,7 @@ Every `user` and `admin` API can also return the common codes (`UNAUTHORIZED`, `
 | 47 | `POST /user/cart-items/move-to-fridge` | INVALID_INPUT, CART_ITEM_NOT_FOUND |
 | 48 | `POST /user/cart-items/delete` | INVALID_INPUT, CART_ITEM_NOT_FOUND |
 | 49 | `GET /user/shared-recipes/weekly-top` | common only |
-| 50 | `GET /user/shared-recipes/ranking` | INVALID_INPUT |
+| 50 | `GET /user/shared-recipes/ranking` | INVALID_INPUT (invalid sort/page/size; malformed, wrong-sort or wrong-search cursor; page > 0 with cursor; popular cursor also rejects wrong owner or age >= 24 hours. Latest has no user binding or expiry) |
 | 51 | `POST /user/shared-recipes` | INVALID_INPUT, FILE_TOO_LARGE, UNSUPPORTED_FILE_TYPE, RECIPE_NOT_FOUND, RECIPE_NOT_SHAREABLE, ALREADY_SHARED, PHOTO_REQUIRED, SHARE_SUSPENDED, ACCOUNT_SUSPENDED |
 | 52 | `GET /user/shared-recipes/{id}` | SHARED_RECIPE_NOT_FOUND, FORBIDDEN (owner HIDDEN after #464 activation) |
 | 53 | `PUT /user/shared-recipes/{id}/save` | INVALID_INPUT (eligible cart shortage without an exact catalog category or persisted recipe category; whole save/cart rollback, #245), SHARED_RECIPE_NOT_FOUND |
@@ -301,10 +301,10 @@ Removed (do not use in new code; remove from `ErrorCode` when the related code i
 
 Withdrawal codes from the previous version (`OAUTH_STATE_INVALID`, `ACCOUNT_PROVIDER_MISMATCH`, `DELETION_CODE_RESEND_TOO_SOON`) are not in v2: Naver re-auth mismatch is `REAUTH_ACCOUNT_MISMATCH`, and there is no resend interval code.
 
-## Author deletion (#230/#296)
+## Author deletion (#230/#296; policy guard #463/#464)
 
-- Login is required. Invalid/nonpositive path IDs, malformed numbers, page < 0 or size outside 1–100 return existing `INVALID_INPUT` (400). Missing/foreign deletion targets return existing `SHARED_RECIPE_NOT_FOUND` (404), including foreign deleted rows; successful/repeated deletion of an owned row returns 204. No new error code or API number is introduced.
-- DELETED detail/photo return 404. HIDDEN detail is owner-only with null imageUrl and canDelete=true; other users get 404. HIDDEN photos remain 404 for every user. `canDelete` is not authorization.
+- Login is required. Invalid/nonpositive path IDs, malformed numbers, page < 0 or size outside 1–100 return existing `INVALID_INPUT` (400). Missing/foreign deletion targets return existing `SHARED_RECIPE_NOT_FOUND` (404), including foreign deleted rows; VISIBLE deletion/repeated owned DELETED deletion returns 204. Owned HIDDEN is 403 with notice-only details when policy-enabled or purged; unpurged policy-off HIDDEN retains 204. No new error code or API number is introduced.
+- DELETED detail/photo return 404. Unpurged policy-off HIDDEN detail is owner-only with null imageUrl and canDelete=true; policy-enabled/purged HIDDEN uses the content-free 403 contract below. Other users get 404. HIDDEN photos remain 404 for every user. `canDelete` is not authorization.
 - The durable photo deletion queue is committed with the tombstone. A DB failure rolls both back and leaves the physical file. A physical-file failure after commit leaves the queue key for minute retries and still returns 204; access stays blocked. Existing filesystem failures are contained by the worker, not mapped to a new API error. Missing files are successful cleanup.
 
 ## Author editing (#455)

@@ -71,7 +71,7 @@ class GeminiMealPlanAdapterTest {
 		RestClient.Builder builder = RestClient.builder();
 		server = MockRestServiceServer.bindTo(builder).build();
 		RestClient restClient = builder.baseUrl(BASE_URL).build();
-		return new GeminiMealPlanAdapter(restClient, restClient,
+		return new GeminiMealPlanAdapter(restClient, restClient, restClient,
 				new GeminiProperties(apiKey, "test-model", BASE_URL, Duration.ofSeconds(25)), JSON);
 	}
 
@@ -197,11 +197,12 @@ class GeminiMealPlanAdapterTest {
 	}
 
 	@Test
-	void 보내는_데이터는_채울_칸과_며칠째까지_쓸_수_있는지와_제외_재료_코드다() {
+	void 보내는_데이터는_채울_칸과_며칠째까지_쓸_수_있는지와_제외_재료_코드와_이름이다() {
 		Map<String, Object> data = GeminiMealPlanAdapter.promptData(request(), false);
 
 		assertThat(data).containsEntry("purpose", "SAVING").containsEntry("servings", 2)
-				.containsEntry("excludedAllergenCodes", List.of("SHRIMP"));
+				.containsEntry("excludedAllergenCodes", List.of("SHRIMP"))
+				.containsEntry("excludedIngredientNames", List.of("새우", "대하", "쉬림프", "크릴", "해물", "해산물"));
 		// 남기는 칸(첫날 아침)은 빼고, 시작일이 1일째
 		assertThat(data.get("slots")).isEqualTo(List.of(
 				Map.of("day", 1L, "date", "2026-03-04", "mealType", "DINNER"),
@@ -243,7 +244,7 @@ class GeminiMealPlanAdapterTest {
 			assertThat(instruction).contains(MealPlanPrompt.purposeBlock(purpose));
 			Arrays.stream(MealPurpose.values()).filter(other -> other != purpose).forEach(other -> assertThat(instruction)
 					.doesNotContain(MealPlanPrompt.purposeBlock(other).lines().findFirst().orElseThrow()));
-			assertThat(instruction).contains("excludedAllergenCodes", "TO_TASTE", "조리 15분 안", "steps는 3~6개",
+			assertThat(instruction).contains("excludedAllergenCodes", "excludedIngredientNames", "TO_TASTE", "조리 15분 안", "steps는 3~6개",
 					"unit과 같은 단위", "menuPlan → fridgePlan → slots", "mainIngredient", "fridgeIngredientIds", "1일째 칸부터", "비현실적으로 줄이지 않는다", "\"쌀\"");
 		}
 	}
@@ -290,6 +291,19 @@ class GeminiMealPlanAdapterTest {
 		assertThatThrownBy(() -> adapter.generate(request()))
 				.isInstanceOfSatisfying(MealPlanAiBusyException.class,
 						e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_UPSTREAM_ERROR));
+		server.verify();
+	}
+
+	@Test
+	void 짧은_식단표_다시_만들기는_과부하_503도_쉬며_다시_부르지_않는_공급자_오류다() {
+		server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE)
+				.body("{\"error\":{\"status\":\"UNAVAILABLE\"}}"));
+
+		assertThatThrownBy(() -> adapter.generateOnce(request()))
+				.isInstanceOfSatisfying(BusinessException.class, e -> {
+					assertThat(e).isNotInstanceOf(MealPlanAiBusyException.class);
+					assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_UPSTREAM_ERROR);
+				});
 		server.verify();
 	}
 

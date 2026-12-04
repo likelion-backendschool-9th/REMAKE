@@ -44,6 +44,7 @@ import com.remake.mealplan.domain.SlotIngredient;
 import com.remake.recipe.domain.RecipeUnit;
 import com.remake.support.IntegrationTestSupport;
 import com.remake.support.MutableClock;
+import com.remake.user.domain.AllergenCode;
 
 // API 42 식단 칸 레시피 교체. 기본 시각 2026-03-04 10:00(서울). 일반 회원 하루 레시피 횟수 2회.
 class MealSlotReplaceApiTest extends IntegrationTestSupport {
@@ -311,6 +312,47 @@ class MealSlotReplaceApiTest extends IntegrationTestSupport {
 		replace(me, target).andExpect(status().isOk());
 
 		assertThat(capturedRequest().ingredients()).extracting(FridgeStock::name).containsExactly("대파");
+	}
+
+	// ---- 제외 재료(알레르기, #192 MEAL-11) ----
+
+	private void exclude(AllergenCode code) {
+		jdbcTemplate.update("INSERT INTO user_excluded_ingredients (user_id, allergen_code) VALUES (?, ?)", me,
+				code.name());
+	}
+
+	@Test
+	void 제외_재료에_해당하는_냉장고_재료는_보내지_않는다() throws Exception {
+		Long target = slot(TODAY.plusDays(1), "DINNER", "대파볶음밥", 100);
+		fridgeGrams(me, "계란", 300, TODAY.plusDays(30));
+		exclude(AllergenCode.EGG);
+		aiUses(greenOnion, 100);
+
+		replace(me, target).andExpect(status().isOk());
+
+		assertThat(capturedRequest().ingredients()).extracting(FridgeStock::name).containsExactly("대파");
+		assertThat(capturedRequest().excludedAllergenCodes()).containsExactly(AllergenCode.EGG);
+	}
+
+	@Test
+	void AI가_제외_재료를_두_번_쓰면_형식_오류이고_횟수는_그대로다() throws Exception {
+		Long target = slot(TODAY, "DINNER", "대파볶음밥", 100);
+		exclude(AllergenCode.EGG);
+		given(mealPlanAiAdapter.replace(any())).willAnswer(invocation -> {
+			GeneratedMealSlot slot = newSlot(invocation.getArgument(0), greenOnion, 100);
+			List<SlotIngredient> ingredients = new ArrayList<>(slot.ingredients());
+			ingredients.add(new SlotIngredient(null, "계란", BigDecimal.ONE, RecipeUnit.EA));
+			return List.of(new GeneratedMealSlot(slot.date(), slot.mealType(), slot.title(), slot.cookMinutes(),
+					slot.tips(), ingredients, slot.steps()));
+		});
+
+		replace(me, target).andExpect(status().isBadGateway())
+				.andExpect(jsonPath("$.code").value("AI_INVALID_RESPONSE"));
+
+		verify(mealPlanAiAdapter, times(2)).replace(any());
+		assertThat(recipeUsage()).isZero();
+		assertThat(events("meal_slot_replace_failed")).singleElement()
+				.satisfies(event -> assertThat(event).containsEntry("error_code", "AI_INVALID_RESPONSE"));
 	}
 
 	// ---- 거절 ----

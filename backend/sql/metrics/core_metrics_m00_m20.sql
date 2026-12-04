@@ -7,6 +7,11 @@
 --    TODAY / LAST_7_DAYS / LAST_30_DAYS match admin APIs 61–63.
 -- 2. Run one SELECT block at a time (psql, DBeaver, etc.) against the app DB.
 -- 3. When a denominator is 0, the rate column is NULL (UI would show "-").
+-- 4. testers_only in params: false (default) counts every user, same as admin APIs 61–63.
+--    Set it to true in the block you run to count only usability test accounts tester01–20
+--    (users.provider = 'TEST', the same accounts as usability_test_*.sql). Use true for the test days
+--    (12/2 round 1, 12/7 round 2): real accounts used that day (production login checks) and the
+--    smoke/spare accounts tester21–24 are left out.
 --
 -- Verification notes
 -- - Empty DB → every rate NULL / counts 0 (expected).
@@ -26,13 +31,23 @@
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 base AS (
 	SELECT e.event_name, e.properties->>'category_code' AS category_code
 	FROM events e, params p
 	WHERE e.is_seed = false
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	  AND e.event_name IN ('ingredient_used', 'ingredient_discarded', 'ingredient_expired')
 )
 SELECT
@@ -53,7 +68,16 @@ ORDER BY category_code NULLS FIRST;
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 signups AS (
 	SELECT e.user_id, MIN(e.occurred_at) AS signed_up_at
@@ -62,6 +86,7 @@ signups AS (
 	  AND e.event_name = 'signup_completed'
 	  AND e.user_id IS NOT NULL
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	GROUP BY e.user_id
 ),
 completed AS (
@@ -84,7 +109,16 @@ SELECT
 -- M01 step drop-off (secondary): onboarding_step_completed counts in the period
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 )
 SELECT e.properties->>'onboarding_step' AS onboarding_step,
        COUNT(*) AS event_count,
@@ -93,6 +127,7 @@ FROM events e, params p
 WHERE e.is_seed = false
   AND e.event_name = 'onboarding_step_completed'
   AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 GROUP BY 1
 ORDER BY 1;
 
@@ -101,7 +136,16 @@ ORDER BY 1;
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 signups AS (
 	SELECT e.user_id, MIN(e.occurred_at) AS signed_up_at
@@ -110,6 +154,7 @@ signups AS (
 	  AND e.event_name = 'signup_completed'
 	  AND e.user_id IS NOT NULL
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	GROUP BY e.user_id
 ),
 first_add AS (
@@ -135,13 +180,23 @@ SELECT
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 scans AS (
 	SELECT e.event_name, e.properties->>'error_code' AS error_code
 	FROM events e, params p
 	WHERE e.is_seed = false
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	  AND e.event_name IN ('receipt_scan_succeeded', 'receipt_scan_failed')
 )
 SELECT
@@ -165,7 +220,16 @@ FROM scans;
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 rows AS (
 	SELECT
@@ -176,6 +240,7 @@ rows AS (
 	FROM events e, params p
 	WHERE e.is_seed = false
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	  AND e.event_name IN ('receipt_saved', 'receipt_result_abandoned')
 )
 SELECT
@@ -193,7 +258,16 @@ FROM rows;
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 receipt_per_item AS (
 	SELECT (e.properties->>'duration_sec')::numeric
@@ -202,6 +276,7 @@ receipt_per_item AS (
 	WHERE e.is_seed = false
 	  AND e.event_name = 'receipt_saved'
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	  AND (e.properties->>'duration_sec') IS NOT NULL
 	  AND (e.properties->>'registered_count') IS NOT NULL
 ),
@@ -212,6 +287,7 @@ manual_sec AS (
 	  AND e.event_name = 'ingredient_added'
 	  AND e.properties->>'add_source' = 'manual'
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	  AND (e.properties->>'duration_sec') IS NOT NULL
 )
 SELECT
@@ -233,7 +309,16 @@ SELECT
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 sent AS (
 	-- occurred_at은 KST 로컬 timestamp(without time zone). AT TIME ZONE을 쓰면 세션 TZ에 날짜가 밀린다.
@@ -244,6 +329,7 @@ sent AS (
 	  AND e.properties->>'notification_type' = 'expiry_soon'
 	  AND e.user_id IS NOT NULL
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 ),
 viewed AS (
 	SELECT DISTINCT e.user_id, e.occurred_at::date AS day
@@ -252,6 +338,7 @@ viewed AS (
 	  AND e.event_name IN ('notification_banner_clicked', 'notification_list_viewed')
 	  AND e.user_id IS NOT NULL
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 )
 SELECT
 	COUNT(*) AS sent_user_days,
@@ -267,13 +354,23 @@ LEFT JOIN viewed v ON v.user_id = s.user_id AND v.day = s.day;
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 base AS (
 	SELECT e.event_name, e.properties->>'expiry_status' AS expiry_status
 	FROM events e, params p
 	WHERE e.is_seed = false
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	  AND (
 	        (e.event_name IN ('ingredient_used', 'ingredient_discarded')
 	         AND e.properties->>'expiry_status' IN ('danger', 'soon'))
@@ -293,7 +390,16 @@ FROM base;
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 generated AS (
 	SELECT DISTINCT (e.properties->>'recipe_id') AS recipe_id
@@ -301,6 +407,7 @@ generated AS (
 	WHERE e.is_seed = false
 	  AND e.event_name = 'recipe_generated'
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	  AND e.properties ? 'recipe_id'
 ),
 cooked AS (
@@ -309,6 +416,7 @@ cooked AS (
 	WHERE e.is_seed = false
 	  AND e.event_name = 'cook_completed'
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	  AND e.properties ? 'recipe_id'
 )
 SELECT
@@ -326,7 +434,16 @@ SELECT
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 rows AS (
 	SELECT
@@ -340,6 +457,7 @@ rows AS (
 	FROM events e, params p
 	WHERE e.is_seed = false
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	  AND e.event_name IN (
 	      'recipe_generated', 'recipe_generate_failed',
 	      'meal_plan_generated', 'meal_plan_generate_failed',
@@ -370,7 +488,16 @@ ORDER BY kind;
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 rows AS (
 	SELECT
@@ -384,6 +511,7 @@ rows AS (
 	FROM events e, params p
 	WHERE e.is_seed = false
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	  AND e.event_name IN (
 	      'receipt_scan_succeeded', 'receipt_scan_failed',
 	      'recipe_generated', 'recipe_generate_failed',
@@ -406,7 +534,16 @@ ORDER BY kind;
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 plans AS (
 	SELECT e.user_id, MIN(e.occurred_at) AS generated_at
@@ -415,6 +552,7 @@ plans AS (
 	  AND e.event_name = 'meal_plan_generated'
 	  AND e.user_id IS NOT NULL
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	GROUP BY e.user_id
 ),
 opened AS (
@@ -439,7 +577,16 @@ SELECT
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 added AS (
 	SELECT COALESCE(SUM((e.properties->>'item_count')::numeric), 0) AS item_count
@@ -447,6 +594,7 @@ added AS (
 	WHERE e.is_seed = false
 	  AND e.event_name = 'cart_item_added'
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 ),
 moved AS (
 	SELECT COALESCE(SUM((e.properties->>'moved_count')::numeric), 0) AS moved_count
@@ -454,6 +602,7 @@ moved AS (
 	WHERE e.is_seed = false
 	  AND e.event_name = 'cart_moved_to_fridge'
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 ),
 receipt_removed AS (
 	SELECT COALESCE(SUM((e.properties->>'cart_removed_count')::numeric), 0) AS cart_removed_count
@@ -461,6 +610,7 @@ receipt_removed AS (
 	WHERE e.is_seed = false
 	  AND e.event_name = 'receipt_saved'
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 ),
 deleted AS (
 	SELECT COALESCE(SUM((e.properties->>'deleted_count')::numeric), 0) AS deleted_count
@@ -468,6 +618,7 @@ deleted AS (
 	WHERE e.is_seed = false
 	  AND e.event_name = 'cart_items_deleted'
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 )
 SELECT
 	(SELECT item_count FROM added) AS cart_added_items,
@@ -484,7 +635,16 @@ SELECT
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 )
 SELECT
 	COUNT(*) FILTER (WHERE event_name = 'shared_write_started') AS started,
@@ -496,6 +656,7 @@ SELECT
 FROM events e, params p
 WHERE e.is_seed = false
   AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
   AND e.event_name IN ('shared_write_started', 'shared_recipe_published');
 
 -- =============================================================================
@@ -503,7 +664,16 @@ WHERE e.is_seed = false
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 views AS (
 	SELECT COUNT(*) AS n
@@ -511,6 +681,7 @@ views AS (
 	WHERE e.is_seed = false
 	  AND e.event_name = 'shared_recipe_viewed'
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 ),
 saves AS (
 	SELECT COUNT(*) AS n
@@ -519,6 +690,7 @@ saves AS (
 	  AND e.event_name = 'recipe_saved'
 	  AND e.properties->>'save_source' = 'shared'
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 ),
 reports AS (
 	SELECT COUNT(*) AS n
@@ -526,6 +698,7 @@ reports AS (
 	WHERE e.is_seed = false
 	  AND e.event_name = 'shared_recipe_reported'
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 )
 SELECT
 	(SELECT n FROM views) AS viewed,
@@ -546,7 +719,16 @@ SELECT
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
 	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
-	       DATE '2026-11-29' AS as_of
+	       DATE '2026-11-29' AS as_of,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 signups AS (
 	-- occurred_at은 KST 로컬 timestamp. AT TIME ZONE 없이 ::date만 쓴다.
@@ -556,6 +738,7 @@ signups AS (
 	  AND e.event_name = 'signup_completed'
 	  AND e.user_id IS NOT NULL
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	GROUP BY e.user_id
 ),
 opens AS (
@@ -572,6 +755,7 @@ wau AS (
 	  AND e.event_name = 'app_opened'
 	  AND e.user_id IS NOT NULL
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 )
 SELECT
 	(SELECT COUNT(*) FROM signups s
@@ -619,13 +803,23 @@ SELECT
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 calls AS (
 	SELECT e.event_name, e.user_id
 	FROM events e, params p
 	WHERE e.is_seed = false
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	  AND e.event_name IN (
 	      'receipt_scan_succeeded', 'receipt_scan_failed',
 	      'recipe_generated', 'recipe_generate_failed',
@@ -671,7 +865,16 @@ FROM calls;
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 users_by_event AS (
 	SELECT e.event_name, COUNT(DISTINCT e.user_id) AS user_count
@@ -679,6 +882,7 @@ users_by_event AS (
 	WHERE e.is_seed = false
 	  AND e.user_id IS NOT NULL
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	  AND e.event_name IN (
 	      'login_succeeded', 'signup_completed', 'onboarding_completed',
 	      'ingredient_added', 'recipe_generated', 'cook_completed',
@@ -702,7 +906,16 @@ ORDER BY array_position(
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 )
 SELECT
 	COALESCE(SUM((e.properties->>'cost_amount')::numeric)
@@ -713,14 +926,24 @@ SELECT
 FROM events e, params p
 WHERE e.is_seed = false
   AND e.event_name = 'ingredient_discarded'
-  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to;
+  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers));
 
 -- =============================================================================
 -- M19 Spending pattern usage
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 list_users AS (
 	SELECT DISTINCT e.user_id
@@ -729,6 +952,7 @@ list_users AS (
 	  AND e.event_name = 'receipt_list_viewed'
 	  AND e.user_id IS NOT NULL
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 ),
 pattern_users AS (
 	SELECT DISTINCT e.user_id
@@ -737,6 +961,7 @@ pattern_users AS (
 	  AND e.event_name = 'consumption_pattern_viewed'
 	  AND e.user_id IS NOT NULL
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 )
 SELECT
 	(SELECT COUNT(*) FROM list_users) AS receipt_list_users,
@@ -753,7 +978,16 @@ SELECT
 -- =============================================================================
 WITH params AS (
 	SELECT TIMESTAMP '2026-11-22 00:00:00' AS period_from,
-	       TIMESTAMP '2026-11-29 00:00:00' AS period_to
+	       TIMESTAMP '2026-11-29 00:00:00' AS period_to,
+	       false AS testers_only
+),
+testers AS (
+	-- Filled only when testers_only = true: usability test accounts tester01–20 (same as usability_test_*.sql)
+	SELECT u.id AS user_id
+	FROM users u, params p
+	WHERE p.testers_only
+	  AND u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
 ),
 views AS (
 	SELECT
@@ -763,6 +997,7 @@ views AS (
 	WHERE e.is_seed = false
 	  AND e.event_name = 'screen_viewed'
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	GROUP BY 1
 ),
 errors AS (
@@ -774,6 +1009,7 @@ errors AS (
 	WHERE e.is_seed = false
 	  AND e.event_name = 'error_shown'
 	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND (NOT p.testers_only OR e.user_id IN (SELECT user_id FROM testers))
 	GROUP BY 1, 2
 )
 SELECT

@@ -1,10 +1,18 @@
 package com.remake.share.application.service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.remake.global.error.BusinessException;
@@ -14,6 +22,8 @@ import com.remake.recipe.domain.IngredientSummary;
 import com.remake.share.application.port.in.GetSharedRecipeRankingUseCase;
 import com.remake.share.application.port.out.LoadSharedRecipeRankingPort;
 import com.remake.share.application.port.out.LoadSharedRecipeRankingPort.Row;
+import com.remake.share.application.port.out.SharedRankingSnapshotPort;
+import com.remake.share.application.port.out.SharedRankingSnapshotPort.Snapshot;
 import com.remake.share.domain.SharedRecipe;
 import com.remake.share.domain.SharedRecipeRankingPolicy;
 
@@ -26,6 +36,7 @@ class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 	private final LoadSharedRecipeRankingPort rankings;
 	private final GetRecipeForSharingUseCase recipes;
 	private final Clock clock;
+	private final SharedRankingSnapshotPort snapshots;
 
 	@Override
 	public WeeklyTop weeklyTop() {
@@ -51,6 +62,107 @@ class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 		return new Ranking(SharedRecipeRankingPolicy.weekLabel(weekStart.toLocalDate()),
 				rows.getContent().stream().map(this::item).toList(), page, size, rows.getTotalElements(),
 				rows.hasNext());
+	}
+
+	// PostgreSQL의 같은 스냅샷에서 순서·공개 상태를 읽는다. 이후 요청은 공개 상태만 새로 확인한다.
+	@Override
+	@Transactional(isolation = Isolation.REPEATABLE_READ)
+	public Ranking rankingCursor(Long userId, String sort, String query, String cursor, int size) {
+		if ((!"popular".equals(sort) && !"latest".equals(sort)) || size < 1
+				|| size > SharedRecipeRankingPolicy.MAX_PAGE_SIZE || cursor.length() > 512) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT);
+		}
+		String search = query == null ? "" : query.strip();
+		String queryHash = hash(search);
+		return "popular".equals(sort) ? popularCursor(userId, search, queryHash, cursor, size)
+				: latestCursor(search, queryHash, cursor, size);
+	}
+
+	private Ranking popularCursor(Long userId, String search, String queryHash, String cursor, int size) {
+		Snapshot snapshot;
+		List<Row> rows;
+		int after = 0;
+		if (cursor.isEmpty()) {
+			var weekStart = SharedRecipe.weekStart(clock);
+			rows = rankings.popular(weekStart, now(), search, 0, SharedRecipeRankingPolicy.POPULAR_LIMIT).getContent();
+			snapshot = new Snapshot(UUID.randomUUID(), userId, queryHash, weekStart, now());
+			// 마지막 페이지뿐인 조회에는 서버 상태를 만들 필요가 없다.
+			if (rows.size() > size) {
+				snapshots.save(snapshot, rows);
+			}
+		} else {
+			UUID id;
+			try {
+				String[] parts = cursor.split("\\.", -1);
+				if (parts.length != 3 || !parts[0].equals("p")) {
+					throw new IllegalArgumentException();
+				}
+				id = UUID.fromString(parts[1]);
+				after = Integer.parseInt(parts[2]);
+				if (after < 1 || after >= SharedRecipeRankingPolicy.POPULAR_LIMIT) {
+					throw new IllegalArgumentException();
+				}
+			} catch (IllegalArgumentException e) {
+				throw new BusinessException(ErrorCode.INVALID_INPUT);
+			}
+			snapshot = snapshots.find(id, userId, queryHash, now().minusHours(24))
+					.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT));
+			rows = snapshots.visibleRows(id);
+		}
+		final int boundary = after;
+		var remaining = rows.stream().filter(row -> row.rank() > boundary).toList();
+		var selected = remaining.stream().limit(size).toList();
+		boolean hasNext = remaining.size() > size;
+		String next = hasNext ? "p." + snapshot.id() + "." + selected.getLast().rank() : null;
+		return new Ranking(SharedRecipeRankingPolicy.weekLabel(snapshot.weekStart().toLocalDate()),
+				selected.stream().map(this::item).toList(), 0, size, rows.size(), hasNext, next);
+	}
+
+	private Ranking latestCursor(String search, String queryHash, String cursor, int size) {
+		LocalDateTime time = null;
+		long id = 0;
+		if (!cursor.isEmpty()) {
+			try {
+				String decoded = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
+				String[] parts = decoded.split("\\|", -1);
+				if (parts.length != 4 || !parts[0].equals("l") || !parts[3].equals(queryHash)) {
+					throw new IllegalArgumentException();
+				}
+				time = LocalDateTime.parse(parts[1]);
+				id = Long.parseLong(parts[2]);
+				if (id < 1 || time.getYear() < 1 || time.getYear() > 9999) {
+					throw new IllegalArgumentException();
+				}
+			} catch (java.time.DateTimeException | IllegalArgumentException e) {
+				throw new BusinessException(ErrorCode.INVALID_INPUT);
+			}
+		}
+		var rows = rankings.latestAfter(search, time, id, size + 1);
+		var selected = rows.stream().limit(size).toList();
+		boolean hasNext = rows.size() > size;
+		String next = null;
+		if (hasNext) {
+			var last = selected.getLast();
+			next = Base64.getUrlEncoder().withoutPadding().encodeToString(
+					("l|" + last.sharedAt() + "|" + last.id() + "|" + queryHash).getBytes(StandardCharsets.UTF_8));
+		}
+		return new Ranking(SharedRecipeRankingPolicy.weekLabel(SharedRecipe.weekStart(clock).toLocalDate()),
+				selected.stream().map(this::item).toList(), 0, size,
+				rankings.latest(search, 0, 1).getTotalElements(), hasNext, next);
+	}
+
+	private String hash(String value) {
+		try {
+			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	@Override
+	@Transactional
+	public void deleteExpiredSnapshots() {
+		snapshots.deleteBefore(now().minusHours(24));
 	}
 
 	private Item item(Row row) {

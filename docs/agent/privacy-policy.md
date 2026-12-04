@@ -38,7 +38,10 @@ When a user deletes the account, data is destroyed without delay except as liste
 | Account deletion verification codes | One day after sending (valid for 5 minutes) |
 | Login session data | Deleted on logout or after 14 days |
 | Usage records | 180 days. After account deletion only the member number remains, not linked to email or social ID |
-| Shared recipes and cooking photos | Until the author deletes them. If not deleted before account deletion, they stay as anonymous posts not linked to the author |
+| VISIBLE shared posts and cooking photos | Until author deletion; undeleted posts stay anonymous after withdrawal |
+| Operator-hidden shared title and cooking photo | Before 1 January 2027, retain until author deletion. From 1 January 2027, the system removes content once 30 days have elapsed since the first hide time; posts hidden before that date follow the same rule. Withdrawal/sanction expiry neither extends the deadline nor republishes the post |
+
+Existing minimum report-result/sanction/weekly-sharing/ranking/reward/relational history follows its existing retention rules. This revision does not permit indefinite additional content retention or a separate content snapshot when a report is submitted.
 
 - Destruction method: electronic files are deleted so they cannot be recovered.
 
@@ -87,6 +90,16 @@ Users can also consult or report privacy violations to:
 
 ## Article 9. Changes to this policy
 
-Changes are announced in the Service 7 days before they take effect.
+Changes are announced in the Service 7 days before they take effect. The hidden shared title/photo retention row in Article 2 takes effect on 1 January 2027, announced with this 2 December 2026 revision.
 
-- Effective date: December 1, 2026
+- Effective date: December 2, 2026
+
+## #473 portfolio-test application record
+
+On 2 December 2026 the requester relayed an oral agreement with the Operator (Junho Lee). Document effective date is 2 December 2026 (deployment). Hidden retention/cleanup rules take effect on 1 January 2027. Set `remake.share.hidden-post-policy.restrictions-effective-on` accordingly. After deployment, `enabled` preserves first-hide timestamp validation. The requester will update the Notion originals separately.
+
+### Previous wording (displayed effective date: December 2, 2026)
+
+| Item | Retention |
+| --- | --- |
+| Shared recipes and cooking photos | Until the author deletes them. If not deleted before account deletion, they stay as anonymous posts not linked to the author |

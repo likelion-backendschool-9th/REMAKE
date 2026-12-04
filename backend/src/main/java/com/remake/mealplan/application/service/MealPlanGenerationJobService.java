@@ -25,6 +25,8 @@ import com.remake.mealplan.application.port.out.LoadMealPlanPort;
 import com.remake.mealplan.application.port.out.MealPlanAiBusyException;
 import com.remake.mealplan.application.port.out.LoadMealPlanSlotPort;
 import com.remake.mealplan.application.port.out.MealPlanAiRequest;
+import com.remake.mealplan.application.port.out.MealPlanJobQueuePort;
+import com.remake.mealplan.domain.AllergenIngredients;
 import com.remake.mealplan.domain.FridgeStock;
 import com.remake.mealplan.domain.MealPlan;
 import com.remake.mealplan.domain.MealPlanSlot;
@@ -33,6 +35,7 @@ import com.remake.mealplan.domain.MealPlanTrimmer;
 import com.remake.mealplan.domain.MealSchedule;
 import com.remake.mealplan.domain.MealSlotKey;
 import com.remake.mealplan.domain.MealType;
+import com.remake.mealplan.domain.PlannedSlot;
 import com.remake.mealplan.domain.StockLedger;
 import com.remake.mealplan.domain.TrimResult;
 import com.remake.notification.domain.MealPlanFailReason;
@@ -46,13 +49,21 @@ import lombok.extern.slf4j.Slf4j;
  * (AI를 기다리는 동안 DB 연결을 잡고 있지 않게).
  *
  * <p>어떤 실패든 FAILED + 실패 알림으로 끝내고 예외를 밖으로 던지지 않는다. 실패하면 기존 식단과 횟수는 그대로다.
- * <p>AI 응답은 GeneratedMealPlanValidator와 조합 검사(MealPlanCombinationCheck, #288 F2)로 검사하고, AI 오류(연결·시간 초과·응답 이상)면 한 번 더 부른다
+ * <p>AI 응답은 GeneratedMealPlanValidator, 조합 검사(MealPlanCombinationCheck, #288 F2), 제외 재료 검사(MealPlanAllergenCheck,
+ * #192)로 검사하고, AI 오류(연결·시간 초과·응답 이상)면 한 번 더 부른다
  * (domain-rules "AI retries once automatically", 레시피 생성과 같은 기준).
  * 공급자 과부하·분당 한도 초과(MealPlanAiBusyException, Gemini 503·429)만은 쉬는 시간을 3·5·7·9초로 늘리다가 10초씩 쉬며 9번 더 부른다(총 10번, 쉬는 시간 합 74초).
  * 거절도 무료 한도에 요청으로 세므로(11-24 AI Studio 사용량 확인) 짧은 간격으로 몰아 부르지 않는다. 최대 간격 10초는 11-24 사용자 결정.
  * 서버 작업이라 사용자가 기다리지 않고, 11-24 실측에서 503이 잦았지만 잠시 뒤 성공했기 때문이다(문서 규칙과 다른 제안).
  * <p>작업 제한(#347, 접수 + 120초): 쉬고 나면 제한 시각에 닿는 재시도는 하지 않고 AI_TIMEOUT으로 실패한다(늦게 부른 호출은 결과가 버려지고
  * 무료 한도만 쓴다). AI 답을 받은 뒤 저장 전에도 확인한다. 제한 시각에 정확히 실패로 끝내는 것은 MealPlanGenerationJobAdapter의 타이머가 한다.
+ * <p>짧은 식단표 다시 만들기(12-02 사용자 결정, #511): 재고(장부)가 모자라 잘린 결과가 최대 일수의 절반 미만이면 한 번 더 만들어
+ * 더 긴 쪽을 저장한다. 일수가 주는 것은 대부분 AI가 레시피에 재료를 재고보다 많이 써서이고(12-01 실측 14번 중 13번),
+ * 같은 조건에서도 2~5일로 갈려 다시 만들면 길어질 때가 많다. 차감은 그대로 1회다.
+ * AI가 직접 "못 만듦"으로 보내 짧아진 경우는 재료가 정말 모자란 것이라 다시 만들지 않는다.
+ * 다시 만들기는 선택 단계라 처음 결과를 잃지 않게 한다: 재시도 없이 짧은 호출(최대 35초, GenerateMealPlanAiPort.generateOnce)
+ * 한 번만 하고, 제한 시각까지 shortRetryMinRemaining(40초) 이상 남았을 때만 시작한다. 대기열에 기다리는 작업이 있으면
+ * 다른 회원 작업이 120초에 걸리지 않게 하지 않는다. 다시 만들기가 어떤 예외로 실패해도 처음 결과를 쓴다.
  */
 @Slf4j
 @Service
@@ -69,25 +80,34 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 	private final MealPlanIngredientCategories ingredientCategories;
 	private final GetUserGenerationPreferencesUseCase getUserGenerationPreferencesUseCase;
 	private final GenerateMealPlanAiPort generateMealPlanAiPort;
+	private final MealPlanJobQueuePort jobQueuePort;
 	private final MealPlanResultWriter resultWriter;
 	private final MealPlanCombinationCheck combinationCheck;
 	private final Clock clock;
 	private final Duration retryDelay;
 	private final List<Duration> busyRetryDelays;
+	private final Duration shortRetryMinRemaining;
 
+	/**
+	 * @param shortRetryMinRemaining 짧은 식단표 다시 만들기를 시작할 때 제한 시각까지 남아 있어야 하는 시간.
+	 *                               generateOnce 호출 한 번의 최대 시간(연결 5초 + 읽기 30초, GeminiMealPlanClientConfig)에
+	 *                               검사·저장 여유 5초를 더한 40초다. 호출 제한을 바꾸면 같이 바꾼다
+	 */
 	public MealPlanGenerationJobService(LoadMealPlanPort loadMealPlanPort, LoadMealPlanSlotPort loadMealPlanSlotPort,
 			MealPlanStockReader stockReader, MealPlanIngredientCategories ingredientCategories,
 			GetUserGenerationPreferencesUseCase getUserGenerationPreferencesUseCase,
-			GenerateMealPlanAiPort generateMealPlanAiPort, MealPlanResultWriter resultWriter,
-			MealPlanCombinationCheck combinationCheck, Clock clock,
+			GenerateMealPlanAiPort generateMealPlanAiPort, MealPlanJobQueuePort jobQueuePort,
+			MealPlanResultWriter resultWriter, MealPlanCombinationCheck combinationCheck, Clock clock,
 			@Value("${remake.meal-plan.ai-retry-delay:1500ms}") Duration retryDelay,
-			@Value("${remake.meal-plan.ai-busy-retry-delays:3s,5s,7s,9s,10s,10s,10s,10s,10s}") String busyRetryDelays) {
+			@Value("${remake.meal-plan.ai-busy-retry-delays:3s,5s,7s,9s,10s,10s,10s,10s,10s}") String busyRetryDelays,
+			@Value("${remake.meal-plan.short-retry-min-remaining:40s}") Duration shortRetryMinRemaining) {
 		this.loadMealPlanPort = loadMealPlanPort;
 		this.loadMealPlanSlotPort = loadMealPlanSlotPort;
 		this.stockReader = stockReader;
 		this.ingredientCategories = ingredientCategories;
 		this.getUserGenerationPreferencesUseCase = getUserGenerationPreferencesUseCase;
 		this.generateMealPlanAiPort = generateMealPlanAiPort;
+		this.jobQueuePort = jobQueuePort;
 		this.resultWriter = resultWriter;
 		this.combinationCheck = combinationCheck;
 		this.clock = clock;
@@ -95,6 +115,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 		this.busyRetryDelays = Arrays.stream(busyRetryDelays.split(","))
 				.map(value -> DurationStyle.detectAndParse(value.strip()))
 				.toList();
+		this.shortRetryMinRemaining = shortRetryMinRemaining;
 	}
 
 	@Override
@@ -160,26 +181,26 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 				.toList();
 		StockLedger ledger = stockReader.ledger(plan.userId(), fridge, remainingSlots, today);
 		// 시작일 전에 소비기한이 끝나는 재료는 식단표 어느 날에도 쓸 수 없어 보내지 않는다(usableUntilDay가 1 미만).
-		// 식약처 요리에 안 나오는 재료(콜라·과자 등)도 보내지 않는다(#288 F1)
-		List<FridgeStock> available = combinationCheck.forAi(ledger.available().stream()
+		// 식약처 요리에 안 나오는 재료(콜라·과자 등)도 보내지 않는다(#288 F1).
+		// 설정의 제외 재료(알레르기)는 항상 AI에 "쓰지 말 재료"로 보내고(domain-rules 공통 규칙, #201과 같은 기준),
+		// 냉장고 재료에서도 빼며, 결과에 들어 있으면 형식 오류로 본다(#192 MEAL-11)
+		List<AllergenCode> excludedAllergens = getUserGenerationPreferencesUseCase.getPreferences(plan.userId())
+				.excludedAllergenCodes();
+		List<FridgeStock> available = MealPlanAllergenCheck.forAi(combinationCheck.forAi(ledger.available().stream()
 				.filter(stock -> !stock.expirationDate().isBefore(plan.startDate()))
-				.toList());
+				.toList()), AllergenIngredients.of(excludedAllergens));
 		if (available.isEmpty()) {
 			throw new NoIngredientsException();
 		}
 
-		// 설정의 제외 재료(알레르기)는 항상 AI에 "쓰지 말 재료"로 보낸다(domain-rules 공통 규칙, #201과 같은 기준)
-		List<AllergenCode> excludedAllergens = getUserGenerationPreferencesUseCase.getPreferences(plan.userId())
-				.excludedAllergenCodes();
 		MealPlanAiRequest aiRequest = new MealPlanAiRequest(plan.purpose(), plan.servings(), schedule, available,
 				excludedAllergens);
-		List<GeneratedMealSlot> generated = generateWithRetry(job, schedule, aiRequest).stream()
-				.map(slot -> MealPlanStockReader.normalizeFridgeLinks(slot, fridge))
-				.toList();
-		TrimResult trim = MealPlanTrimmer.trim(schedule,
-				// "못 만듦" 칸은 빠진 칸으로 넘겨 그날에서 자르기가 멈추게 한다
-				generated.stream().filter(slot -> !slot.skipped()).map(GeneratedMealSlot::toPlannedSlot).toList(),
-				ledger);
+		TrimmedPlan chosen = trim(schedule, generateWithRetry(job, schedule, aiRequest), fridge, ledger);
+		if (shouldRetryShort(job, chosen)) {
+			chosen = longerAfterShortRetry(job, schedule, aiRequest, fridge, ledger, chosen);
+		}
+		List<GeneratedMealSlot> generated = chosen.generated();
+		TrimResult trim = chosen.trim();
 		if (trim.hasNoDays()) {
 			throw new NoIngredientsException();
 		}
@@ -195,6 +216,80 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 				fridge);
 	}
 
+	/** 냉장고 연결을 고친 뒤, 재고로 만들 수 있는 날까지 자른다. 장부는 바뀌지 않는다. */
+	private static TrimmedPlan trim(MealSchedule schedule, List<GeneratedMealSlot> checked, List<FridgeStock> fridge,
+			StockLedger ledger) {
+		List<GeneratedMealSlot> generated = checked.stream()
+				.map(slot -> MealPlanStockReader.normalizeFridgeLinks(slot, fridge))
+				.toList();
+		TrimResult trim = MealPlanTrimmer.trim(schedule,
+				// "못 만듦" 칸은 빠진 칸으로 넘겨 그날에서 자르기가 멈추게 한다
+				generated.stream().filter(slot -> !slot.skipped()).map(GeneratedMealSlot::toPlannedSlot).toList(),
+				ledger);
+		return new TrimmedPlan(withReservedIngredients(generated, trim), trim);
+	}
+
+	/**
+	 * 남긴 칸의 재료를 장부가 실제로 배정한 줄로 바꾼다(같은 이름 다른 냉장고 줄로 넘긴 경우, StockLedger). 그래야 저장된 레시피가
+	 * 남은 양이 있는 줄을 가리켜 다음 생성의 배정량 계산이 맞다(요리 완료 차감은 저장된 id가 아니라 이름으로 기한 빠른 줄을 고른다).
+	 * 자른 날의 칸은 저장하지 않으므로 그대로 둔다.
+	 */
+	private static List<GeneratedMealSlot> withReservedIngredients(List<GeneratedMealSlot> generated, TrimResult trim) {
+		Map<MealSlotKey, PlannedSlot> reserved = trim.slots().stream()
+				.collect(Collectors.toMap(PlannedSlot::key, Function.identity()));
+		return generated.stream()
+				.map(slot -> reserved.containsKey(slot.key())
+						? slot.withIngredients(reserved.get(slot.key()).ingredients())
+						: slot)
+				.toList();
+	}
+
+	/**
+	 * 짧은 식단표를 다시 만들지. 모두 맞아야 한다.
+	 * <ul>
+	 * <li>재고(장부)가 모자라 잘렸다. AI가 "못 만듦"으로 보낸 경우는 재료가 정말 모자란 것이라 다시 불러도 같다.</li>
+	 * <li>만든 일수가 최대 일수의 절반 미만이다(5일이면 0~2일, 7일이면 0~3일, 0일 포함).</li>
+	 * <li>접수 + 120초까지 shortRetryMinRemaining(40초) 이상 남았다. generateOnce가 최대 35초라 제한 시각 전에 끝난다.</li>
+	 * <li>대기열에 기다리는 작업이 없다. 있으면 다시 만드는 시간만큼 다른 회원 작업이 늦어져 120초에 걸릴 수 있다.</li>
+	 * </ul>
+	 */
+	private boolean shouldRetryShort(MealPlanGenerationJob job, TrimmedPlan plan) {
+		TrimResult trim = plan.trim();
+		return trim.stoppedByStock()
+				&& trim.generatedDays() * 2 < job.maxDays()
+				&& !clock.instant().plus(shortRetryMinRemaining).isAfter(job.deadline())
+				&& !jobQueuePort.hasWaitingJobs();
+	}
+
+	/**
+	 * 짧게 나온 식단표를 한 번 더 만들어 더 긴 쪽을 고른다. 같으면 처음 것을 쓴다.
+	 * 재시도 없이 짧은 호출 한 번만 하고, 어떤 예외로 실패해도 처음 결과를 쓴다(0일이면 원래대로 재료 부족 실패).
+	 */
+	private TrimmedPlan longerAfterShortRetry(MealPlanGenerationJob job, MealSchedule schedule,
+			MealPlanAiRequest aiRequest, List<FridgeStock> fridge, StockLedger ledger, TrimmedPlan first) {
+		int firstDays = first.trim().generatedDays();
+		log.info("식단표가 짧게 나와 한 번 더 만듦 mealPlanId={} days={}/{}", job.mealPlanId(), firstDays, job.maxDays());
+		try {
+			TrimmedPlan second = trim(schedule,
+					check(schedule, aiRequest, generateMealPlanAiPort.generateOnce(aiRequest), job.mealPlanId()), fridge,
+					ledger);
+			int secondDays = second.trim().generatedDays();
+			log.info("식단표 다시 만들기 결과 mealPlanId={} days={}→{}", job.mealPlanId(), firstDays, secondDays);
+			return secondDays > firstDays ? second : first;
+		} catch (BusinessException e) {
+			log.info("식단표 다시 만들기 실패, 처음 결과를 씀 mealPlanId={} code={}", job.mealPlanId(), e.getErrorCode());
+			return first;
+		} catch (RuntimeException e) {
+			// 선택 단계라 예상하지 못한 오류에도 이미 만든 처음 결과를 지킨다
+			log.warn("식단표 다시 만들기 중 예상하지 못한 오류, 처음 결과를 씀 mealPlanId={}", job.mealPlanId(), e);
+			return first;
+		}
+	}
+
+	/** AI 응답(냉장고 연결을 고친 것)과 그 자르기 결과. */
+	private record TrimmedPlan(List<GeneratedMealSlot> generated, TrimResult trim) {
+	}
+
 	/**
 	 * AI를 부르고 검사한다. 과부하면 busyRetryDelays만큼 쉬며 다시 부르고, 다른 AI 오류는 retryDelay 뒤 한 번만 다시 부른다.
 	 * 더 시도할 수 없으면 마지막 오류를 던지고, 쉬고 나면 작업 제한 시각에 닿으면 AI_TIMEOUT을 던진다.
@@ -206,8 +301,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 		boolean retriedOnce = false;
 		for (int attempt = 1;; attempt++) {
 			try {
-				return combinationCheck.check(
-						GeneratedMealPlanValidator.validate(schedule, generateMealPlanAiPort.generate(request)));
+				return check(schedule, request, generateMealPlanAiPort.generate(request), mealPlanId);
 			} catch (MealPlanAiBusyException e) {
 				log.info("식단표 AI 과부하({}회차) mealPlanId={}", attempt, mealPlanId);
 				if (busyRetries >= busyRetryDelays.size()) {
@@ -223,6 +317,13 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 				pauseBeforeRetry(job, retryDelay);
 			}
 		}
+	}
+
+	/** AI 응답을 형식·조합·제외 재료 순으로 검사한다. 걸리면 AI_INVALID_RESPONSE를 던진다. */
+	private List<GeneratedMealSlot> check(MealSchedule schedule, MealPlanAiRequest request,
+			List<GeneratedMealSlot> slots, Long mealPlanId) {
+		return MealPlanAllergenCheck.check(combinationCheck.check(GeneratedMealPlanValidator.validate(schedule, slots)),
+				AllergenIngredients.of(request.excludedAllergenCodes()), "mealPlanId=" + mealPlanId);
 	}
 
 	/** 쉬고 나서도 작업 제한 시각 전이면 쉰다. 아니면 다시 부르지 않고 AI_TIMEOUT을 던진다. */
