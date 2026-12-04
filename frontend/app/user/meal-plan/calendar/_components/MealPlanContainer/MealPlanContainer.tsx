@@ -73,8 +73,7 @@ type ToastMessage = { variant: "success" | "error"; message: string };
 
 /** 레시피 교체(API 42)가 실패했을 때. 기존 칸은 그대로 남고 횟수도 차감하지 않는다 */
 const REPLACE_FAIL_MESSAGE = "레시피 교체에 실패했습니다";
-const REPLACE_NO_INGREDIENTS_MESSAGE =
-  "냉장고 재료가 부족해 레시피를 바꾸지 못했어요. 횟수는 차감되지 않았어요";
+const REPLACE_NO_INGREDIENTS_MESSAGE = "재료가 부족해 레시피를 변경에 실패했어요";
 
 function replaceFailureMessage(error: unknown): string {
   if (!isApiError(error)) return REPLACE_FAIL_MESSAGE;

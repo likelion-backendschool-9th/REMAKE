@@ -81,6 +81,17 @@ export const P5_STATES: PreviewState[] = [
     ),
   },
   {
+    slug: "calendar-replace-no-ingredients",
+    label: "p5-식단표-레시피 교체 실패 재료 부족 (토스트 두 줄 이내)",
+    route: ROUTE,
+    render: () => (
+      <MealPlanContainer
+        {...BASE}
+        initialToast={{ variant: "error", message: "재료가 부족해 레시피를 변경에 실패했어요" }}
+      />
+    ),
+  },
+  {
     slug: "calendar-no-plan-month",
     label: "p5-식단표-식단 없는 달 (2026년 10월, 피그마 5891-6495)",
     route: ROUTE,
