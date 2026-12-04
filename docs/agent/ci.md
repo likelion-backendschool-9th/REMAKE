@@ -12,7 +12,7 @@ When a PR targets `dev` or `main`, GitHub Actions checks the changed areas. A PR
 | Frontend CI | PRs that change `frontend/` (except changes to Markdown files only, such as `AGENTS.md` or `blueprint.md`) or `.github/workflows/frontend-ci.yml` | `pnpm lint`, `pnpm typecheck`, `pnpm build`, builds the frontend Docker image | `Frontend CI required` |
 | Deploy CI | PRs that change the deploy files (`compose.prod.yml`, `deploy/`) or the workflow files (`.github/workflows/`) | Deploy files: checks the shell scripts, Compose, and the proxy Nginx configuration. Workflow files: actionlint | `Deploy CI required` |
 | PR Attribution Check | Every PR | Checks commits and the PR description for automatic AI attribution | — |
-| Auto Assign PR Author | Every PR | Assigns the PR author | — |
+| Auto Assign PR Author | Every PR opened from a branch in this repository (not from a fork) | Assigns the PR author | — |
 | Notify Campfire | Every PR (except drafts) | Sends a PR notification | — |
 
 ## Required checks
