@@ -13,7 +13,8 @@ import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { formatMonthDay } from "@/lib/format";
 
-import { formatIngredientSummary, recipePath, sharedRecipePath } from "../../../_lib/recipe";
+import { IngredientSummary } from "../../../_components/IngredientSummary/IngredientSummary";
+import { recipePath, sharedRecipePath } from "../../../_lib/recipe";
 import {
   type MySharedRecipeList,
   type MySharedRecipeRow,
@@ -167,9 +168,11 @@ export function SavedRecipeSection({
                     <li key={row.recipeId} className={styles.row}>
                       <Link href={recipePath(row.recipeId)} className={styles.rowLink}>
                         <span className={styles.name}>{row.title}</span>
-                        <span className={styles.sub}>
-                          {formatIngredientSummary(row.ingredientSummary, row.extraIngredientCount)}
-                        </span>
+                        <IngredientSummary
+                          className={styles.sub}
+                          summary={row.ingredientSummary}
+                          extraCount={row.extraIngredientCount}
+                        />
                       </Link>
                       <IconButton
                         icon={<StarIcon />}
@@ -215,7 +218,7 @@ function SharedRow({ row }: { row: MySharedRecipeRow }) {
     <li className={styles.row}>
       <Link href={sharedRecipePath(row.id)} className={styles.rowLink}>
         <span className={styles.name}>{row.title ?? "숨겨진 공유 글"}</span>
-        <span className={styles.sub}>
+        <span className={`${styles.sub} ${styles.subClamp}`}>
           {formatMonthDay(row.sharedAt)} 공유{isHidden && " · 운영자가 숨긴 글"}
         </span>
       </Link>

@@ -23,7 +23,8 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { useSharedRankingQuery } from "@/lib/queries/shared-recipes";
 
-import { formatIngredientSummary, RECIPE_HOME_PATH, sharedRecipePath } from "../../../_lib/recipe";
+import { IngredientSummary } from "../../../_components/IngredientSummary/IngredientSummary";
+import { RECIPE_HOME_PATH, sharedRecipePath } from "../../../_lib/recipe";
 import {
   formatSharedAgo,
   RANKING_SORT_LABEL,
@@ -308,9 +309,11 @@ function RankingList({
             </span>
             <span className={styles.text}>
               <span className={styles.name}>{item.title}</span>
-              <span className={styles.ingredients}>
-                {formatIngredientSummary(item.ingredientSummary, item.extraIngredientCount)}
-              </span>
+              <IngredientSummary
+                className={styles.ingredients}
+                summary={item.ingredientSummary}
+                extraCount={item.extraIngredientCount}
+              />
             </span>
             {sort === "latest" ? (
               <span className={styles.ago}>{formatSharedAgo(item.sharedAt, now)}</span>

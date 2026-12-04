@@ -1,0 +1,21 @@
+.root {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* 이름은 칸에 맞게 자르고, "+N"은 항상 줄 끝에 둔다 */
+.names {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.names:not(:empty) + .extra {
+  margin-left: 0.25rem;
+}
+
+.extra {
+  flex: none;
+}

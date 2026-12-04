@@ -65,11 +65,16 @@
   white-space: nowrap;
 }
 
-/* 둘째 줄(재료 요약, 공유한 글은 공유 날짜): Remake/assist·text/sub */
+/* 둘째 줄(재료 요약, 공유한 글은 공유 날짜): Remake/assist·text/sub.
+   재료는 "+N"으로 끝나고, 공유 날짜만 한 줄 말줄임한다 */
 .sub {
-  overflow: hidden;
+  min-width: 0;
   color: var(--color-text-sub);
   font: var(--font-assist);
+}
+
+.subClamp {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
