@@ -325,7 +325,7 @@ export const P4_STATES: PreviewState[] = [
   },
   {
     slug: "ranking-sort",
-    label: "p4.1.4-이번 주 레시피 랭킹-정렬 시트",
+    label: "p4.1.4-이번 주 레시피 랭킹-바텀 시트 (정렬, 6353-4794)",
     route: RANKING_ROUTE,
     render: () => <RankingContainer ranking={SAMPLE_RANKING} now={SAMPLE_NOW} initialSortOpen />,
   },
