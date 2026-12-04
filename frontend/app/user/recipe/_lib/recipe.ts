@@ -125,12 +125,3 @@ export function sharedRecipePath(
 export function sharedRecipeEditPath(sharedRecipeId: number): string {
   return `${SHARED_RECIPES_PATH}/${sharedRecipeId}/edit`;
 }
-
-/**
- * 목록 한 줄의 재료 요약. 서버가 앞 3개 이름을 " · "로 이어 주고(ingredientSummary) 나머지 개수를 따로 준다
- * (API 33·49·50, 백엔드 IngredientSummary). 나머지가 0이면 "+N"을 붙이지 않는다.
- * 예: ("미역 · 냉동 만두", 3) → "미역 · 냉동 만두 +3"
- */
-export function formatIngredientSummary(summary: string, extraCount: number): string {
-  return extraCount > 0 ? `${summary} +${extraCount}` : summary;
-}
