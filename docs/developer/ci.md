@@ -12,7 +12,7 @@
 | Frontend CI | `frontend/`(`AGENTS.md`, `blueprint.md` 같은 마크다운 파일만 바뀐 경우는 제외), `.github/workflows/frontend-ci.yml`이 바뀐 PR | `pnpm lint`, `pnpm typecheck`, `pnpm build`, 프론트 Docker 이미지 빌드 | `Frontend CI required` |
 | Deploy CI | 배포 파일(`compose.prod.yml`, `deploy/`) 또는 워크플로 파일(`.github/workflows/`)이 바뀐 PR | 배포 파일: 셸 스크립트, Compose, 프록시 Nginx 설정 검사. 워크플로 파일: actionlint | `Deploy CI required` |
 | PR Attribution Check | 모든 PR | 커밋과 PR 본문의 AI 자동 표기 검사 | — |
-| Auto Assign PR Author | 모든 PR | PR 작성자를 담당자로 지정 | — |
+| Auto Assign PR Author | 이 저장소의 브랜치에서 연 모든 PR(포크에서 연 PR 제외) | PR 작성자를 담당자로 지정 | — |
 | Notify Campfire | 모든 PR (초안 제외) | PR 알림 전송 | — |
 
 ## 필수 검사

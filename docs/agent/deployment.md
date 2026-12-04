@@ -141,6 +141,21 @@ These are not team rules; they are conditions that came from implementing the de
 | Register the development server domain with external services | The app runs behind `https://remake.newlecture.com`. It recognizes that the original request was HTTPS from the headers passed by the host Nginx (`server.forward-headers-strategy: native`). | External integrations such as social login fail only in production. | Register social login redirect URIs and similar addresses as `https://remake.newlecture.com/...`. |
 | Write logs to the console (standard output) | `docker logs` and the log size limit (10MB × 3) apply only to console output. | Log files pile up inside the container without a size limit and are lost on redeploy. | Keep Spring's default (console output) and do not add a log file configuration. |
 
+## Android app (TWA) release (#188, #190)
+
+The Android app is the PWA wrapped as a Trusted Web Activity with PWABuilder. It loads `https://remake.newlecture.com`; there is no separate app code to deploy. Package name: `com.newlecture.remake` (decided 2026-12-03; it cannot change after the first Play upload).
+
+What the web app already provides: `app/manifest.ts` (`id`, `scope`, `start_url`, `display: standalone`, white `background_color`/`theme_color`, 192/512 icons and a 512 maskable icon), the service worker, and HTTPS (HTTP redirects with 301).
+
+1. Merge and deploy the icon change, then check that `https://remake.newlecture.com/manifest.webmanifest` lists the three icons.
+2. On https://www.pwabuilder.com, enter `https://remake.newlecture.com`, then choose Package for stores → Android → Generate package.
+3. Options: Package ID `com.newlecture.remake`; app name and short name `REMAKE`; version `1.0.0`, version code `1`; host `remake.newlecture.com`, start URL `/`; display standalone; status bar, navigation bar and splash colors `#FFFFFF`; notification delegation, location delegation and Google Play billing off (no device push; payments go through Toss); signing key: create a new one.
+4. The downloaded zip contains the upload bundle (`.aab`), a test `.apk`, the signing keystore with its key info (alias and passwords), and `assetlinks.json`. Keep the keystore and key info in the team's private storage. Never commit them, paste them into an issue or chat, or upload them anywhere else. A lost upload key can only be reset through Play support.
+5. Copy only the content of `assetlinks.json` (package name and SHA-256 fingerprint, both public values) into `frontend/public/.well-known/assetlinks.json` and deploy. Check that `https://remake.newlecture.com/.well-known/assetlinks.json` returns that JSON.
+6. Install the test `.apk` on an Android phone. If the app shows no address bar, the domain link works (QA COM-38). An address bar means the fingerprint or package name in `assetlinks.json` does not match.
+7. The Google Play developer account owner creates the app in Play Console and uploads the `.aab` to a closed testing track. Play App Signing re-signs the app with Google's key, so copy the "App signing key certificate" SHA-256 from Play Console → Test and release → App integrity and add it as a second fingerprint in `assetlinks.json`. Without it, the app installed from Play shows an address bar.
+8. Add testers and start the closed test. Record the start date and console checks in #190.
+
 ## Hidden shared-post policy activation (#464 / #473)
 
 The initial #464 rollout shipped V40 with `remake.share.hidden-post-policy.enabled: false`. #473 sets it to true under the 2026-12-02 portfolio-test agreement and publishes revised terms/privacy with document effective date 2026-12-02 (deployment day). Author restrictions and 30-day cleanup share `restrictions-effective-on: 2027-01-01`, announced in the 2026-12-02 public revision (30-day notice). No new environment variable is added. New moderation writes already retain the first hide time.
@@ -150,3 +165,15 @@ The #473 portfolio-test decision replaces the prior advance-notice waiting prere
 After activation, do not turn the flag off or roll back to code that permits author access/deletion of purged HIDDEN rows. Use a compatible forward fix. This migration is additive, but activation and content removal change rollback safety. The existing shared photo volume and durable retry queue remain in use. No public legal page switches automatically in #464.
 
 Compatibility safeguard (#464): an already-purged HIDDEN post remains owner-denied/content-free even if the flag is accidentally disabled. This does not make disabling the flag safe for other unpurged HIDDEN posts. The expiry scheduler waits for ApplicationReadyEvent, after the legacy-time startup validation succeeds, before running.
+
+## Unranked popular-list cursor (#567)
+
+No schema or environment changes. Deploy the backend for the added zero-save rows; existing FE accepts null ranks and opaque nextCursor. The `z` cursor uses the same snapshot expiry/user/search checks. During backend version overlap or application rollback, an old backend can reject a new z cursor with INVALID_INPUT; the existing frontend offers a fresh first query. Existing p sessions remain readable by the new backend.
+
+## Cart quantity normalization (#558)
+
+No migration or environment change is required. New cart additions use canonical quantities; GET projects legacy measure units and mutation paths normalize existing rows under user-owned row locks in the same transaction. This supports legacy measure rows written by an older slot during Blue/Green overlap. Canonical collisions preserve the earliest ID, initial source and changed-balance history. Old selected IDs merged away return CART_ITEM_NOT_FOUND and require a reload. After deployment verify actual receipt registration, cart balance, fridge quantity and cartRemovedCount; CD success alone is not that verification. Coordinate #559 for the DELETE 200 response/cartRemovedCount toast; backend supplies canonical units and counts first.
+
+## Same-week republishing after deletion (#564)
+
+V44 transactionally replaces `uk_shared_recipes_recipe_week` with a partial unique index for VISIBLE/HIDDEN. Back up before migration using the existing deployment procedure. No rows or references are removed and no environment variable is added. During version overlap, the old backend can still reject deleted history until the new version serves the request. Rolling back the application restores that stricter query behavior; do not recreate the old full index after new same-week posts exist, because those rows violate it. Verify original shareable and a fresh post after deletion, plus VISIBLE/HIDDEN duplicate rejection. Local tests do not establish deployment verification.

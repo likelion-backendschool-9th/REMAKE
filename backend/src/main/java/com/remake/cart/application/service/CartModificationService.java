@@ -32,7 +32,7 @@ class CartModificationService implements UpdateCartItemUseCase, DeleteCartItemsU
 			throw new BusinessException(ErrorCode.INVALID_INPUT, e.getMessage());
 		}
 		CartItem item = cart.loadOwnedForUpdate(userId, cartItemId)
-				.orElseThrow(() -> new BusinessException(ErrorCode.CART_ITEM_NOT_FOUND));
+				.orElseThrow(() -> new BusinessException(ErrorCode.CART_ITEM_NOT_FOUND)).normalized();
 		CartItem changed = new CartItem(item.id(), item.userId(), item.recipeId(), item.mealPlanSlotId(),
 				item.categoryId(), item.name(), amount, item.unit());
 		changes.save(changed);

@@ -60,7 +60,7 @@ type EditSharedRecipeContainerProps = {
 };
 
 /**
- * p4.1.4.2.1 내 공유 레시피 수정. 헤더 "레시피 공유하기", 사진(탭해서 바꾸기), 레시피 제목(필수),
+ * p4.1.4.2.1 내 공유 레시피 수정. 헤더 "레시피 수정하기"(피그마 6078:5140, #328), 사진(탭해서 바꾸기), 레시피 제목(필수),
  * 레시피 내용(읽기 전용), 아래 "수정 하기"(사진과 제목이 있어야 켜짐).
  * 수정 권한이 있는 작성자만 연다(canEdit). 제목·사진만 고치고 재료·단계는 그대로다.
  * 새 사진은 공유 작성과 같은 전처리(processSharedPhoto: HEIC 변환, 축소·압축 뒤 JPEG·PNG·WebP 5MiB 이하)를 거친다.
@@ -76,7 +76,7 @@ export function EditSharedRecipeContainer(props: EditSharedRecipeContainerProps)
   if (hasError || forbidden) {
     return (
       <>
-        <SubHeader title="레시피 공유하기" />
+        <SubHeader title="레시피 수정하기" />
         <main className={styles.main}>
           <EmptyState>
             <span role="alert">
@@ -224,7 +224,7 @@ function EditSharedRecipeForm({
 
   return (
     <>
-      <SubHeader title="레시피 공유하기" />
+      <SubHeader title="레시피 수정하기" />
       <main
         className={styles.main}
         aria-busy={!recipe || isProcessingPhoto || isSubmitting || undefined}

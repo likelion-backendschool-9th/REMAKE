@@ -30,7 +30,7 @@ class SharedRecipePersistenceAdapter implements SaveSharedRecipePort, LoadShared
 	}
 	@Override
 	public boolean existsInWeek(Long recipeId, LocalDateTime start, LocalDateTime end) {
-		return repository.existsByRecipeIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(recipeId, start, end);
+		return repository.existsByRecipeIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanAndStatusNot(recipeId, start, end, SharedRecipe.Status.DELETED);
 	}
 	@Override
 	public Optional<SharedRecipe> findByIdForUpdate(Long id) {

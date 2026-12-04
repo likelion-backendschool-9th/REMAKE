@@ -107,6 +107,15 @@
   font: var(--font-assist);
 }
 
+/* 약관 동의 안내(#241). 링크와 같은 글자 스타일이고, 링크와 같은 위아래 여백이라 세 줄 간격이 피그마처럼 10px이다 */
+.notice {
+  margin: 0;
+  padding: 0.25rem var(--space-8);
+  color: var(--color-text-assist);
+  font: var(--font-assist);
+  text-align: center;
+}
+
 .link:focus-visible {
   outline: 2px solid var(--color-brand-primary);
   outline-offset: -2px;

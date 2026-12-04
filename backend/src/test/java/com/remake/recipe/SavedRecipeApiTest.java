@@ -145,7 +145,7 @@ class SavedRecipeApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.favorite").value(false));
 
 		mockMvc.perform(as(userId, delete(SAVED_URL + "/" + recipeId)))
-				.andExpect(status().isNoContent());
+				.andExpect(status().isOk());
 		mockMvc.perform(as(userId, get(RECIPE_URL + recipeId)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.saved").value(false));
@@ -241,10 +241,10 @@ class SavedRecipeApiTest extends IntegrationTestSupport {
 				"SELECT properties::text FROM events WHERE event_name = 'recipe_saved' AND user_id = ?", String.class,
 				userId)).contains("\"cart_added_count\": 2");
 
-		// 이미 저장한 레시피를 다시 보내면 담지 않는다. 저장 취소 뒤 다시 저장해도 장바구니에 있는 재료는 겹치지 않는다(#57)
+		// 저장 취소는 장바구니도 삭제하고 재저장은 현재 부족 재료를 새로 담는다(#558)
 		save(recipeId).andExpect(jsonPath("$.cartAddedCount").value(0));
-		mockMvc.perform(as(userId, delete(SAVED_URL + "/" + recipeId))).andExpect(status().isNoContent());
-		save(recipeId).andExpect(jsonPath("$.cartAddedCount").value(0));
+		mockMvc.perform(as(userId, delete(SAVED_URL + "/" + recipeId))).andExpect(status().isOk());
+		save(recipeId).andExpect(jsonPath("$.cartAddedCount").value(2));
 		assertThat(cartRows()).hasSize(2);
 	}
 
@@ -262,7 +262,7 @@ class SavedRecipeApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.shareable").value(false));
 		list("").andExpect(jsonPath("$.content[0].recipeId").value(shared));
 
-		mockMvc.perform(as(userId, delete(SAVED_URL + "/" + shared))).andExpect(status().isNoContent());
+		mockMvc.perform(as(userId, delete(SAVED_URL + "/" + shared))).andExpect(status().isOk());
 		mockMvc.perform(as(userId, get(RECIPE_URL + shared))).andExpect(status().isNotFound());
 	}
 
