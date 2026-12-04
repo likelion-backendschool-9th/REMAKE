@@ -100,7 +100,7 @@ Admin APIs 61–63 should reuse the same formulas later; this work does not impl
 | Accounts | `users.provider = 'TEST'`, `provider_user_id` `tester01`–`tester20` only. Group developer = 01–10, general = 11–20. `tester21`–`tester24` (smoke, spare) and real users are never counted |
 | Seed | `is_seed = false` only |
 | Window | `[period_from, period_to)` in each block, default 12/2 whole day (Korea local time). Run once per window if groups start at different times |
-| Blocks | U1 attempted / success / abandoned / elapsed seconds per task and group, U2 failure reasons by `error_code`, U3 per-tester detail, U4 check that the task events exist, U5 server processing time per task and group (`duration_ms`) |
+| Blocks | U1 attempted / success / abandoned / elapsed seconds per task and group, U2 failure reasons by `error_code`, U3 per-tester detail, U4 check that the task events exist, U5 server processing time per task and group (`duration_ms`), U6 AI recipe progress per group (generated → cooked → deducted) |
 
 Task events: start `receipt_scan_started` / `recipe_generate_started` / `meal_plan_generate_started` (CLIENT), success `receipt_saved` / `recipe_generated` / `meal_plan_generated`, failure `receipt_scan_failed` / `recipe_generate_failed` / `meal_plan_generate_failed` (SERVER). Task ② (receipt) also reports `receipt_scan_succeeded` (E30) as a mid step.
 
@@ -116,6 +116,8 @@ Reading the numbers:
 - Failure reasons (U2): `OCR_UPSTREAM_ERROR`, `OCR_TIMEOUT`, `AI_UPSTREAM_ERROR`, `AI_TIMEOUT`, `INTERNAL_ERROR` (the meal-plan job's unexpected exception), `SERVICE_UNAVAILABLE` are "server / upstream failure", `AI_INVALID_RESPONSE` is "AI response validation failure", everything else is "user / business rejection".
 - Write results as "M of N people". With 10 per group, small gaps mean nothing.
 - Server processing time (U5): `duration_ms` of the SERVER result events, split into success and failure: receipt OCR (`receipt_scan_succeeded` / `receipt_scan_failed`), AI recipe generate and regenerate (`recipe_generated` / `recipe_generate_failed`), AI meal-plan job from accept to job end (`meal_plan_generated` / `meal_plan_generate_failed`). It is the server's time per request, not the tester's wait on screen (U1). It compares the 1st and 2nd round with the same SQL (#436 B3). Gemini speed changes with the time of day and the free quota, so read `median_sec` and `p95_sec` with the server-side failures in U2. Rows without a numeric `duration_ms` are left out of the times and counted in `no_duration_events`.
+
+- AI recipe progress (U6): following #369, the recipe task is reported as stages, e.g. "18 generated, 17 deducted". Per group it counts users who started (`recipe_generate_started`), got a recipe (`recipe_generated`), pressed cook complete (`cook_completed`), and deducted. Deducted = `cook_completed` with `deducted_count` >= 1 and `from_meal_plan` not true, the same rule as the test screen's task check (#491); any recipe counts. `stopped_after_generate` = generated but never deducted, `meal_plan_cook_only` = cooked only from the meal plan, `median_generate_to_deduct_sec` = first `recipe_generated` to first deduction (both server clock). A user whose first deduction came before their first `recipe_generated` (cooked a saved recipe first) is left out of this median; this is rare in the test flow.
 
 ## Usability test satisfaction (#441)
 

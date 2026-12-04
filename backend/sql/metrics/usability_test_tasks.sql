@@ -13,7 +13,9 @@
 --    different times, run the block once per time window and write the group's own window.
 -- 2. For a 12/1 smoke run on tester21-24 only, change the tester filter in `testers` to the
 --    smoke range (the commented line), then change it back.
--- 3. Run one block at a time (psql, DBeaver). U5 (server processing time) is for the round-to-round comparison. Write results as "N명 중 M명" (10 per group, so small gaps mean nothing).
+-- 3. Run one block at a time (psql, DBeaver). U5 (server processing time) is for the round-to-round comparison.
+--    U6 (AI recipe progress) gives the recipe task stages, "생성까지 N명, 차감까지 M명" (#369).
+--    Write results as "N명 중 M명" (10 per group, so small gaps mean nothing).
 --
 -- Task definition (start CLIENT -> success SERVER, fail SERVER)
 --   (task order is the order testers do them, 2026-12-01: AI recipe -> receipt -> AI meal plan)
@@ -108,7 +110,7 @@ SELECT
 	MAX(mid_elapsed_sec) FILTER (WHERE mid_elapsed_sec >= 0) AS mid_max_sec
 FROM timed
 GROUP BY GROUPING SETS ((task_no, task_name, grp), (task_no, task_name))
-ORDER BY task_no, grp NULLS LAST;
+ORDER BY task_no, (grp IS NULL), grp;  -- 전체 row last
 
 -- =============================================================================
 -- U2. Failure reasons per task and group (error_code), server side vs user / business
@@ -276,4 +278,65 @@ SELECT
 	round(MAX(sec), 1) AS max_sec
 FROM timed
 GROUP BY GROUPING SETS ((task_no, task_name, outcome, grp), (task_no, task_name, outcome))
-ORDER BY task_no, outcome DESC, grp NULLS LAST;
+ORDER BY task_no, outcome DESC, (grp IS NULL), grp;  -- 전체 row last
+
+-- =============================================================================
+-- U6. AI recipe progress per group: generated -> cooked -> deducted (#369 C: report progress stages, not pass / fail)
+--     deducted = cook_completed with deducted_count >= 1 and from_meal_plan false
+--     (same rule as the test screen check from #491). Any recipe counts, as on the screen.
+--     median_generate_to_deduct_sec leaves out users whose first deduction came before their first
+--     recipe_generated (cooked a saved recipe first). Rare in the test flow.
+-- =============================================================================
+WITH params AS (
+	SELECT TIMESTAMP '2026-12-02 00:00:00' AS period_from,
+	       TIMESTAMP '2026-12-03 00:00:00' AS period_to
+),
+testers AS (
+	SELECT u.id AS user_id,
+	       CASE WHEN substring(u.provider_user_id FROM 7)::int <= 10 THEN '개발자' ELSE '일반인' END AS grp
+	FROM users u
+	WHERE u.provider = 'TEST'
+	  AND u.provider_user_id ~ '^tester(0[1-9]|1[0-9]|20)$'
+	  -- 12/1 smoke run: AND u.provider_user_id ~ '^tester2[1-4]$'  (and drop the line above)
+),
+ev AS (
+	SELECT e.user_id, e.event_name, e.properties, e.occurred_at
+	FROM events e, params p
+	WHERE e.is_seed = false
+	  AND e.occurred_at >= p.period_from AND e.occurred_at < p.period_to
+	  AND e.user_id IN (SELECT user_id FROM testers)
+	  AND e.event_name IN ('recipe_generate_started', 'recipe_generated', 'cook_completed')
+),
+per_user AS (
+	SELECT t.user_id, t.grp,
+	       bool_or(v.event_name = 'recipe_generate_started') AS started,
+	       bool_or(v.event_name = 'recipe_generated') AS generated,
+	       bool_or(v.event_name = 'cook_completed') AS cooked_any,
+	       bool_or(v.event_name = 'cook_completed'
+	               AND (v.properties->>'from_meal_plan')::boolean IS TRUE) AS cooked_meal_plan,
+	       bool_or(v.event_name = 'cook_completed'
+	               AND COALESCE((v.properties->>'deducted_count')::int, 0) >= 1
+	               AND (v.properties->>'from_meal_plan')::boolean IS NOT TRUE) AS deducted,
+	       MIN(v.occurred_at) FILTER (WHERE v.event_name = 'recipe_generated') AS first_generated_at,
+	       MIN(v.occurred_at) FILTER (WHERE v.event_name = 'cook_completed'
+	               AND COALESCE((v.properties->>'deducted_count')::int, 0) >= 1
+	               AND (v.properties->>'from_meal_plan')::boolean IS NOT TRUE) AS first_deducted_at
+	FROM testers t
+	LEFT JOIN ev v ON v.user_id = t.user_id
+	GROUP BY t.user_id, t.grp
+)
+SELECT
+	COALESCE(grp, '전체') AS grp,
+	COUNT(*) AS testers,
+	COUNT(*) FILTER (WHERE started) AS started_users,
+	COUNT(*) FILTER (WHERE generated) AS generated_users,
+	COUNT(*) FILTER (WHERE cooked_any) AS cooked_any_users,
+	COUNT(*) FILTER (WHERE deducted) AS deducted_users,
+	COUNT(*) FILTER (WHERE generated AND deducted) AS deducted_among_generated,
+	COUNT(*) FILTER (WHERE generated AND NOT deducted) AS stopped_after_generate,
+	COUNT(*) FILTER (WHERE cooked_meal_plan AND NOT deducted) AS meal_plan_cook_only,
+	percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (first_deducted_at - first_generated_at)))
+		FILTER (WHERE first_deducted_at >= first_generated_at) AS median_generate_to_deduct_sec
+FROM per_user
+GROUP BY GROUPING SETS ((grp), ())
+ORDER BY (grp IS NULL), grp;  -- 전체 row last
