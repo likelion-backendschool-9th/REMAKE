@@ -41,13 +41,14 @@ public class OcrReceiptItemParser {
 			"^(?:[0-9]{4,8}[\":]\\h*[0-9]{4,9}\\h+|\\p{L}{1,4}\\h{3,})"
 					+ "(" + MONEY_WITH_LEADING_ONE_VARIANT + ")\\h+(" + QUANTITY_WITH_OCR_VARIANTS + ")\\h+("
 					+ MONEY_WITH_LEADING_ONE_VARIANT + ")" + AMOUNT_SUFFIX + "$");
+	private static final String PRICED_PRODUCT_PREFIX = "[*#]?\\h*(?:\\([0-9]{1,7}\\)\\h*)?";
 	private static final Pattern SINGLE_ROW = Pattern.compile(
-			"^(.+?)\\h+(" + QUANTITY + "|-)([\\p{IsHangul}a-zA-Z]*)\\h+(" + MONEY + ")" + AMOUNT_SUFFIX + "$");
+			"^" + PRICED_PRODUCT_PREFIX + "(.+?)\\h+(" + QUANTITY + "|-)([\\p{IsHangul}a-zA-Z]*)\\h+(" + MONEY + ")" + AMOUNT_SUFFIX + "$");
 	private static final Pattern PRICED_SINGLE_ROW = Pattern.compile(
-			"^([*#]?\\h*\\p{L}.*?)\\h+(" + MONEY + ")\\h+(" + QUANTITY_WITH_OCR_VARIANTS + ")\\h+(" + MONEY + ")"
+			"^" + PRICED_PRODUCT_PREFIX + "(\\p{L}.*?)\\h+(" + MONEY + ")\\h+(" + QUANTITY_WITH_OCR_VARIANTS + ")\\h+(" + MONEY + ")"
 					+ AMOUNT_SUFFIX + "$");
 	private static final Pattern PRICED_ROW_WITH_MISSING_QUANTITY = Pattern.compile(
-			"^([*#]?\\h*\\p{L}.*?)\\h+(" + MONEY + ")\\h+(" + MONEY + ")" + AMOUNT_SUFFIX + "$");
+			"^" + PRICED_PRODUCT_PREFIX + "(\\p{L}.*?)\\h+(" + MONEY + ")\\h+(" + MONEY + ")" + AMOUNT_SUFFIX + "$");
 	public List<Item> parse(String text) {
 		List<String> lines = text.lines().map(String::strip).toList();
 		if (lines.stream().noneMatch(line -> HEADER.matcher(line).find())) {
@@ -99,7 +100,7 @@ public class OcrReceiptItemParser {
 			}
 			Matcher missingQuantity = PRICED_ROW_WITH_MISSING_QUANTITY.matcher(nameAndValues);
 			if (hasUnitPrice && missingQuantity.matches()) {
-				String name = missingQuantity.group(1).replaceFirst("^[*#]\\h*", "");
+				String name = missingQuantity.group(1);
 				String amount = verifiedQuantity(missingQuantity.group(2), null, missingQuantity.group(3));
 				if (amount != null || hasProductVolume(name)) {
 					items.add(toItem(name, amount, "", missingQuantity.group(3)));
@@ -201,7 +202,7 @@ public class OcrReceiptItemParser {
 		if (amount == null) {
 			return false;
 		}
-		items.add(toItem(row.group(1).replaceFirst("^[*#]\\h*", ""), amount, "", row.group(4)));
+		items.add(toItem(row.group(1), amount, "", row.group(4)));
 		return true;
 	}
 
@@ -217,13 +218,35 @@ public class OcrReceiptItemParser {
 				? null : OcrQuantity.normalize(parsedAmount, ReceiptPackaging.isWholeProduceCount(name, unit) ? "EA" : unit);
 		Volume volume = quantity != null && isMeasurement(quantity.unit())
 				? new Volume(quantity.amount(), quantity.unit(), VolumeScope.TOTAL)
-				: productVolume(ReceiptPackaging.baseName(name));
+				: packageVolume(name);
 		return new Item(name, quantity, Long.parseLong(moneyDigits(total)), volume);
 	}
 
 	private static boolean hasProductVolume(String name) {
 		Matcher packaging = PACK_LABEL.matcher(name);
-		return productVolume(packaging.matches() ? packaging.group(1) : name) != null;
+		String productName = packaging.matches() ? packaging.group(1) : name;
+		return ReceiptPackaging.hasVolumeMultipack(productName) || productVolume(productName) != null;
+	}
+
+	private static Volume packageVolume(String name) {
+		String baseName = ReceiptPackaging.baseName(name);
+		if (!ReceiptPackaging.hasVolumeMultipack(name)) {
+			return productVolume(baseName);
+		}
+		BigDecimal count = ReceiptPackaging.unitsPerPackage(name);
+		Volume perUnit = productVolume(volumeNameForLookup(name, baseName));
+		if (count == null || perUnit == null) {
+			return null;
+		}
+		BigDecimal amount = perUnit.amount().multiply(count);
+		// 등록 API의 용량 자릿수를 넘는 값은 스캔 결과에 실어 보내지 않는다.
+		return amount.compareTo(BigDecimal.valueOf(10_000_000)) < 0
+				? new Volume(amount, perUnit.unit(), VolumeScope.PER_PACK) : null;
+	}
+
+	private static String volumeNameForLookup(String name, String baseName) {
+		// ml의 소문자 l을 숫자 1로 읽는 경우는 명시적인 용량×묶음 표기에서만 보정한다.
+		return ReceiptPackaging.hasVolumeMultipack(name) ? baseName.replaceFirst("(?i)m1$", "ml") : baseName;
 	}
 
 	private static Volume productVolume(String name) {
@@ -261,10 +284,11 @@ public class OcrReceiptItemParser {
 	public record Item(String name, OcrQuantity quantity, long totalPrice, Volume volume) {
 
 		public String nameWithoutPackageVolume() {
-			String baseName = ReceiptPackaging.baseName(name);
+			String baseName = volumeNameForLookup(name, ReceiptPackaging.baseName(name));
 			Matcher matcher = PRODUCT_VOLUME.matcher(baseName);
-			return volume != null && volume.scope() == VolumeScope.PER_PACK && matcher.find()
-					? baseName.substring(0, matcher.start()).stripTrailing() : baseName;
+			boolean hasPerPackVolume = (volume != null && volume.scope() == VolumeScope.PER_PACK)
+					|| ReceiptPackaging.hasVolumeMultipack(name);
+			return hasPerPackVolume && matcher.find() ? baseName.substring(0, matcher.start()).stripTrailing() : baseName;
 		}
 
 		public IngredientUnit packageUnit() {

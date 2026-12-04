@@ -12,3 +12,5 @@ export const MAIN_TABS: readonly TopTab[] = [
 
 export const SETTINGS_HREF = "/user/setting/profile";
 export const NOTIFICATIONS_HREF = "/user/notification/notifications";
+/** 프리미엄 안내·구독(p1.3.4). 횟수 소진 안내의 "구독 하기"가 이리로 간다 */
+export const SUBSCRIPTION_HREF = "/user/setting/subscription";

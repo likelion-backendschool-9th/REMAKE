@@ -1,6 +1,7 @@
 package com.remake.notification.adapter.out.persistence;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -19,6 +20,9 @@ interface NotificationJpaRepository extends JpaRepository<NotificationJpaEntity,
 	Optional<NotificationJpaEntity> findFirstByUserIdOrderByCreatedAtDescIdDesc(Long userId);
 
 	long countByUserIdAndReadAtIsNull(Long userId);
+
+	List<NotificationJpaEntity> findByUserIdAndReadAtIsNullOrderByCreatedAtDescIdDesc(
+			Long userId, Pageable pageable);
 
 	@Query("""
 			select count(n) > 0 from NotificationJpaEntity n

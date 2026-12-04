@@ -19,14 +19,14 @@ v3에서 사라진 것: `Idempotency-Key`, `OCR_LIMIT_EXCEEDED`, 푸시 알림 �
 | COM-05 | 전체 | 점검·배포·DB 연결 불가 | 호출 | 503 `SERVICE_UNAVAILABLE`. 프론트는 30초 뒤 자동 재시도하고 공통 토스트 | A, E | 확정 | P1 | |
 | COM-06 | 전체 | 한 사용자·IP가 짧은 시간에 다량 호출 | 반복 호출 | 429 `RATE_LIMITED`와 `Retry-After`, 재시도는 그 시간 뒤. 한도(1분): 공개 API IP당 20회, 로그인 API 회원당 120회, AI·OCR API 회원당 5회(따로 셈). 이벤트 전송은 세지 않음 | A | 확정 | P1 | #444 |
 | COM-07 | 전체 | 성공 상태 코드 | 영역별 대표 API | 생성 201, 본문 없음 204, 이벤트 수집 202, 식단표 생성 접수 202, 나머지 200. 래퍼 없이 리소스 그대로 | A | 확정 | P0 | |
-| COM-08 | 전체 | 페이징 API(33·44·50) | 첫·마지막·범위 밖 페이지 | `{content, page, size, totalElements, hasNext}`. 범위 밖은 빈 `content`. 냉장고·장바구니·월 목록은 페이징이 없다 | A | 확정 | P0 | |
+| COM-08 | 전체 | 페이징 API(33·44·50) | 첫·마지막·범위 밖 페이지 | offset은 `{content, page, size, totalElements, hasNext}`, 범위 밖은 빈 `content`. 공유 랭킹(50)은 cursor 생략 시에만 offset이며, `cursor=`로 시작하면 `page=0`·`nextCursor`로 이어 받고 마지막은 null. 다음 조회는 hasNext/nextCursor로 판단하고 page>0 혼용·잘못된 cursor는 400 INVALID_INPUT. 인기순 고정 대상·24시간 만료 등은 [#398 회귀 확인](07_shared-cart.md#398-랭킹-cursor-회귀-확인)을 따른다. 냉장고·장바구니·월 목록은 페이징이 없다 | A | 확정 | P0 | |
 | COM-09 | 전체 | 금액·날짜·시각 | 영역별 응답 | 금액은 원 단위 정수, 날짜 `2026-11-19`, 시각 ISO 8601 `+09:00`(KST). 수량은 소수 3자리까지 | A | 확정 | P0 | |
 | COM-10 | 전체 | 데이터가 없는 조회 | 빈 계정으로 목록류 | 에러가 아니라 **200과 빈 값**(`items: []`, `totalAmount: 0` 등) | A | 확정 | P0 | ING-02, EXP-14 |
 | COM-11 | 전체 | 모든 `/user/**` 엔드포인트 | 사용자 B가 A의 리소스 id로 조회·수정·삭제 | 모두 **404**(403 아님, 존재 여부를 알리지 않는다)이고 A의 데이터가 바뀌지 않는다. 영역마다 한 건씩 모아 점검표로 돌린다 | A | 확정 | P0 | ING-08·ING 404, RCP-56, AI-29, CART-18, SHARE-24 |
 | COM-12 | 전체 | 경로 규칙 | 전체 엔드포인트 목록 대조 | `/api/v1/{public\|user\|admin}/…`, 복수형 케밥 케이스, 동작은 끝에 동사, `me`·사용자 id 없음. `public`은 로그인·재발급뿐이다 | A | 확정 | P1 | AGENTS 규칙 1 |
 | COM-13 | 전체 | 로그인 없이 | 모든 `user` API 호출 | 401 `UNAUTHORIZED`. 만료 토큰은 401 `TOKEN_EXPIRED`로 구분된다 | A | 확정 | P0 | AUTH-16 |
 | COM-14 | 전체 | 일반 사용자 | `/api/v1/admin/**` | 403(어드민 기능은 보류) | A | 확정 | P1 | AUTH-17 |
-| COM-15 | 전체 | 요청 헤더 | `X-Client-Platform`(TWA/PWA/WEB)·`X-App-Version`·`X-Screen`을 붙여 호출 | 서버 이벤트의 `platform`·`app_version`·`screen`에 들어간다. 헤더가 없거나 이상한 값이어도 요청은 성공한다 | A, V | 확정/확인 | P1 | #116 |
+| COM-15 | 전체 | 요청 헤더 | `X-Client-Platform`(TWA/PWA/WEB)·`X-App-Version`·`X-Screen`을 붙여 호출 | 서버 이벤트의 `platform`·`app_version`·`screen`에 들어간다. 헤더가 없거나 이상한 값이어도 요청은 성공한다. `platform`은 TWA/PWA/WEB만, `app_version`은 50자까지 저장하고 그 밖의 값·너무 긴 값은 비운다(이벤트 수집 API도 500 없이 202) | A, V | 확정(#196) | P1 | #116, #196 |
 | COM-16 | 전체 | 시간 제한 | 느린 응답을 목으로 | 일반 API 10초, OCR 30초(504 `OCR_TIMEOUT`), AI 레시피 60초(504 `AI_TIMEOUT`). 서버가 먼저 끊고 프론트는 5초 더 기다려 `CLIENT_TIMEOUT`(제안). 끊긴 요청은 저장·차감이 없다 | A, E | 확정/제안 | P1 | RCP-19, AI-21 |
 | COM-17 | 전체 | 더블 클릭 | 등록·차감·구독·공유·저장 버튼 연타 | 버튼은 요청이 끝날 때까지 비활성. 서버에 동시에 가도 중복 생성·이중 차감이 없다(영역별 동시성 점검표 참고). `Idempotency-Key`는 쓰지 않는다 | E, A | 확정 | P0 | |
 | COM-18 | 전체 | 날짜가 걸린 규칙 | 서버 시간대가 UTC여도 | 소비기한 D-day, 일일 횟수 00:00 초기화, 주 시작(월요일 00:00), 오전 9시 알림, 영수증 보관 6개월 경계가 모두 **KST** 기준이다. 자정 전후 `clock`을 바꿔 확인 | A, B | 확정/제안 | P0 | ING-05, AI-05, SHARE-09, NOTI-10 |

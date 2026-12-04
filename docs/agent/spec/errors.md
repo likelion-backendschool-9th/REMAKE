@@ -100,7 +100,7 @@ Same shape as [`../backend-convention.md`](../backend-convention.md) §Responses
 | 36 | receipts / sharing | `FILE_TOO_LARGE` | 413 | 20, 21, 51 | Receipt over 10 MB; cooking photo over 5 MiB (#64) | 영수증: 파일이 너무 커요 (최대 10MB) / 공유: 파일이 너무 커요 (최대 5MiB) | Pick another photo. The frontend checks before upload. Common toast | No OCR call |
 | 37 | receipts / sharing | `UNSUPPORTED_FILE_TYPE` | 415 | 20, 21, 51 | Receipt: not jpg/png/heic; cooking photo: not JPEG/PNG/WebP, or MIME/header mismatch (#64/#174). Raw HEIC is rejected; FE converts it before upload (#329/#112) | 지원하지 않는 파일 형식이에요 | Same as above | No OCR call |
 | 38 | receipts (이동준) | `CAMERA_UNAVAILABLE` | (client) | - | Camera permission denied or camera unavailable on p3.1 (no server request). p3.1 opens the device camera app (11/25), so this is a rare fallback | 카메라를 쓸 수 없어요. 갤러리에서 골라 주세요 | Suggest the gallery. Common toast | No OCR call |
-| 39 | AI recipes (김종수) | `GENERATION_LIMIT_EXCEEDED` | 429 | 28, 29, 42 | Daily recipe count used up (basic 2, premium 4, + rewards). Regenerate and meal-slot replace use the same count. `details.remaining` = 0 | 오늘의 레시피 생성 횟수를 모두 사용했어요 | Quota exhausted screen | Not charged |
+| 39 | AI recipes (김종수) | `GENERATION_LIMIT_EXCEEDED` | 429 | 28, 29, 42 | Daily recipe count used up (basic 2, premium 4, + rewards). Regenerate and meal-slot replace use the same count. `details.remaining` = 0 | 오늘의 레시피 생성 횟수를 모두 사용했어요 | Recipe home: known from API 27 before calling, so the cards show a snackbar instead (#322). A 429 that still arrives (custom generate, regenerate): quota exhausted screen; the frontend refreshes API 27 | Not charged |
 | 40 | AI recipes (김종수) | `NO_INGREDIENTS` | 422 | 28 | Recipe supplement off and too few fridge (or chosen) ingredients, including an empty fridge | 냉장고 재료가 부족해서 레시피를 만들지 못했어요. 설정에서 레시피 재료 보충을 켜 보세요 | Generation failure screen | Not charged |
 | 41 | AI recipes (김종수) | `RECIPE_NOT_FOUND` | 404 | 29, 30, 31, 32, 34-37, 51 | Missing or not visible (neither generated nor saved by me) | 레시피를 찾을 수 없어요 | Back to recipes (p4.1) and reload | - |
 | 42 | AI recipes (김종수) | `COOK_ITEM_INVALID` | 400 | 32 | A deduction item is not my ingredient, or amount <= 0, or the same ingredient appears twice | 차감할 재료를 확인해 주세요 | Re-check items on p4.1.1.2 | No change |
@@ -183,7 +183,7 @@ Every `user` and `admin` API can also return the common codes (`UNAUTHORIZED`, `
 | 47 | `POST /user/cart-items/move-to-fridge` | INVALID_INPUT, CART_ITEM_NOT_FOUND |
 | 48 | `POST /user/cart-items/delete` | INVALID_INPUT, CART_ITEM_NOT_FOUND |
 | 49 | `GET /user/shared-recipes/weekly-top` | common only |
-| 50 | `GET /user/shared-recipes/ranking` | INVALID_INPUT |
+| 50 | `GET /user/shared-recipes/ranking` | INVALID_INPUT (invalid sort/page/size; malformed, wrong-sort or wrong-search cursor; page > 0 with cursor; popular cursor also rejects wrong owner or age >= 24 hours. Latest has no user binding or expiry) |
 | 51 | `POST /user/shared-recipes` | INVALID_INPUT, FILE_TOO_LARGE, UNSUPPORTED_FILE_TYPE, RECIPE_NOT_FOUND, RECIPE_NOT_SHAREABLE, ALREADY_SHARED, PHOTO_REQUIRED, SHARE_SUSPENDED, ACCOUNT_SUSPENDED |
 | 52 | `GET /user/shared-recipes/{id}` | SHARED_RECIPE_NOT_FOUND, FORBIDDEN (owner HIDDEN after #464 activation) |
 | 53 | `PUT /user/shared-recipes/{id}/save` | INVALID_INPUT (eligible cart shortage without an exact catalog category or persisted recipe category; whole save/cart rollback, #245), SHARED_RECIPE_NOT_FOUND |
