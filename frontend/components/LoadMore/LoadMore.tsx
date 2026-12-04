@@ -36,7 +36,8 @@ type LoadMoreProps = {
  * - 다음 페이지를 못 받으면: 문구와 "다시 불러오기". 자동으로 되풀이하지 않는다
  * - 마지막 페이지면: 아무것도 그리지 않는다
  * - 목록 끝에서 손가락으로 더 당기면(터치, automatic일 때) 화면이 고무줄처럼 따라 올라오고 스피너가 커지며 나타난다.
- *   손을 떼면 튕기며 돌아오고, 충분히 당겼으면 다음 페이지를 받는다(실패했던 페이지면 다시 받는다). usePullToLoad
+ *   손을 떼면 튕기며 돌아오고, 충분히 당겼으면 다음 페이지를 받는다(실패했던 페이지면 다시 받는다).
+ *   문서가 스크롤되지 않으면(어드민 OverlayScroll) 당기지 않는다. usePullToLoad
  * - 받기 시작하면 스피너가 살짝 튀어 오르듯 나타난다. 움직임 줄이기 설정이면 당기기·튀어 오르기 모두 없다
  * 화면 쪽은 useInfiniteQuery에 lib/api/paging.ts의 FIRST_PAGE·getNextPageParam·flattenPages(select)를 쓰고, 이 컴포넌트에 결과를 넘긴다.
  */

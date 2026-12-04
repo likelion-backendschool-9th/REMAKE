@@ -15,8 +15,18 @@ function damp(distance: number) {
   return PULL_MAX * (1 - Math.exp(-distance / (PULL_MAX * 2)));
 }
 
+/**
+ * 문서(window)가 실제로 스크롤되는지.
+ * 어드민은 AdminLayout의 OverlayScroll(fixed) 안에서 스크롤되고 문서는 움직이지 않는다.
+ * 그때는 scrollY가 0이라 "맨 아래"로 보이므로, 당기기를 켜면 목록 중간을 밀 때마다 main이 따라 올라간다.
+ */
+function documentScrolls() {
+  return document.documentElement.scrollHeight > window.innerHeight;
+}
+
 /** 문서 스크롤이 맨 아래인지. Lenis가 문서(window)를 움직이므로 window 기준으로 잰다 */
 function isAtPageEnd() {
+  if (!documentScrolls()) return false;
   return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
 }
 
@@ -32,7 +42,7 @@ type UsePullToLoadOptions = {
 /**
  * 목록 끝에서 더 당기는 탄력 효과(모바일 앱의 바운스와 비슷하게).
  * Lenis가 터치 스크롤을 맡아 브라우저 기본 바운스가 없어서 직접 그린다(lib/smooth-scroll, syncTouch).
- * 문서가 맨 아래일 때 손가락을 위로 밀면 화면 내용(main)이 저항을 받으며 따라 올라오고, node의 --pull-progress(0~1)가
+ * 문서가 스크롤되고 맨 아래일 때 손가락을 위로 밀면 화면 내용(main)이 저항을 받으며 따라 올라오고, node의 --pull-progress(0~1)가
  * 당긴 정도를 알려 준다(스피너가 커지며 나타남). 손을 떼면 살짝 튕기며 제자리로 돌아오고, 충분히 당겼으면 onPull을 부른다.
  * 터치만 받는다(마우스 휠은 그대로). 움직임 줄이기 설정이면 아무것도 하지 않는다.
  * 터치 리스너는 passive라 Lenis의 스크롤을 막지 않는다.
