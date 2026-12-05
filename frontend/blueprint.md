@@ -306,7 +306,8 @@ Follow the [W3C Disclosure pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dis
 - Write link text that describes its destination and image alternatives that convey meaning. Avoid repeating irrelevant keywords in titles and descriptions.
 - Screens that need login (fridge, receipt, meal plan, ...) have nothing to show in search, so they set `robots: { index: false }`. Only public screens such as login and intro are indexed. REMAKE cannot be used without login, so SEO matters only for those public screens. Protect private data with authentication and authorization; search exclusion settings are not access controls.
 - The root `layout.tsx` defines `metadata` (title template, description, openGraph, twitter, icons, manifest) and `viewport` (themeColor, `width=device-width`, `viewportFit: "cover"`). Each page sets its own `metadata` (title, description).
-- Add `app/sitemap.ts`, `app/robots.ts`, and a default `app/opengraph-image`.
+- Link preview (Open Graph, Twitter card): the root `metadata` sets `metadataBase` from `env.siteUrl` (`NEXT_PUBLIC_SITE_URL`, default `https://remake.newlecture.com`) and points `openGraph.images` and `twitter.images` at `public/images/og-image.jpg` (1200×630, exported unchanged from Figma `오픈 그래프` 6416:7376). To change the image, re-export that frame and replace the file; do not add `app/opengraph-image`, which would override it.
+- Add `app/sitemap.ts` and `app/robots.ts`.
 - Data-based metadata (e.g. `generateMetadata` with the OG title and image of a shared recipe) needs a server-side backend call. Ask first (§5).
 
 Refer to the [Google SEO Starter Guide](https://developers.google.com/search/docs/fundamentals/seo-starter-guide) for titles and descriptions and the [W3C page structure guide](https://www.w3.org/WAI/tutorials/page-structure/) for heading hierarchy.
