@@ -245,6 +245,7 @@ class IngredientApiTest extends IntegrationTestSupport {
 
 		String original = jdbcTemplate.queryForObject("SELECT unit FROM ingredient_catalog WHERE name = '우유'", String.class);
 		jdbcTemplate.update("UPDATE ingredient_catalog SET unit = 'ML' WHERE name = '우유'");
+		clearIngredientCatalogCache();
 		try {
 			assertThat(previewUnit("저지방 우유", "DAIRY_EGG")).isEqualTo("ML");
 			mockMvc.perform(as(me, get(URL + "/" + id)))
@@ -266,6 +267,7 @@ class IngredientApiTest extends IntegrationTestSupport {
 					.andExpect(jsonPath("$.amount").value(2));
 		} finally {
 			jdbcTemplate.update("UPDATE ingredient_catalog SET unit = ? WHERE name = '우유'", original);
+			clearIngredientCatalogCache();
 		}
 	}
 
@@ -436,6 +438,7 @@ class IngredientApiTest extends IntegrationTestSupport {
 					"SELECT image_url FROM ingredient_catalog WHERE name = ?", String.class, name));
 		}
 		jdbcTemplate.update("UPDATE ingredient_catalog SET image_url = ? WHERE name = ?", imageUrl, name);
+		clearIngredientCatalogCache();
 	}
 
 	private String createdImageUrl(String name) throws Exception {

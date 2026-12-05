@@ -306,7 +306,8 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
 - 링크 문구는 목적지를 설명하고 이미지 대체 텍스트는 내용의 의미를 전달합니다. 제목·설명에 무관한 키워드를 반복하지 않습니다.
 - 로그인해야 쓰는 화면(냉장고·영수증·식단표 등)은 검색에 노출할 내용이 없으니 `robots: { index: false }`로 둡니다. 색인 대상은 로그인·소개 화면 같은 공개 화면뿐입니다. REMAKE는 로그인 없이 쓸 수 없어서 SEO 효과도 공개 화면에 한정됩니다. 비공개 데이터 접근은 인증·권한으로 보호하며 검색 제외 설정을 접근 제어 수단으로 사용하지 않습니다.
 - 루트 `layout.tsx`에 `metadata`(title template, description, openGraph, twitter, icons, manifest)와 `viewport`(themeColor, `width=device-width`, `viewportFit: "cover"`)를 둡니다. 페이지마다 자기 `metadata`(title, description)를 둡니다.
-- `app/sitemap.ts`, `app/robots.ts`, 기본 `app/opengraph-image`를 둡니다.
+- 링크 미리보기(오픈 그래프, 트위터 카드): 루트 `metadata`가 `env.siteUrl`(`NEXT_PUBLIC_SITE_URL`, 기본값 `https://remake.newlecture.com`)로 `metadataBase`를 정하고, `openGraph.images`와 `twitter.images`는 `public/images/og-image.jpg`(1200×630, 피그마 `오픈 그래프` 6416:7376을 수정 없이 내보낸 파일)를 가리킵니다. 이미지를 바꿀 때는 그 프레임을 다시 내보내 파일만 교체합니다. `app/opengraph-image`는 이 설정을 덮어쓰므로 만들지 않습니다.
+- `app/sitemap.ts`, `app/robots.ts`를 둡니다.
 - 데이터 기반 메타데이터(예: 공유 레시피의 OG 제목·이미지를 만드는 `generateMetadata`)는 서버에서 백엔드를 불러야 합니다. 먼저 물어봅니다(§5).
 
 제목·설명 등 기본 검색 표현은 [Google SEO 기본 가이드](https://developers.google.com/search/docs/fundamentals/seo-starter-guide), 제목 계층은 [W3C 페이지 구조 가이드](https://www.w3.org/WAI/tutorials/page-structure/)를 참고합니다.
