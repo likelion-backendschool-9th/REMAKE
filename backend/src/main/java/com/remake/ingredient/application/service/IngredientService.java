@@ -3,6 +3,7 @@ package com.remake.ingredient.application.service;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 
 import org.springframework.stereotype.Service;
@@ -21,6 +22,8 @@ import com.remake.ingredient.application.port.out.LoadIngredientCategoryPort;
 import com.remake.ingredient.application.port.out.LoadIngredientLogPort;
 import com.remake.ingredient.application.port.out.LoadIngredientPort;
 import com.remake.ingredient.application.port.out.SaveIngredientPort;
+import com.remake.ingredient.domain.ExpiringIngredient;
+import com.remake.ingredient.domain.ExpiryPolicy;
 import com.remake.ingredient.domain.FridgeIngredient;
 import com.remake.ingredient.domain.Ingredient;
 import com.remake.ingredient.domain.IngredientCatalogItem;
@@ -29,6 +32,7 @@ import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientDetail;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.ingredient.domain.StorageLocation;
+import com.remake.notification.application.port.in.CreateExpirySoonNotificationUseCase;
 import com.remake.receipt.application.port.in.UpdateManualIngredientExpenseUseCase;
 
 import lombok.RequiredArgsConstructor;
@@ -49,6 +53,7 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 	private final LoadIngredientLogPort loadIngredientLogPort;
 	private final ResolveIngredientUnitUseCase resolveIngredientUnitUseCase;
 	private final UpdateManualIngredientExpenseUseCase manualExpenses;
+	private final CreateExpirySoonNotificationUseCase expirySoonNotifications;
 	private final Clock clock;
 
 	@Override
@@ -72,6 +77,7 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 		BigDecimal amountBefore = ingredient.amount();
 		IngredientUnit unitBefore = ingredient.unit();
 		Long priceBefore = ingredient.price();
+		LocalDate expirationBefore = ingredient.expirationDate();
 		try {
 			// 단위를 다시 정할지는 수정하기 전 이름·카테고리의 사전 단위와 지금 단위가 같은지로 가른다(아래 참고).
 			boolean followedDictionary = unitFollowsName(ingredient);
@@ -118,6 +124,12 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 				storageBefore, amountBefore, unitBefore, priceBefore);
 		if (expenseChange.hasChanges()) {
 			manualExpenses.update(expenseChange);
+		}
+		// 소비기한을 바꿔 임박(D-3~D-DAY)이 되면 커밋 뒤 오늘 임박 알림을 바로 만든다(#621). 이름 등 다른 수정만으로는 만들지 않는다
+		if (!saved.expirationDate().equals(expirationBefore)
+				&& ExpiryPolicy.isExpiringSoon(saved.expirationDate(), LocalDate.now(clock))) {
+			expirySoonNotifications.notifyExpirySoonAfterCommit(List.of(new ExpiringIngredient(
+					saved.userId(), saved.id(), saved.name(), saved.expirationDate())), false);
 		}
 		return toDetail(saved);
 	}

@@ -240,7 +240,7 @@ com.remake
 
 | 작업 | 시각 | 하는 일 |
 | --- | --- | --- |
-| 소비기한 알림 | 매일 09:00 | `EXPIRY_SOON`(3일 이하, 재료마다), `EXPIRED`(하루 한 건) 생성(앱 안 알림만, 기기 푸시 없음). 알림을 끈 사용자는 제외. `ingredient_expired`, `notification_sent` 발행 |
+| 소비기한 알림 | 매일 09:00 | `EXPIRY_SOON`(3일 이하, 재료마다), `EXPIRED`(하루 한 건) 생성(앱 안 알림만, 기기 푸시 없음). 알림을 끈 사용자는 제외. `ingredient_expired`, `notification_sent` 발행. `EXPIRY_SOON`은 재료 저장 직후에도 만든다(#621): 재료 서비스가 `CreateExpirySoonNotificationUseCase`를 부르면, 부른 쪽 트랜잭션이 커밋된 뒤 알림마다 따로 `REQUIRES_NEW` 트랜잭션(`ExpirySoonNotificationWriter`)으로 저장하고, 고유 인덱스 충돌은 건너뛰고 다른 실패는 로그만 남긴다 |
 | 주간 랭킹·보상 | 월요일 0시 | 지난주 TOP 100을 `shared_recipe_weekly_ranks`에 확정하고, 상위 레시피 3개의 작성자에게 레시피 생성 +10/+6/+3회(한 달 유효)를 한 트랜잭션에서 지급. 규칙은 [ERD](erd.md) 22번 테이블. `weekly_reward_granted` 발행 |
 | 랭킹 스냅샷 정리 | 매시 15분, KST | 생성 후 24시간 이상 지난 인기순 조회 세션과 연결 항목을 함께 삭제(#398). 이벤트 없음 |
 | 영수증 정리 | 매일 새벽 | 구매일 기준 6개월 지난 영수증을 이미지·품목과 함께 삭제 |

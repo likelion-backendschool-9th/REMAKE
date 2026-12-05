@@ -169,7 +169,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 
 | ID | Name | Source | Priority | Properties | Metrics | Publisher (API no.) | Owner |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| E66 | `notification_sent` | SERVER | P0 | notification_type, batch_count | M06 | job: expiry notifications; meal-plan generation job end | 이상호 |
+| E66 | `notification_sent` | SERVER | P0 | notification_type, batch_count | M06 | job: expiry notifications; expiry-soon created right after an ingredient save (#621, `batch_count` 1; `is_seed` true for the test-account fridge seed); meal-plan generation job end | 이상호 |
 | E67 | `notification_banner_clicked` | CLIENT | P0 | unread_count | M06, M15 | 56 (frontend) | frontend (assigned by 이준호) |
 | E68 | `notification_list_viewed` | CLIENT | P1 | unread_count | M06 | 56 (frontend) | frontend (assigned by 이준호) |
 

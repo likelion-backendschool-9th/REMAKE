@@ -9,10 +9,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.remake.event.application.port.in.EventTrackCommand;
 import com.remake.event.application.port.in.EventTracker;
@@ -22,6 +25,7 @@ import com.remake.ingredient.domain.ExpiredIngredient;
 import com.remake.ingredient.domain.ExpiredIngredientCount;
 import com.remake.ingredient.domain.ExpiringIngredient;
 import com.remake.notification.application.port.in.CleanupOldNotificationsUseCase;
+import com.remake.notification.application.port.in.CreateExpirySoonNotificationUseCase;
 import com.remake.notification.application.port.in.CreateMealPlanNotificationUseCase;
 import com.remake.notification.application.port.in.DeleteUserNotificationsUseCase;
 import com.remake.notification.application.port.in.GetNotificationSummaryUseCase;
@@ -46,7 +50,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class NotificationService implements GetNotificationSummaryUseCase, GetNotificationsUseCase,
 		RunExpiryNotificationBatchUseCase, CleanupOldNotificationsUseCase, CreateMealPlanNotificationUseCase,
-		DeleteUserNotificationsUseCase {
+		DeleteUserNotificationsUseCase, CreateExpirySoonNotificationUseCase {
 
 	private static final int RETENTION_DAYS = 30;
 	/** 알림 띠에서 세로 페이드로 돌릴 안 읽은 문구 상한 */
@@ -58,6 +62,7 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 	private final GetExpiryAlertIngredientsUseCase getExpiryAlertIngredientsUseCase;
 	private final GetUserUseCase getUserUseCase;
 	private final EventTracker eventTracker;
+	private final ExpirySoonNotificationWriter expirySoonNotificationWriter;
 	private final Clock clock;
 
 	@Override
@@ -130,6 +135,40 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 				continue;
 			}
 			trackIngredientExpired(item);
+		}
+	}
+
+	@Override
+	public void notifyExpirySoonAfterCommit(List<ExpiringIngredient> ingredients, boolean seed) {
+		if (ingredients == null || ingredients.isEmpty()) {
+			return;
+		}
+		List<ExpiringIngredient> targets = List.copyOf(ingredients);
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					createExpirySoon(targets, seed);
+				}
+			});
+			return;
+		}
+		createExpirySoon(targets, seed);
+	}
+
+	/** 재료마다 따로 저장하고, 실패는 기록만 한다. 재료 등록·수정은 이미 커밋되어 되돌리지 않는다 */
+	private void createExpirySoon(List<ExpiringIngredient> targets, boolean seed) {
+		for (ExpiringIngredient item : targets) {
+			try {
+				expirySoonNotificationWriter.createIfAbsent(item, seed);
+			}
+			catch (DataIntegrityViolationException e) {
+				// 같은 순간 배치나 다른 요청이 먼저 만든 경우(하루 1건 고유 인덱스). 이미 알림이 있으므로 건너뛴다
+				log.debug("임박 알림 이미 있음 ingredientId={}", item.ingredientId());
+			}
+			catch (RuntimeException e) {
+				log.warn("등록 직후 임박 알림 생성 실패 ingredientId={}", item.ingredientId(), e);
+			}
 		}
 	}
 
