@@ -140,6 +140,7 @@ class AccountBanEndsSubscriptionApiTest extends IntegrationTestSupport {
 	}
 
 	private void assertSubscriptionRefunded(Long userId, String paymentKey) {
+		awaitEventWrites();
 		var row = jdbcTemplate.queryForMap(
 				"SELECT status, billing_key FROM subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT 1", userId);
 		assertThat(row.get("status")).isEqualTo("ENDED");
@@ -157,6 +158,7 @@ class AccountBanEndsSubscriptionApiTest extends IntegrationTestSupport {
 	}
 
 	private void assertSubscriptionEndedBanned(Long userId) {
+		awaitEventWrites();
 		var row = jdbcTemplate.queryForMap(
 				"SELECT status, billing_key FROM subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT 1", userId);
 		assertThat(row.get("status")).isEqualTo("ENDED");

@@ -10,10 +10,13 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
@@ -50,8 +53,8 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 구독 조회·카드 등록 준비·첫 결제·해지 예약(#167), 탈퇴 시 즉시 종료(#258), 7일 전액 환불(#343),
- * 계정 정지 시 즉시 종료(#547; 7일·혜택 미사용이면 전액 환불 E89 후 종료). 정기 자동결제 작업은 #168.
- * 회원 조회·plan 변경은 user UseCase만 쓴다(#344).
+ * 계정 정지 시 즉시 종료(#547; 트랜잭션 안에서는 구독만 끊고, 7일·미사용 환불의 토스 취소·이벤트는 커밋 뒤).
+ * 정기 자동결제 작업은 #168. 회원 조회·plan 변경은 user UseCase만 쓴다(#344).
  */
 @Slf4j
 @Service
@@ -76,6 +79,7 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 	private final TossBillingPort tossBillingPort;
 	private final BillingKeyCipherPort billingKeyCipherPort;
 	private final EventTracker eventTracker;
+	private final ApplicationEventPublisher eventPublisher;
 	private final Clock clock;
 	private final TransactionTemplate transactionTemplate;
 
@@ -85,7 +89,7 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 			SaveSubscriptionPaymentPort saveSubscriptionPaymentPort,
 			LoadSubscriptionPaymentPort loadSubscriptionPaymentPort, SubscriptionStartLockPort subscriptionStartLockPort,
 			TossBillingPort tossBillingPort, BillingKeyCipherPort billingKeyCipherPort, EventTracker eventTracker,
-			Clock clock, PlatformTransactionManager transactionManager) {
+			ApplicationEventPublisher eventPublisher, Clock clock, PlatformTransactionManager transactionManager) {
 		this.getUserUseCase = getUserUseCase;
 		this.changeUserPlanUseCase = changeUserPlanUseCase;
 		this.getPremiumBenefitUsageSinceUseCase = getPremiumBenefitUsageSinceUseCase;
@@ -97,6 +101,7 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 		this.tossBillingPort = tossBillingPort;
 		this.billingKeyCipherPort = billingKeyCipherPort;
 		this.eventTracker = eventTracker;
+		this.eventPublisher = eventPublisher;
 		this.clock = clock;
 		this.transactionTemplate = new TransactionTemplate(transactionManager);
 	}
@@ -276,12 +281,45 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 	public void endForAccountBan(Long userId) {
 		LocalDateTime now = LocalDateTime.now(clock);
 		loadSubscriptionPort.findUnfinishedByUserId(userId).ifPresent(subscription -> {
-			// 7일·혜택 미사용이면 앱 환불과 같이 E89만 남기고 끝낸다. 자격 없거나 토스 취소 실패면 E88 account_banned.
-			if (tryFullRefundOnAccountBan(subscription, now)) {
+			// 트랜잭션 안: 구독만 끊고 환불 자격만 판정. 토스 취소·이벤트는 커밋 뒤(신고 처리 잠금·롤백과 어긋나지 않게).
+			RefundEligibility eligibility = refundEligibility(subscription, now);
+			int updated = saveSubscriptionPort.endUnfinished(subscription.id(), now);
+			if (updated == 0) {
 				return;
 			}
-			endSubscription(subscription, now, ACCOUNT_BAN_END_REASON);
+			changeUserPlanUseCase.changePlan(userId, UserPlan.BASIC);
+			eventPublisher.publishEvent(new AccountBanSubscriptionSettlementEvent(userId,
+					subscription.subscribedDays(now),
+					eligibility.ineligibleReason() == null ? eligibility.payment() : null));
 		});
+	}
+
+	/**
+	 * 계정 정지 구독 종료 커밋 뒤: 자격이 있으면 토스 취소 후 E89, 없거나 취소 실패면 E88 {@code account_banned}.
+	 * 신고 처리 트랜잭션 밖에서 돌려 잠금을 쥔 채 외부 HTTP를 기다리지 않는다.
+	 */
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+	void settleAccountBanSubscription(AccountBanSubscriptionSettlementEvent event) {
+		if (event.payment() != null) {
+			try {
+				tossBillingPort.cancelPayment(event.payment().paymentKey(), "계정 정지 청약 철회 전액 환불",
+						event.payment().amount());
+				Map<String, Object> props = new LinkedHashMap<>();
+				props.put("payment_amount", event.payment().amount());
+				props.put("refund_amount", event.payment().amount());
+				props.put("subscribed_days", event.subscribedDays());
+				eventTracker.track(EventName.SUBSCRIPTION_REFUNDED, null, props,
+						EventTrackCommand.ofUser(event.userId()));
+				return;
+			}
+			catch (RuntimeException ex) {
+				log.error("계정 정지 환불 토스 취소 실패. E88 account_banned·수동 환불 필요 userId={} paymentKey={}",
+						event.userId(), event.payment().paymentKey(), ex);
+			}
+		}
+		eventTracker.track(EventName.SUBSCRIPTION_ENDED, null,
+				Map.of("end_reason", ACCOUNT_BAN_END_REASON, "subscribed_days", event.subscribedDays()),
+				EventTrackCommand.ofUser(event.userId()));
 	}
 
 	@Override
@@ -313,27 +351,6 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 		});
 	}
 
-	/**
-	 * 계정 정지 시 청약 철회 자격이 있으면 토스 취소·구독 종료·E89를 한다.
-	 * 자격이 없거나 토스 취소가 실패하면 false를 돌려 호출 쪽에서 {@code account_banned}로 끝내게 한다.
-	 */
-	private boolean tryFullRefundOnAccountBan(Subscription subscription, LocalDateTime now) {
-		RefundEligibility eligibility = refundEligibility(subscription, now);
-		if (eligibility.ineligibleReason() != null) {
-			return false;
-		}
-		long refundAmount = eligibility.payment().amount();
-		try {
-			tossBillingPort.cancelPayment(eligibility.payment().paymentKey(), "계정 정지 청약 철회 전액 환불", refundAmount);
-		} catch (RuntimeException ex) {
-			log.error("계정 정지 환불 토스 취소 실패. 구독은 account_banned로 종료. 수동 환불 필요 userId={} paymentKey={}",
-					subscription.userId(), eligibility.payment().paymentKey(), ex);
-			return false;
-		}
-		endAfterFullRefund(subscription, eligibility.payment(), now);
-		return true;
-	}
-
 	/** 전액 환불 성공 후 구독 ENDED·BASIC·E89. 이미 끝난 구독이면 false. */
 	private boolean endAfterFullRefund(Subscription subscription, SubscriptionPayment payment, LocalDateTime now) {
 		int updated = saveSubscriptionPort.endUnfinished(subscription.id(), now);
@@ -348,6 +365,10 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 		eventTracker.track(EventName.SUBSCRIPTION_REFUNDED, null, props,
 				EventTrackCommand.ofUser(subscription.userId()));
 		return true;
+	}
+
+	/** 계정 정지 구독 종료 커밋 뒤 토스 취소·이벤트용. {@code payment}가 있으면 환불 시도. */
+	record AccountBanSubscriptionSettlementEvent(Long userId, long subscribedDays, SubscriptionPayment payment) {
 	}
 
 	/**
