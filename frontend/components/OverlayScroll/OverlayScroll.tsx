@@ -12,6 +12,7 @@ import {
 import { OverlayScrollbars } from "overlayscrollbars";
 
 import { overlayScrollbarOptionsFor } from "@/lib/overlay-scrollbar";
+import { initNestedSmoothScroll } from "@/lib/smooth-scroll";
 
 import styles from "./OverlayScroll.module.css";
 
@@ -20,6 +21,11 @@ type OverlayScrollProps<T extends ElementType> = {
   as?: T;
   /** 가로로만 넘기는 영역은 x. 기본은 세로 */
   axis?: "x" | "y";
+  /**
+   * 휠·터치 스크롤을 문서처럼 부드럽게 한다(Lenis, lib/smooth-scroll). 세로 상자만.
+   * 화면 전체를 덮는 드로워처럼 이 상자가 화면의 주 스크롤일 때 켠다. 시트 목록 같은 안쪽 상자는 기본 스크롤로 둔다
+   */
+  smooth?: boolean;
   className?: string;
   style?: CSSProperties;
   /** 막대 안쪽 배치(flex·여백). 호스트는 스크롤 크기만 맡는다 */
@@ -36,6 +42,7 @@ type OverlayScrollProps<T extends ElementType> = {
 export function OverlayScroll<T extends ElementType = "div">({
   as,
   axis = "y",
+  smooth = false,
   className,
   style,
   contentClassName,
@@ -57,10 +64,12 @@ export function OverlayScroll<T extends ElementType = "div">({
       { target: host, elements: { viewport, content } },
       overlayScrollbarOptionsFor(axis),
     );
+    const destroySmooth = smooth && axis === "y" ? initNestedSmoothScroll(viewport, content) : null;
     return () => {
+      destroySmooth?.();
       instance.destroy();
     };
-  }, [axis]);
+  }, [axis, smooth]);
 
   return (
     <Tag

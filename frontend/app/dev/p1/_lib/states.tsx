@@ -13,7 +13,7 @@ import { AccountDeletionContainer } from "../../../user/setting/account-deletion
 import { ExcludedIngredientsContainer } from "../../../user/setting/excluded-ingredients/_components/ExcludedIngredientsContainer/ExcludedIngredientsContainer";
 import { SettingHouseholdContainer } from "../../../user/setting/household/_components/SettingHouseholdContainer/SettingHouseholdContainer";
 import { SettingContainer } from "../../../user/setting/profile/_components/SettingContainer/SettingContainer";
-import { SAMPLE_PROFILE } from "../../../user/setting/profile/_lib/profile";
+import { SAMPLE_PREMIUM_PROFILE, SAMPLE_PROFILE } from "../../../user/setting/profile/_lib/profile";
 import { SubscriptionContainer } from "../../../user/setting/subscription/_components/SubscriptionContainer/SubscriptionContainer";
 import { SAMPLE_SUBSCRIPTION } from "../../../user/setting/subscription/_lib/subscription";
 import type { PreviewState } from "../../_lib/preview";
@@ -96,6 +96,18 @@ export const P1_STATES: PreviewState[] = [
     label: "p1.3-설정",
     route: "/user/setting/profile",
     render: () => <SettingContainer profile={SAMPLE_PROFILE} />,
+  },
+  {
+    slug: "setting-premium",
+    label: "p1.3-설정 (구독 중, 프리미엄 이용권 해지하기)",
+    route: "/user/setting/profile",
+    render: () => <SettingContainer profile={SAMPLE_PREMIUM_PROFILE} />,
+  },
+  {
+    slug: "setting-sitemap",
+    label: "p1.3-사이트맵 드로워",
+    route: "/user/setting/profile",
+    render: () => <SettingContainer profile={SAMPLE_PROFILE} initialSitemapOpen />,
   },
   {
     slug: "setting-loading",

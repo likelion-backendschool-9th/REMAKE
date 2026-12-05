@@ -35,7 +35,7 @@
 | 아이콘          | @solar-icons/react (Solar)                                                       | 트리 셰이킹되는 React 컴포넌트, 오프라인에서도 동작                                                                                                                                                     |
 | 폰트            | Pretendard(`pretendard` 패키지, dynamic subset) + GmarketSans(`next/font/local`) | Pretendard: 한글 UI 폰트, 화면에 나온 글자 묶음만 받음. 거의 모든 화면이 쓰는 묶음은 미리 받음. GmarketSans: 로고 글자 전용, 로고 글자만 남긴 파일                                                      |
 | 스크롤바        | OverlayScrollbars                                                                | 내용 위에 겹쳐 그리는 문서 스크롤바: 자리를 차지하지 않아 시트가 스크롤을 막아도 가운데 화면이 움직이지 않고, 스크롤할 때만 보임                                                                        |
-| 부드러운 스크롤 | Lenis                                                                            | 마우스 휠과 터치 모두 문서 스크롤을 부드럽게 이어 줌(`lib/smooth-scroll.ts`, `syncTouch`). 두 손가락 확대와 확대한 화면 밀기는 기본 동작 그대로, 화면 안 스크롤 상자는 기본 스크롤(`allowNestedScroll`) |
+| 부드러운 스크롤 | Lenis                                                                            | 마우스 휠과 터치 모두 문서 스크롤을 부드럽게 이어 줌(`lib/smooth-scroll.ts`, `syncTouch`). 두 손가락 확대와 확대한 화면 밀기는 기본 동작 그대로, 화면 안 스크롤 상자는 기본 스크롤(`allowNestedScroll`). 화면 전체를 덮는 드로워는 스크롤 상자에 Lenis를 따로 붙임(`OverlayScroll smooth`, `initNestedSmoothScroll`) |
 | PWA             | Serwist                                                                          | 서비스 워커, 오프라인 화면. 알림은 앱 안에서만(기기 푸시 없음)                                                                                                                                          |
 | 스토어 배포     | PWABuilder (TWA)                                                                 | 안드로이드 앱 패키지 생성                                                                                                                                                                               |
 | 웹 배포         | `output: "standalone"` + nginx                                                   | Node 서버를 nginx 뒤에서 실행                                                                                                                                                                           |
@@ -151,7 +151,7 @@ components/Button/
 | `/public/auth/callback/[provider]`           | (화면 없음)                       | 소셜 인증 되돌아오는 주소. API 1(로그인) 또는 API 10(네이버 재인증) 호출   |
 | `/user/onboarding/household`                 | p1.1 가구원 수                    | 1~50, 숫자만. 입력 전 "다음" 비활성. 온보딩을 마친 회원은 냉장고로(#443)   |
 | `/user/onboarding/allergies`                 | p1.2 알레르기 선택                | 칩 19개, 0개 가능. 온보딩 값 두 개를 한 번에 저장(API 4). 온보딩을 마친 회원은 냉장고로(#443) |
-| `/user/setting/profile`                      | p1.3 설정                         | 로그아웃 모달, 계정 삭제 모달이 이 화면 안                                 |
+| `/user/setting/profile`                      | p1.3 설정                         | 로그아웃 모달, 계정 삭제 모달, 사이트맵 드로워가 이 화면 안                |
 | `/user/setting/household`                    | p1.3.1 가구원 설정                |                                                                            |
 | `/user/setting/excluded-ingredients`         | p1.3.2 알레르기 재료 제외         | 0개 가능                                                                   |
 | `/user/setting/subscription`                 | p1.3.4 구독 관리(구독 전·구독 중) | 토스페이먼츠 카드 등록                                                     |

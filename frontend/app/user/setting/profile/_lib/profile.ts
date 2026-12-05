@@ -7,6 +7,7 @@ export type Provider = UserProfileData["provider"];
 export type Profile = Pick<
   UserProfileData,
   | "provider"
+  | "plan"
   | "householdSize"
   | "excludedIngredientCount"
   | "recipeSupplementEnabled"
@@ -34,8 +35,12 @@ export function formatExcludedCount(count: number): string {
 /** 마크업 확인용 값(피그마 p1.3-설정과 같음). 미리보기(app/dev)에서만 쓴다 */
 export const SAMPLE_PROFILE: Profile = {
   provider: "KAKAO",
+  plan: "BASIC",
   householdSize: 3,
   excludedIngredientCount: 2,
   recipeSupplementEnabled: false,
   notificationEnabled: true,
 };
+
+/** 구독 중인 회원(피그마 6419:7553, 프리미엄 이용권에 "해지하기"). 미리보기(app/dev)에서만 쓴다 */
+export const SAMPLE_PREMIUM_PROFILE: Profile = { ...SAMPLE_PROFILE, plan: "PREMIUM" };
