@@ -20,10 +20,11 @@ export function toRecipeDetail(data: RecipeDetailData): RecipeDetail {
     servings: data.servings,
     cookMinutes: data.cookMinutes,
     tips: data.tips ?? null,
-    ingredients: data.ingredients.map(({ name, amount, unit }) => ({
+    ingredients: data.ingredients.map(({ name, amount, unit, have }) => ({
       name,
       amount: amount ?? null,
       unit,
+      have,
     })),
     steps: data.steps,
     saved: data.saved,

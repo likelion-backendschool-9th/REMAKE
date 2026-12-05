@@ -104,6 +104,51 @@ class RecipeRegenerateAndDetailApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 상세의_재료_have는_냉장고_보유_여부를_공유_상세와_같은_규칙으로_돌려준다() throws Exception {
+		fridge("DAIRY_EGG", "계란");
+		createIngredient(userId, "SEASONING", "소금", TODAY.minusDays(1));
+		Recipe recipe = transactionTemplate.execute(status -> saveRecipePort.save(Recipe.create(userId,
+				RecipeSource.QUICK, "계란국", 2, 15, null, null,
+				List.of(new RecipeIngredient(null, "계란", new BigDecimal("2"), RecipeUnit.EA),
+						new RecipeIngredient(null, "대파", new BigDecimal("1"), RecipeUnit.EA),
+						new RecipeIngredient(null, "물", new BigDecimal("500"), RecipeUnit.ML),
+						new RecipeIngredient(null, "소금", null, RecipeUnit.TO_TASTE)),
+				List.of("끓인다."))));
+
+		mockMvc.perform(as(userId, get(URL + recipe.id())))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.ingredients[0].have").value(true))
+				.andExpect(jsonPath("$.ingredients[1].have").value(false))
+				.andExpect(jsonPath("$.ingredients[2].have").value(true))
+				.andExpect(jsonPath("$.ingredients[3].have").value(false));
+	}
+
+	@Test
+	void 상세의_재료_have는_남의_냉장고를_보지_않는다() throws Exception {
+		Recipe recipe = saveRecipe(userId, RecipeSource.QUICK, null);
+		createIngredient(createUser(), "DAIRY_EGG", "계란", TODAY.plusDays(5));
+
+		mockMvc.perform(as(userId, get(URL + recipe.id())))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.ingredients[0].have").value(false));
+	}
+
+	@Test
+	void 다시_받기_응답의_재료_have도_지금_냉장고_기준이다() throws Exception {
+		Long egg = fridge("DAIRY_EGG", "재료 계란");
+		Recipe original = saveRecipe(userId, RecipeSource.QUICK, null);
+		when(geminiRecipeAdapter.generate(any())).thenReturn(new GeneratedRecipe("새 레시피", 20, null,
+				List.of(new GeneratedRecipe.Ingredient(egg, "재료 계란", BigDecimal.ONE, "EA"),
+						new GeneratedRecipe.Ingredient(null, "파", BigDecimal.ONE, "EA", "VEGETABLE")),
+				List.of("만든다.")));
+
+		mockMvc.perform(as(userId, post(URL + original.id() + "/regenerate")))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.ingredients[0].have").value(true))
+				.andExpect(jsonPath("$.ingredients[1].have").value(false));
+	}
+
+	@Test
 	void 상세는_없거나_남의_레시피면_404다() throws Exception {
 		Recipe others = saveRecipe(createUser(), RecipeSource.QUICK, null);
 

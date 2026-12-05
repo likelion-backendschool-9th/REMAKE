@@ -123,6 +123,7 @@ class RecipeGenerateApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.ingredients.length()").value(3))
 				.andExpect(jsonPath("$.ingredients[2].amount").doesNotExist())
 				.andExpect(jsonPath("$.ingredients[2].unit").value("TO_TASTE"))
+				.andExpect(jsonPath("$.ingredients[2].have").value(true))
 				.andExpect(jsonPath("$.steps[1].stepNo").value(2))
 				.andExpect(jsonPath("$.saved").value(false))
 				.andExpect(jsonPath("$.favorite").value(false));

@@ -13,8 +13,11 @@ import com.remake.global.config.OpenApiConfig;
 import com.remake.global.web.LoginUserId;
 import com.remake.recipe.application.port.in.CookRecipeUseCase;
 import com.remake.recipe.application.port.in.GenerateRecipeUseCase;
+import com.remake.recipe.application.port.in.GetRecipeIngredientHaveUseCase;
 import com.remake.recipe.application.port.in.GetRecipeUseCase;
+import com.remake.recipe.application.port.in.GetRecipeUseCase.RecipeDetail;
 import com.remake.recipe.application.port.in.RegenerateRecipeUseCase;
+import com.remake.recipe.domain.Recipe;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -33,6 +36,7 @@ public class RecipeController {
 	private final GenerateRecipeUseCase generateRecipeUseCase;
 	private final RegenerateRecipeUseCase regenerateRecipeUseCase;
 	private final GetRecipeUseCase getRecipeUseCase;
+	private final GetRecipeIngredientHaveUseCase getRecipeIngredientHaveUseCase;
 	private final CookRecipeUseCase cookRecipeUseCase;
 
 	@Operation(summary = "레시피 생성", description = """
@@ -42,7 +46,8 @@ public class RecipeController {
 	@PostMapping("/generate")
 	@ResponseStatus(HttpStatus.CREATED)
 	public RecipeDetailResponse generate(@LoginUserId Long userId, @Valid @RequestBody GenerateRecipeRequest request) {
-		return RecipeDetailResponse.from(generateRecipeUseCase.generate(userId, request.toCommand()));
+		Recipe recipe = generateRecipeUseCase.generate(userId, request.toCommand());
+		return RecipeDetailResponse.from(recipe, getRecipeIngredientHaveUseCase.getHaveFlags(userId, recipe));
 	}
 
 	@Operation(summary = "레시피 다시 받기", description = """
@@ -51,13 +56,15 @@ public class RecipeController {
 	@PostMapping("/{id}/regenerate")
 	@ResponseStatus(HttpStatus.CREATED)
 	public RecipeDetailResponse regenerate(@LoginUserId Long userId, @PathVariable Long id) {
-		return RecipeDetailResponse.from(regenerateRecipeUseCase.regenerate(userId, id));
+		Recipe recipe = regenerateRecipeUseCase.regenerate(userId, id);
+		return RecipeDetailResponse.from(recipe, getRecipeIngredientHaveUseCase.getHaveFlags(userId, recipe));
 	}
 
 	@Operation(summary = "레시피 상세", description = "내가 만들었거나 저장한 레시피(저장한 공유 레시피 포함)만 볼 수 있습니다. 그 밖은 RECIPE_NOT_FOUND(404)입니다.")
 	@GetMapping("/{id}")
 	public RecipeDetailResponse detail(@LoginUserId Long userId, @PathVariable Long id) {
-		return RecipeDetailResponse.from(getRecipeUseCase.getRecipe(userId, id));
+		RecipeDetail detail = getRecipeUseCase.getRecipe(userId, id);
+		return RecipeDetailResponse.from(detail, getRecipeIngredientHaveUseCase.getHaveFlags(userId, detail.recipe()));
 	}
 
 	@Operation(summary = "요리 후 차감 미리보기", description = """
