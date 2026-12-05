@@ -1,4 +1,5 @@
-/* 피그마 7. 목록 행·카드 > 재료 행: 여백 위아래 8, 간격 space/10, 그림 44×29,
+/* 피그마 7. 목록 행·카드 > 재료 행: 여백 위아래 8, 간격 space/10,
+   그림은 기본 44×29(3:2). 목록 행은 50×50 칸: 1:1 webp는 채우고, 카테고리 그림은 가로에 맞춰 잘리지 않게 둔다.
    이름 Remake/content·text/title, 설명 Remake/assist·text/sub, 간격 space/2, 오른쪽 화살표 16(icon/sub) */
 .row {
   display: flex;
@@ -30,6 +31,32 @@ button.main:focus-visible {
   height: auto;
   aspect-ratio: 3 / 2;
   object-fit: cover;
+}
+
+/* 목록 행: 50×50 칸을 1:1 그림이 채운다 */
+.imageFrame {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 3.125rem;
+  height: 3.125rem;
+  overflow: hidden;
+}
+
+.imageInFrame {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+/* 카테고리 3:2는 가로만 칸에 맞추고 세로는 비율대로 둔다 */
+.imageContain {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
 }
 
 .text {
