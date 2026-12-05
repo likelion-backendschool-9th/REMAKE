@@ -12,6 +12,8 @@ import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage } from "@/lib/error-messages";
 import { SETTINGS_HREF, SUBSCRIPTION_HREF } from "@/lib/navigation";
 
+import { useHideQuickActionFab } from "../../../_components/QuickActionFab/useHideQuickActionFab";
+
 import styles from "./RecipeGenerationStatus.module.css";
 
 /** 프리미엄의 하루 레시피 생성 횟수(errors.md GENERATION_LIMIT_EXCEEDED: 기본 2, 프리미엄 4) */
@@ -53,6 +55,8 @@ export function RecipeGenerationStatus({
   // 로딩·실패·횟수 소진은 주소가 없는 화면 안 상태라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
   useScreen("recipe_loading", status === "loading");
   useScreen("recipe_generate_error", status === "error");
+  // 레시피 홈(상단 탭 화면)에서 주소 그대로 이 화면으로 바뀌므로, 그동안 빠른 사용 버튼을 숨긴다
+  useHideQuickActionFab();
 
   return (
     <>

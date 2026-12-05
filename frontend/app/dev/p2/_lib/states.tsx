@@ -1,6 +1,7 @@
 // p2(냉장고) 화면 상태 목록. /dev/p2가 이 순서로 목록을 보이고, /dev/p2/[state]가 하나를 그린다.
 // 상태를 더하면 여기에 한 줄 추가한다(blueprint §3.1 7번). 실제 라우트는 컨테이너 기본값을 쓴다.
 
+import { QuickActionFab } from "../../../user/_components/QuickActionFab/QuickActionFab";
 import { FridgeContainer } from "../../../user/fridge/ingredients/_components/FridgeContainer/FridgeContainer";
 import { SAMPLE_INGREDIENTS, SAMPLE_NOTICE } from "../../../user/fridge/ingredients/_lib/fridge";
 import {
@@ -18,6 +19,28 @@ export const P2_STATES: PreviewState[] = [
     label: "p2-냉장고",
     route: "/user/fridge/ingredients",
     render: () => <FridgeContainer ingredients={SAMPLE_INGREDIENTS} notice={SAMPLE_NOTICE} />,
+  },
+  {
+    slug: "fridge-quick-actions",
+    label: "p2-냉장고 + 플로팅 버튼(액션 전)",
+    route: "/user/fridge/ingredients",
+    render: () => (
+      <>
+        <FridgeContainer ingredients={SAMPLE_INGREDIENTS} notice={SAMPLE_NOTICE} />
+        <QuickActionFab preview />
+      </>
+    ),
+  },
+  {
+    slug: "fridge-quick-actions-open",
+    label: "p2-냉장고 + 플로팅 버튼(액션 후)",
+    route: "/user/fridge/ingredients",
+    render: () => (
+      <>
+        <FridgeContainer ingredients={SAMPLE_INGREDIENTS} notice={SAMPLE_NOTICE} />
+        <QuickActionFab preview initialOpen />
+      </>
+    ),
   },
   {
     slug: "fridge-skeleton",
