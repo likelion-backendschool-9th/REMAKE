@@ -151,7 +151,7 @@ components/Button/
 | `/public/auth/callback/[provider]`           | (화면 없음)                       | 소셜 인증 되돌아오는 주소. API 1(로그인) 또는 API 10(네이버 재인증) 호출   |
 | `/user/onboarding/household`                 | p1.1 가구원 수                    | 1~50, 숫자만. 입력 전 "다음" 비활성. 온보딩을 마친 회원은 냉장고로(#443)   |
 | `/user/onboarding/allergies`                 | p1.2 알레르기 선택                | 칩 19개, 0개 가능. 온보딩 값 두 개를 한 번에 저장(API 4). 온보딩을 마친 회원은 냉장고로(#443) |
-| `/user/setting/profile`                      | p1.3 설정                         | 로그아웃 모달, 계정 삭제 모달이 이 화면 안                                 |
+| `/user/setting/profile`                      | p1.3 설정                         | 로그아웃 모달, 계정 삭제 모달, 사이트맵 드로워가 이 화면 안                |
 | `/user/setting/household`                    | p1.3.1 가구원 설정                |                                                                            |
 | `/user/setting/excluded-ingredients`         | p1.3.2 알레르기 재료 제외         | 0개 가능                                                                   |
 | `/user/setting/subscription`                 | p1.3.4 구독 관리(구독 전·구독 중) | 토스페이먼츠 카드 등록                                                     |

@@ -40,6 +40,7 @@ import {
   type Profile,
   PROVIDER_LABEL,
 } from "../../_lib/profile";
+import { SitemapDrawer } from "../SitemapDrawer/SitemapDrawer";
 
 import styles from "./SettingContainer.module.css";
 
@@ -60,11 +61,16 @@ type SettingContainerProps = {
   profile?: Profile;
   /** 처음부터 열어 둘 모달. 미리보기용, 기본 닫힘 */
   initialModal?: SettingModal | null;
+  /** 사이트맵 드로워를 처음부터 열어 둔다. 미리보기용, 기본 닫힘 */
+  initialSitemapOpen?: boolean;
 };
 
 /**
- * p1.3 설정. 계정 카드, 프리미엄 이용권, 설정 행(가구원 수·알레르기 관리·토글 2개·로그아웃·계정 삭제).
- * 상태: 불러오는 중 / 기본(p1.3-설정) / 불러오기 실패 / 로그아웃 모달(p1.3-설정-로그아웃) / 계정 삭제 모달(p1.3-설정-계정 삭제).
+ * p1.3 설정. 계정 카드, 프리미엄 이용권, 설정 행(가구원 수·알레르기 관리·토글 2개·사이트맵·로그아웃·계정 삭제),
+ * 맨 아래 "Remake about us"(연결할 화면이 아직 없어 글자만, 2026-12-05 결정).
+ * 프리미엄 이용권 오른쪽은 기본 회원 "구독하기", 구독 중(plan PREMIUM, 피그마 6419:7553) "해지하기"이고 둘 다 구독 화면으로 간다.
+ * 상태: 불러오는 중 / 기본(p1.3-설정) / 불러오기 실패 / 로그아웃 모달(p1.3-설정-로그아웃) / 계정 삭제 모달(p1.3-설정-계정 삭제)
+ * / 사이트맵 드로워(p1.3-사이트맵 드로워).
  * 값은 API 5, 토글은 API 6으로 바로 저장하고 E14 setting_changed를 보낸다(#97). 저장 중에는 누른 값을 먼저 보여 준다.
  * 테스트 계정(provider TEST)은 계정 카드에 이 기기의 테스트 아이디를 보여 준다(테스트가 끝나면 /test와 함께 지운다).
  * 계정 삭제(#98): 카카오·구글은 인증번호(API 9)를 보낸 뒤 인증번호 화면으로, 네이버는 재인증 화면으로 보낸다.
@@ -73,9 +79,11 @@ export function SettingContainer({
   live = false,
   profile: previewProfile,
   initialModal = null,
+  initialSitemapOpen = false,
 }: SettingContainerProps) {
   const router = useRouter();
   const [modal, setModal] = useState<SettingModal | null>(initialModal);
+  const [isSitemapOpen, setIsSitemapOpen] = useState(initialSitemapOpen);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isStartingDeletion, setIsStartingDeletion] = useState(false);
   // 미리보기에서 누른 토글 값. 실제 화면은 서버 값을 쓴다
@@ -232,7 +240,14 @@ export function SettingContainer({
             <Image src="/images/premium-sparkle.svg" alt="" width={18} height={18} />
           </span>
           <span className={styles.premiumLabel}>프리미엄 이용권</span>
-          <span className={styles.premiumAction}>구독하기</span>
+          {/* 구독 여부를 받기 전에는 글자를 비워 둔다(구독 중인 회원에게 "구독하기"가 잠깐 보이지 않게) */}
+          {profile ? (
+            <span className={styles.premiumAction}>
+              {profile.plan === "PREMIUM" ? "해지하기" : "구독하기"}
+            </span>
+          ) : (
+            <Skeleton width="3.25rem" height="1.25rem" />
+          )}
           <AltArrowRightIcon className={styles.premiumArrow} aria-hidden="true" />
         </Link>
 
@@ -272,10 +287,14 @@ export function SettingContainer({
               />
             )}
           />
+          <SettingRow label="사이트맵" showValue={false} onClick={() => setIsSitemapOpen(true)} />
           <SettingRow label="로그아웃" showValue={false} onClick={() => setModal("logout")} />
           <SettingRow label="계정 삭제" showValue={false} onClick={() => setModal("delete")} />
+          <p className={styles.about}>Remake about us</p>
         </div>
       </main>
+
+      <SitemapDrawer isOpen={isSitemapOpen} onClose={() => setIsSitemapOpen(false)} />
 
       <ConfirmModal
         isOpen={modal === "logout"}

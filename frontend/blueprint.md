@@ -151,7 +151,7 @@ Source: WBS v2 §3 "Frontend URL" (2026-11-22). Format `/{role}/{feature}/{resou
 | `/public/auth/callback/[provider]`           | (no screen)                               | Social auth return URL; calls API 1 (login) or API 10 (Naver re-auth)                                |
 | `/user/onboarding/household`                 | p1.1 Household size                       | 1–50, digits only. "다음" disabled until entered. Completed members → fridge (#443)                  |
 | `/user/onboarding/allergies`                 | p1.2 Allergies                            | 19 chips, 0 allowed. Saves both onboarding values at once (API 4). Completed members → fridge (#443) |
-| `/user/setting/profile`                      | p1.3 Settings                             | Logout modal and account-deletion modal inside                                                       |
+| `/user/setting/profile`                      | p1.3 Settings                             | Logout modal, account-deletion modal, and sitemap drawer inside                                      |
 | `/user/setting/household`                    | p1.3.1 Household size                     |                                                                                                      |
 | `/user/setting/excluded-ingredients`         | p1.3.2 Excluded ingredients               | 0 allowed                                                                                            |
 | `/user/setting/subscription`                 | p1.3.4 Subscription (before / subscribed) | Toss Payments card registration                                                                      |
