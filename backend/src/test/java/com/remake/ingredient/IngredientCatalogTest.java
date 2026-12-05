@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.remake.ingredient.application.port.in.GetIngredientCatalogUseCase;
+import com.remake.ingredient.application.port.out.LoadIngredientCatalogPort;
 import com.remake.ingredient.domain.IngredientCatalogItem;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.support.IntegrationTestSupport;
@@ -17,6 +18,9 @@ class IngredientCatalogTest extends IntegrationTestSupport {
 
 	@Autowired
 	private GetIngredientCatalogUseCase getIngredientCatalogUseCase;
+
+	@Autowired
+	private LoadIngredientCatalogPort loadIngredientCatalogPort;
 
 	@Test
 	void 기준_데이터는_카테고리_12종_모두에_항목이_있고_이름이_겹치지_않는다() {
@@ -80,5 +84,45 @@ class IngredientCatalogTest extends IntegrationTestSupport {
 		assertThat(getIngredientCatalogUseCase.getCatalogItemsByIds(List.of())).isEmpty();
 		assertThat(getIngredientCatalogUseCase.findCatalogItemByName("없는재료이름")).isEmpty();
 		assertThat(getIngredientCatalogUseCase.findCatalogItemByName("  ")).isEmpty();
+	}
+
+	@Test
+	void 캐시한_사전은_DB의_사전과_같다() {
+		List<String> dbNames = jdbcTemplate.queryForList("SELECT name FROM ingredient_catalog ORDER BY name", String.class);
+		List<IngredientCatalogItem> dbItems = jdbcTemplate.query(
+				"SELECT id, category_id, name, unit, shelf_life_days, is_common_exclusion, image_url FROM ingredient_catalog",
+				(rs, row) -> new IngredientCatalogItem(rs.getLong("id"), rs.getLong("category_id"), rs.getString("name"),
+						IngredientUnit.valueOf(rs.getString("unit")), (Integer) rs.getObject("shelf_life_days"),
+						rs.getBoolean("is_common_exclusion"), rs.getString("image_url")));
+
+		// 이름 목록은 DB 정렬 규칙의 순서 그대로다(영수증 분류가 이 목록을 쓴다)
+		assertThat(loadIngredientCatalogPort.loadNames()).containsExactlyElementsOf(dbNames);
+		assertThat(loadIngredientCatalogPort.loadByIds(dbItems.stream().map(IngredientCatalogItem::id).toList()))
+				.containsExactlyInAnyOrderElementsOf(dbItems);
+		for (IngredientCatalogItem item : dbItems) {
+			assertThat(loadIngredientCatalogPort.loadByName(item.name())).contains(item);
+		}
+		dbItems.stream().map(IngredientCatalogItem::categoryId).distinct().forEach(categoryId ->
+				assertThat(loadIngredientCatalogPort.loadByCategoryId(categoryId))
+						.containsExactlyInAnyOrderElementsOf(
+								dbItems.stream().filter(item -> item.categoryId().equals(categoryId)).toList()));
+	}
+
+	@Test
+	void 처음_읽은_뒤에는_DB를_다시_읽지_않고_캐시를_비우면_다시_읽는다() {
+		IngredientUnit original = unitOf("우유");
+		IngredientUnit changed = original == IngredientUnit.ML ? IngredientUnit.L : IngredientUnit.ML;
+		try {
+			jdbcTemplate.update("UPDATE ingredient_catalog SET unit = ? WHERE name = '우유'", changed.name());
+
+			assertThat(unitOf("우유")).isEqualTo(original);
+
+			clearIngredientCatalogCache();
+			assertThat(unitOf("우유")).isEqualTo(changed);
+		} finally {
+			// 사전은 테스트 사이에 비워지지 않는 기준 데이터라 되돌린다
+			jdbcTemplate.update("UPDATE ingredient_catalog SET unit = ? WHERE name = '우유'", original.name());
+			clearIngredientCatalogCache();
+		}
 	}
 }
