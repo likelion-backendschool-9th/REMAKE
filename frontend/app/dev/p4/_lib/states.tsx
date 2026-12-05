@@ -302,6 +302,12 @@ export const P4_STATES: PreviewState[] = [
     ),
   },
   {
+    slug: "result-exhausted",
+    label: "p4.1.3-레시피 생성 (남은 횟수 0회, 다시 받기 비활성화)",
+    route: RESULT_ROUTE,
+    render: () => <RecipeResultContainer recipe={SAMPLE_RECIPE_RESULT} remainingCount={0} />,
+  },
+  {
     slug: "ranking",
     label: "p4.1.4-이번 주 레시피 랭킹",
     route: RANKING_ROUTE,

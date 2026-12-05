@@ -161,6 +161,7 @@ export function RecipeResultContainer({
   const saved = live
     ? (effectiveRecipe?.saved ?? false)
     : (previewSavedOverride ?? effectiveRecipe?.saved ?? false);
+  const isQuotaExhausted = effectiveRemainingCount === 0;
   const regenerateLabel =
     effectiveRemainingCount === undefined
       ? "레시피 다시 받기"
@@ -241,7 +242,7 @@ export function RecipeResultContainer({
   };
 
   const startRegenerate = () => {
-    if (!live || !effectiveRecipe || activeRef.current) return;
+    if (!live || !effectiveRecipe || activeRef.current || isQuotaExhausted) return;
     reader.stop();
     const targetId = effectiveRecipe.id;
     abortControllerRef.current?.abort();
@@ -266,7 +267,7 @@ export function RecipeResultContainer({
           setIsRegenerating(false);
           // 새 결과 화면에서 남은 횟수 토스트(0회면 스낵바)를 한 번 띄운다
           markRecipeQuotaNotice(data.id);
-          router.replace(recipeResultPath(data.id));
+          router.push(recipeResultPath(data.id));
         },
         onError: (error) => {
           // 실패한 생성은 횟수를 차감하지 않으므로 횟수 캐시는 건드리지 않는다
@@ -389,16 +390,20 @@ export function RecipeResultContainer({
             >
               요리 완료
             </Button>
-            {/* 다시 받기: "요리 완료" 아래 흐린 글자 버튼(피그마 11/27). 횟수가 0이어도 누를 수 있고(domain-rules 4),
-                소진은 서버 429로 알린다. 누르면 API 29로 같은 조건의 새 레시피를 받아 새 결과 주소로 간다 */}
+            {/* 다시 받기: "요리 완료" 아래 흐린 글자 버튼(피그마 11/27). 남은 횟수가 0이면 로딩 진입·429를 막고 사전 안내한다 */}
             <button
               type="button"
               className={styles.regenerate}
-              disabled={!effectiveRecipe || isRegeneratingActive}
+              disabled={!effectiveRecipe || isRegeneratingActive || isQuotaExhausted}
               onClick={startRegenerate}
             >
               {regenerateLabel}
             </button>
+            {isQuotaExhausted && (
+              <p className={styles.quotaNotice}>
+                오늘 생성 횟수를 모두 사용했어요. 내일 다시 이용할 수 있어요
+              </p>
+            )}
           </div>
         </BottomBar>
       )}
