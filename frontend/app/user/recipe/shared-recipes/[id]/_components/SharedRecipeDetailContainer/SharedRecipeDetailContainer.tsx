@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 
 import { HeartIcon, MenuDotsVerticalIcon } from "@solar-icons/react/bold";
+import { FlagIcon } from "@solar-icons/react/outline";
 
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
@@ -70,7 +71,7 @@ type SharedRecipeDetailContainerProps = {
 };
 
 /**
- * p4.1.4.1 공유 레시피 상세(완전 익명). 서브 헤더(← 제목 ⋮ 신고), 사진, 재료 준비(내 냉장고에 없는 재료는 빨간 테두리),
+ * p4.1.4.1 공유 레시피 상세(완전 익명). 서브 헤더(← 제목 + 오른쪽 깃발 신고, 내 글이면 ⋮ "내 공유 레시피"), 사진, 재료 준비(내 냉장고에 없는 재료는 빨간 테두리),
  * 만드는 방법(읽어 주기 없음, 남이 공유한 글이라 내 레시피 상세·생성 결과에만 둔다), Tips!, 하트 + 저장 수,
  * 아래 "레시피 저장"(부족한 재료는 장바구니로). 저장한 뒤에는 빨간 "저장 해제"로 바뀐다.
  * 하트와 아래 버튼은 같은 동작이다. 다시 누르면 저장 취소(저장 수 -1). 서버가 그 레시피로 담긴 내 장바구니 행도 지운다(#558).
@@ -228,9 +229,10 @@ export function SharedRecipeDetailContainer({
         isTitleLoading={!recipe && !error}
         right={
           !error && recipe ? (
+            // 남의 글은 피그마 신고 깃발(solar flag outline 24), 내 글은 수정·삭제 메뉴라 더보기(⋮ 16)를 둔다
             <IconButton
-              icon={<MenuDotsVerticalIcon />}
-              iconSize={16}
+              icon={canDelete ? <MenuDotsVerticalIcon /> : <FlagIcon />}
+              iconSize={canDelete ? 16 : 24}
               label={canDelete ? "내 공유 레시피" : "신고하기"}
               aria-haspopup="dialog"
               disabled={!recipe || busy}
