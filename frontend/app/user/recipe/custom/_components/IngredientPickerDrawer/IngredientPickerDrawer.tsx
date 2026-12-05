@@ -54,10 +54,16 @@ function PickerBody({
 }: Pick<IngredientPickerDrawerProps, "ingredients" | "defaultIds" | "onConfirm">) {
   const selectAllId = useId();
   const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set(defaultIds));
-  const isAllSelected = ingredients.length > 0 && selected.size === ingredients.length;
+  // 만료 재료와 음료(BEVERAGE)는 레시피 재료로 고를 수 없다. 열 때 넘어온 기본 선택에 섞여 있어도 뺀다
+  const isUnpickable = (item: PickableIngredient) =>
+    item.isExpired === true || item.categoryCode === "BEVERAGE";
+  const pickable = ingredients.filter((item) => !isUnpickable(item));
+  const pickableIds = new Set(pickable.map((item) => item.id));
+  const selectedPickable = pickable.filter((item) => selected.has(item.id));
+  const isAllSelected = pickable.length > 0 && selectedPickable.length === pickable.length;
 
   const toggleAll = () =>
-    setSelected(isAllSelected ? new Set() : new Set(ingredients.map((item) => item.id)));
+    setSelected(isAllSelected ? new Set() : new Set(pickable.map((item) => item.id)));
 
   const toggle = (id: number) =>
     setSelected((prev) => {
@@ -75,42 +81,54 @@ function PickerBody({
       ) : (
         <>
           <label htmlFor={selectAllId} className={styles.selectAll}>
-            <Checkbox id={selectAllId} checked={isAllSelected} onChange={toggleAll} />
-            전체 선택({ingredients.length}개)
+            <Checkbox
+              id={selectAllId}
+              checked={isAllSelected}
+              onChange={toggleAll}
+              disabled={pickable.length === 0}
+            />
+            전체 선택({pickable.length}개)
           </label>
           <ul className={styles.list}>
-            {ingredients.map((ingredient) => (
-              <li key={ingredient.id}>
-                <label className={styles.row}>
-                  <Checkbox
-                    checked={selected.has(ingredient.id)}
-                    onChange={() => toggle(ingredient.id)}
-                    aria-label={ingredient.name}
-                  />
-                  <IngredientRow
-                    name={ingredient.name}
-                    imageSrc={getCategoryImage(ingredient.categoryCode)}
-                    description={`${getStorage(ingredient.storage).place} · ${formatAmount(ingredient.amount, ingredient.unit)}`}
-                    trailing={
-                      <ExpiryLabel status={ingredient.expiryStatus} text={ingredient.dDay} />
-                    }
-                    className={styles.ingredient}
-                  />
-                </label>
-              </li>
-            ))}
+            {ingredients.map((ingredient) => {
+              const disabled = isUnpickable(ingredient);
+              const baseDescription = `${getStorage(ingredient.storage).place} · ${formatAmount(ingredient.amount, ingredient.unit)}`;
+              const description =
+                ingredient.categoryCode === "BEVERAGE"
+                  ? `${baseDescription} · 레시피 제외`
+                  : baseDescription;
+              return (
+                <li key={ingredient.id}>
+                  <label className={styles.row} data-disabled={disabled ? "true" : undefined}>
+                    <Checkbox
+                      checked={selected.has(ingredient.id) && pickableIds.has(ingredient.id)}
+                      onChange={() => toggle(ingredient.id)}
+                      disabled={disabled}
+                      aria-label={ingredient.name}
+                    />
+                    <IngredientRow
+                      name={ingredient.name}
+                      imageSrc={getCategoryImage(ingredient.categoryCode)}
+                      description={description}
+                      trailing={
+                        <ExpiryLabel status={ingredient.expiryStatus} text={ingredient.dDay} />
+                      }
+                      className={styles.ingredient}
+                    />
+                  </label>
+                </li>
+              );
+            })}
           </ul>
         </>
       )}
 
       <BottomBar>
         <Button
-          disabled={selected.size === 0}
-          onClick={() =>
-            onConfirm(ingredients.filter((item) => selected.has(item.id)).map((item) => item.id))
-          }
+          disabled={selectedPickable.length === 0}
+          onClick={() => onConfirm(selectedPickable.map((item) => item.id))}
         >
-          {selected.size === 0 ? "선택" : `${selected.size}개의 재료 선택`}
+          {selectedPickable.length === 0 ? "선택" : `${selectedPickable.length}개의 재료 선택`}
         </Button>
       </BottomBar>
     </>

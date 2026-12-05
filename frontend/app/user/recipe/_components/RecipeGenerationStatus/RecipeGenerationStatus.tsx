@@ -27,6 +27,10 @@ type RecipeGenerationStatusProps = {
   error?: unknown;
   /** 있으면 "다시 시도하기" 버튼을 보인다(횟수 소진·재료 부족에는 보이지 않음) */
   onRetry?: () => void;
+  /** 있으면 재료 부족(NO_INGREDIENTS) 화면의 기본 버튼을 "재료 보충 켜고 다시 만들기"로 보인다 */
+  onEnableSupplementAndRetry?: () => void;
+  /** 재료 보충을 켜는 중이면 위 버튼에 로딩을 보인다 */
+  isEnablingSupplement?: boolean;
   /** 뒤로 가기(서브 헤더 ←)와 돌아가기 버튼 */
   onBack: () => void;
   backLabel?: string;
@@ -46,6 +50,8 @@ export function RecipeGenerationStatus({
   headerTitle = "레시피 생성",
   error,
   onRetry,
+  onEnableSupplementAndRetry,
+  isEnablingSupplement,
   onBack,
   backLabel = "돌아가기",
   isPremium = false,
@@ -69,6 +75,8 @@ export function RecipeGenerationStatus({
         <ErrorState
           error={error}
           onRetry={onRetry}
+          onEnableSupplementAndRetry={onEnableSupplementAndRetry}
+          isEnablingSupplement={isEnablingSupplement}
           onBack={onBack}
           backLabel={backLabel}
           isPremium={isPremium}
@@ -81,10 +89,15 @@ export function RecipeGenerationStatus({
 function ErrorState({
   error,
   onRetry,
+  onEnableSupplementAndRetry,
+  isEnablingSupplement,
   onBack,
   backLabel,
   isPremium,
-}: Pick<RecipeGenerationStatusProps, "error" | "onRetry" | "onBack"> & {
+}: Pick<
+  RecipeGenerationStatusProps,
+  "error" | "onRetry" | "onEnableSupplementAndRetry" | "isEnablingSupplement" | "onBack"
+> & {
   backLabel: string;
   isPremium: boolean;
 }) {
@@ -120,7 +133,15 @@ function ErrorState({
         description={`설정에서 '레시피 재료 보충 여부'를 켜면\n부족한 재료를 더해 만들어 드려요.\n${NOT_CHARGED}`}
         onBack={onBack}
         backLabel={backLabel}
-        primary={{ label: "설정으로 가기", onClick: () => router.push(SETTINGS_HREF) }}
+        primary={
+          onEnableSupplementAndRetry
+            ? {
+                label: "재료 보충 켜고 다시 만들기",
+                onClick: onEnableSupplementAndRetry,
+                isLoading: isEnablingSupplement,
+              }
+            : { label: "설정으로 가기", onClick: () => router.push(SETTINGS_HREF) }
+        }
       />
     );
   }
@@ -156,7 +177,7 @@ function StatusLayout({
   description: string;
   onBack: () => void;
   backLabel: string;
-  primary?: { label: string; onClick: () => void };
+  primary?: { label: string; onClick: () => void; isLoading?: boolean };
 }) {
   return (
     <>
@@ -169,7 +190,11 @@ function StatusLayout({
             <TextButton tone="neutral" onClick={onBack}>
               {backLabel}
             </TextButton>
-            <Button className={styles.primary} onClick={primary.onClick}>
+            <Button
+              className={styles.primary}
+              isLoading={primary.isLoading}
+              onClick={primary.onClick}
+            >
               {primary.label}
             </Button>
           </>

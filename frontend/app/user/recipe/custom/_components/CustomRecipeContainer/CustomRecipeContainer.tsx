@@ -19,7 +19,7 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { formatDDay } from "@/lib/format";
 import { useIngredientsQuery } from "@/lib/queries/ingredients";
-import { useProfileQuery } from "@/lib/queries/profile";
+import { useProfileQuery, useUpdateProfileMutation } from "@/lib/queries/profile";
 import { type GenerateRecipeVariables, useGenerateRecipeMutation } from "@/lib/queries/recipes";
 
 import { RecipeGenerationStatus } from "../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
@@ -112,7 +112,9 @@ export function CustomRecipeContainer({
             unit: item.unit,
             expiryStatus: item.status,
             dDay: formatDDay(item.dDay),
+            isExpired: item.dDay < 0,
           })),
+          recipeSupplementEnabled: profile.recipeSupplementEnabled,
         }
       : undefined);
 
@@ -180,6 +182,7 @@ function CustomRecipeForm({
 }) {
   const router = useRouter();
   const generateMutation = useGenerateRecipeMutation();
+  const updateProfileMutation = useUpdateProfileMutation();
   const toast = useTimedToast<string>();
   const [generationError, setGenerationError] = useState<unknown>(null);
   /** 현재 화면에서 기다리고 있는 생성 요청이 있는지(이탈하면 바로 false로 풀어 즉시 재시도 가능) */
@@ -220,7 +223,7 @@ function CustomRecipeForm({
     .join(" · ");
 
   /** 생성 요청을 보낸다(E39 기록 후 API 28). 처음 제출과 다시 시도가 함께 쓴다 */
-  const startGeneration = (request: GenerationRequest) => {
+  const startGeneration = (request: GenerationRequest, supplementOverride?: boolean) => {
     if (!live || activeRef.current) return;
     abortControllerRef.current?.abort();
     const controller = new AbortController();
@@ -235,7 +238,7 @@ function CustomRecipeForm({
       recipe_mode: "custom",
       servings: request.servings,
       option_count: request.optionCount,
-      supplement_enabled: supplementEnabled,
+      supplement_enabled: supplementOverride ?? supplementEnabled,
     });
     generateMutation.mutate(
       { body: request.body, signal: controller.signal },
@@ -295,6 +298,38 @@ function CustomRecipeForm({
     setGenerationError(null);
   };
 
+  /** 재료 부족 화면에서 재료 보충을 켠 뒤(API 6) 마지막 생성 요청을 그대로 다시 보낸다 */
+  const enableSupplementAndRetry = () => {
+    if (!lastRequest || updateProfileMutation.isPending) return;
+    updateProfileMutation.mutate(
+      { recipeSupplementEnabled: true },
+      {
+        onSuccess: () => {
+          if (!mountedRef.current) return;
+          startGeneration(lastRequest, true);
+        },
+        onError: (error) => {
+          if (!mountedRef.current) return;
+          toast.show(getErrorMessage(error));
+        },
+      },
+    );
+  };
+
+  // 재료 보충이 꺼져 있으면 양념 제외 주재료가 2개 이상 있어야 한다(서버 NO_INGREDIENTS 기준). 만료·음료 재료는 쓰지 않는다
+  const usableIngredients = defaults.ingredients.filter(
+    (item) => item.isExpired !== true && item.categoryCode !== "BEVERAGE",
+  );
+  const sourceIngredients =
+    ingredientIds.length > 0
+      ? usableIngredients.filter((item) => ingredientIds.includes(item.id))
+      : usableIngredients;
+  const mainIngredientCount = sourceIngredients.filter(
+    (item) => item.categoryCode !== "SEASONING",
+  ).length;
+  const showSupplementNotice =
+    defaults.recipeSupplementEnabled === false && mainIngredientCount < 2;
+
   const isGeneratingActive = live && isGenerating;
   const hasGenerationError = live && generationError !== null;
   const showStatus = isGeneratingActive || hasGenerationError;
@@ -306,6 +341,8 @@ function CustomRecipeForm({
           status={hasGenerationError ? "error" : "loading"}
           error={generationError}
           onRetry={lastRequest ? () => startGeneration(lastRequest) : undefined}
+          onEnableSupplementAndRetry={lastRequest ? enableSupplementAndRetry : undefined}
+          isEnablingSupplement={updateProfileMutation.isPending}
           onBack={leaveGeneration}
           isPremium={isPremium}
         />
@@ -357,6 +394,12 @@ function CustomRecipeForm({
             정보가 구체적일수록 AI가 남은 용량에 딱 맞는 계량법과 재료 상태에 가장 어울리는 맞춤형
             조리법을 만들어 드립니다
           </InfoBox>
+          {showSupplementNotice && (
+            <InfoBox className={styles.info}>
+              재료 보충이 꺼져 있어 양념 제외 주재료가 2개 이상 필요해요. 재료를 더 고르거나
+              설정에서 재료 보충을 켜 주세요.
+            </InfoBox>
+          )}
         </main>
 
         <BottomBar>

@@ -30,6 +30,12 @@
   cursor: pointer;
 }
 
+/* 만료·음료 등 고를 수 없는 재료: 흐리게, 눌러도 반응 없음 */
+.row[data-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .ingredient {
   flex: 1;
   min-width: 0;
