@@ -118,7 +118,7 @@
 - 구독 흐름: 결제 약관 체크 → `POST /user/subscription/billing-auth` → 프론트가 토스 SDK `requestBillingAuth`로 카드 등록 창 → 토스가 성공 주소로 `authKey`·`customerKey`를 붙여 돌려보냄 → `POST /user/subscription`에서 billingKey 발급과 첫 달 9,900원 결제 → 성공하면 `users.plan = PREMIUM`. 첫 결제가 실패하면 구독을 만들지 않아요.
 - 토스 시크릿 키와 billingKey는 서버에만 두고, billingKey는 암호화해 저장해요. 매일 새벽 자동 결제 작업이 다음 결제일이 오늘인 구독을 결제해요(API 요약의 정기 작업 표).
 - 구독 시작 동시 요청(#423): 같은 회원의 `POST /user/subscription`은 PostgreSQL 트랜잭션 단위 잠금(advisory lock)으로 한 번에 하나만 처리해요. 처리 중에 들어온 요청은 기다리지 않고 409 `ALREADY_SUBSCRIBED`를 받아서 토스 결제는 한 번만 나가요. 결제는 됐는데 구독 저장이 실패(롤백)하면 그 결제를 바로 토스에서 취소하고, 취소도 실패하면 orderId를 에러 로그로 남겨 수동으로 환불해요.
-- 환불 흐름(#228, #318, #343): 피그마 환불 페이지 → `POST /user/subscription/refund` → 혜택 미사용이면 토스 취소·구독 종료·E89. 조건 미충족은 `REFUND_NOT_ELIGIBLE`(422). 해지 화면은 #170에서 피그마 사용으로 결정됐고 상세·연동은 #169를 확인해요. 자동 결제 실패·탈퇴 시 환불 없음·시연 결제(테스트 키만)는 11/24 약관 결정으로 확정. E88 `end_reason`은 해지 만료 종료와 자동 결제 실패 모두 `canceled`, 탈퇴는 `account_deleted`, 계정 정지(ACCOUNT_BAN) 적용 시 즉시 종료는 `account_banned`를 써요(#547).
+- 환불 흐름(#228, #318, #343): 피그마 환불 페이지 → `POST /user/subscription/refund` → 혜택 미사용이면 토스 취소·구독 종료·E89. 조건 미충족은 `REFUND_NOT_ELIGIBLE`(422). 계정 정지(ACCOUNT_BAN) 때도 같은 7일·미사용 조건이면 서버가 자동으로 전액 환불(E89)하고, 아니면 E88 `account_banned`로 끝나요(#547). 해지 화면은 #170에서 피그마 사용으로 결정됐고 상세·연동은 #169를 확인해요. 자동 결제 실패·탈퇴 시 환불 없음·시연 결제(테스트 키만)는 11/24 약관 결정으로 확정. E88 `end_reason`은 해지 만료 종료와 자동 결제 실패 모두 `canceled`, 탈퇴는 `account_deleted`, 정지 후 환불 비대상 종료는 `account_banned`예요.
 - 설정 값은 본인만 조회해요. 건강(질환) 정보는 받지 않고, 제외 재료 이름은 이벤트에 넣지 않고 개수만 넣어요.
 
 ## 지금 코드와 다른 점
@@ -153,8 +153,8 @@
 | E85 | `subscription_payment_failed` | 첫 결제나 매달 자동 결제가 실패했을 때 | is_renewal, error_code | BE | P1 | 59 구독 시작, 서버 정기 작업 구독 자동 결제(API 정의서 5장) |
 | E86 | `subscription_renewed` | 매달 자동 결제가 성공해 구독이 한 달 늘었을 때 | payment_amount, renewal_count | BE | P1 | 서버 정기 작업 구독 자동 결제(API 정의서 5장) |
 | E87 | `subscription_canceled` | 구독 중 화면에서 "구독 해지 하기"로 해지 예약했을 때 | subscribed_days | BE | P1 | 60 구독 해지 |
-| E88 | `subscription_ended` | 구독이 끝나 일반 회원으로 바뀌었을 때(환불 아님: 해지 기간 종료·탈퇴·계정 정지·자동결제 실패) | end_reason, subscribed_days | BE | P1 | 서버 정기 작업 구독 자동 결제(API 정의서 5장), 10 계정 삭제, 67 신고 처리(ACCOUNT_BAN) |
-| E89 | `subscription_refunded` | 7일 안 전액 환불이 성공했을 때. 구독은 이 흐름에서 끝나며 E88은 찍지 않음 | payment_amount, refund_amount, subscribed_days | BE | P1 | 73 `POST /user/subscription/refund` |
+| E88 | `subscription_ended` | 구독이 끝나 일반 회원으로 바뀌었을 때(환불 아님: 해지 기간 종료·탈퇴·계정 정지 환불 비대상·자동결제 실패) | end_reason, subscribed_days | BE | P1 | 서버 정기 작업 구독 자동 결제(API 정의서 5장), 10 계정 삭제, 67 신고 처리(ACCOUNT_BAN·환불 비대상) |
+| E89 | `subscription_refunded` | 7일 안 전액 환불이 성공했을 때. 구독은 이 흐름에서 끝나며 E88은 찍지 않음 | payment_amount, refund_amount, subscribed_days | BE | P1 | 73 `POST /user/subscription/refund`, 67 신고 처리(ACCOUNT_BAN·7일 미사용) |
 
 ## 체크리스트
 

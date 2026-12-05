@@ -86,10 +86,10 @@ CLIENT events are sent by the frontend through API 56. SERVER events are recorde
 | E85 | `subscription_payment_failed` | SERVER | P1 | is_renewal, error_code | - | 59 `POST /user/subscription`<br>job: subscription auto-payment | 이준호 |
 | E86 | `subscription_renewed` | SERVER | P1 | payment_amount, renewal_count | - | job: subscription auto-payment | 이준호 |
 | E87 | `subscription_canceled` | SERVER | P1 | subscribed_days | - | 60 `POST /user/subscription/cancel` | 이준호 |
-| E88 | `subscription_ended` | SERVER | P1 | end_reason, subscribed_days | - | job: subscription auto-payment<br>10 `POST /user/account/deletion`<br>67 `PATCH /admin/reports/{id}` (ACCOUNT_BAN) | 이준호 |
-| E89 | `subscription_refunded` | SERVER | P1 | payment_amount, refund_amount, subscribed_days | - | 73 `POST /user/subscription/refund` | 이준호 |
+| E88 | `subscription_ended` | SERVER | P1 | end_reason, subscribed_days | - | job: subscription auto-payment<br>10 `POST /user/account/deletion`<br>67 `PATCH /admin/reports/{id}` (ACCOUNT_BAN, only when not cooling-off refunded) | 이준호 |
+| E89 | `subscription_refunded` | SERVER | P1 | payment_amount, refund_amount, subscribed_days | - | 73 `POST /user/subscription/refund`<br>67 `PATCH /admin/reports/{id}` (ACCOUNT_BAN, 7-day unused) | 이준호 |
 
-E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (period end after cancel, account deletion, account ban, auto-payment failure). A successful 7-day full refund records **only** `subscription_refunded` (not E88). The subscription still ends (ENDED, `users.plan` BASIC, billingKey cleared) as part of that refund flow.
+E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (period end after cancel, account deletion, account ban outside the refund window or after benefits were used, auto-payment failure). A successful 7-day full refund — from the refund page or automatically on `ACCOUNT_BAN` when still eligible — records **only** `subscription_refunded` (not E88). The subscription still ends (ENDED, `users.plan` BASIC, billingKey cleared) as part of that refund flow.
 
 ### Fridge
 
@@ -290,7 +290,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | `is_renewal` | boolean | true(monthly auto-payment) / false(first payment) | E85 |
 | `renewal_count` | number | >= 1 | E86 |
 | `subscribed_days` | number | >= 0 | E87, E88, E89 |
-| `end_reason` | string | canceled(period ended after cancel or auto-payment failure) / account_deleted(withdrawal) / account_banned(ACCOUNT_BAN applied, #547). Not used for cooling-off refunds (use E89) | E88 |
+| `end_reason` | string | canceled(period ended after cancel or auto-payment failure) / account_deleted(withdrawal) / account_banned(ACCOUNT_BAN applied without cooling-off refund, #547). Not used for cooling-off refunds (use E89, including auto-refund on ACCOUNT_BAN) | E88 |
 | `refund_amount` | number | KRW refunded (full refund = same as `payment_amount`, currently 9900) | E89 |
 
 ## Metrics

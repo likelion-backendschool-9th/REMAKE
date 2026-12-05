@@ -50,7 +50,8 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 구독 조회·카드 등록 준비·첫 결제·해지 예약(#167), 탈퇴 시 즉시 종료(#258), 7일 전액 환불(#343),
- * 계정 정지 시 즉시 종료(#547). 정기 자동결제 작업은 #168. 회원 조회·plan 변경은 user UseCase만 쓴다(#344).
+ * 계정 정지 시 즉시 종료(#547; 7일·혜택 미사용이면 전액 환불 E89 후 종료). 정기 자동결제 작업은 #168.
+ * 회원 조회·plan 변경은 user UseCase만 쓴다(#344).
  */
 @Slf4j
 @Service
@@ -275,6 +276,10 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 	public void endForAccountBan(Long userId) {
 		LocalDateTime now = LocalDateTime.now(clock);
 		loadSubscriptionPort.findUnfinishedByUserId(userId).ifPresent(subscription -> {
+			// 7일·혜택 미사용이면 앱 환불과 같이 E89만 남기고 끝낸다. 자격 없거나 토스 취소 실패면 E88 account_banned.
+			if (tryFullRefundOnAccountBan(subscription, now)) {
+				return;
+			}
 			endSubscription(subscription, now, ACCOUNT_BAN_END_REASON);
 		});
 	}
@@ -284,48 +289,96 @@ public class SubscriptionService implements GetSubscriptionUseCase, PrepareBilli
 		requireActiveUser(userId);
 		Subscription subscription = loadSubscriptionPort.findUnfinishedByUserId(userId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.SUBSCRIPTION_NOT_FOUND));
-		SubscriptionPayment payment = loadSubscriptionPaymentPort.findLatestDoneBySubscriptionId(subscription.id())
-				.orElseThrow(() -> new BusinessException(ErrorCode.REFUND_NOT_ELIGIBLE,
-						ErrorCode.REFUND_NOT_ELIGIBLE.getMessage(), Map.of("reason", "NO_PAYMENT")));
-		if (!StringUtils.hasText(payment.paymentKey())) {
+		RefundEligibility eligibility = refundEligibility(subscription, LocalDateTime.now(clock));
+		if (eligibility.ineligibleReason() != null) {
 			throw new BusinessException(ErrorCode.REFUND_NOT_ELIGIBLE, ErrorCode.REFUND_NOT_ELIGIBLE.getMessage(),
-					Map.of("reason", "NO_PAYMENT"));
+					Map.of("reason", eligibility.ineligibleReason()));
 		}
 
-		LocalDateTime now = LocalDateTime.now(clock);
-		// 혜택 미사용은 "결제 시각 이후"만 센다(#228). 결제 당일 자정부터가 아니다.
-		LocalDateTime paidAt = payment.approvedAt() != null ? payment.approvedAt() : payment.createdAt();
-		if (paidAt == null || ChronoUnit.DAYS.between(paidAt.toLocalDate(), now.toLocalDate()) >= REFUND_WINDOW_DAYS) {
-			throw new BusinessException(ErrorCode.REFUND_NOT_ELIGIBLE, ErrorCode.REFUND_NOT_ELIGIBLE.getMessage(),
-					Map.of("reason", "WINDOW_EXPIRED"));
-		}
-		if (!getPremiumBenefitUsageSinceUseCase.since(userId, paidAt).unused()) {
-			throw new BusinessException(ErrorCode.REFUND_NOT_ELIGIBLE, ErrorCode.REFUND_NOT_ELIGIBLE.getMessage(),
-					Map.of("reason", "BENEFIT_USED"));
-		}
-
-		long refundAmount = payment.amount();
+		long refundAmount = eligibility.payment().amount();
 		try {
-			tossBillingPort.cancelPayment(payment.paymentKey(), "청약 철회 전액 환불", refundAmount);
+			tossBillingPort.cancelPayment(eligibility.payment().paymentKey(), "청약 철회 전액 환불", refundAmount);
 		} catch (BusinessException ex) {
 			throw ex;
 		} catch (RuntimeException ex) {
 			throw new BusinessException(ErrorCode.PAYMENT_UPSTREAM_ERROR);
 		}
 
+		LocalDateTime now = LocalDateTime.now(clock);
 		return transactionTemplate.execute(status -> {
-			int updated = saveSubscriptionPort.endUnfinished(subscription.id(), now);
-			if (updated == 0) {
+			if (!endAfterFullRefund(subscription, eligibility.payment(), now)) {
 				throw new BusinessException(ErrorCode.SUBSCRIPTION_NOT_FOUND);
 			}
-			changeUserPlanUseCase.changePlan(userId, UserPlan.BASIC);
-			Map<String, Object> props = new LinkedHashMap<>();
-			props.put("payment_amount", refundAmount);
-			props.put("refund_amount", refundAmount);
-			props.put("subscribed_days", subscription.subscribedDays(now));
-			eventTracker.track(EventName.SUBSCRIPTION_REFUNDED, null, props, EventTrackCommand.ofUser(userId));
 			return noneView();
 		});
+	}
+
+	/**
+	 * 계정 정지 시 청약 철회 자격이 있으면 토스 취소·구독 종료·E89를 한다.
+	 * 자격이 없거나 토스 취소가 실패하면 false를 돌려 호출 쪽에서 {@code account_banned}로 끝내게 한다.
+	 */
+	private boolean tryFullRefundOnAccountBan(Subscription subscription, LocalDateTime now) {
+		RefundEligibility eligibility = refundEligibility(subscription, now);
+		if (eligibility.ineligibleReason() != null) {
+			return false;
+		}
+		long refundAmount = eligibility.payment().amount();
+		try {
+			tossBillingPort.cancelPayment(eligibility.payment().paymentKey(), "계정 정지 청약 철회 전액 환불", refundAmount);
+		} catch (RuntimeException ex) {
+			log.error("계정 정지 환불 토스 취소 실패. 구독은 account_banned로 종료. 수동 환불 필요 userId={} paymentKey={}",
+					subscription.userId(), eligibility.payment().paymentKey(), ex);
+			return false;
+		}
+		endAfterFullRefund(subscription, eligibility.payment(), now);
+		return true;
+	}
+
+	/** 전액 환불 성공 후 구독 ENDED·BASIC·E89. 이미 끝난 구독이면 false. */
+	private boolean endAfterFullRefund(Subscription subscription, SubscriptionPayment payment, LocalDateTime now) {
+		int updated = saveSubscriptionPort.endUnfinished(subscription.id(), now);
+		if (updated == 0) {
+			return false;
+		}
+		changeUserPlanUseCase.changePlan(subscription.userId(), UserPlan.BASIC);
+		Map<String, Object> props = new LinkedHashMap<>();
+		props.put("payment_amount", payment.amount());
+		props.put("refund_amount", payment.amount());
+		props.put("subscribed_days", subscription.subscribedDays(now));
+		eventTracker.track(EventName.SUBSCRIPTION_REFUNDED, null, props,
+				EventTrackCommand.ofUser(subscription.userId()));
+		return true;
+	}
+
+	/**
+	 * 앱 환불과 같은 7일·혜택 미사용 조건. 불가면 {@code ineligibleReason}에
+	 * {@code NO_PAYMENT}/{@code WINDOW_EXPIRED}/{@code BENEFIT_USED}.
+	 */
+	private RefundEligibility refundEligibility(Subscription subscription, LocalDateTime now) {
+		SubscriptionPayment payment = loadSubscriptionPaymentPort.findLatestDoneBySubscriptionId(subscription.id())
+				.orElse(null);
+		if (payment == null || !StringUtils.hasText(payment.paymentKey())) {
+			return RefundEligibility.ineligible("NO_PAYMENT");
+		}
+		// 혜택 미사용은 "결제 시각 이후"만 센다(#228). 결제 당일 자정부터가 아니다.
+		LocalDateTime paidAt = payment.approvedAt() != null ? payment.approvedAt() : payment.createdAt();
+		if (paidAt == null || ChronoUnit.DAYS.between(paidAt.toLocalDate(), now.toLocalDate()) >= REFUND_WINDOW_DAYS) {
+			return RefundEligibility.ineligible("WINDOW_EXPIRED");
+		}
+		if (!getPremiumBenefitUsageSinceUseCase.since(subscription.userId(), paidAt).unused()) {
+			return RefundEligibility.ineligible("BENEFIT_USED");
+		}
+		return RefundEligibility.eligible(payment);
+	}
+
+	private record RefundEligibility(SubscriptionPayment payment, String ineligibleReason) {
+		static RefundEligibility eligible(SubscriptionPayment payment) {
+			return new RefundEligibility(payment, null);
+		}
+
+		static RefundEligibility ineligible(String reason) {
+			return new RefundEligibility(null, reason);
+		}
 	}
 
 	@Override

@@ -67,7 +67,20 @@ export const PAYMENT_TERMS: LegalDocumentData = {
       ],
     },
     {
-      title: "5. 탈퇴",
+      title: "5. 계정 정지",
+      blocks: [
+        {
+          type: "ordered",
+          items: [
+            "계정이 정지되면 끝나지 않은 구독은 바로 종료되고 더 결제되지 않습니다.",
+            "정지 시점이 결제 후 7일 안이고 그 결제 이후 프리미엄 혜택을 쓰지 않았으면, 4조와 같은 전액 환불을 자동으로 처리합니다.",
+            "그 밖의 경우에는 남은 기간에 대한 환불은 없습니다.",
+          ],
+        },
+      ],
+    },
+    {
+      title: "6. 탈퇴",
       blocks: [
         {
           type: "paragraph",
@@ -76,7 +89,7 @@ export const PAYMENT_TERMS: LegalDocumentData = {
       ],
     },
     {
-      title: "6. 결제 정보",
+      title: "7. 결제 정보",
       blocks: [
         {
           type: "paragraph",
@@ -85,7 +98,7 @@ export const PAYMENT_TERMS: LegalDocumentData = {
       ],
     },
     {
-      title: "7. 가격 변경",
+      title: "8. 가격 변경",
       blocks: [
         {
           type: "paragraph",
@@ -94,7 +107,7 @@ export const PAYMENT_TERMS: LegalDocumentData = {
       ],
     },
     {
-      title: "8. 시연용 결제 안내",
+      title: "9. 시연용 결제 안내",
       blocks: [
         {
           type: "paragraph",
@@ -103,7 +116,7 @@ export const PAYMENT_TERMS: LegalDocumentData = {
       ],
     },
     {
-      title: "9. 문의",
+      title: "10. 문의",
       blocks: [{ type: "paragraph", text: "결제·구독 문의: sjsk3358@gmail.com" }],
     },
   ],

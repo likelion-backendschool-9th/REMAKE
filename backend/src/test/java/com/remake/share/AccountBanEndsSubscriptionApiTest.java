@@ -1,8 +1,11 @@
 package com.remake.share;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -32,7 +35,10 @@ import com.remake.user.domain.UserRole;
 
 import jakarta.servlet.http.Cookie;
 
-/** #547: ACCOUNT_BAN 적용 시 미종료 구독을 즉시 종료하고, 정지 해제 뒤에는 다시 구독할 수 있다. */
+/**
+ * #547: ACCOUNT_BAN 적용 시 미종료 구독을 즉시 종료한다.
+ * 결제 후 7일·혜택 미사용이면 전액 환불(E89)하고, 아니면 E88 {@code account_banned}로 끝낸다.
+ */
 class AccountBanEndsSubscriptionApiTest extends IntegrationTestSupport {
 	private static final byte[] JPEG = {(byte) 0xff, (byte) 0xd8, (byte) 0xff, 1};
 
@@ -42,7 +48,7 @@ class AccountBanEndsSubscriptionApiTest extends IntegrationTestSupport {
 	@Autowired private AuthProperties auth;
 
 	@Test
-	void 삼차_계정_정지_시_구독이_즉시_종료된다() throws Exception {
+	void 삼차_계정_정지_시_7일_미사용이면_전액_환불하고_구독이_종료된다() throws Exception {
 		Long author = createUser();
 		startSubscription(author, "auth-ban-3", "cust-ban-3");
 		seedSanctions(author, 2);
@@ -53,11 +59,11 @@ class AccountBanEndsSubscriptionApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.sanction.type").value("ACCOUNT_BAN"))
 				.andExpect(jsonPath("$.sanction.level").value(3));
 
-		assertSubscriptionEnded(author, "account_banned");
+		assertSubscriptionRefunded(author, "pay-cust-ban-3");
 	}
 
 	@Test
-	void 영구_계정_정지_시_구독이_즉시_종료된다() throws Exception {
+	void 영구_계정_정지_시_7일_미사용이면_전액_환불하고_구독이_종료된다() throws Exception {
 		Long author = createUser();
 		startSubscription(author, "auth-ban-4", "cust-ban-4");
 		seedSanctions(author, 3);
@@ -68,7 +74,23 @@ class AccountBanEndsSubscriptionApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.sanction.type").value("ACCOUNT_BAN"))
 				.andExpect(jsonPath("$.sanction.level").value(4));
 
-		assertSubscriptionEnded(author, "account_banned");
+		assertSubscriptionRefunded(author, "pay-cust-ban-4");
+	}
+
+	@Test
+	void 계정_정지_시_환불_기간이_지나면_account_banned로_종료한다() throws Exception {
+		Long author = createUser();
+		startSubscription(author, "auth-ban-late", "cust-ban-late");
+		clock.advance(Duration.ofDays(7));
+		seedSanctions(author, 2);
+		Long postId = reported(author);
+
+		mockMvc.perform(handle(admin(), postId, "{\"result\":\"VIOLATION\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.sanction.type").value("ACCOUNT_BAN"));
+
+		assertSubscriptionEndedBanned(author);
+		verify(tossPaymentsAdapter, never()).cancelPayment(anyString(), anyString(), anyLong());
 	}
 
 	@Test
@@ -88,6 +110,10 @@ class AccountBanEndsSubscriptionApiTest extends IntegrationTestSupport {
 		assertThat(jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM events WHERE event_name = 'subscription_ended' AND user_id = ?", Integer.class,
 				author)).isZero();
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'subscription_refunded' AND user_id = ?", Integer.class,
+				author)).isZero();
+		verify(tossPaymentsAdapter, never()).cancelPayment(anyString(), anyString(), anyLong());
 	}
 
 	@Test
@@ -100,7 +126,7 @@ class AccountBanEndsSubscriptionApiTest extends IntegrationTestSupport {
 		mockMvc.perform(handle(admin(), postId, "{\"result\":\"VIOLATION\"}"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.sanction.type").value("ACCOUNT_BAN"));
-		assertSubscriptionEnded(author, "account_banned");
+		assertSubscriptionRefunded(author, "pay-cust-ban-resub-1");
 
 		clock.advance(Duration.ofDays(30).plusMinutes(1));
 		evictAccountBanCache(author);
@@ -113,18 +139,37 @@ class AccountBanEndsSubscriptionApiTest extends IntegrationTestSupport {
 				.isEqualTo("PREMIUM");
 	}
 
-	private void assertSubscriptionEnded(Long userId, String endReason) {
-		// billing_key는 null이라 queryForObject(String.class)가 EmptyResult로 터진다. 행 단위로 읽는다.
+	private void assertSubscriptionRefunded(Long userId, String paymentKey) {
 		var row = jdbcTemplate.queryForMap(
 				"SELECT status, billing_key FROM subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT 1", userId);
 		assertThat(row.get("status")).isEqualTo("ENDED");
 		assertThat(row.get("billing_key")).isNull();
 		assertThat(jdbcTemplate.queryForObject("SELECT plan FROM users WHERE id = ?", String.class, userId))
 				.isEqualTo("BASIC");
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'subscription_ended' AND user_id = ?", Integer.class,
+				userId)).isZero();
+		String props = jdbcTemplate.queryForObject(
+				"SELECT properties::text FROM events WHERE event_name = 'subscription_refunded' AND user_id = ? ORDER BY id DESC LIMIT 1",
+				String.class, userId);
+		assertThat(props).contains("\"payment_amount\": 9900").contains("\"refund_amount\": 9900");
+		verify(tossPaymentsAdapter).cancelPayment(eq(paymentKey), anyString(), eq(9900L));
+	}
+
+	private void assertSubscriptionEndedBanned(Long userId) {
+		var row = jdbcTemplate.queryForMap(
+				"SELECT status, billing_key FROM subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT 1", userId);
+		assertThat(row.get("status")).isEqualTo("ENDED");
+		assertThat(row.get("billing_key")).isNull();
+		assertThat(jdbcTemplate.queryForObject("SELECT plan FROM users WHERE id = ?", String.class, userId))
+				.isEqualTo("BASIC");
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'subscription_refunded' AND user_id = ?", Integer.class,
+				userId)).isZero();
 		String props = jdbcTemplate.queryForObject(
 				"SELECT properties::text FROM events WHERE event_name = 'subscription_ended' AND user_id = ? ORDER BY id DESC LIMIT 1",
 				String.class, userId);
-		assertThat(props).contains("\"end_reason\": \"" + endReason + "\"");
+		assertThat(props).contains("\"end_reason\": \"account_banned\"");
 	}
 
 	/** 다음 위반이 level+1이 되도록 이미 끝난 제재 행을 level개 넣는다. */
