@@ -8,6 +8,7 @@ import { ArrowRightIcon } from "@solar-icons/react/linear";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
+import { useLiquidGlass } from "@/components/LiquidGlass/useLiquidGlass";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
 import { SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
 import { Toast } from "@/components/Toast/Toast";
@@ -15,6 +16,7 @@ import { useScreen } from "@/hooks/useScreen";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
+import type { GlassEffect } from "@/lib/liquid-glass";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
 import { useNoticeBarQuery } from "@/lib/queries/notifications";
 import { useProfileQuery } from "@/lib/queries/profile";
@@ -431,8 +433,19 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
   );
 }
 
-/** 생성 카드 안 글: 작은 이름, 두 줄 제목, 오른쪽 아래 화살표 */
+/** 피그마 p4.1-레시피 이동 버튼(5782:3870)의 GLASS: 굴절 0.8, 깊이 20, 빛 -45° 0.8, 분산 0.5, 흐림 4 */
+const GENERATOR_ARROW_GLASS: GlassEffect = {
+  refraction: 0.8,
+  depth: 20,
+  dispersion: 0.5,
+  lightAngle: -45,
+  lightIntensity: 0.8,
+  frost: 4,
+};
+
+/** 생성 카드 안 글: 작은 이름, 두 줄 제목, 오른쪽 아래 화살표(리퀴드 글라스 원) */
 function GeneratorText({ label, lines }: { label: string; lines: readonly [string, string] }) {
+  const { ref, style, layers } = useLiquidGlass<HTMLSpanElement>(GENERATOR_ARROW_GLASS);
   return (
     <>
       <span className={styles.generatorLabel}>{label}</span>
@@ -441,7 +454,8 @@ function GeneratorText({ label, lines }: { label: string; lines: readonly [strin
         <br />
         {lines[1]}
       </span>
-      <span className={styles.generatorArrow} aria-hidden="true">
+      <span ref={ref} className={styles.generatorArrow} style={style} aria-hidden="true">
+        {layers}
         <ArrowRightIcon strokeWidth={2} />
       </span>
     </>
