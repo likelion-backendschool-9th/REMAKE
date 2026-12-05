@@ -691,6 +691,7 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 					"SELECT image_url FROM ingredient_catalog WHERE name = ?", String.class, name));
 		}
 		jdbcTemplate.update("UPDATE ingredient_catalog SET image_url = ? WHERE name = ?", imageUrl, name);
+		clearIngredientCatalogCache();
 	}
 
 	private String imageUrlOf(String ingredientName, int ordinal) {
