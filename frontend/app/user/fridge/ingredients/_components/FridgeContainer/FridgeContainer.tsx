@@ -130,6 +130,11 @@ type FridgeContainerProps = {
   initialFeedbackRecipeId?: number;
   /** 추천 시트에서 처음부터 골라 둘 값. 미리보기용(p2-냉장고-레시피 추천 여부-선택) */
   initialFeedbackRecommended?: boolean;
+  /**
+   * 서버를 부르지 않고 불러오는 중(스켈레톤)만 그린다. 알림 띠도 불러오는 모양으로 둔다.
+   * 소셜 로그인에서 돌아오는 화면이 로그인(API 1)을 기다리는 동안 쓴다. 로그인 쿠키가 없을 때라 조회하면 실패한다
+   */
+  loadingOnly?: boolean;
 };
 
 /**
@@ -152,10 +157,11 @@ export function FridgeContainer({
   initialToast,
   initialFeedbackRecipeId,
   initialFeedbackRecommended,
+  loadingOnly = false,
 }: FridgeContainerProps) {
   const [localIngredients, setIngredients] = useState(initialIngredients ?? []);
   // 알림 띠는 재료 목록·요약과 따로 받는다. 요약이 실패해도 띠는 기본 문구로 그린다
-  const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
+  const noticeBar = useNoticeBarQuery({ enabled: notice === undefined && !loadingOnly });
   const bannerNotice = notice ?? noticeBar.notice;
   const toast = useTimedToast<FridgeToast>(initialToast ?? null);
   const [statusFilter, setStatusFilter] = useState<ExpiryStatus | null>(null);
@@ -305,7 +311,7 @@ export function FridgeContainer({
         activeHref={LIST_PATH}
         settingsHref={SETTINGS_HREF}
         notice={bannerNotice && { ...bannerNotice, href: NOTIFICATIONS_HREF }}
-        isNoticeLoading={noticeBar.isLoading}
+        isNoticeLoading={loadingOnly || noticeBar.isLoading}
       />
       <main className={styles.main} aria-busy={showSkeleton || undefined}>
         <FridgeHero
