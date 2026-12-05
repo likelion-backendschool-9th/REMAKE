@@ -97,6 +97,8 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 				ingredient.changeUnit(
 						resolveIngredientUnitUseCase.resolveUnit(ingredient.name(), categoryCodeOf(ingredient)));
 			}
+			// 화면이 보여 준 단위와 저장될 단위가 다르면(화면을 연 뒤 사전이 바뀜 등) 아무것도 저장하지 않고 다시 확인받는다(#607)
+			IngredientUnitConfirmation.check(command.confirmedUnit(), ingredient.unit());
 			if (command.amount() != null) {
 				ingredient.changeAmount(command.amount());
 			}

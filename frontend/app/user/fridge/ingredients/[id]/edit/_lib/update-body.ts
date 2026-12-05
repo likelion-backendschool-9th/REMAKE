@@ -10,6 +10,9 @@ export const AMOUNT_LOCKED_MESSAGE = "사용하거나 버린 기록이 있는 �
 
 type EditField = ClientEventProperties["ingredient_edited"]["edit_field"];
 
+/** 바뀐 값만 담은 수정 본문. 화면 단위 확인(confirmedUnit)은 보낼 때 붙인다(withConfirmedUnit) */
+export type EditedBody = Omit<UpdateIngredientBody, "confirmedUnit">;
+
 /** 서버 상세(API 13)를 수정 화면이 쓰는 모양으로 */
 export function toIngredientDetail(data: IngredientDetailData): IngredientDetail {
   return {
@@ -26,11 +29,8 @@ export function toIngredientDetail(data: IngredientDetailData): IngredientDetail
 }
 
 /** 저장된 값과 입력을 견주어 바뀐 필드만 요청 본문에 담는다 */
-export function toUpdateBody(
-  draft: IngredientDraft,
-  saved: IngredientDetail,
-): UpdateIngredientBody {
-  const body: UpdateIngredientBody = {};
+export function toUpdateBody(draft: IngredientDraft, saved: IngredientDetail): EditedBody {
+  const body: EditedBody = {};
   const name = draft.name.trim();
   if (name !== saved.name) body.name = name;
   if (draft.categoryCode && draft.categoryCode !== saved.categoryCode) {
@@ -45,7 +45,19 @@ export function toUpdateBody(
   return body;
 }
 
-const EDIT_FIELD_BY_KEY: Record<keyof UpdateIngredientBody, EditField> = {
+/**
+ * 이름·카테고리를 바꿀 때만 화면이 보여 준 단위를 confirmedUnit으로 붙인다(#607). 서버가 단위를 다시 정하는 경우라,
+ * 화면을 연 뒤 사전 단위가 바뀌었으면 저장하지 않고 거절된다. 다른 값만 바꿀 때는 단위가 바뀌지 않아 붙이지 않는다
+ */
+export function withConfirmedUnit(
+  body: EditedBody,
+  unit: IngredientDraft["unit"],
+): UpdateIngredientBody {
+  const changesUnitSource = body.name !== undefined || body.categoryCode !== undefined;
+  return changesUnitSource && unit ? { ...body, confirmedUnit: unit } : body;
+}
+
+const EDIT_FIELD_BY_KEY: Record<keyof EditedBody, EditField> = {
   name: "name",
   categoryCode: "category",
   storage: "storage",
@@ -55,6 +67,6 @@ const EDIT_FIELD_BY_KEY: Record<keyof UpdateIngredientBody, EditField> = {
 };
 
 /** 보낸 값에 해당하는 E23 edit_field 목록 */
-export function editedFields(body: UpdateIngredientBody): EditField[] {
-  return (Object.keys(body) as (keyof UpdateIngredientBody)[]).map((key) => EDIT_FIELD_BY_KEY[key]);
+export function editedFields(body: EditedBody): EditField[] {
+  return (Object.keys(body) as (keyof EditedBody)[]).map((key) => EDIT_FIELD_BY_KEY[key]);
 }

@@ -109,6 +109,19 @@ export function useIngredientUnitResolver() {
     });
 }
 
+/**
+ * 단위를 캐시 없이 서버에 다시 묻는다(API 14). 저장이 단위 변경으로 거절됐을 때 쓴다(#607):
+ * 캐시에 남은 옛 단위를 다시 쓰면 같은 이유로 또 거절된다
+ */
+export function useFreshIngredientUnitResolver() {
+  const queryClient = useQueryClient();
+  const resolveUnit = useIngredientUnitResolver();
+  return (name: string, categoryCode: IngredientUnitCategory) => {
+    queryClient.removeQueries({ queryKey: ingredientKeys.unit(name, categoryCode), exact: true });
+    return resolveUnit(name, categoryCode);
+  };
+}
+
 /** 목록·요약을 다시 받게 한다. 단위 캐시(API 14)는 사전이 거의 바뀌지 않아 남겨 둔다 */
 function invalidateLists(queryClient: QueryClient) {
   return Promise.all([
@@ -125,7 +138,10 @@ function invalidateIngredients(queryClient: QueryClient) {
   ]);
 }
 
-/** 재료 직접 추가(API 15). 단위는 보내지 않고 응답의 unit을 쓴다 */
+/**
+ * 재료 직접 추가(API 15). 단위 대신 화면이 보여 준 단위를 confirmedUnit으로 보내고, 서버가 정한 단위와 다르면
+ * INVALID_INPUT(fieldErrors.confirmedUnit)으로 거절된다(#607). 저장된 단위는 응답의 unit을 쓴다
+ */
 export function useCreateIngredientMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -140,7 +156,10 @@ export function useCreateIngredientMutation() {
   });
 }
 
-/** 재료 수정(API 16). 바뀐 값만 보낸다. 사용·폐기 기록이 있는 재료의 수량 수정은 INVALID_INPUT으로 거절된다 */
+/**
+ * 재료 수정(API 16). 바뀐 값만 보낸다. 사용·폐기 기록이 있는 재료의 수량 수정은 INVALID_INPUT으로 거절된다.
+ * 화면 단위(confirmedUnit)가 수정 뒤 단위와 다르면 INVALID_INPUT(fieldErrors.confirmedUnit)으로 거절된다(#607)
+ */
 export function useUpdateIngredientMutation(id: number) {
   const queryClient = useQueryClient();
   return useMutation({
