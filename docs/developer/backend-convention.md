@@ -42,7 +42,7 @@ com.remake
 | `user` | users, user_excluded_ingredients, account_deletion_requests |
 | `auth` | refresh_tokens, test_satisfaction_scores, test_satisfaction_reviews, test_bug_reports |
 | `subscription` | subscriptions, subscription_payments |
-| `ingredient` | ingredient_categories, ingredient_catalog, ingredients, ingredient_logs |
+| `ingredient` | ingredient_categories, ingredient_catalog, ingredient_volume_weights, ingredients, ingredient_logs |
 | `receipt` | receipts, receipt_items |
 | `recipe` | recipes, recipe_ingredients, recipe_steps, saved_recipes |
 | `mealplan` | meal_plans, meal_plan_slots |
@@ -231,6 +231,13 @@ com.remake
 - 레시피를 보여 주는 목록 한 줄(저장 목록 33, 식단표 40·42, 공유 49·50)은 `IngredientSummary.of`(`recipe/domain`)로 `ingredientSummary`·`extraIngredientCount`를 만듭니다. 레시피 재료 순서대로 앞 3개 이름을 `" · "`로 잇고 나머지 개수를 줍니다(화면은 "+N", 0이면 생략). 물·`PINCH`·`TO_TASTE` 줄도 그대로 셉니다(레시피 영역 담당 결정, 피그마 p4.1·p4.1.4). 다른 기능은 레시피 한 줄을 `GetRecipeListItemsUseCase`(레시피 id 목록으로 제목·요약·즐겨찾기)로 읽습니다. 공유 영역은 남의 공개 레시피 요약을 `GetRecipeIngredientSummariesUseCase`(레시피 id 목록 → id별 `IngredientSummary`)로 한 번에 읽습니다. 볼 수 있는지 확인하지 않으므로 부르는 쪽이 숨기지 않은(VISIBLE) 공유 글의 원본 레시피 id만 넘깁니다.
 - 저장 목록 `AVAILABLE`(바로 가능): 물을 뺀 모든 재료가 내 냉장고에 같은 이름으로, 소비기한 안에 있는 레시피입니다. 양은 단위 환산(#63) 전까지 비교하지 않습니다. 저장한 공유 레시피는 다른 사람 냉장고의 재료 id를 가리키므로 이름으로 비교합니다.
 - 단위 환산은 `UnitConversion`(`recipe/domain`, #63) 한 곳에서만 합니다. 무게↔무게, 부피↔부피(큰술 15ml·작은술 5ml·컵 200ml), 개수 단위는 같은 단위끼리만, `PINCH`·`TO_TASTE`는 바꾸지 않고, 결과는 소수 셋째 자리에서 반올림합니다. 식단표 배정(`StockUnits`)과 장바구니 → 냉장고(`CartFridgeQuantity`)도 이 클래스를 씁니다. 환산 표를 따로 만들지 않습니다.
+- 부피 ↔ 무게 환산 계약(#610, #588에서 결정): 부피(ML·L·TBSP·TSP·CUP)를 무게(G·KG)로, 또는 그 반대로 바꾸는 것은 `UnitConversion.convertWithGramsPerMl(amount, from, to, gramsPerMl)`만 합니다. `gramsPerMl`은 `GetIngredientVolumeWeightUseCase`(사전 이름 정확히 일치, `ingredient_volume_weights`, ERD 37번)로 받고, 재료별 값을 코드에 적지 않습니다.
+  - 기존 `convert`는 바뀌지 않고 g/ml을 쓰지 않습니다.
+  - 같은 종류끼리: `convert`와 같은 값, `approximate=false`.
+  - 값이 있을 때 부피 ↔ 무게: `양 × factor(from) × gramsPerMl ÷ factor(to)`(무게 → 부피는 `gramsPerMl`로 나눔), `approximate=true`. 예: g/ml 0.5에서 2큰술 → 30ml → 15g.
+  - 값이 없거나(null·0 이하), 개수 단위, `PINCH`·`TO_TASTE`, 양이 null이면 `convert`처럼 빈 값입니다. 호출하는 쪽은 종류가 다른 단위일 때의 지금 동작을 그대로 둡니다.
+  - 반올림: 마지막에 한 번 나눌 때 소수 셋째 자리, `HALF_UP`(냉장고 양과 같은 자릿수). 중간에는 반올림하지 않습니다.
+  - 반환 타입은 `ConvertedAmount(amount, approximate)`입니다. 근사 결과는 화면에서 근사값으로 보여 주고, 요리 차감에서는 사용자가 양을 확인합니다.
 - 요리 미리보기(31)는 레시피 재료마다 같은 이름이고 소비기한이 지나지 않은 내 냉장고 재료 중 소비기한이 가장 빠른 것과 짝짓습니다. 물·`PINCH`·`TO_TASTE`·양 없는 줄은 뺍니다. 양은 냉장고 단위로 바꾸고 남은 양을 넘지 않게 하며, 종류가 다르면(1개 ↔ 300g, 영수증 `PACK` 재고 ↔ g, #145) `null`로 두어 사용자가 정합니다. 요리 완료(32)는 `ConsumeIngredientUseCase`(via `COOK`, E25 발행)로 모두 함께 성공하거나 실패하게 빼고, 오늘 식단 칸은 `MarkMealSlotCookedUseCase`로 표시합니다. 칸이 지워졌거나 다른 레시피로 바뀌었으면(삭제·덮어쓰기·교체) 표시만 건너뛰고 요리 완료는 성공합니다(레시피 영역 담당 결정).
 - `recipe_ingredients`의 줄마다 `category_code`(V28, #76)를 저장해 부족 재료를 장바구니에 담을 수 있게 합니다. `GeneratedRecipeValidator`가 정합니다: 사전 이름과 정확히 같으면 사전 카테고리, 아니면 그 줄의 냉장고 재료 카테고리, 아니면 AI가 고른 값(12개 코드 중 하나, 애매하면 `ETC`). AI 값이 코드에 없으면 비웁니다. 내 레시피 저장(34)은 재료 보충으로 들어간 줄 중 소비기한 안의 내 냉장고에 없는 것을 `AddCartItemsUseCase`로 넘기고, 카테고리도 없고 사전에도 없는 줄은 건너뛰며 저장은 계속합니다.
 - 식단표 칸 레시피(#91)도 같은 순서입니다: 저장 전에 `MealPlanIngredientCategories`가 줄마다 카테고리를 정합니다(사전, 그 줄의 냉장고 재료, AI의 `categoryCode` 순). 일수 자르기 전에 AI 칸마다 `MealPlanStockReader.normalizeFridgeLinks`를 거칩니다: 다른 회원의 냉장고 id를 지우고, 이름이 같고 단위를 바꿀 수 있고 기한 안인 내 냉장고 재료로 "사야 할 재료" 줄을 다시 연결합니다. `MealPlanCartItems`가 칸의 부족 재료(`SlotIngredient.isShortage`)를 원본 `recipeId`와 칸 id를 넣은 `CartAdditionCommand`로 바꾸고, 쓸 수 있는 같은 이름의 냉장고 재료가 있는 줄, 카테고리가 없는 줄, 이름이 50자를 넘는 줄은 건너뜁니다. 생성은 `MealPlanResultWriter`에서 담습니다. 칸을 지우거나(41, 38 덮어쓰기) 칸 레시피를 바꾸기(42) 전에 칸 id → 빠지는 레시피 id로 `CleanUpMealPlanSlotCartItemsUseCase`를 부릅니다. 손대지 않은 행은 지우고, 고친 행과 저장한 레시피의 행은 연결만 비웁니다. 교체는 그다음 새 레시피의 행을 담으며, 모두 한 트랜잭션입니다.
