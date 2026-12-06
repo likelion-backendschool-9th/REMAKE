@@ -284,6 +284,7 @@ ORDER BY task_no, outcome DESC, (grp IS NULL), grp;  -- 전체 row last
 -- U6. AI recipe progress per group: generated -> cooked -> deducted (#369 C: report progress stages, not pass / fail)
 --     deducted = cook_completed with deducted_count >= 1 and from_meal_plan false
 --     (same rule as the test screen check from #491). Any recipe counts, as on the screen.
+--     meal_plan_cook_only = cooked from the meal plan and never cooked any other recipe (deducted or not).
 --     median_generate_to_deduct_sec leaves out users whose first deduction came before their first
 --     recipe_generated (cooked a saved recipe first). Rare in the test flow.
 -- =============================================================================
@@ -315,6 +316,8 @@ per_user AS (
 	       bool_or(v.event_name = 'cook_completed'
 	               AND (v.properties->>'from_meal_plan')::boolean IS TRUE) AS cooked_meal_plan,
 	       bool_or(v.event_name = 'cook_completed'
+	               AND (v.properties->>'from_meal_plan')::boolean IS NOT TRUE) AS cooked_other,
+	       bool_or(v.event_name = 'cook_completed'
 	               AND COALESCE((v.properties->>'deducted_count')::int, 0) >= 1
 	               AND (v.properties->>'from_meal_plan')::boolean IS NOT TRUE) AS deducted,
 	       MIN(v.occurred_at) FILTER (WHERE v.event_name = 'recipe_generated') AS first_generated_at,
@@ -334,7 +337,7 @@ SELECT
 	COUNT(*) FILTER (WHERE deducted) AS deducted_users,
 	COUNT(*) FILTER (WHERE generated AND deducted) AS deducted_among_generated,
 	COUNT(*) FILTER (WHERE generated AND NOT deducted) AS stopped_after_generate,
-	COUNT(*) FILTER (WHERE cooked_meal_plan AND NOT deducted) AS meal_plan_cook_only,
+	COUNT(*) FILTER (WHERE cooked_meal_plan AND NOT cooked_other) AS meal_plan_cook_only,
 	percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (first_deducted_at - first_generated_at)))
 		FILTER (WHERE first_deducted_at >= first_generated_at) AS median_generate_to_deduct_sec
 FROM per_user
