@@ -1,0 +1,689 @@
+/* 사용 가이드 딤 아래 앱 화면. dev의 실제 화면 CSS와 같은 값으로 그린다
+   (냉장고 FridgeContainer·FridgeHero·ExpirySummary, 영수증 ReceiptsContainer·StoreBadge,
+   레시피 RecipesContainer·WeeklyTopSection). 실제 화면 값을 바꾸면 여기도 맞춘다 */
+.scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* 헤더(sticky·z-index)가 위 딤·안내보다 위로 올라오지 않게 이 안에서만 쌓는다 */
+  isolation: isolate;
+  background: var(--color-bg-section);
+}
+
+.scene[data-scene="recipe"] {
+  background: var(--color-bg-surface);
+}
+
+.danger {
+  color: var(--color-text-danger);
+}
+
+/* ===== 냉장고 ===== */
+
+.fridge {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* FridgeHero: 헤더 아래 30에 문구, 문구-링크 15, 그 아래 16에 요약 카드, 카드 아래 33 */
+.fridgeHero {
+  position: relative;
+  overflow: hidden;
+  padding: 1.875rem var(--layout-gutter) 2.0625rem;
+}
+
+.ice {
+  position: absolute;
+  inset: 0;
+}
+
+.iceItem {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  transform: translate(-50%, -50%) rotate(var(--rotate));
+}
+
+.iceItem[data-ice="1"] {
+  --rotate: -32.91deg;
+
+  top: 4.1375rem;
+  left: calc(100% + 0.369rem);
+  width: 23.25rem;
+  opacity: 0.52;
+}
+
+.iceItem[data-ice="2"] {
+  --rotate: 62.23deg;
+
+  top: 11.7875rem;
+  left: calc(100% - 3.481rem);
+  width: 6.1rem;
+}
+
+.iceItem[data-ice="3"] {
+  --rotate: -62.23deg;
+
+  top: 9.056rem;
+  left: calc(100% - 5.856rem);
+  width: 3.609rem;
+  opacity: 0.3;
+}
+
+.iceItem[data-ice="4"] {
+  --rotate: -75.17deg;
+
+  top: 12.44rem;
+  left: 0.794rem;
+  width: 8.764rem;
+  opacity: 0.32;
+}
+
+.fridgeCopy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.9375rem;
+}
+
+.fridgeTitle {
+  color: var(--color-text-title);
+  font: 500 1.125rem / normal var(--font-family-base);
+}
+
+.fridgeLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  color: var(--color-text-body);
+  font: 400 0.875rem / normal var(--font-family-base);
+}
+
+.fridgeLink svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* ExpirySummary: 글래스(흰색 8% + 그림자), radius/lg, 여백 10/12. 점 6 + Remake/assist, 아래 8에 Remake/header */
+.summary {
+  position: relative;
+  display: flex;
+  margin-top: var(--space-16);
+  padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.08);
+  backdrop-filter: blur(2px);
+}
+
+.summaryCell {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.summaryLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--color-text-body);
+  font: var(--font-assist);
+}
+
+.summaryDot {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: var(--radius-full);
+  background: var(--color-text-safe);
+}
+
+.summaryDot[data-status="DANGER"] {
+  background: var(--color-text-danger);
+}
+
+.summaryDot[data-status="SOON"] {
+  background: var(--color-text-warning);
+}
+
+.summaryCount {
+  color: var(--color-text-strong);
+  font: var(--font-header);
+}
+
+/* FridgeContainer 목록: bg/surface, 여백 23/16, 묶음 사이 18, 행 사이 5 */
+.fridgePanel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.125rem;
+  padding: 1.4375rem var(--layout-gutter);
+  background: var(--color-bg-surface);
+}
+
+.fridgeTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 1.5rem;
+}
+
+.fridgeListTitle {
+  color: var(--color-text-title);
+  font: 500 1rem / normal var(--font-family-base);
+}
+
+/* 더하기: 44 터치 영역 안 20, 오른쪽 끝에 두려고 -12(실제 IconButton .add) */
+.fridgeAdd {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-right: -0.75rem;
+  color: var(--color-icon-default);
+}
+
+.fridgeAdd svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.chips {
+  display: flex;
+  gap: 0.3125rem;
+}
+
+.fridgeRows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+}
+
+/* 재료 행 + 수정 화살표 16(실제 IngredientRow .edit: 44 칸, 왼쪽 -4·오른쪽 -14) */
+.ingredientRow {
+  display: flex;
+  align-items: center;
+}
+
+.rowEdit {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0 -0.875rem 0 calc(var(--space-10) - 0.875rem);
+  color: var(--color-icon-default);
+}
+
+.rowEdit svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* ===== 영수증 ===== */
+
+.receipt {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* 위쪽: 여백 30/16, 카드 사이 30 */
+.receiptTop {
+  display: flex;
+  flex-direction: column;
+  gap: 1.875rem;
+  padding: 1.875rem var(--layout-gutter);
+}
+
+/* 촬영 카드(글래스): 높이 75, radius 14, 글 위 19·옆 15·아래 14, 줄 사이 5 */
+.receiptScan {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+  min-height: 4.6875rem;
+  padding: 1.1875rem 0.9375rem 0.875rem;
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+.receiptScanLabel {
+  color: var(--color-text-body);
+  font: 400 0.75rem / normal var(--font-family-base);
+  letter-spacing: 0.015rem;
+}
+
+.receiptScanTitle {
+  color: var(--color-text-title);
+  font: var(--font-subheader);
+}
+
+/* 도구 카드: bg/surface, border/default, radius 14, 여백 위 20·옆 17·아래 12, 줄 사이 16 */
+.receiptTools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  padding: 1.25rem 1.0625rem 0.75rem;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+}
+
+.toolRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.toolName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  color: var(--color-text-title);
+  font: var(--font-content);
+}
+
+.toolIcon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: var(--radius-full);
+  background: rgba(203, 224, 255, 0.15);
+  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.1);
+}
+
+/* "첨부하기" 파랑 20%, "확인하기" #D6E6FD(실제 화면과 같은 피그마 값) */
+.toolButton {
+  flex: none;
+  padding: var(--space-6) var(--space-8);
+  border-radius: var(--radius-xs);
+  background: rgba(49, 130, 246, 0.2);
+  color: var(--color-text-primary);
+  font: var(--font-assist-strong);
+}
+
+.toolButton[data-tone="soft"] {
+  background: #d6e6fd;
+}
+
+.retention {
+  padding-top: var(--space-12);
+  border-top: 1px solid var(--color-border-default);
+  color: var(--color-text-assist);
+  font: var(--font-assist);
+  text-align: center;
+}
+
+/* 전체 영수증: 흰 영역(위 선), 여백 위 29·옆 16. 월·합계·평균, 그 아래 30에 주차(제목 아래 23, 줄 사이 20) */
+.receiptList {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.875rem;
+  padding: 1.8125rem var(--layout-gutter) 1.875rem;
+  border-top: 1px solid var(--color-border-default);
+  background: var(--color-bg-surface);
+}
+
+.monthSummary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1875rem;
+}
+
+.monthLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  color: var(--color-text-body);
+  font: var(--font-assist);
+}
+
+.monthLabel svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.monthTotal {
+  color: var(--color-text-title);
+  font: var(--font-display);
+}
+
+.monthUnit {
+  margin-left: 0.1875rem;
+  color: var(--color-text-strong);
+  font: var(--font-content-strong);
+}
+
+.monthAverage {
+  color: var(--color-text-assist);
+  font: var(--font-assist);
+}
+
+.week {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4375rem;
+}
+
+.weekHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  font: var(--font-assist);
+}
+
+.weekName {
+  display: flex;
+  gap: var(--space-4);
+  color: var(--color-text-body);
+}
+
+.weekRange {
+  color: var(--color-text-assist);
+}
+
+.receiptRows {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.receiptRow {
+  display: flex;
+  align-items: center;
+  gap: 0.4375rem;
+}
+
+/* StoreBadge 44: 모서리 11, ExtraBold. CU #652F8D 16, GS25 #0A9BD9 Bold 12 */
+.store {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.6875rem;
+  color: #fff;
+  font: 800 1rem / normal var(--font-family-base);
+}
+
+.store[data-store="CU"] {
+  background: #652f8d;
+}
+
+.store[data-store="GS25"] {
+  background: #0a9bd9;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.receiptText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.receiptName {
+  overflow: hidden;
+  color: var(--color-text-body);
+  font: var(--font-content);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.receiptMeta {
+  color: var(--color-text-assist);
+  font: var(--font-assist);
+}
+
+.receiptPrice {
+  flex: none;
+  color: var(--color-text-title);
+  font: var(--font-subheader);
+}
+
+/* ===== 레시피 ===== */
+
+.recipe {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* 빠른/커스텀: 글 위 48, 카드 위 142, 카드 사이 6, 아래 여백 40 */
+.recipeHero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3rem var(--layout-gutter) 2.5rem;
+  overflow: clip;
+}
+
+.recipeHeroBackground {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  height: 8.875rem;
+  background: linear-gradient(
+    to bottom,
+    #d2e0fb 0%,
+    rgba(239, 227, 255, 0.59) 57.591%,
+    rgba(220, 238, 252, 0) 100%
+  );
+}
+
+.recipeGlowLeft {
+  width: 45.83%;
+  border-bottom-right-radius: 2.5rem;
+  background: linear-gradient(153.33deg, rgb(190, 212, 255) 0%, rgba(230, 233, 252, 0) 44.727%);
+}
+
+.recipeGlowRight {
+  flex: 1;
+  border-bottom-left-radius: 2.5rem;
+  background: linear-gradient(196.15deg, rgb(216, 238, 252) 3.3218%, rgba(223, 238, 254, 0) 53.29%);
+}
+
+.recipeEyebrow {
+  position: relative;
+  background: linear-gradient(to right, #9a7bff, #7eb0ff);
+  background-clip: text;
+  color: transparent;
+  font: 500 0.8125rem / normal var(--font-family-base);
+  letter-spacing: 0.024375rem;
+}
+
+.recipeTitle {
+  position: relative;
+  margin-top: 0.4375rem;
+  color: #000;
+  font: var(--font-display);
+}
+
+.recipeGenerators {
+  position: relative;
+  width: 100%;
+  margin-top: 2.5rem;
+}
+
+.generators {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  width: 100%;
+}
+
+/* 생성 카드: 높이 148, radius 14, 테두리 bg/skeleton, 흰 바탕 위 반투명 그라데이션. 글 왼쪽 19·위 56, 글 사이 10 */
+.generator {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  min-height: 9.25rem;
+  padding: 3.4375rem 4.5rem 0.5rem 1.125rem;
+  border: 1px solid var(--color-bg-skeleton);
+  border-radius: var(--radius-lg);
+}
+
+.generator[data-kind="quick"] {
+  background:
+    linear-gradient(
+      246.15deg,
+      rgba(49, 130, 246, 0.14) 0%,
+      rgba(189, 179, 248, 0.2) 36.733%,
+      rgba(233, 236, 239, 0.2) 97.236%
+    ),
+    var(--color-bg-surface);
+}
+
+.generator[data-kind="custom"] {
+  background:
+    linear-gradient(
+      246.15deg,
+      rgba(79, 49, 246, 0.14) 0%,
+      rgba(179, 211, 248, 0.2) 36.733%,
+      rgba(233, 236, 239, 0.2) 97.236%
+    ),
+    var(--color-bg-surface);
+}
+
+.generatorLabel {
+  color: #6b7e9f;
+  font: var(--font-assist);
+}
+
+.generatorTitle {
+  color: var(--color-text-title);
+  font: var(--font-subheader);
+  line-height: 1.5;
+}
+
+/* 이동 버튼 30: 오른쪽 20·아래 22(테두리 안쪽 기준), 회청색 20% + 그림자, 화살표 18·text/body */
+.generatorArrow {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 1.375rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: var(--radius-full);
+  background: rgba(218, 223, 235, 0.2);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+  color: var(--color-text-body);
+}
+
+.generatorArrow svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* 금주의 레시피(WeeklyTopSection): 위아래 선 8(bg/subtle), 여백 위 34·아래 38·왼쪽 16, 제목 줄과 카드 사이 20 */
+.weekly {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 2.125rem 0 2.375rem var(--layout-gutter);
+  border-block: 0.5rem solid var(--color-bg-subtle);
+}
+
+.weeklyHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: var(--layout-gutter);
+}
+
+.weeklyTitle {
+  color: var(--color-text-strong);
+  font: var(--font-title);
+}
+
+.weeklyMore {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-block: -0.75rem;
+  color: var(--color-text-assist);
+  font: var(--font-content);
+}
+
+.weeklyCards {
+  display: flex;
+  gap: 0.9375rem;
+}
+
+.weeklyCard {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.625rem;
+  width: 8.75rem;
+}
+
+.weeklyPhoto {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: #ddd;
+}
+
+.weeklyPhoto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.weeklyMedal {
+  position: absolute;
+  top: 0.375rem;
+  left: 0.375rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--color-text-title);
+  font: var(--font-content);
+}
+
+.weeklyName {
+  overflow: hidden;
+  color: var(--color-text-title);
+  font: var(--font-content-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.weeklyIngredients {
+  display: flex;
+  gap: var(--space-4);
+  color: var(--color-text-sub);
+  font: var(--font-assist);
+  white-space: nowrap;
+}
