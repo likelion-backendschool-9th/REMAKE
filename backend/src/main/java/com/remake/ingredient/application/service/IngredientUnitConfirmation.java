@@ -2,6 +2,7 @@ package com.remake.ingredient.application.service;
 
 import com.remake.global.error.InvalidFieldException;
 import com.remake.ingredient.domain.IngredientUnit;
+import com.remake.ingredient.domain.IngredientUnitPolicy;
 
 /**
  * 화면이 수량과 함께 보여 준 단위(confirmedUnit)와 서버가 저장할 단위를 견준다(#607).
@@ -11,7 +12,7 @@ import com.remake.ingredient.domain.IngredientUnit;
 final class IngredientUnitConfirmation {
 
 	static final String FIELD = "confirmedUnit";
-	static final String MESSAGE = "등록 단위가 변경되었습니다. 수량을 다시 확인해 주세요.";
+	static final String MESSAGE = IngredientUnitPolicy.UNIT_CHANGED_MESSAGE;
 
 	private IngredientUnitConfirmation() {
 	}

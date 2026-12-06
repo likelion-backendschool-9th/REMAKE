@@ -1789,6 +1789,7 @@ export interface components {
             /** Format: int64 */
             price?: number | null;
             unitFollowsName: boolean;
+            amountEditable: boolean;
         };
         IngredientConsumeRequest: {
             /** @enum {string} */
