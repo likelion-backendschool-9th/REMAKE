@@ -530,6 +530,23 @@ One row per payment attempt: the first payment and each monthly auto-payment, su
 | `approved_at` | timestamp |  |  | yes |  | Approval time |
 | `created_at` | timestamp |  |  | no |  | Attempt time |
 
+#### `account_ban_refunds` (Account ban refund work)
+
+V47. Insert one row for each eligible refund in the same transaction as ending the subscription. The worker looks up the Toss order without storing a payment key. Withdrawal still deletes `subscription_payments`. Pending refund work is retained until the full refund has been confirmed.
+
+| Column | Type | Key | Ref | Null | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `order_id` | varchar(64) | PK | | no | | Toss order ID |
+| `user_id` | bigint | FK | users | no | | Internal member ID for the refund event |
+| `amount` | bigint | | | no | | Full refund amount in KRW, positive |
+| `subscribed_days` | bigint | | | no | | Subscription days at the time of the ban |
+| `created_at` | timestamp | | | no | | Time the work was recorded |
+| `next_attempt_at` | timestamp | | | yes | | Next attempt or claim expiry. NULL requires operator reconciliation |
+| `attempts` | integer | | | no | 0 | Number of claims |
+| `claim_id` | uuid | | | yes | | Current worker's claim token |
+
+The worker retries in five minutes after an upstream failure. It makes at most five cancellation attempts and always looks up Toss first, including when it checks the final ambiguous attempt. It stops automatic cancellation 14 days after enqueueing to stay within Toss's 15-day idempotency window. To reconcile, find rows where `next_attempt_at IS NULL` and check their `order_id` in Toss. If a full cancellation is already confirmed, or after operations completes the missing cancellation, set `next_attempt_at` to the current KST timestamp so the worker can confirm the result and remove the row. The worker emits E89 after confirmed success.
+
 ### 7. `ingredient_categories` (Ingredient categories, reference data)
 
 12 categories (image, default storage, default shelf life). Owner 김재연 (2 fridge).
