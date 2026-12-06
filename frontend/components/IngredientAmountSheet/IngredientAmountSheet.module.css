@@ -21,8 +21,11 @@
   cursor: default;
 }
 
-/* 안내: Remake/content-regular·text/assist */
+/* 안내: Remake/content-regular·text/assist. 영수증은 구매한 총 무게·용량 안내가 한 줄 더 있다 */
 .notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   color: var(--color-text-assist);

@@ -144,7 +144,7 @@ function ReceiptItemEditBody({
             onUnitError={context?.showError}
             textSheetCopy={RECEIPT_TEXT_SHEET_COPY}
             initialSheet={initialSheet}
-            amountUnitChips
+            receiptAmountSheet
             unmeasuredAmount
           />
         </div>

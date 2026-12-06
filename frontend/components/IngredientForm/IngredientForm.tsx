@@ -71,8 +71,8 @@ type IngredientFormProps = {
   waitForUnitOnName?: boolean;
   /** 수량이 없을 때 빨간 "측정 불가". OCR이 양을 못 읽은 수정 화면(p3.3.1) */
   unmeasuredAmount?: boolean;
-  /** 수량 시트에 단위 칩을 보인다(영수증 p3.3.1·p3.3.2). 서버 단위만 선택된 채로 고를 수 없다 */
-  amountUnitChips?: boolean;
+  /** 영수증 수량 시트(p3.3.1·p3.3.2): 단위 칩(서버 단위 고정)과 g·kg·ml·L일 때 구매한 총 무게·용량 안내를 보인다 */
+  receiptAmountSheet?: boolean;
 };
 
 /**
@@ -93,7 +93,7 @@ export function IngredientForm({
   onUnitError,
   waitForUnitOnName = false,
   unmeasuredAmount = false,
-  amountUnitChips = false,
+  receiptAmountSheet = false,
 }: IngredientFormProps) {
   const [sheet, setSheet] = useState<IngredientSheet | null>(initialSheet);
   const closeSheet = () => setSheet(null);
@@ -306,7 +306,7 @@ export function IngredientForm({
         <IngredientAmountSheet
           defaultAmount={draft.amount}
           unit={unit}
-          showUnitChips={amountUnitChips}
+          variant={receiptAmountSheet ? "receipt" : "fridge"}
           onClose={closeSheet}
           onConfirm={(amount) => update({ amount })}
         />

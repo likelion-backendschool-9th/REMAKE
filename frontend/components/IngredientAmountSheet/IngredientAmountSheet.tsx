@@ -32,12 +32,13 @@ type AmountForm = z.infer<typeof amountSchema>;
 type IngredientAmountSheetProps = {
   /** 시트에 미리 넣을 수량. 0이면 빈 칸 */
   defaultAmount: number;
-  /** 서버가 재료명으로 정한 단위. 시트에서는 바꾸지 않는다(#588 전까지) */
+  /** 서버가 재료명으로 정한 단위. 시트에서는 바꾸지 않는다(#588) */
   unit: FridgeUnit;
   /**
-   * 입력칸 위에 단위 칩 9개를 보인다(영수증 p3.3.1·p3.3.2, 피그마 6338:5248). 서버 단위 칩만 선택된 채이고 나머지는 고를 수 없다
+   * fridge=냉장고 재료 추가·수정(p2.1·p2.2). receipt=영수증 재료 수정·추가(p3.3.1·p3.3.2): 입력칸 위에 단위 칩 9개를 보이고
+   * (서버 단위 칩만 선택된 채 고정), g·kg·ml·L이면 구매한 총 무게·용량을 쓰라는 안내를 먼저 보인다(#608)
    */
-  showUnitChips?: boolean;
+  variant?: "fridge" | "receipt";
   onClose: () => void;
   onConfirm: (amount: number) => void;
 };
@@ -50,19 +51,28 @@ function toAmountInput(amount: number): string {
 }
 
 /** 입력칸 아래 "•" 안내(피그마 p2.1-재료 수정-수량 변경 6450:8988, p3.3.1-재료 수정-바텀 시트 6367:5317) */
-const AMOUNT_NOTES = ["재료 무게는 포장 단위가 아닌 g, ml로 치환 됩니다"] as const;
+const AMOUNT_NOTE = "재료 무게는 포장 단위가 아닌 g, ml로 치환 됩니다";
+
+/** 영수증에서 무게·용량을 못 읽어 직접 받을 때, 서버 단위에 맞춰 구매한 전체 양을 쓰라고 알린다(#608) */
+const PURCHASE_TOTAL_NOTES: Partial<Record<FridgeUnit, string>> = {
+  G: "구매한 총 무게를 입력해 주세요",
+  KG: "구매한 총 무게를 입력해 주세요",
+  ML: "구매한 총 용량을 입력해 주세요",
+  L: "구매한 총 용량을 입력해 주세요",
+};
 
 /**
  * 재료 수량 시트. 냉장고 재료 추가·수정(p2.1·p2.2, 피그마 6450:8988)과 영수증 재료 수정·추가(p3.3.1·p3.3.2,
- * 피그마 6338:5248)가 같이 쓴다. 영수증은 입력칸 위에 단위 칩이 있다(showUnitChips).
- * 소수점 아래 1자리 수량만 받는다. 단위는 서버가 재료명·카테고리로 정한 사전 단위를 그대로 쓴다:
- * 영수증 등록은 이 단위와 다른 confirmedUnit을 거절하므로(ReceiptQuantity, #588 전까지) 칩으로 바꾸지 않는다.
+ * 피그마 6338:5248)가 같이 쓴다. 영수증은 입력칸 위에 단위 칩이 있다(variant="receipt").
+ * 소수점 아래 1자리 수량만 받는다. 단위는 서버가 재료명·카테고리로 정한 사전 단위를 그대로 쓴다(#588):
+ * 같은 재료가 여러 단위로 쌓이지 않게 하고, 영수증 등록도 이 단위와 다른 confirmedUnit을 거절한다(ReceiptQuantity).
+ * 사전에 없어 기본값 개로 정해진 재료만 칩으로 고칠 수 있게 할 예정이다(#588, 서버가 기본값 여부를 알려 줘야 함).
  * 열 때마다 처음 값으로 시작하도록 쓰는 쪽에서 열려 있을 때만 그린다.
  */
 export function IngredientAmountSheet({
   defaultAmount,
   unit,
-  showUnitChips = false,
+  variant = "fridge",
   onClose,
   onConfirm,
 }: IngredientAmountSheetProps) {
@@ -76,6 +86,9 @@ export function IngredientAmountSheet({
   const value = useWatch({ control, name: "value" }) ?? "";
   const error = amountSchema.safeParse({ value }).error?.issues[0]?.message;
   const shownError = value.trim() ? error : undefined;
+  const isReceipt = variant === "receipt";
+  const purchaseTotalNote = isReceipt ? PURCHASE_TOTAL_NOTES[unit] : undefined;
+  const notes = purchaseTotalNote ? [purchaseTotalNote, AMOUNT_NOTE] : [AMOUNT_NOTE];
 
   return (
     <BottomSheet
@@ -94,7 +107,7 @@ export function IngredientAmountSheet({
         onSubmit={handleSubmit(({ value: submitted }) => onConfirm(Number(submitted)))}
         noValidate
       >
-        {showUnitChips && (
+        {isReceipt && (
           <div className={styles.units} role="group" aria-label="단위">
             {UNIT_CODES.map((code) => (
               <Chip
@@ -124,7 +137,7 @@ export function IngredientAmountSheet({
         />
         {!shownError && (
           <ul id={notesId} className={styles.notes}>
-            {AMOUNT_NOTES.map((note) => (
+            {notes.map((note) => (
               <li key={note}>{note}</li>
             ))}
           </ul>
