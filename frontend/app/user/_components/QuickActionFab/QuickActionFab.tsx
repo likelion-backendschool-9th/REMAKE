@@ -14,8 +14,13 @@ import {
 } from "@solar-icons/react/outline";
 
 import { useLiquidGlass } from "@/components/LiquidGlass/useLiquidGlass";
+import { showFlashToast } from "@/lib/flash-toast";
 import type { GlassEffect } from "@/lib/liquid-glass";
 import { MAIN_TABS } from "@/lib/navigation";
+import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
+
+import { RECIPE_QUOTA_EXHAUSTED_SNACKBAR } from "../../_lib/recipe-generation";
+import { QuickRecipeFlow } from "../QuickRecipeFlow/QuickRecipeFlow";
 
 import styles from "./QuickActionFab.module.css";
 
@@ -24,16 +29,20 @@ type QuickAction = {
   label: string;
   /** 화면 읽기 프로그램이 글자 뒤에 이어 읽을 말(보이는 글자가 이름 앞에 그대로 남는다) */
   srSuffix: string;
-  href: string;
   Icon: typeof ChefHatIcon;
-};
+} & (
+  | { href: string }
+  /** 화면을 옮기지 않고 지금 화면에서 빠른 레시피 생성(확인 모달 → API 28)을 시작한다 */
+  | { action: "quick-recipe" }
+);
 
 /**
  * 1차 테스트 후기(핵심 기능으로 바로 못 감)로 넣은 바로 가기 4개. 주소는 blueprint §4 화면 표.
+ * 레시피는 화면을 옮기지 않고 레시피 홈의 빠른 레시피 생성과 같은 확인 모달을 바로 연다(QuickRecipeFlow).
  * 닫기 버튼에 가까운 것부터 둔다(화면에는 위에서부터 영수증·식단표·커스텀·레시피, 피그마 6425:7749).
  */
 const QUICK_ACTIONS: readonly QuickAction[] = [
-  { label: "레시피", srSuffix: " 만들기", href: "/user/recipe/saved-recipes", Icon: ChefHatIcon },
+  { label: "레시피", srSuffix: " 만들기", action: "quick-recipe", Icon: ChefHatIcon },
   { label: "커스텀", srSuffix: " 레시피", href: "/user/recipe/custom", Icon: CodeScanIcon },
   {
     label: "식단표",
@@ -71,7 +80,7 @@ type QuickActionFabProps = {
 export function QuickActionFab({ preview = false, initialOpen = false }: QuickActionFabProps) {
   const pathname = usePathname();
   if (!preview && !VISIBLE_PATHS.has(pathname)) return null;
-  return <QuickActionMenu pathname={pathname} initialOpen={initialOpen} />;
+  return <QuickActionMenu pathname={pathname} initialOpen={initialOpen} preview={preview} />;
 }
 
 /**
@@ -80,10 +89,24 @@ export function QuickActionFab({ preview = false, initialOpen = false }: QuickAc
  * 바로 가기를 누르거나, 바깥을 누르거나, Esc를 누르거나, 다른 화면으로 가면 닫힌다.
  * 하단 고정 영역이 있는 화면(장바구니·식단표)에서는 그 위에 뜨고, 시트·모달이 열리면 숨는다(CSS).
  */
-function QuickActionMenu({ pathname, initialOpen }: { pathname: string; initialOpen: boolean }) {
+function QuickActionMenu({
+  pathname,
+  initialOpen,
+  preview,
+}: {
+  pathname: string;
+  initialOpen: boolean;
+  preview: boolean;
+}) {
   // 펼친 화면 주소. 다른 화면으로 가면 주소가 달라져 저절로 닫힌다
   const [openedAt, setOpenedAt] = useState<string | null>(initialOpen ? pathname : null);
   const isOpen = openedAt === pathname;
+  // 빠른 레시피 생성을 시작한 화면 주소. 다른 화면으로 가면(성공해 결과 화면으로 가도) 내려가며 요청을 취소한다
+  const [quickRecipeAt, setQuickRecipeAt] = useState<string | null>(null);
+  // 오늘 남은 레시피 생성 횟수(API 27). 펼칠 때 받아 두고, 0이면 "레시피"가 모달 대신 토스트를 띄운다(레시피 홈과 같은 문구).
+  // 받기 전에 누르면 모달을 연다(서버가 429로 막으면 횟수 소진 화면)
+  const quota = useUsageQuotasQuery({ enabled: !preview && isOpen });
+  const isRecipeQuotaExhausted = quota.data?.recipe.remaining === 0;
 
   const rootRef = useRef<HTMLElement>(null);
   const listId = useId();
@@ -153,33 +176,65 @@ function QuickActionMenu({ pathname, initialOpen }: { pathname: string; initialO
       <ul id={listId} className={styles.list} data-open={isOpen || undefined} inert={!isOpen}>
         {QUICK_ACTIONS.map((action, order) => (
           <li
-            key={action.href}
+            key={action.label}
             className={styles.item}
             style={{ "--order": order, "--count": QUICK_ACTIONS.length } as CSSProperties}
           >
-            <QuickActionLink action={action} onNavigate={() => setOpenedAt(null)} />
+            <QuickActionItem
+              action={action}
+              onSelect={() => {
+                setOpenedAt(null);
+                if (!("action" in action)) return;
+                // 모달이 닫히면 초점이 돌아올 곳. 누른 버튼은 목록이 닫히며 inert가 된다
+                toggleButton?.focus();
+                if (isRecipeQuotaExhausted) {
+                  showFlashToast(RECIPE_QUOTA_EXHAUSTED_SNACKBAR);
+                  return;
+                }
+                setQuickRecipeAt(pathname);
+              }}
+            />
           </li>
         ))}
       </ul>
+
+      {quickRecipeAt === pathname && (
+        <QuickRecipeFlow live={!preview} onClose={() => setQuickRecipeAt(null)} />
+      )}
     </nav>
   );
 }
 
-function QuickActionLink({ action, onNavigate }: { action: QuickAction; onNavigate: () => void }) {
-  const { ref, style, layers } = useLiquidGlass<HTMLAnchorElement>(FAB_GLASS);
+function QuickActionItem({ action, onSelect }: { action: QuickAction; onSelect: () => void }) {
+  const { ref, style, layers } = useLiquidGlass<HTMLElement>(FAB_GLASS);
   const { Icon } = action;
-  return (
-    <Link
-      ref={ref}
-      href={action.href}
-      className={`${styles.glass} ${styles.action}`}
-      style={style}
-      onClick={onNavigate}
-    >
+  const content = (
+    <>
       {layers}
       <Icon className={styles.icon} aria-hidden="true" />
       {action.label}
       <span className={styles.srOnly}>{action.srSuffix}</span>
+    </>
+  );
+  const className = `${styles.glass} ${styles.action}`;
+
+  if ("action" in action) {
+    return (
+      <button
+        ref={ref}
+        type="button"
+        className={className}
+        style={style}
+        aria-haspopup="dialog"
+        onClick={onSelect}
+      >
+        {content}
+      </button>
+    );
+  }
+  return (
+    <Link ref={ref} href={action.href} className={className} style={style} onClick={onSelect}>
+      {content}
     </Link>
   );
 }

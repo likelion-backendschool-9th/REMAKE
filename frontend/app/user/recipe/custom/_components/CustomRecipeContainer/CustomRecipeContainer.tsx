@@ -22,9 +22,8 @@ import { useIngredientsQuery } from "@/lib/queries/ingredients";
 import { useProfileQuery } from "@/lib/queries/profile";
 import { type GenerateRecipeVariables, useGenerateRecipeMutation } from "@/lib/queries/recipes";
 
-import { RecipeGenerationStatus } from "../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
-import { markRecipeQuotaNotice } from "../../../_lib/quota-notice";
-import { recipeResultPath } from "../../../_lib/recipe";
+import { RecipeGenerationStatus } from "../../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
+import { markRecipeQuotaNotice, recipeResultPath } from "../../../../_lib/recipe-generation";
 import {
   COOK_TIMES,
   CUISINES,
