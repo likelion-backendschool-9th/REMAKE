@@ -4,7 +4,7 @@
 
 2026-11-22 · 이준호. Source: Notion "ERD v4" (Figma-based, with a screen-evidence column). This file carries the same content for development; see the source for the Figma node evidence.
 
-- Tables documented here: **36** — the previous 34 plus two internal popular-ranking paging tables from #398. The original planning ERD has 26 tables; the inventory below includes subsequent additions.
+- Tables documented here: **37** — the previous 34, two internal popular-ranking paging tables from #398, and the ingredient volume weight table from #610. The original planning ERD has 26 tables; the inventory below includes subsequent additions.
 - 11/26, from the Figma "운영자 페이지" (operator page): added `user_sanctions`, report handling results (`result`, `handled_by`, `handled_at`), operator quota adjustments (`grant_type`, `reason`, `admin_id`), and the shared post status `DELETED`. The planning ERD counts 26 tables, 219 columns, and 42 relationships; it numbers `user_sanctions` 26, while this file keeps the repo numbering (30).
 - Notifications are in-app only (no device push).
 
