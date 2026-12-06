@@ -91,8 +91,9 @@ class WebConfigTest extends IntegrationTestSupport {
 				.contains("id", "title", "servings", "cookMinutes", "ingredients", "steps", "saved", "favorite",
 						"shareable")
 				.doesNotContain("tips");
-		assertThat(requiredNames(schemas.path("RecipeDetailIngredient"))).contains("name", "unit", "have")
-				.doesNotContain("amount");
+		// have는 생성·다시 받기에서 보유 여부 조회가 실패하면 null이라 nullable이다
+		assertThat(requiredNames(schemas.path("RecipeDetailIngredient"))).contains("name", "unit")
+				.doesNotContain("amount", "have");
 		assertThat(requiredNames(schemas.path("CookPreviewResponse"))).contains("items");
 		assertThat(requiredNames(schemas.path("CookPreviewItem")))
 				.contains("ingredientId", "name", "unit")

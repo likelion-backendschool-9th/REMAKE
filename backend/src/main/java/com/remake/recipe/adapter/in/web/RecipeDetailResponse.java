@@ -30,17 +30,19 @@ public record RecipeDetailResponse(
 
 	/**
 	 * @param amount null이면 "약간"
-	 * @param have   지금 내 냉장고에 있음(공유 레시피 상세 API 52와 같은 규칙). false면 화면에서 빨간 테두리
+	 * @param have   지금 내 냉장고에 있음(공유 레시피 상세 API 52와 같은 규칙). false면 화면에서 빨간 테두리.
+	 *               생성·다시 받기(API 28·29)에서 보유 여부 조회가 실패하면 null(모름)이다. 상세(API 30)는 항상 값이 있다.
 	 */
 	@Schema(name = "RecipeDetailIngredient")
-	public record Ingredient(String name, @Schema(nullable = true) BigDecimal amount, RecipeUnit unit, boolean have) {
+	public record Ingredient(String name, @Schema(nullable = true) BigDecimal amount, RecipeUnit unit,
+			@Schema(nullable = true) Boolean have) {
 	}
 
 	@Schema(name = "RecipeDetailStep")
 	public record Step(int stepNo, String content) {
 	}
 
-	/** @param have recipe.ingredients()와 같은 순서의 보유 여부 */
+	/** @param have recipe.ingredients()와 같은 순서의 보유 여부. null이면 모든 재료의 have가 null이다 */
 	static RecipeDetailResponse from(RecipeDetail detail, List<Boolean> have) {
 		return of(detail.recipe(), have, detail.saved(), detail.favorite(), detail.shareable());
 	}
@@ -58,7 +60,7 @@ public record RecipeDetailResponse(
 				recipe.tips(),
 				IntStream.range(0, lines.size())
 						.mapToObj(i -> new Ingredient(lines.get(i).name(), lines.get(i).amount(), lines.get(i).unit(),
-								have.get(i)))
+								have == null ? null : have.get(i)))
 						.toList(),
 				IntStream.range(0, steps.size()).mapToObj(i -> new Step(i + 1, steps.get(i))).toList(),
 				saved, favorite, shareable);

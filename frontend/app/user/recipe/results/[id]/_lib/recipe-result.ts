@@ -23,7 +23,8 @@ export function toRecipeResult(data: RecipeDetailData): RecipeResult {
       name,
       amount: amount ?? null,
       unit,
-      have,
+      // 저장 뒤 보유 여부 조회가 실패하면 null(모름)이다. 빨간 테두리 없이 보인다
+      have: have ?? undefined,
     })),
     steps: data.steps,
     saved: data.saved,

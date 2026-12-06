@@ -24,7 +24,8 @@ export function toRecipeDetail(data: RecipeDetailData): RecipeDetail {
       name,
       amount: amount ?? null,
       unit,
-      have,
+      // 응답 모양을 생성·다시 받기와 같이 써서 타입상 null이 올 수 있다(상세는 항상 값이 있음)
+      have: have ?? undefined,
     })),
     steps: data.steps,
     saved: data.saved,
