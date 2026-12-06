@@ -247,6 +247,46 @@ export const P4_STATES: PreviewState[] = [
       />
     ),
   },
+  {
+    slug: "custom-ingredients-blocked",
+    label: "p4.1.2-커스텀 레시피 생성-만료·음료 재료 차단 드로워",
+    route: CUSTOM_ROUTE,
+    render: () => (
+      <CustomRecipeContainer
+        defaults={{
+          ...SAMPLE_CUSTOM_DEFAULTS,
+          ingredients: [
+            ...SAMPLE_CUSTOM_DEFAULTS.ingredients.slice(0, 2),
+            {
+              ...SAMPLE_CUSTOM_DEFAULTS.ingredients[2],
+              id: 901,
+              name: "만료된 양파",
+              expiryStatus: "DANGER",
+              dDay: "D+2",
+              isExpired: true,
+            },
+            {
+              ...SAMPLE_CUSTOM_DEFAULTS.ingredients[3],
+              id: 902,
+              name: "제로 콜라",
+              categoryCode: "BEVERAGE",
+              expiryStatus: "OK",
+              dDay: "D-25",
+            },
+          ],
+        }}
+        initialPanel="ingredients"
+      />
+    ),
+  },
+  {
+    slug: "custom-no-ingredients-retry",
+    label: "p4.1.2-커스텀 레시피 생성-재료 부족 원클릭 보충 재시도",
+    route: CUSTOM_ROUTE,
+    render: () => (
+      <SampleGenerationStatus code="NO_INGREDIENTS" httpStatus={400} canEnableSupplement />
+    ),
+  },
   ...CUSTOM_SHEETS.map(([panel, title]): PreviewState => ({
     slug: `custom-${panel}`,
     label: `p4.1.2-커스텀 레시피 생성-${title}`,
