@@ -190,7 +190,7 @@ function EditIngredientBody({
   // 재료는 캐시를 거치지 않고 받아, 입력과 견주는 기준(처음 받은 값)은 그대로 둔다(다른 기기의 변경을 덮어쓰지 않음).
   // 이름·카테고리를 바꾸고 unitFollowsName이 true면 서버가 새 이름으로 단위를 다시 정하므로 API 14 단위, 아니면 지금 단위를 쓴다.
   // 단위가 바뀌었고 수량을 고칠 수 있으면(사용·폐기 기록 없음) 수량을 비워 다시 입력받는다: 2단이 2g이 되는 일을 막는다.
-  // 기록이 있으면 수량을 고칠 수 없어 숫자는 그대로 두고 확인만 부탁한다
+  // 기록이 있으면 수량을 고칠 수 없어 숫자는 그대로 두고 확인만 부탁한다. 처음 저장된 단위로 돌아왔고 수량을 손대지 않았으면 비우지 않는다
   const recheckUnit = (sent: IngredientDraft, sentBody: EditedBody) =>
     unitRecheck.recheck(sent, async () => {
       const [detail, fresh] = await Promise.all([
@@ -206,7 +206,9 @@ function EditIngredientBody({
         if ("error" in fresh) throw fresh.error;
         unit = fresh.unit;
       }
-      return { unit, clearAmount: unit !== sent.unit && detail.amountEditable };
+      // 처음 저장된 단위로 돌아왔고 수량을 손대지 않았으면 그 숫자는 원래 뜻 그대로라 남긴다(예: 2팩 → 2ml로 보였다가 다시 2팩)
+      const backToSaved = unit === ingredient.unit && sent.amount === ingredient.amount;
+      return { unit, clearAmount: unit !== sent.unit && detail.amountEditable && !backToSaved };
     });
 
   const handleSubmit = () => {
