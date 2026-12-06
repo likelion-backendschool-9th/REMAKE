@@ -12,7 +12,7 @@
 
 - **타입**: 수량 `numeric(10,3)`, 금액 `bigint`(원), 시각 `timestamp`(한국 시간, Java `LocalDateTime`), JSON `jsonb`.
 - **시각 컬럼**: 앱이 만드는 행은 모두 `created_at`을 가짐(`BaseCreatedEntity`). 값이 바뀌는 테이블만 `updated_at`도 가짐(`BaseTimeEntity`). 시각은 서버 `Clock`이 넣고 `DEFAULT now()`는 쓰지 않음. 예외로 내부 공유 사진 삭제 큐는 감사 컬럼 대신 `requested_at`을 사용함(31번). 불변 랭킹 스냅샷 항목은 시각 컬럼이 없음(36번). 내부 JDBC 스냅샷 세션은 JPA 공통 엔티티 없이 Clock 기준 `created_at`을 직접 저장함(35번).
-- **기준 데이터**: `ingredient_categories`, `ingredient_catalog`는 Flyway 마이그레이션으로만 넣음. 머지된 마이그레이션 파일은 고치지 않고 새 번호를 추가함.
+- **기준 데이터**: `ingredient_categories`, `ingredient_catalog`, `ingredient_volume_weights`는 Flyway 마이그레이션으로만 넣음. 머지된 마이그레이션 파일은 고치지 않고 새 번호를 추가함.
   - 예외(#288): 식단표 재료 조합 검사 데이터는 테이블이 아님. `scripts/mfds/build_combination_check.py`가 식약처 조리식품 레시피 DB로 만들어 `backend/src/main/resources/mfds/combination-check.json`에 쓰고, 백엔드는 앱이 켜질 때 이 파일을 읽음(파일이 없거나 망가지면 앱이 뜨지 않음). 목록(주의 재료·아침 재료·무리·이름 고침표)을 마감 전까지 다듬는 중이라, 테이블이면 고칠 때마다 새 마이그레이션이 필요하기 때문. 다른 기능의 포트 없이 이름을 맞추려고 `ingredient_catalog`의 이름·카테고리 사본(V5에서 읽음)도 파일에 들어 있음. 사전 마이그레이션이 바뀌면 스크립트를 다시 돌림.
 - **코드값**: 부록 C. enum 이름은 코드값과 같게.
 
@@ -56,6 +56,7 @@
 | 34 | `test_bug_reports` | 테스트 버그 신고 | 1·2차 사용성 테스트 중 테스터가 화면에서 보낸 버그 신고(심각도, 페이지, 내용). 테스트 계정만 저장(#460) | 1 로그인·설정 | 김재연 | 7 |
 | 35   | `shared_ranking_snapshots`         | 인기순 페이징 세션  | 고정 주차·검색 지문, 24시간 보관                                                                                        | 7 공유               | —      | 5       |
 | 36   | `shared_ranking_snapshot_items`    | 인기순 고정 목록    | 본문 사본 없이 ID·순위 보관                                                                                             | 7 공유               | —      | 4       |
+| 37 | `ingredient_volume_weights` | 재료 계량 환산표 | 사전 재료의 1ml당 g. 큰술·작은술·컵·ml ↔ g·kg 근사 환산에 씀(#610). 서버 안에서만 씀 | 2 냉장고 | 김재연 | 3 |
 
 ## 관계도
 
@@ -110,6 +111,7 @@ erDiagram
   ingredients |o--o{ notifications : "ingredient_id"
   meal_plans |o--o{ notifications : "meal_plan_id"
   ingredient_categories ||--o{ ingredient_catalog : "category_id"
+  ingredient_catalog ||--o| ingredient_volume_weights : "catalog_id"
   users ||--o{ shared_ranking_snapshots : "user_id"
   shared_ranking_snapshots ||--o{ shared_ranking_snapshot_items : "snapshot_id"
   shared_recipes ||--o{ shared_ranking_snapshot_items : "shared_recipe_id"
@@ -411,6 +413,11 @@ erDiagram
     int shelf_life_days
     boolean is_common_exclusion
     varchar image_url
+  }
+  ingredient_volume_weights {
+    bigint catalog_id PK,FK
+    numeric grams_per_ml
+    varchar source
   }
   shared_ranking_snapshots {
     uuid id PK
@@ -1039,6 +1046,20 @@ created_at 인덱스를 둬요. 다음 페이지가 있을 때만 만들고 curs
 
 PK는 (snapshot_id, rank_no), UNIQUE는 (snapshot_id, shared_recipe_id)예요. 변경하지 않는 세션 구성 행으로 조인 행처럼 감사 컬럼을 두지 않아요. cursor의 고정 순위 뒤에서 현재 VISIBLE 글만 조인하고 숨김·삭제 행은 건너뛰어 뒤의 항목으로 채워요. 기존 스냅샷에는 저장 자격·제목 검색을 재적용하지 않아요. 제목·사진 키·레시피 내용은 복사하지 않아요. 최신순은 상태를 저장하지 않는 created_at/id cursor를 사용하며 스냅샷 행을 만들지 않아요.
 
+### 37. `ingredient_volume_weights` 재료 계량 환산표 (#610)
+
+V48. 사전 재료마다 "1ml에 몇 g"(g/ml) 값 하나를 두는 내부 기준 데이터예요. 장바구니·요리 차감·식단표 배정이 같은 값을 읽도록 #588에서 정했어요(A안). 담당 김재연(2 냉장고). 화면·API로 노출하지 않아요.
+
+| 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `catalog_id` | bigint | PK, FK | ingredient_catalog | 아니오 |  | 사전 재료(재료당 1행) |
+| `grams_per_ml` | numeric(5,3) |  |  | 아니오 |  | 1ml당 g, 0보다 큼. 큰술 15ml·작은술 5ml·컵 200ml에 곱함 |
+| `source` | varchar(500) |  |  | 아니오 |  | 출처와 계량 조건(평평하게 깎아 담은 계량스푼) |
+
+- 값은 Flyway 마이그레이션으로만 넣고, 고칠 때도 새 마이그레이션을 추가해요. 버전 열과 시각 열은 두지 않아요(기준 데이터). 값을 고쳐도 장바구니에 이미 저장된 양은 바뀌지 않아요.
+- 첫 값(V48): 고춧가루 0.5, 다진마늘 0.8. 근거는 #588 댓글의 표(공개 계량표 평균, 15ml 큰술 기준)예요.
+- 조회: `GetIngredientVolumeWeightUseCase`(냉장고 기능)가 사전 이름과 정확히 같은 이름으로 찾아요(앞뒤 공백 무시, 부분·유사 일치 없음). 행이 없으면 바꾸지 않아요. 환산 규칙은 `UnitConversion.convertWithGramsPerMl`([`backend-convention.md`](backend-convention.md))을 따라요.
+
 ## 관계 목록
 
 | 부모 | 자식 | 연결 컬럼 | 관계 | 부모가 없어도 됨 | 부모 삭제 시 |
@@ -1090,6 +1111,7 @@ PK는 (snapshot_id, rank_no), UNIQUE는 (snapshot_id, shared_recipe_id)예요. �
 | `ingredients` | `notifications` | ingredient_id | 1:N | 예 | SET NULL |
 | `meal_plans` | `notifications` | meal_plan_id | 1:N | 예 | SET NULL |
 | `ingredient_categories` | `ingredient_catalog` | category_id | 1:N | 아니오 | RESTRICT(기준 데이터) |
+| `ingredient_catalog` | `ingredient_volume_weights` | catalog_id | 1:0..1 | 아니오 | RESTRICT(기준 데이터) |
 | `users` | `user_sanctions` | user_id | 1:N | 아니오 | -(users 행은 지우지 않음. 탈퇴 처리 참고) |
 | `users` | `user_sanctions` | admin_id | 1:N | 아니오 | -(users 행은 지우지 않음) |
 | `shared_recipes` | `user_sanctions` | shared_recipe_id | 1:N | 아니오 | RESTRICT(공유 글은 DELETED 상태로 남김) |

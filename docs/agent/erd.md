@@ -12,7 +12,7 @@
 
 - **Types**: amounts `numeric(10,3)`, money `bigint` (KRW), time `timestamp` (Korea time, Java `LocalDateTime`), JSON `jsonb`.
 - **Time columns**: every row the app creates has `created_at` (`BaseCreatedEntity`). Only tables whose values change also have `updated_at` (`BaseTimeEntity`). The server `Clock` sets times; do not use `DEFAULT now()`. Exceptions: the internal shared-photo deletion queue uses `requested_at` rather than auditing columns (section 31); immutable ranking snapshot items have no time columns (section 36). Internal JDBC snapshot sessions store Clock-based `created_at` explicitly without a JPA base entity (section 35).
-- **Reference data**: `ingredient_categories` and `ingredient_catalog` are inserted only by Flyway migrations. Never edit a merged migration file; add a new numbered one.
+- **Reference data**: `ingredient_categories`, `ingredient_catalog` and `ingredient_volume_weights` are inserted only by Flyway migrations. Never edit a merged migration file; add a new numbered one.
   - Exception (#288): the meal-plan ingredient combination check data is not a table. `scripts/mfds/build_combination_check.py` builds it from the MFDS cooking recipe DB and writes `backend/src/main/resources/mfds/combination-check.json`; the backend reads the file at startup (a missing or broken file stops startup). The lists (caution, breakfast, groups, name fixes) are still being tuned before the deadline, and each change would otherwise need a new migration. The file also carries a copy of the `ingredient_catalog` names and categories (read from V5) so meal plans can match names without another feature's port; rerun the script when the catalog migration changes.
 - **Code values**: Appendix C. Enum names equal the code values.
 
@@ -56,6 +56,7 @@
 | 34 | `test_bug_reports` | Test bug reports | Bug reports testers send from the screen during the 1st and 2nd usability tests (severity, page, text). Test accounts only (#460) | 1 login/settings | 김재연 | 7 |
 | 35  | `shared_ranking_snapshots`         | Popular paging sessions          | Frozen week and search fingerprint, 24-hour retention                                                                                           | 7 sharing        | —      | 5       |
 | 36  | `shared_ranking_snapshot_items`    | Frozen popular order             | IDs and ranks without copied content                                                                                                            | 7 sharing        | —      | 4       |
+| 37 | `ingredient_volume_weights` | Ingredient volume weights | Grams per ml for catalog ingredients, used to convert TBSP/TSP/CUP/ml ↔ g/kg as an approximation (#610). Used only inside the server | 2 fridge | 김재연 | 3 |
 
 ## ERD diagram
 
@@ -110,6 +111,7 @@ erDiagram
   ingredients |o--o{ notifications : "ingredient_id"
   meal_plans |o--o{ notifications : "meal_plan_id"
   ingredient_categories ||--o{ ingredient_catalog : "category_id"
+  ingredient_catalog ||--o| ingredient_volume_weights : "catalog_id"
   users ||--o{ shared_ranking_snapshots : "user_id"
   shared_ranking_snapshots ||--o{ shared_ranking_snapshot_items : "snapshot_id"
   shared_recipes ||--o{ shared_ranking_snapshot_items : "shared_recipe_id"
@@ -411,6 +413,11 @@ erDiagram
     int shelf_life_days
     boolean is_common_exclusion
     varchar image_url
+  }
+  ingredient_volume_weights {
+    bigint catalog_id PK,FK
+    numeric grams_per_ml
+    varchar source
   }
   shared_ranking_snapshots {
     uuid id PK
@@ -1039,6 +1046,20 @@ Index: `created_at`. Create only when another page exists. Bind cursors to the o
 
 PK `(snapshot_id, rank_no)`; UNIQUE `(snapshot_id, shared_recipe_id)`. These are immutable session members, without auditing columns (like join rows). Read strictly after the cursor's frozen rank and join current VISIBLE posts; skip hidden/deleted rows and fill from later members. Do not reapply save eligibility or title search to an existing snapshot. Titles, image keys and recipe content are never copied. Latest paging uses a stateless created_at/id cursor and creates no snapshot rows.
 
+### 37. `ingredient_volume_weights` (Ingredient volume weights, #610)
+
+V48. Internal reference data: one "grams per ml" value per catalog ingredient, decided in #588 (option A) so that the cart, cook deduction and meal-plan allocation read the same value. Owner 김재연 (2 fridge). Not exposed by screens or APIs.
+
+| Column | Type | Key | Ref | Null | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `catalog_id` | bigint | PK, FK | ingredient_catalog | no |  | Catalog ingredient (one row per ingredient) |
+| `grams_per_ml` | numeric(5,3) |  |  | no |  | Grams per 1 ml, greater than 0. TBSP 15 ml, TSP 5 ml and CUP 200 ml are multiplied by it |
+| `source` | varchar(500) |  |  | no |  | Source and measuring condition (level measuring spoon) |
+
+- Values are inserted and changed only by new Flyway migrations. No version column, no time columns (reference data). Cart amounts that were already saved do not change when a value changes.
+- First values (V48): 고춧가루 0.5, 다진마늘 0.8. Sources: the #588 comment table (average of public measuring tables, 15 ml tablespoon).
+- Lookup: `GetIngredientVolumeWeightUseCase` (ingredient feature) finds the value by a name equal to a catalog name (stripped; no partial or similar match). No row means no conversion. Conversion rules: `UnitConversion.convertWithGramsPerMl` ([`backend-convention.md`](backend-convention.md)).
+
 ## Relationships
 
 | Parent | Child | Column | Relation | Parent optional | On parent delete |
@@ -1090,6 +1111,7 @@ PK `(snapshot_id, rank_no)`; UNIQUE `(snapshot_id, shared_recipe_id)`. These are
 | `ingredients` | `notifications` | ingredient_id | 1:N | yes | SET NULL |
 | `meal_plans` | `notifications` | meal_plan_id | 1:N | yes | SET NULL |
 | `ingredient_categories` | `ingredient_catalog` | category_id | 1:N | no | RESTRICT (reference data) |
+| `ingredient_catalog` | `ingredient_volume_weights` | catalog_id | 1:0..1 | no | RESTRICT (reference data) |
 | `users` | `user_sanctions` | user_id | 1:N | no | - (users rows are never deleted; see withdrawal) |
 | `users` | `user_sanctions` | admin_id | 1:N | no | - (users rows are never deleted) |
 | `shared_recipes` | `user_sanctions` | shared_recipe_id | 1:N | no | RESTRICT (shared posts stay with the DELETED status) |
