@@ -28,6 +28,7 @@ import com.remake.ingredient.domain.IngredientCategory;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientDetail;
 import com.remake.ingredient.domain.IngredientUnit;
+import com.remake.ingredient.domain.ResolvedIngredientUnit;
 import com.remake.ingredient.domain.StorageLocation;
 import com.remake.receipt.application.port.in.UpdateManualIngredientExpenseUseCase;
 
@@ -96,6 +97,15 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 				// 기록이 있어도 같고, 기록은 당시 이름·단위를 따로 갖고 있어 지난 기록은 바뀌지 않는다.
 				ingredient.changeUnit(
 						resolveIngredientUnitUseCase.resolveUnit(ingredient.name(), categoryCodeOf(ingredient)));
+			}
+			// 수정한 뒤의 이름·카테고리가 사전에 없어 단위가 기본값이면, 화면이 보낸 단위(confirmedUnit)로 바꾼다(#642).
+			// 이렇게 고친 단위는 기본값 EA와 달라 unitFollowsName이 false가 되고, 이후 이름을 바꿔도 단위가 그대로다.
+			if (command.confirmedUnit() != null) {
+				ResolvedIngredientUnit resolved = resolveIngredientUnitUseCase.resolve(ingredient.name(),
+						categoryCodeOf(ingredient));
+				if (resolved.isDefault()) {
+					ingredient.changeUnit(command.confirmedUnit());
+				}
 			}
 			// 화면이 보여 준 단위와 저장될 단위가 다르면(화면을 연 뒤 사전이 바뀜 등) 아무것도 저장하지 않고 다시 확인받는다(#607)
 			IngredientUnitConfirmation.check(command.confirmedUnit(), ingredient.unit());

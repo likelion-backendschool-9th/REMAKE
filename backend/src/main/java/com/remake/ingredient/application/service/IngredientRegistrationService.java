@@ -138,8 +138,10 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 		}
 
 		// 단위는 서버가 정한다. 호출한 기능이 정해서 넘긴 단위(영수증 PACK 예외 등)가 있으면 그대로 쓴다.
+		// 사전에 없어 기본값으로 정한 단위면 화면이 보낸 단위(confirmedUnit)로 저장한다(#642). 사전 단위는 바꿀 수 없다.
 		IngredientUnit unit = command.unit() != null ? command.unit()
-				: resolveIngredientUnitUseCase.resolveUnit(command.name(), command.categoryCode());
+				: resolveIngredientUnitUseCase.resolve(command.name(), command.categoryCode())
+						.unitToSave(command.confirmedUnit());
 		IngredientUnitConfirmation.check(command.confirmedUnit(), unit);
 
 		try {

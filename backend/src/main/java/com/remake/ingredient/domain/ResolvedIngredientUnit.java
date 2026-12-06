@@ -22,4 +22,13 @@ public record ResolvedIngredientUnit(IngredientUnit unit, IngredientUnitSource s
 	public boolean isDefault() {
 		return source == IngredientUnitSource.DEFAULT;
 	}
+
+	/**
+	 * 저장할 단위. 기본값으로 정한 단위(DEFAULT)이고 화면이 단위(confirmedUnit)를 보냈으면 그 단위,
+	 * 아니면 서버가 정한 단위다(#642, #588 결정). 사전에서 찾은 단위는 사용자가 바꿀 수 없으니
+	 * 호출한 쪽이 이 값과 confirmedUnit이 다르면 거절한다.
+	 */
+	public IngredientUnit unitToSave(IngredientUnit confirmedUnit) {
+		return isDefault() && confirmedUnit != null ? confirmedUnit : unit;
+	}
 }
