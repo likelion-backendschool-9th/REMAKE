@@ -12,6 +12,8 @@ import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage } from "@/lib/error-messages";
 import { SETTINGS_HREF, SUBSCRIPTION_HREF } from "@/lib/navigation";
 
+import { useHideQuickActionFab } from "../QuickActionFab/useHideQuickActionFab";
+
 import styles from "./RecipeGenerationStatus.module.css";
 
 /** 프리미엄의 하루 레시피 생성 횟수(errors.md GENERATION_LIMIT_EXCEEDED: 기본 2, 프리미엄 4) */
@@ -35,7 +37,7 @@ type RecipeGenerationStatusProps = {
 };
 
 /**
- * 빠른 생성(p4.1)·커스텀 생성(p4.1.2)·다시 받기가 함께 쓰는 생성 중·실패·횟수 소진 화면
+ * 빠른 생성(p4.1·빠른 사용 버튼)·커스텀 생성(p4.1.2)·다시 받기가 함께 쓰는 생성 중·실패·횟수 소진 화면
  * (피그마 p4.1.3-레시피 생성 중 6132:5488, -생성 실패-재료 부족 6132:5458, -생성 실패-AI 오류 6132:5465,
  * -생성 횟수 소진 6132:5473). 결과 안내는 서브 헤더 아래에 두고, 버튼은 아래 고정 영역에 "돌아가기"(글자) + 큰 버튼.
  * 오류 code별 화면: GENERATION_LIMIT_EXCEEDED(횟수 소진), NO_INGREDIENTS(재료 부족),
@@ -53,6 +55,8 @@ export function RecipeGenerationStatus({
   // 로딩·실패·횟수 소진은 주소가 없는 화면 안 상태라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
   useScreen("recipe_loading", status === "loading");
   useScreen("recipe_generate_error", status === "error");
+  // 레시피 홈·빠른 사용 버튼(상단 탭 화면)에서 주소 그대로 이 화면으로 바뀌므로, 그동안 빠른 사용 버튼을 숨긴다
+  useHideQuickActionFab();
 
   return (
     <>

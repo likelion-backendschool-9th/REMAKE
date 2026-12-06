@@ -2,6 +2,7 @@ import { type ReactNode, Suspense } from "react";
 
 import { FlashToastHost } from "./_components/FlashToastHost/FlashToastHost";
 import { MealPlanWatchHost } from "./_components/MealPlanWatchHost/MealPlanWatchHost";
+import { QuickActionFab } from "./_components/QuickActionFab/QuickActionFab";
 import { TestFloatingTools } from "./_components/TestFloatingTools/TestFloatingTools";
 import { TestRatingPrompt } from "./_components/TestRatingPrompt/TestRatingPrompt";
 import { TestSessionCleanup } from "./_components/TestSessionCleanup/TestSessionCleanup";
@@ -11,6 +12,7 @@ import { TestTaskToast } from "./_components/TestTaskToast/TestTaskToast";
  * /user 화면 공통.
  * - FlashToastHost: showFlashToast로 남긴 토스트를 띄운다(화면 이동·식단표 결과 등, lib/flash-toast.ts)
  * - MealPlanWatchHost: 식단표 생성 감시·결과 토스트·식단표/횟수 갱신(#480)
+ * - QuickActionFab: 상단 탭 화면 오른쪽 아래 "빠른 사용"(레시피·커스텀·식단표·영수증 바로 가기, 1차 테스트 후기)
  * - TestFloatingTools: 1·2차 테스트 중에만 왼쪽 아래에 보이는 "버그 신고"·"과제 리스트" 버튼(테스트가 끝나면 지운다, #379)
  * - TestTaskToast: 자동 체크로 과제가 새로 완료될 때 위쪽에 잠깐 뜨는 과제별 완료 토스트(#480, 테스트가 끝나면 지운다)
  * - TestRatingPrompt: 자동 체크로 과제 3개를 다 끝냈을 때 위쪽에 뜨는 "평가 하기" 토스트(#472, 테스트가 끝나면 지운다)
@@ -21,6 +23,10 @@ export default function UserLayout({ children }: { children: ReactNode }) {
     <>
       {children}
       <MealPlanWatchHost />
+      {/* usePathname(주소 값)을 읽으므로 주소에 값이 든 화면에서도 미리 그리기가 되도록 Suspense 안에 둔다 */}
+      <Suspense fallback={null}>
+        <QuickActionFab />
+      </Suspense>
       <Suspense fallback={null}>
         <FlashToastHost />
       </Suspense>

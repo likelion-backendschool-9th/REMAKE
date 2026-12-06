@@ -162,7 +162,7 @@
 }
 
 /* 이동 버튼 모양(30, 동그라미): 카드 바깥선에서 오른쪽 21·아래 23(테두리 안쪽 기준 20·22), 회청색 20% + 그림자,
-   화살표 18·text/body·선 2 */
+   화살표 18·text/body·선 2. 리퀴드 글라스(굴절·흐림·빛)는 useLiquidGlass가 그린다(5782:3870) */
 .generatorArrow {
   position: absolute;
   right: 1.25rem;
