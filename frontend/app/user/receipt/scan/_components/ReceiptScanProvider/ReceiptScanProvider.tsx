@@ -3,14 +3,13 @@
 import { type ReactNode, useCallback, useEffect, useReducer, useRef } from "react";
 import { useRouter } from "next/navigation";
 
-import { useQueryClient } from "@tanstack/react-query";
-
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
-import { ingredientKeys, useIngredientUnitResolver } from "@/lib/queries/ingredients";
+import { UNIT_CHANGED_REENTER_MESSAGE } from "@/lib/ingredient-form";
+import { useFreshIngredientUnitResolver } from "@/lib/queries/ingredients";
 
 import { type ReceiptCapture, useScanCapture } from "../../_lib/capture";
 import { useReceiptRegistrationMutation, useReceiptScanMutation } from "../../_lib/queries";
@@ -60,8 +59,7 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
   const editableStart = useRef<{ capture: ReceiptCapture; at: number } | null>(null);
   const toast = useTimedToast<string>();
   const router = useRouter();
-  const client = useQueryClient();
-  const resolveUnit = useIngredientUnitResolver();
+  const resolveFreshUnit = useFreshIngredientUnitResolver();
   const submitting = useRef(false);
   const handlingItemError = useRef(false);
   const [isSubmitting, setSubmitting] = useReducer(
@@ -251,7 +249,7 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
           const invalid = receiptItemFieldError(error);
           if (invalid?.field === "confirmedUnit") {
             trackErrorShown(error);
-            toast.show("단위가 바뀌어 수량을 다시 입력해 주세요");
+            toast.show(UNIT_CHANGED_REENTER_MESSAGE);
           } else {
             showError(error);
           }
@@ -262,10 +260,8 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
             try {
               let unit = item.unit;
               if (invalid.field === "confirmedUnit") {
-                await client.invalidateQueries({
-                  queryKey: ingredientKeys.unit(item.name, item.categoryCode),
-                });
-                unit = await resolveUnit(item.name, item.categoryCode);
+                // 캐시 없이 다시 받는다(냉장고 재료 추가·수정과 같은 방식, #607)
+                unit = await resolveFreshUnit(item.name, item.categoryCode);
               }
               if (latestSession.current !== current) return;
               const next: Session = {
