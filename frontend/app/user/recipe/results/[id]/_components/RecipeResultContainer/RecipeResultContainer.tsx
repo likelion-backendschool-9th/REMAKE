@@ -155,7 +155,15 @@ export function RecipeResultContainer({
     showQuotaSnackbar,
   ]);
 
-  const reader = useStepReader(effectiveRecipe?.steps);
+  const reader = useStepReader(effectiveRecipe?.steps, {
+    recipeId: effectiveRecipe?.id,
+    live,
+    onError: (error) => {
+      if (!mountedRef.current) return;
+      trackErrorShown(error);
+      toast.show({ variant: "error", message: getErrorMessage(error) });
+    },
+  });
   const isPlaying = reader.playingStepNo !== null;
   const isSavePending = saveMutation.isPending || unsaveMutation.isPending;
   const saved = live
@@ -179,6 +187,13 @@ export function RecipeResultContainer({
 
   const handlePlay = () => {
     const started = reader.play();
+    if (live && started && effectiveRecipe) {
+      track("step_play_started", { recipe_id: effectiveRecipe.id });
+    }
+  };
+
+  const handlePlayFrom = (stepNo: number) => {
+    const started = reader.playFrom(stepNo);
     if (live && started && effectiveRecipe) {
       track("step_play_started", { recipe_id: effectiveRecipe.id });
     }
@@ -378,6 +393,7 @@ export function RecipeResultContainer({
           recipe={effectiveRecipe}
           playingStepNo={reader.playingStepNo}
           onPlay={handlePlay}
+          onPlayFrom={handlePlayFrom}
           onStop={reader.stop}
         />
       </main>
