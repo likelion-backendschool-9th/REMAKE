@@ -221,8 +221,11 @@ export const RECEIPT_TEXT_SHEET_COPY: TextSheetCopyByKind = {
   },
 };
 
-export const EXPIRY_NOTICE =
-  "소비 기한은 카테고리 기본 보관 기간으로 추정했어요. 소비기한을 확인하시고 수정해 주세요.";
+/** 재료 목록 아래 안내 박스의 "•" 줄(피그마 p3.3-ocr 결과 5777:2409) */
+export const RESULT_NOTES = [
+  "소비 기한은 카테고리 기본 보관 기간으로 추정했어요. 소비기한이 다를 경우 수정해 주세요",
+  "재료의 무게가 영수증과 상이 할 수 있습니다. 재료 관리를 위해 무게를 한번 더 확인해 주세요",
+] as const;
 
 /**
  * 소비기한 날짜 → 상태와 문구(D-N, D-DAY, 폐기-N). 기준은 domain-rules 2(지남·당일=위험, 1~3일=임박, 그 외=여유).
