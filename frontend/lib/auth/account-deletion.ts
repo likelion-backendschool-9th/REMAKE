@@ -12,6 +12,7 @@ import type { components } from "@/lib/api/schema";
 import { flushEvents, setEventsAuthenticated } from "@/lib/events";
 
 import { startOAuth } from "./oauth";
+import { setOnboardedLogin } from "./onboarded-login";
 import { clearRecentProvider } from "./recent-provider";
 
 export type AccountDeletionBody = components["schemas"]["AccountDeletionRequestBody"];
@@ -70,6 +71,7 @@ export async function deleteAccount(body: AccountDeletionBody): Promise<void> {
     // 지우지 못해도 다음 발송 때 덮어쓴다
   }
   clearRecentProvider();
+  setOnboardedLogin(false);
   if (typeof caches !== "undefined") {
     await caches.delete(API_RESPONSE_CACHE).catch(() => undefined);
   }

@@ -123,7 +123,7 @@ function ReceiptItemEditBody({
         right={
           <IconButton
             icon={<TrashBinTrashIcon strokeWidth={1.8} />}
-            iconSize={16}
+            iconSize={20}
             label="재료 삭제"
             onClick={() => setIsDeleteOpen(true)}
           />

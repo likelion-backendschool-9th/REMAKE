@@ -20,10 +20,12 @@ export function toRecipeDetail(data: RecipeDetailData): RecipeDetail {
     servings: data.servings,
     cookMinutes: data.cookMinutes,
     tips: data.tips ?? null,
-    ingredients: data.ingredients.map(({ name, amount, unit }) => ({
+    ingredients: data.ingredients.map(({ name, amount, unit, have }) => ({
       name,
       amount: amount ?? null,
       unit,
+      // 응답 모양을 생성·다시 받기와 같이 써서 타입상 null이 올 수 있다(상세는 항상 값이 있음)
+      have: have ?? undefined,
     })),
     steps: data.steps,
     saved: data.saved,
