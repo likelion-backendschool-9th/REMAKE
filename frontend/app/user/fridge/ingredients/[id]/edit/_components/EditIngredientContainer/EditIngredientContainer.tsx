@@ -22,17 +22,17 @@ import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import {
   describeIngredient,
-  hasSameUnitSource,
   type IngredientDetail,
   type IngredientDraft,
   isDraftComplete,
   isUnitChangedError,
   toDraft,
   UNIT_CHANGED_CHECK_MESSAGE,
+  UNIT_CHANGED_REENTER_MESSAGE,
 } from "@/lib/ingredient-form";
 import { getIngredientImage } from "@/lib/ingredients";
 import {
-  type IngredientDetailData,
+  fetchIngredientDetail,
   useDeleteIngredientMutation,
   useFreshIngredientUnitResolver,
   useIngredientQuery,
@@ -40,8 +40,11 @@ import {
   useUpdateIngredientMutation,
 } from "@/lib/queries/ingredients";
 
+import { useUnitRecheck } from "../../../../_hooks/useUnitRecheck";
 import {
   AMOUNT_LOCKED_MESSAGE,
+  changesUnitSource,
+  type EditedBody,
   editedFields,
   toIngredientDetail,
   toUpdateBody,
@@ -119,7 +122,6 @@ export function EditIngredientContainer({
       ingredient={ingredient}
       live={live}
       unitFollowsName={query.data?.unitFollowsName}
-      reloadDetail={async () => (await query.refetch({ throwOnError: true })).data}
       {...rest}
     />
   );
@@ -149,7 +151,6 @@ function EditIngredientLoading() {
 function EditIngredientBody({
   live = false,
   unitFollowsName,
-  reloadDetail,
   ingredient,
   initialDraft,
   initialSheet = null,
@@ -158,12 +159,13 @@ function EditIngredientBody({
   ingredient: IngredientDetail;
   /** 지금 단위가 이름·카테고리의 사전 단위와 같은지(API 13). false면 단위를 다시 받지 않고 그대로 둔다 */
   unitFollowsName?: boolean;
-  /** 재료(API 13)를 다시 받는다. 단위 변경으로 저장이 거절됐을 때 지금 unitFollowsName을 알기 위해 쓴다(#607) */
-  reloadDetail?: () => Promise<IngredientDetailData | undefined>;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState(() => initialDraft ?? toDraft(ingredient));
   const [isDeleteOpen, setIsDeleteOpen] = useState(initialDeleteOpen);
+  // 단위 규칙(API 13 unitFollowsName). 단위 변경으로 거절되면 다시 받은 값으로 바꾼다(#607)
+  const [followsName, setFollowsName] = useState(unitFollowsName);
+  const unitRecheck = useUnitRecheck(setDraft);
   const toast = useTimedToast<string>();
   const updateMutation = useUpdateIngredientMutation(ingredient.id);
   const deleteMutation = useDeleteIngredientMutation(ingredient.id);
@@ -183,33 +185,29 @@ function EditIngredientBody({
     toast.show(fallback ?? getErrorMessage(error));
   };
 
-  // 이름·카테고리를 바꿨는데 화면을 연 뒤 사전 단위가 바뀌어 거절됨(#607). 서버는 아무것도 바꾸지 않았다.
-  // 서버는 단위를 다시 정할지를 저장 시점의 사전으로 판단하므로, 처음 받은 unitFollowsName을 믿지 않고 재료(API 13)를 다시 받는다.
-  // false가 됐으면(예: 우유 팩 → 사전은 ML) 이름을 바꿔도 지금 단위가 유지되므로 그 단위를, true면 캐시 없이 API 14로 받은 단위를 쓴다.
-  // 수량 숫자는 그대로 두고 다시 확인을 부탁한다: 서버도 이름을 바꾸면 숫자는 두고 단위만 바꾸고, 사용·폐기 기록이 있는 재료는 수량을 고칠 수 없어
-  // 비우면 저장할 수 없게 된다. 받는 동안 단위를 비워 버튼을 끄고, 받지 못하면 보낸 단위로 돌려 다시 누를 수 있게 한다
-  const refreshChangedUnit = (sent: IngredientDraft) => {
-    setDraft((current) =>
-      hasSameUnitSource(current, sent) ? { ...current, unit: null } : current,
-    );
-    void (async () => {
-      try {
-        const detail = await reloadDetail?.();
-        const unit =
-          detail && !detail.unitFollowsName
-            ? detail.unit
-            : await resolveFreshUnit(sent.name.trim(), sent.categoryCode);
-        setDraft((current) => (hasSameUnitSource(current, sent) ? { ...current, unit } : current));
-      } catch (error) {
-        setDraft((current) =>
-          hasSameUnitSource(current, sent) && current.unit === null
-            ? { ...current, unit: sent.unit }
-            : current,
-        );
-        showError(error);
+  // 화면을 연 뒤 사전 단위가 바뀌었거나 다른 기기에서 이름이 바뀌어 거절됨(#607). 서버는 아무것도 바꾸지 않았다.
+  // 서버는 단위를 저장 시점의 재료로 정하므로 처음 받은 unitFollowsName을 믿지 않고, 재료(API 13)와 단위(API 14)를 함께 다시 받는다.
+  // 재료는 캐시를 거치지 않고 받아, 입력과 견주는 기준(처음 받은 값)은 그대로 둔다(다른 기기의 변경을 덮어쓰지 않음).
+  // 이름·카테고리를 바꾸고 unitFollowsName이 true면 서버가 새 이름으로 단위를 다시 정하므로 API 14 단위, 아니면 지금 단위를 쓴다.
+  // 단위가 바뀌었고 수량을 고칠 수 있으면(사용·폐기 기록 없음) 수량을 비워 다시 입력받는다: 2단이 2g이 되는 일을 막는다.
+  // 기록이 있으면 수량을 고칠 수 없어 숫자는 그대로 두고 확인만 부탁한다
+  const recheckUnit = (sent: IngredientDraft, sentBody: EditedBody) =>
+    unitRecheck.recheck(sent, async () => {
+      const [detail, fresh] = await Promise.all([
+        fetchIngredientDetail(ingredient.id),
+        resolveFreshUnit(sent.name.trim(), sent.categoryCode).then(
+          (unit) => ({ unit }),
+          (error: unknown) => ({ error }),
+        ),
+      ]);
+      setFollowsName(detail.unitFollowsName);
+      let unit = detail.unit;
+      if (detail.unitFollowsName && changesUnitSource(sentBody)) {
+        if ("error" in fresh) throw fresh.error;
+        unit = fresh.unit;
       }
-    })();
-  };
+      return { unit, clearAmount: unit !== sent.unit && detail.amountEditable };
+    });
 
   const handleSubmit = () => {
     if (!live || !canSubmit) return;
@@ -223,8 +221,11 @@ function EditIngredientBody({
       onError: (error) => {
         if (isUnitChangedError(error)) {
           trackErrorShown(error);
-          toast.show(UNIT_CHANGED_CHECK_MESSAGE);
-          refreshChangedUnit(sent);
+          recheckUnit(sent, body).then(
+            ({ clearAmount }) =>
+              toast.show(clearAmount ? UNIT_CHANGED_REENTER_MESSAGE : UNIT_CHANGED_CHECK_MESSAGE),
+            (lookupError: unknown) => showError(lookupError),
+          );
           return;
         }
         // 사용·폐기 기록이 있는 재료의 수량 수정은 fieldErrors 없는 INVALID_INPUT으로 거절된다. 다른 입력 오류와 구분해 안내
@@ -273,16 +274,21 @@ function EditIngredientBody({
           imageSrc={getIngredientImage(ingredient.categoryCode, ingredient.imageUrl)}
           description={describeIngredient(ingredient)}
         />
-        <div className={styles.form}>
+        {/* 단위를 다시 받는 동안은 입력을 막는다(#607 리뷰) */}
+        <fieldset
+          className={styles.form}
+          disabled={unitRecheck.isRechecking}
+          aria-busy={unitRecheck.isRechecking || undefined}
+        >
           <IngredientForm
             draft={draft}
             onChange={setDraft}
             initialSheet={initialSheet}
             resolveUnit={live ? resolveUnit : undefined}
-            keepUnit={live && unitFollowsName === false}
+            keepUnit={live && followsName === false}
             onUnitError={(error) => showError(error)}
           />
-        </div>
+        </fieldset>
       </main>
       <BottomBar>
         <Button disabled={!canSubmit} onClick={handleSubmit}>

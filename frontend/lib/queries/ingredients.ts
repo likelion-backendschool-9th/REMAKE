@@ -43,8 +43,10 @@ export const ingredientKeys = {
   summary: () => [...ingredientKeys.all, "summary"] as const,
   details: () => [...ingredientKeys.all, "detail"] as const,
   detail: (id: number) => [...ingredientKeys.details(), id] as const,
+  /** 단위 조회(API 14) 캐시 전체 */
+  units: () => [...ingredientKeys.all, "unit"] as const,
   unit: (name: string, categoryCode: IngredientUnitCategory) =>
-    [...ingredientKeys.all, "unit", name, categoryCode ?? null] as const,
+    [...ingredientKeys.units(), name, categoryCode ?? null] as const,
 };
 
 type QueryOptions = { enabled?: boolean };
@@ -111,15 +113,25 @@ export function useIngredientUnitResolver() {
 
 /**
  * 단위를 캐시 없이 서버에 다시 묻는다(API 14). 저장이 단위 변경으로 거절됐을 때 쓴다(#607):
- * 캐시에 남은 옛 단위를 다시 쓰면 같은 이유로 또 거절된다
+ * 거절은 화면을 연 뒤 재료 사전이 바뀌었다는 뜻이라, 이 이름뿐 아니라 단위 캐시 전체를 지운다.
+ * 캐시에 남은 옛 단위를 다시 쓰면 같은 이유로 또 거절된다(다른 이름·카테고리로 바꿔도 마찬가지)
  */
 export function useFreshIngredientUnitResolver() {
   const queryClient = useQueryClient();
   const resolveUnit = useIngredientUnitResolver();
   return (name: string, categoryCode: IngredientUnitCategory) => {
-    queryClient.removeQueries({ queryKey: ingredientKeys.unit(name, categoryCode), exact: true });
+    queryClient.removeQueries({ queryKey: ingredientKeys.units() });
     return resolveUnit(name, categoryCode);
   };
+}
+
+/**
+ * 재료 하나(API 13)를 캐시를 거치지 않고 받는다. 수정 화면이 단위 변경으로 거절됐을 때 지금 단위 규칙(unitFollowsName)과
+ * 수량을 고칠 수 있는지(amountEditable)만 알려고 쓴다(#607 리뷰). 화면이 쓰는 상세 캐시는 바꾸지 않아,
+ * 입력과 견주는 기준(처음 받은 값)이 바뀌어 다른 기기의 변경을 덮어쓰는 일이 없다
+ */
+export async function fetchIngredientDetail(id: number): Promise<IngredientDetailData> {
+  return unwrap(await api.GET("/api/v1/user/ingredients/{id}", { params: { path: { id } } }));
 }
 
 /** 목록·요약을 다시 받게 한다. 단위 캐시(API 14)는 사전이 거의 바뀌지 않아 남겨 둔다 */

@@ -45,16 +45,23 @@ export function toUpdateBody(draft: IngredientDraft, saved: IngredientDetail): E
   return body;
 }
 
+/** 이름·카테고리를 바꾸는지. 서버가 단위를 다시 정할 수 있는 수정이다 */
+export function changesUnitSource(body: EditedBody): boolean {
+  return body.name !== undefined || body.categoryCode !== undefined;
+}
+
 /**
- * 이름·카테고리를 바꿀 때만 화면이 보여 준 단위를 confirmedUnit으로 붙인다(#607). 서버가 단위를 다시 정하는 경우라,
- * 화면을 연 뒤 사전 단위가 바뀌었으면 저장하지 않고 거절된다. 다른 값만 바꿀 때는 단위가 바뀌지 않아 붙이지 않는다
+ * 이름·카테고리나 수량을 바꿀 때 화면이 보여 준 단위를 confirmedUnit으로 붙인다(#607).
+ * 이름·카테고리: 서버가 단위를 다시 정하는 경우라, 화면을 연 뒤 사전 단위가 바뀌었으면 거절된다.
+ * 수량: 그 사이 다른 기기에서 이름을 바꿔 단위가 달라졌으면, 본 적 없는 단위로 숫자가 저장되지 않게 거절된다(#607 리뷰).
+ * 보관 위치·소비 기한·가격만 바꿀 때는 단위와 상관없어 붙이지 않는다
  */
 export function withConfirmedUnit(
   body: EditedBody,
   unit: IngredientDraft["unit"],
 ): UpdateIngredientBody {
-  const changesUnitSource = body.name !== undefined || body.categoryCode !== undefined;
-  return changesUnitSource && unit ? { ...body, confirmedUnit: unit } : body;
+  const needsUnit = changesUnitSource(body) || body.amount !== undefined;
+  return needsUnit && unit ? { ...body, confirmedUnit: unit } : body;
 }
 
 const EDIT_FIELD_BY_KEY: Record<keyof EditedBody, EditField> = {
