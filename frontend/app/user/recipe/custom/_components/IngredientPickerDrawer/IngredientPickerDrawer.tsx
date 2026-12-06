@@ -11,7 +11,7 @@ import { ExpiryLabel } from "@/components/ExpiryLabel/ExpiryLabel";
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
 import { formatAmount, getCategoryImage, getStorage } from "@/lib/ingredients";
 
-import type { PickableIngredient } from "../../_lib/custom-recipe";
+import { isPickableIngredient, type PickableIngredient } from "../../_lib/custom-recipe";
 
 import styles from "./IngredientPickerDrawer.module.css";
 
@@ -55,9 +55,7 @@ function PickerBody({
   const selectAllId = useId();
   const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set(defaultIds));
   // 만료 재료와 음료(BEVERAGE)는 레시피 재료로 고를 수 없다. 열 때 넘어온 기본 선택에 섞여 있어도 뺀다
-  const isUnpickable = (item: PickableIngredient) =>
-    item.isExpired === true || item.categoryCode === "BEVERAGE";
-  const pickable = ingredients.filter((item) => !isUnpickable(item));
+  const pickable = ingredients.filter(isPickableIngredient);
   const pickableIds = new Set(pickable.map((item) => item.id));
   const selectedPickable = pickable.filter((item) => selected.has(item.id));
   const isAllSelected = pickable.length > 0 && selectedPickable.length === pickable.length;
@@ -91,7 +89,7 @@ function PickerBody({
           </label>
           <ul className={styles.list}>
             {ingredients.map((ingredient) => {
-              const disabled = isUnpickable(ingredient);
+              const disabled = !isPickableIngredient(ingredient);
               const baseDescription = `${getStorage(ingredient.storage).place} · ${formatAmount(ingredient.amount, ingredient.unit)}`;
               const description =
                 ingredient.categoryCode === "BEVERAGE"
