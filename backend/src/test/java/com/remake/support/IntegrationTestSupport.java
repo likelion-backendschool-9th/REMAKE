@@ -49,6 +49,7 @@ import com.remake.global.security.RateLimitFilter;
 import com.remake.global.security.TestLoginAttributeFilter;
 import com.remake.ingredient.adapter.out.persistence.IngredientCatalogCache;
 import com.remake.mealplan.adapter.out.ai.GeminiMealPlanAdapter;
+import com.remake.notification.application.port.out.LoadNotificationPort;
 import com.remake.share.application.port.in.CheckUserSanctionUseCase;
 import com.remake.share.application.service.AccountBanStatusCache;
 import com.remake.mealplan.application.port.out.MealPlanJobQueuePort;
@@ -183,6 +184,11 @@ public abstract class IntegrationTestSupport {
 	// 영수증 등록의 장바구니 자동 차감. 진짜 구현을 그대로 쓰되 일부 테스트가 실패를 끼워 넣어 롤백을 확인한다.
 	@MockitoSpyBean
 	protected CartDeductionService cartDeductionService;
+
+	// 알림 확인 쿼리. 진짜 구현을 그대로 쓰되, 9시 배치가 "오늘 알림 없음"을 확인한 직후 저장 직후 알림이 먼저 커밋되는 순서를
+	// 끼워 넣는다(#631). 테스트 클래스에서 선언하면 Spring 컨텍스트가 하나 더 떠서 여기 둔다.
+	@MockitoSpyBean
+	protected LoadNotificationPort loadNotificationPort;
 
 	// 레시피 재료 보유 여부. 진짜 구현을 그대로 쓰되, 생성·다시 받기 테스트가 조회 실패를 끼워 넣어 응답이 성공으로 남는지 확인한다.
 	@MockitoSpyBean
