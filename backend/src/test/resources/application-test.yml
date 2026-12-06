@@ -65,6 +65,10 @@ remake:
     api-key: test-gemini-key
     model: test-model
     base-url: http://localhost:1
+  typecast:
+    # 키를 비워 두어 실제 Typecast 호출을 막는다. 접속되지 않는 주소도 함께 넣는다.
+    api-key: ""
+    base-url: http://127.0.0.1:1
   toss:
     # 통합 테스트는 TossPaymentsAdapter를 @MockitoBean으로 바꾸므로 실제 HTTP는 나가지 않는다.
     mock-enabled: false
