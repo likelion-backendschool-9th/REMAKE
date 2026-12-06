@@ -1,20 +1,22 @@
-/* 피그마 3. 입력 > 토글: 44×24, 손잡이 지름 20(흰색), 켬=bg/primary, 끔=border/control(#CFCFCF) */
+/* 피그마 p1.3-설정 on / off 버튼(5777:2661): 32×18, 끔=#EAEAEA(변수 아님), 켬=bg/primary,
+   손잡이 지름 14(흰색, 가장자리 2) + 그림자 x2·blur4·검정 10% */
 .switch {
   position: relative;
   flex: none;
-  width: 2.75rem;
-  height: 1.5rem;
+  width: 2rem;
+  height: 1.125rem;
   padding: 0;
   border: 0;
   border-radius: var(--radius-full);
-  background: var(--color-border-control);
+  background: #eaeaea;
   transition: background-color 0.2s;
 }
 
+/* 누르는 영역을 44×44로 넓힌다(그림은 32×18 그대로) */
 .switch::after {
   content: "";
   position: absolute;
-  inset: -0.625rem 0;
+  inset: -0.8125rem -0.375rem;
 }
 
 .switch[aria-checked="true"] {
@@ -25,15 +27,16 @@
   position: absolute;
   top: 0.125rem;
   left: 0.125rem;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 0.875rem;
+  height: 0.875rem;
   border-radius: var(--radius-full);
   background: #ffffff;
+  box-shadow: 2px 0 4px 0 rgba(0, 0, 0, 0.1);
   transition: transform 0.2s;
 }
 
 .switch[aria-checked="true"] .knob {
-  transform: translateX(1.25rem);
+  transform: translateX(0.875rem);
 }
 
 .switch:disabled {
