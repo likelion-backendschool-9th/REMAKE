@@ -84,7 +84,7 @@ class IngredientApiTest extends IntegrationTestSupport {
 
 ## Reference data
 
-- Reference data (ingredient categories and the ingredient catalog) is inserted only by Flyway migrations. Allergies are the 19 `allergen_code` chips, not catalog rows. The reference tables are listed in `IntegrationTestSupport.REFERENCE_TABLES`, and `TestDatabase` never truncates them.
+- Reference data (ingredient categories, the ingredient catalog and ingredient volume weights) is inserted only by Flyway migrations. Allergies are the 19 `allergen_code` chips, not catalog rows. The reference tables are listed in `IntegrationTestSupport.REFERENCE_TABLES`, and `TestDatabase` never truncates them.
 - When a migration adds a reference table, add the table to the list in the same PR. If you forget, the application fails at startup with `앱이 뜬 직후 행이 있는 테이블: [...]`.
 - Do not add `CASCADE` to the truncate. If it fails with `cannot truncate a table referenced in a foreign key constraint`, a reference table references user data. Fix the schema.
 - The server caches the ingredient catalog in memory (#620, `IngredientCatalogCache`). A test that must change a catalog row with JDBC (for example an image URL) calls `clearIngredientCatalogCache()` right after the update and restores the row before the test ends; otherwise the change is not visible and `TestDatabase` fails the test. `IntegrationTestSupport.cleanUp` clears the cache after every test.
