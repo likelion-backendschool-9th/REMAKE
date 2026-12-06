@@ -530,6 +530,23 @@ One row per payment attempt: the first payment and each monthly auto-payment, su
 | `approved_at` | timestamp |  |  | yes |  | Approval time |
 | `created_at` | timestamp |  |  | no |  | Attempt time |
 
+#### `account_ban_refunds` (Account ban refund work)
+
+V47. Insert one row for each eligible refund in the same transaction as ending the subscription. The worker looks up the Toss order without storing a payment key. Withdrawal still deletes `subscription_payments`. Pending refund work is retained until the full refund has been confirmed.
+
+| Column | Type | Key | Ref | Null | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `order_id` | varchar(64) | PK | | no | | Toss order ID |
+| `user_id` | bigint | FK | users | no | | Internal member ID for the refund event |
+| `amount` | bigint | | | no | | Full refund amount in KRW, positive |
+| `subscribed_days` | bigint | | | no | | Subscription days at the time of the ban |
+| `created_at` | timestamp | | | no | | Time the work was recorded |
+| `next_attempt_at` | timestamp | | | yes | | Next attempt or claim expiry. NULL requires operator reconciliation |
+| `attempts` | integer | | | no | 0 | Number of claims |
+| `claim_id` | uuid | | | yes | | Current worker's claim token |
+
+The worker retries in five minutes after an upstream failure. It makes at most five cancellation attempts and always looks up Toss first, including when it checks the final ambiguous attempt. It stops automatic cancellation 14 days after enqueueing to stay within Toss's 15-day idempotency window. To reconcile, find rows where `next_attempt_at IS NULL` and check their `order_id` in Toss. If a full cancellation is already confirmed, or after operations completes the missing cancellation, set `next_attempt_at` to the current KST timestamp so the worker can confirm the result and remove the row. The worker emits E89 after confirmed success.
+
 ### 7. `ingredient_categories` (Ingredient categories, reference data)
 
 12 categories (image, default storage, default shelf life). Owner 김재연 (2 fridge).
@@ -1132,7 +1149,7 @@ These values appear on screens but have no column. They are computed from the so
 | Subscription start | Toss card registration -> the server issues a billingKey -> on first payment success create `subscriptions` (ACTIVE) and `subscription_payments` (DONE) and set `users.plan` = PREMIUM. If the first payment fails, do not create a subscription and do not insert a `subscription_payments` row (E85 only). Premium limits apply at once (recipes 4 per day, meal plans 4 this month and 7 days) |
 | Subscription renewal | Every early morning, charge ACTIVE subscriptions whose `next_billing_date` is on or before today with the billingKey. On success extend the period by a month (signup day-of-month anchor). On failure end the subscription at once (ENDED, clear `billing_key`, `users.plan` = BASIC); to subscribe again, register a card again (11/24 terms decision; resolves policy ch. 12 item 11) |
 | Subscription cancel | Cancel request sets `status` = CANCELED and `canceled_at`. PREMIUM stays until the day before the next billing date; on that date's early morning do not charge, set ENDED, clear `billing_key`, set `users.plan` = BASIC. Basic limits apply afterwards (counts already used this month still count) |
-| Report handling (operator) | Handle per post. Set all of the post's PENDING reports to DONE and record `result`, `handled_by`, `handled_at`. VIOLATION sets `shared_recipes.status` = HIDDEN and DELETED sets DELETED; both add one `user_sanctions` row at the next step (1st SHARE_BAN 7 days, 2nd SHARE_BAN 30 days, 3rd ACCOUNT_BAN 30 days, 4th ACCOUNT_BAN permanent). NO_ISSUE leaves the post and sanctions unchanged. No pending report -> 409 (already handled). Lock the author's `users` row while deciding the level (`UK(user_id + level)` is the last guard). A new sanction starts at the handling time, not after the previous one. After the 4th ban, VIOLATION and DELETED only change the post. Weekly rewards already granted are not taken back (11/26, PR #292 review) |
+| Report handling (operator) | Handle per post. Set all of the post's PENDING reports to DONE and record `result`, `handled_by`, `handled_at`. VIOLATION sets `shared_recipes.status` = HIDDEN and DELETED sets DELETED; both add one `user_sanctions` row at the next step (1st SHARE_BAN 7 days, 2nd SHARE_BAN 30 days, 3rd ACCOUNT_BAN 30 days, 4th ACCOUNT_BAN permanent). An ACCOUNT_BAN also ends any unfinished subscription at once (#547): 7-day unused → full refund (E89 only); otherwise ENDED with E88 account_banned (clear billing_key, users.plan BASIC). NO_ISSUE leaves the post and sanctions unchanged. No pending report -> 409 (already handled). Lock the author's `users` row while deciding the level (`UK(user_id + level)` is the last guard). A new sanction starts at the handling time, not after the previous one. After the 4th ban, VIOLATION and DELETED only change the post. Weekly rewards already granted are not taken back (11/26, PR #292 review) |
 | Generation count adjustment (operator) | An increase adds an ADMIN_ADJUST row (`remaining` = `amount`, valid one month). A decrease keeps a row with a negative `amount` and `remaining` 0, and subtracts from the remaining reward rows, nearest expiry first (cannot exceed the remaining reward) |
 | Ranking snapshot cleanup (#398) | Every hour at minute 15 KST, delete `shared_ranking_snapshots` with `created_at <= now - 24 hours`; FK cascade deletes items. Expired cursors are rejected even before cleanup. No event |
 | Common | Amounts `numeric(10,3)`, money `bigint` (KRW), time `timestamp` (Korea time), JSON `jsonb`. `created_at` on app-created rows except the photo queue (`requested_at`) and immutable snapshot items (no time column); `updated_at` only on tables whose values change |

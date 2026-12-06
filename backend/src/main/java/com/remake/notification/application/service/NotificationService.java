@@ -86,8 +86,11 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 	@Override
 	@Transactional
 	public Page<Notification> getNotifications(Long userId, Pageable pageable) {
+		// 목록을 먼저 읽어 이번에 열기 전의 읽음 여부(read)를 응답에 담고, 그다음 모두 읽음으로 바꾼다.
+		// 첫 페이지에서 모두 읽음이 되므로 다음 페이지의 알림은 처음 열 때도 읽음으로 온다(후속 #635).
+		Page<Notification> notifications = loadNotificationPort.findByUserId(userId, pageable);
 		saveNotificationPort.markAllUnreadAsRead(userId, LocalDateTime.now(clock));
-		return loadNotificationPort.findByUserId(userId, pageable);
+		return notifications;
 	}
 
 	@Override

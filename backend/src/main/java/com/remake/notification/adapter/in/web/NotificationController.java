@@ -34,7 +34,7 @@ public class NotificationController {
 		return NotificationSummaryResponse.from(getNotificationSummaryUseCase.getSummary(userId));
 	}
 
-	@Operation(summary = "알림 목록", description = "최근 것부터. 이 목록을 불러오면 안 읽은 알림이 모두 읽음이 됩니다.")
+	@Operation(summary = "알림 목록", description = "최근 것부터. read는 이번에 불러오기 전에 이미 읽은 알림인지입니다. 이 목록을 불러오면 안 읽은 알림이 모두 읽음이 됩니다.")
 	@GetMapping
 	public PageResponse<NotificationResponse> list(
 			@LoginUserId Long userId,

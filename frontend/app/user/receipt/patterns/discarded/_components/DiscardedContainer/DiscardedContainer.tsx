@@ -121,6 +121,7 @@ export function DiscardedContainer({
                     <IngredientRow
                       name={item.name}
                       imageSrc={getCategoryImage(item.categoryCode)}
+                      imageFrame="square"
                       description={`${formatMonthDay(item.discardedOn)} 버림`}
                       trailing={
                         item.amount === null || item.amount === undefined ? (
@@ -148,8 +149,8 @@ export function DiscardedContainer({
           <div className={styles.skeleton}>
             <Skeleton width="7rem" height="1.25rem" />
             <Skeleton width="6rem" height="1.875rem" />
-            <Skeleton width="100%" height="2.25rem" />
-            <Skeleton width="100%" height="2.25rem" />
+            <Skeleton width="100%" height="4.125rem" />
+            <Skeleton width="100%" height="4.125rem" />
           </div>
         )}
       </main>
