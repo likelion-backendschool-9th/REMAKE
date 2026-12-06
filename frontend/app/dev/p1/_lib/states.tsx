@@ -5,6 +5,7 @@ import { PRIVACY_POLICY } from "@/lib/legal/privacy-policy";
 import { TERMS_OF_SERVICE } from "@/lib/legal/terms-of-service";
 
 import { SplashContainer } from "../../../_components/SplashContainer/SplashContainer";
+import { OAuthCallbackContainer } from "../../../public/auth/callback/[provider]/_components/OAuthCallbackContainer/OAuthCallbackContainer";
 import { LoginContainer } from "../../../public/auth/login/_components/LoginContainer/LoginContainer";
 import { LegalPageContainer } from "../../../public/legal/_components/LegalPageContainer/LegalPageContainer";
 import { AllergiesContainer } from "../../../user/onboarding/allergies/_components/AllergiesContainer/AllergiesContainer";
@@ -60,6 +61,18 @@ export const P1_STATES: PreviewState[] = [
     label: "개인정보 처리방침",
     route: "/public/legal/privacy-policy",
     render: () => <LegalPageContainer document={PRIVACY_POLICY} />,
+  },
+  {
+    slug: "login-callback",
+    label: "로그인 중 (처음 로그인·온보딩 전, 가운데 스피너)",
+    route: "/public/auth/callback/kakao",
+    render: () => <OAuthCallbackContainer />,
+  },
+  {
+    slug: "login-callback-home",
+    label: "로그인 중 (온보딩을 마친 계정이 로그인한 기기, 냉장고 스켈레톤)",
+    route: "/public/auth/callback/kakao",
+    render: () => <OAuthCallbackContainer initialOpensHome />,
   },
   {
     slug: "onboarding-household",

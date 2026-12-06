@@ -99,12 +99,12 @@ app/user/fridge/ingredients/
 ```
 
 1. **private 폴더.** `_`로 시작하는 폴더는 Next.js private 폴더라서 라우트가 되지 않습니다. 라우트의 화면 외 코드는 모두 `_components/`, `_hooks/`, `_lib/`에 둡니다. 이 안에 `page.tsx`나 `route.ts`를 두지 않습니다.
-2. **라우트 단위 고립.** 라우트는 자기 폴더와 상위 라우트 폴더의 코로케이션 코드만 import할 수 있습니다 (예: `app/user/fridge/ingredients/[id]/edit`는 `app/user/fridge/ingredients/_components`를 쓸 수 있음). 형제 라우트나 관련 없는 라우트의 코드는 import하지 않습니다.
+2. **라우트 단위 고립.** 라우트는 자기 폴더와 상위 라우트 폴더의 코로케이션 코드만 import할 수 있습니다 (예: `app/user/fridge/ingredients/[id]/edit`는 `app/user/fridge/ingredients/_components`를 쓸 수 있음). 형제 라우트나 관련 없는 라우트의 코드는 import하지 않습니다. `app/dev/`(7번 규칙) 말고 예외가 하나 더 있습니다(2026-12-05 사용자 결정): 소셜 로그인에서 돌아오는 화면(`app/public/auth/callback/[provider]`)은 `app/user/fridge/ingredients/_components`의 `FridgeContainer`를 가져와 `loadingOnly`(API를 부르지 않음)로 그립니다. 로그인 API 1을 기다리는 동안의 모습이 곧 도착할 냉장고 스켈레톤과 똑같아 보이게 하기 위해서입니다. 스켈레톤은 냉장고로 갈 것 같을 때만 보입니다: 이 기기에서 온보딩을 마친 계정이 로그인한 적이 있고(`lib/auth/onboarded-login.ts`) `?next=`가 없을 때입니다. 그 밖(처음 로그인, 온보딩, `?next=`로 돌아감, 네이버 재인증 계정 삭제)에는 가운데 스피너를 보입니다. 다른 라우트 간 import는 묻지 않고 더하지 않습니다.
 3. **컴포넌트 단위 고립.** 컴포넌트마다 폴더 하나를 두고 `.tsx`, `.module.css`, 그 컴포넌트만 쓰는 훅·유틸을 함께 둡니다. 다른 컴포넌트의 CSS Module이나 내부 파일을 import하지 않습니다.
 4. **공유되면 올리기.** 관련 없는 두 라우트가 같은 코드를 필요로 하면 위로 올립니다 — UI 컴포넌트 → `components/<이름>/`, React 훅 → `hooks/`, queryKey와 Query 훅 → `lib/queries/<도메인>.ts`, 그 밖의 함수 → `lib/`. 공용 코드는 특정 페이지를 알면 안 됩니다.
 5. **import 경로.** 코로케이션 코드는 상대 경로(`./_components/...`, `../_lib/...`)로, 공용 코드는 `@/`(`@/components/Button`)로 import합니다. `@/app/...`에서는 import하지 않습니다 (ESLint로 막음).
 6. **화면 컨테이너.** 화면마다 최상위 컴포넌트 하나를 `<화면>Container`라는 이름으로 그 라우트의 `_components/`에 둡니다 (예: `LoginContainer`). `page.tsx`는 `metadata`를 내보내고 그 컨테이너만 그립니다. `...Screen` 이름은 쓰지 않습니다. 손으로 만들기 번거로운 상태(저장된 값, 열린 드로워)는 기본값이 있는 컨테이너 props로 받아서 개발용 미리보기(7번)가 그릴 수 있게 합니다. 실제 라우트는 기본값을 씁니다.
-7. **개발용 미리보기(`app/dev/`).** `/dev/p<N>`은 피그마 영역 하나의 상태 목록이고, `/dev/p<N>/<상태>`는 화면 컨테이너에 props를 넘겨 상태 하나를 그립니다. `app/dev/` 아래 모든 페이지는 `env.isDev`가 아니면 `notFound()`를 불러서 운영에서는 404입니다. 이 폴더만 2번 규칙의 예외로, 라우트의 컨테이너(와 그 `_lib` 타입·예시 값)를 상대 경로로 import할 수 있습니다. 다른 곳에서 `app/dev/`를 import하지 않습니다. 컨테이너 기본값은 API를 붙이기 전 실제 라우트가 보일 값으로, 빈 값이거나 서버 값이면 불러오는 중 상태입니다. 예시 값(피그마 그대로의 값)은 `app/dev/`에서만 넘기고 컨테이너 기본값으로 쓰지 않습니다. `dev`는 개발 서버에 배포되기 때문입니다. 운영에서는 `generateStaticParams`가 자리표시 값 하나만 돌려줘서(Cache Components에서는 빈 배열이 빌드 오류) 미리보기 경로를 만들지 않습니다.
+7. **개발용 미리보기(`app/dev/`).** `/dev/p<N>`은 피그마 영역 하나의 상태 목록이고, `/dev/p<N>/<상태>`는 화면 컨테이너에 props를 넘겨 상태 하나를 그립니다. `app/dev/` 아래 모든 페이지는 `env.isDev`가 아니면 `notFound()`를 불러서 운영에서는 404입니다. 2번 규칙에 적은 소셜 로그인 돌아오는 화면 말고는 이 폴더만 2번 규칙의 예외로, 라우트의 컨테이너(와 그 `_lib` 타입·예시 값)를 상대 경로로 import할 수 있습니다. 다른 곳에서 `app/dev/`를 import하지 않습니다. 컨테이너 기본값은 API를 붙이기 전 실제 라우트가 보일 값으로, 빈 값이거나 서버 값이면 불러오는 중 상태입니다. 예시 값(피그마 그대로의 값)은 `app/dev/`에서만 넘기고 컨테이너 기본값으로 쓰지 않습니다. `dev`는 개발 서버에 배포되기 때문입니다. 운영에서는 `generateStaticParams`가 자리표시 값 하나만 돌려줘서(Cache Components에서는 빈 배열이 빌드 오류) 미리보기 경로를 만들지 않습니다.
 
 공용 컴포넌트 구성:
 
@@ -148,7 +148,7 @@ components/Button/
 | `/public/auth/login`                         | p1 로그인                         | 카카오·네이버·구글, "최근 로그인" 말풍선, 이용 약관·개인정보 처리방침 링크 |
 | `/public/legal/terms-of-service`             | 이용 약관                         | 로그인 없이 여는 공개 페이지. 구글 로그인 동의 화면에 넣는 주소            |
 | `/public/legal/privacy-policy`               | 개인정보 처리방침                 | 로그인 없이 여는 공개 페이지. 구글 로그인 동의 화면에 넣는 주소            |
-| `/public/auth/callback/[provider]`           | (화면 없음)                       | 소셜 인증 되돌아오는 주소. API 1(로그인) 또는 API 10(네이버 재인증) 호출   |
+| `/public/auth/callback/[provider]`           | (화면 없음)                       | 소셜 인증 되돌아오는 주소. API 1(로그인) 또는 API 10(네이버 재인증) 호출. 기다리는 화면: §3.1 2번 |
 | `/user/onboarding/household`                 | p1.1 가구원 수                    | 1~50, 숫자만. 입력 전 "다음" 비활성. 온보딩을 마친 회원은 냉장고로(#443)   |
 | `/user/onboarding/allergies`                 | p1.2 알레르기 선택                | 칩 19개, 0개 가능. 온보딩 값 두 개를 한 번에 저장(API 4). 온보딩을 마친 회원은 냉장고로(#443) |
 | `/user/setting/profile`                      | p1.3 설정                         | 로그아웃 모달, 계정 삭제 모달, 사이트맵 드로워가 이 화면 안                |

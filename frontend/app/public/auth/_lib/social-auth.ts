@@ -9,11 +9,13 @@ import { deleteAccount } from "@/lib/auth/account-deletion";
 import { HOME_PATH, LOGIN_PATH, ONBOARDING_PATH } from "@/lib/auth/login-redirect";
 import {
   callbackRedirectUri,
+  peekPendingOAuth,
   type PendingOAuth,
   type SocialProvider,
   startOAuth,
   takePendingOAuth,
 } from "@/lib/auth/oauth";
+import { hasOnboardedLogin, setOnboardedLogin } from "@/lib/auth/onboarded-login";
 import { saveRecentProvider } from "@/lib/auth/recent-provider";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { setEventsAuthenticated } from "@/lib/events";
@@ -42,6 +44,35 @@ export type SocialCallbackParams = {
 };
 
 let inflight: { key: string; promise: Promise<SocialLoginResult> } | null = null;
+let homeGuess: { key: string; value: boolean } | null = null;
+
+function callbackKey(provider: SocialProvider, params: SocialCallbackParams) {
+  return `${provider}:${params.code ?? ""}:${params.state ?? ""}:${params.error ?? ""}`;
+}
+
+/**
+ * 로그인(API 1)을 마치면 냉장고로 바로 갈 것 같은지. 돌아오는 화면이 기다리는 동안 냉장고 스켈레톤을 보일지 정한다.
+ * 이 기기에서 온보딩을 마친 계정이 로그인한 적 있고(onboarded-login), 돌아갈 주소(?next=) 없는 로그인일 때만 true.
+ * 처음 로그인(온보딩으로 감)·원래 화면으로 돌아감·취소·네이버 재인증 계정 삭제는 false(스피너).
+ * 남겨 둔 인증 정보는 로그인하며 지우므로, 처음 물을 때 정한 값을 같은 code 동안 그대로 돌려준다.
+ * 화면이 묻는 때와 completeSocialLogin이 지우는 때의 순서와 상관없이 같은 답이 나온다.
+ */
+export function expectsHomeAfterLogin(
+  provider: SocialProvider,
+  params: SocialCallbackParams,
+): boolean {
+  const key = callbackKey(provider, params);
+  if (homeGuess?.key !== key) {
+    const { code, state, error } = params;
+    const pending =
+      error || !code || !hasOnboardedLogin() ? null : peekPendingOAuth(provider, state);
+    homeGuess = {
+      key,
+      value: pending?.purpose === "login" && (pending.next ?? HOME_PATH) === HOME_PATH,
+    };
+  }
+  return homeGuess.value;
+}
 
 /**
  * 돌아온 code로 로그인한다(API 1). 같은 code로 두 번 불려도(개발 모드의 effect 두 번 실행) 요청은 한 번만 보낸다.
@@ -54,8 +85,10 @@ export function completeSocialLogin(
   provider: SocialProvider,
   params: SocialCallbackParams,
 ): Promise<SocialLoginResult> {
-  const key = `${provider}:${params.code ?? ""}:${params.state ?? ""}:${params.error ?? ""}`;
+  const key = callbackKey(provider, params);
   if (inflight?.key === key) return inflight.promise;
+  // 남겨 둔 인증 정보를 지우기 전에 기다리는 모양을 정해 둔다
+  expectsHomeAfterLogin(provider, params);
   const promise = runSocialCallback(provider, params);
   inflight = { key, promise };
   return promise;
@@ -90,6 +123,8 @@ async function runSocialLogin(
       }),
     );
     saveRecentProvider(provider);
+    // 다음 로그인 때 기다리는 동안 냉장고 스켈레톤을 보일지 정한다(온보딩 전 계정이면 지운다)
+    setOnboardedLogin(onboardingCompleted);
     // 테스터는 소셜 로그인을 하지 않으므로, 이 브라우저는 더 이상 테스트 중이 아니다(#577)
     clearTestSession();
     // 로그인 직후 첫 이동·새로고침에서도 떠날 때(keepalive) 이벤트 큐를 먼저 빼게 한다(테스트 계정 로그인과 같다)

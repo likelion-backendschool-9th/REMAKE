@@ -1,4 +1,4 @@
-/* 소셜 인증에서 돌아와 로그인하는 잠깐: 화면 가운데 로딩만(피그마 없음) */
+/* 소셜 인증에서 돌아와 로그인하는 잠깐: 화면 가운데 로딩(피그마 없음) */
 .main {
   display: flex;
   flex: 1;
@@ -7,4 +7,18 @@
   width: 100%;
   min-height: 100dvh;
   background: var(--color-bg-surface);
+}
+
+/* 곧 냉장고로 갈 때: 냉장고 화면(헤더·main)이 페이지에 바로 놓인 것처럼 감싸는 상자를 없앤다 */
+.home {
+  display: contents;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

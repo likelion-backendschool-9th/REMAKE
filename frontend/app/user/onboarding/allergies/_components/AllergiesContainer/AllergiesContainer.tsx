@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/Button/Button";
 import type { AllergenCode } from "@/lib/allergens";
 import { HOME_PATH, ONBOARDING_PATH } from "@/lib/auth/login-redirect";
+import { setOnboardedLogin } from "@/lib/auth/onboarded-login";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
@@ -63,6 +64,7 @@ export function AllergiesContainer({
         onSuccess: () => {
           track("onboarding_step_completed", { onboarding_step: "allergy" });
           clearOnboardingDraft();
+          setOnboardedLogin(true);
           // 뒤로 가기로 다시 완료 화면에 오지 않게 바꿔 끼운다
           router.replace(HOME_PATH);
         },
