@@ -41,4 +41,9 @@ public class IngredientCatalogService implements GetIngredientCatalogUseCase {
 		}
 		return loadIngredientCatalogPort.loadByName(name.strip());
 	}
+
+	@Override
+	public List<IngredientCatalogItem> findCatalogItemsByNames(Collection<String> names) {
+		return loadIngredientCatalogPort.loadByNames(names);
+	}
 }

@@ -9,7 +9,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
@@ -21,7 +23,6 @@ import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.ingredient.application.port.in.GetIngredientCatalogUseCase;
 import com.remake.ingredient.application.port.in.GetIngredientCategoriesUseCase;
-import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase;
 import com.remake.ingredient.domain.IngredientCatalogItem;
 import com.remake.receipt.application.port.in.AnalyzeReceiptImageUseCase;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase.Volume;
@@ -53,7 +54,6 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 	private final Clock clock;
 	private final GetIngredientCatalogUseCase catalog;
 	private final GetIngredientCategoriesUseCase categories;
-	private final ResolveIngredientUnitUseCase ingredientUnits;
 	private final FindDuplicateReceiptPort duplicateReceipts;
 	private final OcrReceiptItemParser itemParser = new OcrReceiptItemParser();
 
@@ -104,10 +104,15 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 	}
 
 	private List<ScannedItem> matchFood(List<Item> items, OcrReceiptHeader header, long started) {
+		var candidatesByItem = items.stream().map(ReceiptImageAnalysisService::catalogCandidates).toList();
+		var lookupNames = candidatesByItem.stream().flatMap(List::stream).distinct().toList();
+		var catalogEntriesByName = catalog.findCatalogItemsByNames(lookupNames).stream()
+				.collect(Collectors.toMap(IngredientCatalogItem::name, Function.identity()));
 		var matched = new HashMap<Integer, IngredientCatalogItem>();
 		var unmatched = new ArrayList<Integer>();
 		for (int index = 0; index < items.size(); index++) {
-			var entry = findCatalogItem(items.get(index));
+			var entry = candidatesByItem.get(index).stream()
+					.filter(catalogEntriesByName::containsKey).map(catalogEntriesByName::get).findFirst();
 			if (entry.isPresent()) {
 				matched.put(index, entry.get());
 			} else {
@@ -228,26 +233,27 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 		return ambiguous ? suggestedName : best;
 	}
 
-	private Optional<IngredientCatalogItem> findCatalogItem(Item item) {
+	private static List<String> catalogCandidates(Item item) {
+		String name = item.name();
 		String baseName = item.nameWithoutPackageVolume();
-		var match = catalog.findCatalogItemByName(item.name());
-		if (match.isEmpty() && !baseName.equals(item.name())) {
-			match = catalog.findCatalogItemByName(baseName);
+		var names = new ArrayList<String>(3);
+		names.add(name.strip());
+		if (!baseName.equals(name)) {
+			names.add(baseName.strip());
 		}
-		if (match.isEmpty()) {
-			String alias = ReceiptIngredientAliases.resolve(baseName);
-			if (alias != null) {
-				match = catalog.findCatalogItemByName(alias);
-			}
+		String alias = ReceiptIngredientAliases.resolve(baseName);
+		if (alias != null) {
+			names.add(alias);
 		}
-		return match;
+		return names;
 	}
 
 	private ScannedItem toScannedItem(Item item, IngredientCatalogItem entry, OcrReceiptHeader header) {
 		var category = categories.getIngredientCategory(entry.categoryId());
 		var expirationDate = header.purchasedOn() == null ? null
 				: header.purchasedOn().plusDays(category.defaultShelfLifeDays());
-		var unit = ingredientUnits.resolveUnit(entry.name(), category.code());
+		// 이미 이름이 일치한 사전 행이므로 단위 조회를 다시 하지 않는다.
+		var unit = entry.unit();
 		var parsedVolume = item.volume();
 		var volume = parsedVolume == null ? null : new Volume(parsedVolume.amount(), parsedVolume.unit(),
 				VolumeScope.valueOf(parsedVolume.scope().name()));
