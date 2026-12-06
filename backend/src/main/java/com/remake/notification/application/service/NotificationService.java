@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -105,11 +104,15 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 			if (loadNotificationPort.existsExpirySoonOnDate(item.userId(), item.ingredientId(), today)) {
 				continue;
 			}
+			// 위 확인 뒤 저장 직후 알림(#621)이 같은 재료를 먼저 커밋할 수 있다. 그 건만 건너뛰고 이벤트도 남기지 않는다.
+			// 예외로 처리하면 배치 트랜잭션 전체(다른 재료·회원 알림)가 롤백되므로 ON CONFLICT로 넘긴다
 			Notification created = Notification.createExpirySoon(
 					item.userId(),
 					item.ingredientId(),
 					NotificationMessages.expirySoon(item.name()));
-			saveAndTrack(created, NotificationType.EXPIRY_SOON, 1);
+			if (saveNotificationPort.saveExpirySoonIfAbsent(created)) {
+				trackNotificationSent(created.userId(), NotificationType.EXPIRY_SOON, 1);
+			}
 		}
 
 		List<ExpiredIngredientCount> expiredCounts = getExpiryAlertIngredientsUseCase.getExpiredIngredientCounts();
@@ -162,10 +165,6 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 			try {
 				expirySoonNotificationWriter.createIfAbsent(item, seed);
 			}
-			catch (DataIntegrityViolationException e) {
-				// 같은 순간 배치나 다른 요청이 먼저 만든 경우(하루 1건 고유 인덱스). 이미 알림이 있으므로 건너뛴다
-				log.debug("임박 알림 이미 있음 ingredientId={}", item.ingredientId());
-			}
 			catch (RuntimeException e) {
 				log.warn("등록 직후 임박 알림 생성 실패 ingredientId={}", item.ingredientId(), e);
 			}
@@ -215,13 +214,17 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 
 	private void saveAndTrack(Notification notification, NotificationType type, long batchCount) {
 		saveNotificationPort.save(notification);
+		trackNotificationSent(notification.userId(), type, batchCount);
+	}
+
+	private void trackNotificationSent(Long userId, NotificationType type, long batchCount) {
 		eventTracker.track(
 				EventName.NOTIFICATION_SENT,
 				null,
 				Map.of(
 						"notification_type", type.eventValue(),
 						"batch_count", batchCount),
-				EventTrackCommand.ofUser(notification.userId()));
+				EventTrackCommand.ofUser(userId));
 	}
 
 	private void trackIngredientExpired(ExpiredIngredient item) {

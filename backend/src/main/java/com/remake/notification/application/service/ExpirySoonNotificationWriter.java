@@ -23,8 +23,8 @@ import com.remake.user.domain.User;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 등록·기한 변경 직후 임박 알림 한 건 저장(#621). 재료마다 새 트랜잭션이라 한 건이 하루 1건 고유 인덱스에 걸려도
- * 다른 재료 알림은 저장된다. 커밋 뒤(afterCommit)에 불리므로 원래 트랜잭션에 합류하지 않도록 REQUIRES_NEW를 쓴다.
+ * 등록·기한 변경 직후 임박 알림 한 건 저장(#621). 재료마다 새 트랜잭션이다. 같은 순간 배치나 다른 요청이 먼저 만들었으면
+ * 하루 1건 고유 인덱스에서 건너뛴다(ON CONFLICT). 커밋 뒤(afterCommit)에 불리므로 원래 트랜잭션에 합류하지 않도록 REQUIRES_NEW를 쓴다.
  * 문구·확인·이벤트는 09:00 배치({@link NotificationService#runExpiryNotificationBatch()})와 같다.
  */
 @Component
@@ -37,7 +37,7 @@ class ExpirySoonNotificationWriter {
 	private final EventTracker eventTracker;
 	private final Clock clock;
 
-	/** 만들었으면 true. 알림을 끈 회원이거나 오늘 알림이 이미 있으면 false. 동시에 만든 배치와 겹치면 고유 인덱스 예외가 난다 */
+	/** 만들었으면 true. 알림을 끈 회원이거나 오늘 알림이 이미 있으면(동시에 다른 쪽이 먼저 만든 경우 포함) false */
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
 	public boolean createIfAbsent(ExpiringIngredient item, boolean seed) {
 		boolean enabled = getUserUseCase.getUser(item.userId())
@@ -50,8 +50,10 @@ class ExpirySoonNotificationWriter {
 		if (loadNotificationPort.existsExpirySoonOnDate(item.userId(), item.ingredientId(), LocalDate.now(clock))) {
 			return false;
 		}
-		saveNotificationPort.save(Notification.createExpirySoon(
-				item.userId(), item.ingredientId(), NotificationMessages.expirySoon(item.name())));
+		if (!saveNotificationPort.saveExpirySoonIfAbsent(Notification.createExpirySoon(
+				item.userId(), item.ingredientId(), NotificationMessages.expirySoon(item.name())))) {
+			return false;
+		}
 		eventTracker.track(
 				EventName.NOTIFICATION_SENT,
 				null,
