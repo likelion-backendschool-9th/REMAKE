@@ -229,7 +229,7 @@
 
 /* ===== 영수증 ===== */
 
-/* 촬영 카드: 실제 카드와 같은 자리·여백(높이 75, 글 위 19·옆 15, 줄 사이 5)에 흰 바탕 + 카메라 그림 63(오른쪽 14·위 6) */
+/* 촬영 카드: 실제 카드와 같은 자리·여백(높이 75, 글 위 19·옆 15, 줄 사이 5)에 흰 바탕 + 카메라 그림 63(오른쪽 16·위 8) */
 .scan {
   display: flex;
   flex-direction: column;
@@ -256,8 +256,8 @@
 
 .scanImage {
   position: absolute;
-  top: 6px;
-  right: 14px;
+  top: 0.5rem;
+  right: 1rem;
   width: 63px;
   height: 63px;
 }

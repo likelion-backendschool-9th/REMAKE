@@ -256,16 +256,26 @@
   padding: 1.875rem var(--layout-gutter);
 }
 
-/* 촬영 카드(글래스): 높이 75, radius 14, 글 위 19·옆 15·아래 14, 줄 사이 5 */
+/* 촬영 카드(글래스, 흰색 40%): 높이 75, radius 14, 글 위 19·옆 15·아래 14, 줄 사이 5. 카메라 그림 63(오른쪽 16·위 8) */
 .receiptScan {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 0.3125rem;
   min-height: 4.6875rem;
   padding: 1.1875rem 0.9375rem 0.875rem;
   border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.4);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+.receiptScanImage {
+  position: absolute;
+  top: 0.5rem;
+  right: 1rem;
+  width: 3.9375rem;
+  height: 3.9375rem;
 }
 
 .receiptScanLabel {

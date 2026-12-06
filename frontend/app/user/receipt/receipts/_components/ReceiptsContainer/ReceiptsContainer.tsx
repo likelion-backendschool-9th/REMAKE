@@ -82,6 +82,14 @@ export function ReceiptsContainer({
           <button type="button" onClick={openCamera} className={styles.scan}>
             <span className={styles.scanLabel}>쉽고 빠르게 재료 담기</span>
             <span className={styles.scanTitle}>영수증으로 재료 등록 하기</span>
+            <Image
+              src="/images/receipt/scan-camera.webp"
+              alt=""
+              width={63}
+              height={63}
+              className={styles.scanImage}
+              priority
+            />
           </button>
 
           <section className={styles.tools} aria-label="영수증 도구">

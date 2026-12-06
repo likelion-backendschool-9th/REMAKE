@@ -276,7 +276,7 @@ const RECEIPT_CONTENT = (
         <span className={styles.scanTitle}>영수증으로 재료 등록 하기</span>
         <Image
           loading="eager"
-          src="/images/coach-mark/scan-camera.webp"
+          src="/images/receipt/scan-camera.webp"
           alt=""
           width={63}
           height={63}

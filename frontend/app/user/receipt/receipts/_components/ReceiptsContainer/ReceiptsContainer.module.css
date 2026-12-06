@@ -15,16 +15,19 @@
   padding: 1.875rem var(--layout-gutter);
 }
 
-/* 촬영 카드(글래스): 높이 75, radius 14, 흰색 8% + 그림자, 글 위 19·옆 15·아래 14, 줄 사이 5 */
+/* 촬영 카드(글래스, 피그마 6480:10004): 높이 75, radius 14, 흰색 40% + 그림자, 글 위 19·옆 15·아래 14, 줄 사이 5.
+   오른쪽에 카메라 그림 63(오른쪽 16·위 8) */
 .scan {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.3125rem;
   min-height: 4.6875rem;
   padding: 1.1875rem 0.9375rem 0.875rem;
+  overflow: hidden;
   border: 0;
   border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.4);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
   text-decoration: none;
   text-align: left;
@@ -33,6 +36,15 @@
 .scan:focus-visible {
   outline: 2px solid var(--color-brand-primary);
   outline-offset: 2px;
+}
+
+.scanImage {
+  position: absolute;
+  top: 0.5rem;
+  right: 1rem;
+  width: 3.9375rem;
+  height: 3.9375rem;
+  pointer-events: none;
 }
 
 /* "쉽고 빠르게 재료 담기": Regular 12·text/body·자간 0.24 */
