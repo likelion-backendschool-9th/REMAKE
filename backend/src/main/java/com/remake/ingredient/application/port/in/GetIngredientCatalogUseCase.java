@@ -18,6 +18,9 @@ public interface GetIngredientCatalogUseCase {
 	/** id로 읽는다. 없는 id는 결과에 없으니 호출한 쪽이 개수를 비교해 알맞은 오류로 바꾼다. */
 	List<IngredientCatalogItem> getCatalogItemsByIds(Collection<Long> ids);
 
+	/** 이름이 정확히 같은 항목들을 한 번에 읽는다. 없는 이름은 결과에 없다. */
+	List<IngredientCatalogItem> getCatalogItemsByNames(Collection<String> names);
+
 	/** 이름이 정확히 같은 항목(앞뒤 공백 무시). 사전에 없으면 빈 값이다. 단위를 정하려면 이 메서드가 아니라 ResolveIngredientUnitUseCase를 쓴다. */
 	Optional<IngredientCatalogItem> findCatalogItemByName(String name);
 }
