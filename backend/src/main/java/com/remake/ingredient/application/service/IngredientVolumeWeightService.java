@@ -18,7 +18,7 @@ import com.remake.ingredient.domain.IngredientCatalogItem;
 
 import lombok.RequiredArgsConstructor;
 
-/** 사전 재료 이름 → g/ml 조회(#610). 이름은 사전 캐시로 id를 찾고, g/ml은 환산표에서 한 번에 읽는다. */
+/** 사전 재료 이름 → g/ml 조회(#610). 이름은 사전 캐시로 id를 찾고, g/ml은 서버 메모리에 둔 환산표에서 찾는다(DB를 다시 읽지 않음). */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
