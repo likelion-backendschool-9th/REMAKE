@@ -35,28 +35,47 @@
   padding: 1.875rem var(--layout-gutter) 2.0625rem;
 }
 
-.ice {
+/* 꾸밈 그림(FridgeHero와 같은 값): 그림 가운데 좌표. 바나나는 왼쪽, 마늘은 가운데, 나머지는 오른쪽 끝 기준 */
+.decorations {
   position: absolute;
   inset: 0;
 }
 
-.iceItem {
+.decoration {
   position: absolute;
   max-width: none;
   height: auto;
-  transform: translate(-50%, -50%) rotate(var(--rotate));
+  transform: translate(-50%, -50%) rotate(var(--rotate)) scaleY(var(--flip, 1));
 }
 
-.iceItem[data-ice="1"] {
-  --rotate: -32.91deg;
+.decoration[data-decoration="banana"] {
+  --rotate: 176.09deg;
+  --flip: -1;
 
-  top: 4.1375rem;
-  left: calc(100% + 0.369rem);
-  width: 23.25rem;
-  opacity: 0.52;
+  top: 12.6878rem;
+  left: 4.4378rem;
+  width: 13.75rem;
 }
 
-.iceItem[data-ice="2"] {
+.decoration[data-decoration="apple"] {
+  --rotate: -18.27deg;
+
+  top: 4.1553rem;
+  left: calc(100% - 1.7822rem);
+  width: 12.319rem;
+  opacity: 0.82;
+}
+
+.decoration[data-decoration="broccoli"] {
+  --rotate: 21.09deg;
+
+  top: 2.4769rem;
+  left: calc(100% - 8.2106rem);
+  width: 3.557rem;
+  opacity: 0.5;
+}
+
+.decoration[data-decoration="ice-large"] {
   --rotate: 62.23deg;
 
   top: 11.7875rem;
@@ -64,7 +83,7 @@
   width: 6.1rem;
 }
 
-.iceItem[data-ice="3"] {
+.decoration[data-decoration="ice-small"] {
   --rotate: -62.23deg;
 
   top: 9.056rem;
@@ -73,13 +92,13 @@
   opacity: 0.3;
 }
 
-.iceItem[data-ice="4"] {
-  --rotate: -75.17deg;
+.decoration[data-decoration="garlic"] {
+  --rotate: -13.64deg;
 
-  top: 12.44rem;
-  left: 0.794rem;
-  width: 8.764rem;
-  opacity: 0.32;
+  top: 5.2094rem;
+  left: calc(50% + 3.8969rem);
+  width: 1.8998rem;
+  opacity: 0.1;
 }
 
 .fridgeCopy {
@@ -90,22 +109,15 @@
   gap: 0.9375rem;
 }
 
+/* #121212: 피그마 값(FridgeHero와 같음) */
 .fridgeTitle {
-  color: var(--color-text-title);
-  font: 500 1.125rem / normal var(--font-family-base);
+  color: #121212;
+  font: 600 1.125rem / normal var(--font-family-base);
 }
 
 .fridgeLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3125rem;
-  color: var(--color-text-body);
-  font: 400 0.875rem / normal var(--font-family-base);
-}
-
-.fridgeLink svg {
-  width: 1rem;
-  height: 1rem;
+  color: var(--color-text-title);
+  font: 500 0.875rem / normal var(--font-family-base);
 }
 
 /* ExpirySummary: 글래스(흰색 8% + 그림자), radius/lg, 여백 10/12. 점 6 + Remake/assist, 아래 8에 Remake/header */

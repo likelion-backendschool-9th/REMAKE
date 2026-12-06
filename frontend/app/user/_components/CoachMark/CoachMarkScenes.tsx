@@ -102,22 +102,32 @@ export function SceneIngredientRow({ row }: { row: (typeof FRIDGE_ROWS)[number] 
   );
 }
 
-/** 냉장고(FridgeContainer): 위쪽 문구·얼음·요약 카드(bg/section) + 아래 흰 목록이 화면 끝까지 */
+/** 냉장고 위쪽 꾸밈 그림(FridgeHero와 같은 그림·순서. 위치는 CSS data-decoration) */
+const FRIDGE_DECORATIONS = [
+  { name: "banana", src: "/images/fridge/banana.webp", size: 220 },
+  { name: "apple", src: "/images/fridge/apple.webp", size: 197 },
+  { name: "broccoli", src: "/images/fridge/broccoli.webp", size: 57 },
+  { name: "ice-large", src: "/images/fridge/ice.webp", size: 98 },
+  { name: "ice-small", src: "/images/fridge/ice.webp", size: 58 },
+  { name: "garlic", src: "/images/fridge/garlic.webp", size: 30 },
+] as const;
+
+/** 냉장고(FridgeContainer·FridgeHero): 위쪽 문구·꾸밈 그림·요약 카드(bg/section) + 아래 흰 목록이 화면 끝까지 */
 function FridgeScene() {
   return (
     <div className={styles.fridge}>
       <div className={styles.fridgeHero}>
-        <div className={styles.ice}>
-          {[1, 2, 3, 4].map((n) => (
+        <div className={styles.decorations}>
+          {FRIDGE_DECORATIONS.map((item) => (
             <Image
-              key={n}
+              key={item.name}
               loading="eager"
-              src="/images/fridge/ice.webp"
+              src={item.src}
               alt=""
-              width={372}
-              height={372}
-              className={styles.iceItem}
-              data-ice={n}
+              width={item.size}
+              height={item.size}
+              className={styles.decoration}
+              data-decoration={item.name}
             />
           ))}
         </div>
@@ -127,10 +137,7 @@ function FridgeScene() {
             <br />
             4개 있어요
           </p>
-          <span className={styles.fridgeLink}>
-            AI를 활용해 레시피 생성하기
-            <ArrowRightIcon />
-          </span>
+          <span className={styles.fridgeLink}>AI를 사용해 레시피 생성하기</span>
         </div>
         <div className={styles.summary}>
           {SUMMARY.map((cell) => (
