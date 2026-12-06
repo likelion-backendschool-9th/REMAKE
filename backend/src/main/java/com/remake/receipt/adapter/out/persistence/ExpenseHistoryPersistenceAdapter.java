@@ -2,6 +2,7 @@ package com.remake.receipt.adapter.out.persistence;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.List;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -22,13 +23,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class ExpenseHistoryPersistenceAdapter implements LoadExpenseHistoryPort, ManualIngredientExpensePort {
 
-	private final JdbcClient jdbc;
-
-	@Override
-	public List<Entry> findBetween(Long userId, LocalDate from, LocalDate to) {
-		return jdbc.sql("""
-				SELECT e.purchased_on, e.name, c.code, c.image_url, e.storage, e.amount, e.unit, e.price
-				  FROM (
+	private static final String EXPENSE_ENTRIES = """
 				    SELECT r.purchased_on, i.category_id, i.name, i.storage, i.amount, i.unit, i.price,
 				           0 AS source_order, i.id AS item_id
 				      FROM receipts r JOIN receipt_items i ON i.receipt_id = r.id
@@ -40,9 +35,19 @@ class ExpenseHistoryPersistenceAdapter implements LoadExpenseHistoryPort, Manual
 				      FROM manual_ingredient_expenses m
 				     WHERE m.user_id = :userId AND m.created_at >= :fromTime AND m.created_at < :toTime
 					       AND m.price IS NOT NULL
+				""";
+
+	private final JdbcClient jdbc;
+
+	@Override
+	public List<Entry> findBetween(Long userId, LocalDate from, LocalDate to) {
+		return jdbc.sql("""
+				SELECT e.purchased_on, e.name, c.code, c.image_url, e.storage, e.amount, e.unit, e.price
+				  FROM (
+				%s
 				  ) e JOIN ingredient_categories c ON c.id = e.category_id
 				 ORDER BY e.purchased_on, e.source_order, e.item_id
-				""")
+				""".formatted(EXPENSE_ENTRIES))
 				.param("userId", userId)
 				.param("from", from)
 				.param("to", to)
@@ -52,6 +57,39 @@ class ExpenseHistoryPersistenceAdapter implements LoadExpenseHistoryPort, Manual
 						new Item(rs.getString("name"), IngredientCategoryCode.valueOf(rs.getString("code")),
 								rs.getString("image_url"), StorageLocation.valueOf(rs.getString("storage")),
 								rs.getBigDecimal("amount"), IngredientUnit.valueOf(rs.getString("unit")), rs.getLong("price"))))
+				.list();
+	}
+
+	@Override
+	public List<Total> findTotals(Long userId, LocalDate from, LocalDate to, YearMonth selected) {
+		return jdbc.sql("""
+				WITH buckets AS (
+				    SELECT CAST(date_trunc('month', e.purchased_on) AS date) AS month,
+				           CASE WHEN e.purchased_on >= :selectedFrom AND e.purchased_on < :selectedTo
+				                THEN e.purchased_on END AS day,
+				           CASE WHEN e.purchased_on >= :selectedFrom AND e.purchased_on < :selectedTo
+				                THEN e.category_id END AS category_id,
+				           e.price
+				      FROM (%s) e
+				)
+				SELECT b.month, b.day, c.code, SUM(b.price) AS total
+				  FROM buckets b LEFT JOIN ingredient_categories c ON c.id = b.category_id
+				 GROUP BY b.month, b.day, c.code
+				""".formatted(EXPENSE_ENTRIES))
+				.param("userId", userId)
+				.param("from", from)
+				.param("to", to)
+				.param("fromTime", from.atStartOfDay())
+				.param("toTime", to.atStartOfDay())
+				.param("selectedFrom", selected.atDay(1))
+				.param("selectedTo", selected.plusMonths(1).atDay(1))
+				.query((rs, rowNum) -> {
+					var code = rs.getString("code");
+					return new Total(YearMonth.from(rs.getObject("month", LocalDate.class)),
+							rs.getObject("day", LocalDate.class),
+							code == null ? null : IngredientCategoryCode.valueOf(code),
+							rs.getBigDecimal("total").toBigIntegerExact());
+				})
 				.list();
 	}
 
