@@ -1,5 +1,7 @@
 package com.remake.ingredient.application.port.in;
 
+import java.util.List;
+
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
 
@@ -16,4 +18,9 @@ public interface ResolveIngredientUnitUseCase {
 	 * (3) 그래도 없으면 EA이다. categoryCode가 null이면 2번을 건너뛴다. 이름이 비어 있으면 INVALID_INPUT이다.
 	 */
 	IngredientUnit resolveUnit(String name, IngredientCategoryCode categoryCode);
+
+	/** 같은 단위 정책을 여러 재료에 적용하고 입력 순서대로 반환한다. */
+	List<IngredientUnit> resolveUnits(List<UnitLookup> lookups);
+
+	record UnitLookup(String name, IngredientCategoryCode categoryCode) { }
 }
