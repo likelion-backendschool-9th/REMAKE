@@ -994,7 +994,7 @@ export interface paths {
         };
         /**
          * 알림 목록
-         * @description 최근 것부터. read는 이번에 불러오기 전에 이미 읽은 알림인지입니다. 이 목록을 불러오면 안 읽은 알림이 모두 읽음이 됩니다.
+         * @description 최근 것부터. 첫 페이지는 방문 시각까지 도착한 알림을 읽음 처리합니다. 다음 페이지에 같은 openedAt을 보내면 각 항목의 read는 그 방문 전 읽음 여부를 나타냅니다.
          */
         get: operations["list_3"];
         put?: never;
@@ -2153,6 +2153,21 @@ export interface components {
             /** Format: int64 */
             totalAmount: number;
         };
+        NotificationPageResponse: {
+            content: components["schemas"]["NotificationResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            hasNext: boolean;
+            /**
+             * Format: date-time
+             * @description 방문 기준 시각. 다음 페이지에 소수 초까지 그대로 전달
+             */
+            openedAt: string;
+        };
         NotificationResponse: {
             /** Format: int64 */
             id: number;
@@ -2164,20 +2179,10 @@ export interface components {
              * @description MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED일 때만. 그 외 null
              */
             mealPlanId?: number | null;
-            /** @description 이번에 목록을 불러오기 전에 이미 읽은 알림이면 true */
+            /** @description 알림 화면을 열기 전에 이미 읽은 알림이면 true */
             read: boolean;
             /** Format: date-time */
             createdAt: string;
-        };
-        PageResponseNotificationResponse: {
-            content: components["schemas"]["NotificationResponse"][];
-            /** Format: int32 */
-            page: number;
-            /** Format: int32 */
-            size: number;
-            /** Format: int64 */
-            totalElements: number;
-            hasNext: boolean;
         };
         NotificationSummaryResponse: {
             /** Format: int64 */
@@ -5136,6 +5141,8 @@ export interface operations {
             query?: {
                 page?: number;
                 size?: number;
+                /** @description 다음 페이지 요청에서는 첫 페이지 응답의 openedAt을 그대로 전달 */
+                openedAt?: string;
             };
             header?: {
                 /** @description 클라이언트 플랫폼 */
@@ -5156,7 +5163,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageResponseNotificationResponse"];
+                    "*/*": components["schemas"]["NotificationPageResponse"];
                 };
             };
             /** @description 오류 응답 */

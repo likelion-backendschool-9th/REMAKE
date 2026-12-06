@@ -7,9 +7,12 @@ import { notificationKeys, notificationSummaryOptions } from "@/lib/queries/noti
 
 import { type NotificationItem, toNotificationItem } from "./notifications";
 
+type NotificationPageParam = { page: number; openedAt?: string };
+const initialPageParam: NotificationPageParam = { page: FIRST_PAGE };
+
 /**
  * 알림 목록(API 44)을 페이지 단위로 받는다(20개씩, 공용 lib/api/paging.ts). 다음 페이지는 응답의 hasNext가 true일 때만 있다.
- * 이 요청을 보내면 서버가 안 읽은 알림을 모두 읽음으로 바꾼다(페이지마다 같은 동작).
+ * 첫 페이지는 그때까지 도착한 알림을 읽음 처리한다. 다음 페이지는 첫 응답의 openedAt을 그대로 보내 읽음 표시를 유지한다.
  * 첫 페이지를 받을 때만 안 읽은 수를 먼저 받아 두고(E68 unread_count), 받은 뒤 요약 캐시를 비우고 열람 이벤트를 보낸다.
  * 화면을 열 때마다 새로 받는다(staleTime 0). 창 포커스·재연결로는 다시 받지 않는다(열람 이벤트가 화면 열림마다 한 번만 나가도록).
  * gcTime 0이라 화면을 나가면 캐시가 바로 지워져, 다시 열 때 쌓인 페이지를 전부 다시 받지 않고 첫 페이지만 받는다.
@@ -21,13 +24,13 @@ export function useNotificationListQuery() {
 
   return useInfiniteQuery({
     queryKey: notificationKeys.list(),
-    initialPageParam: FIRST_PAGE,
+    initialPageParam,
     staleTime: 0,
     gcTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    queryFn: async ({ pageParam }) => {
-      const isFirstPage = pageParam === FIRST_PAGE;
+    queryFn: async ({ pageParam: { page: pageNumber, openedAt }, signal }) => {
+      const isFirstPage = pageNumber === FIRST_PAGE;
 
       // 요약을 못 받아도 목록은 보여 준다. 그때는 열람 이벤트를 보내지 않는다
       const unreadBefore = isFirstPage
@@ -39,7 +42,8 @@ export function useNotificationListQuery() {
 
       const page = unwrap(
         await api.GET("/api/v1/user/notifications", {
-          params: { query: { page: pageParam, size: PAGE_SIZE } },
+          params: { query: { page: pageNumber, size: PAGE_SIZE, openedAt } },
+          signal,
         }),
       );
 
@@ -51,7 +55,10 @@ export function useNotificationListQuery() {
 
       return page;
     },
-    getNextPageParam,
+    getNextPageParam: (lastPage): NotificationPageParam | undefined => {
+      const page = getNextPageParam(lastPage);
+      return page === undefined ? undefined : { page, openedAt: lastPage.openedAt };
+    },
     select: (data): NotificationItem[] =>
       flattenPages(
         data.pages,
