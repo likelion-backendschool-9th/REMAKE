@@ -242,7 +242,14 @@ export function RecipeResultContainer({
   };
 
   const startRegenerate = () => {
-    if (!live || !effectiveRecipe || activeRef.current || isQuotaExhausted) return;
+    if (!live || !effectiveRecipe || activeRef.current) return;
+    // 남은 횟수가 0이면 API를 부르지 않고 횟수 소진 스낵바를 띄운다(레시피 홈 카드와 같음, domain-rules 4).
+    // 다른 기기에서 횟수를 써서 아직 0으로 보이지 않을 때는 서버 429를 받아 소진 화면을 보인다
+    if (isQuotaExhausted) {
+      toast.dismiss();
+      showQuotaSnackbar(true);
+      return;
+    }
     reader.stop();
     const targetId = effectiveRecipe.id;
     abortControllerRef.current?.abort();
@@ -390,20 +397,16 @@ export function RecipeResultContainer({
             >
               요리 완료
             </Button>
-            {/* 다시 받기: "요리 완료" 아래 흐린 글자 버튼(피그마 11/27). 남은 횟수가 0이면 로딩 진입·429를 막고 사전 안내한다 */}
+            {/* 다시 받기: "요리 완료" 아래 흐린 글자 버튼(피그마 11/27). 횟수가 0이어도 누를 수 있고(domain-rules 4),
+                0이면 로딩 없이 횟수 소진 스낵바를 띄운다. 누르면 API 29로 같은 조건의 새 레시피를 받아 새 결과 주소로 간다 */}
             <button
               type="button"
               className={styles.regenerate}
-              disabled={!effectiveRecipe || isRegeneratingActive || isQuotaExhausted}
+              disabled={!effectiveRecipe || isRegeneratingActive}
               onClick={startRegenerate}
             >
               {regenerateLabel}
             </button>
-            {isQuotaExhausted && (
-              <p className={styles.quotaNotice}>
-                오늘 생성 횟수를 모두 사용했어요. 내일 다시 이용할 수 있어요
-              </p>
-            )}
           </div>
         </BottomBar>
       )}

@@ -75,10 +75,3 @@
   outline: 2px solid var(--color-brand-primary);
   outline-offset: 2px;
 }
-
-.quotaNotice {
-  margin: 0;
-  color: var(--color-text-assist);
-  font: var(--font-assist);
-  text-align: center;
-}
