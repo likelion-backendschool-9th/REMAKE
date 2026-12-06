@@ -81,7 +81,8 @@ class IngredientUnitApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.unitSource").value("DEFAULT"));
 		// 사전 이름과 정확히 같으면 카테고리와 상관없이 사전 단위다
 		mockMvc.perform(login(get(URL).param("name", "대파").param("categoryCode", "MEAT")))
-				.andExpect(jsonPath("$.unit").value("BUNCH"));
+				.andExpect(jsonPath("$.unit").value("BUNCH"))
+				.andExpect(jsonPath("$.unitSource").value("CATALOG"));
 	}
 
 	@Test

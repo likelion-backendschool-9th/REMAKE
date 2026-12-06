@@ -1097,7 +1097,7 @@ export interface paths {
         };
         /**
          * 재료명에 맞는 단위
-         * @description 재료명(필수)과 카테고리(선택)로 단위를 알려 줍니다. 재료 저장과 같은 규칙입니다. 카테고리를 넣으면 저장될 단위와 같고, 없으면 사전 이름과 정확히 같을 때만 사전 단위, 아니면 EA입니다. 이름이나 카테고리가 바뀌면 다시 부릅니다.
+         * @description 재료명(필수)과 카테고리(선택)로 단위를 알려 줍니다. 재료 저장과 같은 규칙입니다. 카테고리를 넣으면 저장될 단위와 같고, 없으면 사전 이름과 정확히 같을 때만 사전 단위, 아니면 EA입니다. 이름이나 카테고리가 바뀌면 다시 부릅니다. unitSource는 사전에서 찾은 단위면 CATALOG, 사전에 없어 기본값 EA로 정했으면 DEFAULT입니다.
          */
         get: operations["getUnit"];
         put?: never;
@@ -2279,6 +2279,8 @@ export interface components {
         IngredientUnitResponse: {
             /** @enum {string} */
             unit: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET";
+            /** @enum {string} */
+            unitSource: "CATALOG" | "DEFAULT";
         };
         IngredientCategoryResponse: {
             /** Format: int64 */

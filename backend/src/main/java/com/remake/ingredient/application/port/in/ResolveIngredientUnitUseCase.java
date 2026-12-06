@@ -20,8 +20,8 @@ public interface ResolveIngredientUnitUseCase {
 
 	/**
 	 * resolveUnit과 같은 규칙으로 단위를 정하고, 그 단위를 사전에서 찾았는지(CATALOG) 찾지 못해 기본값으로 정했는지(DEFAULT)도
-	 * 함께 돌려준다(#642). 사전에 없어 기본값으로 정한 재료만 사용자가 단위를 고칠 수 있다(#588 결정). 단위 조회(API 14),
-	 * 영수증 스캔·등록, 재료 직접 추가·수정이 이 값으로 같은 기준을 쓴다.
+	 * 함께 돌려준다(#642). 사전에 없어 기본값으로 정한 재료만 사용자가 단위를 고칠 수 있다(#588 결정). 지금은 단위 조회(API 14)가
+	 * 쓰고, 영수증 스캔·등록과 재료 직접 추가·수정이 쓸 기준이다(#642 후속).
 	 */
 	ResolvedIngredientUnit resolve(String name, IngredientCategoryCode categoryCode);
 }
