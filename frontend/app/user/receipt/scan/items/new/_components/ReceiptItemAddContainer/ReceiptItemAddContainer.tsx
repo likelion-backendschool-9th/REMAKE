@@ -67,7 +67,7 @@ export function ReceiptItemAddContainer({
             onUnitError={context?.showError}
             textSheetCopy={RECEIPT_TEXT_SHEET_COPY}
             initialSheet={initialSheet}
-            amountInput="sheet"
+            amountUnitChips
           />
         )}
       </main>

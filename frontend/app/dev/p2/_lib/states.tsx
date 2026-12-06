@@ -227,6 +227,12 @@ export const P2_STATES: PreviewState[] = [
     render: () => <EditIngredientContainer ingredient={SAMPLE_DETAIL} initialSheet="expiry" />,
   },
   {
+    slug: "edit-amount",
+    label: "p2.1-재료 수정-수량 변경",
+    route: "/user/fridge/ingredients/1/edit",
+    render: () => <EditIngredientContainer ingredient={SAMPLE_DETAIL} initialSheet="amount" />,
+  },
+  {
     slug: "edit-delete",
     label: "p2.1-재료 수정-삭제 확인(피그마 없음)",
     route: "/user/fridge/ingredients/1/edit",

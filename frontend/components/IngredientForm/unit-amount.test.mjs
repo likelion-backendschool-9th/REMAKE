@@ -19,22 +19,28 @@ const { amountAfterUnitLookup } = await import(
 
 test("OCR 미확정 수량은 이름·카테고리 변경 후 같은 단위를 받아도 0을 유지한다", () => {
   for (const unit of ["EA", "ML", "G", "BUNCH"]) {
-    assert.equal(amountAfterUnitLookup(0, unit, false, true), 0);
+    assert.equal(amountAfterUnitLookup(0, unit, false, "reset"), 0);
   }
 });
 
 test("OCR 확정 수량은 같은 단위를 조회하면 보존한다", () => {
-  assert.equal(amountAfterUnitLookup(12, "EA", false, true), 12);
-  assert.equal(amountAfterUnitLookup(250, "ML", false, true), 250);
+  assert.equal(amountAfterUnitLookup(12, "EA", false, "reset"), 12);
+  assert.equal(amountAfterUnitLookup(250, "ML", false, "reset"), 250);
 });
 
 test("OCR 단위가 바뀌면 기존 수량을 재사용하지 않는다", () => {
-  assert.equal(amountAfterUnitLookup(3, "BUNCH", true, true), 0);
-  assert.equal(amountAfterUnitLookup(0, "ML", true, true), 0);
+  assert.equal(amountAfterUnitLookup(3, "BUNCH", true, "reset"), 0);
+  assert.equal(amountAfterUnitLookup(0, "ML", true, "reset"), 0);
 });
 
-test("일반 재료 폼은 빈 수량에 기존 스테퍼 기본값을 사용한다", () => {
-  assert.equal(amountAfterUnitLookup(0, "EA", false, false), 1);
-  assert.equal(amountAfterUnitLookup(0, "ML", true, false), 50);
-  assert.equal(amountAfterUnitLookup(3, "BUNCH", true, false), 3);
+test("영수증 재료 추가는 빈 수량을 단위 한 칸으로 채운다", () => {
+  assert.equal(amountAfterUnitLookup(0, "EA", false, "fill"), 1);
+  assert.equal(amountAfterUnitLookup(0, "ML", true, "fill"), 50);
+  assert.equal(amountAfterUnitLookup(3, "BUNCH", true, "fill"), 3);
+});
+
+test("냉장고 재료 추가·수정은 빈 수량을 빈 채로 두고 쓴 수량은 그대로 둔다", () => {
+  assert.equal(amountAfterUnitLookup(0, "EA", false, "keep"), 0);
+  assert.equal(amountAfterUnitLookup(0, "ML", true, "keep"), 0);
+  assert.equal(amountAfterUnitLookup(500, "G", true, "keep"), 500);
 });
