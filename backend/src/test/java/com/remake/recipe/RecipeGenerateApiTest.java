@@ -1,7 +1,9 @@
 package com.remake.recipe;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -123,6 +125,7 @@ class RecipeGenerateApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.ingredients.length()").value(3))
 				.andExpect(jsonPath("$.ingredients[2].amount").doesNotExist())
 				.andExpect(jsonPath("$.ingredients[2].unit").value("TO_TASTE"))
+				.andExpect(jsonPath("$.ingredients[2].have").value(true))
 				.andExpect(jsonPath("$.steps[1].stepNo").value(2))
 				.andExpect(jsonPath("$.saved").value(false))
 				.andExpect(jsonPath("$.favorite").value(false));
@@ -141,6 +144,25 @@ class RecipeGenerateApiTest extends IntegrationTestSupport {
 		assertThat(eventProperties("recipe_generated"))
 				.contains("\"recipe_mode\": \"quick\"", "\"is_regenerated\": false", "\"expiring_used_count\": 1",
 						"\"shortage_count\": 0", "\"remaining_quota\": 1");
+	}
+
+	@Test
+	void 생성_뒤_보유_여부_조회가_실패해도_성공으로_응답하고_have만_비운다() throws Exception {
+		// 레시피 저장과 차감은 이미 커밋됐다. 실패로 응답하면 사용자가 다시 시도해 횟수를 또 쓴다
+		Long egg = fridge("DAIRY_EGG", "계란", 5);
+		Long onion = fridge("VEGETABLE", "양파", 5);
+		when(geminiRecipeAdapter.generate(any())).thenReturn(aiRecipe(egg, onion));
+		doThrow(new IllegalStateException("조회 실패")).when(recipeIngredientHave).getHaveFlags(any(), any());
+
+		generate("{\"mode\":\"QUICK\"}")
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.title").value("계란 양파볶음"))
+				.andExpect(jsonPath("$.ingredients.length()").value(2))
+				.andExpect(jsonPath("$.ingredients[0].have").value(nullValue()))
+				.andExpect(jsonPath("$.ingredients[1].have").value(nullValue()));
+
+		assertThat(recipeRows()).as("응답한 레시피는 저장돼 있다").isEqualTo(1);
+		assertThat(usageRows()).as("횟수는 한 번만 쓴다").isEqualTo(1);
 	}
 
 	@Test

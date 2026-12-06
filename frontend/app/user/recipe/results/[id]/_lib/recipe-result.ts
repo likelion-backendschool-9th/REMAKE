@@ -19,10 +19,12 @@ export function toRecipeResult(data: RecipeDetailData): RecipeResult {
     servings: data.servings,
     cookMinutes: data.cookMinutes,
     tips: data.tips ?? null,
-    ingredients: data.ingredients.map(({ name, amount, unit }) => ({
+    ingredients: data.ingredients.map(({ name, amount, unit, have }) => ({
       name,
       amount: amount ?? null,
       unit,
+      // 저장 뒤 보유 여부 조회가 실패하면 null(모름)이다. 빨간 테두리 없이 보인다
+      have: have ?? undefined,
     })),
     steps: data.steps,
     saved: data.saved,

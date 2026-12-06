@@ -1552,6 +1552,7 @@ export interface components {
             amount?: number | null;
             /** @enum {string} */
             unit: "G" | "KG" | "ML" | "L" | "TBSP" | "TSP" | "CUP" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET" | "PINCH" | "TO_TASTE";
+            have?: boolean | null;
         };
         RecipeDetailResponse: {
             /** Format: int64 */
