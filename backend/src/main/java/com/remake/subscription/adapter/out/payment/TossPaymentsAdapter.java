@@ -1,6 +1,7 @@
 package com.remake.subscription.adapter.out.payment;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -9,6 +10,7 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
@@ -139,6 +141,53 @@ public class TossPaymentsAdapter implements TossBillingPort {
 
 	@Override
 	public void cancelPayment(String paymentKey, String cancelReason, long cancelAmount) {
+		cancelPayment(restClientBuilder.build(), paymentKey, cancelReason, cancelAmount, null);
+	}
+
+	@Override
+	public void cancelPayment(String paymentKey, String cancelReason, long cancelAmount, String idempotencyKey) {
+		cancelPayment(refundClient(), paymentKey, cancelReason, cancelAmount, idempotencyKey);
+	}
+
+	@Override
+	public Optional<String> findPaymentKeyForFullCancellation(String orderId, long expectedAmount) {
+		if (properties.mockEnabled()) {
+			return Optional.of("mock_refund_" + orderId);
+		}
+		requireSecret();
+		try {
+			JsonNode payment = refundClient().get()
+					.uri(baseUrl() + "/v1/payments/orders/{orderId}", orderId)
+					.header("Authorization", authorizationHeader())
+					.retrieve()
+					.body(JsonNode.class);
+			if (amount(payment) == expectedAmount && payment.hasNonNull("balanceAmount")
+					&& payment.get("balanceAmount").isIntegralNumber()) {
+				long balance = payment.get("balanceAmount").asLong();
+				String status = text(payment, "status");
+				if ("CANCELED".equals(status) && balance == 0L) {
+					return Optional.empty();
+				}
+				String paymentKey = text(payment, "paymentKey");
+				if ("DONE".equals(status) && balance == expectedAmount && StringUtils.hasText(paymentKey)) {
+					return Optional.of(paymentKey);
+				}
+			}
+			throw new BusinessException(ErrorCode.PAYMENT_UPSTREAM_ERROR);
+		} catch (RestClientException ex) {
+			throw new BusinessException(ErrorCode.PAYMENT_UPSTREAM_ERROR);
+		}
+	}
+
+	private RestClient refundClient() {
+		var requestFactory = new SimpleClientHttpRequestFactory();
+		requestFactory.setConnectTimeout(Duration.ofSeconds(5));
+		requestFactory.setReadTimeout(Duration.ofSeconds(5));
+		return restClientBuilder.clone().requestFactory(requestFactory).build();
+	}
+
+	private void cancelPayment(RestClient client, String paymentKey, String cancelReason, long cancelAmount,
+			String idempotencyKey) {
 		if (properties.mockEnabled()) {
 			if (!StringUtils.hasText(paymentKey) || cancelAmount <= 0) {
 				throw new BusinessException(ErrorCode.PAYMENT_UPSTREAM_ERROR);
@@ -156,13 +205,14 @@ public class TossPaymentsAdapter implements TossBillingPort {
 		body.put("cancelReason", StringUtils.hasText(cancelReason) ? cancelReason : "청약 철회 전액 환불");
 		body.put("cancelAmount", cancelAmount);
 		try {
-			restClientBuilder.build().post()
+			var request = client.post()
 					.uri(baseUrl() + "/v1/payments/{paymentKey}/cancel", paymentKey)
 					.header("Authorization", authorizationHeader())
-					.contentType(MediaType.APPLICATION_JSON)
-					.body(body)
-					.retrieve()
-					.toBodilessEntity();
+					.contentType(MediaType.APPLICATION_JSON);
+			if (idempotencyKey != null) {
+				request.header("Idempotency-Key", idempotencyKey);
+			}
+			request.body(body).retrieve().toBodilessEntity();
 		} catch (RestClientResponseException ex) {
 			throw mapCancelError(ex);
 		} catch (RestClientException ex) {

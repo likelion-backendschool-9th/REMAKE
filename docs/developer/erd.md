@@ -531,6 +531,23 @@ erDiagram
 | `approved_at` | timestamp |  |  | 예 |  | 결제 승인 시각 |
 | `created_at` | timestamp |  |  | 아니오 |  | 결제 시도 시각 |
 
+#### `account_ban_refunds` 계정 정지 환불 작업
+
+V47. 구독을 끝내는 트랜잭션에서 환불 대상마다 한 행을 넣는다. 작업자는 결제 키를 저장하지 않고 토스 주문을 조회한다. 탈퇴 시 `subscription_payments`는 파기하고, 이미 접수한 환불 작업은 전액 환불이 확인될 때까지 보관한다.
+
+| 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `order_id` | varchar(64) | PK | | 아니오 | | 토스 주문 번호 |
+| `user_id` | bigint | FK | users | 아니오 | | 환불 이벤트에 쓰는 내부 회원 번호 |
+| `amount` | bigint | | | 아니오 | | 전액 환불 금액(원), 양수 |
+| `subscribed_days` | bigint | | | 아니오 | | 정지 시점의 구독 일수 |
+| `created_at` | timestamp | | | 아니오 | | 작업 저장 시각 |
+| `next_attempt_at` | timestamp | | | 예 | | 다음 시도 또는 선점 만료 시각. NULL이면 운영자 대사가 필요함 |
+| `attempts` | integer | | | 아니오 | 0 | 작업 선점 횟수 |
+| `claim_id` | uuid | | | 예 | | 현재 작업자의 선점 토큰 |
+
+토스 호출이 실패하면 5분 뒤 재시도한다. 최대 다섯 번 취소를 시도하며, 마지막 시도의 결과가 불명확할 때의 확인을 포함해 항상 토스 주문부터 조회한다. 토스의 멱등키 유효기간 15일을 넘기지 않도록 작업 등록 14일 뒤부터는 자동 취소를 중단한다. 대사가 필요하면 `next_attempt_at IS NULL`인 행의 `order_id`를 토스에서 조회한다. 이미 전액 취소됐거나 운영자가 누락된 취소를 처리한 뒤에는 `next_attempt_at`을 현재 KST 시각으로 지정해 작업자가 결과를 확인하고 행을 삭제하도록 한다. 전액 환불이 확인되면 작업자가 E89를 발행한다.
+
 ### 7. `ingredient_categories` 재료 카테고리
 
 12개 카테고리 기준 데이터(이미지·기본 보관 위치·기본 보관 일수). 담당 김재연(2 냉장고).
@@ -1132,7 +1149,7 @@ PK는 (snapshot_id, rank_no), UNIQUE는 (snapshot_id, shared_recipe_id)예요. �
 | 구독 시작 | 토스 카드 등록 → 서버가 billingKey 발급 → 첫 결제 성공하면 subscriptions(ACTIVE)·subscription_payments(DONE) 만들고 users.plan = PREMIUM. 첫 결제가 실패하면 구독을 만들지 않고 subscription_payments 행도 남기지 않음(E85로만 기록). 한도는 바로 구독 한도(레시피 하루 4회, 식단표 이번 달 4회·7일치) |
 | 구독 자동 연장 | 매일 새벽, next_billing_date가 오늘 이하인 ACTIVE 구독을 billingKey로 결제. 성공하면 기간을 한 달 늘림(가입일 일 앵커). 실패하면 구독을 바로 끝냄(ENDED, billing_key 비움, users.plan = BASIC). 다시 구독하려면 카드를 새로 등록(11/24 약관 결정, 정책 12장 11 해결) |
 | 구독 해지 | 해지 예약은 status = CANCELED, canceled_at 기록. 다음 결제일 전날까지 PREMIUM 유지, 다음 결제일 새벽에 결제하지 않고 ENDED·billing_key 비움·users.plan = BASIC. 그 뒤 한도는 일반 한도(이번 달 이미 쓴 횟수는 그대로 셈) |
-| 신고 처리(운영자) | 글 단위로 처리. 그 글의 PENDING 신고를 모두 DONE으로 하고 result·handled_by·handled_at 기록. VIOLATION이면 shared_recipes.status = HIDDEN, DELETED면 DELETED이고 둘 다 user_sanctions에 다음 단계 한 행(1차 SHARE_BAN 7일·2차 SHARE_BAN 30일·3차 ACCOUNT_BAN 30일·4차 ACCOUNT_BAN 영구). NO_ISSUE면 글·제재 그대로. 대기 신고가 없으면 409(이미 처리됨). 단계를 정할 때 작성자 users 행을 잠금(UK(user_id+level)은 마지막 안전장치). 새 제재는 처리 시각부터 시작(이전 제재에 이어 붙이지 않음). 4차 이후에는 VIOLATION·DELETED도 글만 바꿈. 이미 준 주간 보상은 회수하지 않음(11/26 PR #292 리뷰) |
+| 신고 처리(운영자) | 글 단위로 처리. 그 글의 PENDING 신고를 모두 DONE으로 하고 result·handled_by·handled_at 기록. VIOLATION이면 shared_recipes.status = HIDDEN, DELETED면 DELETED이고 둘 다 user_sanctions에 다음 단계 한 행(1차 SHARE_BAN 7일·2차 SHARE_BAN 30일·3차 ACCOUNT_BAN 30일·4차 ACCOUNT_BAN 영구). ACCOUNT_BAN이면 미종료 구독도 즉시 종료(#547): 결제 후 7일·혜택 미사용이면 전액 환불(E89만), 아니면 ENDED·billing_key 비움·users.plan BASIC·E88 account_banned. NO_ISSUE면 글·제재 그대로. 대기 신고가 없으면 409(이미 처리됨). 단계를 정할 때 작성자 users 행을 잠금(UK(user_id+level)은 마지막 안전장치). 새 제재는 처리 시각부터 시작(이전 제재에 이어 붙이지 않음). 4차 이후에는 VIOLATION·DELETED도 글만 바꿈. 이미 준 주간 보상은 회수하지 않음(11/26 PR #292 리뷰) |
 | 생성 횟수 조정(운영자) | 늘리면 ADMIN_ADJUST 행(remaining = amount, 한 달 유효). 줄이면 amount 음수·remaining 0 행을 남기고, 남은 보상 행에서 기한 가까운 것부터 뺌(남은 보상보다 많이 줄일 수 없음) |
 | 랭킹 스냅샷 정리(#398) | 매시 15분 KST에 `created_at <= 현재 시각 - 24시간`인 `shared_ranking_snapshots`를 삭제하고 FK cascade로 항목도 삭제. 정리 전에도 만료 cursor는 거부. 이벤트 없음 |
 | 공통 규칙 | 수량 numeric(10,3), 금액 bigint(원), 시각 timestamp(한국 시간), JSON jsonb. 앱이 만드는 행에는 created_at을 두되 사진 큐(requested_at)와 불변 스냅샷 항목(시각 컬럼 없음)은 예외, updated_at은 값이 바뀌는 테이블만 |
