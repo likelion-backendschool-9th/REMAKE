@@ -14,9 +14,7 @@ import {
 import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { SettingRow } from "@/components/SettingRow/SettingRow";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
-import { Stepper } from "@/components/Stepper/Stepper";
 import {
-  AMOUNT_MAX,
   firstAmount,
   formatExpiry,
   formatPrice,
@@ -27,7 +25,6 @@ import {
   CATEGORIES,
   type CategoryCode,
   formatAmount,
-  FRIDGE_UNITS,
   type FridgeUnit,
   getCategory,
   getStorage,
@@ -59,22 +56,30 @@ type IngredientFormProps = {
   keepUnit?: boolean;
   /** 등록 전 OCR 결과: 단위가 바뀌면 이전 숫자를 재사용하지 않고 전체 수량을 다시 확인한다. */
   resetAmountOnUnitChange?: boolean;
+  /**
+   * 단위를 받았을 때 빈 수량을 단위 한 칸으로 채운다(영수증 재료 추가). 냉장고 재료 추가·수정은 false:
+   * 빈 칸으로 두어 사용자가 수량 시트에서 직접 쓰고, 그 전에는 저장 버튼이 꺼져 있다
+   */
+  fillAmountOnUnit?: boolean;
   /** 단위를 받지 못했을 때(네트워크 오류 등). 화면이 토스트로 알린다 */
   onUnitError?: (error: unknown) => void;
   /**
-   * 수량 입력. stepper=냉장고(p2.1·p2.2, 서버가 고른 단위로 칸을 움직임).
-   * sheet=영수증(p3.3.1·p3.3.2, 행을 누르면 수량 시트가 열린다. 단위는 서버 값을 유지).
+   * 재료명 시트에서 확인을 누르면 서버 단위(API 14)를 받을 때까지 버튼을 로딩으로 두고, 받은 뒤 이름·단위를 함께 넣고 닫는다.
+   * 실패하면 시트를 연 채 onUnitError로 알린다. 냉장고 재료 추가·수정(p2.1·p2.2)에서 켠다.
+   * 끄면(영수증) 이름을 바로 넣고 시트를 닫은 뒤 단위를 받는다
    */
-  amountInput?: "stepper" | "sheet";
+  waitForUnitOnName?: boolean;
   /** 수량이 없을 때 빨간 "측정 불가". OCR이 양을 못 읽은 수정 화면(p3.3.1) */
   unmeasuredAmount?: boolean;
+  /** 영수증 수량 시트(p3.3.1·p3.3.2): 단위 칩(서버 단위 고정)과 g·kg·ml·L일 때 구매한 총 무게·용량 안내를 보인다 */
+  receiptAmountSheet?: boolean;
 };
 
 /**
  * 재료 입력 카드와 안내 박스. 냉장고 재료 추가(p2.2)·수정(p2.1), 영수증 재료 추가(p3.3.2)·수정(p3.3.1)이 같이 쓴다.
- * 행을 누르면 값 시트가 열린다: 재료명·가격=글 입력, 카테고리·보관 위치=선택, 소비 기한=휠.
- * 냉장고 수량은 스테퍼이고, 재료명을 쓰기 전에는 꺼져 있다(단위를 서버가 재료명으로 고름, domain-rules 2).
- * 영수증 수량은 행을 누르면 수량만 고르는 시트가 열린다. 단위는 서버가 정한 값을 유지한다(domain-rules 2, #588).
+ * 행을 누르면 값 시트가 열린다: 재료명·가격=글 입력, 카테고리·보관 위치=선택, 소비 기한=휠, 수량=숫자 입력.
+ * 수량은 단위가 정해지기 전(재료명을 쓰기 전·단위를 받는 중)에는 꺼져 있다(단위를 서버가 재료명으로 고름, domain-rules 2).
+ * 수량 시트는 수량만 받고 단위는 서버가 정한 값을 유지한다(#588).
  */
 export function IngredientForm({
   draft,
@@ -84,12 +89,16 @@ export function IngredientForm({
   resolveUnit,
   keepUnit = false,
   resetAmountOnUnitChange = false,
+  fillAmountOnUnit = true,
   onUnitError,
-  amountInput = "stepper",
+  waitForUnitOnName = false,
   unmeasuredAmount = false,
+  receiptAmountSheet = false,
 }: IngredientFormProps) {
   const [sheet, setSheet] = useState<IngredientSheet | null>(initialSheet);
   const closeSheet = () => setSheet(null);
+  // 재료명 시트에서 확인한 뒤 단위(API 14)를 기다리는 중(waitForUnitOnName)
+  const [isNamePending, setIsNamePending] = useState(false);
   // 단위 응답이 늦게 와도 그때의 최신 입력 값에 합치고, 더 새로 보낸 요청이 있으면 옛 응답은 버린다
   const latestDraft = useRef(draft);
   const unitRequest = useRef(0);
@@ -111,22 +120,29 @@ export function IngredientForm({
   // 서버에 단위를 다시 물어야 하는지(API 14). 이름이 없거나 단위를 그대로 두는 재료(keepUnit)는 묻지 않는다
   const needsUnitLookup = (name: string) => Boolean(resolveUnit) && !keepUnit && name.trim() !== "";
 
-  // 단위를 서버에 다시 묻는다(API 14, 카테고리가 있으면 함께). 숫자는 그대로, 수량이 아직 없을 때만 한 칸으로.
+  const unitAmountMode = resetAmountOnUnitChange ? "reset" : fillAmountOnUnit ? "fill" : "keep";
+
+  // 받은 단위를 최신 입력 값에 합친다. 숫자는 그대로 두고, 빈 수량은 unitAmountMode대로(unit-amount.ts)
+  const applyUnit = (unit: FridgeUnit, patch?: Partial<IngredientDraft>) => {
+    const current = latestDraft.current;
+    const changedUnit = resolvedUnit.current !== null && resolvedUnit.current !== unit;
+    resolvedUnit.current = unit;
+    onChange({
+      ...current,
+      ...patch,
+      unit,
+      amount: amountAfterUnitLookup(current.amount, unit, changedUnit, unitAmountMode),
+    });
+  };
+
+  // 단위를 서버에 다시 묻는다(API 14, 카테고리가 있으면 함께).
   // 묻는 동안(그리고 실패했을 때)은 단위를 비워 두어 저장 버튼이 꺼진다: 이전 단위로 저장하면 화면과 서버 단위가 어긋난다
   const refreshUnit = (name: string, categoryCode: CategoryCode | null) => {
     if (!resolveUnit || !needsUnitLookup(name)) return;
     const requestId = ++unitRequest.current;
     resolveUnit(name.trim(), categoryCode).then(
       (unit) => {
-        if (requestId !== unitRequest.current) return;
-        const current = latestDraft.current;
-        const changedUnit = resolvedUnit.current !== null && resolvedUnit.current !== unit;
-        resolvedUnit.current = unit;
-        onChange({
-          ...current,
-          unit,
-          amount: amountAfterUnitLookup(current.amount, unit, changedUnit, resetAmountOnUnitChange),
-        });
+        if (requestId === unitRequest.current) applyUnit(unit);
       },
       (error: unknown) => {
         if (requestId === unitRequest.current) onUnitError?.(error);
@@ -134,7 +150,47 @@ export function IngredientForm({
     );
   };
 
+  // 재료명을 확인하면 단위를 받을 때까지 시트를 열어 두고 버튼을 로딩으로 둔다(waitForUnitOnName)
+  const confirmNameAfterUnit = (name: string) => {
+    if (!resolveUnit) return;
+    // 이름이 그대로이고 단위도 있으면 다시 묻지 않는다
+    if (name === draft.name.trim() && draft.unit) {
+      update({ name });
+      return;
+    }
+    const requestId = ++unitRequest.current;
+    setIsNamePending(true);
+    resolveUnit(name, draft.categoryCode).then(
+      (unit) => {
+        if (requestId !== unitRequest.current) return;
+        setIsNamePending(false);
+        applyUnit(unit, { name });
+        closeSheet();
+      },
+      (error: unknown) => {
+        if (requestId !== unitRequest.current) return;
+        setIsNamePending(false);
+        onUnitError?.(error);
+      },
+    );
+  };
+
+  // 단위를 기다리는 중에 시트를 닫으면 그 이름은 넣지 않는다. 앞서 묻던 단위(카테고리 변경)가 있었으면 다시 묻는다
+  const closeNameSheet = () => {
+    if (isNamePending) {
+      unitRequest.current += 1;
+      setIsNamePending(false);
+      const current = latestDraft.current;
+      if (current.unit === null) refreshUnit(current.name, current.categoryCode);
+    }
+    closeSheet();
+  };
+
   const handleName = (name: string) => {
+    if (waitForUnitOnName && !keepUnit && needsUnitLookup(name)) {
+      confirmNameAfterUnit(name.trim());
+      return;
+    }
     if (resolveUnit || keepUnit) {
       update({ name, ...(needsUnitLookup(name) && { unit: null }) });
       refreshUnit(name, draft.categoryCode);
@@ -142,7 +198,11 @@ export function IngredientForm({
     }
     // 미리보기: 서버 없이 예시 단위
     const unit = pickSampleUnit(name);
-    update({ name, unit, amount: draft.unit ? draft.amount : firstAmount(unit) });
+    update({
+      name,
+      unit,
+      amount: draft.unit || !fillAmountOnUnit ? draft.amount : firstAmount(unit),
+    });
   };
 
   const unit = draft.unit;
@@ -182,39 +242,20 @@ export function IngredientForm({
           onClick={() => setSheet("price")}
           className={styles.row}
         />
-        {amountInput === "sheet" ? (
-          <SettingRow
-            label="재료 수량"
-            value={
-              unit && draft.amount > 0
-                ? formatAmount(draft.amount, unit)
-                : unmeasuredAmount
-                  ? "측정 불가"
-                  : undefined
-            }
-            valueTone={(!unit || draft.amount <= 0) && unmeasuredAmount ? "danger" : undefined}
-            disabled={!unit}
-            onClick={() => setSheet("amount")}
-            className={styles.row}
-          />
-        ) : (
-          <SettingRow
-            label="재료 수량"
-            className={styles.amountRow}
-            control={() => (
-              <Stepper
-                label="재료 수량"
-                value={draft.amount}
-                step={unit ? FRIDGE_UNITS[unit].step : 1}
-                min={unit ? FRIDGE_UNITS[unit].step : 0}
-                max={AMOUNT_MAX}
-                disabled={!unit}
-                formatValue={(value) => (unit ? formatAmount(value, unit) : "-")}
-                onChange={(amount) => onChange({ ...draft, amount })}
-              />
-            )}
-          />
-        )}
+        <SettingRow
+          label="재료 수량"
+          value={
+            unit && draft.amount > 0
+              ? formatAmount(draft.amount, unit)
+              : unmeasuredAmount
+                ? "측정 불가"
+                : undefined
+          }
+          valueTone={(!unit || draft.amount <= 0) && unmeasuredAmount ? "danger" : undefined}
+          disabled={!unit}
+          onClick={() => setSheet("amount")}
+          className={styles.row}
+        />
       </div>
 
       <IngredientInfo />
@@ -226,7 +267,8 @@ export function IngredientForm({
           defaultValue={
             sheet === "name" ? draft.name : draft.price === null ? "" : String(draft.price)
           }
-          onClose={closeSheet}
+          isPending={sheet === "name" && isNamePending}
+          onClose={sheet === "name" ? closeNameSheet : closeSheet}
           onConfirm={(value) =>
             sheet === "name"
               ? handleName(value)
@@ -264,6 +306,7 @@ export function IngredientForm({
         <IngredientAmountSheet
           defaultAmount={draft.amount}
           unit={unit}
+          variant={receiptAmountSheet ? "receipt" : "fridge"}
           onClose={closeSheet}
           onConfirm={(amount) => update({ amount })}
         />

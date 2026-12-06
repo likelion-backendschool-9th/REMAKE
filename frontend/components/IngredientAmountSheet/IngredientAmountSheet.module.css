@@ -1,0 +1,38 @@
+/* 피그마 수량 수정(6450:8988·6338:5248): 단위 칩(영수증만) → 입력칸 → "•" 안내, 사이 10 */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+
+/* 단위 칩: 줄 간격 5·가로 10 */
+.units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3125rem var(--space-10);
+}
+
+/* 선택 칩은 피그마처럼 브랜드 파랑 10% 배경(공용 soft는 20%). 고를 수 없는 칩도 피그마처럼 기본 칩 모양이다 */
+.units .unit[data-variant="soft"][aria-pressed="true"] {
+  background: rgba(49, 130, 246, 0.1);
+}
+
+.units .unit:disabled {
+  cursor: default;
+}
+
+/* 안내: Remake/content-regular·text/assist. 영수증은 구매한 총 무게·용량 안내가 한 줄 더 있다 */
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  color: var(--color-text-assist);
+  font: var(--font-content-regular);
+  list-style: none;
+}
+
+.notes li::before {
+  content: "• ";
+}

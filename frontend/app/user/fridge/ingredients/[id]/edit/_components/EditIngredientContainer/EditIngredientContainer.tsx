@@ -235,6 +235,8 @@ function EditIngredientBody({
             resolveUnit={live ? resolveUnit : undefined}
             keepUnit={live && unitFollowsName === false}
             onUnitError={(error) => showError(error)}
+            waitForUnitOnName
+            fillAmountOnUnit={false}
           />
         </div>
       </main>
