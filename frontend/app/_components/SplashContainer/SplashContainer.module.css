@@ -1,7 +1,7 @@
-/* 피그마 스플래쉬 start(5782-4629)·end(5782-4666), 360×800 기준.
-   흰 원 278과 로고 그림 216×128은 같은 중심(위에서 317, 약 39.6%). "리메이크"(GmarketSans Bold 36)와 슬로건
-   (Remake/content)은 아래쪽에 간격 6으로 둔다(피그마는 15, 사용자 결정으로 6). start: 바탕 brand/primary, 글자 text/on-color.
-   end: 흰 원이 화면을 덮고 글자 text/strong. 슬로건 끝 "!"는 두 장면 모두 보인다(피그마 start에는 없음, 사용자 결정) */
+/* 피그마 스플래쉬 start(5782-4629)·end(6375-6663), 360×800 기준.
+   흰 원 278과 로고 그림 216×128은 같은 중심(위에서 317, 약 39.6%). "리메이크"(GmarketSans Bold 36, 높이 36)와 슬로건
+   (Remake/content)은 아래쪽에 간격 10으로 둔다. start: 바탕 brand/primary, 글자 text/on-color.
+   end: 흰 원이 화면을 덮고 글자 text/strong, 가장자리에 식재료 그림 9개. 슬로건 끝 "!"는 두 장면 모두 보인다 */
 .splash {
   --splash-center: 39.6%;
   position: relative;
@@ -22,6 +22,37 @@
   transform: translate(-50%, -50%);
 }
 
+/* 식재료 그림: 피그마 "이미지" 묶음. 가운데 위치는 TSX(FOODS)의 --food-x(붙는 가장자리에서)·--food-y(높이 %).
+   그림은 end 장면에만 있어서 start에서는 숨긴다 */
+.foods {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.food {
+  position: absolute;
+  top: calc(var(--food-y) - var(--food-size) / 2);
+  left: calc(var(--food-x) - var(--food-size) / 2);
+  width: var(--food-size);
+  height: var(--food-size);
+  opacity: 0;
+}
+
+.food[data-side="right"] {
+  right: calc(var(--food-x) - var(--food-size) / 2);
+  left: auto;
+}
+
+.foodImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: var(--food-opacity);
+  transform: var(--food-transform);
+}
+
 .mark {
   position: absolute;
   top: var(--splash-center);
@@ -31,16 +62,16 @@
   transform: translate(-50%, -50%);
 }
 
-/* 글자 묶음: 피그마는 위에서 684(아래 홈 바 위로 약 38). 화면 높이가 달라도 아래에 붙게 아래를 기준으로 둔다 */
+/* 글자 묶음: 피그마는 위에서 689~755(화면 아래에서 45). 화면 높이가 달라도 아래에 붙게 아래를 기준으로 둔다 */
 .brand {
   position: absolute;
   right: 0;
-  bottom: calc(2.375rem + env(safe-area-inset-bottom));
+  bottom: calc(2.8125rem + env(safe-area-inset-bottom));
   left: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-6);
+  gap: var(--space-10);
   padding: 0 var(--layout-gutter);
   color: var(--color-text-on-color);
   text-align: center;
@@ -50,7 +81,7 @@
   font-family: var(--font-family-logo);
   font-size: 2.25rem;
   font-weight: 700;
-  line-height: normal;
+  line-height: 1;
 }
 
 .slogan {
@@ -58,7 +89,8 @@
 }
 
 /* 움직임: 0.8초 start 장면 → 1초 동안 흰 원이 커짐(1.8초에 다 덮음, 지름 278 × 6으로 480×1300 화면까지) →
-   원 가장자리가 글자에 닿을 무렵 글자 색이 바뀜 → 끝에 흰 바탕(아주 긴 화면에서 원이 못 덮은 구석까지) */
+   원 가장자리가 글자에 닿을 무렵 글자 색이 바뀜 → 원이 화면을 거의 덮은 1.3초부터 식재료가 차례로 떠오름 →
+   끝에 흰 바탕(아주 긴 화면에서 원이 못 덮은 구석까지). 식재료는 처음부터 둥둥 움직이고 있어서 떠오를 때부터 흔들린다 */
 .splash[data-phase="play"] {
   animation: splash-surface 0s linear 1.8s forwards;
 }
@@ -69,6 +101,13 @@
 
 .splash[data-phase="play"] .brand {
   animation: splash-ink 0.4s ease 1.2s forwards;
+}
+
+/* 둥둥: 그림마다 시간·거리·기울기를 달리해(TSX float) 서로 엇갈리게 천천히 오르내린다 */
+.splash[data-phase="play"] .food {
+  animation:
+    splash-food-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--food-in-delay) forwards,
+    splash-float var(--float-duration) ease-in-out var(--float-delay) infinite;
 }
 
 @keyframes splash-surface {
@@ -89,6 +128,31 @@
   }
 }
 
+@keyframes splash-food-in {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes splash-float {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+
+  50% {
+    translate: var(--float-x) var(--float-y);
+    rotate: var(--float-tilt);
+  }
+}
+
 /* end 장면(미리보기, 움직임 줄이기) */
 .splash[data-phase="end"] {
   background: var(--color-bg-surface);
@@ -98,6 +162,10 @@
   transform: translate(-50%, -50%) scale(6);
 }
 
+.splash[data-phase="end"] .food {
+  opacity: 1;
+}
+
 .splash[data-phase="end"] .brand {
   color: var(--color-text-strong);
 }
@@ -105,7 +173,8 @@
 @media (prefers-reduced-motion: reduce) {
   .splash[data-phase="play"],
   .splash[data-phase="play"] .circle,
-  .splash[data-phase="play"] .brand {
+  .splash[data-phase="play"] .brand,
+  .splash[data-phase="play"] .food {
     animation: none;
   }
 
@@ -115,6 +184,10 @@
 
   .splash[data-phase="play"] .circle {
     transform: translate(-50%, -50%) scale(6);
+  }
+
+  .splash[data-phase="play"] .food {
+    opacity: 1;
   }
 
   .splash[data-phase="play"] .brand {

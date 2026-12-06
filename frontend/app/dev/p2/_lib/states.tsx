@@ -34,6 +34,32 @@ export const P2_STATES: PreviewState[] = [
     ),
   },
   {
+    slug: "fridge-use-add",
+    label: "p2-냉장고-재료 담기 (쪽파, 커스텀 재료에 담기)",
+    route: "/user/fridge/ingredients",
+    render: () => (
+      <FridgeContainer
+        ingredients={SAMPLE_INGREDIENTS}
+        notice={SAMPLE_NOTICE}
+        initialUseId={3}
+        initialUseKind="ADD"
+      />
+    ),
+  },
+  {
+    slug: "fridge-use-discard",
+    label: "p2-냉장고-재료 버렸어요 (쪽파)",
+    route: "/user/fridge/ingredients",
+    render: () => (
+      <FridgeContainer
+        ingredients={SAMPLE_INGREDIENTS}
+        notice={SAMPLE_NOTICE}
+        initialUseId={3}
+        initialUseKind="DISCARDED"
+      />
+    ),
+  },
+  {
     slug: "fridge-use-fail",
     label: "p2-냉장고-재료 사용 여부 실패(확인을 누르면 실패 토스트)",
     route: "/user/fridge/ingredients",

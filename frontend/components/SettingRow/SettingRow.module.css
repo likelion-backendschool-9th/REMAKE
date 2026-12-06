@@ -18,6 +18,15 @@
   outline-offset: -2px;
 }
 
+.interactive:disabled {
+  cursor: default;
+}
+
+.interactive:disabled .value,
+.interactive:disabled .arrow {
+  color: var(--color-text-disabled);
+}
+
 .label {
   display: flex;
   flex: 1;
@@ -41,6 +50,10 @@
 
 .value[data-empty] {
   color: var(--color-text-sub);
+}
+
+.value[data-tone="danger"] {
+  color: var(--color-text-danger);
 }
 
 .arrow {

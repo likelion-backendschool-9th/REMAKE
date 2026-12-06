@@ -104,6 +104,13 @@
   flex-direction: column;
 }
 
+/* 맨 아래 "Remake about us": 선·화살표 없는 행, Remake/content·text/assist. 연결할 화면이 정해지기 전까지 글자만 */
+.about {
+  padding: var(--space-16) var(--space-4);
+  color: var(--color-text-assist);
+  font: var(--font-content);
+}
+
 /* 설정을 불러오지 못했을 때: 화면 가운데 안내와 다시 시도 */
 .state {
   display: flex;
