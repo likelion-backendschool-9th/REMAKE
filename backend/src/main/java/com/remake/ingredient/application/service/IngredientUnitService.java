@@ -13,6 +13,7 @@ import com.remake.ingredient.domain.IngredientCategory;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.ingredient.domain.IngredientUnitPolicy;
+import com.remake.ingredient.domain.ResolvedIngredientUnit;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,6 +28,11 @@ public class IngredientUnitService implements ResolveIngredientUnitUseCase {
 
 	@Override
 	public IngredientUnit resolveUnit(String name, IngredientCategoryCode categoryCode) {
+		return resolve(name, categoryCode).unit();
+	}
+
+	@Override
+	public ResolvedIngredientUnit resolve(String name, IngredientCategoryCode categoryCode) {
 		if (name == null || name.isBlank()) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "재료명은 필수입니다.");
 		}
@@ -34,10 +40,10 @@ public class IngredientUnitService implements ResolveIngredientUnitUseCase {
 
 		var exact = loadIngredientCatalogPort.loadByName(stripped);
 		if (exact.isPresent()) {
-			return exact.get().unit();
+			return ResolvedIngredientUnit.fromCatalog(exact.get().unit());
 		}
 		if (categoryCode == null) {
-			return IngredientUnitPolicy.DEFAULT_UNIT;
+			return ResolvedIngredientUnit.defaultUnit();
 		}
 
 		IngredientCategory category = loadIngredientCategoryPort.loadByCode(categoryCode)
@@ -45,6 +51,7 @@ public class IngredientUnitService implements ResolveIngredientUnitUseCase {
 		return IngredientUnitPolicy
 				.findContainedItem(stripped, loadIngredientCatalogPort.loadByCategoryId(category.id()))
 				.map(IngredientCatalogItem::unit)
-				.orElse(IngredientUnitPolicy.DEFAULT_UNIT);
+				.map(ResolvedIngredientUnit::fromCatalog)
+				.orElseGet(ResolvedIngredientUnit::defaultUnit);
 	}
 }
