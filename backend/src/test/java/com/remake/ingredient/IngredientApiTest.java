@@ -385,6 +385,43 @@ class IngredientApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.unit").value("ML"));
 	}
 
+	// #642 리뷰: 사용자가 단위를 바로잡을 때는 수량도 함께 받는다. 숫자만 남아 1개가 1ml이 되지 않게 한다
+	@Test
+	void 수정에서_기본값_단위를_고칠_때_수량이_없으면_거절한다() throws Exception {
+		mockMvc.perform(json(as(me, post(URL)), createBody("트러플오일", "SEASONING"))).andExpect(status().isCreated());
+		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
+
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"confirmedUnit\": \"ML\" }"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.message").value("단위를 고칠 때는 수량도 함께 입력해 주세요."));
+		assertThat(jdbcTemplate.queryForObject("SELECT unit FROM ingredients WHERE id = ?", String.class, id))
+				.isEqualTo("EA");
+
+		// 단위를 그대로 두는 요청(지금 단위 EA를 확인)은 수량 없이도 된다
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"storage\": \"FREEZER\", \"confirmedUnit\": \"EA\" }"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.unit").value("EA"));
+	}
+
+	// #642 리뷰: 사용·폐기 기록이 있으면 수량을 고칠 수 없으니(#128) 기본값 단위도 고칠 수 없다
+	@Test
+	void 수정에서_기록이_있는_기본값_단위_재료는_단위를_고칠_수_없다() throws Exception {
+		mockMvc.perform(json(as(me, post(URL)), createBody("트러플오일", "SEASONING"))).andExpect(status().isCreated());
+		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
+		mockMvc.perform(json(as(me, post(URL + "/" + id + "/consume")), "{ \"type\": \"USED\", \"amount\": 1 }"))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"confirmedUnit\": \"ML\" }"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("사용하거나 폐기한 기록이 있는 재료는 단위를 고칠 수 없습니다."));
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"amount\": 250, \"confirmedUnit\": \"ML\" }"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+		assertThat(jdbcTemplate.queryForObject("SELECT unit FROM ingredients WHERE id = ?", String.class, id))
+				.isEqualTo("EA");
+	}
+
 	// #642: 사전 재료를 사전에 없는 이름으로 바꾸면 기본값 단위가 되므로, 화면이 보낸 단위로 저장한다
 	@Test
 	void 수정에서_사전에_없는_이름으로_바꾸면_확인한_단위로_저장한다() throws Exception {

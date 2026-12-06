@@ -100,10 +100,18 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 			}
 			// 수정한 뒤의 이름·카테고리가 사전에 없어 단위가 기본값이면, 화면이 보낸 단위(confirmedUnit)로 바꾼다(#642).
 			// 이렇게 고친 단위는 기본값 EA와 달라 unitFollowsName이 false가 되고, 이후 이름을 바꿔도 단위가 그대로다.
-			if (command.confirmedUnit() != null) {
+			// 서버가 단위를 다시 정할 때(대파 1단 → 양파 1개)와 달리 사용자가 단위를 바로잡는 요청이라, 숫자만 남아
+			// 1개가 1ml이 되지 않게 수량도 함께 받는다. 사용·폐기 기록이 있으면 수량을 고칠 수 없으니(#128) 단위도 못 고친다.
+			if (command.confirmedUnit() != null && command.confirmedUnit() != ingredient.unit()) {
 				ResolvedIngredientUnit resolved = resolveIngredientUnitUseCase.resolve(ingredient.name(),
 						categoryCodeOf(ingredient));
 				if (resolved.isDefault()) {
+					if (command.amount() == null) {
+						throw new BusinessException(ErrorCode.INVALID_INPUT,
+								loadIngredientLogPort.existsByIngredientId(ingredient.id())
+										? "사용하거나 폐기한 기록이 있는 재료는 단위를 고칠 수 없습니다."
+										: "단위를 고칠 때는 수량도 함께 입력해 주세요.");
+					}
 					ingredient.changeUnit(command.confirmedUnit());
 				}
 			}
