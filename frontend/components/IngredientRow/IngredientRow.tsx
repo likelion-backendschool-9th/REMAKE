@@ -12,6 +12,8 @@ type IngredientRowProps = {
   name: string;
   /** 왼쪽 그림(3:2). 보통 카테고리 기본 이미지 */
   imageSrc: string;
+  /** wide=그림 44×29(가격·수량·작은 버튼). square=50×50 칸(소비기한 행). 1:1 webp는 칸을 채우고, 카테고리 그림은 가로에 맞춰 3:2로 둔다 */
+  imageFrame?: "wide" | "square";
   /** 이름 아래 회색 글. 예: "냉동실 · 600g". 일부만 색을 바꿀 때(OCR "수량 측정 불가")는 요소로 넘긴다 */
   description?: ReactNode;
   /** 오른쪽 값. 피그마 오른쪽=소비기한(<ExpiryLabel />)·가격·수량·작은 버튼 */
@@ -24,21 +26,37 @@ type IngredientRowProps = {
 };
 
 /**
- * 피그마 디자인 시스템 > 7. 목록 행·카드 > 재료 행. 그림 44×29 + 이름(Remake/content) + 설명(Remake/assist) + 오른쪽 값.
+ * 피그마 디자인 시스템 > 7. 목록 행·카드 > 재료 행. 그림(소비기한 행은 50×50 1:1, 그 외 44×29) + 이름(Remake/content) + 설명(Remake/assist) + 오른쪽 값.
  * 냉장고에서는 행을 누르면 사용·폐기 시트, 오른쪽 >를 누르면 수정 화면(domain-rules 2).
  */
 export function IngredientRow({
   name,
   imageSrc,
+  imageFrame = "wide",
   description,
   trailing,
   onClick,
   editHref,
   className,
 }: IngredientRowProps) {
+  const square = imageFrame === "square";
+  const categoryImage = imageSrc.startsWith("/images/categories/");
+  const image = (
+    <Image
+      src={imageSrc}
+      alt=""
+      width={square ? 50 : 44}
+      height={square ? (categoryImage ? 33 : 50) : 29}
+      className={cx(
+        styles.image,
+        square && styles.imageInFrame,
+        square && categoryImage && styles.imageContain,
+      )}
+    />
+  );
   const content = (
     <>
-      <Image src={imageSrc} alt="" width={44} height={29} className={styles.image} />
+      {imageFrame === "square" ? <span className={styles.imageFrame}>{image}</span> : image}
       <span className={styles.text}>
         <span className={styles.name}>{name}</span>
         {description && <span className={styles.description}>{description}</span>}
