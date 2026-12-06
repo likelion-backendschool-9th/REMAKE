@@ -1,20 +1,13 @@
 package com.remake.ingredient.adapter.out.persistence;
 
-import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 interface IngredientCatalogJpaRepository extends JpaRepository<IngredientCatalogJpaEntity, Long> {
 
-	@Query("select item.name from IngredientCatalogJpaEntity item order by item.name")
-	List<String> findCatalogNames();
-
-	Optional<IngredientCatalogJpaEntity> findByName(String name);
-
-	List<IngredientCatalogJpaEntity> findByNameIn(Collection<String> names);
-
-	List<IngredientCatalogJpaEntity> findByCategoryId(Long categoryId);
+	/** 사전 전체를 이름 순서(DB 정렬 규칙)로. 캐시({@link IngredientCatalogCache})를 채울 때만 쓴다. */
+	@Query("select item from IngredientCatalogJpaEntity item order by item.name")
+	List<IngredientCatalogJpaEntity> findAllOrderByName();
 }

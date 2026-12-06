@@ -24,6 +24,11 @@ public interface TossBillingPort {
 	/** 결제 전액(또는 일부) 취소. 환불 요청(#343)에서 쓴다. */
 	void cancelPayment(String paymentKey, String cancelReason, long cancelAmount);
 
+	/** 전액 취소 가능한 결제의 키. 이미 같은 금액이 전액 취소됐으면 empty, 그 외 상태나 조회 실패는 예외. */
+	Optional<String> findPaymentKeyForFullCancellation(String orderId, long expectedAmount);
+
+	void cancelPayment(String paymentKey, String cancelReason, long cancelAmount, String idempotencyKey);
+
 	record IssuedBillingKey(String billingKey) {
 	}
 

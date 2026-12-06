@@ -30,23 +30,29 @@ These terms set the payment, cancellation, and refunds of the Remake premium sub
 2. Request the refund from the in-app refund page. On success the subscription ends and the member returns to the basic plan; payment records are kept.
 3. Otherwise the user can only cancel; there is no refund for the paid period.
 
-## 5. Account deletion
+## 5. Account suspension
+
+1. When the account is suspended (`ACCOUNT_BAN`), any unfinished subscription ends at once and there are no further charges.
+2. If the suspension falls within 7 days of payment and no premium benefit has been used since that payment, the Operator processes the same full refund as in section 4 automatically.
+3. Otherwise there is no refund for the remaining period.
+
+## 6. Account deletion
 
 Deleting the account ends the subscription at once with no further charges. There is no refund for the remaining period.
 
-## 6. Payment information
+## 7. Payment information
 
 Toss Payments handles card information; Remake does not store card numbers. Remake keeps only the auto-billing key, encrypted, and deletes it when the subscription ends.
 
-## 7. Price changes
+## 8. Price changes
 
 If the price or benefits change, users are notified in the Service 30 days before the next billing date and may cancel if they do not agree.
 
-## 8. Demo payment notice
+## 9. Demo payment notice
 
 Remake's subscription payment currently runs in the Toss Payments test environment as a demo payment; no real card charge is made.
 
-## 9. Contact
+## 10. Contact
 
 Payment and subscription inquiries: sjsk3358@gmail.com
 

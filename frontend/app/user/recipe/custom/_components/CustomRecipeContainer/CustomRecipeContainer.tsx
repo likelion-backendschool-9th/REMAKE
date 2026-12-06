@@ -15,6 +15,7 @@ import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { type AllergenCode, ALLERGENS } from "@/lib/allergens";
+import { clearCustomBasket, readCustomBasket, setCustomBasket } from "@/lib/custom-recipe-basket";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { formatDDay } from "@/lib/format";
@@ -85,6 +86,8 @@ type GenerationRequest = {
  * p4.1.2 커스텀 레시피. 식사 인원(필수, 기본 가구원 수) + 재료(내 냉장고)·맛·시간·도구·방식·유형·알레르기 재료를
  * 고르고 "레시피 생성"(API 28, 하루 횟수 차감). 고르기만 하고 직접 쓰는 칸은 없다(domain-rules 4).
  * 상태: 기본 / 재료 선택 드로워(디세이블·액티브) / 옵션 시트 5개 / 알레르기 재료 드로워.
+ * 냉장고 재료 시트에서 "커스텀 재료에 담기"로 담아 둔 재료(lib/custom-recipe-basket)는 지금 냉장고에 있는 것만 미리 고른다.
+ * 재료를 다시 고르면 바구니도 같이 바꾸고, 생성에 성공하면 바구니를 비운다.
  */
 export function CustomRecipeContainer({
   defaults,
@@ -205,7 +208,12 @@ function CustomRecipeForm({
   }, []);
 
   const [servings, setServings] = useState(defaults.householdSize);
-  const [ingredientIds, setIngredientIds] = useState<number[]>(initialIngredientIds);
+  // 실제 화면은 냉장고에서 담아 둔 재료로 시작한다(지금 냉장고에 없는 재료는 뺀다). 미리보기는 넘긴 값
+  const [ingredientIds, setIngredientIds] = useState<number[]>(() => {
+    if (!live) return initialIngredientIds;
+    const inFridge = new Set(defaults.ingredients.map((item) => item.id));
+    return readCustomBasket().filter((id) => inFridge.has(id));
+  });
   const [options, setOptions] = useState<CustomOptions>(EMPTY_OPTIONS);
   const [allergens, setAllergens] = useState<AllergenCode[]>(initialAllergens);
   const [panel, setPanel] = useState<Panel | null>(initialPanel);
@@ -247,6 +255,8 @@ function CustomRecipeForm({
           setIsGenerating(false);
           // 결과 화면에서 남은 횟수 토스트(0회면 스낵바)를 한 번 띄운다
           markRecipeQuotaNotice(data.id);
+          // 담아 둔 재료로 레시피를 만들었으니 바구니를 비운다
+          clearCustomBasket();
           router.push(recipeResultPath(data.id));
         },
         onError: (error) => {
@@ -388,6 +398,8 @@ function CustomRecipeForm({
           defaultIds={ingredientIds}
           onConfirm={(ids) => {
             setIngredientIds(ids);
+            // 다시 고른 재료를 바구니에도 남겨, 이 화면을 나갔다 와도 그대로 고른 상태로 둔다
+            if (live) setCustomBasket(ids);
             closePanel();
           }}
         />

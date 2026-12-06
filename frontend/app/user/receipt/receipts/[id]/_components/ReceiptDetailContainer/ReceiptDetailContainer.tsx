@@ -161,6 +161,7 @@ export function ReceiptDetailContainer({
                   <IngredientRow
                     name={item.name}
                     imageSrc={item.imageUrl ?? getCategoryImage(item.categoryCode)}
+                    imageFrame="square"
                     description={`${getStorage(item.storage).place} · ${formatAmount(item.amount, item.unit)}`}
                     trailing={
                       item.price !== null && (
@@ -175,8 +176,8 @@ export function ReceiptDetailContainer({
           ) : (
             // 피그마 p3.2-영수증 디테일-스켈레톤: 품목 자리 2개
             <div className={styles.itemSkeletons}>
-              <Skeleton width="100%" height="2.75rem" />
-              <Skeleton width="100%" height="2.75rem" />
+              <Skeleton width="100%" height="4.375rem" />
+              <Skeleton width="100%" height="4.375rem" />
             </div>
           )}
         </section>

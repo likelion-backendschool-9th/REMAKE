@@ -48,7 +48,7 @@
 | 저장 개수 한도 | 없음 | 제안 |
 | 레시피 상세 | 레시피명, ☆, ⋮, "재료 준비 · N인분 · N분 이내", 재료(이름+양), 만드는 방법(단계 번호), Tips!, 요리 완료 | 확정(피그마) |
 | 재생하기 | "만드는 방법 재생하기"를 누르면 기기 음성으로 단계를 하나씩 읽어 줌, 재생 중에는 "중단하기" | 확정 |
-| 재료 보유 표시 | 내 레시피 상세에는 보유 표시 없음. 공유 레시피 상세는 내게 없는 재료를 빨간 테두리로 | 확정 |
+| 재료 보유 표시 | 내 레시피 상세·생성·다시 받기 응답과 공유 레시피 상세 모두 재료마다 `have`를 내려요. 지금 내 냉장고에 같은 이름의 소비기한이 지나지 않은 재료가 있거나 물이면 `true`(공유 상세 API 52와 같은 규칙), `false`면 빨간 테두리 | 확정 |
 | ⋮ 삭제 하기 | 저장 목록에서만 뺌. 공유한 글과 다른 사람이 저장한 것은 그대로 | 확정 |
 | ⋮ 공유 하기 | 공유 작성으로 이동. 그 주(월요일 시작)에 이미 공유한 레시피는 비활성 | 확정 |
 | 요리 완료 | 상세·생성 결과의 "요리 완료" → 재료 차감 화면. 요리 기록은 테이블 없이 이벤트(cook_completed)로 남김 | 확정 |
@@ -64,9 +64,9 @@
 | 번호 | 메서드 | 경로 | 설명 | 요청 | 응답 | 관련 테이블 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 27 | GET | `/user/usage-quotas` | 남은 횟수. 레시피는 하루(일반 2회·구독 4회 + 보상), 식단표는 이번 달(일반 1회·구독 4회) | `-` | `200 { recipe: { limit, used, bonusRemaining, remaining }, mealPlan: { limit, used, remaining, maxDays } }` | usage_logs, generation_quota_grants, users |
-| 28 | POST | `/user/recipes/generate` | 레시피 생성(한 번에 응답). 성공할 때만 하루 횟수 차감. 빠른 생성 인원은 가구원 수. 커스텀 항목은 하나씩(11/21 답 23). 재료 보충이 꺼져 있으면 내 냉장고 재료로만 만들고, 재료가 너무 부족하면 실패(횟수 차감 없음, 실패 화면은 추가될 페이지 8번). 켜져 있으면 부족한 재료를 더해 만듦(API 답 2) | `빠른 { mode: "QUICK" } / 커스텀 { mode: "CUSTOM", servings, ingredientIds: [], taste?, cookTime?, tool?, method?, cuisine?, allergenCodes: [] }` | `201 (레시피 상세 모양)` | recipes, recipe_ingredients, recipe_steps, usage_logs |
-| 29 | POST | `/user/recipes/{id}/regenerate` | 같은 조건으로 새 레시피. 언제든 누를 수 있고 하루 횟수 차감(11/21 답 18) | `본문 없음` | `201 (레시피 상세 모양)` | recipes, usage_logs |
-| 30 | GET | `/user/recipes/{id}` | 레시피 상세. "AI가 생성한 레시피" 문구는 넣지 않음(PRD 답 2). 공유 가능 여부는 그 주에 공유했는지(11/21 답 17) | `-` | `200 { id, title, servings, cookMinutes, tips, ingredients: [{ name, amount, unit }], steps: [{ stepNo, content }], saved, favorite, shareable }` | recipes, recipe_ingredients, recipe_steps, saved_recipes, shared_recipes |
+| 28 | POST | `/user/recipes/generate` | 레시피 생성(한 번에 응답). 성공할 때만 하루 횟수 차감. 빠른 생성 인원은 가구원 수. 커스텀 항목은 하나씩(11/21 답 23). 재료 보충이 꺼져 있으면 내 냉장고 재료로만 만들고, 재료가 너무 부족하면 실패(횟수 차감 없음, 실패 화면은 추가될 페이지 8번). 켜져 있으면 부족한 재료를 더해 만듦(API 답 2). 재료별 `have`는 API 30과 같음. 레시피 저장·차감 뒤 보유 여부 조회가 실패하면 그래도 `201`로 응답하고 `have`는 `null`(빨간 테두리 없음) | `빠른 { mode: "QUICK" } / 커스텀 { mode: "CUSTOM", servings, ingredientIds: [], taste?, cookTime?, tool?, method?, cuisine?, allergenCodes: [] }` | `201 (레시피 상세 모양, 재료에 have 포함)` | recipes, recipe_ingredients, recipe_steps, usage_logs |
+| 29 | POST | `/user/recipes/{id}/regenerate` | 같은 조건으로 새 레시피. 언제든 누를 수 있고 하루 횟수 차감(11/21 답 18). 재료별 `have`는 API 30과 같음. 저장 뒤 조회가 실패하면 API 28처럼 `have`는 `null` | `본문 없음` | `201 (레시피 상세 모양, 재료에 have 포함)` | recipes, usage_logs |
+| 30 | GET | `/user/recipes/{id}` | 레시피 상세. "AI가 생성한 레시피" 문구는 넣지 않음(PRD 답 2). 공유 가능 여부는 그 주에 공유했는지(11/21 답 17). 재료별 `have`는 지금 내 냉장고 기준(API 52와 같은 규칙) | `-` | `200 { id, title, servings, cookMinutes, tips, ingredients: [{ name, amount, unit, have }], steps: [{ stepNo, content }], saved, favorite, shareable }` | recipes, recipe_ingredients, recipe_steps, saved_recipes, shared_recipes |
 | 31 | GET | `/user/recipes/{id}/cook-preview` | 차감할 내 냉장고 재료와 레시피 양 | `?mealPlanSlotId=(식단 칸에서 열었으면)` | `200 { items: [{ ingredientId, name, imageUrl, amount, unit, remainingAmount }] }` | recipe_ingredients, ingredients |
 | 32 | POST | `/user/recipes/{id}/cook` | 체크한 재료를 USED로 차감. 오늘 식단 칸에서 열었으면 그 칸에 요리 완료 표시(ERD 답 8). 차감 뒤 냉장고(p2)로 이동해 추천 여부 바텀 시트를 띄움(답은 E50 이벤트로만) | `{ items: [{ ingredientId, amount }], mealPlanSlotId? }` | `200 { deductedCount }` | ingredient_logs, ingredients, meal_plan_slots |
 | 33 | GET | `/user/saved-recipes` | 저장 목록. 바로 가능 = 지금 냉장고 재료로 만들 수 있는 것(11/21 답 15) | `?filter=ALL\|FAVORITE\|AVAILABLE &sort=SAVED_DESC\|SAVED_ASC(최신 저장순·오래된 순, 선택 화면은 추가될 페이지 9번) &page=0&size=20` | `200 { totalCount, content: [{ recipeId, title, ingredientSummary, extraIngredientCount, favorite }], page, size, totalElements, hasNext }` | saved_recipes, recipes, recipe_ingredients, ingredients |

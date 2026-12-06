@@ -46,7 +46,7 @@ export function SubHeader({
     <header className={cx(styles.header, className)}>
       <IconButton
         icon={<ArrowLeftIcon strokeWidth={2} />}
-        iconSize={18}
+        iconSize={22}
         align="start"
         label="뒤로 가기"
         onClick={onBack ?? (() => router.back())}

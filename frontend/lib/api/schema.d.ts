@@ -660,7 +660,7 @@ export interface paths {
         put?: never;
         /**
          * 보상 생성 횟수 조정
-         * @description 보상 생성 횟수를 늘리거나 줄입니다. 사유는 필수이고 delta는 0이 아니어야 합니다. 감소는 보상 잔여를 넘을 수 없습니다. 조정 행은 처리자와 사유와 함께 남깁니다. ADMIN 권한이 필요합니다.
+         * @description 보상 생성 횟수를 늘리거나 줄입니다. 사유는 필수이고 delta는 0이 아니어야 합니다. 감소는 보상 잔여를 넘을 수 없습니다. 계정 정지·탈퇴 회원은 403 QUOTA_ADJUST_NOT_ALLOWED입니다. 조정 행은 처리자와 사유와 함께 남깁니다. ADMIN 권한이 필요합니다.
          */
         post: operations["adjustQuota"];
         delete?: never;
@@ -994,7 +994,7 @@ export interface paths {
         };
         /**
          * 알림 목록
-         * @description 최근 것부터. 이 목록을 불러오면 안 읽은 알림이 모두 읽음이 됩니다.
+         * @description 최근 것부터. read는 이번에 불러오기 전에 이미 읽은 알림인지입니다. 이 목록을 불러오면 안 읽은 알림이 모두 읽음이 됩니다.
          */
         get: operations["list_3"];
         put?: never;
@@ -1552,6 +1552,7 @@ export interface components {
             amount?: number | null;
             /** @enum {string} */
             unit: "G" | "KG" | "ML" | "L" | "TBSP" | "TSP" | "CUP" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET" | "PINCH" | "TO_TASTE";
+            have?: boolean | null;
         };
         RecipeDetailResponse: {
             /** Format: int64 */
@@ -2158,8 +2159,13 @@ export interface components {
             /** @enum {string} */
             type: "EXPIRY_SOON" | "EXPIRED" | "MEAL_PLAN_COMPLETED" | "MEAL_PLAN_FAILED";
             message: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED일 때만. 그 외 null
+             */
             mealPlanId?: number | null;
+            /** @description 이번에 목록을 불러오기 전에 이미 읽은 알림이면 true */
+            read: boolean;
             /** Format: date-time */
             createdAt: string;
         };
@@ -2466,10 +2472,6 @@ export interface components {
             /** Format: int64 */
             sharedRecipeId: number;
             title: string;
-            /**
-             * 공개(VISIBLE) 글 사진 URL. 숨김·삭제는 null
-             * @nullable
-             */
             imageUrl?: string | null;
             /** Format: int64 */
             reportCount: number;

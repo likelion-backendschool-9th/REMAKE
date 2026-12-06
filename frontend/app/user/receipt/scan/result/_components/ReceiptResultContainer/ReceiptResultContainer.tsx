@@ -132,10 +132,10 @@ export function ReceiptResultContainer({
           {shownResult ? (
             <ResultItems result={shownResult} today={today} isSubmitting={isSubmitting} />
           ) : (
-            // 피그마 p3.3-ocr 결과-스켈레톤: 재료 줄 자리 2개(높이 42, 사이 5)
+            // 피그마 p3.3-ocr 결과-스켈레톤: 재료 줄 자리 2개(50 칸 행, 사이 5)
             <div className={styles.skeletons}>
-              <Skeleton width="100%" height="2.625rem" />
-              <Skeleton width="100%" height="2.625rem" />
+              <Skeleton width="100%" height="4.125rem" />
+              <Skeleton width="100%" height="4.125rem" />
             </div>
           )}
         </section>
@@ -315,6 +315,7 @@ function ResultItems({
               <IngredientRow
                 name={item.name}
                 imageSrc={getCategoryImage(item.categoryCode)}
+                imageFrame="square"
                 description={
                   <>
                     {getStorage(item.storage).place}
