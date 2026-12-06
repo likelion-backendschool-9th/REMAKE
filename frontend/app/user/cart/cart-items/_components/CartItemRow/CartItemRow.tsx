@@ -4,7 +4,8 @@ import Image from "next/image";
 import { Checkbox } from "@/components/Checkbox/Checkbox";
 import { SmallButton } from "@/components/SmallButton/SmallButton";
 import { TextButton } from "@/components/TextButton/TextButton";
-import { formatUnitAmount, getCategoryImage } from "@/lib/ingredients";
+import { cx } from "@/lib/cx";
+import { formatUnitAmount, getIngredientImage } from "@/lib/ingredients";
 
 import type { CartGroup } from "../../_lib/cart";
 
@@ -45,6 +46,8 @@ export function CartItemRow({
 }: CartItemRowProps) {
   const inputId = useId();
   const listId = useId();
+  const imageSrc = getIngredientImage(group.categoryCode, group.imageUrl);
+  const isCategoryImage = imageSrc.startsWith("/images/categories/");
 
   return (
     <div className={styles.item}>
@@ -60,11 +63,11 @@ export function CartItemRow({
           <span className={styles.body}>
             <span className={styles.imageFrame}>
               <Image
-                src={getCategoryImage(group.categoryCode)}
+                src={imageSrc}
                 alt=""
                 width={50}
-                height={33}
-                className={styles.image}
+                height={isCategoryImage ? 33 : 50}
+                className={cx(styles.image, isCategoryImage && styles.imageContain)}
               />
             </span>
             <span className={styles.name}>{group.name}</span>
