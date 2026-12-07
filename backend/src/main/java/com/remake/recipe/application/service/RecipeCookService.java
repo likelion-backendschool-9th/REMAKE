@@ -154,14 +154,14 @@ class RecipeCookService implements CookRecipeUseCase {
 			Optional<ConvertedAmount> converted = UnitConversion.convertWithGramsPerMl(line.amount(), line.unit(),
 					ingredient.unit(), gramsPerMl);
 			if (converted.isPresent()) {
-				return new PreviewItem(ingredient.id(), ingredient.name(), candidate.category().imageUrl(),
+				return new PreviewItem(ingredient.id(), ingredient.name(), candidate.imageUrl(),
 						converted.get().amount(), ingredient.unit(), ingredient.amount(),
 						converted.get().approximate());
 			}
 		}
 		FridgeIngredient fallback = candidates.getFirst();
 		Ingredient ingredient = fallback.ingredient();
-		return new PreviewItem(ingredient.id(), ingredient.name(), fallback.category().imageUrl(), null,
+		return new PreviewItem(ingredient.id(), ingredient.name(), fallback.imageUrl(), null,
 				ingredient.unit(), ingredient.amount(), false);
 	}
 

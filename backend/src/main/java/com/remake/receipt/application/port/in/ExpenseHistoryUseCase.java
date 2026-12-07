@@ -43,7 +43,8 @@ public interface ExpenseHistoryUseCase {
 	record DiscardedItems(YearMonth month, BigInteger totalAmount, List<DiscardedItem> items) {
 	}
 
-	record DiscardedItem(String name, IngredientCategoryCode categoryCode, LocalDate discardedOn,
+	/** imageUrl은 이름이 정확히 같은 사전 재료 이미지, 없으면 카테고리 이미지다. */
+	record DiscardedItem(String name, IngredientCategoryCode categoryCode, String imageUrl, LocalDate discardedOn,
 			@Schema(nullable = true) Long amount) {
 	}
 }

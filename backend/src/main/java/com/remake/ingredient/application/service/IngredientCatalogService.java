@@ -2,7 +2,9 @@ package com.remake.ingredient.application.service;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +42,25 @@ public class IngredientCatalogService implements GetIngredientCatalogUseCase {
 			return List.of();
 		}
 		return loadIngredientCatalogPort.loadByNames(names);
+	}
+
+	@Override
+	public Map<String, String> getImageUrlsByNames(Collection<String> names) {
+		if (names == null || names.isEmpty()) {
+			return Map.of();
+		}
+		List<String> stripped = names.stream()
+				.filter(name -> name != null && !name.isBlank())
+				.map(String::strip)
+				.distinct()
+				.toList();
+		if (stripped.isEmpty()) {
+			return Map.of();
+		}
+		return loadIngredientCatalogPort.loadByNames(stripped).stream()
+				.filter(item -> item.imageUrl() != null && !item.imageUrl().isBlank())
+				.collect(Collectors.toMap(IngredientCatalogItem::name, IngredientCatalogItem::imageUrl,
+						(first, second) -> first));
 	}
 
 	@Override
