@@ -198,7 +198,7 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 				""", priced);
 
 		patchIngredient(priced, "{\"price\":3000}");
-		patchIngredient(priced, "{\"name\":\"양파\",\"storage\":\"PANTRY\",\"amount\":1}");
+		patchIngredient(priced, "{\"name\":\"양파\",\"storage\":\"PANTRY\",\"amount\":1,\"confirmedUnit\":\"EA\"}");
 		patchIngredient(priced, "{\"expirationDate\":\"2026-03-20\"}");
 
 		assertThat(jdbcTemplate.queryForObject(
@@ -212,7 +212,7 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 		long receiptIngredientId = jdbcTemplate.queryForObject(
 				"SELECT id FROM ingredients WHERE user_id = ? AND receipt_item_id IS NOT NULL", Long.class, owner);
 
-		patchIngredient(receiptIngredientId, "{\"name\":\"소고기\",\"storage\":\"FREEZER\",\"price\":999}");
+		patchIngredient(receiptIngredientId, "{\"name\":\"소고기\",\"storage\":\"FREEZER\",\"price\":999,\"confirmedUnit\":\"G\"}");
 
 		assertThat(jdbcTemplate.queryForObject(
 				"SELECT count(*) FROM manual_ingredient_expenses WHERE ingredient_id = ?", Long.class,
@@ -228,7 +228,7 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 	void 재료_수정에서_이름과_카테고리를_바꾸면_날짜별_품목과_카테고리_비율에_반영된다() throws Exception {
 		long id = registerIngredient(owner, "3000");
 
-		patchIngredient(id, "{\"name\":\"우유\",\"categoryCode\":\"DAIRY_EGG\"}");
+		patchIngredient(id, "{\"name\":\"우유\",\"categoryCode\":\"DAIRY_EGG\",\"confirmedUnit\":\"ML\"}");
 
 		mockMvc.perform(get(EXPENSES + "/daily-items").param("date", "2026-03-04").cookie(cookie(owner)))
 				.andExpect(status().isOk())
@@ -251,13 +251,13 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 	void 이름을_바꿔_단위가_다시_정해지면_바뀐_단위가_지출에_반영된다() throws Exception {
 		var response = mockMvc.perform(post(INGREDIENTS).cookie(cookie(owner)).contentType(MediaType.APPLICATION_JSON)
 						.content("""
-								{"name":"대파","categoryCode":"VEGETABLE","storage":"FRIDGE","expirationDate":"2026-03-31","amount":1,"price":2000}
+								{"name":"대파","categoryCode":"VEGETABLE","storage":"FRIDGE","expirationDate":"2026-03-31","amount":1,"price":2000,"confirmedUnit":"BUNCH"}
 								"""))
 				.andExpect(status().isCreated()).andReturn().getResponse();
 		long id = json.readTree(response.getContentAsByteArray()).get("id").asLong();
 		assertThat(manualUnit(id)).isEqualTo("BUNCH");
 
-		patchIngredient(id, "{\"name\":\"양파\"}");
+		patchIngredient(id, "{\"name\":\"양파\",\"confirmedUnit\":\"EA\"}");
 
 		assertThat(currentUnit(id)).isEqualTo("EA");
 		assertThat(manualUnit(id)).isEqualTo("EA");
@@ -301,7 +301,7 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 		jdbcTemplate.update("UPDATE manual_ingredient_expenses SET storage = 'FREEZER' WHERE ingredient_id = ?", id);
 
 		// 보관 위치는 같은 값(PANTRY)으로 보내서 바뀌지 않으므로, 지출의 값(FREEZER)이 남는다.
-		patchIngredient(id, "{\"name\":\"우유\",\"storage\":\"PANTRY\",\"price\":3500}");
+		patchIngredient(id, "{\"name\":\"우유\",\"storage\":\"PANTRY\",\"price\":3500,\"confirmedUnit\":\"ML\"}");
 
 		assertThat(jdbcTemplate.queryForObject(
 				"SELECT concat_ws(':', name, storage, price) FROM manual_ingredient_expenses WHERE ingredient_id = ?",
@@ -315,7 +315,7 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 				"ALTER TABLE manual_ingredient_expenses ADD CONSTRAINT ck_test_name CHECK (name <> '실패')");
 		try {
 			mockMvc.perform(patch(INGREDIENTS + "/" + id).cookie(cookie(owner))
-							.contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"실패\"}"))
+							.contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"실패\",\"confirmedUnit\":\"EA\"}"))
 					.andExpect(status().is5xxServerError());
 		} finally {
 			jdbcTemplate.execute("ALTER TABLE manual_ingredient_expenses DROP CONSTRAINT ck_test_name");
@@ -540,7 +540,7 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 	private long registerIngredient(Long userId, String price) throws Exception {
 		var response = mockMvc.perform(post(INGREDIENTS).cookie(cookie(userId)).contentType(MediaType.APPLICATION_JSON)
 						.content("""
-								{"name":"양파","categoryCode":"VEGETABLE","storage":"PANTRY","expirationDate":"2026-03-31","amount":1,"price":%s}
+								{"name":"양파","categoryCode":"VEGETABLE","storage":"PANTRY","expirationDate":"2026-03-31","amount":1,"price":%s,"confirmedUnit":"EA"}
 								""".formatted(price)))
 				.andExpect(status().isCreated()).andReturn().getResponse();
 		return json.readTree(response.getContentAsByteArray()).get("id").asLong();
