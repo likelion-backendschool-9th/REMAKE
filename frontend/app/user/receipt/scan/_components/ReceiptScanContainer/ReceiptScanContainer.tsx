@@ -12,7 +12,7 @@ import styles from "./ReceiptScanContainer.module.css";
 /** 기본 카메라는 기기가 제공한다. 사진 확인 단계를 거치지 않고 결과의 스켈레톤으로 이동한다. */
 export function ReceiptScanContainer() {
   const router = useRouter();
-  const { openCamera, openUpload } = useScanCapture();
+  const { openCamera, openUpload, preparingPhoto } = useScanCapture();
 
   return (
     <>
@@ -21,9 +21,16 @@ export function ReceiptScanContainer() {
       <main className={styles.main}>
         <p className={styles.description}>영수증을 찍거나 앨범에서 사진을 골라 주세요.</p>
         <div className={styles.actions}>
-          <Button onClick={openCamera}>영수증 촬영하기</Button>
-          <button type="button" className={styles.upload} onClick={openUpload}>
-            앨범에서 선택하기
+          <Button onClick={openCamera} disabled={preparingPhoto !== null}>
+            {preparingPhoto === "camera" ? "사진 준비 중" : "영수증 촬영하기"}
+          </Button>
+          <button
+            type="button"
+            className={styles.upload}
+            onClick={openUpload}
+            disabled={preparingPhoto !== null}
+          >
+            {preparingPhoto === "upload" ? "사진 준비 중" : "앨범에서 선택하기"}
           </button>
         </div>
       </main>

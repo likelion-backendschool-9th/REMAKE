@@ -62,7 +62,7 @@ export function ReceiptsContainer({
   today,
   initialMonthSheetOpen = false,
 }: ReceiptsContainerProps) {
-  const { openCamera, openUpload } = useReceiptCapture();
+  const { openCamera, openUpload, preparingPhoto } = useReceiptCapture();
   const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
   const bannerNotice = notice ?? noticeBar.notice;
   // 월 선택지·이번 달은 오늘 날짜가 필요한데, 미리 그리는 화면에서는 시계를 읽지 않는다(cacheComponents). 브라우저에서만 그린다
@@ -79,9 +79,16 @@ export function ReceiptsContainer({
       />
       <main className={styles.main}>
         <div className={styles.top}>
-          <button type="button" onClick={openCamera} className={styles.scan}>
+          <button
+            type="button"
+            onClick={openCamera}
+            disabled={preparingPhoto !== null}
+            className={styles.scan}
+          >
             <span className={styles.scanLabel}>쉽고 빠르게 재료 담기</span>
-            <span className={styles.scanTitle}>영수증으로 재료 등록 하기</span>
+            <span className={styles.scanTitle}>
+              {preparingPhoto === "camera" ? "사진 준비 중" : "영수증으로 재료 등록 하기"}
+            </span>
           </button>
 
           <section className={styles.tools} aria-label="영수증 도구">
@@ -92,8 +99,13 @@ export function ReceiptsContainer({
                 </span>
                 영수증 이미지 업로드
               </span>
-              <button type="button" onClick={openUpload} className={styles.toolButton}>
-                첨부하기
+              <button
+                type="button"
+                onClick={openUpload}
+                disabled={preparingPhoto !== null}
+                className={styles.toolButton}
+              >
+                {preparingPhoto === "upload" ? "사진 준비 중" : "첨부하기"}
               </button>
             </div>
             <div className={styles.toolRow}>
