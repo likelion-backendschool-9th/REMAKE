@@ -292,7 +292,12 @@ export function CookContainer({
                       imageFrame="square"
                       trailing={
                         <span className={styles.amount}>
-                          {formatCookAmount({ ...item, amount: amountOf(item) })}
+                          {formatCookAmount({
+                            ...item,
+                            amount: amountOf(item),
+                            approximate:
+                              !editedAmounts.has(item.ingredientId) && Boolean(item.approximate),
+                          })}
                         </span>
                       }
                       className={styles.row}

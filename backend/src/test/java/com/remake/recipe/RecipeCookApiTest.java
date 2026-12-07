@@ -135,22 +135,27 @@ class RecipeCookApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.items[0].amount").value(1))
 				.andExpect(jsonPath("$.items[0].unit").value("EA"))
 				.andExpect(jsonPath("$.items[0].remainingAmount").value(2))
+				.andExpect(jsonPath("$.items[0].approximate").value(false))
 				.andExpect(jsonPath("$.items[0].imageUrl").isNotEmpty())
 				// 150g → 0.15kg인데 남은 양 0.1kg까지만
 				.andExpect(jsonPath("$.items[1].ingredientId").value(pork))
 				.andExpect(jsonPath("$.items[1].amount").value(0.1))
 				.andExpect(jsonPath("$.items[1].unit").value("KG"))
+				.andExpect(jsonPath("$.items[1].approximate").value(false))
 				// 2큰술 → 30ml
 				.andExpect(jsonPath("$.items[2].ingredientId").value(soy))
 				.andExpect(jsonPath("$.items[2].amount").value(30))
+				.andExpect(jsonPath("$.items[2].approximate").value(false))
 				// 300ml → 0.3L, 소비기한 오늘(D-DAY)은 쓸 수 있음
 				.andExpect(jsonPath("$.items[3].ingredientId").value(milk))
 				.andExpect(jsonPath("$.items[3].amount").value(0.3))
 				.andExpect(jsonPath("$.items[3].unit").value("L"))
+				.andExpect(jsonPath("$.items[3].approximate").value(false))
 				// 1개 ↔ 단: 종류가 달라 사용자가 정함
 				.andExpect(jsonPath("$.items[4].ingredientId").value(greenOnion))
 				.andExpect(jsonPath("$.items[4].amount").doesNotExist())
-				.andExpect(jsonPath("$.items[4].unit").value("BUNCH"));
+				.andExpect(jsonPath("$.items[4].unit").value("BUNCH"))
+				.andExpect(jsonPath("$.items[4].approximate").value(false));
 	}
 
 	@Test
@@ -162,8 +167,73 @@ class RecipeCookApiTest extends IntegrationTestSupport {
 
 		preview(recipeId).andExpect(jsonPath("$.items.length()").value(2))
 				.andExpect(jsonPath("$.items[0].amount").value(3))
+				.andExpect(jsonPath("$.items[0].approximate").value(false))
 				// 1큰술(부피)·1개 모두 g으로 못 바꿈
-				.andExpect(jsonPath("$.items[1].amount").doesNotExist());
+				.andExpect(jsonPath("$.items[1].amount").doesNotExist())
+				.andExpect(jsonPath("$.items[1].approximate").value(false));
+	}
+
+	@Test
+	void 같은_이름_행이_여러_개면_환산_가능한_행을_소비기한이_빠른_순으로_고른다() throws Exception {
+		Long recipeId = recipe(userId, line("콩나물", "200", RecipeUnit.G), line("대파", "1", RecipeUnit.EA));
+		ingredient(userId, "콩나물", "400", "G", TODAY.minusDays(1)); // 만료라 제외
+		ingredient(userId, "콩나물", "2", "PACK", TODAY.plusDays(1)); // 기한이 더 빠르지만 G로 환산 불가
+		Long soonGramBeanSprout = ingredient(userId, "콩나물", "300", "G", TODAY.plusDays(3));
+		ingredient(userId, "콩나물", "500", "G", TODAY.plusDays(6));
+		Long soonGreenOnion = ingredient(userId, "대파", "2", "BUNCH", TODAY.plusDays(2));
+		ingredient(userId, "대파", "1", "BUNCH", TODAY.plusDays(5));
+
+		preview(recipeId).andExpect(status().isOk())
+				.andExpect(jsonPath("$.items.length()").value(2))
+				// PACK이 더 임박해도 G로 환산되는 행 중 가장 빠른 것을 고른다(#588)
+				.andExpect(jsonPath("$.items[0].ingredientId").value(soonGramBeanSprout))
+				.andExpect(jsonPath("$.items[0].amount").value(200))
+				.andExpect(jsonPath("$.items[0].unit").value("G"))
+				.andExpect(jsonPath("$.items[0].approximate").value(false))
+				// 환산 가능한 행이 하나도 없으면 소비기한이 가장 빠른 행에 양을 비운다
+				.andExpect(jsonPath("$.items[1].ingredientId").value(soonGreenOnion))
+				.andExpect(jsonPath("$.items[1].amount").doesNotExist())
+				.andExpect(jsonPath("$.items[1].unit").value("BUNCH"))
+				.andExpect(jsonPath("$.items[1].approximate").value(false));
+	}
+
+	@Test
+	void 환산표에_있는_재료의_부피와_무게는_근사_환산하고_없으면_양을_비운다() throws Exception {
+		// V48 기준: 고춧가루 0.5 g/ml(1큰술=7.5g), 다진마늘 0.8 g/ml(1큰술=12g, 1작은술=4g)
+		Long recipeId = recipe(userId,
+				line("고춧가루", "1", RecipeUnit.TBSP),
+				line("다진마늘", "1", RecipeUnit.TBSP),
+				line("다진마늘", "1", RecipeUnit.TSP),
+				line("버터", "1", RecipeUnit.TBSP));
+		ingredient(userId, "고춧가루", "1", "PACK", TODAY.plusDays(1)); // 환산 불가라 G 행 우선
+		Long chili = ingredient(userId, "고춧가루", "500", "G", TODAY.plusDays(10));
+		Long garlic = ingredient(userId, "다진마늘", "200", "G", TODAY.plusDays(10));
+		Long butter = ingredient(userId, "버터", "200", "G", TODAY.plusDays(10)); // 환산표 없음
+
+		preview(recipeId).andExpect(status().isOk())
+				.andExpect(jsonPath("$.items.length()").value(3))
+				.andExpect(jsonPath("$.items[0].ingredientId").value(chili))
+				.andExpect(jsonPath("$.items[0].amount").value(7.5))
+				.andExpect(jsonPath("$.items[0].unit").value("G"))
+				.andExpect(jsonPath("$.items[0].approximate").value(true))
+				.andExpect(jsonPath("$.items[1].ingredientId").value(garlic))
+				.andExpect(jsonPath("$.items[1].amount").value(16))
+				.andExpect(jsonPath("$.items[1].unit").value("G"))
+				.andExpect(jsonPath("$.items[1].approximate").value(true))
+				.andExpect(jsonPath("$.items[2].ingredientId").value(butter))
+				.andExpect(jsonPath("$.items[2].amount").doesNotExist())
+				.andExpect(jsonPath("$.items[2].unit").value("G"))
+				.andExpect(jsonPath("$.items[2].approximate").value(false));
+
+		// 근사 예정량(고춧가루 7.5g) 그대로 차감하면 adjusted_count에 잡히지 않고, 고친 다진마늘(20g)만 1건 잡힌다
+		cook(recipeId, """
+				{"items":[{"ingredientId":%d,"amount":7.5},{"ingredientId":%d,"amount":20}]}
+				""".formatted(chili, garlic))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.deductedCount").value(2));
+		assertThat(amountOf(chili)).isEqualByComparingTo("492.5");
+		assertThat(amountOf(garlic)).isEqualByComparingTo("180");
+		assertThat(cookCompletedProperties()).contains("\"deducted_count\": 2", "\"adjusted_count\": 1");
 	}
 
 	@Test

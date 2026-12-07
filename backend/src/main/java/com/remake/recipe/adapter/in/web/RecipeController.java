@@ -90,8 +90,8 @@ public class RecipeController {
 	}
 
 	@Operation(summary = "요리 후 차감 미리보기", description = """
-			레시피 재료 중 내 냉장고에 있는 재료와 차감 예정량(냉장고 단위)을 돌려줍니다. 같은 이름의 소비기한이 남은 재료 중 소비기한이 가장 빠른 것을 고릅니다.
-			같은 종류(무게·부피)끼리만 바꾸고(큰술 15·작은술 5·컵 200ml), 종류가 달라 바꿀 수 없으면 amount는 null입니다(사용자가 직접 정함).
+			레시피 재료 중 내 냉장고에 있는 재료와 차감 예정량(냉장고 단위)을 돌려줍니다. 같은 이름의 소비기한이 남은 재료 중 단위를 환산할 수 있는 행을 우선 고르고, 여럿이면 소비기한이 가장 빠른 것을 고릅니다(환산 가능한 행이 없으면 소비기한이 가장 빠른 행).
+			같은 종류(무게·부피)끼리는 정확히 환산(큰술 15·작은술 5·컵 200ml, approximate=false)하고, 재료 계량 환산표에 g/ml 값이 있는 재료의 부피↔무게는 근사 환산(approximate=true)합니다. 바꿀 수 없으면 amount는 null입니다(사용자가 직접 정함).
 			물·꼬집·약간은 빠집니다. 식단 칸에서 열었는지(mealPlanSlotId)와 관계없이 같은 결과입니다.""")
 	@GetMapping("/{id}/cook-preview")
 	public CookPreviewResponse cookPreview(@LoginUserId Long userId, @PathVariable Long id) {
