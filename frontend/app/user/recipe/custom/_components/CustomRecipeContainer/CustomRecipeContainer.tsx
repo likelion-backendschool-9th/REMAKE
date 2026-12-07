@@ -52,8 +52,8 @@ const OPTION_SHEETS = [
   { key: "cuisine", title: "요리 유형", options: CUISINES },
 ] as const;
 
-/** 냉장고에서 담아 둔 재료 중 레시피에 쓸 수 없는 재료(만료·음료)를 처음 선택에서 뺐을 때 */
-const UNPICKABLE_DROPPED_MESSAGE = "담아 둔 재료 중 만료·음료 재료는 레시피에 쓸 수 없어 뺐어요";
+/** 냉장고에서 담아 둔 재료 중 레시피에 쓸 수 없는 재료(만료·비조리)를 처음 선택에서 뺐을 때 */
+const UNPICKABLE_DROPPED_MESSAGE = "해당 재료는 레시피 재료로 추가할 수 없습니다";
 
 type OptionKey = (typeof OPTION_SHEETS)[number]["key"];
 type Panel = OptionKey | "ingredients" | "allergens";
@@ -216,7 +216,7 @@ function CustomRecipeForm({
 
   const [servings, setServings] = useState(defaults.householdSize);
   // 실제 화면은 냉장고에서 담아 둔 재료로 시작한다. 지금 냉장고에 없는 재료는 조용히 빼고,
-  // 레시피에 쓸 수 없는 재료(만료·음료, 선택창과 같은 기준)는 빼고 알린다. 미리보기는 넘긴 값
+  // 레시피에 쓸 수 없는 재료(만료·비조리, 선택창과 같은 기준)는 빼고 알린다. 미리보기는 넘긴 값
   const [initialSelection] = useState(() => {
     if (!live) return { ids: initialIngredientIds, droppedCount: 0 };
     const byId = new Map(defaults.ingredients.map((item) => [item.id, item]));
@@ -335,6 +335,11 @@ function CustomRecipeForm({
       { recipeSupplementEnabled: true },
       {
         onSuccess: () => {
+          // 설정 화면(SettingContainer)과 같은 값을 바꾸므로 E14 setting_changed 지표를 동일하게 남긴다
+          track("setting_changed", {
+            setting_key: "recipe_supplement",
+            new_value_bool: true,
+          });
           if (!mountedRef.current) return;
           startGeneration(lastRequest, true);
         },

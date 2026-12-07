@@ -249,7 +249,7 @@ export const P4_STATES: PreviewState[] = [
   },
   {
     slug: "custom-ingredients-blocked",
-    label: "p4.1.2-커스텀 레시피 생성-만료·음료 재료 차단 드로워",
+    label: "p4.1.2-커스텀 레시피 생성-만료·비조리 재료 차단 드로워",
     route: CUSTOM_ROUTE,
     render: () => (
       <CustomRecipeContainer
@@ -272,6 +272,14 @@ export const P4_STATES: PreviewState[] = [
               categoryCode: "BEVERAGE",
               expiryStatus: "OK",
               dDay: "D-25",
+            },
+            {
+              ...SAMPLE_CUSTOM_DEFAULTS.ingredients[3],
+              id: 903,
+              name: "와인",
+              categoryCode: "BEVERAGE",
+              expiryStatus: "OK",
+              dDay: "D-60",
             },
           ],
         }}

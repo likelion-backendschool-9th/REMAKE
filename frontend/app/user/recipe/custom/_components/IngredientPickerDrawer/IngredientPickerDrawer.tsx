@@ -54,7 +54,7 @@ function PickerBody({
 }: Pick<IngredientPickerDrawerProps, "ingredients" | "defaultIds" | "onConfirm">) {
   const selectAllId = useId();
   const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set(defaultIds));
-  // 만료 재료와 음료(BEVERAGE)는 레시피 재료로 고를 수 없다. 열 때 넘어온 기본 선택에 섞여 있어도 뺀다
+  // 만료 재료와 비조리 음료·간식은 레시피 재료로 고를 수 없다. 열 때 넘어온 기본 선택에 섞여 있어도 뺀다
   const pickable = ingredients.filter(isPickableIngredient);
   const pickableIds = new Set(pickable.map((item) => item.id));
   const selectedPickable = pickable.filter((item) => selected.has(item.id));
@@ -90,11 +90,11 @@ function PickerBody({
           <ul className={styles.list}>
             {ingredients.map((ingredient) => {
               const disabled = !isPickableIngredient(ingredient);
+              const isNonCookingExcluded = disabled && ingredient.isExpired !== true;
               const baseDescription = `${getStorage(ingredient.storage).place} · ${formatAmount(ingredient.amount, ingredient.unit)}`;
-              const description =
-                ingredient.categoryCode === "BEVERAGE"
-                  ? `${baseDescription} · 레시피 제외`
-                  : baseDescription;
+              const description = isNonCookingExcluded
+                ? `${baseDescription} · 레시피 제외`
+                : baseDescription;
               return (
                 <li key={ingredient.id}>
                   <label className={styles.row} data-disabled={disabled ? "true" : undefined}>

@@ -89,11 +89,84 @@ export type PickableIngredient = {
 };
 
 /**
- * 레시피 재료로 고를 수 있는지. 소비기한이 지난 재료와 음료(BEVERAGE)는 고를 수 없다.
+ * BEVERAGE 카테고리 중 실제 요리에 쓰이는 사전 음료(식단표 #288 F1·서버 GenerationIngredients와 동일, 물 제외 2글자 이상).
+ * 사전에 없는 BEVERAGE(예: 포카리스웨트·단백질 쉐이크)는 서버와 같이 제외한다.
+ */
+const COOKING_BEVERAGES = [
+  "생수",
+  "탄산수",
+  "사이다",
+  "주스",
+  "오렌지주스",
+  "사과주스",
+  "커피",
+  "녹차",
+  "맥주",
+  "소주",
+  "막걸리",
+  "와인",
+  "코코아",
+] as const;
+
+/**
+ * 카테고리와 무관하게 일반 가정 요리 재료로 부적합한 비조리 음료·간식 키워드(식단표 #288 F1 18종 + 실사용 비조리 키워드).
+ * 공백 제거·소문자 기준으로 검사하며, "콜라"는 채소 "콜라비" 오탐을 막기 위해 정확 일치 + 브랜드명으로 별도 처리한다.
+ */
+const NON_COOKING_KEYWORDS = [
+  "코카콜라",
+  "제로콜라",
+  "펩시",
+  "탄산음료",
+  "단백질쉐이크",
+  "프로틴",
+  "캔커피",
+  "아메리카노",
+  "믹스커피",
+  "홍차",
+  "보리차",
+  "옥수수차",
+  "이온음료",
+  "에너지드링크",
+  "요구르트음료",
+  "두유음료",
+  "식혜",
+  "초콜릿",
+  "아이스크림",
+  "젤리",
+  "사탕",
+  "과자",
+  "감자칩",
+  "케이크",
+  "쿠키",
+  "잼",
+] as const;
+
+function normalizeName(name: string): string {
+  return name.replace(/\s+/g, "").toLowerCase();
+}
+
+function isNonCookingItem(name: string): boolean {
+  const normalized = normalizeName(name);
+  if (normalized === "콜라") return true;
+  return NON_COOKING_KEYWORDS.some((keyword) => normalized.includes(keyword));
+}
+
+function isCookingBeverage(name: string): boolean {
+  const normalized = normalizeName(name);
+  if (normalized === "물") return true;
+  return COOKING_BEVERAGES.some((beverage) => normalized.includes(beverage));
+}
+
+/**
+ * 레시피 재료로 고를 수 있는지. 소비기한이 지난 재료, 비조리 음료·간식, 사전에 없는 음료(BEVERAGE)는 고를 수 없다.
+ * 요리용 사전 음료(와인·맥주·소주·막걸리·탄산수·사이다·주스·커피 등)는 서버 GenerationIngredients(#597)와 동일하게 허용한다.
  * 재료 선택 드로워와 커스텀 화면(냉장고에서 담아 둔 재료로 시작할 때·표시·생성 요청)이 같은 기준을 쓴다.
  */
 export function isPickableIngredient(item: PickableIngredient): boolean {
-  return item.isExpired !== true && item.categoryCode !== "BEVERAGE";
+  if (item.isExpired === true) return false;
+  if (isNonCookingItem(item.name)) return false;
+  if (item.categoryCode === "BEVERAGE") return isCookingBeverage(item.name);
+  return true;
 }
 
 /** 화면 처음 값: 가구원 수(API 5, 식사 인원 기본값·제안), 내 냉장고 재료(API 12) */
