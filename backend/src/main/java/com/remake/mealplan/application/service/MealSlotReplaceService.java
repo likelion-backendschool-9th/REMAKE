@@ -267,7 +267,7 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 			List<FridgeStock> fridge, StockLedger ledger, AllergenIngredients allergens, int servings) {
 		GeneratedMealSlot slot = MealPlanStockReader.normalizeFridgeLinks(MealPlanAllergenCheck.check(
 				combinationCheck.check(GeneratedMealPlanValidator.validate(schedule, generated)), allergens,
-				"slotId=" + slotId).getFirst(), fridge);
+				"slotId=" + slotId).getFirst(), fridge, servings);
 		if (slot.skipped()) {
 			throw invalid("재료가 있는데 못 만듦으로 옴");
 		}

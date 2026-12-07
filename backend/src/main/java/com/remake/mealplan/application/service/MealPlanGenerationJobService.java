@@ -232,7 +232,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 	private static TrimmedPlan trim(MealSchedule schedule, List<GeneratedMealSlot> checked, List<FridgeStock> fridge,
 			StockLedger ledger, int servings, Long mealPlanId) {
 		List<GeneratedMealSlot> normalized = checked.stream()
-				.map(slot -> MealPlanStockReader.normalizeFridgeLinks(slot, fridge))
+				.map(slot -> MealPlanStockReader.normalizeFridgeLinks(slot, fridge, servings))
 				.toList();
 		List<GeneratedMealSlot> generated = skipIncompleteSlots(normalized, fridge, servings, mealPlanId);
 		TrimResult trim = MealPlanTrimmer.trim(schedule,

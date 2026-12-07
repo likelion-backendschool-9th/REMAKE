@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -18,12 +19,16 @@ import com.remake.ingredient.domain.Ingredient;
 import com.remake.mealplan.application.port.out.GeneratedMealSlot;
 import com.remake.mealplan.domain.AllocatedSlot;
 import com.remake.mealplan.domain.FridgeStock;
+import com.remake.mealplan.domain.MealPlanMainPortion;
+import com.remake.mealplan.domain.MealPlanSidePortion;
 import com.remake.mealplan.domain.MealPlanSlot;
 import com.remake.mealplan.domain.SlotIngredient;
 import com.remake.mealplan.domain.StockLedger;
 import com.remake.recipe.application.port.in.GetRecipeIngredientsUseCase;
 import com.remake.recipe.application.port.in.RecipeIngredientLine;
+import com.remake.recipe.domain.RecipeUnit;
 import com.remake.recipe.domain.UnitConversion;
+import com.remake.recipe.domain.UnitConversion.Dimension;
 
 import lombok.RequiredArgsConstructor;
 
@@ -34,6 +39,11 @@ import lombok.RequiredArgsConstructor;
 @Component
 @RequiredArgsConstructor
 class MealPlanStockReader {
+
+	/** 개수 단위 맞추기: 한 끼 양의 몇 배까지를 같은 뜻으로 볼지(matchCountUnits). */
+	private static final BigDecimal COUNT_UNIT_MATCH_LIMIT = BigDecimal.valueOf(2);
+	private static final Set<Dimension> COUNT_DIMENSIONS = Set.of(Dimension.EA, Dimension.PACK, Dimension.BUNCH,
+			Dimension.PIECE, Dimension.SHEET);
 
 	private final GetFridgeUseCase getFridgeUseCase;
 	private final GetRecipeIngredientsUseCase getRecipeIngredientsUseCase;
@@ -133,9 +143,54 @@ class MealPlanStockReader {
 				ingredients, slot.steps(), slot.skipped());
 	}
 
-	/** AI 응답 칸 정리: 다른 회원 재료 id 지우기 → 이름이 같은 냉장고 재료로 다시 연결하기. */
-	static GeneratedMealSlot normalizeFridgeLinks(GeneratedMealSlot slot, List<FridgeStock> fridge) {
-		return relinkFridgeByName(keepOwnFridgeIds(slot, fridge), fridge);
+	/**
+	 * 냉장고 재료에 연결된 줄이 냉장고와 다른 개수 단위로 쓰였으면(냉장고 애호박 EA, 레시피 "애호박 0.6BUNCH") 같은 수를 냉장고 단위로
+	 * 읽는다(12-07 정밀 분석). 개수 단위끼리는 환산할 수 없어 장부(StockLedger)가 그 칸이 재료를 통째로 쓴 것으로 보고 다음 칸에서
+	 * "남은 양 0"으로 잘랐다. 12-07 로컬 실측 원문 73개에서 냉장고 EA 채소(애호박·당근·파프리카·양배추)를 BUNCH로 쓴 줄이 34줄,
+	 * 그 때문에 처음 잘린 원문이 기준 35개 중 5개였다. 대파(BUNCH) 옆의 "곁재료 한 끼 양" 숫자를 옮기며 단위를 섞은 것으로 보인다.
+	 * <ul>
+	 * <li>개수 단위(개·팩·단·쪽·장)끼리만 고친다. 무게·부피와 개수(양배추 EA ↔ 100G)는 지금처럼 둔다.</li>
+	 * <li>양이 그 재료의 n인분 한 끼 양(곁재료 MealPlanSidePortion, 없으면 주재료 MealPlanMainPortion)의 2배 이하일 때만 고친다.
+	 * "대파 1EA"(한 대)를 "대파 1BUNCH"(한 단)로 읽으면 열 배가 되므로, 한 끼 양과 크게 다른 수는 단위가 다른 뜻으로 보고 둔다.
+	 * 한 끼 양을 정할 수 없는 재료도 둔다.</li>
+	 * </ul>
+	 * 고친 단위는 저장되는 레시피에도 남는다("애호박 0.6단" → "애호박 0.6개"). 고치지 않은 줄은 지금처럼 통째로 쓴 것으로 보므로,
+	 * 고쳐서 장부가 더 많이 빼는 경우는 없다.
+	 */
+	static GeneratedMealSlot matchCountUnits(GeneratedMealSlot slot, List<FridgeStock> fridge, int servings) {
+		Map<Long, FridgeStock> fridgeById = fridge.stream()
+				.collect(Collectors.toMap(FridgeStock::ingredientId, stock -> stock, (first, second) -> first));
+		return slot.withIngredients(slot.ingredients().stream()
+				.map(ingredient -> ingredient.usesFridge()
+						? matchCountUnit(ingredient, fridgeById.get(ingredient.fridgeIngredientId()), servings)
+						: ingredient)
+				.toList());
+	}
+
+	private static SlotIngredient matchCountUnit(SlotIngredient ingredient, FridgeStock stock, int servings) {
+		if (stock == null || !ingredient.isMeasured()) {
+			return ingredient;
+		}
+		RecipeUnit fridgeUnit = UnitConversion.asRecipeUnit(stock.unit());
+		if (ingredient.unit() == fridgeUnit || !isCountUnit(ingredient.unit()) || !isCountUnit(fridgeUnit)) {
+			return ingredient;
+		}
+		Optional<BigDecimal> perMeal = MealPlanSidePortion.perMeal(stock, servings)
+				.or(() -> MealPlanMainPortion.perMeal(stock, servings));
+		if (perMeal.isEmpty() || ingredient.amount().compareTo(perMeal.get().multiply(COUNT_UNIT_MATCH_LIMIT)) > 0) {
+			return ingredient;
+		}
+		return new SlotIngredient(ingredient.fridgeIngredientId(), ingredient.name(), ingredient.amount(), fridgeUnit,
+				ingredient.categoryCode());
+	}
+
+	private static boolean isCountUnit(RecipeUnit unit) {
+		return UnitConversion.dimensionOf(unit).filter(COUNT_DIMENSIONS::contains).isPresent();
+	}
+
+	/** AI 응답 칸 정리: 다른 회원 재료 id 지우기 → 이름이 같은 냉장고 재료로 다시 연결하기 → 개수 단위 맞추기. */
+	static GeneratedMealSlot normalizeFridgeLinks(GeneratedMealSlot slot, List<FridgeStock> fridge, int servings) {
+		return matchCountUnits(relinkFridgeByName(keepOwnFridgeIds(slot, fridge), fridge), fridge, servings);
 	}
 
 	private static FridgeStock toFridgeStock(FridgeIngredient fridge) {
