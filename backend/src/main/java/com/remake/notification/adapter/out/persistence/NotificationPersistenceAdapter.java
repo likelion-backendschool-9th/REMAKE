@@ -1,5 +1,6 @@
 package com.remake.notification.adapter.out.persistence;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -23,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 class NotificationPersistenceAdapter implements LoadNotificationPort, SaveNotificationPort, DeleteNotificationPort {
 
 	private final NotificationJpaRepository notificationJpaRepository;
+	private final Clock clock;
 
 	@Override
 	public Page<Notification> findByUserIdAt(Long userId, LocalDateTime openedAt, Pageable pageable) {
@@ -74,6 +76,19 @@ class NotificationPersistenceAdapter implements LoadNotificationPort, SaveNotifi
 	public Notification save(Notification notification) {
 		NotificationJpaEntity saved = notificationJpaRepository.save(NotificationJpaEntity.from(notification));
 		return saved.toDomain();
+	}
+
+	@Override
+	public boolean saveExpirySoonIfAbsent(Notification notification) {
+		if (notification.type() != NotificationType.EXPIRY_SOON) {
+			throw new IllegalArgumentException("EXPIRY_SOON 알림만 저장한다: " + notification.type());
+		}
+		// 네이티브 INSERT라 JPA 감사가 created_at을 넣지 않는다. 감사와 같은 Clock으로 직접 넣는다
+		return notificationJpaRepository.insertExpirySoonIfAbsent(
+				notification.userId(),
+				notification.ingredientId(),
+				notification.message(),
+				LocalDateTime.now(clock)) == 1;
 	}
 
 	@Override

@@ -53,6 +53,21 @@ interface NotificationJpaRepository extends JpaRepository<NotificationJpaEntity,
 			@Param("dayStart") LocalDateTime dayStart,
 			@Param("dayEnd") LocalDateTime dayEnd);
 
+	// 하루 1건 고유 인덱스(uk_notifications_expiry_soon_daily)에 걸릴 때만 건너뛴다. 다른 제약 위반은 그대로 예외다
+	@Modifying
+	@Query(value = """
+			insert into notifications (user_id, type, ingredient_id, message, created_at)
+			values (:userId, 'EXPIRY_SOON', :ingredientId, :message, :createdAt)
+			on conflict (user_id, ingredient_id, ((created_at)::date))
+			    where type = 'EXPIRY_SOON' and ingredient_id is not null
+			do nothing
+			""", nativeQuery = true)
+	int insertExpirySoonIfAbsent(
+			@Param("userId") Long userId,
+			@Param("ingredientId") Long ingredientId,
+			@Param("message") String message,
+			@Param("createdAt") LocalDateTime createdAt);
+
 	@Modifying(clearAutomatically = true)
 	@Query("""
 			update NotificationJpaEntity n

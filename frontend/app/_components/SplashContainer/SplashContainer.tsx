@@ -5,9 +5,10 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 
 import { api, createApiFetch, isApiError, TIMEOUT_MS, unwrap } from "@/lib/api/client";
-import { HOME_PATH, LOGIN_PATH, loginUrl, ONBOARDING_PATH } from "@/lib/auth/login-redirect";
+import { HOME_PATH, loginUrl, ONBOARDING_PATH } from "@/lib/auth/login-redirect";
 import { clearSessionBestEffort } from "@/lib/auth/logout";
 import { setOnboardedLogin } from "@/lib/auth/onboarded-login";
+import { TEST_PATH } from "@/lib/test-session";
 
 import styles from "./SplashContainer.module.css";
 
@@ -150,6 +151,9 @@ function foodStyle(food: Food, index: number): CSSProperties {
   } as CSSProperties;
 }
 
+/** 로그인이 안 된 사람의 첫 화면. 2차 사용성 테스트 동안만 /test(#637), 원래는 LOGIN_PATH */
+const LOGGED_OUT_PATH = TEST_PATH;
+
 /** 로그인 여부(API 5 프로필)로 다음 화면을 정한다. 로그인 쿠키는 HttpOnly라 화면에서 읽지 못한다 */
 async function nextPath(): Promise<string> {
   try {
@@ -168,8 +172,10 @@ async function nextPath(): Promise<string> {
       await clearSessionBestEffort();
       return loginUrl(null, { suspended: true });
     }
-    // 로그인 없음·만료(refresh 실패)·네트워크 오류 모두 로그인 화면에서 다시 시작한다
-    return LOGIN_PATH;
+    // 로그인 없음·만료(refresh 실패)·네트워크 오류 모두 다시 로그인해야 한다.
+    // 2차 사용성 테스트 동안(#637)은 테스터가 소셜 로그인 대신 테스트 계정으로 들어오게 /test로 보낸다.
+    // 테스트가 끝나면 LOGIN_PATH로 되돌린다(#379에서 /test를 지울 때 함께)
+    return LOGGED_OUT_PATH;
   }
 }
 

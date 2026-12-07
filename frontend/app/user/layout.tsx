@@ -1,5 +1,6 @@
 import { type ReactNode, Suspense } from "react";
 
+import { CoachMarkHost } from "./_components/CoachMarkHost/CoachMarkHost";
 import { FlashToastHost } from "./_components/FlashToastHost/FlashToastHost";
 import { MealPlanWatchHost } from "./_components/MealPlanWatchHost/MealPlanWatchHost";
 import { QuickActionFab } from "./_components/QuickActionFab/QuickActionFab";
@@ -17,6 +18,7 @@ import { TestTaskToast } from "./_components/TestTaskToast/TestTaskToast";
  * - TestTaskToast: 자동 체크로 과제가 새로 완료될 때 위쪽에 잠깐 뜨는 과제별 완료 토스트(#480, 테스트가 끝나면 지운다)
  * - TestRatingPrompt: 자동 체크로 과제 3개를 다 끝냈을 때 위쪽에 뜨는 "평가 하기" 토스트(#472, 테스트가 끝나면 지운다)
  * - TestSessionCleanup: 테스트 표시가 남은 브라우저를 일반 계정으로 쓰면 표시를 지운다(#577, 테스트가 끝나면 지운다)
+ * - CoachMarkHost: 온보딩을 마친 직후 냉장고에 도착하면 사용 가이드(코치 마크)를 한 번 띄운다(lib/coach-mark.ts)
  */
 export default function UserLayout({ children }: { children: ReactNode }) {
   return (
@@ -34,6 +36,9 @@ export default function UserLayout({ children }: { children: ReactNode }) {
       <TestTaskToast />
       <TestRatingPrompt />
       <TestSessionCleanup />
+      <Suspense fallback={null}>
+        <CoachMarkHost />
+      </Suspense>
     </>
   );
 }

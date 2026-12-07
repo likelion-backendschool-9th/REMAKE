@@ -1,5 +1,6 @@
 // 레시피 사용 후 재료 차감(p4.1.1.2) 값. API 31(GET /user/recipes/{id}/cook-preview) 응답을 화면 값으로 바꾼다.
-// 레시피 재료와 같은 이름의 내 냉장고 재료(소비기한 급한 것)를 서버가 짝지어 주며, 다른 종류 단위는 자동 환산하지 않는다.
+// 레시피 재료와 같은 이름의 내 냉장고 재료(환산 가능한 행 우선, 여럿이면 소비기한 급한 것)를 서버가 짝지어 주며,
+// 계량 환산표(#610)로 부피↔무게를 근사 환산한 양은 approximate=true로 내려온다.
 
 import {
   type CategoryCode,
@@ -9,7 +10,7 @@ import {
 } from "@/lib/ingredients";
 import type { CookPreviewData } from "@/lib/queries/recipes";
 
-/** 차감할 재료 한 줄. amount·unit은 냉장고 단위로 바꾼 레시피 양(남은 양까지). 종류가 달라 못 바꾸면 amount null(사용자가 정함) */
+/** 차감할 재료 한 줄. amount·unit은 냉장고 단위로 바꾼 레시피 양(남은 양까지). 바꿀 수 없으면 amount null(사용자가 정함) */
 export type CookItem = {
   ingredientId: number;
   name: string;
@@ -17,6 +18,8 @@ export type CookItem = {
   amount: number | null;
   unit: FridgeUnit;
   remainingAmount: number;
+  /** 재료 계량 환산표(#610)로 부피↔무게를 근사 환산한 양인지 여부 */
+  approximate?: boolean;
 };
 
 export type CookPreview = { items: CookItem[] };
@@ -31,13 +34,16 @@ export function toCookPreview(data: CookPreviewData): CookPreview {
       amount: item.amount ?? null,
       unit: item.unit,
       remainingAmount: item.remainingAmount,
+      approximate: item.approximate ?? false,
     })),
   };
 }
 
-/** 차감할 양 표시. 양을 아직 모르면 "—" */
+/** 차감할 양 표시. 양을 아직 모르면 "—", 계량 환산표 근사값이면 앞에 "약 "을 붙인다 */
 export function formatCookAmount(item: CookItem): string {
-  return item.amount === null ? "—" : formatAmount(item.amount, item.unit);
+  if (item.amount === null) return "—";
+  const formatted = formatAmount(item.amount, item.unit);
+  return item.approximate ? `약 ${formatted}` : formatted;
 }
 
 function sample(

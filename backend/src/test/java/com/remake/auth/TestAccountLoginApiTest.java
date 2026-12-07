@@ -89,8 +89,16 @@ class TestAccountLoginApiTest extends IntegrationTestSupport {
 		assertThat(jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM events WHERE event_name = 'ingredient_added' AND is_seed", Integer.class))
 				.isEqualTo(TestAccountFridgeSeed.ITEMS.size());
+		// 임박 시드 재료(두부 D-1·돼지고기 D-2·애호박 D-3)는 로그인 직후 임박 알림이 바로 생기고(#621), 그 notification_sent도 시드다
 		assertThat(jdbcTemplate.queryForObject(
-				"SELECT COUNT(*) FROM events WHERE is_seed AND event_name <> 'ingredient_added'", Integer.class))
+				"SELECT COUNT(*) FROM notifications WHERE type = 'EXPIRY_SOON'", Integer.class))
+				.isEqualTo(3);
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE is_seed AND event_name = 'notification_sent'", Integer.class))
+				.isEqualTo(3);
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE is_seed AND event_name NOT IN ('ingredient_added', 'notification_sent')",
+				Integer.class))
 				.isZero();
 	}
 

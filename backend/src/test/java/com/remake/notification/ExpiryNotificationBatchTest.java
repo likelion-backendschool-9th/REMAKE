@@ -2,17 +2,26 @@ package com.remake.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import com.remake.ingredient.domain.ExpiringIngredient;
 import com.remake.notification.application.port.in.CleanupOldNotificationsUseCase;
+import com.remake.notification.application.port.in.CreateExpirySoonNotificationUseCase;
 import com.remake.notification.application.port.in.RunExpiryNotificationBatchUseCase;
 import com.remake.support.IntegrationTestSupport;
 
@@ -28,6 +37,12 @@ class ExpiryNotificationBatchTest extends IntegrationTestSupport {
 
 	@Autowired
 	CleanupOldNotificationsUseCase cleanupOldNotificationsUseCase;
+
+	@Autowired
+	CreateExpirySoonNotificationUseCase createExpirySoonNotificationUseCase;
+
+	@Autowired
+	PlatformTransactionManager transactionManager;
 
 	@BeforeEach
 	void setUp() {
@@ -95,6 +110,54 @@ class ExpiryNotificationBatchTest extends IntegrationTestSupport {
 				"SELECT COUNT(*) FROM events WHERE event_name = 'ingredient_expired' AND user_id = ?",
 				Integer.class, onUser);
 		assertThat(expiredEvents).isEqualTo(1);
+	}
+
+	// #631: 배치는 트랜잭션 하나다. 확인과 저장 사이에 저장 직후 알림이 같은 재료를 먼저 커밋해도 그 재료만 건너뛰어야 한다
+	@Test
+	void 배치가_확인한_직후_저장_직후_알림이_먼저_커밋되어도_그_재료만_건너뛰고_나머지_알림은_저장한다() {
+		Long otherUser = createUser();
+		Long milk = createIngredient(onUser, "DAIRY_EGG", "우유", TODAY.plusDays(1));
+		Long apple = createIngredient(onUser, "FRUIT", "사과", TODAY);
+		createIngredient(otherUser, "MEAT", "어제고기", TODAY.minusDays(1));
+
+		TransactionTemplate otherRequest = new TransactionTemplate(transactionManager);
+		otherRequest.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+		AtomicBoolean raced = new AtomicBoolean();
+		doAnswer(invocation -> {
+			Object exists = invocation.callRealMethod();
+			if (raced.compareAndSet(false, true)) {
+				// 배치가 "오늘 알림 없음"을 읽은 직후, 우유 기한을 바꾼 요청이 커밋되고 즉시 알림도 커밋된다
+				otherRequest.executeWithoutResult(status -> createExpirySoonNotificationUseCase.notifyExpirySoonAfterCommit(
+						List.of(new ExpiringIngredient(onUser, milk, "우유", TODAY.plusDays(1))), false));
+			}
+			return exists;
+		}).when(loadNotificationPort).existsExpirySoonOnDate(eq(onUser), eq(milk), any());
+
+		runExpiryNotificationBatchUseCase.runExpiryNotificationBatch();
+		awaitEventWrites();
+
+		assertThat(raced).isTrue();
+		List<Map<String, Object>> soon = jdbcTemplate.queryForList(
+				"SELECT ingredient_id FROM notifications WHERE user_id = ? AND type = 'EXPIRY_SOON'", onUser);
+		assertThat(soon).extracting(row -> ((Number) row.get("ingredient_id")).longValue())
+				.containsExactlyInAnyOrder(milk, apple);
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'EXPIRED'", Integer.class, otherUser))
+				.isEqualTo(1);
+
+		// E66은 실제로 저장된 알림마다 한 건: 우유는 즉시 알림 쪽 1건, 사과는 배치 1건, 다른 회원의 기한 지남 1건
+		assertThat(countSent(onUser, "expiry_soon")).isEqualTo(2);
+		assertThat(countSent(otherUser, "expired")).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'ingredient_expired' AND user_id = ?",
+				Integer.class, otherUser)).isEqualTo(1);
+	}
+
+	private Integer countSent(Long userId, String notificationType) {
+		return jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'notification_sent' AND user_id = ?"
+						+ " AND properties ->> 'notification_type' = ?",
+				Integer.class, userId, notificationType);
 	}
 
 	@Test

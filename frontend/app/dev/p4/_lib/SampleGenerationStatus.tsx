@@ -12,12 +12,14 @@ export function SampleGenerationStatus({
   code,
   httpStatus = 500,
   canRetry = false,
+  canEnableSupplement = false,
   isPremium = false,
 }: {
   /** 없으면 생성 중 */
   code?: string;
   httpStatus?: number;
   canRetry?: boolean;
+  canEnableSupplement?: boolean;
   isPremium?: boolean;
 }) {
   const noop = () => {};
@@ -26,6 +28,7 @@ export function SampleGenerationStatus({
       status={code ? "error" : "loading"}
       error={code ? new ApiError({ code, status: httpStatus }) : undefined}
       onRetry={canRetry ? noop : undefined}
+      onEnableSupplementAndRetry={canEnableSupplement ? noop : undefined}
       onBack={noop}
       isPremium={isPremium}
     />

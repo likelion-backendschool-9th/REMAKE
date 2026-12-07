@@ -263,6 +263,54 @@ export const P4_STATES: PreviewState[] = [
       />
     ),
   },
+  {
+    slug: "custom-ingredients-blocked",
+    label: "p4.1.2-커스텀 레시피 생성-만료·비조리 재료 차단 드로워",
+    route: CUSTOM_ROUTE,
+    render: () => (
+      <CustomRecipeContainer
+        defaults={{
+          ...SAMPLE_CUSTOM_DEFAULTS,
+          ingredients: [
+            ...SAMPLE_CUSTOM_DEFAULTS.ingredients.slice(0, 2),
+            {
+              ...SAMPLE_CUSTOM_DEFAULTS.ingredients[2],
+              id: 901,
+              name: "만료된 양파",
+              expiryStatus: "DANGER",
+              dDay: "D+2",
+              isExpired: true,
+            },
+            {
+              ...SAMPLE_CUSTOM_DEFAULTS.ingredients[3],
+              id: 902,
+              name: "제로 콜라",
+              categoryCode: "BEVERAGE",
+              expiryStatus: "OK",
+              dDay: "D-25",
+            },
+            {
+              ...SAMPLE_CUSTOM_DEFAULTS.ingredients[3],
+              id: 903,
+              name: "와인",
+              categoryCode: "BEVERAGE",
+              expiryStatus: "OK",
+              dDay: "D-60",
+            },
+          ],
+        }}
+        initialPanel="ingredients"
+      />
+    ),
+  },
+  {
+    slug: "custom-no-ingredients-retry",
+    label: "p4.1.2-커스텀 레시피 생성-재료 부족 원클릭 보충 재시도",
+    route: CUSTOM_ROUTE,
+    render: () => (
+      <SampleGenerationStatus code="NO_INGREDIENTS" httpStatus={400} canEnableSupplement />
+    ),
+  },
   ...CUSTOM_SHEETS.map(([panel, title]): PreviewState => ({
     slug: `custom-${panel}`,
     label: `p4.1.2-커스텀 레시피 생성-${title}`,
@@ -497,6 +545,47 @@ export const P4_STATES: PreviewState[] = [
     label: "p4.1.1.2-레시피 사용 후 재료 차감-사용 재료 수량 수정 (쪽파 뺄 양 시트)",
     route: COOK_ROUTE,
     render: () => <CookContainer preview={SAMPLE_COOK_PREVIEW} initialEditingId={12} />,
+  },
+  {
+    slug: "cook-approximate",
+    label: "p4.1.1.2-레시피 사용 후 재료 차감-계량 환산표 근사값 표시 (약 7.5g·약 12g)",
+    route: COOK_ROUTE,
+    render: () => (
+      <CookContainer
+        preview={{
+          items: [
+            ...SAMPLE_COOK_PREVIEW.items.slice(0, 1),
+            {
+              ingredientId: 21,
+              name: "고춧가루",
+              imageUrl: "/images/ingredients/chili_powder.webp",
+              amount: 7.5,
+              unit: "G",
+              remainingAmount: 500,
+              approximate: true,
+            },
+            {
+              ingredientId: 22,
+              name: "다진마늘",
+              imageUrl: "/images/ingredients/garlic.webp",
+              amount: 12,
+              unit: "G",
+              remainingAmount: 200,
+              approximate: true,
+            },
+            {
+              ingredientId: 23,
+              name: "버터",
+              imageUrl: "/images/ingredients/butter.webp",
+              amount: null,
+              unit: "G",
+              remainingAmount: 200,
+              approximate: false,
+            },
+          ],
+        }}
+      />
+    ),
   },
   {
     slug: "cook-skeleton",

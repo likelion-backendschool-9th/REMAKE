@@ -7,6 +7,7 @@ export type ReceiptCapture = { image: File; scanMethod: ScanMethod };
 
 type ReceiptCaptureContextValue = {
   capture: ReceiptCapture | null;
+  preparingPhoto: ScanMethod | null;
   openCamera: () => void;
   openUpload: () => void;
   clearCapture: () => void;

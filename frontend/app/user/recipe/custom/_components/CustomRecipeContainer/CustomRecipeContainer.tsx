@@ -20,7 +20,7 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { formatDDay } from "@/lib/format";
 import { useIngredientsQuery } from "@/lib/queries/ingredients";
-import { useProfileQuery } from "@/lib/queries/profile";
+import { useProfileQuery, useUpdateProfileMutation } from "@/lib/queries/profile";
 import { type GenerateRecipeVariables, useGenerateRecipeMutation } from "@/lib/queries/recipes";
 
 import { RecipeGenerationStatus } from "../../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
@@ -30,6 +30,7 @@ import {
   CUISINES,
   type CustomOptions,
   type CustomRecipeDefaults,
+  isPickableIngredient,
   METHODS,
   SERVINGS_MAX,
   SERVINGS_MIN,
@@ -49,6 +50,9 @@ const OPTION_SHEETS = [
   { key: "method", title: "조리 방식", options: METHODS },
   { key: "cuisine", title: "요리 유형", options: CUISINES },
 ] as const;
+
+/** 냉장고에서 담아 둔 재료 중 레시피에 쓸 수 없는 재료(만료·비조리)를 처음 선택에서 뺐을 때 */
+const UNPICKABLE_DROPPED_MESSAGE = "해당 재료는 레시피 재료로 추가할 수 없습니다";
 
 type OptionKey = (typeof OPTION_SHEETS)[number]["key"];
 type Panel = OptionKey | "ingredients" | "allergens";
@@ -114,7 +118,9 @@ export function CustomRecipeContainer({
             unit: item.unit,
             expiryStatus: item.status,
             dDay: formatDDay(item.dDay),
+            isExpired: item.dDay < 0,
           })),
+          recipeSupplementEnabled: profile.recipeSupplementEnabled,
         }
       : undefined);
 
@@ -182,7 +188,8 @@ function CustomRecipeForm({
 }) {
   const router = useRouter();
   const generateMutation = useGenerateRecipeMutation();
-  const toast = useTimedToast<string>();
+  const updateProfileMutation = useUpdateProfileMutation();
+  const toast = useTimedToast<{ variant: "default" | "error"; message: string }>();
   const [generationError, setGenerationError] = useState<unknown>(null);
   /** 현재 화면에서 기다리고 있는 생성 요청이 있는지(이탈하면 바로 false로 풀어 즉시 재시도 가능) */
   const [isGenerating, setIsGenerating] = useState(false);
@@ -207,27 +214,43 @@ function CustomRecipeForm({
   }, []);
 
   const [servings, setServings] = useState(defaults.householdSize);
-  // 실제 화면은 냉장고에서 담아 둔 재료로 시작한다(지금 냉장고에 없는 재료는 뺀다). 미리보기는 넘긴 값
-  const [ingredientIds, setIngredientIds] = useState<number[]>(() => {
-    if (!live) return initialIngredientIds;
-    const inFridge = new Set(defaults.ingredients.map((item) => item.id));
-    return readCustomBasket().filter((id) => inFridge.has(id));
+  // 실제 화면은 냉장고에서 담아 둔 재료로 시작한다. 지금 냉장고에 없는 재료는 조용히 빼고,
+  // 레시피에 쓸 수 없는 재료(만료·비조리, 선택창과 같은 기준)는 빼고 알린다. 미리보기는 넘긴 값
+  const [initialSelection] = useState(() => {
+    if (!live) return { ids: initialIngredientIds, droppedCount: 0 };
+    const byId = new Map(defaults.ingredients.map((item) => [item.id, item]));
+    const inFridge = readCustomBasket().flatMap((id) => {
+      const item = byId.get(id);
+      return item ? [item] : [];
+    });
+    const ids = inFridge.filter(isPickableIngredient).map((item) => item.id);
+    return { ids, droppedCount: inFridge.length - ids.length };
   });
+  const [ingredientIds, setIngredientIds] = useState<number[]>(initialSelection.ids);
   const [options, setOptions] = useState<CustomOptions>(EMPTY_OPTIONS);
   const [allergens, setAllergens] = useState<AllergenCode[]>(initialAllergens);
   const [panel, setPanel] = useState<Panel | null>(initialPanel);
 
+  // 뺀 재료가 있으면 한 번 알리고, 담아 둔 목록에서도 빼서 다음에 열 때 다시 알리지 않는다
+  const { show: showToast } = toast;
+  useEffect(() => {
+    if (initialSelection.droppedCount === 0) return;
+    setCustomBasket(initialSelection.ids);
+    showToast({ variant: "default", message: UNPICKABLE_DROPPED_MESSAGE });
+  }, [initialSelection, showToast]);
+
   const closePanel = () => setPanel(null);
-  const ingredientsLabel = defaults.ingredients
-    .filter((item) => ingredientIds.includes(item.id))
-    .map((item) => item.name)
-    .join(" · ");
+  // 표시·생성 요청에는 지금 고를 수 있는 재료만 쓴다(화면을 연 동안 소비기한이 지난 재료 등은 빠진다)
+  const pickableIngredients = defaults.ingredients.filter(isPickableIngredient);
+  const selectedIngredients = pickableIngredients.filter((item) => ingredientIds.includes(item.id));
+  const selectedIngredientIds = selectedIngredients.map((item) => item.id);
+  const ingredientsLabel = selectedIngredients.map((item) => item.name).join(" · ");
   const allergensLabel = ALLERGENS.filter(({ code }) => allergens.includes(code))
     .map(({ name }) => name)
     .join(" · ");
 
   /** 생성 요청을 보낸다(E39 기록 후 API 28). 처음 제출과 다시 시도가 함께 쓴다 */
-  const startGeneration = (request: GenerationRequest) => {
+  const startGeneration = (request: GenerationRequest, supplementOverride?: boolean) => {
     if (!live || activeRef.current) return;
     abortControllerRef.current?.abort();
     const controller = new AbortController();
@@ -242,7 +265,7 @@ function CustomRecipeForm({
       recipe_mode: "custom",
       servings: request.servings,
       option_count: request.optionCount,
-      supplement_enabled: supplementEnabled,
+      supplement_enabled: supplementOverride ?? supplementEnabled,
     });
     generateMutation.mutate(
       { body: request.body, signal: controller.signal },
@@ -265,7 +288,7 @@ function CustomRecipeForm({
           setIsGenerating(false);
           setGenerationError(error);
           trackErrorShown(error);
-          toast.show(getErrorMessage(error));
+          toast.show({ variant: "error", message: getErrorMessage(error) });
         },
       },
     );
@@ -276,7 +299,7 @@ function CustomRecipeForm({
 
     // 안 고른 옵션(null)과 빈 배열은 보내지 않는다. id·코드·인원수만 보낸다(자유 입력 없음)
     const body: GenerateRecipeVariables["body"] = { mode: "CUSTOM", servings };
-    if (ingredientIds.length > 0) body.ingredientIds = ingredientIds;
+    if (selectedIngredientIds.length > 0) body.ingredientIds = selectedIngredientIds;
     if (options.taste) body.taste = options.taste;
     if (options.cookTime) body.cookTime = options.cookTime;
     if (options.tool) body.tool = options.tool;
@@ -304,6 +327,39 @@ function CustomRecipeForm({
     setGenerationError(null);
   };
 
+  /** 재료 부족 화면에서 재료 보충을 켠 뒤(API 6) 마지막 생성 요청을 그대로 다시 보낸다 */
+  const enableSupplementAndRetry = () => {
+    if (!lastRequest || updateProfileMutation.isPending) return;
+    updateProfileMutation.mutate(
+      { recipeSupplementEnabled: true },
+      {
+        onSuccess: () => {
+          // 설정 화면(SettingContainer)과 같은 값을 바꾸므로 E14 setting_changed 지표를 동일하게 남긴다
+          track("setting_changed", {
+            setting_key: "recipe_supplement",
+            new_value_bool: true,
+          });
+          if (!mountedRef.current) return;
+          startGeneration(lastRequest, true);
+        },
+        onError: (error) => {
+          if (!mountedRef.current) return;
+          toast.show({ variant: "error", message: getErrorMessage(error) });
+        },
+      },
+    );
+  };
+
+  // 재료 보충이 꺼져 있으면 양념 제외 주재료가 2개 이상 있어야 한다(서버 NO_INGREDIENTS 기준).
+  // 생성 요청과 같게, 고른 재료가 없으면 고를 수 있는 냉장고 재료 전체를 센다
+  const sourceIngredients =
+    selectedIngredients.length > 0 ? selectedIngredients : pickableIngredients;
+  const mainIngredientCount = sourceIngredients.filter(
+    (item) => item.categoryCode !== "SEASONING",
+  ).length;
+  const showSupplementNotice =
+    defaults.recipeSupplementEnabled === false && mainIngredientCount < 2;
+
   const isGeneratingActive = live && isGenerating;
   const hasGenerationError = live && generationError !== null;
   const showStatus = isGeneratingActive || hasGenerationError;
@@ -315,6 +371,8 @@ function CustomRecipeForm({
           status={hasGenerationError ? "error" : "loading"}
           error={generationError}
           onRetry={lastRequest ? () => startGeneration(lastRequest) : undefined}
+          onEnableSupplementAndRetry={lastRequest ? enableSupplementAndRetry : undefined}
+          isEnablingSupplement={updateProfileMutation.isPending}
           onBack={leaveGeneration}
           isPremium={isPremium}
         />
@@ -366,6 +424,12 @@ function CustomRecipeForm({
             정보가 구체적일수록 AI가 남은 용량에 딱 맞는 계량법과 재료 상태에 가장 어울리는 맞춤형
             조리법을 만들어 드립니다
           </InfoBox>
+          {showSupplementNotice && (
+            <InfoBox className={styles.info}>
+              재료 보충이 꺼져 있어 양념 제외 주재료가 2개 이상 필요해요. 재료를 더 고르거나
+              설정에서 재료 보충을 켜 주세요.
+            </InfoBox>
+          )}
         </main>
 
         <BottomBar>
@@ -394,7 +458,7 @@ function CustomRecipeForm({
           isOpen={panel === "ingredients"}
           onClose={closePanel}
           ingredients={defaults.ingredients}
-          defaultIds={ingredientIds}
+          defaultIds={selectedIngredientIds}
           onConfirm={(ids) => {
             setIngredientIds(ids);
             // 다시 고른 재료를 바구니에도 남겨, 이 화면을 나갔다 와도 그대로 고른 상태로 둔다
@@ -416,8 +480,8 @@ function CustomRecipeForm({
       {/* 문구를 바꿔 끼우면 읽히도록 항상 그려 두는 영역(blueprint §6.3) */}
       <div className={styles.toastArea} aria-live="polite">
         {toast.value && (
-          <Toast variant="error" isLeaving={toast.isLeaving} onLeft={toast.remove}>
-            {toast.value}
+          <Toast variant={toast.value.variant} isLeaving={toast.isLeaving} onLeft={toast.remove}>
+            {toast.value.message}
           </Toast>
         )}
       </div>

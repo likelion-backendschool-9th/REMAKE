@@ -11,6 +11,8 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
@@ -161,6 +163,63 @@ class GeneratedRecipeValidatorTest {
 		assertThat(recipe.source()).isEqualTo(RecipeSource.CUSTOM);
 		assertThat(recipe.servings()).isEqualTo(3);
 		assertThat(recipe.customOptions()).isEqualTo(options);
+	}
+
+	@Test
+	void 제목에_카레가_있는데_재료에_카레가_없으면_형식_오류다() {
+		assertInvalid(quickRequest(true), new GeneratedRecipe("돼지고기 카레 볶음", 15, null,
+				List.of(item(EGG_ID, "계란", "3", "EA"), item(null, "돼지고기", "200", "G")), STEPS));
+	}
+
+	@Test
+	void 제목에_카레가_있고_재료에_카레가루가_있으면_통과한다() {
+		Recipe recipe = GeneratedRecipeValidator.toRecipe(USER_ID, quickRequest(true),
+				new GeneratedRecipe("돼지고기 카레 볶음", 15, null,
+						List.of(item(EGG_ID, "계란", "3", "EA"), item(null, "카레가루", "2", "TBSP")), STEPS));
+
+		assertThat(recipe.title()).isEqualTo("돼지고기 카레 볶음");
+	}
+
+	@Test
+	void 제목에_김치가_있고_재료에_배추김치가_있으면_통과한다() {
+		Recipe recipe = GeneratedRecipeValidator.toRecipe(USER_ID, quickRequest(true),
+				new GeneratedRecipe("김치 계란볶음", 15, null,
+						List.of(item(EGG_ID, "계란", "3", "EA"), item(null, "배추김치", "100", "G")), STEPS));
+
+		assertThat(recipe.title()).isEqualTo("김치 계란볶음");
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+			"김치찌개, 묵은지",
+			"치즈 오믈렛, 모짜렐라 치즈",
+			"치즈 오믈렛, 모짜렐라",
+			"어묵볶음, 오뎅",
+			"참치마요 덮밥, 참치캔",
+			"굴소스 볶음, 굴 소스",
+			"굴소스 볶음, 오이스터 소스",
+			"스팸 볶음밥, 런천미트",
+			"크림 파스타, 생크림",
+			"크림 파스타, 우유"
+	})
+	void 제목_키워드와_같은_재료를_가리키는_다른_이름이_재료에_있으면_통과한다(String title, String ingredientName) {
+		Recipe recipe = GeneratedRecipeValidator.toRecipe(USER_ID, quickRequest(true),
+				new GeneratedRecipe(title, 15, null,
+						List.of(item(EGG_ID, "계란", "3", "EA"), item(null, ingredientName, "100", "G")), STEPS));
+
+		assertThat(recipe.title()).isEqualTo(title);
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+			"치즈 오믈렛, 우유",
+			"김치볶음밥, 깍두기",
+			"스팸 볶음밥, 햄",
+			"어묵볶음, 맛살"
+	})
+	void 제목_키워드와_비슷하지만_다른_재료만_있으면_형식_오류다(String title, String ingredientName) {
+		assertInvalid(quickRequest(true), new GeneratedRecipe(title, 15, null,
+				List.of(item(EGG_ID, "계란", "3", "EA"), item(null, ingredientName, "100", "G")), STEPS));
 	}
 
 	private static void assertInvalid(RecipeAiRequest request, GeneratedRecipe generated) {
