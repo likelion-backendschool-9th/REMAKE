@@ -169,6 +169,8 @@ function EditIngredientBody({
   const [isDeleteOpen, setIsDeleteOpen] = useState(initialDeleteOpen);
   // 단위 규칙(API 13 unitFollowsName). 단위 변경으로 거절되면 다시 받은 값으로 바꾼다(#607)
   const [followsName, setFollowsName] = useState(unitFollowsName);
+  // 기록이 있는 재료의 남은 양 상한(#609). 남은 양보다 크게 고쳐 거절되면 다시 받은 남은 양으로 바꾼다
+  const [remainingMax, setRemainingMax] = useState(ingredient.amount);
   const unitRecheck = useUnitRecheck(setDraft);
   const toast = useTimedToast<string>();
   const updateMutation = useUpdateIngredientMutation(ingredient.id);
@@ -242,8 +244,24 @@ function EditIngredientBody({
           error.code === "INVALID_INPUT" &&
           error.fieldErrors.some((fieldError) => fieldError.field === "amount");
         showError(error, remainingExceeded ? REMAINING_ONLY_MESSAGE : undefined);
+        if (remainingExceeded) refreshRemaining();
       },
     });
+  };
+
+  // 남은 양(API 13)만 캐시를 거치지 않고 다시 받아 상한을 낮추고, 입력이 그보다 크면 지금 남은 양으로 맞춘다.
+  // 입력과 견주는 기준(처음 받은 값)은 그대로 둔다(다른 기기의 이름·소비기한 변경을 덮어쓰지 않음, #607과 같은 방식).
+  // 다시 받지 못하면(삭제됐거나 네트워크 오류) 상한을 그대로 두고, 안내는 위에서 이미 했다
+  const refreshRemaining = () => {
+    fetchIngredientDetail(ingredient.id).then(
+      (detail) => {
+        setRemainingMax(detail.amount);
+        setDraft((current) =>
+          current.amount > detail.amount ? { ...current, amount: detail.amount } : current,
+        );
+      },
+      () => undefined,
+    );
   };
 
   const handleDelete = () => {
@@ -293,7 +311,7 @@ function EditIngredientBody({
             initialSheet={initialSheet}
             resolveUnit={live ? resolveUnit : undefined}
             keepUnit={live && followsName === false}
-            amountMax={amountEditable === false ? ingredient.amount : undefined}
+            amountMax={amountEditable === false ? remainingMax : undefined}
             onUnitError={(error) => showError(error)}
           />
         </fieldset>
