@@ -1763,10 +1763,10 @@ export interface components {
             /** Format: int64 */
             price?: number;
             /**
-             * @description 화면이 수량과 함께 보여 준 단위(API 14로 받은 값). 서버가 정한 단위와 다르면 INVALID_INPUT과 fieldErrors.confirmedUnit으로 거절합니다. 단, 사전에 없어 기본값 EA로 정해지는 재료(API 14 unitSource=DEFAULT)는 거절하지 않고 이 단위로 저장합니다. 보내지 않으면 확인하지 않습니다.
-             * @enum {string|null}
+             * @description 화면이 수량과 함께 보여 준 단위(API 14로 받은 값). 필수입니다. 없으면 INVALID_INPUT과 fieldErrors.confirmedUnit으로 거절합니다. 서버가 정한 단위와 다르면 같은 필드로 거절합니다. 단, 사전에 없어 기본값 EA로 정해지는 재료(API 14 unitSource=DEFAULT)는 거절하지 않고 이 단위로 저장합니다.
+             * @enum {string}
              */
-            confirmedUnit?: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET" | null;
+            confirmedUnit: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET";
         };
         IngredientResponse: {
             /** Format: int64 */
@@ -1912,7 +1912,7 @@ export interface components {
             /** @description 사용·폐기한 적이 없는 재료만 고칠 수 있습니다. 단위는 받지 않고, 이름이나 카테고리를 바꾸면 서버가 단위를 다시 정합니다. */
             amount?: number;
             /**
-             * @description 화면이 수량과 함께 보여 준 단위. 이름·카테고리를 바꿔 서버가 다시 정한 단위와 다르면 INVALID_INPUT과 fieldErrors.confirmedUnit으로 거절하고 아무것도 바꾸지 않습니다. 사전에 없는 재료(unitSource=DEFAULT)도 수정에서는 단위를 고를 수 없습니다(#642, 고르는 것은 재료 추가·영수증 등록 때만). 보내지 않으면 확인하지 않습니다.
+             * @description 화면이 수량과 함께 보여 준 단위. 이름이나 카테고리를 바꿀 때는 필수이고, 없으면 INVALID_INPUT과 fieldErrors.confirmedUnit으로 거절합니다. 이름·카테고리를 바꿔 서버가 다시 정한 단위와 다르면 같은 필드로 거절하고 아무것도 바꾸지 않습니다. 사전에 없는 재료(unitSource=DEFAULT)도 수정에서는 단위를 고를 수 없습니다(#642, 고르는 것은 재료 추가·영수증 등록 때만). 그 밖의 수정에서는 보내지 않으면 확인하지 않습니다.
              * @enum {string|null}
              */
             confirmedUnit?: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET" | null;

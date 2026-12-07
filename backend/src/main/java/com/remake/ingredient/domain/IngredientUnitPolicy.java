@@ -21,6 +21,12 @@ public final class IngredientUnitPolicy {
 	 */
 	public static final String UNIT_CHANGED_MESSAGE = "등록 단위가 변경되었습니다. 수량을 다시 확인해 주세요.";
 
+	/**
+	 * 재료 추가·수정에서 화면이 단위(confirmedUnit)를 보내지 않았을 때의 문구(#608). 단위를 확인하기 전 화면(#617 이전 앱)이
+	 * 남아 있으면 사전 단위가 바뀐 뒤 "우유 2"가 2ml로 저장될 수 있어 저장하지 않는다.
+	 */
+	public static final String UNIT_CONFIRMATION_REQUIRED_MESSAGE = "앱을 새로 고친 뒤 다시 저장해 주세요.";
+
 	/** 사전에서 정하지 못했을 때 쓰는 최종 단위 */
 	public static final IngredientUnit DEFAULT_UNIT = IngredientUnit.EA;
 
