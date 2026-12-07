@@ -583,7 +583,7 @@ One fridge ingredient. The row is deleted when the amount reaches 0. Owner ê¹€ìž
 | `storage` | varchar |  |  | no |  | FRIDGE/FREEZER/PANTRY |
 | `expiration_date` | date |  |  | no |  | Expiry date |
 | `amount` | numeric(10,3) |  |  | no |  | Remaining amount. Up to 3 decimal places for every unit (#150) |
-| `initial_amount` | numeric(10,3) |  |  | no |  | Initial amount (for the discarded cost). Same as `amount` at registration. An amount edit changes both; it is rejected once a use/discard log exists (#128) |
+| `initial_amount` | numeric(10,3) |  |  | no |  | Initial amount (for the discarded cost). Same as `amount` at registration. An amount edit changes both while no use/discard log exists (#128); after a log it lowers only `amount` and this stays (#609) |
 | `unit` | varchar |  |  | no |  | Unit code (Appendix C). The backend picks it from the ingredient name and picks it again when the name changes, also when logs exist (logs keep their own unit) |
 | `price` | bigint |  |  | yes |  | Price (KRW). Empty when not entered or when it came from the cart |
 | `image_url` | varchar(500) |  |  | yes |  | V45, #542: snapshot of `ingredient_catalog.image_url` copied at registration. NULL when the final name has no exact catalog match or the catalog image is empty; responses then fall back to the category image. Refresh it only when the ingredient name changes. Amount edits, use/discard and catalog changes keep the stored URL. No backfill for existing rows |
@@ -1159,7 +1159,7 @@ These values appear on screens but have no column. They are computed from the so
 | --- | --- |
 | Withdrawal | Clear `provider_user_id` and `email`, set `deleted_at`. Delete excluded ingredients, tokens, deletion codes, fridge ingredients, use logs, receipts, `receipt_first_applications`, meal plans, cart, and notifications. Keep the `users` row, recipes, and the shared recipes the author has not deleted (anonymous) (11/24 terms decision). Events keep only the member number |
 | Amount reaches 0 | When "used / discarded" or cooking brings the amount to 0, delete the `ingredients` row. The record stays in `ingredient_logs` with the name |
-| Amount edit | Editing the amount (input mistake) sets `amount` and `initial_amount` together. Reject with `INVALID_INPUT` if the ingredient has any `ingredient_logs` row (#128) |
+| Amount edit | Without `ingredient_logs` rows, editing the amount (input mistake) sets `amount` and `initial_amount` together (#128). With a log, it only lowers `amount` and keeps `initial_amount`; a value above the current `amount` is `INVALID_INPUT` with `fieldErrors.amount` (#609) |
 | Ingredient delete | The delete icon on the edit screen (to be added) deletes the row. Links from logs, recipe ingredients, and notifications are only cleared |
 | Receipt registration | OCR results are not stored before registration. "Register N food items" creates `receipts`, `receipt_items`, and `ingredients` at once. When `receiptNumber` is present, also record `receipt_first_applications` after the first fridge/cart apply |
 | Duplicate receipt | Block registration if one of my receipts has the same store (branch name), receipt number, and purchase time (if the number is unreadable compare store, purchase date, and the list of food names; if the time is unreadable compare by purchase date). Check at scan and again at registration |

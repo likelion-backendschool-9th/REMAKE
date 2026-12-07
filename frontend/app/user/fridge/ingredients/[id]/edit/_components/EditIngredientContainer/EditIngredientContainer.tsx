@@ -42,10 +42,10 @@ import {
 
 import { useUnitRecheck } from "../../../../_hooks/useUnitRecheck";
 import {
-  AMOUNT_LOCKED_MESSAGE,
   changesUnitSource,
   type EditedBody,
   editedFields,
+  REMAINING_ONLY_MESSAGE,
   toIngredientDetail,
   toUpdateBody,
   withConfirmedUnit,
@@ -122,6 +122,7 @@ export function EditIngredientContainer({
       ingredient={ingredient}
       live={live}
       unitFollowsName={query.data?.unitFollowsName}
+      amountEditable={query.data?.amountEditable}
       {...rest}
     />
   );
@@ -151,6 +152,7 @@ function EditIngredientLoading() {
 function EditIngredientBody({
   live = false,
   unitFollowsName,
+  amountEditable,
   ingredient,
   initialDraft,
   initialSheet = null,
@@ -159,12 +161,18 @@ function EditIngredientBody({
   ingredient: IngredientDetail;
   /** 지금 단위가 이름·카테고리의 사전 단위와 같은지(API 13). false면 단위를 다시 받지 않고 그대로 둔다 */
   unitFollowsName?: boolean;
+  /** 처음 등록량까지 고칠 수 있는지(API 13). false면 사용·폐기 기록이 있어 남은 양을 줄이는 것만 된다(#609) */
+  amountEditable?: boolean;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState(() => initialDraft ?? toDraft(ingredient));
   const [isDeleteOpen, setIsDeleteOpen] = useState(initialDeleteOpen);
   // 단위 규칙(API 13 unitFollowsName). 단위 변경으로 거절되면 다시 받은 값으로 바꾼다(#607)
   const [followsName, setFollowsName] = useState(unitFollowsName);
+  // 기록이 있는 재료의 남은 양 상한(#609). 남은 양보다 크게 고쳐 거절되면 다시 받은 값으로 바꾼다.
+  // 화면을 연 뒤 다른 기기에서 기록이 생기면 처음 받은 amountEditable(true)이 틀리므로 그것도 다시 받은 값으로 바꾼다
+  const [remainingMax, setRemainingMax] = useState(ingredient.amount);
+  const [amountLocked, setAmountLocked] = useState(amountEditable === false);
   const unitRecheck = useUnitRecheck(setDraft);
   const toast = useTimedToast<string>();
   const updateMutation = useUpdateIngredientMutation(ingredient.id);
@@ -190,7 +198,7 @@ function EditIngredientBody({
   // 재료는 캐시를 거치지 않고 받아, 입력과 견주는 기준(처음 받은 값)은 그대로 둔다(다른 기기의 변경을 덮어쓰지 않음).
   // 이름·카테고리를 바꾸고 unitFollowsName이 true면 서버가 새 이름으로 단위를 다시 정하므로 API 14 단위, 아니면 지금 단위를 쓴다.
   // 단위가 바뀌었고 수량을 고칠 수 있으면(사용·폐기 기록 없음) 수량을 비워 다시 입력받는다: 2단이 2g이 되는 일을 막는다.
-  // 기록이 있으면 수량을 고칠 수 없어 숫자는 그대로 두고 확인만 부탁한다. 처음 저장된 단위로 돌아왔고 수량을 손대지 않았으면 비우지 않는다
+  // 기록이 있으면 단위가 바뀌어도 숫자는 그대로 두고 확인만 부탁한다. 처음 저장된 단위로 돌아왔고 수량을 손대지 않았으면 비우지 않는다
   const recheckUnit = (sent: IngredientDraft, sentBody: EditedBody) =>
     unitRecheck.recheck(sent, async () => {
       const [detail, fresh] = await Promise.all([
@@ -230,15 +238,33 @@ function EditIngredientBody({
           );
           return;
         }
-        // 사용·폐기 기록이 있는 재료의 수량 수정은 fieldErrors 없는 INVALID_INPUT으로 거절된다. 다른 입력 오류와 구분해 안내
-        const amountLocked =
+        // 기록이 있는 재료의 남은 양을 지금보다 크게 고치면 INVALID_INPUT + fieldErrors.amount로 거절된다(#609).
+        // 다른 기기에서 그 사이 사용·폐기해 남은 양이 줄어든 경우다(화면은 처음 받은 양을 넘지 못하게 막는다)
+        const remainingExceeded =
           body.amount !== undefined &&
           isApiError(error) &&
           error.code === "INVALID_INPUT" &&
-          error.fieldErrors.length === 0;
-        showError(error, amountLocked ? AMOUNT_LOCKED_MESSAGE : undefined);
+          error.fieldErrors.some((fieldError) => fieldError.field === "amount");
+        showError(error, remainingExceeded ? REMAINING_ONLY_MESSAGE : undefined);
+        if (remainingExceeded) refreshRemaining();
       },
     });
+  };
+
+  // 남은 양(API 13)만 캐시를 거치지 않고 다시 받아 상한을 낮추고, 입력이 그보다 크면 지금 남은 양으로 맞춘다.
+  // 입력과 견주는 기준(처음 받은 값)은 그대로 둔다(다른 기기의 이름·소비기한 변경을 덮어쓰지 않음, #607과 같은 방식).
+  // 다시 받지 못하면(삭제됐거나 네트워크 오류) 상한을 그대로 두고, 안내는 위에서 이미 했다
+  const refreshRemaining = () => {
+    fetchIngredientDetail(ingredient.id).then(
+      (detail) => {
+        setAmountLocked(!detail.amountEditable);
+        setRemainingMax(detail.amount);
+        setDraft((current) =>
+          current.amount > detail.amount ? { ...current, amount: detail.amount } : current,
+        );
+      },
+      () => undefined,
+    );
   };
 
   const handleDelete = () => {
@@ -288,6 +314,7 @@ function EditIngredientBody({
             initialSheet={initialSheet}
             resolveUnit={live ? resolveUnit : undefined}
             keepUnit={live && followsName === false}
+            amountMax={amountLocked ? remainingMax : undefined}
             onUnitError={(error) => showError(error)}
           />
         </fieldset>
