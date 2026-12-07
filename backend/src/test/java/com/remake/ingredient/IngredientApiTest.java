@@ -77,7 +77,7 @@ class IngredientApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.storage").value("FRIDGE"))
 				.andExpect(jsonPath("$.expirationDate").value("2026-03-12"))
 				.andExpect(jsonPath("$.imageUrl").value("/images/ingredients/milk.webp"))
-				.andExpect(jsonPath("$.unit").value("PACK"))
+				.andExpect(jsonPath("$.unit").value("ML"))
 				.andExpect(jsonPath("$.price").value(3000))
 				// 시험용 시계의 오늘(2026-03-04)부터 8일 남아 여유다
 				.andExpect(jsonPath("$.dDay").value(8))
@@ -109,8 +109,8 @@ class IngredientApiTest extends IntegrationTestSupport {
 
 		mockMvc.perform(json(as(me, post(URL)), body))
 				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.unit").value("PACK"));
-		assertThat(jdbcTemplate.queryForObject("SELECT unit FROM ingredients", String.class)).isEqualTo("PACK");
+				.andExpect(jsonPath("$.unit").value("ML"));
+		assertThat(jdbcTemplate.queryForObject("SELECT unit FROM ingredients", String.class)).isEqualTo("ML");
 	}
 
 	@Test
