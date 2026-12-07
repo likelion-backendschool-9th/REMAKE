@@ -14,7 +14,7 @@ const speechFetch = createApiFetch(TIMEOUT_MS.default);
 export const SPEECH_ERROR_MESSAGE = "음성을 불러오지 못했어요";
 
 /**
- * iOS Safari 자동재생 제한 해제용 1프레임 무음 WAV(8kHz 8-bit 모노).
+ * iOS Safari 자동재생 제한 해제용 1프레임 무음 WAV(44.1kHz 16-bit 모노).
  * 비동기 fetch 뒤 audio.play()가 사용자 제스처 밖으로 차단(NotAllowedError)되지 않도록
  * 탭 핸들러 동기 구간에서 같은 Audio 인스턴스로 무음을 한 번 재생해 잠금을 푼다.
  */
