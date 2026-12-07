@@ -1,0 +1,103 @@
+/* 사용 가이드(피그마 추가 화면 > 코치 마크). 화면 영역(최대 480, 가운데)을 모두 덮는다.
+   화면마다 판(.stage) = 앱 화면(.scene) + 딤 + 번호별 안내. 실제 화면처럼 폭에 맞춰 늘어나고 크기는 그대로다.
+   화면이 770보다 낮을 때만 --coach-scale(1 이하)만큼 줄이고, 그만큼 판을 넓혀 화면을 그대로 채운다 */
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  width: 100%;
+  max-width: var(--layout-max-width);
+  margin: 0 auto;
+  overflow: hidden;
+  animation: coach-fade-in 0.2s ease-out;
+}
+
+.dialog {
+  position: absolute;
+  inset: 0;
+  outline: 0;
+}
+
+/* 밀어 넘기는 자리. 세로로 움직일 내용이 없어 브라우저 제스처(스크롤·확대)를 받지 않는다.
+   clip: 보조 기술이 화면 밖 슬라이드로 옮겨 가도 스크롤되어 트랙 위치가 어긋나지 않게 한다 */
+.viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  overflow: clip;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.track {
+  display: flex;
+  height: 100%;
+  transition: transform 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: transform;
+}
+
+.track[data-dragging] {
+  transition: none;
+}
+
+.slide {
+  position: relative;
+  flex: 0 0 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.stage,
+.controls {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% / var(--coach-scale, 1));
+  height: calc(100% / var(--coach-scale, 1));
+  transform: scale(var(--coach-scale, 1));
+  transform-origin: 0 0;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+}
+
+/* 피그마 딤 배경 #0B0F15 82%(공통 bg/dim 60%보다 진해 따로 둔다) */
+.dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(11, 15, 21, 0.82);
+}
+
+/* 닫기만 누를 수 있게 하고 나머지는 끄기 자리로 통과시킨다 */
+.controls {
+  pointer-events: none;
+}
+
+/* 피그마 코치 마크/닫기: 위 10·오른쪽 16(설정 아이콘 자리), 44×44 안 닫기 16(text/on-color) */
+.controls .close {
+  position: absolute;
+  top: 10px;
+  right: 16px;
+  color: var(--color-text-on-color);
+  pointer-events: auto;
+}
+
+@keyframes coach-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer {
+    animation: none;
+  }
+
+  .track {
+    transition: none;
+  }
+}

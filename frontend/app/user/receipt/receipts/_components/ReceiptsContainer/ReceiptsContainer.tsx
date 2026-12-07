@@ -109,6 +109,14 @@ export function ReceiptsContainer({
             <span className={styles.scanTitle}>
               {preparingPhoto === "camera" ? "사진 준비 중" : "영수증으로 재료 등록 하기"}
             </span>
+            <Image
+              src="/images/receipt/scan-camera.webp"
+              alt=""
+              width={63}
+              height={63}
+              className={styles.scanImage}
+              priority
+            />
           </button>
 
           <section className={styles.tools} aria-label="영수증 도구">
