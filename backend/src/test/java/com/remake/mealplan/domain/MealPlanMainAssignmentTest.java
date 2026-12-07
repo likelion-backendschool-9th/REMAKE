@@ -96,6 +96,26 @@ class MealPlanMainAssignmentTest {
 	}
 
 	@Test
+	void 같은_날_겹침보다_양을_판단할_수_없는_주재료를_먼저_써서_하루_내내_같은_주재료가_되지_않게_한다() {
+		// 12-07 로컬 확인(tester04): 1인분 세 끼, 햄 200g(2끼)·국수 500g(5끼)·스팸 6개(개수라 양 판단 불가).
+		// 겹침 허용이 스팸보다 먼저라 2일째가 국수만 세 번, 4일째가 스팸만 세 번이었다
+		List<FridgeStock> fridge = List.of(
+				stock(11L, "햄", "200", IngredientUnit.G, IngredientCategoryCode.MEAT, FAR),
+				stock(12L, "국수", "500", IngredientUnit.G, IngredientCategoryCode.GRAIN, FAR),
+				stock(13L, "스팸", "6", IngredientUnit.EA, IngredientCategoryCode.MEAT, FAR));
+		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(schedule(4, THREE_MEALS), fridge, 1);
+
+		assertThat(result.days()).isEqualTo(4);
+		for (int day = 1; day <= 4; day++) {
+			Set<Long> mains = new java.util.HashSet<>();
+			for (MealType mealType : THREE_MEALS) {
+				mains.add(mainOn(result, day, mealType));
+			}
+			assertThat(mains).as("%d일째 주재료 종류", day).hasSizeGreaterThan(1);
+		}
+	}
+
+	@Test
 	void 같은_이름_두_줄은_한_재료로_보고_기한이_식단보다_뒤인_큰_재료가_독점하지_않는다() {
 		// 12-07 로컬 확인(tester23): 영수증으로 달걀이 10개·15개 두 줄이 되자, 1인분 점심·저녁 7일 14칸 중 9칸이 달걀이고
 		// 같은 날 점심·저녁이 모두 달걀인 날이 생겼다(15개 줄은 기한이 식단 뒤인데 급한 재료로 뽑힘)
