@@ -249,7 +249,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 		List<GeneratedMealSlot> normalized = checked.stream()
 				.map(slot -> MealPlanStockReader.normalizeFridgeLinks(slot, fridge, servings))
 				.map(slot -> slot.withIngredients(mainAssignment.limitMain(slot.key(), slot.ingredients(), fridgeById)))
-				// 목적별 양(D7): 가벼운 식단은 쌀 줄을 1인분 0.3컵으로
+				// 목적별 양(D7): 가벼운 식단은 쌀 줄을 1인분 50g으로
 				.map(slot -> slot.withIngredients(MealPlanPurposeAmounts.limit(purpose, servings, slot.ingredients())))
 				.toList();
 		List<GeneratedMealSlot> generated = skipIncompleteSlots(normalized, fridge, servings, mealPlanId);

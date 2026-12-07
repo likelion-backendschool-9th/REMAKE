@@ -138,7 +138,8 @@ final class MealPlanPrompt {
 			  서버는 같은 이름의 재료를 냉장고 재료로 다시 계산하므로, 이렇게 쓰면 양이 넘쳐 그날부터 식단이 잘린다.
 			- 재료가 바닥난 칸에 양을 0으로 적지 않는다. 다른 냉장고 재료로 바꾸거나, 쓸 냉장고 재료가 없으면 skipped=true로 보낸다.
 			- 물(이름은 "물")은 냉장고에 없어도 쓸 수 있다.
-			- 밥이 필요하면 재료 이름은 "쌀"로, 양은 쌀 기준으로 쓴다(1인분 쌀 0.5CUP 안팎, 4번 목적에서 따로 정하면 그 양). 냉장고에 쌀이 있으면 그 재료를 쓰고,
+			- 밥이 필요하면 재료 이름은 "쌀"로, 양은 생쌀 무게 G로 쓴다(1인분 쌀 80G = 밥 한 공기, 4번 목적에서 따로 정하면 그 양).
+			  CUP·ML로 쓰지 않는다. 냉장고에 쌀이 있으면 그 재료를 쓰고(냉장고 단위가 KG여도 G로 쓴다),
 			  밥 짓는 과정은 steps의 한 단계로 쓴다. 재료 이름에 "밥"·"공기밥"·"즉석밥"을 쓰지 않는다.
 
 			3. 끼니별 규칙
@@ -177,7 +178,7 @@ final class MealPlanPrompt {
 			  조림·볶음·구이: 주재료 외에 곁재료 1가지 이상. 계란 요리: 채소 1가지 이상. 샐러드: 채소 2가지 이상이 중심.
 			  죽: 주재료 외에 채소 1가지 이상. 곁재료는 냉장고 재료를 먼저 쓰고, 없으면 2번 규칙의 냉장고에 없는 재료로 넣는다.
 			- 재료 양은 1인분 기준량에 servings를 곱한 정도로 쓴다. 주재료는 2번 규칙의 1인분 최소량 × servings보다 줄이지 않는다.
-			  1인분 기준량: 고기·생선 100~150G, 계란 1~2EA, 두부 0.3~0.5EA, 쌀 0.5CUP, 면 100G, 김치 100~150G,
+			  1인분 기준량: 고기·생선 100~150G, 계란 1~2EA, 두부 0.3~0.5EA, 쌀 80G(한 공기), 면 100G, 김치 100~150G,
 			  양파 0.25~0.5EA, 감자 0.5~1EA, 당근·애호박 0.25~0.5EA, 대파 1/3~1대(BUNCH 재료면 0.05~0.1BUNCH), 국·찌개 물 300~400ML.
 			  목록에 없는 재료도 집에서 실제로 쓰는 양으로 정한다.
 			  고기·생선은 1인분 150G를 넘기지 않는다(servings인분이면 150G × servings까지).
@@ -203,7 +204,7 @@ final class MealPlanPrompt {
 			- 요리 이름은 실제로 들어가는 주재료로 짧게 짓는다. ingredients를 다 쓴 뒤 이름을 다시 보고,
 			  ingredients에 없는 재료(냉장고 재료가 떨어져 뺀 재료 포함)는 이름에서 뺀다(예: 계란만 쓴 "양파계란국" → "계란국").
 			- 밥이 들어가는 요리(볶음밥·덮밥·비빔밥·죽 등)는 재료에 쌀을 넣는다.
-			  예: 2인분 김치볶음밥 → 재료 "쌀 1CUP", 첫 단계 "쌀을 씻어 밥을 짓는다."
+			  예: 2인분 김치볶음밥 → 재료 "쌀 160G", 첫 단계 "쌀을 씻어 밥을 짓는다."
 			- 국·찌개·조림·구이처럼 밥과 곁들여 먹는 요리는 재료에 쌀을 넣지 않고, tips에 밥과 곁들여 먹으라고 쓴다.
 			- tips는 한두 문장, 없으면 null.
 			- 칼로리·영양소 수치나 건강·체중 효과를 단정하는 문장은 어디에도 쓰지 않는다.
@@ -223,7 +224,7 @@ final class MealPlanPrompt {
 			  냉장고에 없으면 냉장고에 없는 재료로 넣어도 되고, 그래도 어려우면 빼도 된다.
 			- 굽기·찌기·데치기·무침을 권하고 튀김·전은 피한다. 튀김에 어울리는 재료뿐이면 굽기로 바꾼다.
 			- 기름은 1인분에 %d큰술 안팎, 설탕·물엿은 1인분에 %d작은술 안팎으로 적게 쓴다.
-			- 밥은 1인분 쌀 %sCUP으로 한다(servings인분이면 그 곱). 서버가 이보다 많은 쌀은 이 양으로 줄인다.""";
+			- 밥은 1인분 쌀 %sG로 한다(servings인분이면 그 곱). 서버가 이보다 많은 쌀은 이 양으로 줄인다.""";
 
 	private static final String HIGH_PROTEIN = """
 			단백질 재료 중심 식단.
@@ -290,7 +291,7 @@ final class MealPlanPrompt {
 		return switch (purpose) {
 			case BALANCED -> BALANCED;
 			case DIET -> DIET.formatted(DIET_OIL_TBSP_PER_SERVING, DIET_SUGAR_TSP_PER_SERVING,
-					MealPlanPurposeAmounts.DIET_RICE_CUP_PER_SERVING.toPlainString());
+					MealPlanPurposeAmounts.DIET_RICE_G_PER_SERVING.toPlainString());
 			case HIGH_PROTEIN -> HIGH_PROTEIN;
 			case SIMPLE -> SIMPLE.formatted(SIMPLE_COOK_MINUTES, SIMPLE_MAX_STEPS, SIMPLE_MAX_INGREDIENTS);
 			case SAVING -> SAVING.formatted(SAVING_PURCHASE_PER_MEAL, SAVING_PURCHASE_KINDS);

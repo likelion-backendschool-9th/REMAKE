@@ -302,9 +302,12 @@ class GeminiMealPlanAdapterTest {
 	@Test
 	void 가벼운_식단은_밥_양을_간편은_공통_기준보다_좁은_시간_단계_재료_수를_쓴다() {
 		// D7: 간편 20분·5단계·6가지는 모든 목적이 이미 지켜 차이가 없었다. 쌀 양은 2번 규칙보다 목적이 먼저다
-		assertThat(MealPlanPrompt.purposeBlock(MealPurpose.DIET)).contains("밥은 1인분 쌀 0.3CUP");
+		assertThat(MealPlanPrompt.purposeBlock(MealPurpose.DIET)).contains("밥은 1인분 쌀 50G");
 		assertThat(MealPlanPrompt.purposeBlock(MealPurpose.SIMPLE)).contains("조리 15분 안, 단계 4개 안, 재료 4가지 안");
-		assertThat(MealPlanPrompt.systemInstruction(MealPurpose.DIET)).contains("1인분 쌀 0.5CUP 안팎, 4번 목적에서 따로 정하면 그 양");
+		// 쌀은 냉장고 KG와 같은 무게 단위로(한 공기 = 생쌀 80g). 컵으로 쓰면 장바구니에 "쌀 200ml"로 담겼다
+		assertThat(MealPlanPrompt.systemInstruction(MealPurpose.DIET)).contains(
+				"1인분 쌀 80G = 밥 한 공기, 4번 목적에서 따로 정하면 그 양", "CUP·ML로 쓰지 않는다", "\"쌀 160G\"")
+				.doesNotContain("0.5CUP", "쌀 1CUP");
 	}
 
 	@Test
