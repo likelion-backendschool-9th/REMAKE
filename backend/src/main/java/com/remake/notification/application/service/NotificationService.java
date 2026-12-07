@@ -29,6 +29,7 @@ import com.remake.notification.application.port.in.CreateMealPlanNotificationUse
 import com.remake.notification.application.port.in.DeleteUserNotificationsUseCase;
 import com.remake.notification.application.port.in.GetNotificationSummaryUseCase;
 import com.remake.notification.application.port.in.GetNotificationsUseCase;
+import com.remake.notification.application.port.in.MarkNotificationReadUseCase;
 import com.remake.notification.application.port.in.RunExpiryNotificationBatchUseCase;
 import com.remake.notification.application.port.out.DeleteNotificationPort;
 import com.remake.notification.application.port.out.LoadNotificationPort;
@@ -49,7 +50,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class NotificationService implements GetNotificationSummaryUseCase, GetNotificationsUseCase,
 		RunExpiryNotificationBatchUseCase, CleanupOldNotificationsUseCase, CreateMealPlanNotificationUseCase,
-		DeleteUserNotificationsUseCase, CreateExpirySoonNotificationUseCase {
+		DeleteUserNotificationsUseCase, CreateExpirySoonNotificationUseCase, MarkNotificationReadUseCase {
 
 	private static final int RETENTION_DAYS = 30;
 	/** 알림 띠에서 세로 페이드로 돌릴 안 읽은 문구 상한 */
@@ -67,40 +68,31 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 	@Override
 	@Transactional(readOnly = true)
 	public NotificationSummary getSummary(Long userId) {
-		// 안 읽은 문구를 먼저 읽어 count·latest를 맞춘다(READ COMMITTED라 문장마다 스냅샷은 다를 수 있음).
-		// 목록을 열면 모두 읽음이므로, 안 읽은 알림이 있으면 그중 최신이 곧 latest(식단표 감시용 id·type 포함)다.
 		List<Notification> unread = loadNotificationPort.findUnreadByUserId(userId, UNREAD_BANNER_LIMIT);
 		List<String> unreadMessages = unread.stream().map(Notification::message).toList();
-		if (unread.isEmpty()) {
-			return loadNotificationPort.findLatestByUserId(userId)
-					.map(latest -> NotificationSummary.from(latest, 0, List.of()))
-					.orElseGet(NotificationSummary::empty);
-		}
-		// 상한 이상일 때만 count 쿼리. 조회 직후 다른 탭이 모두 읽어도 배지 없이 순환하지 않게 목록 길이를 하한으로 둔다.
+		// 상한에 도달했을 때만 전체 수를 센다. 그 사이 읽음 처리가 되어도 이미 조회한 문구 수를 하한으로 둔다.
 		long unreadCount = unread.size() < UNREAD_BANNER_LIMIT
 				? unread.size()
 				: Math.max(loadNotificationPort.countUnreadByUserId(userId), unread.size());
-		return NotificationSummary.from(unread.getFirst(), unreadCount, unreadMessages);
+		// 식단표 생성 감시는 읽음 여부와 상관없이 가장 최근 알림을 사용한다.
+		return loadNotificationPort.findLatestByUserId(userId)
+				.map(latest -> NotificationSummary.from(latest, unreadCount, unreadMessages))
+				.orElseGet(NotificationSummary::empty);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public NotificationPage getNotifications(Long userId, Pageable pageable, LocalDateTime openedAt) {
+		LocalDateTime snapshot = !pageable.hasPrevious() || openedAt == null
+				? LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS).plus(1, ChronoUnit.MICROS)
+				: openedAt;
+		return new NotificationPage(loadNotificationPort.findByUserIdAt(userId, snapshot, pageable), snapshot);
 	}
 
 	@Override
 	@Transactional
-	public NotificationPage getNotifications(Long userId, Pageable pageable, LocalDateTime openedAt) {
-		boolean firstPage = !pageable.hasPrevious();
-		LocalDateTime snapshot = firstPage || openedAt == null ? nextOpenedAt(userId) : openedAt;
-		if (firstPage) {
-			saveNotificationPort.markUnreadThrough(userId, snapshot);
-		}
-		return new NotificationPage(loadNotificationPort.findByUserIdAt(userId, snapshot, pageable), snapshot);
-	}
-
-	private LocalDateTime nextOpenedAt(Long userId) {
-		// DB의 마이크로초 정밀도에 맞추고, 같은 시각에 다시 열어도 이전 방문에서 읽은 알림은 회색으로 표시한다.
-		LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS).plus(1, ChronoUnit.MICROS);
-		return loadNotificationPort.findLatestReadAt(userId)
-				.filter(latest -> !latest.isBefore(now))
-				.map(latest -> latest.plus(1, ChronoUnit.MICROS))
-				.orElse(now);
+	public void markNotificationRead(Long userId, Long notificationId) {
+		saveNotificationPort.markRead(userId, notificationId, LocalDateTime.now(clock));
 	}
 
 	@Override

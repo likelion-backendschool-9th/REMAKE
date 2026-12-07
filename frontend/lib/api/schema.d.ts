@@ -721,6 +721,26 @@ export interface paths {
         patch: operations["updateProfile"];
         trace?: never;
     };
+    "/api/v1/user/notifications/{notificationId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 알림 한 건 읽음 처리
+         * @description 로그인한 회원의 미읽음 알림 한 건만 읽음 처리합니다. 같은 요청을 반복해도 최초 읽음 시각을 유지합니다.
+         */
+        patch: operations["markRead"];
+        trace?: never;
+    };
     "/api/v1/user/ingredients/{id}": {
         parameters: {
             query?: never;
@@ -1016,7 +1036,7 @@ export interface paths {
         };
         /**
          * 알림 목록
-         * @description 최근 것부터. 첫 페이지는 방문 시각까지 도착한 알림을 읽음 처리합니다. 다음 페이지에 같은 openedAt을 보내면 각 항목의 read는 그 방문 전 읽음 여부를 나타냅니다.
+         * @description 최근 것부터 조회하며 읽음 상태를 바꾸지 않습니다. 같은 openedAt으로 방문 중 도착한 알림을 제외합니다.
          */
         get: operations["list_3"];
         put?: never;
@@ -2220,7 +2240,7 @@ export interface components {
              * @description MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED일 때만. 그 외 null
              */
             mealPlanId?: number | null;
-            /** @description 알림 화면을 열기 전에 이미 읽은 알림이면 true */
+            /** @description 읽은 알림이면 true */
             read: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -4507,6 +4527,42 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ProfileResponse"];
                 };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    markRead: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path: {
+                notificationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description 오류 응답 */
             default: {
