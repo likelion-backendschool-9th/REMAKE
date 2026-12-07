@@ -21,10 +21,10 @@ import { formatAmount, getCategoryImage, getStorage } from "@/lib/ingredients";
 import { StoreBadge } from "../../../../_components/StoreBadge/StoreBadge";
 import {
   applyScanInfoEdit,
-  EXPIRY_NOTICE,
   formatScanPurchase,
   getExpiry,
   needsQuantityConfirmation,
+  RESULT_NOTICE,
   SCAN_ITEM_NEW_PATH,
   SCAN_PATH,
   type ScanInfoEdit,
@@ -342,7 +342,9 @@ function ResultItems({
           );
         })}
       </ul>
-      <p className={styles.notice}>{EXPIRY_NOTICE}</p>
+      <InfoBox variant="section" className={styles.notice}>
+        {RESULT_NOTICE}
+      </InfoBox>
     </>
   );
 }

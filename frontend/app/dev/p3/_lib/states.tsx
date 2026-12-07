@@ -18,7 +18,11 @@ import {
   SAMPLE_RECEIPT_MONTH,
 } from "../../../user/receipt/receipts/_lib/receipts";
 import { ReceiptDetailContainer } from "../../../user/receipt/receipts/[id]/_components/ReceiptDetailContainer/ReceiptDetailContainer";
-import { SAMPLE_SCAN_EDIT_ITEM, SAMPLE_SCAN_RESULT } from "../../../user/receipt/scan/_lib/scan";
+import {
+  SAMPLE_SCAN_DEFAULT_UNIT_ITEM,
+  SAMPLE_SCAN_EDIT_ITEM,
+  SAMPLE_SCAN_RESULT,
+} from "../../../user/receipt/scan/_lib/scan";
 import { ReceiptItemEditContainer } from "../../../user/receipt/scan/items/[index]/edit/_components/ReceiptItemEditContainer/ReceiptItemEditContainer";
 import { ReceiptItemAddContainer } from "../../../user/receipt/scan/items/new/_components/ReceiptItemAddContainer/ReceiptItemAddContainer";
 import { ReceiptResultContainer } from "../../../user/receipt/scan/result/_components/ReceiptResultContainer/ReceiptResultContainer";
@@ -206,6 +210,14 @@ export const P3_STATES: PreviewState[] = [
     ),
   })),
   {
+    slug: "item-edit-amount-unit",
+    label: "p3.3.1-재료 수정-재료 수량 수정(사전에 없는 재료: 단위 칩)",
+    route: ITEM_EDIT_ROUTE,
+    render: () => (
+      <ReceiptItemEditContainer item={SAMPLE_SCAN_DEFAULT_UNIT_ITEM} initialSheet="amount" />
+    ),
+  },
+  {
     slug: "item-edit-delete",
     label: "p3.3.1-재료 수정-삭제 모달",
     route: ITEM_EDIT_ROUTE,
@@ -229,6 +241,17 @@ export const P3_STATES: PreviewState[] = [
     route: ITEM_ADD_ROUTE,
     render: () => <ReceiptItemAddContainer initialSheet={sheet} />,
   })),
+  {
+    slug: "item-add-amount-unit",
+    label: "p3.3.2-재료 추가-재료 수량 수정(사전에 없는 재료: 단위 칩)",
+    route: ITEM_ADD_ROUTE,
+    render: () => (
+      <ReceiptItemAddContainer
+        initialDraft={{ ...SAMPLE_SCAN_DEFAULT_UNIT_ITEM, amount: 1 }}
+        initialSheet="amount"
+      />
+    ),
+  },
   {
     slug: "patterns",
     label: "p3.4-소비 패턴",

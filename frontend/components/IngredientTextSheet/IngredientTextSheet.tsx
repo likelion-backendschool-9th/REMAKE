@@ -71,6 +71,8 @@ type IngredientTextSheetProps = {
   /** 화면별 문구. 없으면 냉장고 문구 */
   copy?: TextSheetCopy;
   defaultValue: string;
+  /** 확인한 값을 서버에 묻는 중(냉장고 재료명 → 단위, API 14). 버튼을 로딩으로 두고 입력을 막는다 */
+  isPending?: boolean;
   onClose: () => void;
   /** 확인: 재료명은 다듬은 글, 가격은 숫자 문자열(빈 값이면 가격 없음) */
   onConfirm: (value: string) => void;
@@ -84,6 +86,7 @@ export function IngredientTextSheet({
   kind,
   copy,
   defaultValue,
+  isPending = false,
   onClose,
   onConfirm,
 }: IngredientTextSheetProps) {
@@ -107,7 +110,13 @@ export function IngredientTextSheet({
       onClose={onClose}
       title={title}
       footer={
-        <Button type="submit" form={formId} size="md" disabled={Boolean(error)}>
+        <Button
+          type="submit"
+          form={formId}
+          size="md"
+          disabled={Boolean(error)}
+          isLoading={isPending}
+        >
           {copy?.confirmLabel ?? "확인"}
         </Button>
       }
@@ -125,6 +134,7 @@ export function IngredientTextSheet({
           inputMode={config.inputMode}
           maxLength={config.maxLength}
           unit={config.unit}
+          readOnly={isPending}
           helperText={notes ? undefined : config.helperText}
           // "•" 안내는 입력칸 아래 목록으로 따로 그리므로 설명으로 연결한다(오류가 있으면 오류가 설명)
           {...(notes && !shownError ? { "aria-describedby": notesId } : {})}

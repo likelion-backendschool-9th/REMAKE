@@ -13,6 +13,7 @@ import {
 
 import { api, isApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import type { ResolvedUnit } from "@/lib/ingredient-form";
 
 import { expenseKeys } from "./expenses";
 import { notificationKeys } from "./notifications";
@@ -94,7 +95,8 @@ export function useIngredientQuery(id: number, options?: QueryOptions) {
 type IngredientUnitCategory = FridgeIngredientItem["categoryCode"] | null | undefined;
 
 /**
- * 재료명(과 카테고리)에 맞는 단위(API 14). 서버가 정하며 사용자는 고르지 않는다.
+ * 재료명(과 카테고리)에 맞는 단위와 출처(API 14). 단위는 서버가 정하고, 출처가 DEFAULT(사전에 없어 기본값 개)일 때만
+ * 처음 넣는 화면이 수량 시트에서 다른 단위를 고르게 한다(#642).
  * 같은 이름·카테고리는 한동안 다시 묻지 않는다(사전은 거의 바뀌지 않음). 화면이 입력할 때마다 부르므로 캐시에서 먼저 찾는다.
  */
 export function useIngredientUnitResolver() {
@@ -102,12 +104,14 @@ export function useIngredientUnitResolver() {
   return (name: string, categoryCode: IngredientUnitCategory) =>
     queryClient.fetchQuery({
       queryKey: ingredientKeys.unit(name, categoryCode),
-      queryFn: async (): Promise<FridgeIngredientItem["unit"]> =>
-        unwrap(
+      queryFn: async (): Promise<ResolvedUnit> => {
+        const { unit, unitSource } = unwrap(
           await api.GET("/api/v1/user/ingredient-units", {
             params: { query: { name, ...(categoryCode ? { categoryCode } : {}) } },
           }),
-        ).unit,
+        );
+        return { unit, unitSource };
+      },
       staleTime: 10 * 60 * 1000,
     });
 }
