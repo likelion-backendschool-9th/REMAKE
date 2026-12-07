@@ -141,7 +141,7 @@ public class SharedRecipeController {
 		return getSharedRecipe.getDetail(userId, id);
 	}
 
-	@Operation(summary = "공유 레시피 신고", description = "네 가지 사유 중 하나만 선택합니다. OTHER도 자유 입력이 없고 회원당 게시글별 한 번만 신고할 수 있습니다. 자동 숨김은 하지 않습니다.")
+	@Operation(summary = "공유 레시피 신고", description = "타인의 공개 글만 신고할 수 있습니다. 본인 공개 글은 400 INVALID_INPUT으로 거절합니다. 네 가지 사유 중 하나만 선택하며 OTHER도 자유 입력이 없고 회원당 게시글별 한 번만 신고할 수 있습니다. 자동 숨김은 하지 않습니다.")
 	@PostMapping("/{id}/reports")
 	@ResponseStatus(HttpStatus.CREATED)
 	public void report(@LoginUserId Long userId, @PathVariable Long id,
