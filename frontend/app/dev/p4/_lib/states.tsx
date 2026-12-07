@@ -547,6 +547,47 @@ export const P4_STATES: PreviewState[] = [
     render: () => <CookContainer preview={SAMPLE_COOK_PREVIEW} initialEditingId={12} />,
   },
   {
+    slug: "cook-approximate",
+    label: "p4.1.1.2-레시피 사용 후 재료 차감-계량 환산표 근사값 표시 (약 7.5g·약 12g)",
+    route: COOK_ROUTE,
+    render: () => (
+      <CookContainer
+        preview={{
+          items: [
+            ...SAMPLE_COOK_PREVIEW.items.slice(0, 1),
+            {
+              ingredientId: 21,
+              name: "고춧가루",
+              imageUrl: "/images/ingredients/chili_powder.webp",
+              amount: 7.5,
+              unit: "G",
+              remainingAmount: 500,
+              approximate: true,
+            },
+            {
+              ingredientId: 22,
+              name: "다진마늘",
+              imageUrl: "/images/ingredients/garlic.webp",
+              amount: 12,
+              unit: "G",
+              remainingAmount: 200,
+              approximate: true,
+            },
+            {
+              ingredientId: 23,
+              name: "버터",
+              imageUrl: "/images/ingredients/butter.webp",
+              amount: null,
+              unit: "G",
+              remainingAmount: 200,
+              approximate: false,
+            },
+          ],
+        }}
+      />
+    ),
+  },
+  {
     slug: "cook-skeleton",
     label: "p4.1.1.2-레시피 사용 후 재료 차감-스켈레톤 (실제 라우트 처음 상태)",
     route: COOK_ROUTE,

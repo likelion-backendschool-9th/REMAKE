@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 
-import type { CategoryCode, RecipeUnit } from "@/lib/ingredients";
+import { type CategoryCode, formatUnitAmount, type RecipeUnit } from "@/lib/ingredients";
 
 export type CartItem = {
   id: number;
@@ -15,6 +15,8 @@ export type CartItem = {
   /** 없으면 "약간"(TO_TASTE) */
   amount: number | null;
   unit: RecipeUnit;
+  /** 밀도 환산으로 추정한 수량. 이전 응답·미리보기에서 없으면 false로 취급한다 */
+  approximate?: boolean;
 };
 
 /**
@@ -32,6 +34,8 @@ export type CartGroup = {
   amount: number | null;
   /** 서버 순서(장바구니 id 오름차순) 그대로 */
   items: CartItem[];
+  /** 구성 행 중 하나라도 근사값이면 true */
+  approximate: boolean;
 };
 
 /** 이름·단위가 같은 줄을 묶는다. 묶음 순서는 각 재료가 처음 나온 순서다. */
@@ -42,6 +46,7 @@ export function groupCartItems(items: readonly CartItem[]): CartGroup[] {
     const group = groups.get(key);
     if (group) {
       group.items.push(item);
+      group.approximate ||= Boolean(item.approximate);
       group.amount =
         group.amount === null || item.amount === null
           ? null
@@ -55,10 +60,17 @@ export function groupCartItems(items: readonly CartItem[]): CartGroup[] {
         imageUrl: item.imageUrl,
         amount: item.amount,
         items: [item],
+        approximate: Boolean(item.approximate),
       });
     }
   }
   return [...groups.values()];
+}
+
+/** 저장된 수량 표시. 양이 없는 행은 기존 "약간" 표기를 유지한다. */
+export function formatCartAmount(item: Pick<CartItem, "amount" | "unit" | "approximate">): string {
+  const formatted = formatUnitAmount(item.amount, item.unit);
+  return item.approximate && item.amount !== null ? `약 ${formatted}` : formatted;
 }
 
 /** 소수 3자리(numeric(10,3))로 맞춰 0.1 + 0.2 같은 오차를 없앤다 */

@@ -23,6 +23,7 @@ import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.global.web.LoginUserId;
 import com.remake.ingredient.domain.IngredientUnit;
+import com.remake.ingredient.domain.IngredientUnitSource;
 import com.remake.receipt.application.port.in.AnalyzeReceiptImageUseCase;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.StorageLocation;
@@ -93,7 +94,8 @@ class ReceiptScanController {
 			@Schema(nullable = true) String receiptNumber, @Schema(nullable = true) ReceiptStoreCode storeCode) {
 	}
 
-	record ScanItem(String name, @Schema(nullable = true) BigDecimal amount, IngredientUnit unit, long price,
+	record ScanItem(String name, @Schema(nullable = true) BigDecimal amount, IngredientUnit unit,
+			@Schema(requiredMode = Schema.RequiredMode.REQUIRED) IngredientUnitSource unitSource, long price,
 			@Schema(nullable = true) BigDecimal purchaseQuantity, @Schema(nullable = true) Volume volume,
 			@Schema(nullable = true) IngredientUnit packageUnit, @Schema(nullable = true) BigDecimal unitsPerPackage,
 			boolean requiresQuantityConfirmation, IngredientCategoryCode categoryCode,
@@ -101,7 +103,7 @@ class ReceiptScanController {
 
 		static ScanItem from(ScannedItem item) {
 			var source = item.source();
-			return new ScanItem(item.name(), item.amount(), item.unit(), source.totalPrice(),
+			return new ScanItem(item.name(), item.amount(), item.unit(), item.unitSource(), source.totalPrice(),
 					source.purchaseQuantity(), source.volume(), source.packageUnit(), source.unitsPerPackage(),
 					item.amount() == null, item.categoryCode(), item.storage(), item.expirationDate(),
 					item.name().equals(source.name()) ? null : source.name());

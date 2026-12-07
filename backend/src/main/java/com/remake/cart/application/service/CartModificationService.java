@@ -34,7 +34,7 @@ class CartModificationService implements UpdateCartItemUseCase, DeleteCartItemsU
 		CartItem item = cart.loadOwnedForUpdate(userId, cartItemId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.CART_ITEM_NOT_FOUND)).normalized();
 		CartItem changed = new CartItem(item.id(), item.userId(), item.recipeId(), item.mealPlanSlotId(),
-				item.categoryId(), item.name(), amount, item.unit(), item.approximate());
+				item.categoryId(), item.name(), amount, item.unit(), false);
 		changes.save(changed);
 		return changed;
 	}

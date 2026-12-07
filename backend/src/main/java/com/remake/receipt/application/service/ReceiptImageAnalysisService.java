@@ -24,6 +24,7 @@ import com.remake.global.error.ErrorCode;
 import com.remake.ingredient.application.port.in.GetIngredientCatalogUseCase;
 import com.remake.ingredient.application.port.in.GetIngredientCategoriesUseCase;
 import com.remake.ingredient.domain.IngredientCatalogItem;
+import com.remake.ingredient.domain.IngredientUnitSource;
 import com.remake.receipt.application.port.in.AnalyzeReceiptImageUseCase;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase.Volume;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase.VolumeScope;
@@ -261,7 +262,7 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 				item.packageUnit() != null, item.unitsPerPackage());
 		var amount = ReceiptQuantity.isValid(quantity) ? quantity.stripTrailingZeros() : null;
 		return new ScannedItem(item, entry.name(), category.code(), category.defaultStorage(), expirationDate,
-				amount, unit);
+				amount, unit, IngredientUnitSource.CATALOG);
 	}
 
 	private record Scan(Result result, int candidateCount) {

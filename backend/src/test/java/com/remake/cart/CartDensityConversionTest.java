@@ -135,18 +135,35 @@ class CartDensityConversionTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 부분차감_수량수정_조회에서_저장된잔량과_근사여부를_보존한다() throws Exception {
+	void 같은_수량을_확정해도_근사표시를_해제하고_재시도나_부분차감에서_되살리지_않는다() throws Exception {
+		Long user = createUser(); Long recipe = createRecipe(user);
+		add.add(user, CartSource.OWN_RECIPE, List.of(command(recipe, "다진마늘", "1", RecipeUnit.TSP)));
+		Long id = query.getItems(user).getFirst().id();
+		mockMvc.perform(patch("/api/v1/user/cart-items/" + id).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user)
+				.contentType(MediaType.APPLICATION_JSON).content("{\"amount\":4}"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.approximate").value(false))
+				.andExpect(jsonPath("$.amount").value(4));
+		assertThat(add.add(user, CartSource.OWN_RECIPE,
+				List.of(command(recipe, "다진마늘", "1", RecipeUnit.TSP)))).isZero();
+		deduct.deductAutomatically(user, List.of(new AutomaticCartDeductionCommand("다진마늘", new BigDecimal("1"), IngredientUnit.G)));
+		assertThat(amount(id)).isEqualByComparingTo("3");
+		assertThat(query.getItems(user).getFirst().approximate()).isFalse();
+	}
+
+	@Test
+	void 부분차감은_근사여부를_보존하고_사용자가_수량을_확정하면_해제한다() throws Exception {
 		Long user = createUser(); Long recipe = createRecipe(user);
 		add.add(user, CartSource.OWN_RECIPE, List.of(command(recipe, "고춧가루", "1", RecipeUnit.TBSP)));
 		Long id = query.getItems(user).getFirst().id();
 		deduct.deductAutomatically(user, List.of(new AutomaticCartDeductionCommand("고춧가루", new BigDecimal("0.5"), IngredientUnit.G)));
 		assertThat(amount(id)).isEqualByComparingTo("7");
+		assertThat(query.getItems(user).getFirst().approximate()).isTrue();
 		mockMvc.perform(patch("/api/v1/user/cart-items/" + id).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user)
 				.contentType(MediaType.APPLICATION_JSON).content("{\"amount\":6}"))
-				.andExpect(status().isOk()).andExpect(jsonPath("$.approximate").value(true))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.approximate").value(false))
 				.andExpect(jsonPath("$.amount").value(6));
 		assertThat(query.getItems(user).getFirst().amount()).isEqualByComparingTo("6");
-		assertThat(query.getItems(user).getFirst().approximate()).isTrue();
+		assertThat(query.getItems(user).getFirst().approximate()).isFalse();
 		assertThat(add.add(user, CartSource.OWN_RECIPE,
 				List.of(command(recipe, "고춧가루", "1", RecipeUnit.TBSP)))).isZero();
 		assertThat(amount(id)).isEqualByComparingTo("6");

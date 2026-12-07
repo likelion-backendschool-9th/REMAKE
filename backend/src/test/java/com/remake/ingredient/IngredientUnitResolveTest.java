@@ -29,7 +29,7 @@ class IngredientUnitResolveTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 일괄_조회는_기존_단위_규칙과_입력_순서를_유지한다() {
+	void 일괄_조회는_단위와_출처를_입력_순서대로_반환한다() {
 		var lookups = List.of(
 				new UnitLookup(" 우유 ", IngredientCategoryCode.ETC),
 				new UnitLookup("유기농 우유", IngredientCategoryCode.DAIRY_EGG),
@@ -40,26 +40,26 @@ class IngredientUnitResolveTest extends IntegrationTestSupport {
 
 		assertThat(resolveIngredientUnitUseCase.resolveUnits(lookups))
 				.containsExactlyElementsOf(lookups.stream()
-						.map(lookup -> resolve(lookup.name(), lookup.categoryCode())).toList());
+						.map(lookup -> resolveWithSource(lookup.name(), lookup.categoryCode())).toList());
 	}
 
 	@Test
 	void 사전_이름과_정확히_같으면_사전_단위다() {
-		assertThat(resolve("우유", IngredientCategoryCode.DAIRY_EGG)).isEqualTo(IngredientUnit.PACK);
+		assertThat(resolve("우유", IngredientCategoryCode.DAIRY_EGG)).isEqualTo(IngredientUnit.ML);
 		assertThat(resolve("대파", IngredientCategoryCode.VEGETABLE)).isEqualTo(IngredientUnit.BUNCH);
 		assertThat(resolve("  쌀  ", IngredientCategoryCode.GRAIN)).isEqualTo(IngredientUnit.KG);
 	}
 
 	@Test
 	void 정확히_같으면_입력한_카테고리가_달라도_사전_단위다() {
-		assertThat(resolve("우유", IngredientCategoryCode.ETC)).isEqualTo(IngredientUnit.PACK);
-		assertThat(resolve("우유", null)).isEqualTo(IngredientUnit.PACK);
+		assertThat(resolve("우유", IngredientCategoryCode.ETC)).isEqualTo(IngredientUnit.ML);
+		assertThat(resolve("우유", null)).isEqualTo(IngredientUnit.ML);
 	}
 
 	@Test
 	void 수식어가_붙은_이름은_같은_카테고리의_사전_이름으로_정한다() {
 		assertThat(resolve("한돈 앞다리 돼지고기", IngredientCategoryCode.MEAT)).isEqualTo(IngredientUnit.G);
-		assertThat(resolve("유기농 우유", IngredientCategoryCode.DAIRY_EGG)).isEqualTo(IngredientUnit.PACK);
+		assertThat(resolve("유기농 우유", IngredientCategoryCode.DAIRY_EGG)).isEqualTo(IngredientUnit.ML);
 		assertThat(resolve("맛있는 김치", IngredientCategoryCode.SIDE_DISH)).isEqualTo(IngredientUnit.G);
 	}
 
