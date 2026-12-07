@@ -45,7 +45,7 @@ const NO_BUG_REPORTS: TestBugReport[] = [];
 
 /**
  * 1·2차 테스트 진입(/test, 피그마에 없는 임시 화면). 테스트 계정으로 로그인하면 과제 3개를 순서대로 보여 준다.
- * 아래 큰 버튼 하나("시작하기")로 과제를 차례로 진행하고(AI 레시피 → 영수증 → 식단표), 화면 왼쪽 아래 "과제 리스트" 버튼(TestTaskReturnButton)으로 돌아온다.
+ * 아래 큰 버튼 하나("테스트 시작")로 과제를 차례로 진행하고(AI 레시피 → 영수증 → 식단표), 화면 왼쪽 아래 "과제 리스트" 버튼(TestTaskReturnButton)으로 돌아온다.
  * 3개를 모두 마치면 버튼이 "테스트 완료"로 바뀌고 별점 페이지(/test/rating)로 간다(피그마 테스트 페이지 Frame 7535·7536).
  * 이번 회차 평가까지 보낸 계정은 과제 목록 대신 평가를 마친 안내(Frame 7539)를 보여 준다(#494).
  * 체크 표시는 테스터 안내용이고, 성공·실패 수치는 서버 이벤트로 센다.
@@ -103,7 +103,7 @@ export function TestHomeContainer() {
     ? TEST_TASKS.filter((task) => session.done.includes(task.id)).length
     : 0;
   const allDone = doneCount === TEST_TASKS.length;
-  // "시작하기"는 남은 과제가 있으면 앱의 첫 화면(냉장고)으로 간다. 로그인한 사용자가 처음 보는 화면과 같게 두고,
+  // "테스트 시작"은 남은 과제가 있으면 앱의 첫 화면(냉장고)으로 간다. 로그인한 사용자가 처음 보는 화면과 같게 두고,
   // 과제 화면까지 가는 길은 테스터가 직접 찾게 한다(질문 recipe_start 등이 그 길을 잰다). 3개를 모두 마치면 "테스트 완료"로 별점 페이지에 간다
   const hasNextTask = session ? TEST_TASKS.some((task) => !session.done.includes(task.id)) : false;
   // 직접 체크만 되고 자동 확인은 안 된 과제. 잘못 체크하고 평가로 넘어가는 일을 막으려고 "테스트 완료" 때 한 번 묻는다
@@ -227,7 +227,7 @@ export function TestHomeContainer() {
           )}
 
           <BottomBar>
-            <Button onClick={handleStart}>{allDone ? "테스트 완료" : "시작하기"}</Button>
+            <Button onClick={handleStart}>{allDone ? "테스트 완료" : "테스트 시작"}</Button>
           </BottomBar>
 
           <ConfirmModal
