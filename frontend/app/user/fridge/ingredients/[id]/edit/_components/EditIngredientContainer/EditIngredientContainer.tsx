@@ -42,10 +42,10 @@ import {
 
 import { useUnitRecheck } from "../../../../_hooks/useUnitRecheck";
 import {
-  AMOUNT_LOCKED_MESSAGE,
   changesUnitSource,
   type EditedBody,
   editedFields,
+  REMAINING_ONLY_MESSAGE,
   toIngredientDetail,
   toUpdateBody,
   withConfirmedUnit,
@@ -122,6 +122,7 @@ export function EditIngredientContainer({
       ingredient={ingredient}
       live={live}
       unitFollowsName={query.data?.unitFollowsName}
+      amountEditable={query.data?.amountEditable}
       {...rest}
     />
   );
@@ -151,6 +152,7 @@ function EditIngredientLoading() {
 function EditIngredientBody({
   live = false,
   unitFollowsName,
+  amountEditable,
   ingredient,
   initialDraft,
   initialSheet = null,
@@ -159,6 +161,8 @@ function EditIngredientBody({
   ingredient: IngredientDetail;
   /** 지금 단위가 이름·카테고리의 사전 단위와 같은지(API 13). false면 단위를 다시 받지 않고 그대로 둔다 */
   unitFollowsName?: boolean;
+  /** 처음 등록량까지 고칠 수 있는지(API 13). false면 사용·폐기 기록이 있어 남은 양을 줄이는 것만 된다(#609) */
+  amountEditable?: boolean;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState(() => initialDraft ?? toDraft(ingredient));
@@ -230,13 +234,14 @@ function EditIngredientBody({
           );
           return;
         }
-        // 사용·폐기 기록이 있는 재료의 수량 수정은 fieldErrors 없는 INVALID_INPUT으로 거절된다. 다른 입력 오류와 구분해 안내
-        const amountLocked =
+        // 기록이 있는 재료의 남은 양을 지금보다 크게 고치면 INVALID_INPUT + fieldErrors.amount로 거절된다(#609).
+        // 다른 기기에서 그 사이 사용·폐기해 남은 양이 줄어든 경우다(화면은 처음 받은 양을 넘지 못하게 막는다)
+        const remainingExceeded =
           body.amount !== undefined &&
           isApiError(error) &&
           error.code === "INVALID_INPUT" &&
-          error.fieldErrors.length === 0;
-        showError(error, amountLocked ? AMOUNT_LOCKED_MESSAGE : undefined);
+          error.fieldErrors.some((fieldError) => fieldError.field === "amount");
+        showError(error, remainingExceeded ? REMAINING_ONLY_MESSAGE : undefined);
       },
     });
   };
@@ -288,6 +293,7 @@ function EditIngredientBody({
             initialSheet={initialSheet}
             resolveUnit={live ? resolveUnit : undefined}
             keepUnit={live && followsName === false}
+            amountMax={amountEditable === false ? ingredient.amount : undefined}
             onUnitError={(error) => showError(error)}
           />
         </fieldset>

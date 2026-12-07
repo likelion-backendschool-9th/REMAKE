@@ -68,6 +68,11 @@ type IngredientFormProps = {
   amountInput?: "stepper" | "sheet";
   /** 수량이 없을 때 빨간 "측정 불가". OCR이 양을 못 읽은 수정 화면(p3.3.1) */
   unmeasuredAmount?: boolean;
+  /**
+   * 수량의 최댓값. 사용·폐기 기록이 있는 재료 수정(p2.1)은 지금 남은 양을 넘을 수 없어(#609) 이 값을 넘기고,
+   * 수량 행 이름을 "남은 양"으로 바꾼다. 없으면 AMOUNT_MAX
+   */
+  amountMax?: number;
 };
 
 /**
@@ -87,6 +92,7 @@ export function IngredientForm({
   onUnitError,
   amountInput = "stepper",
   unmeasuredAmount = false,
+  amountMax,
 }: IngredientFormProps) {
   const [sheet, setSheet] = useState<IngredientSheet | null>(initialSheet);
   const closeSheet = () => setSheet(null);
@@ -199,15 +205,15 @@ export function IngredientForm({
           />
         ) : (
           <SettingRow
-            label="재료 수량"
+            label={amountMax === undefined ? "재료 수량" : "남은 양"}
             className={styles.amountRow}
             control={() => (
               <Stepper
-                label="재료 수량"
+                label={amountMax === undefined ? "재료 수량" : "남은 양"}
                 value={draft.amount}
                 step={unit ? FRIDGE_UNITS[unit].step : 1}
-                min={unit ? FRIDGE_UNITS[unit].step : 0}
-                max={AMOUNT_MAX}
+                min={unit ? Math.min(FRIDGE_UNITS[unit].step, amountMax ?? AMOUNT_MAX) : 0}
+                max={Math.min(AMOUNT_MAX, amountMax ?? AMOUNT_MAX)}
                 disabled={!unit}
                 formatValue={(value) => (unit ? formatAmount(value, unit) : "-")}
                 onChange={(amount) => onChange({ ...draft, amount })}

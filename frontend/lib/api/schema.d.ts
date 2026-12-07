@@ -1909,7 +1909,7 @@ export interface components {
             storage?: "FRIDGE" | "FREEZER" | "PANTRY";
             /** Format: date */
             expirationDate?: string;
-            /** @description 사용·폐기한 적이 없는 재료만 고칠 수 있습니다. 단위는 받지 않고, 이름이나 카테고리를 바꾸면 서버가 단위를 다시 정합니다. */
+            /** @description 사용·폐기한 적이 없는 재료는 남은 양과 처음 등록량을 함께 고칩니다(입력 실수 정정). 기록이 있는 재료는 남은 양만 지금보다 줄일 수 있고, 지금보다 크면 INVALID_INPUT과 fieldErrors.amount로 거절합니다(#609). 0은 fieldErrors.amount입니다. 단위는 받지 않고, 이름이나 카테고리를 바꾸면 서버가 단위를 다시 정합니다. */
             amount?: number;
             /**
              * @description 화면이 수량과 함께 보여 준 단위. 이름·카테고리를 바꿔 서버가 다시 정한 단위와 다르면 INVALID_INPUT과 fieldErrors.confirmedUnit으로 거절하고 아무것도 바꾸지 않습니다. 보내지 않으면 확인하지 않습니다.
