@@ -68,6 +68,11 @@ remake:
     # AI 레시피·식단표 생성. 키는 배포 담당자가 서버 .env에 채운다. 비어 있으면 생성 요청만 AI_UPSTREAM_ERROR로 실패하고 앱은 정상 기동한다.
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+  typecast:
+    # 조리 단계 음성(TTS). 키는 배포 담당자가 서버 .env에 채운다. 비어 있어도 앱은 정상 기동하고 음성 요청만 AI_UPSTREAM_ERROR로 실패한다.
+    api-key: ${TYPECAST_API_KEY:}
+    voice-id: ${TYPECAST_VOICE_ID:tc_68f9c6a72f0f04a417bb136f}
+    model: ${TYPECAST_MODEL:ssfm-v30}
   toss:
     # 토스 자동결제. 시크릿·billingKey는 서버에만 둔다. 배포 담당자가 서버 .env에 채운다(#167).
     mock-enabled: false

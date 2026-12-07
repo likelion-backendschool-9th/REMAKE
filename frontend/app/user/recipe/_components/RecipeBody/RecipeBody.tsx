@@ -13,6 +13,8 @@ type RecipeBodyProps = {
   playingStepNo?: number | null;
   /** "재생하기"·"중단하기". 없으면 재생 버튼을 그리지 않는다(공유 작성의 읽기 전용 본문) */
   onPlay?: () => void;
+  /** 있으면 각 조리 단계를 눌러 그 단계부터 바로 재생할 수 있다 */
+  onPlayFrom?: (stepNo: number) => void;
   onStop?: () => void;
   className?: string;
 };
@@ -26,6 +28,7 @@ export function RecipeBody({
   recipe,
   playingStepNo = null,
   onPlay,
+  onPlayFrom,
   onStop,
   className,
 }: RecipeBodyProps) {
@@ -95,18 +98,41 @@ export function RecipeBody({
         </div>
         {recipe ? (
           <ol className={styles.stepList}>
-            {recipe.steps.map((step) => (
-              <li
-                key={step.stepNo}
-                className={styles.step}
-                aria-current={step.stepNo === playingStepNo ? "step" : undefined}
-              >
-                <span className={styles.stepNo} aria-hidden="true">
-                  {step.stepNo}
-                </span>
-                <p className={styles.stepText}>{step.content}</p>
-              </li>
-            ))}
+            {recipe.steps.map((step) => {
+              const isCurrent = step.stepNo === playingStepNo;
+              return (
+                <li
+                  key={step.stepNo}
+                  className={styles.step}
+                  aria-current={isCurrent ? "step" : undefined}
+                >
+                  {onPlayFrom ? (
+                    <button
+                      type="button"
+                      className={styles.stepButton}
+                      onClick={() => (isCurrent ? onStop?.() : onPlayFrom(step.stepNo))}
+                      aria-label={
+                        isCurrent
+                          ? `${step.stepNo}단계 읽기 중단하기`
+                          : `${step.stepNo}단계부터 재생하기`
+                      }
+                    >
+                      <span className={styles.stepNo} aria-hidden="true">
+                        {step.stepNo}
+                      </span>
+                      <span className={styles.stepText}>{step.content}</span>
+                    </button>
+                  ) : (
+                    <>
+                      <span className={styles.stepNo} aria-hidden="true">
+                        {step.stepNo}
+                      </span>
+                      <p className={styles.stepText}>{step.content}</p>
+                    </>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         ) : (
           <div className={styles.stepList} aria-busy="true">

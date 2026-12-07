@@ -99,6 +99,7 @@ When a feature needs a connection other than `adapter/in/web` and `adapter/out/p
 |---|---|---|
 | Jobs that run automatically on a schedule | `adapter/in/scheduler` | Creating expiry alerts, receipt cleanup, weekly recipe rewards |
 | AI (recipe and meal plan generation, category estimation) | `adapter/out/ai` | `recipe/adapter/out/ai` |
+| Text-to-speech (cooking step audio, Typecast) | `adapter/out/tts` | `recipe/adapter/out/tts` |
 | Bundled data files read at startup (MFDS combination check, #288) | `adapter/out/mfds` | `mealplan/adapter/out/mfds` |
 | OCR (reading receipt text) | `adapter/out/ocr` | `receipt/adapter/out/ocr` |
 | Social login | `adapter/out/oauth` | `auth/adapter/out/oauth` |

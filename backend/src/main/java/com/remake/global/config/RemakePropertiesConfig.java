@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 		AuthProperties.class,
 		OAuthProperties.class,
 		GeminiProperties.class,
+		TypecastProperties.class,
 		TossPaymentsProperties.class,
 		RemakeMailProperties.class,
 		RateLimitProperties.class})

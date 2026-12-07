@@ -99,6 +99,7 @@ com.remake
 |---|---|---|
 | 정해진 시각에 저절로 도는 작업 | `adapter/in/scheduler` | 임박 알림 만들기, 영수증 정리, 금주의 레시피 보상 |
 | AI (레시피·식단표 생성, 카테고리 추정) | `adapter/out/ai` | `recipe/adapter/out/ai` |
+| 음성 합성 TTS (조리 단계 읽어 주기, Typecast) | `adapter/out/tts` | `recipe/adapter/out/tts` |
 | 앱이 켜질 때 읽는 데이터 파일 (식약처 조합 검사, #288) | `adapter/out/mfds` | `mealplan/adapter/out/mfds` |
 | OCR (영수증 글자 읽기) | `adapter/out/ocr` | `receipt/adapter/out/ocr` |
 | 소셜 로그인 | `adapter/out/oauth` | `auth/adapter/out/oauth` |
