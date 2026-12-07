@@ -134,6 +134,14 @@ public class Ingredient {
 		this.amount = amount.subtract(consumedAmount);
 	}
 
+	/**
+	 * 뺄 양의 형식(0보다 크고 소수 셋째 자리까지, 정수 7자리까지)만 확인한다. 여러 원본에 나눠 빼기 전에 한 번 확인할 때 쓴다(#614).
+	 * 어기면 IllegalArgumentException이다.
+	 */
+	public static void requireValidAmount(BigDecimal amount) {
+		validateAmount(amount);
+	}
+
 	/** 남은 양이 0이면 다 쓴 것이라 재료 행을 지운다 */
 	public boolean isEmpty() {
 		return amount.signum() == 0;

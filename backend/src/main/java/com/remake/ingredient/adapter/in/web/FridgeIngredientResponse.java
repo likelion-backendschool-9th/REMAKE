@@ -2,9 +2,11 @@ package com.remake.ingredient.adapter.in.web;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 import com.remake.ingredient.domain.ExpiryStatus;
 import com.remake.ingredient.domain.FridgeIngredient;
+import com.remake.ingredient.domain.FridgeIngredientGroup;
 import com.remake.ingredient.domain.Ingredient;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
@@ -13,6 +15,9 @@ import com.remake.ingredient.domain.StorageLocation;
 /**
  * 냉장고 목록 한 줄(API 12). imageUrl은 등록 때 저장한 재료 이미지이고 없으면 카테고리 이미지이며, dDay는 오늘부터 소비기한까지 남은 일수(지났으면 음수),
  * status는 DANGER/SOON/OK이다.
+ * 이름·카테고리·보관 위치·단위·소비기한 날짜가 같은 재료는 한 줄로 묶는다(#614). id는 가장 먼저 등록된 원본, amount는 원본 남은 양의 합,
+ * ingredientIds는 원본 id 전부(등록 순, 첫 번째가 id)이다. 원본이 하나면 ingredientIds는 [id]이다.
+ * 사용·폐기(API 18)는 id로 묶음 전체에서 빼고, 상세·수정·삭제(API 13·16·17)는 ingredientIds 중 하나로 원본 하나를 다룬다.
  */
 public record FridgeIngredientResponse(
 		Long id,
@@ -24,11 +29,14 @@ public record FridgeIngredientResponse(
 		IngredientUnit unit,
 		LocalDate expirationDate,
 		long dDay,
-		ExpiryStatus status) {
+		ExpiryStatus status,
+		List<Long> ingredientIds) {
 
-	public static FridgeIngredientResponse from(FridgeIngredient item) {
+	public static FridgeIngredientResponse from(FridgeIngredientGroup group) {
+		FridgeIngredient item = group.representative();
 		Ingredient i = item.ingredient();
 		return new FridgeIngredientResponse(i.id(), i.name(), item.category().code(), item.imageUrl(),
-				i.storage(), i.amount(), i.unit(), i.expirationDate(), item.dDay(), item.status());
+				i.storage(), group.amount(), i.unit(), i.expirationDate(), item.dDay(), item.status(),
+				group.ingredientIds());
 	}
 }

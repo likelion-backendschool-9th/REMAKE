@@ -1,6 +1,5 @@
 package com.remake.ingredient.adapter.out.persistence;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,6 +11,7 @@ import com.remake.ingredient.application.port.out.DeleteIngredientPort;
 import com.remake.ingredient.application.port.out.LoadIngredientPort;
 import com.remake.ingredient.application.port.out.SaveIngredientPort;
 import com.remake.ingredient.domain.Ingredient;
+import com.remake.ingredient.domain.IngredientGroupKey;
 import com.remake.ingredient.domain.StorageLocation;
 
 import jakarta.persistence.EntityManager;
@@ -52,9 +52,16 @@ class IngredientPersistenceAdapter implements LoadIngredientPort, SaveIngredient
 				.toList();
 	}
 
+	/** loadByIdAndUserIdForUpdate와 같은 이유로, 잠근 뒤 DB의 지금 값으로 다시 읽는다. */
 	@Override
-	public List<LocalDate> loadExpirationDates(Long userId) {
-		return repository.findExpirationDates(userId);
+	public List<Ingredient> loadGroupForUpdate(IngredientGroupKey key) {
+		return repository.findGroupForUpdate(key.userId(), key.name(), key.categoryId(), key.storage(), key.unit(),
+				key.expirationDate()).stream()
+				.map(entity -> {
+					entityManager.refresh(entity);
+					return entity.toDomain();
+				})
+				.toList();
 	}
 
 	@Override

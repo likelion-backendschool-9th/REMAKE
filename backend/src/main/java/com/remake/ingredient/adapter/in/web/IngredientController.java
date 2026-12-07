@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.remake.global.config.OpenApiConfig;
 import com.remake.global.web.LoginUserId;
-import com.remake.ingredient.application.port.in.ConsumeIngredientUseCase;
+import com.remake.ingredient.application.port.in.ConsumeIngredientGroupUseCase;
 import com.remake.ingredient.application.port.in.DeleteIngredientUseCase;
 import com.remake.ingredient.application.port.in.GetFridgeUseCase;
 import com.remake.ingredient.application.port.in.GetIngredientUseCase;
@@ -43,21 +43,21 @@ public class IngredientController {
 	private final UpdateIngredientUseCase updateIngredientUseCase;
 	private final DeleteIngredientUseCase deleteIngredientUseCase;
 	private final GetFridgeUseCase getFridgeUseCase;
-	private final ConsumeIngredientUseCase consumeIngredientUseCase;
+	private final ConsumeIngredientGroupUseCase consumeIngredientGroupUseCase;
 
-	@Operation(summary = "냉장고 목록", description = "소비기한이 빠른 순입니다. status·storage·categoryCode는 모두 선택이고 없으면 전체입니다. 페이징은 없습니다.")
+	@Operation(summary = "냉장고 목록", description = "소비기한이 빠른 순입니다. status·storage·categoryCode는 모두 선택이고 없으면 전체입니다. 페이징은 없습니다. 이름·카테고리·보관 위치·단위·소비기한 날짜가 같은 재료는 한 줄로 묶어 amount는 합, id는 가장 먼저 등록된 재료, ingredientIds는 원본 id(등록 순)입니다(#614).")
 	@GetMapping
 	public FridgeIngredientListResponse list(@LoginUserId Long userId,
 			@RequestParam(required = false) ExpiryStatus status,
 			@RequestParam(required = false) StorageLocation storage,
 			@RequestParam(required = false) IngredientCategoryCode categoryCode) {
-		return new FridgeIngredientListResponse(getFridgeUseCase.getFridgeIngredients(userId, status, storage,
+		return new FridgeIngredientListResponse(getFridgeUseCase.getFridgeIngredientGroups(userId, status, storage,
 				categoryCode).stream()
 				.map(FridgeIngredientResponse::from)
 				.toList());
 	}
 
-	@Operation(summary = "냉장고 요약", description = "재료 전체의 total·danger·soon·ok.")
+	@Operation(summary = "냉장고 요약", description = "재료 전체의 total·danger·soon·ok. 목록과 같이 묶음 하나를 한 개로 셉니다(#614).")
 	@GetMapping("/summary")
 	public FridgeSummaryResponse summary(@LoginUserId Long userId) {
 		return FridgeSummaryResponse.from(getFridgeUseCase.getFridgeSummary(userId));
@@ -84,11 +84,12 @@ public class IngredientController {
 		return IngredientResponse.from(updateIngredientUseCase.updateIngredient(request.toCommand(userId, id)));
 	}
 
-	@Operation(summary = "재료 사용·폐기", description = "USED(사용했어요)·DISCARDED(버렸어요)와 뺄 양. 남은 양이 0이 되면 재료가 지워지고(deleted=true) 기록은 이름·단위와 함께 남습니다. 버린 재료는 가격에 비례한 금액(costAmount)을 기록에 남깁니다.")
+	@Operation(summary = "재료 사용·폐기", description = "USED(사용했어요)·DISCARDED(버렸어요)와 뺄 양. 남은 양이 0이 되면 재료가 지워지고(deleted=true) 기록은 이름·단위와 함께 남습니다. 버린 재료는 가격에 비례한 금액(costAmount)을 기록에 남깁니다. 목록에서 묶인 재료면 같은 묶음의 원본을 먼저 등록된 것부터 빼고, remainingAmount는 묶음에 남은 양의 합입니다(#614).")
 	@PostMapping("/{id}/consume")
 	public IngredientConsumeResponse consume(@LoginUserId Long userId, @PathVariable Long id,
 			@Valid @RequestBody IngredientConsumeRequest request) {
-		return IngredientConsumeResponse.from(consumeIngredientUseCase.consumeIngredient(request.toCommand(userId, id)));
+		return IngredientConsumeResponse.from(
+				consumeIngredientGroupUseCase.consumeIngredientGroup(request.toCommand(userId, id)));
 	}
 
 	@Operation(summary = "재료 삭제")
