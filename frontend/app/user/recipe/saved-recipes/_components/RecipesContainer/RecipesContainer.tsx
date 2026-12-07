@@ -27,13 +27,13 @@ import { CUSTOM_RECIPE_PATH, RECIPE_HOME_PATH } from "../../../_lib/recipe";
 import {
   type FavoriteTarget,
   type MySharedRecipeList,
-  SAVED_RECIPE_VIEW_VALUES,
+  SAVED_LIST_SORT_VALUES,
+  type SavedListFilter,
+  type SavedListSort,
   type SavedRecipeList,
-  type SavedRecipeView,
   toSavedListFilterEventValue,
   toSavedListSortEventValue,
   toSavedRecipeList,
-  toSavedRecipeQuery,
   type WeeklyTopItem,
 } from "../../_lib/saved-recipes";
 import { SavedRecipeSection } from "../SavedRecipeSection/SavedRecipeSection";
@@ -50,10 +50,11 @@ type RecipesContainerProps = {
   notice?: { message: string; unreadCount: number };
   /** 빠른 레시피 생성 모달을 처음부터 연다. 미리보기용 */
   initialQuickModalOpen?: boolean;
-  /** 저장한 레시피 정렬 시트를 처음부터 연다. 미리보기용(p4.1-레시피-정렬) */
-  initialSortOpen?: boolean;
-  /** 저장 목록의 처음 보기. 미리보기용(p4.1-레시피-공유한 글) */
-  initialSavedView?: SavedRecipeView;
+  /** 저장 목록의 필터 또는 정렬 시트를 처음부터 연다. 미리보기용(p4.1-레시피-레시피 필터·정렬) */
+  initialListSheet?: "filter" | "sort";
+  /** 저장 목록의 처음 필터·정렬. 미리보기용(p4.1-레시피-공유한 글, 칩) */
+  initialSavedFilter?: SavedListFilter;
+  initialSavedSort?: SavedListSort;
   /** 내가 공유한 글("공유한 글" 보기). 미리보기용 */
   mySharedRecipes?: MySharedRecipeList;
   /** 오늘 남은 레시피 생성 횟수. 미리보기용, 실제 화면은 API 27에서 받는다 */
@@ -68,7 +69,7 @@ type RecipesContainerProps = {
 
 /**
  * p4.1 레시피. 위: 빠른·커스텀 레시피 생성 카드. 가운데: 금주의 레시피 TOP 3(전체 보기 → p4.1.4). 아래: 저장한 레시피
- * (오른쪽 위 정렬 시트: 최신 저장순·오래된 순·즐겨찾기·공유한 글, 줄을 누르면 레시피 상세).
+ * (오른쪽 위 레시피 필터·레시피 정렬 시트와 고른 값 칩, 줄을 누르면 레시피 상세).
  * 상태: 기본(p4.1-레시피) / 빠른 레시피 생성 모달 / 불러오는 중(p4.1-레시피-스켈레톤) / 빈 리스트(p4.1-레시피-빈 리스트) /
  * 생성 횟수 소진(p4.1-레시피-생성 횟수 소진: 두 카드의 화살표를 꺼진 색으로 두고, 누르면 모달·이동 대신 스낵바).
  */
@@ -77,8 +78,9 @@ export function RecipesContainer({
   savedRecipes,
   notice,
   initialQuickModalOpen = false,
-  initialSortOpen = false,
-  initialSavedView,
+  initialListSheet,
+  initialSavedFilter,
+  initialSavedSort,
   mySharedRecipes,
   remainingRecipes,
   isPremium: isPremiumPreview = false,
@@ -177,8 +179,9 @@ export function RecipesContainer({
           <SavedRecipeSection
             list={savedRecipes}
             sharedList={mySharedRecipes}
-            initialView={initialSavedView}
-            initialSortOpen={initialSortOpen}
+            initialFilter={initialSavedFilter}
+            initialSort={initialSavedSort}
+            initialSheet={initialListSheet}
           />
         )}
       </main>
@@ -227,16 +230,23 @@ function ToastArea({
 }
 
 /**
- * 실제 라우트용 저장 목록(API 33·36·37, 공유한 글은 내 공유 글 목록, URL 상태 ?view= nuqs, E46·E77).
+ * 실제 라우트용 저장 목록(API 33·36·37, 공유한 글은 내 공유 글 목록, URL 상태 ?filter=·?sort= nuqs, E46·E77).
  * /dev/p4 미리보기(live=false)에서는 마운트되지 않아 URL 상태나 API 호출에 영향을 주지 않는다.
+ * "저장하지 않은 글" 필터는 API 33에 filter=UNSAVED가 생기면(#681) LIVE_FILTER_VALUES에 더한다.
+ * 그 전에도 API가 saved=false 줄을 내려 주면 전체 보기에서 주황 점으로 보인다.
  */
 function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: string) => void }) {
-  const [view, setView] = useQueryState(
-    "view",
-    parseAsStringLiteral(SAVED_RECIPE_VIEW_VALUES).withDefault("SAVED_DESC"),
+  const [listFilter, setListFilter] = useQueryState(
+    "filter",
+    parseAsStringLiteral(LIVE_FILTER_VALUES).withDefault("ALL"),
   );
-  const isShared = view === "SHARED";
-  const { filter, sort } = toSavedRecipeQuery(isShared ? "SAVED_DESC" : view);
+  const [listSort, setListSort] = useQueryState(
+    "sort",
+    parseAsStringLiteral(SAVED_LIST_SORT_VALUES).withDefault("SAVED_DESC"),
+  );
+  const isShared = listFilter === "SHARED";
+  const filter = listFilter === "FAVORITE" ? "FAVORITE" : "ALL";
+  const sort = listSort;
   const [pendingFavoriteIds, setPendingFavoriteIds] = useState<ReadonlySet<number>>(
     () => new Set(),
   );
@@ -320,8 +330,14 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
     <SavedRecipeSection
       list={list}
       sharedList={sharedQuery.data}
-      view={view}
-      onViewChange={(nextView) => void setView(nextView === "SAVED_DESC" ? null : nextView)}
+      filter={listFilter}
+      sort={listSort}
+      filterOptions={LIVE_FILTER_VALUES}
+      onFilterChange={(next) => {
+        // 저장하지 않은 글은 아직 시트에 없다(LIVE_FILTER_VALUES)
+        if (next !== "UNSAVED") void setListFilter(next === "ALL" ? null : next);
+      }}
+      onSortChange={(next) => void setListSort(next === "SAVED_DESC" ? null : next)}
       onToggleFavorite={handleToggleFavorite}
       pendingFavoriteIds={pendingFavoriteIds}
       errorMessage={activeQuery.isError ? getErrorMessage(activeQuery.error) : null}
@@ -332,6 +348,13 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
     />
   );
 }
+
+/** 실제 화면 필터 항목. 저장하지 않은 글은 #681 백엔드 반영 뒤 더한다 */
+const LIVE_FILTER_VALUES = [
+  "ALL",
+  "FAVORITE",
+  "SHARED",
+] as const satisfies readonly SavedListFilter[];
 
 /** 피그마 p4.1-레시피 이동 버튼(5782:3870)의 GLASS: 굴절 0.8, 깊이 20, 빛 -45° 0.8, 분산 0.5, 흐림 4 */
 const GENERATOR_ARROW_GLASS: GlassEffect = {
