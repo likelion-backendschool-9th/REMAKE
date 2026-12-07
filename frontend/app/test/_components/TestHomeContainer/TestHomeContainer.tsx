@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { Checkbox } from "@/components/Checkbox/Checkbox";
+import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { api, unwrap } from "@/lib/api/client";
 import { HOME_PATH } from "@/lib/auth/login-redirect";
@@ -105,8 +106,25 @@ export function TestHomeContainer() {
   // "시작하기"는 남은 과제가 있으면 앱의 첫 화면(냉장고)으로 간다. 로그인한 사용자가 처음 보는 화면과 같게 두고,
   // 과제 화면까지 가는 길은 테스터가 직접 찾게 한다(질문 recipe_start 등이 그 길을 잰다). 3개를 모두 마치면 "테스트 완료"로 별점 페이지에 간다
   const hasNextTask = session ? TEST_TASKS.some((task) => !session.done.includes(task.id)) : false;
+  // 직접 체크만 되고 자동 확인은 안 된 과제. 잘못 체크하고 평가로 넘어가는 일을 막으려고 "테스트 완료" 때 한 번 묻는다
+  const manualOnlyTasks = session
+    ? TEST_TASKS.filter((task) => session.done.includes(task.id) && !session.auto.includes(task.id))
+    : [];
+  const [confirmingFinish, setConfirmingFinish] = useState(false);
   const handleStart = () => {
-    router.push(hasNextTask ? HOME_PATH : TEST_RATING_PATH);
+    if (hasNextTask) {
+      router.push(HOME_PATH);
+      return;
+    }
+    if (manualOnlyTasks.length > 0) {
+      setConfirmingFinish(true);
+      return;
+    }
+    router.push(TEST_RATING_PATH);
+  };
+  const handleConfirmFinish = () => {
+    setConfirmingFinish(false);
+    router.push(TEST_RATING_PATH);
   };
 
   if (loggedIn && ratingSent) {
@@ -156,7 +174,8 @@ export function TestHomeContainer() {
                     disabled={auto}
                     aria-label={`${task.title} 완료`}
                   />
-                  <label htmlFor={checkboxId} className={styles.body}>
+                  {/* 카드를 눌러 과제를 시작하려다 체크되는 일이 있어, 체크는 체크박스를 눌렀을 때만 바뀐다(label로 묶지 않음) */}
+                  <div className={styles.body}>
                     <span className={styles.taskTitle}>
                       {index + 1}. {task.title}
                     </span>
@@ -166,7 +185,7 @@ export function TestHomeContainer() {
                         {auto ? "자동으로 확인됐어요" : "직접 체크했어요"}
                       </span>
                     )}
-                  </label>
+                  </div>
                 </li>
               );
             })}
@@ -209,6 +228,16 @@ export function TestHomeContainer() {
           <BottomBar>
             <Button onClick={handleStart}>{allDone ? "테스트 완료" : "시작하기"}</Button>
           </BottomBar>
+
+          <ConfirmModal
+            isOpen={confirmingFinish}
+            onClose={() => setConfirmingFinish(false)}
+            onConfirm={handleConfirmFinish}
+            title="과제를 모두 마치셨나요?"
+            message={`자동으로 확인되지 않은 과제가 있어요: ${manualOnlyTasks.map((task) => task.title).join(", ")}. 아직 하지 않았다면 체크를 풀고 과제를 먼저 해 주세요. 평가는 보낸 뒤에 고칠 수 없어요.`}
+            confirmLabel="평가하러 가기"
+            cancelLabel="돌아가기"
+          />
         </section>
       ) : (
         <TestAccountLoginForm onLoggedIn={handleLoggedIn} />
