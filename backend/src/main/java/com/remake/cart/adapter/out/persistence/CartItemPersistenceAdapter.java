@@ -85,7 +85,9 @@ public class CartItemPersistenceAdapter
 				jdbcTemplate.update("DELETE FROM cart_items WHERE id=?", duplicate.toDomain().id());
 				entityManager.detach(duplicate);
 			}
-			jdbcTemplate.update("UPDATE cart_items SET amount=?, unit='ML', updated_at=? WHERE id=?", total, updated, keeper.toDomain().id());
+			boolean approximate = group.stream().anyMatch(row -> row.toDomain().approximate());
+			jdbcTemplate.update("UPDATE cart_items SET amount=?, unit='ML', approximate=?, updated_at=? WHERE id=?",
+					total, approximate, updated, keeper.toDomain().id());
 			entityManager.refresh(keeper);
 		}
 		return rows.stream().filter(entityManager::contains).map(CartItemJpaEntity::toDomain).toList();
@@ -106,15 +108,15 @@ public class CartItemPersistenceAdapter
 	@Override
 	public boolean insertIfAbsent(CartItem item, LocalDateTime now) {
 		return jdbcTemplate.update("""
-				INSERT INTO cart_items (user_id, recipe_id, meal_plan_slot_id, category_id, name, amount, unit, created_at, updated_at)
-				SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
+				INSERT INTO cart_items (user_id, recipe_id, meal_plan_slot_id, category_id, name, amount, unit, approximate, created_at, updated_at)
+				SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 				WHERE NOT EXISTS (
 				  SELECT 1 FROM cart_items WHERE user_id = ? AND recipe_id = ? AND name = ?
 				    AND CASE WHEN unit IN ('TBSP', 'TSP', 'CUP') THEN 'ML' ELSE unit END = ?
 				)
 				ON CONFLICT (user_id, recipe_id, name, unit) WHERE recipe_id IS NOT NULL DO NOTHING
 				""", item.userId(), item.recipeId(), item.mealPlanSlotId(), item.categoryId(), item.name(),
-				item.amount(), item.unit().name(), now, now, item.userId(), item.recipeId(), item.name(),
+				item.amount(), item.unit().name(), item.approximate(), now, now, item.userId(), item.recipeId(), item.name(),
 				item.unit().name()) > 0;
 	}
 
@@ -148,7 +150,7 @@ public class CartItemPersistenceAdapter
 
 	@Override
 	public void save(CartItem item) {
-		repository.findById(item.id()).orElseThrow().changeQuantity(item.amount(), item.unit());
+		repository.findById(item.id()).orElseThrow().changeQuantity(item.amount(), item.unit(), item.approximate());
 	}
 
 	@Override

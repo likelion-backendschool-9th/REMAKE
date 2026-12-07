@@ -10,5 +10,5 @@ public interface GetCartItemsUseCase {
 	List<Item> getItems(Long userId);
 
 	record Item(Long id, Long recipeId, String recipeTitle, String name,
-			IngredientCategoryCode categoryCode, String imageUrl, BigDecimal amount, RecipeUnit unit) { }
+			IngredientCategoryCode categoryCode, String imageUrl, BigDecimal amount, RecipeUnit unit, boolean approximate) { }
 }

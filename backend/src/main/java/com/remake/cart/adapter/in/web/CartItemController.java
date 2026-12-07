@@ -47,7 +47,7 @@ public class CartItemController {
 	public CartAmountResponse update(@LoginUserId Long userId, @PathVariable Long id,
 			@Valid @RequestBody CartAmountRequest request) {
 		var item = updateCartItemUseCase.updateAmount(userId, id, request.amount());
-		return new CartAmountResponse(item.id(), item.amount(), item.unit());
+		return new CartAmountResponse(item.id(), item.amount(), item.unit(), item.approximate());
 	}
 
 	@Operation(summary = "선택 장바구니 항목 삭제", description = "비어 있지 않은 중복 없는 본인 ids만 허용합니다. 하나라도 없으면 전체를 유지합니다.")

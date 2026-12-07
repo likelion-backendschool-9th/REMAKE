@@ -5,9 +5,9 @@ import { Checkbox } from "@/components/Checkbox/Checkbox";
 import { SmallButton } from "@/components/SmallButton/SmallButton";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { cx } from "@/lib/cx";
-import { formatUnitAmount, getIngredientImage } from "@/lib/ingredients";
+import { getIngredientImage } from "@/lib/ingredients";
 
-import type { CartGroup } from "../../_lib/cart";
+import { type CartGroup, formatCartAmount } from "../../_lib/cart";
 
 import styles from "./CartItemRow.module.css";
 
@@ -85,15 +85,13 @@ export function CartItemRow({
       </div>
       {isExpanded && (
         <div id={listId} className={styles.recipes}>
-          <p className={styles.total}>총 {formatUnitAmount(group.amount, group.unit)}</p>
+          <p className={styles.total}>총 {formatCartAmount(group)}</p>
           <ul className={styles.recipeList}>
             {group.items.map((item) => (
               <li key={item.id} className={styles.recipeRow}>
                 <span className={styles.recipeText}>
                   <span className={styles.recipeTitle}>{item.recipeTitle}</span>
-                  <span className={styles.recipeAmount}>
-                    {formatUnitAmount(item.amount, item.unit)}
-                  </span>
+                  <span className={styles.recipeAmount}>{formatCartAmount(item)}</span>
                 </span>
                 <TextButton
                   className={styles.moveRecipe}

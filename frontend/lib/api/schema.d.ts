@@ -1958,6 +1958,7 @@ export interface components {
             amount: number;
             /** @enum {string} */
             unit: "G" | "KG" | "ML" | "L" | "TBSP" | "TSP" | "CUP" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET" | "PINCH" | "TO_TASTE";
+            approximate: boolean;
         };
         HandleSharedRecipeReportRequest: {
             /** @enum {string} */
@@ -2406,6 +2407,7 @@ export interface components {
             amount: number;
             /** @enum {string} */
             unit: "G" | "KG" | "ML" | "L" | "TBSP" | "TSP" | "CUP" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET" | "PINCH" | "TO_TASTE";
+            approximate: boolean;
         };
         CartItemsResponse: {
             items: components["schemas"]["CartItemResponse"][];
