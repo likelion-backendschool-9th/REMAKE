@@ -359,109 +359,63 @@ class IngredientApiTest extends IntegrationTestSupport {
 		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM ingredients", Long.class)).isZero();
 	}
 
-	// #642: 기본값 개로 들어간 재료는 수정에서 단위를 고칠 수 있고, 고친 뒤에는 사전 재료로 이름을 바꿔도 단위가 그대로다
+	// #642: 단위를 고르는 것은 처음 넣을 때(재료 추가·영수증)뿐이다. 수정은 이미 쌓인 기록·지출·장바구니 연결이
+	// 옛 단위로 남아 있어, 사전에 없는 재료라도 다른 단위를 보내면 #607처럼 confirmedUnit으로 거절한다
 	@Test
-	void 수정에서_기본값_단위_재료는_확인한_단위로_고치고_이후_이름을_바꿔도_유지한다() throws Exception {
+	void 수정에서는_사전에_없는_재료도_다른_단위를_보내면_거절한다() throws Exception {
 		mockMvc.perform(json(as(me, post(URL)), createBody("트러플오일", "SEASONING")))
 				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.unit").value("EA"))
-				.andExpect(jsonPath("$.unitFollowsName").value(true));
+				.andExpect(jsonPath("$.unit").value("EA"));
 		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
 
 		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"amount\": 250, \"confirmedUnit\": \"ML\" }"))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.unit").value("ML"))
-				.andExpect(jsonPath("$.amount").value(250))
-				.andExpect(jsonPath("$.unitFollowsName").value(false))
-				// 출처는 지금 이름·카테고리 기준이라, 고친 뒤에도 사전에 없는 재료(DEFAULT)로 남아 다시 고칠 수 있다
-				.andExpect(jsonPath("$.unitSource").value("DEFAULT"));
-		assertThat(expenseUnit(id)).isEqualTo("ML");
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("confirmedUnit"));
+		Map<String, Object> row = jdbcTemplate.queryForMap("SELECT unit, amount FROM ingredients WHERE id = ?", id);
+		assertThat(row.get("unit")).isEqualTo("EA");
+		assertThat((java.math.BigDecimal) row.get("amount")).isEqualByComparingTo("2");
+		assertThat(expenseUnit(id)).isEqualTo("EA");
+	}
 
-		// 사전 재료 이름으로 바꿔도 단위를 그대로 두는 재료라 ML을 유지하고, ML로 확인하면 저장된다(#233과 같은 규칙).
-		// 사전 단위가 ML이 아닌 품목(낫토 PACK)으로 본다. 우유는 #608에서 ML이 된다
-		String nattoUnit = previewUnit("낫토", "BEAN_TOFU");
-		assertThat(nattoUnit).isNotEqualTo("ML");
+	// #642: 추가에서 고른 단위는 기본값 EA와 달라 unitFollowsName이 false라, 사전 재료 이름으로 바꿔도 단위가 그대로다(#233과 같은 규칙).
+	// 사전 단위가 ML이 아닌 품목(낫토 PACK)으로 본다. 우유는 #608에서 ML이 된다
+	@Test
+	void 추가에서_고른_단위는_이후_이름을_바꿔도_유지한다() throws Exception {
+		String body = """
+				{ "name": "트러플오일", "categoryCode": "SEASONING", "storage": "FRIDGE", "expirationDate": "2026-03-12",
+				  "amount": 250, "confirmedUnit": "ML" }
+				""";
+		mockMvc.perform(json(as(me, post(URL)), body)).andExpect(status().isCreated());
+		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
+		assertThat(previewUnit("낫토", "BEAN_TOFU")).isNotEqualTo("ML");
+
 		mockMvc.perform(json(as(me, patch(URL + "/" + id)),
 						"{ \"name\": \"낫토\", \"categoryCode\": \"BEAN_TOFU\", \"confirmedUnit\": \"ML\" }"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.name").value("낫토"))
 				.andExpect(jsonPath("$.unit").value("ML"))
-				.andExpect(jsonPath("$.unitSource").value("CATALOG"));
+				.andExpect(jsonPath("$.amount").value(250));
 	}
 
-	// #642 리뷰: 사용자가 단위를 바로잡을 때는 수량도 함께 받는다. 숫자만 남아 1개가 1ml이 되지 않게 한다
+	// #642: 사전 재료를 사전에 없는 이름으로 바꾸면 서버가 기본값 EA로 정한다. 수정이라 다른 단위는 고를 수 없다
 	@Test
-	void 수정에서_기본값_단위를_고칠_때_수량이_없으면_거절한다() throws Exception {
-		mockMvc.perform(json(as(me, post(URL)), createBody("트러플오일", "SEASONING"))).andExpect(status().isCreated());
-		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
-
-		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"confirmedUnit\": \"ML\" }"))
-				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-				.andExpect(jsonPath("$.message").value("단위를 고칠 때는 수량도 함께 입력해 주세요."));
-		assertThat(jdbcTemplate.queryForObject("SELECT unit FROM ingredients WHERE id = ?", String.class, id))
-				.isEqualTo("EA");
-
-		// 단위를 그대로 두는 요청(지금 단위 EA를 확인)은 수량 없이도 된다
-		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"storage\": \"FREEZER\", \"confirmedUnit\": \"EA\" }"))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.unit").value("EA"));
-	}
-
-	// #642 리뷰: 사용·폐기 기록이 있으면 수량을 고칠 수 없으니(#128) 기본값 단위도 고칠 수 없다
-	@Test
-	void 수정에서_기록이_있는_기본값_단위_재료는_단위를_고칠_수_없다() throws Exception {
-		mockMvc.perform(json(as(me, post(URL)), createBody("트러플오일", "SEASONING"))).andExpect(status().isCreated());
-		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
-		mockMvc.perform(json(as(me, post(URL + "/" + id + "/consume")), "{ \"type\": \"USED\", \"amount\": 1 }"))
-				.andExpect(status().isOk());
-
-		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"confirmedUnit\": \"ML\" }"))
-				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.message").value("사용하거나 폐기한 기록이 있는 재료는 단위를 고칠 수 없습니다."));
-		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"amount\": 250, \"confirmedUnit\": \"ML\" }"))
-				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
-		// 남은 양(1) 이하의 수량을 같이 보내도 단위는 못 고친다. 기록이 있어도 남은 양을 줄이는 수정(#609)이 들어와도 같다
-		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"amount\": 0.5, \"confirmedUnit\": \"ML\" }"))
-				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
-		assertThat(jdbcTemplate.queryForObject("SELECT unit FROM ingredients WHERE id = ?", String.class, id))
-				.isEqualTo("EA");
-	}
-
-	// #642: 상세(API 13)의 unitSource는 지금 이름·카테고리의 단위 출처다. 수정 화면이 이 값으로 단위 칩을 켤지 정한다
-	@Test
-	void 상세의_unitSource는_지금_이름과_카테고리로_정한_출처다() throws Exception {
-		mockMvc.perform(json(as(me, post(URL)), createBody("트러플오일", "SEASONING")))
-				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.unitSource").value("DEFAULT"));
-		Long truffle = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
-		mockMvc.perform(json(as(me, post(URL)), createBody("계란", "DAIRY_EGG")))
-				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.unitSource").value("CATALOG"));
-		Long egg = jdbcTemplate.queryForObject("SELECT id FROM ingredients WHERE name = '계란'", Long.class);
-
-		mockMvc.perform(as(me, get(URL + "/" + truffle)))
-				.andExpect(jsonPath("$.unit").value("EA"))
-				.andExpect(jsonPath("$.unitSource").value("DEFAULT"))
-				.andExpect(jsonPath("$.amountEditable").value(true));
-		// 계란은 사전 단위가 원래 개라 단위가 같아도 CATALOG이고 칩을 켜지 않는다
-		mockMvc.perform(as(me, get(URL + "/" + egg)))
-				.andExpect(jsonPath("$.unit").value("EA"))
-				.andExpect(jsonPath("$.unitSource").value("CATALOG"));
-	}
-
-	// #642: 사전 재료를 사전에 없는 이름으로 바꾸면 기본값 단위가 되므로, 화면이 보낸 단위로 저장한다
-	@Test
-	void 수정에서_사전에_없는_이름으로_바꾸면_확인한_단위로_저장한다() throws Exception {
+	void 수정에서_사전에_없는_이름으로_바꾸면_기본값_EA로_정하고_다른_단위는_거절한다() throws Exception {
 		mockMvc.perform(json(as(me, post(URL)), createBody())).andExpect(status().isCreated());
 		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
+
 		mockMvc.perform(json(as(me, patch(URL + "/" + id)),
 						"{ \"name\": \"트러플오일\", \"categoryCode\": \"SEASONING\", \"amount\": 100, \"confirmedUnit\": \"G\" }"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("confirmedUnit"));
+		assertThat(jdbcTemplate.queryForObject("SELECT name FROM ingredients WHERE id = ?", String.class, id))
+				.isEqualTo("우유");
+
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)),
+						"{ \"name\": \"트러플오일\", \"categoryCode\": \"SEASONING\", \"confirmedUnit\": \"EA\" }"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.unit").value("G"))
-				.andExpect(jsonPath("$.amount").value(100));
+				.andExpect(jsonPath("$.unit").value("EA"))
+				.andExpect(jsonPath("$.amount").value(2));
 	}
 
 	// #642: 사전 재료는 수정에서도 다른 단위를 보내면 지금처럼 거절한다(이름을 바꾸지 않을 때)

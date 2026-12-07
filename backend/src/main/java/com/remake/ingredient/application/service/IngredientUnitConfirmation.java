@@ -7,7 +7,8 @@ import com.remake.ingredient.domain.IngredientUnitPolicy;
 /**
  * 화면이 수량과 함께 보여 준 단위(confirmedUnit)와 서버가 저장할 단위를 견준다(#607).
  * 다르면 영수증 등록(ReceiptQuantity)과 같은 문구로 INVALID_INPUT + fieldErrors.confirmedUnit을 낸다.
- * 값이 없으면(이전 앱 버전 요청) 확인하지 않는다. 사전에 없어 기본값으로 정한 단위는 호출한 쪽이 먼저 confirmedUnit으로 바꿔 두므로 여기서 같다(#642).
+ * 값이 없으면(이전 앱 버전 요청) 확인하지 않는다. 재료 추가에서 사전에 없어 기본값으로 정한 단위는 호출한 쪽이 먼저 confirmedUnit으로 정해 두므로 여기서 같다(#642).
+ * 재료 수정에는 이 예외가 없다. 이미 쌓인 기록·지출·장바구니 연결이 옛 단위로 남아 있어 단위를 바꾸지 않는다.
  */
 final class IngredientUnitConfirmation {
 

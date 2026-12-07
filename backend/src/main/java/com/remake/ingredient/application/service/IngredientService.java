@@ -28,7 +28,6 @@ import com.remake.ingredient.domain.IngredientCategory;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientDetail;
 import com.remake.ingredient.domain.IngredientUnit;
-import com.remake.ingredient.domain.ResolvedIngredientUnit;
 import com.remake.ingredient.domain.StorageLocation;
 import com.remake.receipt.application.port.in.UpdateManualIngredientExpenseUseCase;
 
@@ -98,24 +97,6 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 				ingredient.changeUnit(
 						resolveIngredientUnitUseCase.resolveUnit(ingredient.name(), categoryCodeOf(ingredient)));
 			}
-			// 수정한 뒤의 이름·카테고리가 사전에 없어 단위가 기본값이면, 화면이 보낸 단위(confirmedUnit)로 바꾼다(#642).
-			// 이렇게 고친 단위는 기본값 EA와 달라 unitFollowsName이 false가 되고, 이후 이름을 바꿔도 단위가 그대로다.
-			// 서버가 단위를 다시 정할 때(대파 1단 → 양파 1개)와 달리 사용자가 단위를 바로잡는 요청이라, 숫자만 남아
-			// 1개가 1ml이 되지 않게 수량도 함께 받는다. 사용·폐기 기록이 있으면 지난 기록과 단위가 어긋나므로 수량과 상관없이 단위를 못 고친다
-			// (수량 수정 거절 #128에 기대지 않는다. 기록이 있어도 남은 양을 줄이는 수정(#609)은 수량을 받기 때문이다).
-			if (command.confirmedUnit() != null && command.confirmedUnit() != ingredient.unit()) {
-				ResolvedIngredientUnit resolved = resolveIngredientUnitUseCase.resolve(ingredient.name(),
-						categoryCodeOf(ingredient));
-				if (resolved.isDefault()) {
-					if (loadIngredientLogPort.existsByIngredientId(ingredient.id())) {
-						throw new BusinessException(ErrorCode.INVALID_INPUT, "사용하거나 폐기한 기록이 있는 재료는 단위를 고칠 수 없습니다.");
-					}
-					if (command.amount() == null) {
-						throw new BusinessException(ErrorCode.INVALID_INPUT, "단위를 고칠 때는 수량도 함께 입력해 주세요.");
-					}
-					ingredient.changeUnit(command.confirmedUnit());
-				}
-			}
 			// 화면이 보여 준 단위와 저장될 단위가 다르면(화면을 연 뒤 사전이 바뀜 등) 아무것도 저장하지 않고 다시 확인받는다(#607)
 			IngredientUnitConfirmation.check(command.confirmedUnit(), ingredient.unit());
 			if (command.amount() != null) {
@@ -165,14 +146,12 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 		deleteIngredientPort.deleteById(ingredient.id());
 	}
 
-	// 카테고리 이미지와 오늘 기준 D-day·상태를 붙이고, 단위를 다시 정하는 재료인지, 지금 이름·카테고리의 단위 출처(#642),
-	// 수량을 고칠 수 있는지(사용·폐기 기록 없음)를 더한다. D-day·상태 계산은 FridgeIngredient.of 한 곳이라 목록(API 12)과 같다.
+	// 카테고리 이미지와 오늘 기준 D-day·상태를 붙이고, 단위를 다시 정하는 재료인지와 수량을 고칠 수 있는지(사용·폐기 기록 없음) 더한다. D-day·상태 계산은 FridgeIngredient.of 한 곳이라 목록(API 12)과 같다.
 	private IngredientDetail toDetail(Ingredient ingredient) {
 		IngredientCategory category = loadIngredientCategoryPort.loadById(ingredient.categoryId())
 				.orElseThrow(() -> new BusinessException(ErrorCode.INGREDIENT_CATEGORY_NOT_FOUND));
-		ResolvedIngredientUnit resolved = resolveIngredientUnitUseCase.resolve(ingredient.name(), category.code());
 		return new IngredientDetail(FridgeIngredient.of(ingredient, category, LocalDate.now(clock)),
-				ingredient.unit() == resolved.unit(), resolved.source(),
+				unitFollowsName(ingredient, category.code()),
 				!loadIngredientLogPort.existsByIngredientId(ingredient.id()));
 	}
 
