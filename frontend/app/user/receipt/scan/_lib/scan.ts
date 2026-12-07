@@ -5,7 +5,7 @@ import type { ExpiryStatus } from "@/components/ExpiryLabel/ExpiryLabel";
 import type { TextSheetCopyByKind } from "@/components/IngredientTextSheet/IngredientTextSheet";
 import type { components } from "@/lib/api/schema";
 import { dayjs } from "@/lib/dayjs";
-import type { IngredientDetail, IngredientDraft } from "@/lib/ingredient-form";
+import type { IngredientDetail, IngredientDraft, UnitSource } from "@/lib/ingredient-form";
 import type { CategoryCode, FridgeUnit, StorageCode } from "@/lib/ingredients";
 
 import { RECEIPT_SCAN_PATH, RECEIPT_SCAN_RESULT_PATH } from "../../_lib/paths";
@@ -24,7 +24,10 @@ export type ScanItem = {
   storage: StorageCode;
   /** OCR이 양을 못 정하면 null("수량 측정 불가", 사용자가 수정 화면에서 넣는다. api-summary #173) */
   amount: number | null;
+  /** 등록할 단위. 사전에 없는 품목(unitSource=DEFAULT)은 수량 시트에서 고른 단위일 수 있다(#642) */
   unit: FridgeUnit;
+  /** 단위 출처(API 20, 직접 추가·이름 변경은 API 14). DEFAULT면 수정 화면 수량 시트에서 단위 칩을 고른다 */
+  unitSource?: UnitSource;
   /** 원. 사용자가 지우면 null(재료 가격은 선택 항목) */
   price: number | null;
   /** 카테고리 기본 보관 기간으로 추정한 소비기한 "2026-11-26" */
@@ -199,10 +202,19 @@ export function toPurchaseInput(purchasedOn: string | null, purchasedTime: strin
 
 /** 다 채운 입력 값 → OCR 품목. 필수 값이 비면 null(버튼이 꺼져 있어 보통 오지 않음) */
 export function draftToScanItem(draft: IngredientDraft): ScanItem | null {
-  const { name, categoryCode, storage, expirationDate, unit, amount, price } = draft;
+  const { name, categoryCode, storage, expirationDate, unit, unitSource, amount, price } = draft;
   if (!name.trim() || !categoryCode || !storage || !expirationDate || !unit || amount <= 0)
     return null;
-  return { name: name.trim(), categoryCode, storage, expirationDate, unit, amount, price };
+  return {
+    name: name.trim(),
+    categoryCode,
+    storage,
+    expirationDate,
+    unit,
+    ...(unitSource && { unitSource }),
+    amount,
+    price,
+  };
 }
 
 /** 영수증 재료 수정·추가의 재료명·가격 시트 문구(피그마 p3.3.1·p3.3.2, 냉장고 시트와 다름) */
@@ -221,11 +233,9 @@ export const RECEIPT_TEXT_SHEET_COPY: TextSheetCopyByKind = {
   },
 };
 
-/** 재료 목록 아래 안내 박스의 "•" 줄(피그마 p3.3-ocr 결과 5777:2409) */
-export const RESULT_NOTES = [
-  "소비 기한은 카테고리 기본 보관 기간으로 추정했어요. 소비기한이 다를 경우 수정해 주세요",
-  "재료의 무게가 영수증과 상이 할 수 있습니다. 재료 관리를 위해 무게를 한번 더 확인해 주세요",
-] as const;
+/** 재료 목록 아래 안내 박스(피그마 p3.3-ocr 결과 6510:11343). 재료 수정(p2.1·p3.3.1) 안내와 같은 문구 */
+export const RESULT_NOTICE =
+  "무게와 소비기한은 추정값이니 확인해 주세요. 재료명과 단위가 장바구니와 다르면 자동 차감되지 않고, 냉장고 추가 후에는 단위를 수정할 수 없어요.";
 
 /**
  * 소비기한 날짜 → 상태와 문구(D-N, D-DAY, 폐기-N). 기준은 domain-rules 2(지남·당일=위험, 1~3일=임박, 그 외=여유).
@@ -279,6 +289,22 @@ export const SAMPLE_SCAN_EDIT_ITEM: ScanItem = {
   storage: "FREEZER",
   amount: 500,
   unit: "G",
+  unitSource: "CATALOG",
   price: 14500,
   expirationDate: "2026-12-21",
+};
+
+/**
+ * 사전에 없어 기본값 개로 정한 품목(unitSource=DEFAULT, #642). 수정·추가 수량 시트에 단위 칩이 보인다.
+ * 미리보기(app/dev)에서만 쓴다
+ */
+export const SAMPLE_SCAN_DEFAULT_UNIT_ITEM: ScanItem = {
+  name: "트러플오일",
+  categoryCode: "SEASONING",
+  storage: "PANTRY",
+  amount: 1,
+  unit: "EA",
+  unitSource: "DEFAULT",
+  price: 32000,
+  expirationDate: "2027-06-30",
 };

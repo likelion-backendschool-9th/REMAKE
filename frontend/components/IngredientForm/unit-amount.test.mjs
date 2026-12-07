@@ -44,3 +44,9 @@ test("냉장고 재료 추가·수정은 빈 수량을 빈 채로 두고 쓴 수
   assert.equal(amountAfterUnitLookup(0, "ML", true, "keep"), 0);
   assert.equal(amountAfterUnitLookup(500, "G", true, "keep"), 500);
 });
+
+test("수량 시트에서 고른 단위가 재료명 변경으로 서버 단위로 돌아가면 쓴 숫자를 남기지 않는다", () => {
+  assert.equal(amountAfterUnitLookup(250, "EA", false, "keep", true), 0);
+  assert.equal(amountAfterUnitLookup(250, "EA", true, "reset", true), 0);
+  assert.equal(amountAfterUnitLookup(250, "EA", false, "fill", true), 1);
+});

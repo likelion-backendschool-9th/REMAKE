@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
@@ -32,15 +32,19 @@ type AmountForm = z.infer<typeof amountSchema>;
 type IngredientAmountSheetProps = {
   /** 시트에 미리 넣을 수량. 0이면 빈 칸 */
   defaultAmount: number;
-  /** 서버가 재료명으로 정한 단위. 시트에서는 바꾸지 않는다(#588) */
+  /** 지금 단위. 서버가 재료명으로 정한 단위이거나, 앞서 이 시트에서 고른 단위 */
   unit: FridgeUnit;
   /**
-   * fridge=냉장고 재료 추가·수정(p2.1·p2.2). receipt=영수증 재료 수정·추가(p3.3.1·p3.3.2): 입력칸 위에 단위 칩 9개를 보이고
-   * (서버 단위 칩만 선택된 채 고정), g·kg·ml·L이면 구매한 총 무게·용량을 쓰라는 안내를 먼저 보인다(#608)
+   * true면 입력칸 위에 단위 칩 9개를 보이고 고르게 한다. 사전에 없어 기본값 개로 정한 재료(unitSource=DEFAULT)를
+   * 처음 넣는 화면(냉장고 재료 추가 p2.2, 영수증 재료 수정·추가 p3.3.1·p3.3.2)만 켠다(#642).
+   * false면 칩 줄 없이 지금 단위로만 받는다(피그마 "필터링 돼서 칩 선택 안 돼야 할 때" 6502:11150, 냉장고 재료 수정 6450:8988)
    */
+  unitChoice?: boolean;
+  /** receipt=영수증 재료 수정·추가: g·kg·ml·L이면 구매한 총 무게·용량을 쓰라는 안내를 먼저 보인다(#608) */
   variant?: "fridge" | "receipt";
   onClose: () => void;
-  onConfirm: (amount: number) => void;
+  /** 쓴 수량과 단위(칩을 고르지 않았으면 처음 단위 그대로) */
+  onConfirm: (amount: number, unit: FridgeUnit) => void;
 };
 
 const UNIT_CODES = Object.keys(FRIDGE_UNITS) as FridgeUnit[];
@@ -62,24 +66,27 @@ const PURCHASE_TOTAL_NOTES: Partial<Record<FridgeUnit, string>> = {
 };
 
 /**
- * 재료 수량 시트. 냉장고 재료 추가·수정(p2.1·p2.2, 피그마 6450:8988)과 영수증 재료 수정·추가(p3.3.1·p3.3.2,
- * 피그마 6338:5248)가 같이 쓴다. 영수증은 입력칸 위에 단위 칩이 있다(variant="receipt").
- * 소수점 아래 1자리 수량만 받는다. 단위는 서버가 재료명·카테고리로 정한 사전 단위를 그대로 쓴다(#588):
- * 같은 재료가 여러 단위로 쌓이지 않게 하고, 영수증 등록도 이 단위와 다른 confirmedUnit을 거절한다(ReceiptQuantity).
- * 사전에 없어 기본값 개로 정해진 재료만 칩으로 고칠 수 있게 할 예정이다(#588, 서버가 기본값 여부를 알려 줘야 함).
+ * 재료 수량 시트. 냉장고 재료 추가·수정(p2.1·p2.2, 피그마 6450:8988·6515:11426)과 영수증 재료 수정·추가
+ * (p3.3.1·p3.3.2, 피그마 6338:5248·6515:11538)가 같이 쓴다. 소수점 아래 1자리 수량만 받는다.
+ * 단위는 서버가 재료명·카테고리로 정한 사전 단위를 그대로 쓴다(#588): 같은 재료가 여러 단위로 쌓이지 않게 하고,
+ * 서버도 사전 단위와 다른 confirmedUnit을 거절한다. 사전에 없어 기본값 개로 정한 재료만 처음 넣을 때 칩으로 고른다(unitChoice, #642).
+ * 칩으로 단위를 바꾸면 입력칸을 비운다. 앞 단위로 쓴 숫자(3개)가 새 단위(3ml)로 저장되지 않게 하고, 서버도 구매 개수를
+ * 새 단위의 수량으로 바꾸지 않는다.
  * 열 때마다 처음 값으로 시작하도록 쓰는 쪽에서 열려 있을 때만 그린다.
  */
 export function IngredientAmountSheet({
   defaultAmount,
   unit,
+  unitChoice = false,
   variant = "fridge",
   onClose,
   onConfirm,
 }: IngredientAmountSheetProps) {
   const formId = useId();
   const notesId = useId();
-  const unitLabel = FRIDGE_UNITS[unit].label;
-  const { register, handleSubmit, control } = useForm<AmountForm>({
+  const [selectedUnit, setSelectedUnit] = useState(unit);
+  const unitLabel = FRIDGE_UNITS[selectedUnit].label;
+  const { register, handleSubmit, control, setValue } = useForm<AmountForm>({
     resolver: zodResolver(amountSchema),
     defaultValues: { value: toAmountInput(defaultAmount) },
   });
@@ -87,7 +94,13 @@ export function IngredientAmountSheet({
   const error = amountSchema.safeParse({ value }).error?.issues[0]?.message;
   const shownError = value.trim() ? error : undefined;
   const isReceipt = variant === "receipt";
-  const purchaseTotalNote = isReceipt ? PURCHASE_TOTAL_NOTES[unit] : undefined;
+  const purchaseTotalNote = isReceipt ? PURCHASE_TOTAL_NOTES[selectedUnit] : undefined;
+
+  const pickUnit = (code: FridgeUnit) => {
+    if (code === selectedUnit) return;
+    setSelectedUnit(code);
+    setValue("value", "");
+  };
   const notes = purchaseTotalNote ? [purchaseTotalNote, AMOUNT_NOTE] : [AMOUNT_NOTE];
 
   return (
@@ -104,19 +117,15 @@ export function IngredientAmountSheet({
       <form
         id={formId}
         className={styles.form}
-        onSubmit={handleSubmit(({ value: submitted }) => onConfirm(Number(submitted)))}
+        onSubmit={handleSubmit(({ value: submitted }) =>
+          onConfirm(Number(submitted), selectedUnit),
+        )}
         noValidate
       >
-        {isReceipt && (
+        {unitChoice && (
           <div className={styles.units} role="group" aria-label="단위">
             {UNIT_CODES.map((code) => (
-              <Chip
-                key={code}
-                variant="soft"
-                className={styles.unit}
-                isSelected={code === unit}
-                disabled={code !== unit}
-              >
+              <Chip key={code} isSelected={code === selectedUnit} onClick={() => pickUnit(code)}>
                 {FRIDGE_UNITS[code].label}
               </Chip>
             ))}

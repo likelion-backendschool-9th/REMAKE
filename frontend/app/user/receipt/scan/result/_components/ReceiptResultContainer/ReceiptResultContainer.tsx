@@ -24,7 +24,7 @@ import {
   formatScanPurchase,
   getExpiry,
   needsQuantityConfirmation,
-  RESULT_NOTES,
+  RESULT_NOTICE,
   SCAN_ITEM_NEW_PATH,
   SCAN_PATH,
   type ScanInfoEdit,
@@ -342,11 +342,9 @@ function ResultItems({
           );
         })}
       </ul>
-      <ul className={styles.notice}>
-        {RESULT_NOTES.map((note) => (
-          <li key={note}>{note}</li>
-        ))}
-      </ul>
+      <InfoBox variant="section" className={styles.notice}>
+        {RESULT_NOTICE}
+      </InfoBox>
     </>
   );
 }

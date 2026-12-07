@@ -118,8 +118,8 @@ export function AddIngredientContainer({
   // 팩이 g로 바뀌면 숫자(1팩 → 1g)도 뜻이 달라져 그대로 저장하면 틀린 값이 된다. 다시 입력해야 버튼이 켜진다
   const recheckUnit = (sent: IngredientDraft) =>
     unitRecheck.recheck(sent, async () => {
-      const unit = await resolveFreshUnit(sent.name.trim(), sent.categoryCode);
-      return { unit, clearAmount: unit !== sent.unit };
+      const { unit, unitSource } = await resolveFreshUnit(sent.name.trim(), sent.categoryCode);
+      return { unit, unitSource, clearAmount: unit !== sent.unit };
     });
 
   const handleSubmit = () => {
@@ -169,6 +169,7 @@ export function AddIngredientContainer({
             }}
             waitForUnitOnName
             fillAmountOnUnit={false}
+            unitChoice
           />
         </fieldset>
       </main>

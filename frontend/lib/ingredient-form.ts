@@ -3,6 +3,7 @@
 // 가격만 선택이고 나머지는 모두 채워야 버튼이 켜진다(domain-rules 2).
 
 import { isApiError } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
 import {
   type CategoryCode,
   formatAmount,
@@ -20,6 +21,15 @@ export const PRICE_MAX_DIGITS = 15;
 /** 수량 최대값: 정수 7자리·소수 3자리(1천만 미만) */
 export const AMOUNT_MAX = 9_999_999;
 
+/**
+ * 단위를 어디서 정했는지(API 14·20 unitSource, #642). CATALOG=사전 단위(바꿀 수 없음),
+ * DEFAULT=사전에 없어 기본값 개로 정함(처음 넣을 때만 수량 시트의 단위 칩으로 고를 수 있음)
+ */
+export type UnitSource = components["schemas"]["IngredientUnitResponse"]["unitSource"];
+
+/** 서버가 재료명(과 카테고리)으로 정한 단위와 그 출처(API 14) */
+export type ResolvedUnit = { unit: FridgeUnit; unitSource: UnitSource };
+
 export type IngredientDraft = {
   name: string;
   categoryCode: CategoryCode | null;
@@ -29,8 +39,13 @@ export type IngredientDraft = {
   /** 원. 없으면 null(선택 항목) */
   price: number | null;
   amount: number;
-  /** 서버가 재료명으로 고른 단위. 재료명을 쓰기 전에는 null이고 수량 스테퍼가 꺼진다 */
+  /**
+   * 저장할 단위. 서버가 재료명으로 고른 단위이고, 사전에 없는 재료(unitSource=DEFAULT)는 수량 시트에서 고른 단위다.
+   * 재료명을 쓰기 전에는 null이고 수량 행이 꺼진다
+   */
   unit: FridgeUnit | null;
+  /** 단위 출처. 모르면(재료명 전·저장된 냉장고 재료) 없음. DEFAULT일 때만 수량 시트에 단위 칩을 보인다(화면이 허용할 때) */
+  unitSource?: UnitSource;
 };
 
 /** API 13 응답 중 수정 화면이 쓰는 값 */
@@ -44,6 +59,8 @@ export type IngredientDetail = {
   price: number | null;
   amount: number;
   unit: FridgeUnit;
+  /** 영수증 OCR 품목(API 20)·직접 추가한 품목만 있음. 저장된 냉장고 재료(API 13)는 없음 */
+  unitSource?: UnitSource;
 };
 
 /**
@@ -62,8 +79,17 @@ export const EMPTY_DRAFT: IngredientDraft = {
 };
 
 export function toDraft(detail: IngredientDetail): IngredientDraft {
-  const { name, categoryCode, storage, expirationDate, price, amount, unit } = detail;
-  return { name, categoryCode, storage, expirationDate, price, amount, unit };
+  const { name, categoryCode, storage, expirationDate, price, amount, unit, unitSource } = detail;
+  return {
+    name,
+    categoryCode,
+    storage,
+    expirationDate,
+    price,
+    amount,
+    unit,
+    ...(unitSource && { unitSource }),
+  };
 }
 
 /**
@@ -127,8 +153,9 @@ const SAMPLE_UNITS: Record<string, FridgeUnit> = {
   두부: "PACK",
 };
 
-export function pickSampleUnit(name: string): FridgeUnit {
-  return SAMPLE_UNITS[name.trim()] ?? "EA";
+export function pickSampleUnit(name: string): ResolvedUnit {
+  const unit = SAMPLE_UNITS[name.trim()];
+  return unit ? { unit, unitSource: "CATALOG" } : { unit: "EA", unitSource: "DEFAULT" };
 }
 
 /** 처음 단위가 정해질 때 수량: 스테퍼 한 칸(50g, 1개 ...) */

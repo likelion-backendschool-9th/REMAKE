@@ -56,7 +56,8 @@ type ReceiptItemEditContainerProps = {
  * p3.3.1 영수증 재료 수정. 냉장고 재료 수정(p2.1)과 같은 화면: 위에 OCR 값 요약, 아래 입력 카드, 오른쪽 위 휴지통.
  * 고친 값은 서버로 보내지 않고 OCR 결과 화면 상태만 바꾼다. 등록(API 21) 때 한꺼번에 보낸다(domain-rules 3).
  * 상태: 불러오는 중(p3.3.1-재료 수정-스켈레톤) / 기본 / 값 시트(재료명·카테고리·보관 위치·소비 기한·가격·수량) / 삭제 모달.
- * 수량이 없으면 행에 빨간 "측정 불가"를 보이고, 행을 누르면 수량만 고치는 시트가 열린다. 단위는 서버 값을 유지한다.
+ * 수량이 없으면 행에 빨간 "측정 불가"를 보이고, 행을 누르면 수량만 고치는 시트가 열린다. 단위는 서버 값을 유지하고,
+ * 사전에 없어 기본값 개로 정한 품목(unitSource=DEFAULT)만 시트의 단위 칩으로 고른다(#642, 등록 API 21이 고른 단위로 저장).
  */
 export function ReceiptItemEditContainer({
   item,
@@ -67,15 +68,18 @@ export function ReceiptItemEditContainer({
   return <ReceiptItemEditBody key={index} item={item} index={index} {...rest} />;
 }
 
-/** 피그마 p3.3.1-재료 수정-스켈레톤: 요약 줄 자리 + 값 자리만 회색인 카드 */
+/** 피그마 p3.3.1-재료 수정-스켈레톤: 요약 줄 자리(그림 칸 50 + 글) + 값 자리만 회색인 카드 */
 function ReceiptItemEditLoading() {
   return (
     <>
       <SubHeader title="재료 수정" />
       <main className={styles.main} aria-busy="true">
-        <Skeleton width="100%" height="2.25rem" />
+        <div className={styles.loadingRow}>
+          <Skeleton width="3.125rem" height="3.125rem" radius="var(--radius-xs)" />
+          <Skeleton width="10rem" height="2.25rem" />
+        </div>
         <div className={styles.form}>
-          <IngredientFormSkeleton />
+          <IngredientFormSkeleton info="edit" />
         </div>
       </main>
       <BottomBar>
@@ -133,7 +137,9 @@ function ReceiptItemEditBody({
         <IngredientRow
           name={item.name}
           imageSrc={getCategoryImage(item.categoryCode)}
+          imageFrame="square"
           description={describeIngredient(detail)}
+          className={styles.summary}
         />
         <div className={styles.form}>
           <IngredientForm
@@ -145,6 +151,8 @@ function ReceiptItemEditBody({
             textSheetCopy={RECEIPT_TEXT_SHEET_COPY}
             initialSheet={initialSheet}
             receiptAmountSheet
+            unitChoice
+            info="edit"
             unmeasuredAmount
           />
         </div>

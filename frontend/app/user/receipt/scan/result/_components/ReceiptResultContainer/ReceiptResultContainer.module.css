@@ -202,24 +202,9 @@ button.store {
   padding: 0 0.0625rem;
 }
 
-/* 재료 목록 아래 안내(소비 기한·무게): bg/section, radius 12, 여백 14/8→16, Remake/content-regular·text/assist, 여러 줄이라 행간 150% */
+/* 재료 목록 아래 10에 안내 박스(피그마 6510:11343, InfoBox section: bg/section·radius 12·여백 12·Remake/content-regular) */
 .notice {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4375rem;
-  margin: var(--space-10) 0 0;
-  padding: 0.875rem var(--space-16);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-section);
-  color: var(--color-text-assist);
-  font: var(--font-content-regular);
-  line-height: 1.5;
-  list-style: none;
-}
-
-/* 피그마 p3.3-ocr 결과(5777:2409): 줄마다 "• ", 줄 사이 7 */
-.notice li::before {
-  content: "• ";
+  margin-top: var(--space-10);
 }
 
 /* 스켈레톤: 제목 아래 10부터 높이 42 자리 2개, 사이 5 */

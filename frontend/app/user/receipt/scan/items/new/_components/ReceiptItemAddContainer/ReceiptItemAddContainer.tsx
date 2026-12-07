@@ -68,6 +68,7 @@ export function ReceiptItemAddContainer({
             textSheetCopy={RECEIPT_TEXT_SHEET_COPY}
             initialSheet={initialSheet}
             receiptAmountSheet
+            unitChoice
           />
         )}
       </main>
