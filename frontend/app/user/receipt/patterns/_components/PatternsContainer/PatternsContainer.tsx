@@ -15,7 +15,7 @@ import { todayInKst } from "@/lib/dayjs";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track } from "@/lib/events";
 import { formatFullDate, formatWon } from "@/lib/format";
-import { formatAmount, getCategoryImage, getStorage } from "@/lib/ingredients";
+import { formatAmount, getIngredientImage, getStorage } from "@/lib/ingredients";
 import { useExpenseDailyItemsQuery, useExpensePatternQuery } from "@/lib/queries/expenses";
 
 import {
@@ -228,7 +228,7 @@ function PatternsBody({
                 <li key={index}>
                   <IngredientRow
                     name={item.name}
-                    imageSrc={item.imageUrl ?? getCategoryImage(item.categoryCode)}
+                    imageSrc={getIngredientImage(item.categoryCode, item.imageUrl ?? undefined)}
                     imageFrame="square"
                     description={`${getStorage(item.storage).place} · ${formatAmount(item.amount, item.unit)}`}
                     trailing={<span className={styles.price}>{formatWon(item.price)}</span>}

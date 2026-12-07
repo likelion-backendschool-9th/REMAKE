@@ -53,11 +53,13 @@ function sample(
   amount: number,
   unit: FridgeUnit,
   remainingAmount: number,
+  imageUrl?: string,
 ): CookItem {
   return {
     ingredientId,
     name,
-    imageUrl: getCategoryImage(category),
+    // 서버처럼 냉장고 재료에 저장한 그림이 있으면 그 그림, 없으면 카테고리 그림
+    imageUrl: imageUrl ?? getCategoryImage(category),
     amount,
     unit,
     remainingAmount,
@@ -69,6 +71,6 @@ export const SAMPLE_COOK_PREVIEW: CookPreview = {
   items: [
     sample(11, "목살", "MEAT", 600, "G", 900),
     sample(12, "쪽파", "VEGETABLE", 1, "BUNCH", 3),
-    sample(13, "굴소스", "SEASONING", 50, "ML", 300),
+    sample(13, "굴소스", "SEASONING", 50, "ML", 300, "/images/ingredients/oyster_sauce.webp"),
   ],
 };
