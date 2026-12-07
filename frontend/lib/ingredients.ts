@@ -62,6 +62,17 @@ export const FRIDGE_UNITS = {
 
 export type FridgeUnit = keyof typeof FRIDGE_UNITS;
 
+/** 양념(SEASONING) g·ml 소비·차감 스테퍼 간격(1작은술 5ml·1큰술 15ml 기준) */
+export const SEASONING_CONSUME_STEP = 5;
+
+/** 냉장고 사용·폐기(UseIngredientSheet)와 요리 차감(CookAmountSheet) 스테퍼 한 칸. 양념의 g·ml만 5, 나머지는 단위 기본값 */
+export function getConsumeStep(unit: FridgeUnit, categoryCode?: CategoryCode): number {
+  if (categoryCode === "SEASONING" && (unit === "G" || unit === "ML")) {
+    return SEASONING_CONSUME_STEP;
+  }
+  return FRIDGE_UNITS[unit].step;
+}
+
 /** 600, "G" → "600g" / 1, "BUNCH" → "1단" */
 export function formatAmount(amount: number, unit: FridgeUnit): string {
   return `${amount}${FRIDGE_UNITS[unit].label}`;

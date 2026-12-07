@@ -96,7 +96,7 @@ class WebConfigTest extends IntegrationTestSupport {
 				.doesNotContain("amount", "have");
 		assertThat(requiredNames(schemas.path("CookPreviewResponse"))).contains("items");
 		assertThat(requiredNames(schemas.path("CookPreviewItem")))
-				.contains("ingredientId", "name", "unit", "approximate")
+				.contains("ingredientId", "name", "categoryCode", "unit", "approximate")
 				.doesNotContain("amount");
 
 		// 6) 공통 헤더는 operation마다 한 번씩만, 선택 항목으로 선언된다.

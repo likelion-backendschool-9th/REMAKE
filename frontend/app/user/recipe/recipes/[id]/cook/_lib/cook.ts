@@ -14,6 +14,7 @@ import type { CookPreviewData } from "@/lib/queries/recipes";
 export type CookItem = {
   ingredientId: number;
   name: string;
+  categoryCode?: CategoryCode;
   imageUrl: string;
   amount: number | null;
   unit: FridgeUnit;
@@ -30,6 +31,7 @@ export function toCookPreview(data: CookPreviewData): CookPreview {
     items: data.items.map((item) => ({
       ingredientId: item.ingredientId,
       name: item.name,
+      categoryCode: item.categoryCode,
       imageUrl: item.imageUrl,
       amount: item.amount ?? null,
       unit: item.unit,
@@ -58,6 +60,7 @@ function sample(
   return {
     ingredientId,
     name,
+    categoryCode: category,
     // 서버처럼 냉장고 재료에 저장한 그림이 있으면 그 그림, 없으면 카테고리 그림
     imageUrl: imageUrl ?? getCategoryImage(category),
     amount,

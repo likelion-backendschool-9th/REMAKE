@@ -55,13 +55,17 @@ class RecipeCookApiTest extends IntegrationTestSupport {
 	}
 
 	private Long ingredient(Long owner, String name, String amount, String unit, LocalDate expiry) {
+		return ingredient(owner, "VEGETABLE", name, amount, unit, expiry);
+	}
+
+	private Long ingredient(Long owner, String category, String name, String amount, String unit, LocalDate expiry) {
 		LocalDateTime now = LocalDateTime.now(clock);
 		return jdbcTemplate.queryForObject("""
 				INSERT INTO ingredients (user_id, category_id, name, storage, expiration_date, amount, initial_amount,
 				                         unit, created_at, updated_at)
 				VALUES (?, ?, ?, 'FRIDGE', ?, ?, ?, ?, ?, ?)
 				RETURNING id
-				""", Long.class, owner, categoryId("VEGETABLE"), name, expiry, new BigDecimal(amount),
+				""", Long.class, owner, categoryId(category), name, expiry, new BigDecimal(amount),
 				new BigDecimal(amount), unit, now, now);
 	}
 
@@ -122,9 +126,9 @@ class RecipeCookApiTest extends IntegrationTestSupport {
 		ingredient(userId, "양파", "3", "EA", TODAY.plusDays(10));
 		Long soonOnion = ingredient(userId, "양파", "2", "EA", TODAY.plusDays(2));
 		ingredient(userId, "양파", "5", "EA", TODAY.minusDays(1)); // 소비기한 지남
-		Long pork = ingredient(userId, "돼지고기", "0.1", "KG", TODAY.plusDays(3));
-		Long soy = ingredient(userId, "간장", "500", "ML", TODAY.plusDays(100));
-		Long milk = ingredient(userId, "우유", "1", "L", TODAY);
+		Long pork = ingredient(userId, "MEAT", "돼지고기", "0.1", "KG", TODAY.plusDays(3));
+		Long soy = ingredient(userId, "SEASONING", "간장", "500", "ML", TODAY.plusDays(100));
+		Long milk = ingredient(userId, "DAIRY_EGG", "우유", "1", "L", TODAY);
 		Long greenOnion = ingredient(userId, "대파", "2", "BUNCH", TODAY.plusDays(5));
 		ingredient(createUser(), "버섯", "500", "G", TODAY.plusDays(5)); // 다른 사람 냉장고
 
@@ -132,6 +136,7 @@ class RecipeCookApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.items.length()").value(5))
 				// 같은 이름이면 소비기한이 가장 빠른 것(지난 것은 뺌)
 				.andExpect(jsonPath("$.items[0].ingredientId").value(soonOnion))
+				.andExpect(jsonPath("$.items[0].categoryCode").value("VEGETABLE"))
 				.andExpect(jsonPath("$.items[0].amount").value(1))
 				.andExpect(jsonPath("$.items[0].unit").value("EA"))
 				.andExpect(jsonPath("$.items[0].remainingAmount").value(2))
@@ -139,20 +144,24 @@ class RecipeCookApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.items[0].imageUrl").isNotEmpty())
 				// 150g → 0.15kg인데 남은 양 0.1kg까지만
 				.andExpect(jsonPath("$.items[1].ingredientId").value(pork))
+				.andExpect(jsonPath("$.items[1].categoryCode").value("MEAT"))
 				.andExpect(jsonPath("$.items[1].amount").value(0.1))
 				.andExpect(jsonPath("$.items[1].unit").value("KG"))
 				.andExpect(jsonPath("$.items[1].approximate").value(false))
 				// 2큰술 → 30ml
 				.andExpect(jsonPath("$.items[2].ingredientId").value(soy))
+				.andExpect(jsonPath("$.items[2].categoryCode").value("SEASONING"))
 				.andExpect(jsonPath("$.items[2].amount").value(30))
 				.andExpect(jsonPath("$.items[2].approximate").value(false))
 				// 300ml → 0.3L, 소비기한 오늘(D-DAY)은 쓸 수 있음
 				.andExpect(jsonPath("$.items[3].ingredientId").value(milk))
+				.andExpect(jsonPath("$.items[3].categoryCode").value("DAIRY_EGG"))
 				.andExpect(jsonPath("$.items[3].amount").value(0.3))
 				.andExpect(jsonPath("$.items[3].unit").value("L"))
 				.andExpect(jsonPath("$.items[3].approximate").value(false))
 				// 1개 ↔ 단: 종류가 달라 사용자가 정함
 				.andExpect(jsonPath("$.items[4].ingredientId").value(greenOnion))
+				.andExpect(jsonPath("$.items[4].categoryCode").value("VEGETABLE"))
 				.andExpect(jsonPath("$.items[4].amount").doesNotExist())
 				.andExpect(jsonPath("$.items[4].unit").value("BUNCH"))
 				.andExpect(jsonPath("$.items[4].approximate").value(false));

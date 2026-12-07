@@ -154,15 +154,15 @@ class RecipeCookService implements CookRecipeUseCase {
 			Optional<ConvertedAmount> converted = UnitConversion.convertWithGramsPerMl(line.amount(), line.unit(),
 					ingredient.unit(), gramsPerMl);
 			if (converted.isPresent()) {
-				return new PreviewItem(ingredient.id(), ingredient.name(), candidate.imageUrl(),
-						converted.get().amount(), ingredient.unit(), ingredient.amount(),
-						converted.get().approximate());
+				return new PreviewItem(ingredient.id(), ingredient.name(), candidate.category().code(),
+						candidate.imageUrl(), converted.get().amount(), ingredient.unit(),
+						ingredient.amount(), converted.get().approximate());
 			}
 		}
 		FridgeIngredient fallback = candidates.getFirst();
 		Ingredient ingredient = fallback.ingredient();
-		return new PreviewItem(ingredient.id(), ingredient.name(), fallback.imageUrl(), null,
-				ingredient.unit(), ingredient.amount(), false);
+		return new PreviewItem(ingredient.id(), ingredient.name(), fallback.category().code(),
+				fallback.imageUrl(), null, ingredient.unit(), ingredient.amount(), false);
 	}
 
 	/** 물(#158)·꼬집·약간·양 없는 재료는 차감하지 않는다(domain-rules "Units"). */
@@ -173,11 +173,11 @@ class RecipeCookService implements CookRecipeUseCase {
 
 	private static PreviewItem sum(PreviewItem a, PreviewItem b) {
 		if (a.amount() == null || b.amount() == null) {
-			return new PreviewItem(a.ingredientId(), a.name(), a.imageUrl(), null, a.unit(), a.remainingAmount(),
-					false);
+			return new PreviewItem(a.ingredientId(), a.name(), a.categoryCode(), a.imageUrl(), null, a.unit(),
+					a.remainingAmount(), false);
 		}
-		return new PreviewItem(a.ingredientId(), a.name(), a.imageUrl(), a.amount().add(b.amount()), a.unit(),
-				a.remainingAmount(), a.approximate() || b.approximate());
+		return new PreviewItem(a.ingredientId(), a.name(), a.categoryCode(), a.imageUrl(), a.amount().add(b.amount()),
+				a.unit(), a.remainingAmount(), a.approximate() || b.approximate());
 	}
 
 	/** 남은 양을 넘지 않게 한다. 반올림으로 0이 되면(아주 적은 양) 사용자가 정하게 null로 둔다. */
@@ -193,7 +193,7 @@ class RecipeCookService implements CookRecipeUseCase {
 			}
 		}
 		return Objects.equals(amount, item.amount()) && approximate == item.approximate() ? item
-				: new PreviewItem(item.ingredientId(), item.name(), item.imageUrl(), amount, item.unit(),
-						item.remainingAmount(), approximate);
+				: new PreviewItem(item.ingredientId(), item.name(), item.categoryCode(), item.imageUrl(), amount,
+						item.unit(), item.remainingAmount(), approximate);
 	}
 }

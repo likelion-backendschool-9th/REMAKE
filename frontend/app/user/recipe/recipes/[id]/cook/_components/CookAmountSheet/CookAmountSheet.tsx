@@ -5,7 +5,7 @@ import { useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet/BottomSheet";
 import { Button } from "@/components/Button/Button";
 import { Stepper } from "@/components/Stepper/Stepper";
-import { formatAmount, FRIDGE_UNITS } from "@/lib/ingredients";
+import { formatAmount, getConsumeStep } from "@/lib/ingredients";
 
 import type { CookItem } from "../../_lib/cook";
 
@@ -46,8 +46,8 @@ function CookAmountForm({
   amount: number | null;
   onConfirm: (amount: number) => void;
 }) {
-  const { step } = FRIDGE_UNITS[item.unit];
-  // 계량 환산표 근사값(예: 고춧가루 7.5g)처럼 한 칸(50g)보다 작은 예정량이 그대로 열리도록 최솟값에 반영한다
+  const step = getConsumeStep(item.unit, item.categoryCode);
+  // 계량 환산표 근사값(예: 고춧가루 7.5g)처럼 한 칸(5g·50g)보다 작은 예정량이 그대로 열리도록 최솟값에 반영한다
   const min =
     initialAmount !== null && initialAmount > 0
       ? Math.min(step, initialAmount, item.remainingAmount)

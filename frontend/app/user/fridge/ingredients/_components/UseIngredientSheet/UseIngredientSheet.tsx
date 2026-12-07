@@ -8,7 +8,7 @@ import { ExpiryLabel } from "@/components/ExpiryLabel/ExpiryLabel";
 import { SegmentedControl } from "@/components/SegmentedControl/SegmentedControl";
 import { Stepper } from "@/components/Stepper/Stepper";
 import { useScreen } from "@/hooks/useScreen";
-import { formatAmount, FRIDGE_UNITS } from "@/lib/ingredients";
+import { formatAmount, getConsumeStep } from "@/lib/ingredients";
 
 import type { FridgeIngredient } from "../../_lib/fridge";
 
@@ -87,7 +87,7 @@ function UseIngredientForm({
   onConfirm: UseIngredientSheetProps["onConfirm"];
   onAddToCustom: UseIngredientSheetProps["onAddToCustom"];
 }) {
-  const { step } = FRIDGE_UNITS[ingredient.unit];
+  const step = getConsumeStep(ingredient.unit, ingredient.categoryCode);
   const [kind, setKind] = useState<SheetKind>(initialKind);
   // 한 번에 빼는 기본 양: 한 칸(step). 남은 양이 더 적으면 남은 양
   const [amount, setAmount] = useState(Math.min(step, ingredient.amount));
