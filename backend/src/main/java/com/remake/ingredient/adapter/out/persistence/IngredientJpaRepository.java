@@ -62,6 +62,21 @@ interface IngredientJpaRepository extends JpaRepository<IngredientJpaEntity, Lon
 			@Param("categoryId") Long categoryId, @Param("storage") StorageLocation storage,
 			@Param("unit") IngredientUnit unit, @Param("expirationDate") LocalDate expirationDate);
 
+	/** findGroupForUpdate와 같은 묶음을 잠그지 않고 읽는다 */
+	@Query("""
+			select i from IngredientJpaEntity i
+			where i.userId = :userId
+			  and i.name = :name
+			  and i.categoryId = :categoryId
+			  and i.storage = :storage
+			  and i.unit = :unit
+			  and i.expirationDate = :expirationDate
+			order by i.id
+			""")
+	List<IngredientJpaEntity> findGroup(@Param("userId") Long userId, @Param("name") String name,
+			@Param("categoryId") Long categoryId, @Param("storage") StorageLocation storage,
+			@Param("unit") IngredientUnit unit, @Param("expirationDate") LocalDate expirationDate);
+
 	@Query("""
 			select new com.remake.ingredient.domain.ExpiringIngredient(i.userId, i.id, i.name, i.expirationDate)
 			from IngredientJpaEntity i

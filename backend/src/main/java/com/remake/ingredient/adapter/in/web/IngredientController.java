@@ -71,13 +71,13 @@ public class IngredientController {
 		return IngredientResponse.from(getIngredientUseCase.getIngredient(userId, id));
 	}
 
-	@Operation(summary = "재료 상세")
+	@Operation(summary = "재료 상세", description = "같은 재료·같은 소비기한으로 묶인 원본이 있으면 묶음 전체를 한 건으로 줍니다(id는 가장 먼저 등록된 원본, amount는 합, ingredientIds는 원본 id, price는 원본마다 달라 null, #614).")
 	@GetMapping("/{id}")
 	public IngredientResponse get(@LoginUserId Long userId, @PathVariable Long id) {
-		return IngredientResponse.from(getIngredientUseCase.getIngredient(userId, id));
+		return IngredientResponse.from(getIngredientUseCase.getIngredientGroup(userId, id));
 	}
 
-	@Operation(summary = "재료 수정", description = "이름·카테고리·보관 위치·소비기한·가격. 가격은 null을 보내면 지웁니다.")
+	@Operation(summary = "재료 수정", description = "이름·카테고리·보관 위치·소비기한·가격. 가격은 null을 보내면 지웁니다. 묶인 재료(#614)는 묶음 전체를 고칩니다: 이름·카테고리·보관 위치·소비기한은 모든 원본에 적용하고, amount는 묶음 합계로 받아 줄이면 먼저 등록된 원본부터 줄이고(0이 되면 지움) 늘리면 기록 없는 가장 나중 원본에 더합니다. 묶인 재료의 가격은 고칠 수 없습니다(fieldErrors.price).")
 	@PatchMapping("/{id}")
 	public IngredientResponse update(@LoginUserId Long userId, @PathVariable Long id,
 			@Valid @RequestBody IngredientUpdateRequest request) {
@@ -92,7 +92,7 @@ public class IngredientController {
 				consumeIngredientGroupUseCase.consumeIngredientGroup(request.toCommand(userId, id)));
 	}
 
-	@Operation(summary = "재료 삭제")
+	@Operation(summary = "재료 삭제", description = "묶인 재료(#614)는 묶음의 원본을 모두 지웁니다.")
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void delete(@LoginUserId Long userId, @PathVariable Long id) {

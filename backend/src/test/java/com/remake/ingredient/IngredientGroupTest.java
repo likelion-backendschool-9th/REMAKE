@@ -2,7 +2,9 @@ package com.remake.ingredient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -271,5 +273,136 @@ class IngredientGroupTest extends IntegrationTestSupport {
 			assertThat(left).isEqualByComparingTo("4");
 			assertThat(logged).isEqualByComparingTo("16");
 		}
+	}
+
+	// ---- 상세·수정·삭제 (묶음 전체) ----
+
+	private MockHttpServletRequestBuilder patchJson(Long id, String json) {
+		return as(me, patch(URL + "/" + id).contentType(MediaType.APPLICATION_JSON).content(json));
+	}
+
+	private void addLog(Long ingredientId) {
+		jdbcTemplate.update("""
+				INSERT INTO ingredient_logs (user_id, ingredient_id, category_id, type, name, amount, unit, created_at)
+				VALUES (?, ?, ?, 'USED', '참기름', 1, 'ML', now())
+				""", me, ingredientId, categoryId("SEASONING"));
+	}
+
+	@Test
+	void 상세는_묶음_전체를_한_건으로_주고_가격은_비운다() throws Exception {
+		Long first = sesameOil(me, 180, "15", 3000L);
+		Long second = sesameOil(me, 180, "5", null);
+
+		mockMvc.perform(as(me, get(URL + "/" + second)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(first))
+				.andExpect(jsonPath("$.amount").value(20))
+				.andExpect(jsonPath("$.price").doesNotExist())
+				.andExpect(jsonPath("$.amountEditable").value(true))
+				.andExpect(jsonPath("$.ingredientIds", contains(first.intValue(), second.intValue())));
+	}
+
+	@Test
+	void 묶음을_고치면_보관_위치와_소비기한이_모든_원본에_적용되고_묶음이_유지된다() throws Exception {
+		Long first = sesameOil(me, 180, "15", null);
+		Long second = sesameOil(me, 180, "5", null);
+
+		mockMvc.perform(patchJson(first, "{ \"storage\": \"FRIDGE\", \"expirationDate\": \""
+				+ TODAY.plusDays(30) + "\" }"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.storage").value("FRIDGE"))
+				.andExpect(jsonPath("$.amount").value(20))
+				.andExpect(jsonPath("$.ingredientIds.length()").value(2));
+
+		assertThat(jdbcTemplate.queryForList("SELECT storage FROM ingredients WHERE id IN (?, ?)", String.class,
+				first, second)).containsOnly("FRIDGE");
+		mockMvc.perform(as(me, get(URL))).andExpect(jsonPath("$.items.length()").value(1))
+				.andExpect(jsonPath("$.items[0].dDay").value(30));
+	}
+
+	@Test
+	void 묶음_양을_줄이면_먼저_등록된_원본부터_줄이고_0이_된_원본은_지운다() throws Exception {
+		Long first = sesameOil(me, 180, "15", null);
+		Long second = sesameOil(me, 180, "5", null);
+
+		mockMvc.perform(patchJson(second, "{ \"amount\": 3 }"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(second))
+				.andExpect(jsonPath("$.amount").value(3))
+				.andExpect(jsonPath("$.ingredientIds", contains(second.intValue())));
+
+		assertThat(exists(first)).isFalse();
+		assertThat(amountOf(second)).isEqualByComparingTo("3");
+		// 수정은 사용 기록을 남기지 않는다
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM ingredient_logs", Long.class)).isZero();
+	}
+
+	@Test
+	void 묶음_양을_늘리면_기록_없는_가장_나중_원본에_더한다() throws Exception {
+		Long first = sesameOil(me, 180, "15", null);
+		Long second = sesameOil(me, 180, "5", null);
+		addLog(second);
+
+		mockMvc.perform(patchJson(first, "{ \"amount\": 25 }"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.amount").value(25));
+
+		// 두 번째는 기록이 있어 늘리지 않고, 기록 없는 첫 번째에 더한다(처음 양도 같이)
+		assertThat(amountOf(first)).isEqualByComparingTo("20");
+		assertThat(jdbcTemplate.queryForObject("SELECT initial_amount FROM ingredients WHERE id = ?",
+				BigDecimal.class, first)).isEqualByComparingTo("20");
+		assertThat(amountOf(second)).isEqualByComparingTo("5");
+	}
+
+	@Test
+	void 모든_원본에_기록이_있으면_묶음_양을_늘릴_수_없다() throws Exception {
+		Long first = sesameOil(me, 180, "15", null);
+		Long second = sesameOil(me, 180, "5", null);
+		addLog(first);
+		addLog(second);
+
+		mockMvc.perform(as(me, get(URL + "/" + first))).andExpect(jsonPath("$.amountEditable").value(false));
+		mockMvc.perform(patchJson(first, "{ \"amount\": 21 }"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("amount"));
+		assertThat(amountOf(first)).isEqualByComparingTo("15");
+		assertThat(amountOf(second)).isEqualByComparingTo("5");
+	}
+
+	@Test
+	void 묶음의_가격은_고칠_수_없다() throws Exception {
+		Long first = sesameOil(me, 180, "15", 3000L);
+		sesameOil(me, 180, "5", null);
+
+		mockMvc.perform(patchJson(first, "{ \"price\": 5000, \"storage\": \"FRIDGE\" }"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("price"));
+		assertThat(jdbcTemplate.queryForObject("SELECT price FROM ingredients WHERE id = ?", Long.class, first))
+				.isEqualTo(3000L);
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM ingredients WHERE storage = 'FRIDGE'",
+				Long.class)).isZero();
+	}
+
+	@Test
+	void 원본이_하나면_가격_수정과_상세는_지금과_같다() throws Exception {
+		Long only = sesameOil(me, 180, "15", 3000L);
+
+		mockMvc.perform(patchJson(only, "{ \"price\": 5000 }")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.price").value(5000))
+				.andExpect(jsonPath("$.ingredientIds", contains(only.intValue())));
+	}
+
+	@Test
+	void 묶음을_지우면_원본이_모두_지워진다() throws Exception {
+		Long first = sesameOil(me, 180, "15", null);
+		Long second = sesameOil(me, 180, "5", null);
+		Long otherDate = sesameOil(me, 181, "5", null);
+
+		mockMvc.perform(as(me, delete(URL + "/" + second))).andExpect(status().isNoContent());
+
+		assertThat(exists(first)).isFalse();
+		assertThat(exists(second)).isFalse();
+		assertThat(exists(otherDate)).isTrue();
 	}
 }

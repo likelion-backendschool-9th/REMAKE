@@ -65,6 +65,14 @@ class IngredientPersistenceAdapter implements LoadIngredientPort, SaveIngredient
 	}
 
 	@Override
+	public List<Ingredient> loadGroup(IngredientGroupKey key) {
+		return repository.findGroup(key.userId(), key.name(), key.categoryId(), key.storage(), key.unit(),
+				key.expirationDate()).stream()
+				.map(IngredientJpaEntity::toDomain)
+				.toList();
+	}
+
+	@Override
 	public Ingredient save(Ingredient ingredient) {
 		if (ingredient.id() == null) {
 			return repository.save(IngredientJpaEntity.from(ingredient)).toDomain();

@@ -26,4 +26,7 @@ public interface LoadIngredientPort {
 	 * 늘 같은 순서로 잠가서, 같은 묶음을 동시에 쓰는 요청끼리 서로 기다리다 멈추지 않는다.
 	 */
 	List<Ingredient> loadGroupForUpdate(IngredientGroupKey key);
+
+	/** loadGroupForUpdate와 같은 묶음을 잠그지 않고 읽는다(상세 조회용) */
+	List<Ingredient> loadGroup(IngredientGroupKey key);
 }
