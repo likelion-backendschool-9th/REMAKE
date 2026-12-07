@@ -23,6 +23,7 @@ import jakarta.validation.constraints.Size;
  * setter가 불렸는지(priceSpecified)를 따로 기억한다.
  * confirmedUnit은 화면이 보여 준 단위로, 수정 뒤 단위와 다르면 거절한다(#607). 수정 뒤 이름·카테고리가 사전에 없어
  * 단위가 기본값이면 거절하지 않고 그 단위로 바꾸며, 이때는 amount도 함께 받는다(#642).
+ * 사용·폐기 기록이 있는 재료는 수량을 고칠 수 없으므로(#128) 이 방법으로 단위도 고칠 수 없다.
  */
 public class IngredientUpdateRequest {
 
