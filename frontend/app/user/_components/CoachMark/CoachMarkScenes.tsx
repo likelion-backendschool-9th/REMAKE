@@ -12,7 +12,7 @@ import { ExpiryLabel, type ExpiryStatus } from "@/components/ExpiryLabel/ExpiryL
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
 import { cx } from "@/lib/cx";
-import { getCategoryImage } from "@/lib/ingredients";
+import { type CategoryCode, getIngredientImage } from "@/lib/ingredients";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
 
 import styles from "./CoachMarkScenes.module.css";
@@ -65,9 +65,24 @@ const SUMMARY: ReadonlyArray<{ status: ExpiryStatus; label: string; count: numbe
   { status: "OK", label: "여유", count: 3 },
 ];
 
-export const FRIDGE_ROWS = [
+/** 실제 냉장고처럼 사전에 그림이 있는 재료(우유·굴소스)는 재료 그림, 없으면 카테고리 그림을 쓴다 */
+export const FRIDGE_ROWS: ReadonlyArray<{
+  name: string;
+  category: CategoryCode;
+  imageUrl?: string;
+  description: string;
+  status: ExpiryStatus;
+  dDay: string;
+}> = [
   { name: "목살", category: "MEAT", description: "냉동실 · 600g", status: "SOON", dDay: "D-4" },
-  { name: "우유", category: "DAIRY_EGG", description: "냉장실 · 500ml", status: "OK", dDay: "D-7" },
+  {
+    name: "우유",
+    category: "DAIRY_EGG",
+    imageUrl: "/images/ingredients/milk.webp",
+    description: "냉장실 · 500ml",
+    status: "OK",
+    dDay: "D-7",
+  },
   {
     name: "쪽파",
     category: "VEGETABLE",
@@ -78,11 +93,12 @@ export const FRIDGE_ROWS = [
   {
     name: "굴소스",
     category: "SEASONING",
+    imageUrl: "/images/ingredients/oyster_sauce.webp",
     description: "냉장실 · 350ml",
     status: "OK",
     dDay: "D-365",
   },
-] as const;
+];
 
 /** 냉장고 재료 행 + 오른쪽 수정 화살표(실제 화면의 44 아이콘 버튼 자리). "재료 정보" 강조 영역도 쓴다 */
 export function SceneIngredientRow({ row }: { row: (typeof FRIDGE_ROWS)[number] }) {
@@ -90,7 +106,7 @@ export function SceneIngredientRow({ row }: { row: (typeof FRIDGE_ROWS)[number] 
     <div className={styles.ingredientRow}>
       <IngredientRow
         name={row.name}
-        imageSrc={getCategoryImage(row.category)}
+        imageSrc={getIngredientImage(row.category, row.imageUrl)}
         imageFrame="square"
         description={row.description}
         trailing={<ExpiryLabel status={row.status} text={row.dDay} />}

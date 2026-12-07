@@ -19,7 +19,7 @@ import { isApiError } from "@/lib/api/client";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { formatWon } from "@/lib/format";
-import { formatAmount, getCategoryImage, getStorage } from "@/lib/ingredients";
+import { formatAmount, getIngredientImage, getStorage } from "@/lib/ingredients";
 import {
   invalidateReceiptLists,
   useDeleteReceiptMutation,
@@ -160,7 +160,7 @@ export function ReceiptDetailContainer({
                 <li key={index}>
                   <IngredientRow
                     name={item.name}
-                    imageSrc={item.imageUrl ?? getCategoryImage(item.categoryCode)}
+                    imageSrc={getIngredientImage(item.categoryCode, item.imageUrl ?? undefined)}
                     imageFrame="square"
                     description={`${getStorage(item.storage).place} · ${formatAmount(item.amount, item.unit)}`}
                     trailing={

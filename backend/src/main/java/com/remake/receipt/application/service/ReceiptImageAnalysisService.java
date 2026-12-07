@@ -261,8 +261,9 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 		var quantity = ReceiptQuantity.calculate(unit, item.purchaseQuantity(), volume,
 				item.packageUnit() != null, item.unitsPerPackage());
 		var amount = ReceiptQuantity.isValid(quantity) ? quantity.stripTrailingZeros() : null;
-		return new ScannedItem(item, entry.name(), category.code(), category.defaultStorage(), expirationDate,
-				amount, unit, IngredientUnitSource.CATALOG);
+		var imageUrl = entry.imageUrl() == null || entry.imageUrl().isBlank() ? category.imageUrl() : entry.imageUrl();
+		return new ScannedItem(item, entry.name(), category.code(), imageUrl, category.defaultStorage(),
+				expirationDate, amount, unit, IngredientUnitSource.CATALOG);
 	}
 
 	private record Scan(Result result, int candidateCount) {

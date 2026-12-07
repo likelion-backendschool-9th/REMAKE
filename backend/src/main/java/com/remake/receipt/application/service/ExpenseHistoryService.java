@@ -9,13 +9,18 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.ingredient.application.port.in.GetDiscardedIngredientLogsUseCase;
+import com.remake.ingredient.application.port.in.GetIngredientCatalogUseCase;
+import com.remake.ingredient.application.port.in.GetIngredientCategoriesUseCase;
+import com.remake.ingredient.domain.IngredientCategory;
 import com.remake.ingredient.domain.DiscardedIngredientLog;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.receipt.application.port.in.ExpenseHistoryUseCase;
@@ -32,6 +37,8 @@ class ExpenseHistoryService implements ExpenseHistoryUseCase {
 
 	private final LoadExpenseHistoryPort expenses;
 	private final GetDiscardedIngredientLogsUseCase discardedLogs;
+	private final GetIngredientCatalogUseCase catalog;
+	private final GetIngredientCategoriesUseCase categories;
 	private final Clock clock;
 
 	@Override
@@ -65,8 +72,15 @@ class ExpenseHistoryService implements ExpenseHistoryUseCase {
 	@Override
 	public DailyItems dailyItems(Long userId, LocalDate date) {
 		validateMonth(YearMonth.from(date), YearMonth.now(clock));
-		var items = expenses.findBetween(userId, date, date.plusDays(1)).stream()
+		var stored = expenses.findBetween(userId, date, date.plusDays(1)).stream()
 				.map(LoadExpenseHistoryPort.Entry::item).toList();
+		// 장바구니와 같이 이름이 정확히 같은 사전 재료 이미지를 쓰고, 없으면 조회한 카테고리 이미지를 그대로 둔다.
+		Map<String, String> images = catalog.getImageUrlsByNames(stored.stream().map(Item::name).toList());
+		var items = stored.stream()
+				.map(item -> new Item(item.name(), item.categoryCode(),
+						images.getOrDefault(item.name().strip(), item.imageUrl()), item.storage(), item.amount(),
+						item.unit(), item.price()))
+				.toList();
 		BigInteger total = items.stream().map(item -> BigInteger.valueOf(item.price()))
 				.reduce(BigInteger.ZERO, BigInteger::add);
 		return new DailyItems(date, total, items);
@@ -78,10 +92,15 @@ class ExpenseHistoryService implements ExpenseHistoryUseCase {
 		YearMonth selected = month == null ? current : month;
 		validateMonth(selected, current);
 
-		List<DiscardedItem> items = discardedLogs.getDiscardedLogs(userId, monthStart(selected), monthStart(selected.plusMonths(1)))
-				.stream()
-				.map(log -> new DiscardedItem(log.name(), log.categoryCode(), log.discardedAt().toLocalDate(),
-						log.costAmount()))
+		var logs = discardedLogs.getDiscardedLogs(userId, monthStart(selected), monthStart(selected.plusMonths(1)));
+		// 버린 기록에는 이미지가 없으니 다른 목록과 같이 이름이 정확히 같은 사전 이미지, 없으면 카테고리 이미지를 쓴다.
+		Map<String, String> images = catalog.getImageUrlsByNames(logs.stream().map(DiscardedIngredientLog::name).toList());
+		Map<IngredientCategoryCode, String> categoryImages = categories.getIngredientCategories().stream()
+				.collect(Collectors.toMap(IngredientCategory::code, IngredientCategory::imageUrl));
+		List<DiscardedItem> items = logs.stream()
+				.map(log -> new DiscardedItem(log.name(), log.categoryCode(),
+						images.getOrDefault(log.name().strip(), categoryImages.get(log.categoryCode())),
+						log.discardedAt().toLocalDate(), log.costAmount()))
 				.toList();
 		return new DiscardedItems(selected, sumAmounts(items), items);
 	}

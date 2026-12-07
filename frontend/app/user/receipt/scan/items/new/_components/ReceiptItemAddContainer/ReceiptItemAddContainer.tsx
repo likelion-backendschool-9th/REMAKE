@@ -12,7 +12,7 @@ import {
 } from "@/components/IngredientForm/IngredientForm";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { EMPTY_DRAFT, type IngredientDraft, isDraftComplete } from "@/lib/ingredient-form";
-import { useIngredientUnitResolver } from "@/lib/queries/ingredients";
+import { useIngredientImageResolver, useIngredientUnitResolver } from "@/lib/queries/ingredients";
 
 import { draftToScanItem, RECEIPT_TEXT_SHEET_COPY, SCAN_RESULT_PATH } from "../../../../_lib/scan";
 import { ReceiptScanContext } from "../../../../_lib/scan-state";
@@ -44,12 +44,20 @@ export function ReceiptItemAddContainer({
   const router = useRouter();
   const context = useContext(ReceiptScanContext);
   const resolveUnit = useIngredientUnitResolver();
+  const resolveImage = useIngredientImageResolver();
   const [draft, setDraft] = useState(initialDraft);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const item = draftToScanItem(draft);
     if (!item) return;
-    if (live) context?.addItem(item);
+    if (live) {
+      // 그림을 받는 동안 다시 눌러 같은 품목이 두 번 더해지지 않게 버튼을 끈다
+      setIsSaving(true);
+      // 재료명이 사전과 정확히 같으면 그 재료 그림(API 14, 단위와 같은 캐시). 없으면 카테고리 그림
+      const imageUrl = await resolveImage(item.name, item.categoryCode);
+      context?.addItem({ ...item, imageUrl });
+    }
     router.replace(SCAN_RESULT_PATH);
   };
 
@@ -73,7 +81,7 @@ export function ReceiptItemAddContainer({
         )}
       </main>
       <BottomBar>
-        <Button disabled={isLoading || !isDraftComplete(draft)} onClick={handleSubmit}>
+        <Button disabled={isLoading || isSaving || !isDraftComplete(draft)} onClick={handleSubmit}>
           재료 추가
         </Button>
       </BottomBar>

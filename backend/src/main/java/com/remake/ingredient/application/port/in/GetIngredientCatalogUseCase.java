@@ -2,6 +2,7 @@ package com.remake.ingredient.application.port.in;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import com.remake.ingredient.domain.IngredientCatalogItem;
@@ -20,6 +21,12 @@ public interface GetIngredientCatalogUseCase {
 
 	/** 이름이 정확히 같은 항목들을 한 번에 읽는다. 없는 이름은 결과에 없다. */
 	List<IngredientCatalogItem> getCatalogItemsByNames(Collection<String> names);
+
+	/**
+	 * 이름이 정확히 같은(앞뒤 공백 무시) 사전 항목의 개별 재료 이미지 경로. 키는 앞뒤 공백을 뺀 이름이다(#542 등록 규칙과 같음).
+	 * 사전에 없거나 이미지가 없는 이름은 결과에 없으니, 호출한 쪽이 카테고리 이미지로 대신한다.
+	 */
+	Map<String, String> getImageUrlsByNames(Collection<String> names);
 
 	/** 이름이 정확히 같은 항목(앞뒤 공백 무시). 사전에 없으면 빈 값이다. 단위를 정하려면 이 메서드가 아니라 ResolveIngredientUnitUseCase를 쓴다. */
 	Optional<IngredientCatalogItem> findCatalogItemByName(String name);

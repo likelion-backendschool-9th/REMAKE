@@ -76,12 +76,27 @@ class ReceiptHistoryApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.storeCode").doesNotExist())
 				.andExpect(jsonPath("$.items[0].name").value("양파"))
 				.andExpect(jsonPath("$.items[0].categoryCode").value("VEGETABLE"))
+				.andExpect(jsonPath("$.items[0].imageUrl").value("/images/ingredients/onion.webp"))
 				.andExpect(jsonPath("$.totalAmount").value(2000));
 		mockMvc.perform(get(url + "/image").cookie(token(owner))).andExpect(status().isOk())
 				.andExpect(content().contentType("image/jpeg")).andExpect(content().bytes(JPEG));
 		mockMvc.perform(get(url).cookie(token(stranger))).andExpect(status().isNotFound());
 		mockMvc.perform(get(url + "/image").cookie(token(stranger))).andExpect(status().isNotFound());
 		mockMvc.perform(delete(url).cookie(token(stranger))).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void 사전에_없는_이름의_품목은_카테고리_이미지를_준다() throws Exception {
+		Long owner = createUser();
+		Long id = receipt(owner, "2026-03-02", null, 2000L);
+		jdbcTemplate.update("""
+				INSERT INTO receipt_items (receipt_id, category_id, name, storage, price, created_at)
+				VALUES (?, ?, '없는재료이름', 'FRIDGE', 1000, ?)
+				""", id, categoryId("MEAT"), LocalDateTime.now(clock));
+		mockMvc.perform(get(ROOT + "/" + id).cookie(token(owner))).andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[?(@.name == '양파')].imageUrl").value("/images/ingredients/onion.webp"))
+				.andExpect(jsonPath("$.items[?(@.name == '없는재료이름')].imageUrl")
+						.value("/images/categories/meat.png"));
 	}
 
 	@Test

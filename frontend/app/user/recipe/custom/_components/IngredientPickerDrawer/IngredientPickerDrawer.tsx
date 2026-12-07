@@ -9,7 +9,7 @@ import { Drawer } from "@/components/Drawer/Drawer";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { ExpiryLabel } from "@/components/ExpiryLabel/ExpiryLabel";
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
-import { formatAmount, getCategoryImage, getStorage } from "@/lib/ingredients";
+import { formatAmount, getIngredientImage, getStorage } from "@/lib/ingredients";
 
 import { isPickableIngredient, type PickableIngredient } from "../../_lib/custom-recipe";
 
@@ -106,7 +106,7 @@ function PickerBody({
                     />
                     <IngredientRow
                       name={ingredient.name}
-                      imageSrc={getCategoryImage(ingredient.categoryCode)}
+                      imageSrc={getIngredientImage(ingredient.categoryCode, ingredient.imageUrl)}
                       imageFrame="square"
                       description={description}
                       trailing={

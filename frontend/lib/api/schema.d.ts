@@ -1139,7 +1139,7 @@ export interface paths {
         };
         /**
          * 재료명에 맞는 단위
-         * @description 재료명(필수)과 카테고리(선택)로 단위를 알려 줍니다. 재료 저장과 같은 규칙입니다. 카테고리를 넣으면 저장될 단위와 같고, 없으면 사전 이름과 정확히 같을 때만 사전 단위, 아니면 EA입니다. 이름이나 카테고리가 바뀌면 다시 부릅니다. unitSource는 사전에서 찾은 단위면 CATALOG, 사전에 없어 기본값 EA로 정했으면 DEFAULT입니다.
+         * @description 재료명(필수)과 카테고리(선택)로 단위를 알려 줍니다. 재료 저장과 같은 규칙입니다. 카테고리를 넣으면 저장될 단위와 같고, 없으면 사전 이름과 정확히 같을 때만 사전 단위, 아니면 EA입니다. 이름이나 카테고리가 바뀌면 다시 부릅니다. unitSource는 사전에서 찾은 단위면 CATALOG, 사전에 없어 기본값 EA로 정했으면 DEFAULT입니다. imageUrl은 사전 이름과 정확히 같을 때 그 재료 이미지(등록하면 저장될 이미지)이고, 아니면 null이라 화면이 카테고리 이미지를 씁니다.
          */
         get: operations["getUnit"];
         put?: never;
@@ -1734,6 +1734,7 @@ export interface components {
             requiresQuantityConfirmation: boolean;
             /** @enum {string} */
             categoryCode: "VEGETABLE" | "FRUIT" | "MEAT" | "SEAFOOD" | "DAIRY_EGG" | "GRAIN" | "BEAN_TOFU" | "PROCESSED" | "SIDE_DISH" | "SEASONING" | "BEVERAGE" | "ETC";
+            imageUrl: string;
             /** @enum {string} */
             storage: "FRIDGE" | "FREEZER" | "PANTRY";
             /** Format: date */
@@ -2347,6 +2348,7 @@ export interface components {
             unit: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET";
             /** @enum {string} */
             unitSource: "CATALOG" | "DEFAULT";
+            imageUrl?: string | null;
         };
         IngredientCategoryResponse: {
             /** Format: int64 */
@@ -2384,6 +2386,7 @@ export interface components {
             name: string;
             /** @enum {string} */
             categoryCode: "VEGETABLE" | "FRUIT" | "MEAT" | "SEAFOOD" | "DAIRY_EGG" | "GRAIN" | "BEAN_TOFU" | "PROCESSED" | "SIDE_DISH" | "SEASONING" | "BEVERAGE" | "ETC";
+            imageUrl: string;
             /** Format: date */
             discardedOn: string;
             /** Format: int64 */

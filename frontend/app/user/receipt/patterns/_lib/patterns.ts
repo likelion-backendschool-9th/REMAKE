@@ -49,9 +49,15 @@ export function toSpendingPattern(data: ExpensePatternData): SpendingPattern {
   };
 }
 
-/** API 26 응답 → 화면 값. 품목 그림은 서버의 imageUrl 대신 카테고리 기본 그림을 쓴다(다른 화면과 같게) */
+/**
+ * API 26 응답 → 화면 값. 품목 그림은 서버 imageUrl(이름이 같은 사전 재료 그림, 없으면 카테고리 그림)이고,
+ * 카테고리 그림이면 화면이 지금 카테고리 WebP로 바꿔 그린다(getIngredientImage)
+ */
 export function toDailyItems(data: ExpenseDailyItemsData): DailyItems {
-  return { ...data, items: data.items.map((item) => ({ ...item, imageUrl: null })) };
+  return {
+    ...data,
+    items: data.items.map((item) => ({ ...item, imageUrl: item.imageUrl ?? null })),
+  };
 }
 
 /** 오늘이 속한 달을 0으로 본 달 차이. 이번 달 0, 지난달 -1 … (이벤트 month_offset) */
@@ -62,6 +68,8 @@ export function monthOffset(month: string, today: string): number {
 export type DiscardedItem = {
   name: string;
   categoryCode: CategoryCode;
+  /** 재료 그림(API 72, 이름이 같은 사전 재료 그림이고 없으면 카테고리 그림). 없으면 카테고리 그림을 쓴다 */
+  imageUrl?: string;
   /** 버린 날 "2026-11-20" */
   discardedOn: string;
   /** 버린 금액(가격 × 버린 양 ÷ 처음 양). 가격이 없으면 null(domain-rules 2) */
@@ -193,7 +201,7 @@ export const SAMPLE_DAILY_ITEMS: DailyItems = {
     {
       name: "달걀",
       categoryCode: "DAIRY_EGG",
-      imageUrl: null,
+      imageUrl: "/images/ingredients/egg.webp",
       storage: "FRIDGE",
       amount: 30,
       unit: "EA",
@@ -220,7 +228,7 @@ export const SAMPLE_DAILY_ITEMS: DailyItems = {
     {
       name: "배추",
       categoryCode: "VEGETABLE",
-      imageUrl: null,
+      imageUrl: "/images/ingredients/napa_cabbage.webp",
       storage: "FREEZER",
       amount: 1,
       unit: "KG",
@@ -254,10 +262,34 @@ export const SAMPLE_DISCARDED: DiscardedMonth = {
   month: "2026-11",
   totalAmount: 4700,
   items: [
-    { name: "대파", categoryCode: "VEGETABLE", discardedOn: "2026-11-20", amount: 2250 },
-    { name: "우유", categoryCode: "DAIRY_EGG", discardedOn: "2026-11-18", amount: 1450 },
-    { name: "양파", categoryCode: "VEGETABLE", discardedOn: "2026-11-12", amount: 1000 },
-    { name: "두부", categoryCode: "BEAN_TOFU", discardedOn: "2026-11-10", amount: null },
+    {
+      name: "대파",
+      categoryCode: "VEGETABLE",
+      imageUrl: "/images/ingredients/green_onion.webp",
+      discardedOn: "2026-11-20",
+      amount: 2250,
+    },
+    {
+      name: "우유",
+      categoryCode: "DAIRY_EGG",
+      imageUrl: "/images/ingredients/milk.webp",
+      discardedOn: "2026-11-18",
+      amount: 1450,
+    },
+    {
+      name: "양파",
+      categoryCode: "VEGETABLE",
+      imageUrl: "/images/ingredients/onion.webp",
+      discardedOn: "2026-11-12",
+      amount: 1000,
+    },
+    {
+      name: "두부",
+      categoryCode: "BEAN_TOFU",
+      imageUrl: "/images/ingredients/tofu.webp",
+      discardedOn: "2026-11-10",
+      amount: null,
+    },
   ],
 };
 
