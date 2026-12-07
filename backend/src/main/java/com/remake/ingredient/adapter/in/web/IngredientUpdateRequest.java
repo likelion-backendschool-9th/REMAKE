@@ -21,6 +21,8 @@ import jakarta.validation.constraints.Size;
  * 재료 수정 요청. 보내지 않은 키는 바꾸지 않는다.
  * price는 키를 보내지 않으면 그대로, "price": null이면 가격을 지운다. Jackson은 이 둘을 모두 null로 읽으므로
  * setter가 불렸는지(priceSpecified)를 따로 기억한다.
+ * confirmedUnit은 화면이 보여 준 단위로, 수정 뒤 단위와 다르면 거절한다(#607). 수정 뒤 이름·카테고리가 사전에 없어
+ * 단위가 기본값이면 거절하지 않고 그 단위로 바꾸며, 이때는 amount도 함께 받는다(#642).
  */
 public class IngredientUpdateRequest {
 
@@ -39,7 +41,7 @@ public class IngredientUpdateRequest {
 	@Schema(nullable = true, description = "키를 보내지 않으면 그대로, null이면 가격을 지웁니다.")
 	private Long price;
 	private boolean priceSpecified;
-	@Schema(nullable = true, description = "화면이 수량과 함께 보여 준 단위. 이름·카테고리를 바꿔 서버가 다시 정한 단위와 다르면 INVALID_INPUT과 fieldErrors.confirmedUnit으로 거절하고 아무것도 바꾸지 않습니다. 보내지 않으면 확인하지 않습니다.")
+	@Schema(nullable = true, description = "화면이 수량과 함께 보여 준 단위. 수정 뒤 단위(이름·카테고리를 바꿔 서버가 다시 정한 단위 포함)와 다르면 INVALID_INPUT과 fieldErrors.confirmedUnit으로 거절하고 아무것도 바꾸지 않습니다. 단, 수정 뒤 이름·카테고리가 사전에 없어 단위가 기본값 EA(API 14 unitSource=DEFAULT)면 이 단위로 바꿉니다. 이때 지금 단위와 다르면 amount도 함께 보내야 하고(없으면 INVALID_INPUT), 사용·폐기 기록이 있는 재료는 단위를 고칠 수 없습니다. 보내지 않으면 확인하지 않습니다.")
 	private IngredientUnit confirmedUnit;
 
 	public String getName() {
