@@ -1789,6 +1789,11 @@ export interface components {
             /** Format: int64 */
             price?: number | null;
             unitFollowsName: boolean;
+            /**
+             * @description 지금 이름·카테고리로 단위를 정할 때의 출처. CATALOG는 사전에서 찾은 단위(고정), DEFAULT는 사전에 없어 기본값 EA로 정한 단위로 사용자가 단위를 고를 수 있습니다(#642). API 14의 unitSource와 같습니다.
+             * @enum {string}
+             */
+            unitSource: "CATALOG" | "DEFAULT";
             amountEditable: boolean;
         };
         IngredientConsumeRequest: {

@@ -107,7 +107,8 @@ class IngredientUnitResolveTest extends IntegrationTestSupport {
 		assertThat(resolveWithSource("대파", IngredientCategoryCode.VEGETABLE))
 				.isEqualTo(new ResolvedIngredientUnit(IngredientUnit.BUNCH, IngredientUnitSource.CATALOG));
 		// 이름에 같은 카테고리의 사전 이름이 들어 있어도 사전에서 찾은 것이다
-		assertThat(resolveWithSource("유기농 우유", IngredientCategoryCode.DAIRY_EGG))
+		// 사전 단위가 바뀌지 않는 품목(낫토 PACK)으로 본다. 우유는 #608에서 ML로 바뀐다
+		assertThat(resolveWithSource("유기농 낫토", IngredientCategoryCode.BEAN_TOFU))
 				.isEqualTo(new ResolvedIngredientUnit(IngredientUnit.PACK, IngredientUnitSource.CATALOG));
 	}
 
