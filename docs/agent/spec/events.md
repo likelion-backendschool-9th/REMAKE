@@ -28,7 +28,7 @@ Source of truth: the Korean "Remake event definition (Figma-based)" v2 (2026-11-
 - **Retention**: raw events are kept 180 days. On account deletion only `user_id` stays (`events.user_id` has no foreign key). There is no daily aggregation table for now: compute the metrics below directly from `events` (the operator page a1-a3 and a6 query them through APIs 61-64); decide on a daily table during development.
 - Decision [#46](https://github.com/likelion-backendschool-9th/REMAKE/issues/46): `cart_item_added` (E62) is emitted only by `AddCartItemsUseCase`, once per call that inserts rows. Record `cart_source` (`meal_plan`, `own_recipe`, `shared_recipe`) and `item_count` (inserted rows, not groups or summed quantities). Emit nothing if the inserted count is 0. The calling meal-plan and recipe APIs do not emit it themselves. Never record a rolled-back add.
 - Meal-plan generation (API 38) is asynchronous: emit `meal_plan_generated` (E53) and `meal_plan_generate_failed` (E54) when the server job ends, not when API 38 replies 202. E54 `error_code` is `MEAL_PLAN_NO_INGREDIENTS` or an `AI_*` code. `notification_sent` (E66) also covers meal-plan notifications (`notification_type` `meal_plan_completed` / `meal_plan_failed`, `batch_count` 1); the banner and list events (E67, E68) count them too. On E53/E54, `duration_ms` runs from accepting API 38 to the job end.
-- Cart per-recipe rows ([#513](https://github.com/likelion-backendschool-9th/REMAKE/issues/513), Figma confirmed 2026-12-02): the cart screen replaces amount change with "레시피 삭제", so the frontend stops sending `cart_amount_changed` (E64). Keep E64 in the catalog and keep catalog counts unchanged; API 46 stays on the server. "레시피 삭제" sends `cart_items_deleted` (E65) with `deleted_count: 1`, `was_select_all: false` (decided by `@JUNHORANG` on 2026-12-03 in #513, implemented in PR #530), so those deletions count in M12's secondary user-deleted share.
+- Cart per-recipe rows ([#513](https://github.com/likelion-backendschool-9th/REMAKE/issues/513), Figma confirmed 2026-12-02; per-recipe action changed by [#559](https://github.com/likelion-backendschool-9th/REMAKE/issues/559)): the cart screen has no amount change, so the frontend stops sending `cart_amount_changed` (E64). Keep E64 in the catalog and keep catalog counts unchanged; API 46 stays on the server. From #559 the per-recipe action is "냉장고 추가", which moves that one row through API 47: the server records `cart_moved_to_fridge` (E82) with `moved_count` 1, and the frontend sends no event for it. Per-recipe rows no longer send `cart_items_deleted` (E65); from #513 (PR #530) until #559 the former "레시피 삭제" sent E65 with `deleted_count: 1`, `was_select_all: false`.
 
 ## Common fields and user attributes
 
@@ -86,10 +86,10 @@ CLIENT events are sent by the frontend through API 56. SERVER events are recorde
 | E85 | `subscription_payment_failed` | SERVER | P1 | is_renewal, error_code | - | 59 `POST /user/subscription`<br>job: subscription auto-payment | 이준호 |
 | E86 | `subscription_renewed` | SERVER | P1 | payment_amount, renewal_count | - | job: subscription auto-payment | 이준호 |
 | E87 | `subscription_canceled` | SERVER | P1 | subscribed_days | - | 60 `POST /user/subscription/cancel` | 이준호 |
-| E88 | `subscription_ended` | SERVER | P1 | end_reason, subscribed_days | - | job: subscription auto-payment<br>10 `POST /user/account/deletion` | 이준호 |
-| E89 | `subscription_refunded` | SERVER | P1 | payment_amount, refund_amount, subscribed_days | - | 73 `POST /user/subscription/refund` | 이준호 |
+| E88 | `subscription_ended` | SERVER | P1 | end_reason, subscribed_days | - | job: subscription auto-payment<br>10 `POST /user/account/deletion`<br>67 `PATCH /admin/reports/{id}` (ACCOUNT_BAN, only when not cooling-off refunded) | 이준호 |
+| E89 | `subscription_refunded` | SERVER | P1 | payment_amount, refund_amount, subscribed_days | - | 73 `POST /user/subscription/refund`<br>67 `PATCH /admin/reports/{id}` (ACCOUNT_BAN, 7-day unused) | 이준호 |
 
-E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (period end after cancel, account deletion, auto-payment failure). A successful 7-day full refund records **only** `subscription_refunded` (not E88). The subscription still ends (ENDED, `users.plan` BASIC, billingKey cleared) as part of that refund flow.
+E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (period end after cancel, account deletion, account ban outside the refund window or after benefits were used, auto-payment failure). A successful 7-day full refund — from the refund page or automatically on `ACCOUNT_BAN` when still eligible — records **only** `subscription_refunded` (not E88). The subscription still ends (ENDED, `users.plan` BASIC, billingKey cleared) as part of that refund flow.
 
 ### Fridge
 
@@ -162,7 +162,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | E62 | `cart_item_added` | SERVER | P1 | cart_source, item_count | M12 | 34 `PUT /user/saved-recipes/{recipeId}`<br>53 `PUT /user/shared-recipes/{id}/save`<br>38 `POST /user/meal-plans/generate`<br>42 `POST /user/meal-plan-slots/{slotId}/replace` | 최유리 |
 | E63 | `cart_viewed` | CLIENT | P1 | item_count | M15 | 56 (frontend) | frontend (assigned by 이준호) |
 | E64 | `cart_amount_changed` | CLIENT | P2 | (common only) | - | 56 (frontend). Not sent after #513: the cart screen has no amount change | frontend (assigned by 이준호) |
-| E65 | `cart_items_deleted` | CLIENT | P1 | deleted_count, was_select_all | M12 | 56 (frontend). `deleted_count` counts deleted cart rows, not grouped lines: deleting 2 grouped lines that hold 4 rows sends 4 while the button reads "2개의 재료 삭제" (#499 grouping). Also sent by per-recipe "레시피 삭제" with `deleted_count: 1`, `was_select_all: false` (#513) | frontend (assigned by 이준호) |
+| E65 | `cart_items_deleted` | CLIENT | P1 | deleted_count, was_select_all | M12 | 56 (frontend). `deleted_count` counts deleted cart rows, not grouped lines: deleting 2 grouped lines that hold 4 rows sends 4 while the button reads "2개의 재료 삭제" (#499 grouping). Per-recipe rows no longer send it: their "냉장고 추가" moves the row through API 47 and the server records E82 (#559; the former "레시피 삭제" sent it with `deleted_count: 1` from #513) | frontend (assigned by 이준호) |
 | E82 | `cart_moved_to_fridge` | SERVER | P1 | moved_count, was_select_all | M12 | 47 `POST /user/cart-items/move-to-fridge` | 최유리 |
 
 ### Notifications
@@ -290,7 +290,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | `is_renewal` | boolean | true(monthly auto-payment) / false(first payment) | E85 |
 | `renewal_count` | number | >= 1 | E86 |
 | `subscribed_days` | number | >= 0 | E87, E88, E89 |
-| `end_reason` | string | canceled(period ended after cancel or auto-payment failure) / account_deleted(withdrawal). Not used for cooling-off refunds (use E89) | E88 |
+| `end_reason` | string | canceled(period ended after cancel or auto-payment failure) / account_deleted(withdrawal) / account_banned(ACCOUNT_BAN applied without cooling-off refund, #547). Not used for cooling-off refunds (use E89, including auto-refund on ACCOUNT_BAN) | E88 |
 | `refund_amount` | number | KRW refunded (full refund = same as `payment_amount`, currently 9900) | E89 |
 
 ## Metrics

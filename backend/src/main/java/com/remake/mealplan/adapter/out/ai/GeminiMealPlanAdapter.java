@@ -38,6 +38,7 @@ import com.remake.mealplan.domain.MealPlanMainPortion;
 import com.remake.mealplan.domain.MealPlanSidePortion;
 import com.remake.mealplan.domain.MealSchedule;
 import com.remake.mealplan.domain.MealType;
+import com.remake.mealplan.domain.ReferenceRecipe;
 import com.remake.mealplan.domain.SlotIngredient;
 import com.remake.recipe.domain.RecipeUnit;
 
@@ -361,7 +362,24 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 			data.put("avoidMainIngredientIds", request.avoidMainIngredientIds());
 			data.put("avoidTitles", request.avoidTitles());
 		}
+		// 참고 레시피(#576): 찾은 것이 있을 때만 넣는다(없으면 지금과 같은 데이터).
+		// 재료는 ReferenceRecipe.select가 이미 재료 사전 이름으로 바꾼 것이라 공유한 회원이 적은 원문이 들어가지 않는다.
+		// 재료 원문이 든 제목은 select가 null로 바꿔 두므로 그 항목은 title 없이 재료만 보낸다
+
+		if (!request.referenceRecipes().isEmpty()) {
+			data.put("referenceRecipes", request.referenceRecipes().stream().map(GeminiMealPlanAdapter::referenceItem)
+					.toList());
+		}
 		return data;
+	}
+
+	private static Map<String, Object> referenceItem(ReferenceRecipe recipe) {
+		Map<String, Object> item = new LinkedHashMap<>();
+		if (recipe.title() != null) {
+			item.put("title", recipe.title());
+		}
+		item.put("ingredients", recipe.ingredientNames());
+		return item;
 	}
 
 	/**

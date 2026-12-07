@@ -42,8 +42,9 @@ public final class Notification {
 				null);
 	}
 
-	public static Notification createMealPlanFailed(Long userId, String message) {
-		return new Notification(null, userId, NotificationType.MEAL_PLAN_FAILED, null, null, message, null, null);
+	public static Notification createMealPlanFailed(Long userId, Long mealPlanId, String message) {
+		Objects.requireNonNull(mealPlanId, "mealPlanId");
+		return new Notification(null, userId, NotificationType.MEAL_PLAN_FAILED, null, mealPlanId, message, null, null);
 	}
 
 	public static Notification restore(Long id, Long userId, NotificationType type, Long ingredientId, Long mealPlanId,
@@ -61,9 +62,11 @@ public final class Notification {
 		return readAt == null;
 	}
 
-	/** 목록 응답의 mealPlanId. 완성 알림만 값을 주고 나머지는 null. */
+	/** 목록·요약 응답의 mealPlanId. 완성·실패 알림만 값을 주고 나머지는 null. */
 	public Long mealPlanIdForResponse() {
-		return type == NotificationType.MEAL_PLAN_COMPLETED ? mealPlanId : null;
+		return type == NotificationType.MEAL_PLAN_COMPLETED || type == NotificationType.MEAL_PLAN_FAILED
+				? mealPlanId
+				: null;
 	}
 
 	public Long id() {

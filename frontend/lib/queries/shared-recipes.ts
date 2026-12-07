@@ -255,7 +255,10 @@ export function usePublishSharedRecipeMutation() {
   });
 }
 
-/** 하트·하단 버튼은 같은 저장 상태를 변경한다. 저장 취소 시 장바구니는 보존한다. */
+/**
+ * 하트·하단 버튼은 같은 저장 상태를 변경한다. 저장하면 부족한 재료가 장바구니에 담기고,
+ * 저장을 취소하면 서버가 그 레시피로 담긴 내 장바구니 행을 지운다(#558). 둘 다 장바구니 목록을 다시 받는다(#559).
+ */
 export function useSharedRecipeSaveMutation(id: number) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -263,7 +266,10 @@ export function useSharedRecipeSaveMutation(id: number) {
     mutationFn: async (saved: boolean) => {
       const params = { path: { id } };
       return saved
-        ? { ...unwrap(await api.PUT("/api/v1/user/shared-recipes/{id}/save", { params })) }
+        ? {
+            ...unwrap(await api.PUT("/api/v1/user/shared-recipes/{id}/save", { params })),
+            cartRemovedCount: 0,
+          }
         : {
             ...unwrap(await api.DELETE("/api/v1/user/shared-recipes/{id}/save", { params })),
             cartAddedCount: 0,
@@ -286,7 +292,8 @@ export function useSharedRecipeSaveMutation(id: number) {
       );
       void queryClient.invalidateQueries({ queryKey: recipeKeys.all });
       void queryClient.invalidateQueries({ queryKey: sharedRecipeKeys.all });
-      if (result.cartAddedCount > 0) void queryClient.invalidateQueries({ queryKey: cartKeys.all });
+      if (!result.saved || result.cartAddedCount > 0)
+        void queryClient.invalidateQueries({ queryKey: cartKeys.all });
     },
   });
 }

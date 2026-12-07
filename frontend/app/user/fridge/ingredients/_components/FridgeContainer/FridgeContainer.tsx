@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { AddIcon } from "@solar-icons/react/linear";
 
@@ -14,6 +14,7 @@ import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
 import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
+import { Snackbar, SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { isApiError } from "@/lib/api/client";
@@ -22,6 +23,7 @@ import {
   parseCookFeedbackRecipeId,
   submitCookFeedback,
 } from "@/lib/cook-feedback";
+import { addToCustomBasket } from "@/lib/custom-recipe-basket";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { formatDDay } from "@/lib/format";
@@ -52,7 +54,11 @@ import {
 } from "../../_lib/fridge";
 import { CookFeedbackSheet } from "../CookFeedbackSheet/CookFeedbackSheet";
 import { FridgeHero } from "../FridgeHero/FridgeHero";
-import { UseIngredientSheet, type UseKind } from "../UseIngredientSheet/UseIngredientSheet";
+import {
+  type SheetKind,
+  UseIngredientSheet,
+  type UseKind,
+} from "../UseIngredientSheet/UseIngredientSheet";
 
 import styles from "./FridgeContainer.module.css";
 
@@ -76,7 +82,11 @@ type PlaceFilter =
 type FridgeSheet = "location" | "category";
 
 /** 사용·폐기 결과 토스트(피그마 p2-냉장고-재료 사용 여부 완료) */
-type UseToast = { variant: "success" | "error"; message: string };
+/** 냉장고 화면 토스트(사용·폐기 결과, 미리보기용 식단표 결과 등) */
+/** 커스텀 레시피(p4.1.2). 담은 재료 스낵바의 "레시피 만들기"가 이리로 간다(blueprint §4) */
+const CUSTOM_RECIPE_HREF = "/user/recipe/custom";
+
+type FridgeToast = { variant: "success" | "error"; message: string };
 
 const USE_FAILED_MESSAGE = "재료 처리에 실패했습니다. 다시 시도해주세요";
 
@@ -118,12 +128,24 @@ type FridgeContainerProps = {
   initialSheet?: FridgeSheet | null;
   /** 처음부터 사용 시트를 열 재료 id. 미리보기용(p2-냉장고-재료 사용 여부) */
   initialUseId?: number;
+  /** 사용 시트에서 처음 고른 일(재료 담기·사용했어요·버렸어요). 미리보기용 */
+  initialUseKind?: SheetKind;
   /** 사용·폐기 확인을 실패로 처리한다. 미리보기용(API를 붙이기 전 실패 토스트 확인) */
   simulateUseFailure?: boolean;
+  /**
+   * 처음부터 띄울 토스트. 미리보기용 시각 확인만(실제 배포 경로는 MealPlanWatchHost·FlashToastHost).
+   * 운영 화면에서는 넘기지 않는다.
+   */
+  initialToast?: FridgeToast;
   /** 처음부터 레시피 추천 시트를 열 레시피 id. 미리보기용(p2-냉장고-레시피 추천 여부) */
   initialFeedbackRecipeId?: number;
   /** 추천 시트에서 처음부터 골라 둘 값. 미리보기용(p2-냉장고-레시피 추천 여부-선택) */
   initialFeedbackRecommended?: boolean;
+  /**
+   * 서버를 부르지 않고 불러오는 중(스켈레톤)만 그린다. 알림 띠도 불러오는 모양으로 둔다.
+   * 소셜 로그인에서 돌아오는 화면이 로그인(API 1)을 기다리는 동안 쓴다. 로그인 쿠키가 없을 때라 조회하면 실패한다
+   */
+  loadingOnly?: boolean;
 };
 
 /**
@@ -131,6 +153,8 @@ type FridgeContainerProps = {
  * 행을 누르면 사용·폐기 시트, 오른쪽 >는 재료 수정, +는 재료 추가(domain-rules 2).
  * 요약 카드·위치·종류 칩은 다시 누르면 거르기가 풀린다(토글).
  * 사용·폐기를 확인하면 시트를 닫고 결과 토스트("목살을(를) 사용하셨습니다" / 실패 문구)를 띄운다.
+ * 시트의 "재료 담기"는 재료를 커스텀 레시피 재료 바구니에 담고(lib/custom-recipe-basket) 시트를 닫은 뒤,
+ * "커스텀 재료 N개를 담았어요" + "레시피 만들기"(커스텀 레시피로 이동) 스낵바를 5초 띄운다. 커스텀 화면은 담은 재료를 미리 고른다.
  * 상태: 기본 / 불러오는 중 / 재료 사용 시트 / 사용·폐기 성공·실패 토스트 / 재료 위치 시트 / 재료 종류 시트 / 빈 냉장고 / 거른 결과 없음 / 불러오기 실패.
  * live면 서버 값을 쓴다. 단계·위치·종류 거르기는 목록 API 쿼리로 보내고(서버가 가까운 소비기한 순으로 줌), 요약 숫자는 거르기와 상관없는 전체 기준이다.
  * 행을 누르면 사용·폐기 시트가 열리고, 확인하면 API 18로 남은 양을 줄인다(0이 되면 서버가 지움).
@@ -142,15 +166,23 @@ export function FridgeContainer({
   notice,
   initialSheet = null,
   initialUseId,
+  initialUseKind,
   simulateUseFailure = false,
+  initialToast,
   initialFeedbackRecipeId,
   initialFeedbackRecommended,
+  loadingOnly = false,
 }: FridgeContainerProps) {
   const [localIngredients, setIngredients] = useState(initialIngredients ?? []);
   // 알림 띠는 재료 목록·요약과 따로 받는다. 요약이 실패해도 띠는 기본 문구로 그린다
-  const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
+  const noticeBar = useNoticeBarQuery({ enabled: notice === undefined && !loadingOnly });
   const bannerNotice = notice ?? noticeBar.notice;
-  const toast = useTimedToast<UseToast>();
+  const toast = useTimedToast<FridgeToast>(initialToast ?? null);
+  // 커스텀 재료에 담은 뒤 스낵바. 값은 바구니에 든 재료 수
+  const basketSnackbar = useTimedToast<number>(null, SNACKBAR_VISIBLE_MS);
+  // 미리보기에서 담은 재료. 샘플 id가 실제 재료와 겹칠 수 있어 기기 바구니에는 쓰지 않는다
+  const [previewBasket, setPreviewBasket] = useState<number[]>([]);
+  const router = useRouter();
   const [statusFilter, setStatusFilter] = useState<ExpiryStatus | null>(null);
   const [placeFilter, setPlaceFilter] = useState<PlaceFilter | null>(null);
   const [sheet, setSheet] = useState<FridgeSheet | null>(initialSheet);
@@ -255,6 +287,7 @@ export function FridgeContainer({
     const target = usingIngredient;
     // 다른 화면 요소(토스트)를 띄우기 전에 시트를 먼저 닫는다
     setUsingId(null);
+    basketSnackbar.dismiss();
     if (!target) return;
     if (live) {
       // E25·E26(ingredient_used·ingredient_discarded)은 서버가 보낸다
@@ -286,6 +319,26 @@ export function FridgeContainer({
     toast.show({ variant: "success", message: getUseSuccessMessage(target.name, kind) });
   };
 
+  const handleAddToCustom = () => {
+    const target = usingIngredient;
+    // 다른 화면 요소(스낵바)를 띄우기 전에 시트를 먼저 닫는다
+    setUsingId(null);
+    if (!target) return;
+    let count: number;
+    if (live) {
+      count = addToCustomBasket(target.id).length;
+    } else {
+      const next = previewBasket.includes(target.id)
+        ? previewBasket
+        : [...previewBasket, target.id];
+      setPreviewBasket(next);
+      count = next.length;
+    }
+    // 토스트와 겹치지 않게 토스트는 내린다
+    toast.dismiss();
+    basketSnackbar.show(count);
+  };
+
   const storageLabel =
     placeFilter?.kind === "storage" ? getStorage(placeFilter.value).label : "재료 위치";
   const categoryLabel =
@@ -298,7 +351,7 @@ export function FridgeContainer({
         activeHref={LIST_PATH}
         settingsHref={SETTINGS_HREF}
         notice={bannerNotice && { ...bannerNotice, href: NOTIFICATIONS_HREF }}
-        isNoticeLoading={noticeBar.isLoading}
+        isNoticeLoading={loadingOnly || noticeBar.isLoading}
       />
       <main className={styles.main} aria-busy={showSkeleton || undefined}>
         <FridgeHero
@@ -359,8 +412,12 @@ export function FridgeContainer({
             />
           ) : isLoading || isListStale ? (
             <div className={styles.skeletons}>
-              <Skeleton width="100%" height="2.25rem" />
-              <Skeleton width="100%" height="2.25rem" />
+              <div className={styles.skeletonRow}>
+                <Skeleton width="100%" height="3.125rem" />
+              </div>
+              <div className={styles.skeletonRow}>
+                <Skeleton width="100%" height="3.125rem" />
+              </div>
             </div>
           ) : visible.length === 0 ? (
             <EmptyState>
@@ -374,6 +431,7 @@ export function FridgeContainer({
                   <IngredientRow
                     name={item.name}
                     imageSrc={getIngredientImage(item.categoryCode, item.imageUrl)}
+                    imageFrame="square"
                     description={`${getStorage(item.storage).place} · ${formatAmount(item.amount, item.unit)}`}
                     trailing={<ExpiryLabel status={item.expiryStatus} text={item.dDay} />}
                     onClick={() => setUsingId(item.id)}
@@ -404,6 +462,8 @@ export function FridgeContainer({
         ingredient={usingIngredient}
         onClose={() => setUsingId(null)}
         onConfirm={handleUse}
+        onAddToCustom={handleAddToCustom}
+        initialKind={initialUseKind}
       />
       <SelectSheet
         isOpen={sheet === "location"}
@@ -437,6 +497,21 @@ export function FridgeContainer({
           <Toast variant={toast.value.variant} isLeaving={toast.isLeaving} onLeft={toast.remove}>
             {toast.value.message}
           </Toast>
+        )}
+        {basketSnackbar.value !== null && (
+          <Snackbar
+            action={{
+              label: "레시피 만들기",
+              onClick: () => {
+                basketSnackbar.dismiss();
+                router.push(CUSTOM_RECIPE_HREF);
+              },
+            }}
+            isLeaving={basketSnackbar.isLeaving}
+            onLeft={basketSnackbar.remove}
+          >
+            커스텀 재료 {basketSnackbar.value}개를 담았어요
+          </Snackbar>
         )}
       </div>
     </>

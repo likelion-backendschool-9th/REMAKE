@@ -30,13 +30,13 @@ v3에서 사라진 것: 웹 푸시·`push_subscriptions`, 영수증 완료 알�
 
 | ID | 화면·API | 전제 | 행동·입력 | 기대 결과 | 방법 | 근거 | 우선 | 연결 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| NOTI-13 | 43 · 알림 띠 | 안 읽은 알림 3건 | 아무 탭 화면 열기 | 상단 띠에 안 읽은 문구를 **세로 페이드로 순환**(최대 5건, `unreadMessages`) + 안 읽은 개수 빨간 숫자 3. `{latestMessage, unreadCount, unreadMessages}` | A, E | 확정 | P0 | #110 |
+| NOTI-13 | 43 · 알림 띠 | 안 읽은 알림 3건 | 아무 탭 화면 열기 | 상단 띠에 안 읽은 문구를 **세로 페이드로 순환**(최대 5건, `unreadMessages`) + 안 읽은 개수 빨간 숫자 3. `{latestId, latestMessage, latestType, latestMealPlanId, unreadCount, unreadMessages}` | A, E | 확정 | P0 | #110 |
 | NOTI-14 | 43 | 알림 0건 | 띠 | 응답에 `latestMessage` 필드가 없다(값이 없으면 생략, `NON_NULL`). `unreadCount` 0. 띠가 숨겨지거나 빈 상태인지는 화면 기준 확인 | A, E | 확정/확인 | P1 | |
 | NOTI-15 | 43, 44 | 알림 띠 | 띠를 누름 | 알림 화면으로 이동. 이벤트 `notification_banner_clicked`(`unread_count`) | E, V | 확정 | P0 | E67 |
 | NOTI-16 | notification_list · 44 | 알림 25건 | 알림 화면 열기 | 최근 것부터, 오늘·1일 전·2일 전 묶음, `size=20`로 페이징(`hasNext`). 이벤트 `notification_list_viewed`(`unread_count`) | A, E, V | 확정 | P0 | E68 |
 | NOTI-17 | 44 | 안 읽은 알림 3건 | 목록 호출 | **불러온 순간 모두 읽음**이 된다. 직후 요약의 `unreadCount`가 0. 개별 읽음·모두 읽음 버튼과 별도 읽음 API는 없다 | A, E | 확정 | P0 | |
-| NOTI-18 | 44 | 알림 25건, 2페이지 | 첫 페이지만 호출 | 첫 페이지만 불러와도 2페이지에 있는 것까지 안 읽은 알림이 **모두** 읽음이 된다(목록 API가 페이지를 읽기 전에 전체를 읽음 처리). 직후 요약의 `unreadCount`가 0 | A | 확정 | P1 | |
-| NOTI-19 | 44 | 알림 화면 | 회색 글자 | 회색은 읽음 표시가 아니라 글자 색이다 | E | 확정 | P2 | #110 |
+| NOTI-18 | 44 | 미읽음 알림 21건 이상 | 첫 페이지 호출 → 새 알림 도착 → 같은 `openedAt`으로 2페이지 호출 | 첫 페이지 직후 기존 알림은 모두 읽음이고 요약의 `unreadCount`는 0. 이후 도착한 알림은 2페이지 목록에 섞이지 않고 미읽음으로 남음 | A | 확정 | P1 | #635 |
+| NOTI-19 | 44 | 안 읽은 알림 21건 이상과 읽은 알림 혼합 | 알림 화면 열기 → 2페이지 스크롤 → 나갔다가 다시 열기 | 첫 방문 모든 페이지에서 열기 전 미읽음은 진한 글자·점, 이미 읽은 알림은 회색(text/disabled). 재방문하면 앞선 방문에서 읽은 알림은 모두 회색이고 그 뒤 도착한 알림은 진하게 표시 | A, E | 확정 | P1 | 피그마 p6-알람, #635 |
 | NOTI-20 | 44 | 소비기한 알림 항목 | 누름 | **누르는 동작이 없다** | E | 확정 | P1 | |
 | NOTI-21 | 44 | `MEAL_PLAN_COMPLETED` 알림 | 누름 | p5 달력에서 그 식단표 시작일을 연다(`mealPlanId`가 있는 알림만). 소비기한 알림은 `mealPlanId` null | A, E | 확정 | P0 | MEAL-02 |
 | NOTI-22 | 44 | `MEAL_PLAN_FAILED` 알림 | 누름 | 식단표 생성 설정 화면으로 이동 | E | 확정 | P0 | MEAL-13 |

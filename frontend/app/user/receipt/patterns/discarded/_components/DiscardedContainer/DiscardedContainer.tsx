@@ -1,9 +1,12 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+
 import { Button } from "@/components/Button/Button";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { GroupHeader } from "@/components/GroupHeader/GroupHeader";
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
+import { LoadMore } from "@/components/LoadMore/LoadMore";
 import { ResultState } from "@/components/ResultState/ResultState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
@@ -17,6 +20,11 @@ import { useDiscardedItemsQuery } from "@/lib/queries/expenses";
 import { type DiscardedMonth, patternMonths } from "../../../_lib/patterns";
 
 import styles from "./DiscardedContainer.module.css";
+
+/** 한 번에 더 그리는 줄 수. 서버는 그 달 목록을 한 번에 주고(API 72, 페이지 없음) 화면만 나눠 그린다(#561) */
+const PAGE_SIZE = 50;
+/** 다음 줄을 붙이기 전에 스피너를 보여 주는 시간(ms). 서버 목록처럼 "더 불러온다"는 걸 알 수 있게 한다 */
+const APPEND_DELAY_MS = 400;
 
 type DiscardedContainerProps = {
   /** 실제 화면(/user/receipt/patterns/discarded)에서 켠다. 켜면 그 달 버린 식재료(API 72)를 서버에서 불러오고, 꺼 두면 아래 값(미리보기)만 쓴다 */
@@ -32,6 +40,9 @@ type DiscardedContainerProps = {
  * 금액 = 가격 × 버린 양 ÷ 처음 양(domain-rules 2). 나의 소비(p3.4)의 "N월 버린 식비"를 누르면 온다.
  * 상태: 기본 / 불러오는 중 / 그 달에 버린 재료 없음(빈 달은 200에 빈 목록) / 불러오기 실패.
  * 오늘 날짜는 서버와 같은 KST 날짜(todayInKst)로, 브라우저에서만 읽는다(cacheComponents).
+ * 목록은 처음 50줄만 그리고, 스크롤이 끝에 닿으면 스피너를 잠깐(0.4초) 보인 뒤 50줄씩 더 그린다
+ * (#561, 수천 건이면 이미지·DOM이 너무 많아짐).
+ * 합계 금액과 "버린 재료 N"은 그 달 전체 기준이고, 달이 바뀌면 다시 50줄부터 그린다.
  */
 export function DiscardedContainer({
   live = false,
@@ -45,6 +56,27 @@ export function DiscardedContainer({
   const query = useDiscardedItemsQuery({ month: requestMonth, enabled: today !== null });
   const discarded = live ? query.data : previewDiscarded;
   const loadError = live && !query.data ? query.error : null;
+  // 그린 줄 수는 달마다 따로 센다. 다른 달이면 처음 50줄부터
+  const [shown, setShown] = useState({ month: "", count: PAGE_SIZE });
+  const visibleCount = discarded && shown.month === discarded.month ? shown.count : PAGE_SIZE;
+  const visibleItems = discarded ? discarded.items.slice(0, visibleCount) : [];
+  const [isAppending, setIsAppending] = useState(false);
+  const appendTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(appendTimer.current), []);
+  const showMore = () =>
+    new Promise<void>((resolve) => {
+      if (!discarded || isAppending) {
+        resolve();
+        return;
+      }
+      const next = { month: discarded.month, count: visibleCount + PAGE_SIZE };
+      setIsAppending(true);
+      appendTimer.current = window.setTimeout(() => {
+        setShown(next);
+        setIsAppending(false);
+        resolve();
+      }, APPEND_DELAY_MS);
+    });
 
   if (loadError) {
     return (
@@ -82,13 +114,14 @@ export function DiscardedContainer({
                 </EmptyState>
               )}
               <ul className={styles.items}>
-                {discarded.items.map((item, index) => (
+                {visibleItems.map((item, index) => (
                   // 버린 기록 id가 화면 값에 없다(API 미정). 목록 순서는 바뀌지 않는다
 
                   <li key={index}>
                     <IngredientRow
                       name={item.name}
                       imageSrc={getCategoryImage(item.categoryCode)}
+                      imageFrame="square"
                       description={`${formatMonthDay(item.discardedOn)} 버림`}
                       trailing={
                         item.amount === null || item.amount === undefined ? (
@@ -101,6 +134,14 @@ export function DiscardedContainer({
                   </li>
                 ))}
               </ul>
+              <LoadMore
+                query={{
+                  hasNextPage: visibleCount < discarded.items.length,
+                  isFetchingNextPage: isAppending,
+                  isFetchNextPageError: false,
+                  fetchNextPage: showMore,
+                }}
+              />
             </section>
           </>
         ) : (
@@ -108,8 +149,8 @@ export function DiscardedContainer({
           <div className={styles.skeleton}>
             <Skeleton width="7rem" height="1.25rem" />
             <Skeleton width="6rem" height="1.875rem" />
-            <Skeleton width="100%" height="2.25rem" />
-            <Skeleton width="100%" height="2.25rem" />
+            <Skeleton width="100%" height="4.125rem" />
+            <Skeleton width="100%" height="4.125rem" />
           </div>
         )}
       </main>

@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
+import com.remake.share.domain.SharedRecipe;
 import com.remake.share.domain.SharedRecipeReportReason;
 import com.remake.share.domain.SharedRecipeReportResult;
 import com.remake.share.domain.SharedRecipeReportStatus;
@@ -29,7 +30,8 @@ public interface LoadAdminSharedRecipeReportPort {
 	record ReportedPostRow(Long sharedRecipeId, String title, long reportCount, LocalDateTime lastReportedAt,
 			long pendingCount, Long authorId, long authorViolationCount, SharedRecipeReportResult latestResult,
 			LocalDateTime latestHandledAt, Long latestHandledBy, Integer sanctionLevel,
-			UserSanctionPolicy.Type sanctionType) { }
+			UserSanctionPolicy.Type sanctionType, SharedRecipe.Status status, String imageKey,
+			LocalDateTime editedAt) { }
 
 	record ReasonRow(Long sharedRecipeId, SharedRecipeReportReason reason, long count) { }
 

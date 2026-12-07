@@ -21,7 +21,7 @@ final class EventPropertyValues {
 			// test: 1·2차 테스트용 고정 계정(AuthProvider.TEST). 지표에서 빼려면 provider로 거른다.
 			Map.entry("provider", Set.of("kakao", "naver", "google", "test")),
 			Map.entry("deletion_method", Set.of("email_code", "reauth")),
-			Map.entry("end_reason", Set.of("canceled", "account_deleted")),
+			Map.entry("end_reason", Set.of("canceled", "account_deleted", "account_banned")),
 			Map.entry("limit_feature", Set.of("recipe", "meal_plan")),
 			Map.entry("onboarding_step", Set.of("household", "allergy")),
 			Map.entry("setting_key", Set.of("household_size", "recipe_supplement", "notification")),

@@ -88,8 +88,9 @@ class MealPlanNotificationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 식단표_실패_알림은_mealPlanId가_없고_사유_문구를_쓴다() throws Exception {
-		createMealPlanNotificationUseCase.notifyMealPlanFailed(me, MealPlanFailReason.NO_INGREDIENTS);
+	void 식단표_실패_알림은_mealPlanId와_사유_문구를_쓴다() throws Exception {
+		Long mealPlanId = insertMealPlan();
+		createMealPlanNotificationUseCase.notifyMealPlanFailed(me, mealPlanId, MealPlanFailReason.NO_INGREDIENTS);
 		awaitEventWrites();
 
 		mockMvc.perform(as(me, get("/api/v1/user/notifications")))
@@ -98,7 +99,12 @@ class MealPlanNotificationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.content[0].type").value("MEAL_PLAN_FAILED"))
 				.andExpect(jsonPath("$.content[0].message")
 						.value("냉장고 재료가 부족해 식단표를 만들지 못했어요. 생성 횟수는 차감되지 않았어요"))
-				.andExpect(jsonPath("$.content[0].mealPlanId").value(org.hamcrest.Matchers.nullValue()));
+				.andExpect(jsonPath("$.content[0].mealPlanId").value(mealPlanId.intValue()));
+
+		mockMvc.perform(as(me, get("/api/v1/user/notifications/summary")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.latestType").value("MEAL_PLAN_FAILED"))
+				.andExpect(jsonPath("$.latestMealPlanId").value(mealPlanId.intValue()));
 
 		Integer sent = jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM events WHERE event_name = 'notification_sent' AND user_id = ?",

@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import com.jayway.jsonpath.JsonPath;
 import com.remake.global.web.LoginUserIdArgumentResolver;
 import com.remake.support.IntegrationTestSupport;
 
@@ -33,10 +34,15 @@ class NotificationApiTest extends IntegrationTestSupport {
 
 	private void insertNotification(Long userId, String type, String message, LocalDateTime createdAt,
 			LocalDateTime readAt) {
+		insertNotification(userId, type, message, createdAt, readAt, null);
+	}
+
+	private void insertNotification(Long userId, String type, String message, LocalDateTime createdAt,
+			LocalDateTime readAt, Long mealPlanId) {
 		jdbcTemplate.update("""
-				INSERT INTO notifications (user_id, type, message, read_at, created_at)
-				VALUES (?, ?, ?, ?, ?)
-				""", userId, type, message, readAt, createdAt);
+				INSERT INTO notifications (user_id, type, message, read_at, created_at, meal_plan_id)
+				VALUES (?, ?, ?, ?, ?, ?)
+				""", userId, type, message, readAt, createdAt, mealPlanId);
 	}
 
 	@Test
@@ -49,13 +55,36 @@ class NotificationApiTest extends IntegrationTestSupport {
 	void 알림이_없으면_요약은_빈_값이다() throws Exception {
 		mockMvc.perform(as(me, get(BASE + "/summary")))
 				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.latestId").doesNotExist())
 				.andExpect(jsonPath("$.latestMessage").doesNotExist())
+				.andExpect(jsonPath("$.latestType").doesNotExist())
+				.andExpect(jsonPath("$.latestMealPlanId").doesNotExist())
 				.andExpect(jsonPath("$.unreadCount").value(0))
 				.andExpect(jsonPath("$.unreadMessages.length()").value(0));
 	}
 
 	@Test
-	void 요약은_최근_문구와_안_읽은_수와_안_읽은_문구를_돌려준다() throws Exception {
+	void 요약은_최근_알림_식별자와_문구와_안_읽은_수를_돌려준다() throws Exception {
+		LocalDateTime t0 = LocalDateTime.now(clock);
+		insertNotification(me, "EXPIRED", "오래된", t0, t0);
+		clock.advance(Duration.ofMinutes(1));
+		LocalDateTime t1 = LocalDateTime.now(clock);
+		insertNotification(me, "EXPIRY_SOON", "최신 임박", t1, null);
+		insertNotification(other, "EXPIRED", "남의것", t1, null);
+
+		mockMvc.perform(as(me, get(BASE + "/summary")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.latestMessage").value("최신 임박"))
+				.andExpect(jsonPath("$.latestType").value("EXPIRY_SOON"))
+				.andExpect(jsonPath("$.latestMealPlanId").doesNotExist())
+				.andExpect(jsonPath("$.latestId").isNumber())
+				.andExpect(jsonPath("$.unreadCount").value(1))
+				.andExpect(jsonPath("$.unreadMessages.length()").value(1))
+				.andExpect(jsonPath("$.unreadMessages[0]").value("최신 임박"));
+	}
+
+	@Test
+	void 요약은_안_읽은_문구와_최신_type을_함께_돌려준다() throws Exception {
 		LocalDateTime t0 = LocalDateTime.now(clock);
 		insertNotification(me, "EXPIRED", "오래된", t0, t0);
 		clock.advance(Duration.ofMinutes(1));
@@ -69,10 +98,30 @@ class NotificationApiTest extends IntegrationTestSupport {
 		mockMvc.perform(as(me, get(BASE + "/summary")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.latestMessage").value("완료"))
+				.andExpect(jsonPath("$.latestType").value("MEAL_PLAN_COMPLETED"))
+				.andExpect(jsonPath("$.latestId").isNumber())
 				.andExpect(jsonPath("$.unreadCount").value(2))
 				.andExpect(jsonPath("$.unreadMessages.length()").value(2))
 				.andExpect(jsonPath("$.unreadMessages[0]").value("완료"))
 				.andExpect(jsonPath("$.unreadMessages[1]").value("임박1"));
+	}
+
+	@Test
+	void 요약의_식단표_완성_알림은_type과_mealPlanId를_준다() throws Exception {
+		LocalDateTime t0 = LocalDateTime.now(clock);
+		Long mealPlanId = jdbcTemplate.queryForObject("""
+				INSERT INTO meal_plans (user_id, start_date, purpose, meal_types, servings, generated_days, status, created_at, updated_at)
+				VALUES (?, ?, 'BALANCED', 'BREAKFAST,LUNCH,DINNER', 2, 5, 'COMPLETED', ?, ?)
+				RETURNING id
+				""", Long.class, me, t0.toLocalDate(), t0, t0);
+		insertNotification(me, "MEAL_PLAN_COMPLETED", "11월 24일부터 5일치 식단표가 완성됐어요", t0, null, mealPlanId);
+
+		mockMvc.perform(as(me, get(BASE + "/summary")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.latestType").value("MEAL_PLAN_COMPLETED"))
+				.andExpect(jsonPath("$.latestMealPlanId").value(mealPlanId))
+				.andExpect(jsonPath("$.unreadCount").value(1))
+				.andExpect(jsonPath("$.unreadMessages.length()").value(1));
 	}
 
 	@Test
@@ -87,7 +136,9 @@ class NotificationApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.unreadCount").value(6))
 				.andExpect(jsonPath("$.unreadMessages.length()").value(5))
 				.andExpect(jsonPath("$.unreadMessages[0]").value("미읽음6"))
-				.andExpect(jsonPath("$.unreadMessages[4]").value("미읽음2"));
+				.andExpect(jsonPath("$.unreadMessages[4]").value("미읽음2"))
+				.andExpect(jsonPath("$.latestType").value("EXPIRY_SOON"))
+				.andExpect(jsonPath("$.latestId").isNumber());
 	}
 
 	@Test
@@ -104,7 +155,9 @@ class NotificationApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.content[0].message").value("두번째"))
 				.andExpect(jsonPath("$.content[0].type").value("EXPIRY_SOON"))
 				.andExpect(jsonPath("$.content[0].mealPlanId").value(org.hamcrest.Matchers.nullValue()))
+				.andExpect(jsonPath("$.content[0].read").value(false))
 				.andExpect(jsonPath("$.content[1].message").value("첫번째"))
+				.andExpect(jsonPath("$.content[1].read").value(false))
 				.andExpect(jsonPath("$.page").value(0))
 				.andExpect(jsonPath("$.size").value(20))
 				.andExpect(jsonPath("$.totalElements").value(2))
@@ -118,6 +171,26 @@ class NotificationApiTest extends IntegrationTestSupport {
 		mockMvc.perform(as(me, get(BASE + "/summary")))
 				.andExpect(jsonPath("$.unreadCount").value(0))
 				.andExpect(jsonPath("$.latestMessage").value("두번째"));
+	}
+
+	@Test
+	void 목록의_read는_이번에_열기_전_읽음_여부이고_다시_열면_모두_읽음이다() throws Exception {
+		LocalDateTime t0 = LocalDateTime.now(clock);
+		insertNotification(me, "EXPIRED", "읽은것", t0, t0);
+		clock.advance(Duration.ofMinutes(1));
+		insertNotification(me, "EXPIRY_SOON", "새것", LocalDateTime.now(clock), null);
+
+		mockMvc.perform(as(me, get(BASE)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].message").value("새것"))
+				.andExpect(jsonPath("$.content[0].read").value(false))
+				.andExpect(jsonPath("$.content[1].message").value("읽은것"))
+				.andExpect(jsonPath("$.content[1].read").value(true));
+
+		mockMvc.perform(as(me, get(BASE)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].read").value(true))
+				.andExpect(jsonPath("$.content[1].read").value(true));
 	}
 
 	@Test
@@ -154,5 +227,78 @@ class NotificationApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.content.length()").value(1))
 				.andExpect(jsonPath("$.content[0].message").value("첫번째"))
 				.andExpect(jsonPath("$.hasNext").value(false));
+	}
+
+	@Test
+	void 다음_페이지는_첫_방문에서_미읽음_표시를_유지하고_재방문하면_읽음으로_보인다() throws Exception {
+		LocalDateTime now = LocalDateTime.now(clock);
+		for (int i = 1; i <= 21; i++) {
+			insertNotification(me, "EXPIRY_SOON", "미읽음" + i, now.minusSeconds(i), null);
+		}
+		insertNotification(me, "EXPIRED", "이미 읽음", now.minusMinutes(1), now.minusSeconds(1));
+		insertNotification(other, "EXPIRED", "다른 회원의 미읽음", now, null);
+
+		String firstResponse = mockMvc.perform(as(me, get(BASE)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].read").value(false))
+				.andExpect(jsonPath("$.hasNext").value(true))
+				.andReturn().getResponse().getContentAsString();
+		String openedAt = JsonPath.read(firstResponse, "$.openedAt");
+
+		mockMvc.perform(as(me, get(BASE + "/summary")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.unreadCount").value(0));
+		mockMvc.perform(as(other, get(BASE + "/summary")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.unreadCount").value(1));
+		mockMvc.perform(as(me, get(BASE).param("page", "1").param("openedAt", openedAt)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.openedAt").value(openedAt))
+				.andExpect(jsonPath("$.content[0].message").value("미읽음21"))
+				.andExpect(jsonPath("$.content[0].read").value(false))
+				.andExpect(jsonPath("$.content[1].read").value(true));
+
+		// 서버 시계가 같은 시각을 가리켜도 새 방문 기준은 이전에 저장한 read_at보다 커야 한다.
+		String reopenResponse = mockMvc.perform(as(me, get(BASE)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].read").value(true))
+				.andReturn().getResponse().getContentAsString();
+		String reopenedAt = JsonPath.read(reopenResponse, "$.openedAt");
+		assertThat(reopenedAt).isNotEqualTo(openedAt);
+		mockMvc.perform(as(me, get(BASE).param("page", "1").param("openedAt", reopenedAt)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].read").value(true))
+				.andExpect(jsonPath("$.content[1].read").value(true));
+	}
+
+	@Test
+	void 다음_페이지는_방문_중_새로_온_알림을_첫_방문에_넣거나_읽음_처리하지_않는다() throws Exception {
+		LocalDateTime now = LocalDateTime.now(clock);
+		insertNotification(me, "EXPIRY_SOON", "이전 알림", now.minusSeconds(1), null);
+		insertNotification(me, "MEAL_PLAN_FAILED", "가장 최근 알림", now, null);
+		String firstResponse = mockMvc.perform(as(me, get(BASE).param("size", "1")))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		String openedAt = JsonPath.read(firstResponse, "$.openedAt");
+
+		clock.advance(Duration.ofSeconds(1));
+		insertNotification(me, "EXPIRY_SOON", "스크롤 중 새 알림", LocalDateTime.now(clock), null);
+		mockMvc.perform(as(me, get(BASE).param("page", "1").param("size", "1").param("openedAt", openedAt)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalElements").value(2))
+				.andExpect(jsonPath("$.content[0].message").value("이전 알림"))
+				.andExpect(jsonPath("$.content[0].read").value(false));
+		// 이전 클라이언트가 openedAt 없이 다음 페이지를 불러와도 읽음 처리는 하지 않는다.
+		mockMvc.perform(as(me, get(BASE).param("page", "1").param("size", "1")))
+				.andExpect(status().isOk());
+		mockMvc.perform(as(me, get(BASE + "/summary")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.unreadCount").value(1));
+
+		mockMvc.perform(as(me, get(BASE)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].message").value("스크롤 중 새 알림"))
+				.andExpect(jsonPath("$.content[0].read").value(false))
+				.andExpect(jsonPath("$.content[1].read").value(true));
 	}
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 
 import { GalleryIcon } from "@solar-icons/react/linear";
@@ -131,7 +132,11 @@ function PendingReportTable({ items }: PendingReportTableProps) {
               {items.map((item) => (
                 <tr key={item.sharedRecipeId} className={styles.row}>
                   <td>
-                    <TitleCell sharedRecipeId={item.sharedRecipeId} title={item.title} />
+                    <TitleCell
+                      sharedRecipeId={item.sharedRecipeId}
+                      title={item.title}
+                      imageUrl={item.imageUrl}
+                    />
                   </td>
                   <td className={styles.numeric}>{item.reportCount}건</td>
                   <td>
@@ -197,7 +202,11 @@ function DoneReportTable({ items }: DoneReportTableProps) {
             {items.map((item) => (
               <tr key={item.sharedRecipeId} className={styles.row}>
                 <td>
-                  <TitleCell sharedRecipeId={item.sharedRecipeId} title={item.title} />
+                  <TitleCell
+                    sharedRecipeId={item.sharedRecipeId}
+                    title={item.title}
+                    imageUrl={item.imageUrl}
+                  />
                 </td>
                 <td className={styles.numeric}>{item.reportCount}건</td>
                 <td>
@@ -218,11 +227,31 @@ function DoneReportTable({ items }: DoneReportTableProps) {
 }
 
 /** 글 제목 칸. 칸 전체를 눌러 상세로 간다(stretched link). 키보드는 제목 링크로 고른다 */
-function TitleCell({ sharedRecipeId, title }: { sharedRecipeId: number; title: string }) {
+function TitleCell({
+  sharedRecipeId,
+  title,
+  imageUrl,
+}: {
+  sharedRecipeId: number;
+  title: string;
+  imageUrl: string | null;
+}) {
   return (
     <div className={styles.titleCell}>
       <span className={styles.thumb} aria-hidden="true">
-        <GalleryIcon className={styles.thumbIcon} />
+        {imageUrl ? (
+          // 공유 사진은 로그인 쿠키가 필요한 API라 Next 이미지 최적화를 거치지 않는다
+          <Image
+            src={imageUrl}
+            alt=""
+            width={40}
+            height={40}
+            unoptimized
+            className={styles.thumbImage}
+          />
+        ) : (
+          <GalleryIcon className={styles.thumbIcon} />
+        )}
       </span>
       <Link href={`${ADMIN_PATHS.reports}/${sharedRecipeId}`} className={styles.titleLink}>
         {title}

@@ -240,6 +240,7 @@ class SharedRecipeEditingApiTest extends IntegrationTestSupport {
 		LocalDateTime accountNow = LocalDateTime.now(clock);
 		jdbcTemplate.update("INSERT INTO user_sanctions(user_id,shared_recipe_id,level,type,starts_at,ends_at,admin_id,created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
 				accountOwner, accountId, 3, "ACCOUNT_BAN", accountNow, accountNow.plusDays(7), accountAdmin, accountNow);
+		evictAccountBanCache(accountOwner);
 		Cookie access = new Cookie("ACCESS_TOKEN", jwtTokens.issueAccessToken(accountOwner, UserRole.USER));
 		mockMvc.perform(request(accountId, "수정", null).cookie(access))
 				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));

@@ -25,9 +25,9 @@
 | 알림 종류 | 소비기한 임박(EXPIRY_SOON), 기한 지난 재료(EXPIRED), 식단표 완성(MEAL_PLAN_COMPLETED), 식단표 생성 실패(MEAL_PLAN_FAILED) 네 가지 | 확정 |
 | 알림 문구 | "OO의 소비기한이 얼마 남지 않았어요. 제품의 포장지에서 사용 기한을 확인해 주세요", "기한이 지난 재료 N개가 있어요. 냉장고를 확인해 주세요". 식단표(05): "11월 24일부터 5일치 식단표가 완성됐어요"(제안), "식단표를 만들지 못했어요. 잠시 후 다시 만들어 주세요. 생성 횟수는 차감되지 않았어요", "냉장고 재료가 부족해 식단표를 만들지 못했어요. 생성 횟수는 차감되지 않았어요" | 확정 / 완성 문구는 제안 |
 | 채널 | 앱 안에서만(상단 알림 띠·알림 화면). 기기 푸시 없음 | 확정 |
-| 알림 띠 | 모든 탭 화면 상단에 최신 알림 문구 + 안 읽은 개수 빨간 숫자. 안 읽은 알림이 2건 이상이면 최신 최대 5건을 세로 페이드로 순환(API 43 `unreadMessages`). 누르면 알림 화면 | 확정 |
-| 알림 화면 | 오늘·1일 전·2일 전 묶음. 소비기한 알림 항목은 누르는 동작 없음. 식단표 완성 알림은 p5에서 그 식단표 시작일, 실패 알림은 식단표 생성 설정 화면으로 이동. 회색 글자는 읽음 표시가 아니라 글자 색 | 확정 |
-| 읽음 처리 | 알림 화면을 열면 모두 읽음. 개별 읽음·모두 읽음 버튼 없음 | 확정 |
+| 알림 띠 | 모든 탭 화면 상단에 최신 알림 문구 + 안 읽은 개수 빨간 숫자. 안 읽은 알림이 2건 이상이면 최신 최대 5건을 세로 페이드로 순환(API 43 `unreadMessages`). 식단표 생성 감시는 같은 요약의 `latestId`/`latestType`/`latestMealPlanId`로 완성·실패를 판정. 누르면 알림 화면 | 확정 |
+| 알림 화면 | 오늘·1일 전·2일 전 묶음. 소비기한 알림 항목은 누르는 동작 없음. 식단표 완성 알림은 p5에서 그 식단표 시작일, 실패 알림은 식단표 생성 설정 화면으로 이동. 이번에 열기 전에 이미 읽은 알림(API 44 `read`)은 점·글자를 회색(text/disabled)으로, 안 읽은 알림은 진하게(2026-12-06 사용자 결정, 피그마 p6-알람) | 확정 |
+| 읽음 처리 | 첫 페이지를 열면 그 시점까지 도착한 알림을 모두 읽음으로 처리. 다음 페이지는 같은 방문 기준으로 조회만 함. 개별 읽음·모두 읽음 버튼 없음 | 확정 |
 | 빈 화면 | 알림 0건: "현재 알림이 없어요" (p6-알람-빈 리스트) | 확정 |
 | 임박 기준 | 소비기한이 오늘~3일 뒤(D-3~D-DAY)인 재료는 그동안 매일 재료마다 한 건. 냉장고 화면에서 D-DAY는 "위험"이지만 알림은 "임박"(의도한 차이) | 확정 |
 | 기한 지남 | 기한 지난 재료는 하루 한 건으로 묶어 개수로 알림. 기한 지남 이벤트는 처음 찾았을 때 한 번 | 확정 |
@@ -54,7 +54,7 @@
 | 제재 겹침 | 새 제재는 처리 시각부터 시작(이전 제재에 이어 붙이지 않음). 현재 제재는 끝나지 않은 행 중 가장 높은 단계. 4차(영구) 이후 위반은 글만 숨김·삭제하고 제재 행은 더 만들지 않음 | 확정(11/26 PR #292 리뷰) |
 | 같은 작성자 동시 처리 | 처리할 때 작성자(users 행)를 잠그고 단계를 정함. `user_sanctions`의 UK(user_id+level)가 마지막 안전장치 | 확정(11/26 PR #292 리뷰) |
 | 동시 처리 | 다른 운영자가 먼저 처리했으면 "이미 처리한 신고" 안내 후 목록을 새로 불러옴(409) | 확정 |
-| 계정 제한 | 운영자가 직접 정지·해제하는 기능은 없고 제재로만 걸림. 유효 ACCOUNT_BAN이면 인증 API를 ACCOUNT_SUSPENDED로 막음(#448 A, 허용 목록 있음). 제재 중인 사용자가 앱에서 보는 화면은 추가될 페이지 15번 | 확정 / 앱 화면은 보류 |
+| 계정 제한 | 운영자가 직접 정지·해제하는 기능은 없고 제재로만 걸림. 유효 ACCOUNT_BAN이면 인증 API를 ACCOUNT_SUSPENDED로 막음(#448 A, 허용 목록 있음). ACCOUNT_BAN 적용 시 미종료 구독은 즉시 종료(#547): 7일·혜택 미사용이면 전액 환불(E89), 아니면 E88 `account_banned`. 제재 중인 사용자가 앱에서 보는 화면은 추가될 페이지 15번 | 확정 / 앱 화면은 보류 |
 | 횟수 조정 | 운영자가 회원별 보상 생성 횟수를 늘리거나 줄임. 사유 필수, 조정 이력에 남음. 남은 보상보다 많이 줄일 수 없음. 계정 정지·탈퇴 회원은 조정 불가(API 70 `QUOTA_ADJUST_NOT_ALLOWED`, #482). `FORBIDDEN`은 비 ADMIN 접근용 | 확정 |
 | 숨김·삭제 | 숨긴(HIDDEN)·삭제한(DELETED) 공유 레시피는 공유 목록·랭킹·보상에서 빠짐. 이미 준 주간 보상은 회수하지 않음. 그 글을 저장한 사용자의 저장 목록은 원본 레시피라 그대로 보임(공유 상세로는 못 들어감) | 확정(보상·저장은 11/26 PR #292 리뷰) |
 | 랭킹·보상 조회 | 주간 TOP 3와 지급 이력만 보여 줌. 저장 수 0인 레시피는 보상 없음 | 확정 |
@@ -65,8 +65,8 @@
 
 | 번호 | 메서드 | 경로 | 설명 | 요청 | 응답 | 관련 테이블 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 43 | GET | `/user/notifications/summary` | 가장 최근 알림 문구, 안 읽은 수, 안 읽은 문구 최대 5건(띠 페이드용) | `-` | `200 { latestMessage, unreadCount, unreadMessages: string[] }` | notifications |
-| 44 | GET | `/user/notifications` | 알림 목록(최근 것부터). 종류 EXPIRY_SOON·EXPIRED·MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED. 소비기한 알림은 누르는 동작 없음, 식단표 완성은 p5 시작일(`mealPlanId`), 실패는 생성 설정 화면. 이 목록을 불러오면 안 읽은 알림이 모두 읽음이 됨(따로 읽음 처리 API 없음, API 답 4) | `?page=0&size=20` | `200 { content: [{ id, type, message, mealPlanId, createdAt }], page, size, totalElements, hasNext }`(`mealPlanId`는 MEAL_PLAN_COMPLETED만, 나머지는 null) | notifications |
+| 43 | GET | `/user/notifications/summary` | 가장 최근 알림(id·문구·type·완성·실패 시 mealPlanId), 안 읽은 수, 안 읽은 문구 최대 5건(띠 페이드·식단표 감시용) | `-` | `200 { latestId, latestMessage, latestType, latestMealPlanId, unreadCount, unreadMessages: string[] }` (`latestMealPlanId`는 `MEAL_PLAN_COMPLETED`·`MEAL_PLAN_FAILED`) | notifications |
+| 44 | GET | `/user/notifications` | 알림 목록(최근 것부터). 종류 EXPIRY_SOON·EXPIRED·MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED. 소비기한 알림은 누르는 동작 없음, 식단표 완성은 p5 시작일(`mealPlanId`), 실패는 생성 설정 화면. 첫 페이지는 `openedAt`까지의 알림을 읽음 처리하고, 후속 페이지는 조회만 한다. 모든 페이지의 `read`는 `openedAt` 전에 읽었는지를 나타낸다(#635) | `?page=0&size=20`. 후속 페이지는 첫 응답의 `openedAt`을 소수 초까지 그대로 전달 | `200 { content: [{ id, type, message, mealPlanId, read, createdAt }], page, size, totalElements, hasNext, openedAt }`(`mealPlanId`는 MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED, 나머지는 null) | notifications |
 
 기기 푸시가 없어 푸시 구독 API는 없어요.
 
@@ -76,9 +76,9 @@
 
 | 번호 | 메서드 | 경로 | 설명 | 요청 | 응답 | 관련 테이블 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 65 | GET | `/admin/reports` | 신고 목록. 같은 글 신고는 한 줄(글 단위), 신고 수 많은 순. `pendingCount`는 사이드 메뉴 숫자 | `?status=PENDING\|DONE&page=0&size=20` | `200 { pendingCount, content: [{ sharedRecipeId, title, reportCount, reasonCounts: [{ reason, count }], lastReportedAt, authorViolationCount, status, result?, sanction?: { level, type, days }, handledAt?, handledBy? }], page, size, totalElements, hasNext }` | shared_recipe_reports, shared_recipes, user_sanctions |
+| 65 | GET | `/admin/reports` | 신고 목록. 같은 글 신고는 한 줄(글 단위), 신고 수 많은 순. `pendingCount`는 사이드 메뉴 숫자. `imageUrl`은 공개(VISIBLE) 글만(상세 API 66과 같음) | `?status=PENDING\|DONE&page=0&size=20` | `200 { pendingCount, content: [{ sharedRecipeId, title, imageUrl?, reportCount, reasonCounts: [{ reason, count }], lastReportedAt, authorViolationCount, status, result?, sanction?: { level, type, days }, handledAt?, handledBy? }], page, size, totalElements, hasNext }` | shared_recipe_reports, shared_recipes, user_sanctions |
 | 66 | GET | `/admin/reports/{sharedRecipeId}` | 신고 상세. 공유 레시피를 사용자에게 보이는 그대로, 신고 목록, 작성자 위반·제재, 위반 처리 때 적용될 다음 제재(4차 이후는 `nextSanction` null) | `-` | `200 { sharedRecipe: { id, title, imageUrl, createdAt, saveCount, recipe(재료·단계·인분·시간) }, status, reports: [{ reportedAt, reason, reporterId }], author: { userId, violationCount, currentSanction? }, nextSanction: { level, type, days(영구면 null) }, handled?: { result, handledAt, handledBy, sanction? } }` | shared_recipes, shared_recipe_reports, recipes, user_sanctions |
-| 67 | PATCH | `/admin/reports/{sharedRecipeId}` | 신고 처리(글 단위). VIOLATION = 글 숨김 + 다음 제재, NO_ISSUE = 그대로, DELETED = 글 삭제 + 위반으로 세어 다음 제재. 대기 신고가 없으면 409 | `{ result: VIOLATION\|NO_ISSUE\|DELETED }` | `200 { result, sanction?: { level, type, endsAt } }` | shared_recipe_reports, shared_recipes, user_sanctions |
+| 67 | PATCH | `/admin/reports/{sharedRecipeId}` | 신고 처리(글 단위). VIOLATION = 글 숨김 + 다음 제재, NO_ISSUE = 그대로, DELETED = 글 삭제 + 위반으로 세어 다음 제재. ACCOUNT_BAN(3·4차)이면 미종료 구독도 즉시 종료(#547; 7일 미사용이면 E89 환불, 아니면 E88 account_banned). 대기 신고가 없으면 409 | `{ result: VIOLATION\|NO_ISSUE\|DELETED }` | `200 { result, sanction?: { level, type, endsAt } }` | shared_recipe_reports, shared_recipes, user_sanctions, subscriptions |
 | 68 | GET | `/admin/users` | 사용자 목록·회원 번호 검색 | `?filter=ALL\|SANCTIONED&userId=&page=0&size=20` | `200 { content: [{ userId, provider, joinedAt, plan, violationCount, sanction?: { type, endsAt }, deletedAt? }], page, size, totalElements, hasNext }` | users, user_sanctions |
 | 69 | GET | `/admin/users/{userId}` | 사용자 상세 패널 | `-` | `200 { userId, provider, joinedAt, deletedAt?, quota: { todayRemaining, rewardRemaining, blocked }, currentSanction?, sanctions: [{ level, type, startsAt, endsAt, sharedRecipeTitle }] }` | users, user_sanctions, usage_logs, generation_quota_grants |
 | 70 | POST | `/admin/users/{userId}/generation-quota-adjustments` | 보상 생성 횟수 늘리기·줄이기. 사유 필수. 줄일 때는 남은 보상보다 많이 줄일 수 없음. 계정 정지·탈퇴 회원은 `QUOTA_ADJUST_NOT_ALLOWED` | `{ delta, reason }` | `201 { rewardRemaining }` | generation_quota_grants |
@@ -94,9 +94,9 @@
 - 알림 받기를 끈 회원(`users.notification_enabled = false`)은 소비기한 알림을 만들지 않아요. 식단표 완성·실패 알림은 끈 회원에게도 만들어요.
 - 식단표 알림은 05의 생성 작업이 끝날 때 만들어요. 완성 알림은 `notifications.meal_plan_id`에 식단표를 연결하고, 누르면 p5에서 그 식단표 시작일을 열어요. 실패 알림은 식단표 생성 설정 화면으로 가요. `notification_sent`(E66)는 식단표 알림에도 보내요(`notification_type` `meal_plan_completed`·`meal_plan_failed`, `batch_count` 1).
 - `ingredient_expired` 이벤트는 기한 지난 재료를 처음 찾았을 때 한 번만 발행해요. `notification_sent`도 이 작업이 발행해요.
-- 알림 목록(API 44)을 불러오면 안 읽은 알림을 모두 읽음으로 바꿔요. 따로 읽음 API는 없어요. 소비기한 알림 항목은 누르는 동작이 없고, 식단표 알림만 이동해요.
+- 알림 목록(API 44)의 첫 페이지를 열면 그때까지 도착한 알림을 모두 읽음으로 바꿔요. 같은 방문에서는 2페이지가 넘어가도 처음 보는 알림은 진하게, 이미 읽었던 알림은 회색으로 보여요. 스크롤 중 도착한 알림은 미읽음으로 남았다가 다음에 열 때 보여요. 소비기한 알림은 누르는 동작이 없고, 식단표 알림은 해당 식단표 화면으로 이동해요.
 - 30일 지난 알림은 매일 새벽 정리 작업이 지워요.
-- 신고 처리(API 67)는 글 단위예요. 그 글의 PENDING 신고를 모두 DONE으로 하고 `result`·`handled_by`·`handled_at`을 기록해요. VIOLATION이면 `shared_recipes.status = HIDDEN`, DELETED면 `DELETED`이고 둘 다 `user_sanctions`에 다음 단계 한 행(1차 SHARE_BAN 7일·2차 SHARE_BAN 30일·3차 ACCOUNT_BAN 30일·4차 ACCOUNT_BAN 영구)을 넣어요. NO_ISSUE면 글·제재 그대로예요. 대기 신고가 없으면 409 `REPORT_ALREADY_HANDLED`예요.
+- 신고 처리(API 67)는 글 단위예요. 그 글의 PENDING 신고를 모두 DONE으로 하고 `result`·`handled_by`·`handled_at`을 기록해요. VIOLATION이면 `shared_recipes.status = HIDDEN`, DELETED면 `DELETED`이고 둘 다 `user_sanctions`에 다음 단계 한 행(1차 SHARE_BAN 7일·2차 SHARE_BAN 30일·3차 ACCOUNT_BAN 30일·4차 ACCOUNT_BAN 영구)을 넣어요. ACCOUNT_BAN이 적용되면 미종료 구독도 같은 처리에서 즉시 종료해요(#547). 결제 후 7일·혜택 미사용이면 토스 취소·E89만 남기고, 아니면 ENDED·`billing_key` 비움·`users.plan` BASIC·E88 `end_reason`=`account_banned`예요. NO_ISSUE면 글·제재 그대로예요. 대기 신고가 없으면 409 `REPORT_ALREADY_HANDLED`예요.
 - 생성 횟수 조정(API 70)은 늘리면 ADMIN_ADJUST 행(`remaining` = `amount`, 한 달 유효)을 만들어요. 줄이면 `amount` 음수·`remaining` 0 행을 남기고, 남은 보상 행에서 기한 가까운 것부터 빼요(남은 보상보다 많이 줄일 수 없음). `delta` 0·잔여 초과 감소는 `INVALID_INPUT`(400)이에요(#481). 계정 정지(유효한 ACCOUNT_BAN)·탈퇴(`deleted_at`) 회원은 `QUOTA_ADJUST_NOT_ALLOWED`(403)이에요(#482). `FORBIDDEN`은 비 ADMIN이 `/api/v1/admin/**`에 들어올 때만 써요.
 - 운영자가 계정을 직접 정지·해제하는 API는 없어요. 제재가 유효한 동안(종료 시각 전이거나 영구) 공유 정지는 공유 글 올리기(51)를 `SHARE_SUSPENDED`(403)로, 계정 정지는 로그인·토큰 갱신과 인증이 필요한 `/user/**`·`/admin/**`(이미 발급된 액세스 토큰 포함)를 `ACCOUNT_SUSPENDED`(403)로 막아요(#231, #448 A: 보호 API마다 `user_sanctions`의 유효 ACCOUNT_BAN 조회). 다만 로그아웃·회원 탈퇴·구독 해지·환불·소유 VISIBLE 공유 글 삭제는 허용 목록이라 막지 않아요. 제재 중인 사용자가 앱에서 보는 화면은 추가될 페이지 15로 보류라 지금은 만들지 않아요.
 

@@ -10,6 +10,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
+import com.remake.share.application.port.in.CheckUserSanctionUseCase;
 import com.remake.share.application.port.in.HandleSharedRecipeReportUseCase;
 import com.remake.share.application.port.out.ManageSharedRecipePort;
 import com.remake.share.application.port.out.ManageSharedRecipeReportPort;
@@ -18,6 +19,7 @@ import com.remake.share.application.port.out.SharedRecipePhotoDeletionPort;
 import com.remake.share.domain.SharedRecipe;
 import com.remake.share.domain.SharedRecipeReportResult;
 import com.remake.share.domain.UserSanctionPolicy;
+import com.remake.subscription.application.port.in.EndSubscriptionForAccountBanUseCase;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +32,8 @@ class SharedRecipeReportHandlingService implements HandleSharedRecipeReportUseCa
 	private final ManageSharedRecipeReportPort reports;
 	private final SharedRecipePhotoDeletionPort pending;
 	private final SharedRecipePhotoDeletionService cleanup;
+	private final CheckUserSanctionUseCase sanctions;
+	private final EndSubscriptionForAccountBanUseCase endSubscriptionForAccountBan;
 	private final Clock clock;
 
 	@Override
@@ -53,6 +57,17 @@ class SharedRecipeReportHandlingService implements HandleSharedRecipeReportUseCa
 		}
 		if (step != null) {
 			reports.saveSanction(post.authorId(), sharedRecipeId, adminId, step, now);
+			// 계정 정지면 같은 트랜잭션에서 구독을 즉시 끊고(#547), 커밋 뒤 정지 캐시를 비운다(#549)
+			if (step.type() == UserSanctionPolicy.Type.ACCOUNT_BAN) {
+				Long authorId = post.authorId();
+				endSubscriptionForAccountBan.endForAccountBan(authorId);
+				TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+					@Override
+					public void afterCommit() {
+						sanctions.evictAccountBanCache(authorId);
+					}
+				});
+			}
 		}
 		applyToPost(post, result, now);
 		reports.markReportsDone(sharedRecipeId, result, adminId, now);

@@ -200,6 +200,20 @@ export function dismissTestRatingPrompt() {
   write({ ...current, ratingPrompt: false });
 }
 
+/**
+ * 테스트 진행 표시(이 기기의 테스트 세션과 이 탭의 /test 진입)를 지운다. 소셜 로그인이 성공했을 때 부른다(#577).
+ * 테스터는 테스트 계정만 쓰므로, 소셜 로그인을 했다면 이 브라우저는 더 이상 테스트 중이 아니다.
+ * 남겨 두면 로그인이 풀리거나 로그아웃할 때 /test로 가고, 버그 신고 버튼이 보인다.
+ */
+export function clearTestSession() {
+  try {
+    sessionStorage.removeItem(ENTERED_KEY);
+  } catch {
+    // 저장소를 못 쓰는 브라우저에서는 표시도 남지 않는다
+  }
+  write(null);
+}
+
 /** 이 기기에서 테스트를 진행 중인지(로그인이 풀렸을 때 /test로 돌려보낼지 정할 때 쓴다) */
 export function hasTestSession(): boolean {
   return getTestSession() !== null;
@@ -231,8 +245,9 @@ export function subscribeTestEntered(listener: () => void) {
 
 /**
  * 이 탭에서 테스트를 진행 중인지: 테스트 세션이 있고(localStorage) 이 탭에서 /test를 열었다(sessionStorage).
- * 테스트 세션은 지우는 곳이 없어 남으므로, 테스트 중에만 화면 동작을 바꾸는 곳(테스트 영수증 첨부, 과제 토스트 등)은
- * 이 값을 본다. 한 번 /test를 써 본 브라우저로 나중에 일반 계정을 써도 바뀌지 않게 한다(#480 리뷰).
+ * 테스트 세션은 소셜 로그인 때(clearTestSession, #577)만 지워지고 그 전까지 브라우저에 남으므로, 테스트 중에만
+ * 화면 동작을 바꾸는 곳(테스트 영수증 첨부, 과제 토스트 등)은 이 값을 본다. 다른 탭에서 /test를 써 본 브라우저로
+ * 일반 화면을 열어도 바뀌지 않게 한다(#480 리뷰).
  */
 export function isTestingInThisTab(): boolean {
   return hasTestSession() && hasTestEntered();

@@ -5,6 +5,7 @@ import { PRIVACY_POLICY } from "@/lib/legal/privacy-policy";
 import { TERMS_OF_SERVICE } from "@/lib/legal/terms-of-service";
 
 import { SplashContainer } from "../../../_components/SplashContainer/SplashContainer";
+import { OAuthCallbackContainer } from "../../../public/auth/callback/[provider]/_components/OAuthCallbackContainer/OAuthCallbackContainer";
 import { LoginContainer } from "../../../public/auth/login/_components/LoginContainer/LoginContainer";
 import { LegalPageContainer } from "../../../public/legal/_components/LegalPageContainer/LegalPageContainer";
 import { AllergiesContainer } from "../../../user/onboarding/allergies/_components/AllergiesContainer/AllergiesContainer";
@@ -13,7 +14,7 @@ import { AccountDeletionContainer } from "../../../user/setting/account-deletion
 import { ExcludedIngredientsContainer } from "../../../user/setting/excluded-ingredients/_components/ExcludedIngredientsContainer/ExcludedIngredientsContainer";
 import { SettingHouseholdContainer } from "../../../user/setting/household/_components/SettingHouseholdContainer/SettingHouseholdContainer";
 import { SettingContainer } from "../../../user/setting/profile/_components/SettingContainer/SettingContainer";
-import { SAMPLE_PROFILE } from "../../../user/setting/profile/_lib/profile";
+import { SAMPLE_PREMIUM_PROFILE, SAMPLE_PROFILE } from "../../../user/setting/profile/_lib/profile";
 import { SubscriptionContainer } from "../../../user/setting/subscription/_components/SubscriptionContainer/SubscriptionContainer";
 import { SAMPLE_SUBSCRIPTION } from "../../../user/setting/subscription/_lib/subscription";
 import type { PreviewState } from "../../_lib/preview";
@@ -62,6 +63,18 @@ export const P1_STATES: PreviewState[] = [
     render: () => <LegalPageContainer document={PRIVACY_POLICY} />,
   },
   {
+    slug: "login-callback",
+    label: "로그인 중 (처음 로그인·온보딩 전, 가운데 스피너)",
+    route: "/public/auth/callback/kakao",
+    render: () => <OAuthCallbackContainer />,
+  },
+  {
+    slug: "login-callback-home",
+    label: "로그인 중 (온보딩을 마친 계정이 로그인한 기기, 냉장고 스켈레톤)",
+    route: "/public/auth/callback/kakao",
+    render: () => <OAuthCallbackContainer initialOpensHome />,
+  },
+  {
     slug: "onboarding-household",
     label: "p1.1-가구원 수",
     route: "/user/onboarding/household",
@@ -96,6 +109,18 @@ export const P1_STATES: PreviewState[] = [
     label: "p1.3-설정",
     route: "/user/setting/profile",
     render: () => <SettingContainer profile={SAMPLE_PROFILE} />,
+  },
+  {
+    slug: "setting-premium",
+    label: "p1.3-설정 (구독 중, 프리미엄 이용권 해지하기)",
+    route: "/user/setting/profile",
+    render: () => <SettingContainer profile={SAMPLE_PREMIUM_PROFILE} />,
+  },
+  {
+    slug: "setting-sitemap",
+    label: "p1.3-사이트맵 드로워",
+    route: "/user/setting/profile",
+    render: () => <SettingContainer profile={SAMPLE_PROFILE} initialSitemapOpen />,
   },
   {
     slug: "setting-loading",
@@ -149,7 +174,9 @@ export const P1_STATES: PreviewState[] = [
     slug: "account-deletion-typing",
     label: "p1.3.3-계정 삭제-포커스 (1자리)",
     route: "/user/setting/account-deletion",
-    render: () => <AccountDeletionContainer defaultDigits={["1", "", "", "", "", ""]} />,
+    render: () => (
+      <AccountDeletionContainer defaultDigits={["1", "", "", "", "", ""]} initialFocusIndex={1} />
+    ),
   },
   {
     slug: "account-deletion-complete",
@@ -158,13 +185,38 @@ export const P1_STATES: PreviewState[] = [
     render: () => <AccountDeletionContainer defaultDigits={["1", "2", "3", "4", "5", "6"]} />,
   },
   {
-    slug: "account-deletion-failed",
-    label: "p1.3.3-계정 삭제-실패 (오류 토스트 3초)",
+    slug: "account-deletion-toast-invalid",
+    label: "p1.3.3-계정 삭제-토스트-틀림",
     route: "/user/setting/account-deletion",
     render: () => (
       <AccountDeletionContainer
         defaultDigits={["1", "2", "3", "4", "5", "6"]}
         defaultErrorCode="DELETION_CODE_INVALID"
+        persistToast
+      />
+    ),
+  },
+  {
+    slug: "account-deletion-toast-expired",
+    label: "p1.3.3-계정 삭제-토스트-만료",
+    route: "/user/setting/account-deletion",
+    render: () => (
+      <AccountDeletionContainer
+        defaultDigits={["1", "2", "3", "4", "5", "6"]}
+        defaultErrorCode="DELETION_CODE_EXPIRED"
+        persistToast
+      />
+    ),
+  },
+  {
+    slug: "account-deletion-toast-locked",
+    label: "p1.3.3-계정 삭제-토스트-횟수 초과",
+    route: "/user/setting/account-deletion",
+    render: () => (
+      <AccountDeletionContainer
+        defaultDigits={["1", "2", "3", "4", "5", "6"]}
+        defaultErrorCode="DELETION_CODE_LOCKED"
+        persistToast
       />
     ),
   },

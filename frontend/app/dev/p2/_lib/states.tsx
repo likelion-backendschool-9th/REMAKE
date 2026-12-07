@@ -34,6 +34,32 @@ export const P2_STATES: PreviewState[] = [
     ),
   },
   {
+    slug: "fridge-use-add",
+    label: "p2-냉장고-재료 담기 (쪽파, 커스텀 재료에 담기)",
+    route: "/user/fridge/ingredients",
+    render: () => (
+      <FridgeContainer
+        ingredients={SAMPLE_INGREDIENTS}
+        notice={SAMPLE_NOTICE}
+        initialUseId={3}
+        initialUseKind="ADD"
+      />
+    ),
+  },
+  {
+    slug: "fridge-use-discard",
+    label: "p2-냉장고-재료 버렸어요 (쪽파)",
+    route: "/user/fridge/ingredients",
+    render: () => (
+      <FridgeContainer
+        ingredients={SAMPLE_INGREDIENTS}
+        notice={SAMPLE_NOTICE}
+        initialUseId={3}
+        initialUseKind="DISCARDED"
+      />
+    ),
+  },
+  {
     slug: "fridge-use-fail",
     label: "p2-냉장고-재료 사용 여부 실패(확인을 누르면 실패 토스트)",
     route: "/user/fridge/ingredients",
@@ -100,6 +126,37 @@ export const P2_STATES: PreviewState[] = [
     label: "p2-냉장고-빈 리스트",
     route: "/user/fridge/ingredients",
     render: () => <FridgeContainer ingredients={[]} notice={SAMPLE_NOTICE} />,
+  },
+  {
+    slug: "fridge-meal-plan-done",
+    label: "p2-냉장고-식단표 완성 토스트",
+    route: "/user/fridge/ingredients",
+    render: () => (
+      <FridgeContainer
+        ingredients={SAMPLE_INGREDIENTS}
+        notice={{
+          message: "11월 24일부터 5일치 식단표가 완성됐어요",
+          unreadCount: 1,
+        }}
+        initialToast={{ variant: "success", message: "식단표가 완성됐어요" }}
+      />
+    ),
+  },
+  {
+    slug: "fridge-meal-plan-fail",
+    label: "p2-냉장고-식단표 실패 토스트",
+    route: "/user/fridge/ingredients",
+    render: () => (
+      <FridgeContainer
+        ingredients={SAMPLE_INGREDIENTS}
+        notice={{
+          message:
+            "식단표를 만들지 못했어요. 잠시 후 다시 만들어 주세요. 생성 횟수는 차감되지 않았어요",
+          unreadCount: 1,
+        }}
+        initialToast={{ variant: "error", message: "식단표를 만들지 못했어요" }}
+      />
+    ),
   },
   {
     slug: "add",

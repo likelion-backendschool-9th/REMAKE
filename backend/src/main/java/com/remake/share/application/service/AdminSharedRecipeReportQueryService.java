@@ -89,8 +89,8 @@ class AdminSharedRecipeReportQueryService implements GetAdminSharedRecipeReports
 
 		return new AdminReportDetail(
 				new AdminReportSharedRecipe(post.id(), post.title(),
-						post.status() == SharedRecipe.Status.VISIBLE
-								? "/api/v1/user/shared-recipe-photos/" + post.id() : null,
+						post.status() == SharedRecipe.Status.VISIBLE && post.imageKey() != null
+								? SharedRecipe.imageUrl(post.id(), post.imageKey(), post.editedAt()) : null,
 						post.createdAt(), saveCount, new AdminReportRecipe(
 								recipe.ingredients().stream().map(i -> new AdminReportIngredient(i.name(), i.amount(), i.unit()))
 										.toList(),
@@ -103,17 +103,21 @@ class AdminSharedRecipeReportQueryService implements GetAdminSharedRecipeReports
 	}
 
 	private AdminReportItem toItem(ReportedPostRow row, List<AdminReportReasonCount> reasons) {
+		String imageUrl = row.status() == SharedRecipe.Status.VISIBLE && row.imageKey() != null
+				? SharedRecipe.imageUrl(row.sharedRecipeId(), row.imageKey(), row.editedAt())
+				: null;
 		boolean pending = row.pendingCount() > 0;
 		if (pending) {
-			return new AdminReportItem(row.sharedRecipeId(), row.title(), row.reportCount(), reasons, row.lastReportedAt(),
-					row.authorViolationCount(), SharedRecipeReportStatus.PENDING, null, null, null, null);
+			return new AdminReportItem(row.sharedRecipeId(), row.title(), imageUrl, row.reportCount(), reasons,
+					row.lastReportedAt(), row.authorViolationCount(), SharedRecipeReportStatus.PENDING, null, null,
+					null, null);
 		}
 		AdminReportSanctionSummary sanction = row.sanctionLevel() == null ? null
 				: new AdminReportSanctionSummary(row.sanctionLevel(), row.sanctionType(),
 						UserSanctionPolicy.step(row.sanctionLevel()).days());
-		return new AdminReportItem(row.sharedRecipeId(), row.title(), row.reportCount(), reasons, row.lastReportedAt(),
-				row.authorViolationCount(), SharedRecipeReportStatus.DONE, row.latestResult(), sanction,
-				row.latestHandledAt(), row.latestHandledBy());
+		return new AdminReportItem(row.sharedRecipeId(), row.title(), imageUrl, row.reportCount(), reasons,
+				row.lastReportedAt(), row.authorViolationCount(), SharedRecipeReportStatus.DONE, row.latestResult(),
+				sanction, row.latestHandledAt(), row.latestHandledBy());
 	}
 
 	private AdminReportSanctionEnd toEnd(SanctionRow row) {

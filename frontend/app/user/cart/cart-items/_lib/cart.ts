@@ -1,5 +1,5 @@
 // 장바구니(p7) 값. 모양은 API 45(GET /user/cart-items) 응답 items 한 줄에서 화면이 쓰는 것만 따랐다.
-// 서버 목록은 페이징이 없다. 그림은 서버 imageUrl 대신 카테고리 기본 이미지를 쓴다.
+// 서버 목록은 페이징이 없다. 그림은 서버 imageUrl을 쓰고, 없으면 카테고리 기본 이미지를 쓴다.
 
 import { z } from "zod";
 
@@ -11,6 +11,7 @@ export type CartItem = {
   recipeTitle: string;
   name: string;
   categoryCode: CategoryCode;
+  imageUrl?: string;
   /** 없으면 "약간"(TO_TASTE) */
   amount: number | null;
   unit: RecipeUnit;
@@ -26,6 +27,7 @@ export type CartGroup = {
   name: string;
   unit: RecipeUnit;
   categoryCode: CategoryCode;
+  imageUrl?: string;
   /** 묶인 줄 수량의 합. 하나라도 없으면 없음("약간") */
   amount: number | null;
   /** 서버 순서(장바구니 id 오름차순) 그대로 */
@@ -50,6 +52,7 @@ export function groupCartItems(items: readonly CartItem[]): CartGroup[] {
         name: item.name,
         unit: item.unit,
         categoryCode: item.categoryCode,
+        imageUrl: item.imageUrl,
         amount: item.amount,
         items: [item],
       });
@@ -77,26 +80,24 @@ export const cartAmountSchema = z.object({
 
 export type CartAmountForm = z.infer<typeof cartAmountSchema>;
 
-/** 마크업 확인용 값(피그마 p7-장바구니-항목 선택과 같음). 미리보기(app/dev)에서만 쓴다 */
+/**
+ * 마크업 확인용 값. 미리보기(app/dev)에서만 쓴다.
+ * 피그마 p7-장바구니-레시피 리스트 펼치기(6293-4911)처럼 목살은 레시피 3개(200g씩, 총 600g)이고,
+ * 마요네즈는 서버가 큰술을 ml로 바꿔 준 값(2큰술 → 30ml, #558)이다.
+ */
 export const SAMPLE_CART_ITEMS: CartItem[] = [
+  { id: 1, recipeTitle: "목살 필라프", name: "목살", categoryCode: "MEAT", amount: 200, unit: "G" },
+  { id: 2, recipeTitle: "제육 볶음", name: "목살", categoryCode: "MEAT", amount: 200, unit: "G" },
   {
-    id: 1,
-    recipeTitle: "간장 목살 리조또",
-    name: "목살",
-    categoryCode: "MEAT",
-    amount: 600,
-    unit: "G",
-  },
-  {
-    id: 2,
-    recipeTitle: "돼지 목살 샌드위치",
+    id: 3,
+    recipeTitle: "목살 가지 볶음밥",
     name: "목살",
     categoryCode: "MEAT",
     amount: 200,
     unit: "G",
   },
   {
-    id: 3,
+    id: 4,
     recipeTitle: "명란마요 오꼬노미야끼",
     name: "양상추",
     categoryCode: "VEGETABLE",
@@ -104,15 +105,15 @@ export const SAMPLE_CART_ITEMS: CartItem[] = [
     unit: "EA",
   },
   {
-    id: 4,
+    id: 5,
     recipeTitle: "명란마요 오꼬노미야끼",
     name: "마요네즈",
     categoryCode: "SEASONING",
-    amount: 2,
-    unit: "TBSP",
+    amount: 30,
+    unit: "ML",
   },
   {
-    id: 5,
+    id: 6,
     recipeTitle: "유자 블루베리 스무디",
     name: "블루베리",
     categoryCode: "FRUIT",

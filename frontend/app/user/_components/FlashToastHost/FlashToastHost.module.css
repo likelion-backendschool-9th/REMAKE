@@ -1,8 +1,8 @@
-/* 화면 안 토스트(예: FridgeContainer .toastArea)와 같은 자리: 아래쪽 16, 앱 폭 안, 누름은 통과 */
+/* 화면 안 토스트(FridgeContainer 등) 한 단 위: 겹쳐 읽히지 않게 쌓는다. 앱 폭 안, 누름은 통과 */
 .toastArea {
   position: fixed;
   right: 0;
-  bottom: calc(var(--space-16) + env(safe-area-inset-bottom));
+  bottom: calc(var(--space-16) + 3.5rem + env(safe-area-inset-bottom));
   left: 0;
   z-index: var(--z-toast);
   width: 100%;

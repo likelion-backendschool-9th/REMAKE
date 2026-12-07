@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 
 import { HeartIcon, MenuDotsVerticalIcon } from "@solar-icons/react/bold";
+import { FlagIcon } from "@solar-icons/react/outline";
 
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
@@ -20,6 +21,7 @@ import { useScreen } from "@/hooks/useScreen";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessageByCode } from "@/lib/error-messages";
 import { type ClientEventProperties, track, trackErrorShown } from "@/lib/events";
+import { CART_REMOVED_TOAST } from "@/lib/queries/cart";
 import {
   useDeleteSharedRecipeMutation,
   useReportSharedRecipeMutation,
@@ -69,11 +71,12 @@ type SharedRecipeDetailContainerProps = {
 };
 
 /**
- * p4.1.4.1 공유 레시피 상세(완전 익명). 서브 헤더(← 제목 ⋮ 신고), 사진, 재료 준비(내 냉장고에 없는 재료는 빨간 테두리),
+ * p4.1.4.1 공유 레시피 상세(완전 익명). 서브 헤더(← 제목 + 오른쪽 깃발 신고, 내 글이면 ⋮ "내 공유 레시피"), 사진, 재료 준비(내 냉장고에 없는 재료는 빨간 테두리),
  * 만드는 방법(읽어 주기 없음, 남이 공유한 글이라 내 레시피 상세·생성 결과에만 둔다), Tips!, 하트 + 저장 수,
  * 아래 "레시피 저장"(부족한 재료는 장바구니로). 저장한 뒤에는 빨간 "저장 해제"로 바뀐다.
- * 하트와 아래 버튼은 같은 동작이다. 다시 누르면 저장 취소(저장 수 -1, 장바구니는 그대로)(domain-rules 7).
+ * 하트와 아래 버튼은 같은 동작이다. 다시 누르면 저장 취소(저장 수 -1). 서버가 그 레시피로 담긴 내 장바구니 행도 지운다(#558).
  * 저장할 때 장바구니에 담긴 재료가 있으면 "부족한 재료 N개를 장바구니에 담았어요" 토스트(0개면 안 띄움).
+ * 저장 취소로 장바구니 행이 지워졌으면 "레시피와 연결된 장바구니 재료를 삭제했어요" 토스트(0개면 남은 토스트만 내림, #559).
  * 작성자(canDelete, p4.1.4.2)는 ⋮가 "내 공유 레시피" 시트(공유 레시피 삭제·수정)이고 하트·아래 저장 버튼은 없다.
  * 삭제 확인 뒤 공개 목록으로 나간다. 수정은 p4.1.4.2.1로 간다.
  * 상태: 기본 / 신고하기 시트 / 저장(하트 빨강, 저장 수 +1) / 저장 시 부족한 재료 토스트 / 스켈레톤(실제 라우트 처음 상태)
@@ -151,8 +154,10 @@ export function SharedRecipeDetailContainer({
     try {
       const result = await saveMutation.mutateAsync(!saved);
       if (saved) {
-        toast.dismiss();
         track("recipe_unsaved", { save_source: "shared" });
+        if (result.cartRemovedCount > 0)
+          toast.show({ variant: "success", message: CART_REMOVED_TOAST });
+        else toast.dismiss();
       } else if (result.cartAddedCount > 0) {
         toast.show({
           variant: "success",
@@ -176,7 +181,8 @@ export function SharedRecipeDetailContainer({
     }
     const nextHref =
       live && sharedRecipeId !== null ? sharedRecipeEditPath(sharedRecipeId) : editHref;
-    if (nextHref) router.push(nextHref);
+    // 상세와 수정은 같은 방문 기록을 쓴다. 저장 후 상세로 돌아와도 이전 상세가 쌓이지 않는다.
+    if (nextHref) router.replace(nextHref);
   };
 
   const handleDeleteConfirm = async () => {
@@ -224,9 +230,10 @@ export function SharedRecipeDetailContainer({
         isTitleLoading={!recipe && !error}
         right={
           !error && recipe ? (
+            // 남의 글은 피그마 신고 깃발(solar flag outline 24), 내 글은 수정·삭제 메뉴라 더보기(⋮ 16)를 둔다
             <IconButton
-              icon={<MenuDotsVerticalIcon />}
-              iconSize={16}
+              icon={canDelete ? <MenuDotsVerticalIcon /> : <FlagIcon />}
+              iconSize={canDelete ? 16 : 24}
               label={canDelete ? "내 공유 레시피" : "신고하기"}
               aria-haspopup="dialog"
               disabled={!recipe || busy}
