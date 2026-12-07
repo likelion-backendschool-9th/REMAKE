@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { StarIcon } from "@solar-icons/react/bold";
@@ -16,6 +16,7 @@ import { formatMonthDay } from "@/lib/format";
 import { IngredientSummary } from "../../../_components/IngredientSummary/IngredientSummary";
 import { recipePath, sharedRecipePath } from "../../../_lib/recipe";
 import {
+  type FavoriteTarget,
   type MySharedRecipeList,
   type MySharedRecipeRow,
   SAVED_RECIPE_VIEW_LABEL,
@@ -41,8 +42,8 @@ type SavedRecipeSectionProps = {
   view?: SavedRecipeView;
   /** 정렬 시트에서 고른 보기(live 모드: URL ?view=에 연결됨) */
   onViewChange?: (view: SavedRecipeView) => void;
-  /** live 모드 즐겨찾기 토글(API 36·37) */
-  onToggleFavorite?: (row: SavedRecipeRow) => void;
+  /** live 모드 즐겨찾기 토글(API 36·37). 공유한 글 줄은 원본 레시피를 넘긴다 */
+  onToggleFavorite?: (target: FavoriteTarget) => void;
   /** 즐겨찾기 요청 중인 레시피 id 집합(행별 중복 클릭 방지) */
   pendingFavoriteIds?: ReadonlySet<number>;
   /** 목록 조회 실패 문구 */
@@ -62,7 +63,8 @@ type SavedRecipeSectionProps = {
  * 레시피 탭 아래 목록(피그마 p4.1 6229-4548): 제목 줄("저장한 레시피 N" + 오른쪽 정렬), 줄(제목·재료 요약·별).
  * 정렬을 누르면 "레시피 정렬" 시트(6229-4773): 최신 저장순(기본)·오래된 순·즐겨찾기·공유한 글 중 하나를 고른다(#323).
  * 저장 목록 줄을 누르면 레시피 상세(p4.1.1), 별은 즐겨찾기 켜고 끄기(API 36·37).
- * 공유한 글은 같은 자리에 내 공유 글을 최신 공유순으로 보이고(제목·공유 날짜, 별 없음), 누르면 공유 상세(p4.1.4.2)로 간다.
+ * 공유한 글은 같은 자리에 내 공유 글을 최신 공유순으로 보이고(제목·공유 날짜), 누르면 공유 상세(p4.1.4.2)로 간다.
+ * 공유한 글 줄의 별은 원본 레시피의 즐겨찾기다. 원본을 저장 목록에 두지 않은 글은 회색 별이고, 누르면 저장과 함께 즐겨찾기된다(#671).
  */
 export function SavedRecipeSection({
   list,
@@ -96,8 +98,10 @@ export function SavedRecipeSection({
   const activeView = view ?? localView;
   const isShared = activeView === "SHARED";
 
-  const isFavorite = (row: SavedRecipeRow) =>
-    isLiveControlled ? row.favorite : (favoriteOverrides.get(row.recipeId) ?? row.favorite);
+  const isFavorite = (target: FavoriteTarget) =>
+    isLiveControlled
+      ? target.favorite
+      : (favoriteOverrides.get(target.recipeId) ?? target.favorite);
 
   // live 모드에서는 서버가 보기대로 걸러·정렬해 내려준 목록을 그대로 쓴다. 미리보기는 샘플을 여기서 거르고 뒤집는다
   const savedRows = isLiveControlled
@@ -112,13 +116,22 @@ export function SavedRecipeSection({
     else setLocalView(nextView);
   };
 
-  const handleToggleFavorite = (row: SavedRecipeRow) => {
+  const handleToggleFavorite = (target: FavoriteTarget) => {
     if (onToggleFavorite) {
-      onToggleFavorite(row);
+      onToggleFavorite(target);
       return;
     }
-    setFavoriteOverrides((prev) => new Map(prev).set(row.recipeId, !isFavorite(row)));
+    setFavoriteOverrides((prev) => new Map(prev).set(target.recipeId, !isFavorite(target)));
   };
+
+  const renderStar = (target: FavoriteTarget, title: string) => (
+    <FavoriteStar
+      title={title}
+      isFavorite={isFavorite(target)}
+      disabled={pendingFavoriteIds?.has(target.recipeId)}
+      onToggle={() => handleToggleFavorite(target)}
+    />
+  );
 
   useEffect(() => {
     if (!hasNextPage || isFetchingNextPage || !hasLoadMore) return;
@@ -163,7 +176,17 @@ export function SavedRecipeSection({
           <>
             <ul className={styles.rows}>
               {isShared
-                ? sharedList?.content.map((row) => <SharedRow key={row.id} row={row} />)
+                ? sharedList?.content.map((row) => (
+                    <SharedRow
+                      key={row.id}
+                      row={row}
+                      // 원본을 저장 목록에 두지 않았으면(favorite=null) 꺼진 별. 누르면 저장과 함께 즐겨찾기된다(#671)
+                      star={renderStar(
+                        { recipeId: row.recipeId, favorite: row.favorite ?? false },
+                        row.title ?? "숨겨진 공유 글",
+                      )}
+                    />
+                  ))
                 : savedRows.map((row) => (
                     <li key={row.recipeId} className={styles.row}>
                       <Link href={recipePath(row.recipeId)} className={styles.rowLink}>
@@ -174,14 +197,7 @@ export function SavedRecipeSection({
                           extraCount={row.extraIngredientCount}
                         />
                       </Link>
-                      <IconButton
-                        icon={<StarIcon />}
-                        label={`${row.title} 즐겨찾기`}
-                        aria-pressed={isFavorite(row)}
-                        disabled={pendingFavoriteIds?.has(row.recipeId)}
-                        onClick={() => handleToggleFavorite(row)}
-                        className={styles.star}
-                      />
+                      {renderStar(row, row.title)}
                     </li>
                   ))}
             </ul>
@@ -211,8 +227,32 @@ export function SavedRecipeSection({
   );
 }
 
+/** 즐겨찾기 별(API 36·37). 켜짐 노랑, 꺼짐 회색 */
+function FavoriteStar({
+  title,
+  isFavorite,
+  disabled,
+  onToggle,
+}: {
+  title: string;
+  isFavorite: boolean;
+  disabled?: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <IconButton
+      icon={<StarIcon />}
+      label={`${title} 즐겨찾기`}
+      aria-pressed={isFavorite}
+      disabled={disabled}
+      onClick={onToggle}
+      className={styles.star}
+    />
+  );
+}
+
 /** 내 공유 글 한 줄. 운영자가 숨긴 글은 제목이 없을 수 있어 "숨겨진 공유 글"로 보인다(상세에서 숨김 안내) */
-function SharedRow({ row }: { row: MySharedRecipeRow }) {
+function SharedRow({ row, star }: { row: MySharedRecipeRow; star: ReactNode }) {
   const isHidden = row.status === "HIDDEN";
   return (
     <li className={styles.row}>
@@ -222,6 +262,7 @@ function SharedRow({ row }: { row: MySharedRecipeRow }) {
           {formatMonthDay(row.sharedAt)} 공유{isHidden && " · 운영자가 숨긴 글"}
         </span>
       </Link>
+      {star}
     </li>
   );
 }
@@ -236,7 +277,7 @@ function emptyMessage(view: SavedRecipeView, savedTotal: number): string {
 function previewRows(
   rows: SavedRecipeRow[],
   view: SavedRecipeView,
-  isFavorite: (row: SavedRecipeRow) => boolean,
+  isFavorite: (target: FavoriteTarget) => boolean,
 ): SavedRecipeRow[] {
   if (view === "FAVORITE") return rows.filter(isFavorite);
   if (view === "SAVED_ASC") return [...rows].reverse();

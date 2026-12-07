@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import { ArrowRightIcon } from "@solar-icons/react/linear";
+import { useQueryClient } from "@tanstack/react-query";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { useLiquidGlass } from "@/components/LiquidGlass/useLiquidGlass";
@@ -14,7 +15,7 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import type { GlassEffect } from "@/lib/liquid-glass";
 import { useSavedRecipesInfiniteQuery, useToggleFavoriteMutation } from "@/lib/queries/recipes";
-import { useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
+import { setMySharedRecipeFavorite, useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
 import { QuickRecipeConfirmModal } from "../../../../_components/QuickRecipeConfirmModal/QuickRecipeConfirmModal";
@@ -24,10 +25,10 @@ import { useQuickRecipeGeneration } from "../../../../_hooks/useQuickRecipeGener
 import { RecipeQuotaSnackbar } from "../../../_components/RecipeQuotaSnackbar/RecipeQuotaSnackbar";
 import { CUSTOM_RECIPE_PATH, RECIPE_HOME_PATH } from "../../../_lib/recipe";
 import {
+  type FavoriteTarget,
   type MySharedRecipeList,
   SAVED_RECIPE_VIEW_VALUES,
   type SavedRecipeList,
-  type SavedRecipeRow,
   type SavedRecipeView,
   toSavedListFilterEventValue,
   toSavedListSortEventValue,
@@ -246,6 +247,7 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
   const sharedQuery = useMySharedRecipesQuery({ enabled: isShared });
   const activeQuery = isShared ? sharedQuery : savedQuery;
   const toggleFavoriteMutation = useToggleFavoriteMutation();
+  const queryClient = useQueryClient();
 
   const list = useMemo<SavedRecipeList | undefined>(
     () => (savedQuery.data ? toSavedRecipeList(savedQuery.data.pages) : undefined),
@@ -275,7 +277,8 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
     trackErrorShown(activeQuery.error);
   }, [activeQuery.isError, activeQuery.error, hasActiveData]);
 
-  const handleToggleFavorite = (row: SavedRecipeRow) => {
+  // 저장 목록 줄과 공유한 글 줄(원본 레시피) 모두 같은 즐겨찾기 API를 쓴다
+  const handleToggleFavorite = (row: FavoriteTarget) => {
     if (pendingFavoriteIds.has(row.recipeId)) return;
     const nextFavorite = !row.favorite;
     setPendingFavoriteIds((prev) => new Set(prev).add(row.recipeId));
@@ -284,6 +287,8 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
       { recipeId: row.recipeId, favorite: nextFavorite },
       {
         onSuccess: (data) => {
+          // 저장 목록 캐시는 훅이 고친다. 공유한 글 목록의 같은 원본 줄 별도 맞춘다
+          setMySharedRecipeFavorite(queryClient, row.recipeId, data.favorite);
           track("recipe_favorited", { is_favorite: data.favorite });
         },
         onError: (error) => {

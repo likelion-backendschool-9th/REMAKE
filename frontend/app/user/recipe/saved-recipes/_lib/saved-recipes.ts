@@ -61,8 +61,17 @@ export type SavedRecipeList = {
   content: SavedRecipeRow[];
 };
 
-/** 내가 공유한 글 한 줄(GET /user/shared-recipes/mine content[]) */
-export type MySharedRecipeRow = Pick<MySharedRecipeItem, "id" | "title" | "status" | "sharedAt">;
+/**
+ * 내가 공유한 글 한 줄(GET /user/shared-recipes/mine content[]).
+ * favorite은 원본 레시피(recipeId)의 즐겨찾기이고, 원본을 저장 목록에 두지 않았으면 null(꺼진 별, 누르면 저장과 함께 켬 #671)
+ */
+export type MySharedRecipeRow = Pick<
+  MySharedRecipeItem,
+  "id" | "recipeId" | "title" | "status" | "sharedAt" | "favorite"
+>;
+
+/** 별을 눌러 즐겨찾기를 켜고 끌 레시피(저장 목록 줄과 공유한 글 줄의 원본 레시피) */
+export type FavoriteTarget = { recipeId: number; favorite: boolean };
 
 /** 내가 공유한 글 목록. totalCount는 삭제한 글을 뺀 전체 개수 */
 export type MySharedRecipeList = {
@@ -171,16 +180,28 @@ export const SAMPLE_MY_SHARED_RECIPES: MySharedRecipeList = {
   content: [
     {
       id: 201,
+      recipeId: 301,
       title: "참치 칠리 치즈 포케",
       status: "VISIBLE",
       sharedAt: "2026-12-01T09:30:00+09:00",
+      favorite: true,
     },
     {
       id: 202,
+      recipeId: 302,
       title: "버섯 들깨 칼국수",
       status: "VISIBLE",
       sharedAt: "2026-11-27T19:10:00+09:00",
+      favorite: false,
     },
-    { id: 203, title: null, status: "HIDDEN", sharedAt: "2026-11-20T12:00:00+09:00" },
+    // 원본을 저장 목록에 두지 않은 글: 꺼진 별로 보이고 누르면 저장과 함께 즐겨찾기된다(#671)
+    {
+      id: 203,
+      recipeId: 303,
+      title: null,
+      status: "HIDDEN",
+      sharedAt: "2026-11-20T12:00:00+09:00",
+      favorite: null,
+    },
   ],
 };

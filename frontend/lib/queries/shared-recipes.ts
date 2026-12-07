@@ -151,6 +151,30 @@ async function cacheSharedRecipeDenial(queryClient: QueryClient, id: number, err
 }
 
 /**
+ * 즐겨찾기(API 36·37)를 바꾼 뒤 내 공유 글 목록에서 같은 원본 레시피 줄의 별을 맞춘다.
+ * 원본을 저장하지 않은 줄(favorite=null)도 즐겨찾기를 켜면 저장되므로 함께 맞춘다(#671)
+ */
+export function setMySharedRecipeFavorite(
+  queryClient: QueryClient,
+  recipeId: number,
+  favorite: boolean,
+) {
+  queryClient.setQueryData<InfiniteData<MySharedRecipesPage>>(sharedRecipeKeys.mine(), (prev) =>
+    prev
+      ? {
+          ...prev,
+          pages: prev.pages.map((page) => ({
+            ...page,
+            content: page.content.map((item) =>
+              item.recipeId === recipeId ? { ...item, favorite } : item,
+            ),
+          })),
+        }
+      : prev,
+  );
+}
+
+/**
  * 내가 공유한 글(GET /user/shared-recipes/mine). 레시피 탭 저장 목록의 "공유한 글" 보기에서 쓴다.
  * 최신 공유순이고 삭제한 글은 빠진다. 운영자가 숨긴 글은 status=HIDDEN이고 제목이 없을 수 있다.
  */
