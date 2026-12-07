@@ -2,6 +2,7 @@
 // 모양은 API 13(재료 하나)·15(추가)·16(수정)에서 화면이 쓰는 것만 따랐다.
 // 가격만 선택이고 나머지는 모두 채워야 버튼이 켜진다(domain-rules 2).
 
+import { isApiError } from "@/lib/api/client";
 import {
   type CategoryCode,
   formatAmount,
@@ -63,6 +64,30 @@ export const EMPTY_DRAFT: IngredientDraft = {
 export function toDraft(detail: IngredientDetail): IngredientDraft {
   const { name, categoryCode, storage, expirationDate, price, amount, unit } = detail;
   return { name, categoryCode, storage, expirationDate, price, amount, unit };
+}
+
+/**
+ * 저장이 단위 변경으로 거절됐을 때 보이는 문구(#607).
+ * 재료 추가는 수량을 비워 다시 입력받고(영수증 등록과 같음), 재료 수정은 숫자를 그대로 두고 확인을 부탁한다
+ */
+export const UNIT_CHANGED_REENTER_MESSAGE = "단위가 바뀌어 수량을 다시 입력해 주세요";
+export const UNIT_CHANGED_CHECK_MESSAGE = "단위가 바뀌어 수량을 다시 확인해 주세요";
+
+/**
+ * 화면이 보낸 단위(confirmedUnit)와 서버가 정한 단위가 달라 저장이 거절됐는지(API 15·16, #607).
+ * 화면을 연 뒤 재료 사전의 단위가 바뀐 경우다. INVALID_INPUT + fieldErrors.confirmedUnit
+ */
+export function isUnitChangedError(error: unknown): boolean {
+  return (
+    isApiError(error) &&
+    error.code === "INVALID_INPUT" &&
+    error.fieldErrors.some(({ field }) => field === "confirmedUnit")
+  );
+}
+
+/** 단위를 정하는 값(재료명·카테고리)이 같은지. 단위를 다시 받는 동안 사용자가 이 값을 바꿨으면 받은 단위를 버린다 */
+export function hasSameUnitSource(a: IngredientDraft, b: IngredientDraft): boolean {
+  return a.name.trim() === b.name.trim() && a.categoryCode === b.categoryCode;
 }
 
 /** 가격을 뺀 모든 값이 있고 수량이 0보다 크면 저장할 수 있다 */

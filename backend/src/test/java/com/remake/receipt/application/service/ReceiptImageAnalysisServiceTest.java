@@ -16,11 +16,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -33,7 +35,6 @@ import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.ingredient.application.port.in.GetIngredientCatalogUseCase;
 import com.remake.ingredient.application.port.in.GetIngredientCategoriesUseCase;
-import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase;
 import com.remake.ingredient.domain.IngredientCatalogItem;
 import com.remake.ingredient.domain.IngredientCategory;
 import com.remake.ingredient.domain.IngredientCategoryCode;
@@ -48,14 +49,24 @@ class ReceiptImageAnalysisServiceTest {
 	private final EventTracker events = mock(EventTracker.class);
 	private final GetIngredientCatalogUseCase catalog = mock(GetIngredientCatalogUseCase.class);
 	private final GetIngredientCategoriesUseCase categories = mock(GetIngredientCategoriesUseCase.class);
-	private final ResolveIngredientUnitUseCase ingredientUnits = mock(ResolveIngredientUnitUseCase.class);
+	private final Map<String, IngredientCatalogItem> entries = new HashMap<>();
 	private static final Long USER_ID = 1L;
+
+	@BeforeEach
+	void stubCatalog() {
+		when(catalog.getCatalogItemsByNames(any())).thenAnswer(call -> {
+			List<String> names = call.getArgument(0);
+			return names.stream().filter(entries::containsKey).map(entries::get).toList();
+		});
+		when(catalog.findCatalogItemByName(any())).thenAnswer(call ->
+				Optional.ofNullable(entries.get(call.getArgument(0))));
+	}
+
 	@Test
 	void 같은_OCR_출력에서_판매처와_구매일과_품목을_읽는다() {
 		byte[] image = {1, 2, 3};
-		when(catalog.findCatalogItemByName("우유")).thenReturn(Optional.of(
-				new IngredientCatalogItem(1L, 2L, "우유", IngredientUnit.EA, 7, false)));
-		when(ingredientUnits.resolveUnit("우유", IngredientCategoryCode.DAIRY_EGG)).thenReturn(IngredientUnit.PACK);
+		entries.put("우유", new IngredientCatalogItem(1L, 2L, "우유", IngredientUnit.PACK, 7, false));
+
 		when(categories.getIngredientCategory(2L)).thenReturn(new IngredientCategory(2L,
 				IngredientCategoryCode.DAIRY_EGG, "유제품·달걀", null, StorageLocation.FRIDGE, 6));
 		var service = new ReceiptImageAnalysisService((input, timeout) -> {
@@ -68,7 +79,7 @@ class ReceiptImageAnalysisServiceTest {
 					우유 2개 5,000
 					수세미 1개 2,000
 					""";
-		}, events, CLOCK, catalog, categories, ingredientUnits, (userId, key) -> false);
+		}, events, CLOCK, catalog, categories, (userId, key) -> false);
 
 		var result = service.analyze(USER_ID, image);
 		assertThat(result.header().storeName()).isEqualTo("테스트 마트");
@@ -85,6 +96,38 @@ class ReceiptImageAnalysisServiceTest {
 						&& (long) properties.get("duration_ms") >= 0),
 				eq(EventTrackCommand.ofUser(USER_ID)));
 		verifyNoMoreInteractions(events);
+		verify(catalog).getCatalogItemsByNames(List.of("우유", "수세미"));
+		verifyNoMoreInteractions(catalog);
+	}
+
+	@Test
+	void 일괄_조회는_정확한_이름을_별칭보다_우선하고_같은_이름의_품목도_따로_유지한다() {
+		entries.put("유정란(봉)", new IngredientCatalogItem(1L, 2L, "유정란(봉)", IngredientUnit.PACK, 7, false));
+		entries.put("유정란", new IngredientCatalogItem(2L, 2L, "유정란", IngredientUnit.EA, 7, false));
+		entries.put("달걀", new IngredientCatalogItem(3L, 2L, "달걀", IngredientUnit.EA, 7, false));
+		when(categories.getIngredientCategory(2L)).thenReturn(new IngredientCategory(2L,
+				IngredientCategoryCode.DAIRY_EGG, "유제품·달걀", null, StorageLocation.FRIDGE, 6));
+		var service = new ReceiptImageAnalysisService((image, timeout) -> """
+				품목명 수량 금액
+				유정란(봉) 1 3,000
+				유정란 2 5,000
+				유정란 1 4,000
+				""", events, CLOCK, catalog, categories, (userId, key) -> false);
+
+		var items = service.analyze(USER_ID, new byte[0]).items();
+		assertThat(items).extracting(item -> item.name()).containsExactly("유정란(봉)", "유정란", "유정란");
+		assertThat(items).extracting(item -> item.source().totalPrice()).containsExactly(3000L, 5000L, 4000L);
+		assertThat(items.get(1).amount()).isEqualByComparingTo("2");
+		assertThat(items.get(2).amount()).isEqualByComparingTo("1");
+		verify(catalog).getCatalogItemsByNames(List.of("유정란(봉)", "유정란", "달걀"));
+
+		entries.remove("유정란(봉)");
+		items = service.analyze(USER_ID, new byte[0]).items();
+		assertThat(items).extracting(item -> item.name()).containsExactly("유정란", "유정란", "유정란");
+
+		entries.remove("유정란");
+		items = service.analyze(USER_ID, new byte[0]).items();
+		assertThat(items).extracting(item -> item.name()).containsExactly("달걀", "달걀", "달걀");
 	}
 
 	@ParameterizedTest
@@ -116,27 +159,17 @@ class ReceiptImageAnalysisServiceTest {
 						4, new ClassifiedFood("촌두부", null), 5, new ClassifiedFood("두부", null),
 						6, new ClassifiedFood("촌두부", null), 7, new ClassifiedFood("사과", null),
 						8, new ClassifiedFood("칼국수", null), 9, new ClassifiedFood("사과", null)));
-		when(catalog.findCatalogItemByName("달걀")).thenReturn(Optional.of(
-				new IngredientCatalogItem(1L, 2L, "달걀", IngredientUnit.EA, 7, false)));
-		when(catalog.findCatalogItemByName("우유")).thenReturn(Optional.of(
-				new IngredientCatalogItem(3L, 2L, "우유", IngredientUnit.PACK, 7, false)));
-		when(catalog.findCatalogItemByName("컵라면")).thenReturn(Optional.of(
-				new IngredientCatalogItem(4L, 2L, "컵라면", IngredientUnit.EA, 7, false)));
-		when(catalog.findCatalogItemByName("두부")).thenReturn(Optional.of(
-				new IngredientCatalogItem(5L, 2L, "두부", IngredientUnit.EA, 7, false)));
-		when(catalog.findCatalogItemByName("사과")).thenReturn(Optional.of(
-				new IngredientCatalogItem(6L, 2L, "사과", IngredientUnit.EA, 7, false)));
-		when(catalog.findCatalogItemByName("칼국수")).thenReturn(Optional.of(
-				new IngredientCatalogItem(7L, 2L, "칼국수", IngredientUnit.EA, 7, false)));
-		when(ingredientUnits.resolveUnit("칼국수", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.EA);
-		when(ingredientUnits.resolveUnit("두부", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.EA);
-		when(ingredientUnits.resolveUnit("컵라면", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.EA);
+		entries.put("달걀", new IngredientCatalogItem(1L, 2L, "달걀", IngredientUnit.EA, 7, false));
+		entries.put("우유", new IngredientCatalogItem(3L, 2L, "우유", IngredientUnit.PACK, 7, false));
+		entries.put("컵라면", new IngredientCatalogItem(4L, 2L, "컵라면", IngredientUnit.EA, 7, false));
+		entries.put("두부", new IngredientCatalogItem(5L, 2L, "두부", IngredientUnit.EA, 7, false));
+		entries.put("사과", new IngredientCatalogItem(6L, 2L, "사과", IngredientUnit.EA, 7, false));
+		entries.put("칼국수", new IngredientCatalogItem(7L, 2L, "칼국수", IngredientUnit.EA, 7, false));
+
 		when(categories.getIngredientCategory(2L)).thenReturn(new IngredientCategory(2L,
 				IngredientCategoryCode.ETC, "기타", null, StorageLocation.FRIDGE, 6));
-		when(ingredientUnits.resolveUnit("달걀", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.EA);
-		when(ingredientUnits.resolveUnit("우유", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.PACK);
-		var service = new ReceiptImageAnalysisService(reader, events, CLOCK, catalog, categories,
-				ingredientUnits, (userId, key) -> false);
+
+		var service = new ReceiptImageAnalysisService(reader, events, CLOCK, catalog, categories, (userId, key) -> false);
 
 		var items = service.analyze(USER_ID, image).items();
 
@@ -166,19 +199,13 @@ class ReceiptImageAnalysisServiceTest {
 		when(reader.classifyUnmatched(eq(List.of(toolName, "우리콩 촌두부", "얼큰한 칼국수")), any()))
 				.thenReturn(Map.of(0, new ClassifiedFood("두부", null), 1, new ClassifiedFood("촌두부", null),
 						2, new ClassifiedFood("칼국수", null)));
-		when(catalog.findCatalogItemByName("두부")).thenReturn(Optional.of(
-				new IngredientCatalogItem(1L, 2L, "두부", IngredientUnit.EA, 7, false)));
-		when(catalog.findCatalogItemByName("칼국수")).thenReturn(Optional.of(
-				new IngredientCatalogItem(2L, 2L, "칼국수", IngredientUnit.EA, 7, false)));
-		when(catalog.findCatalogItemByName("우유")).thenReturn(Optional.of(
-				new IngredientCatalogItem(3L, 2L, "우유", IngredientUnit.PACK, 7, false)));
+		entries.put("두부", new IngredientCatalogItem(1L, 2L, "두부", IngredientUnit.EA, 7, false));
+		entries.put("칼국수", new IngredientCatalogItem(2L, 2L, "칼국수", IngredientUnit.EA, 7, false));
+		entries.put("우유", new IngredientCatalogItem(3L, 2L, "우유", IngredientUnit.PACK, 7, false));
 		when(categories.getIngredientCategory(2L)).thenReturn(new IngredientCategory(2L,
 				IngredientCategoryCode.ETC, "기타", null, StorageLocation.FRIDGE, 6));
-		when(ingredientUnits.resolveUnit("두부", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.EA);
-		when(ingredientUnits.resolveUnit("칼국수", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.EA);
-		when(ingredientUnits.resolveUnit("우유", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.PACK);
-		var service = new ReceiptImageAnalysisService(reader, events, CLOCK, catalog, categories,
-				ingredientUnits, (userId, key) -> false);
+
+		var service = new ReceiptImageAnalysisService(reader, events, CLOCK, catalog, categories, (userId, key) -> false);
 
 		assertThat(service.analyze(USER_ID, image).items()).extracting(item -> item.name())
 				.containsExactly("두부", "칼국수", "우유");
@@ -199,16 +226,12 @@ class ReceiptImageAnalysisServiceTest {
 				.thenReturn(Map.of(0, new ClassifiedFood("소고기등심", "소고기"),
 						1, new ClassifiedFood("소고기등심", "소고기"),
 						2, new ClassifiedFood("모둠쌈", null)));
-		when(catalog.findCatalogItemByName("소고기")).thenReturn(Optional.of(
-				new IngredientCatalogItem(1L, 2L, "소고기", IngredientUnit.G, 7, false)));
-		when(catalog.findCatalogItemByName("모둠쌈")).thenReturn(Optional.of(
-				new IngredientCatalogItem(2L, 2L, "모둠쌈", IngredientUnit.G, 5, false)));
+		entries.put("소고기", new IngredientCatalogItem(1L, 2L, "소고기", IngredientUnit.G, 7, false));
+		entries.put("모둠쌈", new IngredientCatalogItem(2L, 2L, "모둠쌈", IngredientUnit.G, 5, false));
 		when(categories.getIngredientCategory(2L)).thenReturn(new IngredientCategory(2L,
 				IngredientCategoryCode.ETC, "기타", null, StorageLocation.FRIDGE, 6));
-		when(ingredientUnits.resolveUnit("소고기", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.G);
-		when(ingredientUnits.resolveUnit("모둠쌈", IngredientCategoryCode.ETC)).thenReturn(IngredientUnit.G);
-		var service = new ReceiptImageAnalysisService(reader, events, CLOCK, catalog, categories,
-				ingredientUnits, (userId, key) -> false);
+
+		var service = new ReceiptImageAnalysisService(reader, events, CLOCK, catalog, categories, (userId, key) -> false);
 
 		var items = service.analyze(USER_ID, image).items();
 
@@ -221,7 +244,7 @@ class ReceiptImageAnalysisServiceTest {
 
 	@Test
 	void 읽을_수_있는_품목이_없으면_인식_실패를_반환한다() {
-		var service = new ReceiptImageAnalysisService((image, timeout) -> "상호: 테스트 마트", events, CLOCK, catalog, categories, ingredientUnits, (userId, key) -> false);
+		var service = new ReceiptImageAnalysisService((image, timeout) -> "상호: 테스트 마트", events, CLOCK, catalog, categories, (userId, key) -> false);
 
 		assertThatThrownBy(() -> service.analyze(USER_ID, new byte[0]))
 				.isInstanceOfSatisfying(BusinessException.class,

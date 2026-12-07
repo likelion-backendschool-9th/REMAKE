@@ -7,13 +7,14 @@
   background: var(--color-bg-section);
 }
 
-/* 목록 영역: bg/surface, 여백 23/16, 묶음 사이 18 */
+/* 목록 영역: bg/surface, 여백 23/16, 묶음 사이 18. 아래는 빠른 사용 버튼에 가리지 않게 그 자리만큼 더 둔다 */
 .panel {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 1.125rem;
-  padding: 1.4375rem var(--layout-gutter) calc(1.4375rem + env(safe-area-inset-bottom));
+  padding: 1.4375rem var(--layout-gutter)
+    max(calc(1.4375rem + env(safe-area-inset-bottom)), var(--quick-action-fab-clearance));
   background: var(--color-bg-surface);
 }
 
@@ -53,20 +54,26 @@
   gap: 0.3125rem;
 }
 
-/* 재료 목록: 행 사이 5 */
+/* 재료 목록: 행 높이 66(위아래 8 + 그림 칸 50), 행 사이 간격 없음 */
 .list {
   display: flex;
   flex-direction: column;
-  gap: 0.3125rem;
+  gap: 0;
   padding: 0;
   list-style: none;
 }
 
-/* 스켈레톤: 피그마 행 자리 2개(높이 36, 간격 21) */
+/* 스켈레톤은 행과 같은 66 칸. 50 막대는 그림 칸과 같은 높이로 그 칸 가운데에 둔다 */
 .skeletons {
   display: flex;
   flex-direction: column;
-  gap: 1.3125rem;
+  gap: 0;
+}
+
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  height: 4.125rem;
 }
 
 .srOnly {

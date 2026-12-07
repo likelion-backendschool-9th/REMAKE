@@ -26,18 +26,19 @@ import {
 } from "@/lib/queries/recipes";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
-import { ReadingIndicator } from "../../../../_components/ReadingIndicator/ReadingIndicator";
-import { RecipeBody } from "../../../../_components/RecipeBody/RecipeBody";
-import { RecipeGenerationStatus } from "../../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
-import { RecipeQuotaSnackbar } from "../../../../_components/RecipeQuotaSnackbar/RecipeQuotaSnackbar";
-import { SPEECH_ERROR_MESSAGE, useStepReader } from "../../../../_hooks/useStepReader";
+import { RecipeGenerationStatus } from "../../../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
 import {
   clearRecipeQuotaNotice,
   markRecipeQuotaNotice,
   peekRecipeQuotaNotice,
   recipeQuotaLeftMessage,
-} from "../../../../_lib/quota-notice";
-import { RECIPE_HOME_PATH, recipePath, recipeResultPath } from "../../../../_lib/recipe";
+  recipeResultPath,
+} from "../../../../../_lib/recipe-generation";
+import { ReadingIndicator } from "../../../../_components/ReadingIndicator/ReadingIndicator";
+import { RecipeBody } from "../../../../_components/RecipeBody/RecipeBody";
+import { RecipeQuotaSnackbar } from "../../../../_components/RecipeQuotaSnackbar/RecipeQuotaSnackbar";
+import { SPEECH_ERROR_MESSAGE, useStepReader } from "../../../../_hooks/useStepReader";
+import { RECIPE_HOME_PATH, recipePath } from "../../../../_lib/recipe";
 import { type RecipeResult, toRecipeResult } from "../../_lib/recipe-result";
 import { BookmarkIcon } from "../BookmarkIcon/BookmarkIcon";
 

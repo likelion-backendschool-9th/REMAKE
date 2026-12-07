@@ -22,13 +22,17 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.remake.global.web.LoginUserIdArgumentResolver;
 import com.remake.share.application.port.in.PublishSharedRecipeUseCase;
 import com.remake.share.application.port.in.SharedRecipePhotoUpload;
+import com.remake.share.domain.SharedRecipe;
 import com.remake.share.domain.SharedRecipeReportReason;
 import com.remake.support.IntegrationTestSupport;
 
 class SharedRecipeReportApiTest extends IntegrationTestSupport {
 	@Autowired private PublishSharedRecipeUseCase publish;
 	private Long shared() {
-		Long author = createUser(); byte[] jpeg = {(byte) 0xff, (byte) 0xd8, (byte) 0xff, 1};
+		return shared(createUser());
+	}
+	private Long shared(Long author) {
+		byte[] jpeg = {(byte) 0xff, (byte) 0xd8, (byte) 0xff, 1};
 		return publish.publish(author, createRecipe(author), "공유 제목", new SharedRecipePhotoUpload(
 				"image/jpeg", jpeg.length, () -> new ByteArrayInputStream(jpeg)));
 	}
@@ -73,6 +77,41 @@ class SharedRecipeReportApiTest extends IntegrationTestSupport {
 		assertThat(jdbcTemplate.queryForObject("SELECT reason FROM shared_recipe_reports", String.class)).isEqualTo("OTHER");
 		awaitEventWrites();
 		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM events WHERE event_name = 'shared_recipe_reported'", Long.class)).isEqualTo(1);
+	}
+
+	@ParameterizedTest
+	@EnumSource(SharedRecipeReportReason.class)
+	void 본인_공개글은_신고할_수_없고_신고와_성공이벤트가_남지않는다(SharedRecipeReportReason reason) throws Exception {
+		Long author = createUser(); Long id = shared(author);
+		mockMvc.perform(request(id, author, "{\"reason\":\"" + reason.name() + "\"}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.message").value("본인이 공유한 레시피는 신고할 수 없어요"));
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shared_recipe_reports", Long.class)).isZero();
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM events WHERE event_name = 'shared_recipe_reported'", Long.class)).isZero();
+		assertThat(jdbcTemplate.queryForObject("SELECT status FROM shared_recipes WHERE id = ?", String.class, id)).isEqualTo("VISIBLE");
+		// 작성자 거절 뒤에도 타인의 정상 신고는 접수한다.
+		assertThat(report(id, createUser())).isEqualTo(201);
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = SharedRecipe.Status.class, names = {"HIDDEN", "DELETED"})
+	void 본인과_타인_모두_숨김과_삭제글은_기존_404를_유지한다(SharedRecipe.Status state) throws Exception {
+		Long author = createUser(); Long id = shared(author); Long other = createUser();
+		if (state == SharedRecipe.Status.DELETED) {
+			jdbcTemplate.update("UPDATE shared_recipes SET status = 'DELETED', title = NULL, image_key = NULL WHERE id = ?", id);
+		} else {
+			jdbcTemplate.update("UPDATE shared_recipes SET status = 'HIDDEN' WHERE id = ?", id);
+		}
+		for (Long user : List.of(author, other)) {
+			mockMvc.perform(request(id, user, "{\"reason\":\"OTHER\"}"))
+					.andExpect(status().isNotFound())
+					.andExpect(jsonPath("$.code").value("SHARED_RECIPE_NOT_FOUND"));
+		}
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shared_recipe_reports", Long.class)).isZero();
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM events WHERE event_name = 'shared_recipe_reported'", Long.class)).isZero();
 	}
 
 	@Test

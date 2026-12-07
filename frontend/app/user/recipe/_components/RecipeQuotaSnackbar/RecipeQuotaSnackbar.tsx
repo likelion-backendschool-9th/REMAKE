@@ -6,7 +6,7 @@ import { Snackbar } from "@/components/Snackbar/Snackbar";
 import type { useTimedToast } from "@/hooks/useTimedToast";
 import { SUBSCRIPTION_HREF } from "@/lib/navigation";
 
-import { RECIPE_QUOTA_EXHAUSTED_SNACKBAR } from "../../_lib/quota-notice";
+import { RECIPE_QUOTA_EXHAUSTED_SNACKBAR } from "../../../_lib/recipe-generation";
 
 type RecipeQuotaSnackbarProps = {
   /** useTimedToast<true>(null, SNACKBAR_VISIBLE_MS)의 반환값 */
