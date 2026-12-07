@@ -9,7 +9,13 @@ import com.remake.recipe.domain.RecipeUnit;
 
 /** 장바구니 수량 규칙. 다른 레시피의 항목은 합치지 않고 선택한 행의 잔량만 바꾼다. */
 public record CartItem(Long id, Long userId, Long recipeId, Long mealPlanSlotId, Long categoryId,
-		String name, BigDecimal amount, RecipeUnit unit) {
+		String name, BigDecimal amount, RecipeUnit unit, boolean approximate) {
+
+	/** 기존 생성 경로·기존 행은 환산 근거를 추정하지 않는다. */
+	public CartItem(Long id, Long userId, Long recipeId, Long mealPlanSlotId, Long categoryId,
+			String name, BigDecimal amount, RecipeUnit unit) {
+		this(id, userId, recipeId, mealPlanSlotId, categoryId, name, amount, unit, false);
+	}
 
 	public static void validateAmount(BigDecimal value) {
 		if (value == null || value.signum() <= 0) {
@@ -25,7 +31,7 @@ public record CartItem(Long id, Long userId, Long recipeId, Long mealPlanSlotId,
 	public CartItem normalized() {
 		CartFridgeQuantity quantity = CartFridgeQuantity.from(amount, unit);
 		return new CartItem(id, userId, recipeId, mealPlanSlotId, categoryId, name,
-				quantity.amount(), RecipeUnit.valueOf(quantity.unit().name()));
+				quantity.amount(), RecipeUnit.valueOf(quantity.unit().name()), approximate);
 	}
 
 	/** ID 순으로 받은 행의 기준 단위 충돌을 가장 이른 ID로 합친 조회 결과. */
@@ -39,7 +45,7 @@ public record CartItem(Long id, Long userId, Long recipeId, Long mealPlanSlotId,
 				BigDecimal sum = first.amount().add(next.amount());
 				validateAmount(sum);
 				return new CartItem(first.id(), first.userId(), first.recipeId(), first.mealPlanSlotId(),
-						first.categoryId(), first.name(), sum, first.unit());
+						first.categoryId(), first.name(), sum, first.unit(), first.approximate() || next.approximate());
 			});
 		}
 		return List.copyOf(result.values());
@@ -53,6 +59,6 @@ public record CartItem(Long id, Long userId, Long recipeId, Long mealPlanSlotId,
 			throw new IllegalArgumentException("장바구니 잔량보다 많이 뺄 수 없습니다.");
 		}
 		return new CartItem(id, userId, recipeId, mealPlanSlotId, categoryId, name,
-				amount.subtract(deduction), unit);
+				amount.subtract(deduction), unit, approximate);
 	}
 }

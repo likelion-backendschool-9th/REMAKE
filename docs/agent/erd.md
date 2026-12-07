@@ -322,6 +322,7 @@ erDiagram
     varchar name
     numeric amount
     varchar unit
+    boolean approximate
     timestamp created_at
     timestamp updated_at
   }
@@ -753,6 +754,7 @@ Missing-ingredient list (added automatically when saving a shared recipe, saving
 | `name` | varchar |  |  | no |  | Ingredient name |
 | `amount` | numeric(10,3) |  |  | no |  | Amount |
 | `unit` | varchar |  |  | no |  | Unit |
+| `approximate` | boolean |  |  | no | false | V49, #632: whether the saved cart amount was converted using ingredient g/ml. Existing rows are false; never infer it at read |
 | `created_at` | timestamp |  |  | no |  | Added time |
 | `updated_at` | timestamp |  |  | no |  | Amount change time |
 
@@ -760,6 +762,9 @@ Cart identity (#89): a partial unique index on `(user_id, recipe_id, name, unit)
 
 
 #558 cart quantity/cleanup: GET projects TBSP/TSP/CUP balances as ML (15/5/200), leaving original recipe lines unchanged. Before receipt deduction, amount update or selected movement, lock owned cart rows in ID order and normalize them in the same transaction. Merge same user/recipe/name canonical collisions into the earliest ID, keeping its initial slot source, summed amount and conservative edited marker. GET projects that same survivor; stale removed IDs follow CART_ITEM_NOT_FOUND/reload. Overflow rolls back the caller. No schema migration. Save cancellation deletes owned rows for the original recipe regardless of initial slot or edited balance, atomically with the saved reference, and returns actual cartRemovedCount. Original recipes and meal slots remain. This differs from slot removal’s conditional cleanup. No E65 for cancellation. Receipt cartRemovedCount/E34 excludes duplicate-row compaction; it counts only purchase deductions reaching zero. Saved-reference cancellation locks/deletes the original persisted matching rows without measure compaction and counts those rows. These two count boundaries must not be conflated.
+
+
+#632 backend preparation: add-time only density conversion is stored in the catalog unit with `approximate`; GET/deductions/PATCH/moves never apply the current density to saved balances. V49 adds the boolean column with default false, preserving existing quantities/units and older writers. Merging uses boolean OR; partial deductions and, provisionally, direct amount edits preserve it. The fridge has no new column. Missing density/catalog names and old ML/PACK rows keep the prior behavior; generated-name cleanup and frontend display/manual-edit policy remain pending before release.
 
 ### 20. `shared_recipes` (Shared recipes)
 

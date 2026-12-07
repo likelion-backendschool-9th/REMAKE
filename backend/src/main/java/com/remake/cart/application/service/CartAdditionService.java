@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.remake.cart.application.port.in.AddCartItemsUseCase;
 import com.remake.cart.application.port.in.CartAdditionCommand;
 import com.remake.cart.application.port.out.InsertCartItemPort;
-import com.remake.cart.domain.CartFridgeQuantity;
+import com.remake.cart.domain.CartAdditionQuantity;
 import com.remake.cart.domain.CartItem;
 import com.remake.cart.domain.CartSource;
 import com.remake.event.application.port.in.EventTrackCommand;
@@ -28,6 +28,7 @@ import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.ingredient.application.port.in.GetIngredientCatalogUseCase;
 import com.remake.ingredient.application.port.in.GetIngredientCategoriesUseCase;
+import com.remake.ingredient.application.port.in.GetIngredientVolumeWeightUseCase;
 import com.remake.recipe.domain.RecipeUnit;
 
 import lombok.RequiredArgsConstructor;
@@ -40,6 +41,7 @@ class CartAdditionService implements AddCartItemsUseCase {
 	private final GetIngredientCategoriesUseCase categories;
 	private final EventTracker events;
 	private final Clock clock;
+	private final GetIngredientVolumeWeightUseCase volumeWeights;
 
 	private record Key(Long recipeId, String name, RecipeUnit unit) { }
 
@@ -49,22 +51,28 @@ class CartAdditionService implements AddCartItemsUseCase {
 		if (userId == null || userId <= 0 || source == null || commands == null) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
+		for (CartAdditionCommand command : commands) {
+			validate(command, source);
+		}
+		var gramsPerMl = volumeWeights.findGramsPerMl(commands.stream()
+				.map(command -> command.ingredientName().strip()).distinct().toList());
 		Map<Key, CartItem> prepared = new LinkedHashMap<>();
 		Map<Key, Set<RecipeUnit>> sourceUnits = new HashMap<>();
 		for (CartAdditionCommand command : commands) {
-			validate(command, source);
 			String name = command.ingredientName().strip();
 			if (command.amount() == null || command.unit() == RecipeUnit.PINCH
 					|| command.unit() == RecipeUnit.TO_TASTE || name.equals("물")) {
 				continue;
 			}
-			CartFridgeQuantity quantity;
+			var entry = catalog.findCatalogItemByName(name);
+			CartAdditionQuantity quantity;
 			try {
-				quantity = CartFridgeQuantity.from(command.amount(), command.unit());
+				quantity = CartAdditionQuantity.from(command.amount(), command.unit(),
+						entry.map(item -> item.unit()).orElse(null), gramsPerMl.get(name));
 			} catch (IllegalArgumentException e) {
 				throw new BusinessException(ErrorCode.INVALID_INPUT, e.getMessage());
 			}
-			RecipeUnit unit = RecipeUnit.valueOf(quantity.unit().name());
+			RecipeUnit unit = quantity.unit();
 			Key key = new Key(command.recipeId(), name, unit);
 			boolean newSourceUnit = sourceUnits.computeIfAbsent(key, ignored -> new HashSet<>()).add(command.unit());
 			CartItem previous = prepared.get(key);
@@ -73,11 +81,10 @@ class CartAdditionService implements AddCartItemsUseCase {
 					BigDecimal total = previous.amount().add(quantity.amount());
 					validateAmount(total);
 					prepared.put(key, new CartItem(null, userId, previous.recipeId(), previous.mealPlanSlotId(),
-							previous.categoryId(), name, total, previous.unit()));
+							previous.categoryId(), name, total, previous.unit(), previous.approximate() || quantity.approximate()));
 				}
 				continue;
 			}
-			var entry = catalog.findCatalogItemByName(name);
 			Long categoryId;
 			if (entry.isPresent()) {
 				categoryId = entry.get().categoryId();
@@ -87,7 +94,7 @@ class CartAdditionService implements AddCartItemsUseCase {
 				throw new BusinessException(ErrorCode.INVALID_INPUT, "사전에 없는 재료는 서버 확정 카테고리가 필요합니다.");
 			}
 			prepared.put(key, new CartItem(null, userId, command.recipeId(), command.mealPlanSlotId(),
-					categoryId, name, quantity.amount(), unit));
+					categoryId, name, quantity.amount(), unit, quantity.approximate()));
 		}
 		int added = 0;
 		LocalDateTime now = LocalDateTime.now(clock);

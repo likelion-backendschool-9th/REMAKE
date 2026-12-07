@@ -53,7 +53,7 @@ class CartQueryService implements GetCartItemsUseCase {
 		return items.stream().map(i -> {
 			IngredientCategory category = byId.get(i.categoryId());
 			return new Item(i.id(), i.recipeId(), i.recipeId() == null ? null : titles.get(i.recipeId()), i.name(), category.code(),
-					images.getOrDefault(i.name(), category.imageUrl()), i.amount(), i.unit());
+					images.getOrDefault(i.name(), category.imageUrl()), i.amount(), i.unit(), i.approximate());
 		}).toList();
 	}
 }
