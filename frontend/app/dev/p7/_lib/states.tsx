@@ -2,7 +2,7 @@
 // 상태를 더하면 여기에 한 줄 추가한다(blueprint §3.1 7번). 실제 라우트는 컨테이너 기본값(불러오는 중)을 쓰고, 마크업 확인용 값은 여기서만 넘긴다.
 
 import { CartContainer } from "../../../user/cart/cart-items/_components/CartContainer/CartContainer";
-import { SAMPLE_CART_ITEMS } from "../../../user/cart/cart-items/_lib/cart";
+import { type CartItem, SAMPLE_CART_ITEMS } from "../../../user/cart/cart-items/_lib/cart";
 import type { PreviewState } from "../../_lib/preview";
 
 const ROUTE = "/user/cart/cart-items";
@@ -12,7 +12,58 @@ const SELECTED_THREE_LINES = [1, 2, 3, 4, 5];
 /** 레시피가 하나뿐인 재료만 있는 장바구니(목살은 목살 필라프 하나) */
 const ONE_RECIPE_EACH = SAMPLE_CART_ITEMS.filter((item) => item.id !== 2 && item.id !== 3);
 
+const APPROXIMATE_ITEMS: CartItem[] = [
+  {
+    id: 21,
+    recipeTitle: "고등어조림",
+    name: "고춧가루",
+    categoryCode: "SEASONING",
+    amount: 7.5,
+    unit: "G",
+    approximate: true,
+  },
+  {
+    id: 22,
+    recipeTitle: "오이무침",
+    name: "고춧가루",
+    categoryCode: "SEASONING",
+    amount: 5,
+    unit: "G",
+    approximate: false,
+  },
+  {
+    id: 23,
+    recipeTitle: "가지볶음",
+    name: "다진마늘",
+    categoryCode: "SEASONING",
+    amount: 4,
+    unit: "G",
+    approximate: true,
+  },
+  {
+    id: 24,
+    recipeTitle: "가지볶음",
+    name: "참기름",
+    categoryCode: "SEASONING",
+    amount: 15,
+    unit: "ML",
+    approximate: false,
+  },
+];
+
 export const P7_STATES: PreviewState[] = [
+  {
+    slug: "cart-approximate",
+    label: "p7-장바구니-근사 수량 (약 12.5g·약 4g·15ml)",
+    route: ROUTE,
+    render: () => (
+      <CartContainer
+        items={APPROXIMATE_ITEMS}
+        notice={NOTICE}
+        initialExpandedNames={["고춧가루", "다진마늘", "참기름"]}
+      />
+    ),
+  },
   {
     slug: "cart",
     label: "p7-장바구니",

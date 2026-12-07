@@ -29,7 +29,8 @@ import { prepareReceiptImage } from "./prepare-image";
 import styles from "./ReceiptCaptureProvider.module.css";
 
 /** 1·2차 테스트용 영수증 이미지(public). 테스트가 끝나면 이 파일과 함께 지운다(#379) */
-const TEST_RECEIPT_URL = "/images/test/test-receipt.jpg";
+// 2차 테스트(12/7)용으로 구매일을 12/7로 바꾼 사진. 1차 기기에 남은 서비스 워커 이미지 캐시(12/2 사진)를 피하려고 이름을 바꿨다(#637)
+const TEST_RECEIPT_URL = "/images/test/test-receipt-round2.jpg";
 
 /** 사진은 등록 전까지 메모리로만 유지한다. */
 export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {

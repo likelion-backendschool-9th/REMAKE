@@ -37,13 +37,16 @@ class CartItemJpaEntity extends BaseTimeEntity {
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 10)
 	private RecipeUnit unit;
+	@Column(nullable = false)
+	private boolean approximate;
 
-	void changeQuantity(BigDecimal newAmount, RecipeUnit newUnit) {
+	void changeQuantity(BigDecimal newAmount, RecipeUnit newUnit, boolean newApproximate) {
 		amount = newAmount;
 		unit = newUnit;
+		approximate = newApproximate;
 	}
 
 	CartItem toDomain() {
-		return new CartItem(id, userId, recipeId, mealPlanSlotId, categoryId, name, amount, unit);
+		return new CartItem(id, userId, recipeId, mealPlanSlotId, categoryId, name, amount, unit, approximate);
 	}
 }
