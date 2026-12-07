@@ -19,14 +19,16 @@ class IngredientVolumeWeightTest extends IntegrationTestSupport {
 	private GetIngredientVolumeWeightUseCase getIngredientVolumeWeightUseCase;
 
 	@Test
-	void 첫_값은_고춧가루와_다진마늘이고_출처가_있다() {
+	void 값은_고춧가루_다진마늘과_밥_짓는_곡물이고_출처가_있다() {
 		List<String> rows = jdbcTemplate.queryForList("""
 				SELECT c.name || '=' || w.grams_per_ml FROM ingredient_volume_weights w
 				JOIN ingredient_catalog c ON c.id = w.catalog_id
 				WHERE w.source <> '' ORDER BY c.name
 				""", String.class);
 
-		assertThat(rows).containsExactly("고춧가루=0.500", "다진마늘=0.800");
+		// V48 첫 값 2개 + V51 곡물 5개(쌀 1컵 200ml 약 160g, 12-07 식단표 정밀 분석)
+		assertThat(rows).containsExactlyInAnyOrder("고춧가루=0.500", "다진마늘=0.800", "쌀=0.800", "현미=0.800",
+				"찹쌀=0.800", "흑미=0.800", "잡곡=0.800");
 	}
 
 	@Test
