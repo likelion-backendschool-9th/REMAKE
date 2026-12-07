@@ -319,11 +319,11 @@ export const P4_STATES: PreviewState[] = [
   })),
   {
     slug: "custom-allergens",
-    label: "p4.1.2-커스텀 레시피 생성-알레르기 재료",
+    label: "p4.1.2-커스텀 레시피 생성-알레르기 재료 (내 알레르기 기본 선택·잠금)",
     route: CUSTOM_ROUTE,
     render: () => (
       <CustomRecipeContainer
-        defaults={SAMPLE_CUSTOM_DEFAULTS}
+        defaults={{ ...SAMPLE_CUSTOM_DEFAULTS, myAllergens: ["PEANUT", "SHRIMP"] }}
         initialPanel="allergens"
         initialAllergens={["BEEF"]}
       />
@@ -343,10 +343,22 @@ export const P4_STATES: PreviewState[] = [
   },
   {
     slug: "result-quota-left",
-    label: 'p4.1.3-레시피 생성 직후 (남은 횟수 토스트 "레시피 1회 남았습니다")',
+    label: 'p4.1.3-레시피 생성 직후 (남은 횟수 토스트 "레시피 생성 1회 남았습니다")',
     route: RESULT_ROUTE,
     render: () => (
       <RecipeResultContainer recipe={SAMPLE_RECIPE_RESULT} remainingCount={1} initialQuotaNotice />
+    ),
+  },
+  {
+    slug: "result-unsaved-cook",
+    label: "p4.1.3-레시피 생성 (미저장 상태로 요리 완료 클릭 시 저장 확인 모달)",
+    route: RESULT_ROUTE,
+    render: () => (
+      <RecipeResultContainer
+        recipe={SAMPLE_RECIPE_RESULT}
+        remainingCount={1}
+        initialUnsavedModal="cook"
+      />
     ),
   },
   {

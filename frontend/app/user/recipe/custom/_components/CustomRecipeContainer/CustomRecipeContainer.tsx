@@ -20,7 +20,11 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { formatDDay } from "@/lib/format";
 import { useIngredientsQuery } from "@/lib/queries/ingredients";
-import { useProfileQuery, useUpdateProfileMutation } from "@/lib/queries/profile";
+import {
+  useExcludedIngredientsQuery,
+  useProfileQuery,
+  useUpdateProfileMutation,
+} from "@/lib/queries/profile";
 import { type GenerateRecipeVariables, useGenerateRecipeMutation } from "@/lib/queries/recipes";
 
 import { RecipeGenerationStatus } from "../../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
@@ -101,12 +105,14 @@ export function CustomRecipeContainer({
   const shouldFetch = live && !defaults;
   const profileQuery = useProfileQuery({ enabled: shouldFetch });
   const ingredientsQuery = useIngredientsQuery({ enabled: shouldFetch });
+  const excludedQuery = useExcludedIngredientsQuery({ enabled: shouldFetch });
 
   const profile = profileQuery.data;
   const ingredients = ingredientsQuery.data;
+  const excluded = excludedQuery.data;
   const resolvedDefaults: CustomRecipeDefaults | undefined =
     defaults ??
-    (shouldFetch && profile && ingredients
+    (shouldFetch && profile && ingredients && excluded
       ? {
           householdSize: profile.householdSize ?? 1,
           ingredients: ingredients.items.map((item) => ({
@@ -122,6 +128,7 @@ export function CustomRecipeContainer({
             isExpired: item.dDay < 0,
           })),
           recipeSupplementEnabled: profile.recipeSupplementEnabled,
+          myAllergens: excluded.allergenCodes,
         }
       : undefined);
 
@@ -137,7 +144,7 @@ export function CustomRecipeContainer({
     );
   }
 
-  if (shouldFetch && (profileQuery.isError || ingredientsQuery.isError)) {
+  if (shouldFetch && (profileQuery.isError || ingredientsQuery.isError || excludedQuery.isError)) {
     return (
       <>
         <SubHeader title="커스텀 레시피" />
@@ -145,12 +152,15 @@ export function CustomRecipeContainer({
           <ResultState
             variant="error"
             title="정보를 불러오지 못했어요"
-            description={getErrorMessage(profileQuery.error ?? ingredientsQuery.error)}
+            description={getErrorMessage(
+              profileQuery.error ?? ingredientsQuery.error ?? excludedQuery.error,
+            )}
             action={
               <Button
                 onClick={() => {
                   if (profileQuery.isError) void profileQuery.refetch();
                   if (ingredientsQuery.isError) void ingredientsQuery.refetch();
+                  if (excludedQuery.isError) void excludedQuery.refetch();
                 }}
               >
                 다시 시도
@@ -227,9 +237,12 @@ function CustomRecipeForm({
     const ids = inFridge.filter(isPickableIngredient).map((item) => item.id);
     return { ids, droppedCount: inFridge.length - ids.length };
   });
+  const myAllergens = defaults.myAllergens ?? [];
   const [ingredientIds, setIngredientIds] = useState<number[]>(initialSelection.ids);
   const [options, setOptions] = useState<CustomOptions>(EMPTY_OPTIONS);
-  const [allergens, setAllergens] = useState<AllergenCode[]>(initialAllergens);
+  const [extraAllergens, setExtraAllergens] = useState<AllergenCode[]>(() =>
+    initialAllergens.filter((code) => !myAllergens.includes(code)),
+  );
   const [panel, setPanel] = useState<Panel | null>(initialPanel);
 
   // 뺀 재료가 있으면 한 번 알리고, 담아 둔 목록에서도 빼서 다음에 열 때 다시 알리지 않는다
@@ -246,7 +259,9 @@ function CustomRecipeForm({
   const selectedIngredients = pickableIngredients.filter((item) => ingredientIds.includes(item.id));
   const selectedIngredientIds = selectedIngredients.map((item) => item.id);
   const ingredientsLabel = selectedIngredients.map((item) => item.name).join(" · ");
-  const allergensLabel = ALLERGENS.filter(({ code }) => allergens.includes(code))
+  const allergensLabel = ALLERGENS.filter(
+    ({ code }) => myAllergens.includes(code) || extraAllergens.includes(code),
+  )
     .map(({ name }) => name)
     .join(" · ");
 
@@ -306,7 +321,8 @@ function CustomRecipeForm({
     if (options.tool) body.tool = options.tool;
     if (options.method) body.method = options.method;
     if (options.cuisine) body.cuisine = options.cuisine;
-    if (allergens.length > 0) body.allergenCodes = allergens;
+    // 내 설정 알레르기는 서버가 항상 합집합으로 제외하므로 커스텀에서 추가한 코드만 보낸다
+    if (extraAllergens.length > 0) body.allergenCodes = extraAllergens;
 
     const request: GenerationRequest = {
       body,
@@ -470,9 +486,10 @@ function CustomRecipeForm({
         <AllergenDrawer
           isOpen={panel === "allergens"}
           onClose={closePanel}
-          defaultCodes={allergens}
+          defaultCodes={extraAllergens}
+          lockedCodes={myAllergens}
           onConfirm={(codes) => {
-            setAllergens(codes);
+            setExtraAllergens(codes);
             closePanel();
           }}
         />
