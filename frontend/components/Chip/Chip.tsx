@@ -6,7 +6,7 @@ import styles from "./Chip.module.css";
 
 type ChipProps = {
   isSelected: boolean;
-  /** 선택 모양. solid=진한 파랑 배경·흰 글자(필터 칩), soft=연한 파랑 배경·파란 테두리·파란 글자(알러지 선택 p1.2) */
+  /** 선택 모양. solid=파랑 10% 배경·파란 테두리·파란 글자(필터 칩), soft=파랑 20% 배경·파란 테두리(알러지 선택 p1.2) */
   variant?: "solid" | "soft";
   className?: string;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className">;
