@@ -30,8 +30,11 @@ import com.remake.recipe.domain.UnitConversion;
  * <li>후보: 주재료가 될 수 있는 냉장고 재료({@link MealPlanMainPortion#isMainKind}). 끼니 수는 {@link MealPlanMainPortion#mealsPossible}.
  * 양을 판단할 수 없는 단위(고기 1팩, 닭다리 4개)는 판단할 수 있는 주재료가 없는 칸에만 쓰고, 끼니 수는 개수(내림, 최소 1)로
  * 어림하며 양은 AI가 정한다(넘치면 장부가 잡는다).</li>
- * <li>날짜·끼니 순으로 하나씩 고른다: 소비기한 안에 다 쓰려면 매일 써야 하는 재료 → 어제 같은 끼니와 다른 재료 → 아침이면 계란·두부·햄·소시지
- * → 남은 끼니가 많은 재료 → 소비기한이 빠른 재료. 같은 날에는 되도록 겹치지 않게 한다.</li>
+ * <li>날짜·끼니 순으로 하나씩 고른다: 식단 기간 안에 소비기한이 끝나 매일 써야 다 쓰는 재료 → 어제 같은 끼니와 다른 재료 → 아침이면
+ * 계란·두부·햄·소시지 → 이번 식단에서 덜 쓴 재료 → 소비기한이 빠른 재료 → 남은 끼니가 많은 재료. 같은 날에는 되도록 겹치지 않게 한다.
+ * 같은 이름의 냉장고 줄(영수증과 직접 등록으로 생긴 달걀 두 줄 등)은 겹침·어제·덜 쓴 횟수를 셀 때 한 재료로 본다.
+ * 12-07 로컬 확인: 줄마다 따로 보고 "남은 끼니가 많은 재료"를 먼저 고르니, 기한이 식단보다 뒤인 달걀 15개 줄이 늘 급한 재료로 뽑혀
+ * 1인분 7일 점심·저녁 14칸 중 9칸이 달걀이고 같은 날 점심·저녁이 모두 달걀인 날이 생겼다.</li>
  * <li>하루의 끼니를 다 채울 수 없으면 그날부터는 배정하지 않는다(하루 단위 자르기 #78과 같다).</li>
  * <li>양: 칸마다 최소량(1인분 최소량 × 인분)을 주고, 무게 단위 주재료는 남는 양을 배정된 칸에 고르게 더 나눈다(10g 단위 내림,
  * 1인분 {@link #MAX_WEIGHT_PER_SERVING_G}g까지). 계란·두부는 최소량만 주고 남은 양은 곁재료 여분({@link Result#spare})이다.
@@ -121,49 +124,56 @@ public final class MealPlanMainAssignment {
 			}
 		}
 		Map<MealSlotKey, Candidate> picked = new LinkedHashMap<>();
-		Map<MealType, Long> yesterday = new EnumMap<>(MealType.class);
+		Map<MealType, String> yesterday = new EnumMap<>(MealType.class);
+		Map<String, Integer> usedCount = new HashMap<>();
+		LocalDate lastDate = schedule.dates().getLast();
 		for (LocalDate date : schedule.dates()) {
-			Set<Long> usedToday = new HashSet<>();
+			Set<String> usedToday = new HashSet<>();
 			Map<MealSlotKey, Candidate> day = new LinkedHashMap<>();
 			boolean complete = true;
 			for (MealType mealType : schedule.mealTypesOn(date)) {
-				Candidate pick = pick(candidates, date, mealType, usedToday, yesterday.get(mealType));
+				Candidate pick = pick(candidates, date, lastDate, mealType, usedToday, yesterday.get(mealType), usedCount);
 				if (pick == null) {
 					complete = false;
 					break;
 				}
 				pick.capacity--;
-				usedToday.add(pick.stock.ingredientId());
+				usedToday.add(pick.name());
+				usedCount.merge(pick.name(), 1, Integer::sum);
 				day.put(new MealSlotKey(date, mealType), pick);
 			}
 			if (!complete) {
-				day.values().forEach(candidate -> candidate.capacity++);
+				day.values().forEach(candidate -> {
+					candidate.capacity++;
+					usedCount.merge(candidate.name(), -1, Integer::sum);
+				});
 				break;
 			}
 			day.forEach((key, candidate) -> {
 				picked.put(key, candidate);
-				yesterday.put(key.mealType(), candidate.stock.ingredientId());
+				yesterday.put(key.mealType(), candidate.name());
 			});
 		}
 		return amounts(picked, candidates, servings);
 	}
 
 	/** 판단할 수 있는 주재료가 있으면 그중에서, 없으면 양을 판단할 수 없는 주재료에서 고른다. 같은 날 겹침은 마지막에 허용한다. */
-	private static Candidate pick(List<Candidate> candidates, LocalDate date, MealType mealType, Set<Long> usedToday,
-			Long sameMealYesterday) {
+	private static Candidate pick(List<Candidate> candidates, LocalDate date, LocalDate lastDate, MealType mealType,
+			Set<String> usedToday, String sameMealYesterday, Map<String, Integer> usedCount) {
 		for (boolean judged : List.of(true, false)) {
 			for (boolean distinctToday : List.of(true, false)) {
 				Optional<Candidate> pick = candidates.stream()
 						.filter(candidate -> (candidate.perMeal != null) == judged)
 						.filter(candidate -> candidate.capacity > 0)
 						.filter(candidate -> !candidate.stock.expirationDate().isBefore(date))
-						.filter(candidate -> !distinctToday || !usedToday.contains(candidate.stock.ingredientId()))
+						.filter(candidate -> !distinctToday || !usedToday.contains(candidate.name()))
 						.min(Comparator
-								.comparing((Candidate candidate) -> !candidate.urgent(date))
-								.thenComparing(candidate -> candidate.stock.ingredientId().equals(sameMealYesterday))
+								.comparing((Candidate candidate) -> !candidate.urgent(date, lastDate))
+								.thenComparing(candidate -> candidate.name().equals(sameMealYesterday))
 								.thenComparing(candidate -> mealType == MealType.BREAKFAST && !candidate.breakfastFriendly())
-								.thenComparing(candidate -> -candidate.capacity)
+								.thenComparing(candidate -> usedCount.getOrDefault(candidate.name(), 0))
 								.thenComparing(candidate -> candidate.stock.expirationDate())
+								.thenComparing(candidate -> -candidate.capacity)
 								.thenComparing(candidate -> candidate.stock.ingredientId()));
 				if (pick.isPresent()) {
 					return pick.get();
@@ -230,10 +240,21 @@ public final class MealPlanMainAssignment {
 			this.capacity = capacity;
 		}
 
-		/** 소비기한까지 남은 날보다 남은 끼니가 많거나 같으면 매일 써야 다 쓴다. */
-		boolean urgent(LocalDate date) {
+		/**
+		 * 식단 기간 안에 소비기한이 끝나고, 그때까지 남은 날보다 남은 끼니가 많거나 같으면 매일 써야 다 쓴다.
+		 * 기한이 식단 마지막 날보다 뒤인 재료는 급하지 않다(달걀 15개 12-17까지가 7일 식단에서 늘 먼저 뽑히던 것).
+		 */
+		boolean urgent(LocalDate date, LocalDate lastDate) {
+			if (stock.expirationDate().isAfter(lastDate)) {
+				return false;
+			}
 			long daysLeft = ChronoUnit.DAYS.between(date, stock.expirationDate()) + 1;
 			return capacity >= daysLeft;
+		}
+
+		/** 같은 이름 냉장고 줄(영수증과 직접 등록으로 생긴 달걀 두 줄 등)은 한 재료로 본다. */
+		String name() {
+			return stock.name().strip();
 		}
 
 		boolean breakfastFriendly() {

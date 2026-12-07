@@ -96,6 +96,29 @@ class MealPlanMainAssignmentTest {
 	}
 
 	@Test
+	void 같은_이름_두_줄은_한_재료로_보고_기한이_식단보다_뒤인_큰_재료가_독점하지_않는다() {
+		// 12-07 로컬 확인(tester23): 영수증으로 달걀이 10개·15개 두 줄이 되자, 1인분 점심·저녁 7일 14칸 중 9칸이 달걀이고
+		// 같은 날 점심·저녁이 모두 달걀인 날이 생겼다(15개 줄은 기한이 식단 뒤인데 급한 재료로 뽑힘)
+		List<FridgeStock> fridge = List.of(egg("10"), stock(6L, "달걀", "15", IngredientUnit.EA,
+				IngredientCategoryCode.DAIRY_EGG, START.plusDays(10)), pork("600"), tofu("2"),
+				stock(4L, "닭가슴살", "400", IngredientUnit.G, IngredientCategoryCode.MEAT, FAR),
+				stock(7L, "고등어", "400", IngredientUnit.G, IngredientCategoryCode.SEAFOOD, FAR));
+		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(
+				schedule(7, EnumSet.of(MealType.LUNCH, MealType.DINNER)), fridge, 1);
+
+		Map<Long, String> names = fridge.stream()
+				.collect(Collectors.toMap(FridgeStock::ingredientId, FridgeStock::name));
+		for (int day = 1; day <= 7; day++) {
+			assertThat(names.get(mainOn(result, day, MealType.LUNCH)))
+					.isNotEqualTo(names.get(mainOn(result, day, MealType.DINNER)));
+		}
+		Map<String, Long> uses = result.slots().values().stream()
+				.collect(Collectors.groupingBy(assigned -> names.get(assigned.ingredientId()), Collectors.counting()));
+		assertThat(uses).containsKeys("달걀", "돼지고기", "두부", "닭가슴살", "고등어");
+		assertThat(uses.get("달걀")).isLessThanOrEqualTo(3);
+	}
+
+	@Test
 	void 무게_주재료는_남는_양을_칸마다_고르게_더_주고_1인분_150g까지만_준다() {
 		// 2인분 저녁 3일: 돼지고기 800g → 최소 200g × 3 = 600g, 남는 200g을 3칸에 60g씩(10g 단위 내림) → 260g, 여분 20g
 		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(
