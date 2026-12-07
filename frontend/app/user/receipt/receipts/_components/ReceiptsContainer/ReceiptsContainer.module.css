@@ -15,8 +15,10 @@
   padding: 1.875rem var(--layout-gutter);
 }
 
-/* 촬영 카드(글래스): 높이 75, radius 14, 흰색 8% + 그림자, 글 위 19·옆 15·아래 14, 줄 사이 5 */
+/* 촬영 카드(리퀴드 글라스): 높이 75, radius 14, 흰색 8% + 그림자, 글 위 19·옆 15·아래 14, 줄 사이 5.
+   굴절·빛 반사(빛 0°, 위)와 흐림 대체는 useLiquidGlass가 그린다(5782:3015) */
 .scan {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.3125rem;
@@ -124,7 +126,9 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  padding: 1.8125rem var(--layout-gutter) calc(1.875rem + env(safe-area-inset-bottom));
+  /* 아래는 빠른 사용 버튼에 가리지 않게 그 자리만큼 더 둔다 */
+  padding: 1.8125rem var(--layout-gutter)
+    max(calc(1.875rem + env(safe-area-inset-bottom)), var(--quick-action-fab-clearance));
   border-top: 1px solid var(--color-border-default);
   background: var(--color-bg-surface);
 }
