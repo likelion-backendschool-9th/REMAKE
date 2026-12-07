@@ -1630,7 +1630,10 @@ export interface components {
             /** @enum {string} */
             packageUnit?: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET";
             unitsPerPackage?: number;
-            /** @enum {string} */
+            /**
+             * @description 수량과 함께 확인한 단위. 사전에서 정한 단위는 일치해야 하고, 기본값 EA인 품목만 다른 단위를 선택할 수 있습니다.
+             * @enum {string}
+             */
             confirmedUnit?: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET";
         };
         ReceiptCreateOcrStats: {
@@ -1677,6 +1680,8 @@ export interface components {
             amount?: number | null;
             /** @enum {string} */
             unit: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET";
+            /** @enum {string} */
+            unitSource: "CATALOG" | "DEFAULT";
             /** Format: int64 */
             price: number;
             purchaseQuantity?: number | null;

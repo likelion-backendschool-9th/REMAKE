@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -219,6 +220,63 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 			assertThat(jdbcTemplate.queryForObject("SELECT trim_scale(amount) || ':' || unit FROM " + table,
 					String.class)).isEqualTo("600:G");
 		}
+	}
+
+	@Test
+	void 기본값_재료는_확인한_단위로_등록하고_장바구니를_차감한다() throws Exception {
+		Long cartId = cartItem(userId, "SEASONING", "트러플오일", "ML", "100");
+		mockMvc.perform(receiptWithItems("""
+				{"name":"트러플오일","categoryCode":"SEASONING","purchaseQuantity":1,
+				 "amount":250,"confirmedUnit":"ML","storage":"PANTRY"}
+				""")).andExpect(status().isCreated()).andExpect(jsonPath("$.cartRemovedCount").value(1));
+
+		for (String table : List.of("receipt_items", "ingredients")) {
+			assertThat(jdbcTemplate.queryForObject("SELECT trim_scale(amount) || ':' || unit FROM " + table,
+					String.class)).isEqualTo("250:ML");
+		}
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM cart_items WHERE id = ?", Long.class, cartId))
+				.isZero();
+		Long ingredientId = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
+		mockMvc.perform(patch("/api/v1/user/ingredients/{id}", ingredientId).cookie(accessToken(userId))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"name":"대파","categoryCode":"VEGETABLE","confirmedUnit":"ML"}
+						"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.unit").value("ML"))
+				.andExpect(jsonPath("$.amount").value(250))
+				.andExpect(jsonPath("$.unitFollowsName").value(false));
+	}
+
+	@Test
+	void 기본값_재료는_선택한_단위의_총량을_용량에서_계산할_수_있다() throws Exception {
+		mockMvc.perform(receiptWithItems("""
+				{"name":"트러플오일","categoryCode":"SEASONING","purchaseQuantity":2,"packageUnit":"PACK",
+				 "confirmedUnit":"ML","storage":"PANTRY","volume":{"amount":0.25,"unit":"L","scope":"PER_PACK"}}
+				""")).andExpect(status().isCreated());
+		assertThat(jdbcTemplate.queryForObject("SELECT trim_scale(amount) || ':' || unit FROM receipt_items",
+				String.class)).isEqualTo("500:ML");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"ML", "PACK", "BUNCH"})
+	void 기본값_단위를_바꿀_때_구매_개수를_새_단위로_그대로_저장하지_않는다(String unit) throws Exception {
+		mockMvc.perform(receiptWithItems("""
+				{"name":"트러플오일","categoryCode":"SEASONING","purchaseQuantity":1,
+				 "confirmedUnit":"%s","storage":"PANTRY"}
+				""".formatted(unit))).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("items[0].amount"));
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM receipts", Long.class)).isZero();
+	}
+
+	@Test
+	void 사전에서_원래_개인_재료는_다른_확인_단위를_거절한다() throws Exception {
+		mockMvc.perform(receiptWithItems("""
+				{"name":"계란","categoryCode":"DAIRY_EGG","amount":250,"confirmedUnit":"ML","storage":"FRIDGE"}
+				""")).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("items[0].confirmedUnit"));
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM receipts", Long.class)).isZero();
 	}
 
 	@Test

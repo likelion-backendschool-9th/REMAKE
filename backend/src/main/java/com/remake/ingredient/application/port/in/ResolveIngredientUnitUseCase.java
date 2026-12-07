@@ -27,8 +27,8 @@ public interface ResolveIngredientUnitUseCase {
 	 */
 	ResolvedIngredientUnit resolve(String name, IngredientCategoryCode categoryCode);
 
-	/** 같은 단위 정책을 여러 재료에 적용하고 입력 순서대로 반환한다. */
-	List<IngredientUnit> resolveUnits(List<UnitLookup> lookups);
+	/** 여러 재료의 단위와 출처를 같은 정책으로 결정하고 입력 순서대로 반환한다. */
+	List<ResolvedIngredientUnit> resolveUnits(List<UnitLookup> lookups);
 
 	record UnitLookup(String name, IngredientCategoryCode categoryCode) { }
 }
