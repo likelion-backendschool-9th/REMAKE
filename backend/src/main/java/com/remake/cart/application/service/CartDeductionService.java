@@ -18,9 +18,14 @@ import com.remake.cart.application.port.out.SaveCartItemPort;
 import com.remake.cart.domain.CartItem;
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
+import com.remake.ingredient.domain.IngredientUnit;
+import com.remake.recipe.domain.RecipeUnit;
+import com.remake.recipe.domain.UnitConversion;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CartDeductionService implements DeductCartItemsUseCase {
@@ -28,7 +33,7 @@ public class CartDeductionService implements DeductCartItemsUseCase {
 	private final LoadCartItemPort loadCartItemPort;
 	private final SaveCartItemPort saveCartItemPort;
 
-	private record MatchKey(String name, String unit) {}
+	private record MatchKey(String name, UnitConversion.Dimension dimension) {}
 
 	@Override
 	@Transactional
@@ -47,8 +52,9 @@ public class CartDeductionService implements DeductCartItemsUseCase {
 			} catch (IllegalArgumentException e) {
 				throw new BusinessException(ErrorCode.INVALID_INPUT, e.getMessage());
 			}
-			remaining.merge(new MatchKey(command.ingredientName(), command.unit().name()), command.amount(),
-					BigDecimal::add);
+			RecipeUnit unit = UnitConversion.asRecipeUnit(command.unit());
+			var key = new MatchKey(command.ingredientName(), UnitConversion.dimensionOf(unit).orElseThrow());
+			remaining.merge(key, command.amount().multiply(UnitConversion.factorOf(unit)), BigDecimal::add);
 		}
 		if (remaining.isEmpty()) {
 			return 0;
@@ -57,14 +63,30 @@ public class CartDeductionService implements DeductCartItemsUseCase {
 		// 입력 순서와 무관하게 모든 행을 ID 순서로 잠가 교착과 동시 초과 차감을 막는다.
 		for (CartItem stored : loadCartItemPort.loadOwnedForUpdate(userId)) {
 			CartItem item = stored.normalized();
-			var key = new MatchKey(item.name(), item.unit().name());
+			var dimension = UnitConversion.dimensionOf(item.unit()).orElseThrow();
+			var key = new MatchKey(item.name(), dimension);
 			BigDecimal requested = remaining.get(key);
 			if (requested == null || requested.signum() == 0) {
 				continue;
 			}
-			BigDecimal amount = requested.min(item.amount());
+			BigDecimal factor = UnitConversion.factorOf(item.unit());
+			BigDecimal consumedBase = requested.min(item.amount().multiply(factor));
+			RecipeUnit baseUnit = switch (dimension) {
+				case WEIGHT -> RecipeUnit.G;
+				case VOLUME -> RecipeUnit.ML;
+				default -> item.unit();
+			};
+			BigDecimal amount = UnitConversion.convert(consumedBase, baseUnit,
+					IngredientUnit.valueOf(item.unit().name())).orElseThrow();
+			// approximate=false도 반올림된다. 기준량으로 되돌려 정확히 저장 가능한 차감인지 따로 검사한다.
+			// 불가한 행은 구매량을 소비하지 않아 뒤의 호환 행에 그대로 배분할 수 있다(#588).
+			if (amount.multiply(factor).compareTo(consumedBase) != 0) {
+				log.info("Cart receipt deduction skipped: unrepresentable balance cartItemId={} unit={}",
+						item.id(), item.unit());
+				continue;
+			}
 			CartItem changed = item.subtract(amount);
-			remaining.put(key, requested.subtract(amount));
+			remaining.put(key, requested.subtract(consumedBase));
 			if (changed.amount().signum() == 0) {
 				saveCartItemPort.delete(changed.id());
 				removedCount++;
