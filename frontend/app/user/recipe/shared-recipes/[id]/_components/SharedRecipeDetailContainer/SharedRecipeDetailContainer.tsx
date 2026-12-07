@@ -42,6 +42,7 @@ import {
   type SharedRecipeDetail,
   toSharedRecipeDetail,
 } from "../../_lib/shared-recipe-detail";
+import { SaveBurst } from "../SaveBurst/SaveBurst";
 
 import styles from "./SharedRecipeDetailContainer.module.css";
 
@@ -74,12 +75,13 @@ type SharedRecipeDetailContainerProps = {
  * p4.1.4.1 공유 레시피 상세(완전 익명). 서브 헤더(← 제목 + 오른쪽 깃발 신고, 내 글이면 ⋮ "내 공유 레시피"), 사진, 재료 준비(내 냉장고에 없는 재료는 빨간 테두리),
  * 만드는 방법(읽어 주기 없음, 남이 공유한 글이라 내 레시피 상세·생성 결과에만 둔다), Tips!, 하트 + 저장 수,
  * 아래 "레시피 저장"(부족한 재료는 장바구니로). 저장한 뒤에는 빨간 "저장 해제"로 바뀐다.
- * 하트와 아래 버튼은 같은 동작이다. 다시 누르면 저장 취소(저장 수 -1). 서버가 그 레시피로 담긴 내 장바구니 행도 지운다(#558).
+ * 하트는 저장 수만 보여 주고 누를 수 없다. 저장은 아래 버튼으로만 한다. 저장에 성공하면 하트에 피그마 그라데이션 색이 차오르고
+ * 화면 가운데 하트 버스트가 한 번 나온다(SaveBurst). 다시 누르면 저장 취소(저장 수 -1). 서버가 그 레시피로 담긴 내 장바구니 행도 지운다(#558).
  * 저장할 때 장바구니에 담긴 재료가 있으면 "부족한 재료 N개를 장바구니에 담았어요" 토스트(0개면 안 띄움).
  * 저장 취소로 장바구니 행이 지워졌으면 "레시피와 연결된 장바구니 재료를 삭제했어요" 토스트(0개면 남은 토스트만 내림, #559).
  * 작성자(canDelete, p4.1.4.2)는 ⋮가 "내 공유 레시피" 시트(공유 레시피 삭제·수정)이고 하트·아래 저장 버튼은 없다.
  * 삭제 확인 뒤 공개 목록으로 나간다. 수정은 p4.1.4.2.1로 간다.
- * 상태: 기본 / 신고하기 시트 / 저장(하트 빨강, 저장 수 +1) / 저장 시 부족한 재료 토스트 / 스켈레톤(실제 라우트 처음 상태)
+ * 상태: 기본 / 신고하기 시트 / 저장(하트 그라데이션, 저장 수 +1) / 저장 시 부족한 재료 토스트 / 스켈레톤(실제 라우트 처음 상태)
  * / 내 공유 레시피 상세 / 내 공유 레시피 상세-삭제.
  */
 export function SharedRecipeDetailContainer({
@@ -115,6 +117,9 @@ export function SharedRecipeDetailContainer({
   const canEdit = live ? Boolean(recipe && query.data?.canEdit === true) : previewCanEdit;
   useScreen("shared_report", live && isReportOpen);
   const [savedOverride, setSavedOverride] = useState<boolean | null>(null);
+  /** 하트 버스트. 저장할 때마다 숫자를 바꿔 처음부터 다시 그린다. null이면 없음 */
+  const [burstKey, setBurstKey] = useState<number | null>(null);
+  const playBurst = () => setBurstKey((key) => (key ?? 0) + 1);
   const toast = useTimedToast<{ variant: "success" | "error"; message: string }>(
     initialCartAddedCount
       ? {
@@ -147,22 +152,30 @@ export function SharedRecipeDetailContainer({
     if (!recipe || busy || requestLock.current) return;
     if (!live) {
       setSavedOverride(!saved);
-      if (saved) toast.dismiss();
+      if (saved) {
+        toast.dismiss();
+        setBurstKey(null);
+      } else playBurst();
       return;
     }
     requestLock.current = true;
     try {
       const result = await saveMutation.mutateAsync(!saved);
       if (saved) {
+        setBurstKey(null);
         track("recipe_unsaved", { save_source: "shared" });
         if (result.cartRemovedCount > 0)
           toast.show({ variant: "success", message: CART_REMOVED_TOAST });
         else toast.dismiss();
-      } else if (result.cartAddedCount > 0) {
-        toast.show({
-          variant: "success",
-          message: `부족한 재료 ${result.cartAddedCount}개를 장바구니에 담았어요`,
-        });
+      } else {
+        // 실패한 저장을 축하하지 않도록 서버가 저장을 마친 뒤 띄운다
+        playBurst();
+        if (result.cartAddedCount > 0) {
+          toast.show({
+            variant: "success",
+            message: `부족한 재료 ${result.cartAddedCount}개를 장바구니에 담았어요`,
+          });
+        }
       }
     } catch (failure) {
       showError(failure);
@@ -293,21 +306,26 @@ export function SharedRecipeDetailContainer({
 
             <RecipeBody recipe={recipe} className={styles.body} />
 
+            {/* 저장 수 표시만 한다(누를 수 없음). 저장하면 회색 하트 위에 피그마 그라데이션 하트가 튀어 오르며 덮는다 */}
             {recipe && !canDelete && (
-              <button
-                type="button"
-                className={styles.heart}
-                aria-pressed={saved}
-                disabled={busy}
-                onClick={toggleSave}
-              >
+              <div className={styles.heart} data-saved={saved || undefined}>
                 <span className={styles.saveCount}>
                   {saveCount}
                   <span className={styles.srOnly}>명 저장</span>
                 </span>
-                <HeartIcon className={styles.heartIcon} aria-hidden="true" />
-                <span className={styles.srOnly}>레시피 저장</span>
-              </button>
+                <span className={styles.heartIcon} aria-hidden="true">
+                  <HeartIcon className={styles.heartEmpty} />
+                  <Image
+                    src="/images/recipe/save-heart.svg"
+                    alt=""
+                    width={40}
+                    height={40}
+                    // 버스트 하트와 같은 파일이라 미리 받아 두면 처음 저장할 때 버스트 하트가 늦게 뜨지 않는다
+                    loading="eager"
+                    className={styles.heartFilled}
+                  />
+                </span>
+              </div>
             )}
           </>
         )}
@@ -329,6 +347,8 @@ export function SharedRecipeDetailContainer({
           </Button>
         </BottomBar>
       )}
+
+      {burstKey !== null && <SaveBurst key={burstKey} onDone={() => setBurstKey(null)} />}
 
       {/* 문구를 바꿔 끼우면 읽히도록 항상 그려 두는 영역(blueprint §6.3) */}
       <div className={styles.toastArea} role="status" aria-live="polite">
