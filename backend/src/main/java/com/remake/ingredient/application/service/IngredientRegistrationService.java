@@ -26,11 +26,13 @@ import com.remake.ingredient.application.port.in.SeedIngredientsUseCase;
 import com.remake.ingredient.application.port.out.LoadIngredientCatalogPort;
 import com.remake.ingredient.application.port.out.LoadIngredientCategoryPort;
 import com.remake.ingredient.application.port.out.SaveIngredientPort;
+import com.remake.ingredient.domain.ExpiringIngredient;
 import com.remake.ingredient.domain.ExpiryPolicy;
 import com.remake.ingredient.domain.Ingredient;
 import com.remake.ingredient.domain.IngredientCatalogItem;
 import com.remake.ingredient.domain.IngredientCategory;
 import com.remake.ingredient.domain.IngredientUnit;
+import com.remake.notification.application.port.in.CreateExpirySoonNotificationUseCase;
 import com.remake.receipt.application.port.in.RecordManualIngredientExpenseUseCase;
 
 import lombok.RequiredArgsConstructor;
@@ -56,12 +58,16 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 	private final RecordManualIngredientExpenseUseCase manualExpenses;
 	private final ResolveIngredientUnitUseCase resolveIngredientUnitUseCase;
 	private final EventTracker eventTracker;
+	private final CreateExpirySoonNotificationUseCase expirySoonNotifications;
 	private final Clock clock;
 
 	@Override
 	@Transactional
 	public Long registerIngredient(RegisterIngredientCommand command) {
-		return register(command, LocalDateTime.now(clock), Origin.DIRECT, loadImageUrls(Collections.singletonList(command))).id();
+		Ingredient saved = register(command, LocalDateTime.now(clock), Origin.DIRECT,
+				loadImageUrls(Collections.singletonList(command)));
+		notifyExpiringSoon(List.of(saved), Origin.DIRECT);
+		return saved.id();
 	}
 
 	@Override
@@ -72,9 +78,7 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 		}
 		LocalDateTime registeredAt = LocalDateTime.now(clock);
 		Map<String, String> imageUrls = loadImageUrls(commands);
-		return commands.stream()
-				.map(command -> register(command, registeredAt, Origin.DIRECT, imageUrls).id())
-				.toList();
+		return registerAll(commands, registeredAt, Origin.DIRECT, imageUrls);
 	}
 
 	@Override
@@ -86,7 +90,7 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 		}
 		LocalDateTime registeredAt = LocalDateTime.now(clock);
 		Map<String, String> imageUrls = loadImageUrls(commands);
-		return commands.stream().map(command -> register(command, registeredAt, Origin.CART, imageUrls).id()).toList();
+		return registerAll(commands, registeredAt, Origin.CART, imageUrls);
 	}
 
 	@Override
@@ -97,7 +101,32 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 		}
 		LocalDateTime registeredAt = LocalDateTime.now(clock);
 		Map<String, String> imageUrls = loadImageUrls(commands);
-		return commands.stream().map(command -> register(command, registeredAt, Origin.SEED, imageUrls).id()).toList();
+		return registerAll(commands, registeredAt, Origin.SEED, imageUrls);
+	}
+
+	private List<Long> registerAll(List<RegisterIngredientCommand> commands, LocalDateTime registeredAt, Origin origin,
+			Map<String, String> imageUrls) {
+		List<Ingredient> saved = commands.stream()
+				.map(command -> register(command, registeredAt, origin, imageUrls))
+				.toList();
+		notifyExpiringSoon(saved, origin);
+		return saved.stream().map(Ingredient::id).toList();
+	}
+
+	/**
+	 * 임박(D-3~D-DAY) 재료는 커밋 뒤 오늘 임박 알림을 바로 만든다(#621). 9시 배치 뒤에 넣은 재료도 그날 알림함에 나온다.
+	 * 영수증 확정에서 불렸으면 영수증 트랜잭션이 커밋된 뒤에 만든다. 시드는 알림을 만들고 이벤트만 is_seed=true로 남긴다.
+	 */
+	private void notifyExpiringSoon(List<Ingredient> saved, Origin origin) {
+		LocalDate today = LocalDate.now(clock);
+		List<ExpiringIngredient> soon = saved.stream()
+				.filter(ingredient -> ExpiryPolicy.isExpiringSoon(ingredient.expirationDate(), today))
+				.map(ingredient -> new ExpiringIngredient(ingredient.userId(), ingredient.id(), ingredient.name(),
+						ingredient.expirationDate()))
+				.toList();
+		if (!soon.isEmpty()) {
+			expirySoonNotifications.notifyExpirySoonAfterCommit(soon, origin == Origin.SEED);
+		}
 	}
 
 	/**

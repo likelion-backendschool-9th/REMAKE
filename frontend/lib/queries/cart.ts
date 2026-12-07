@@ -4,6 +4,7 @@ import { api, isApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
 import { ingredientKeys } from "./ingredients";
+import { notificationKeys } from "./notifications";
 
 export type CartItemsData = components["schemas"]["CartItemsResponse"];
 
@@ -68,6 +69,8 @@ export function useCartMutation() {
           ? [
               queryClient.invalidateQueries({ queryKey: ingredientKeys.lists() }),
               queryClient.invalidateQueries({ queryKey: ingredientKeys.summary() }),
+              // 임박 재료는 냉장고로 옮긴 직후 임박 알림이 생긴다(#621)
+              queryClient.invalidateQueries({ queryKey: notificationKeys.summary() }),
             ]
           : []),
       ]);

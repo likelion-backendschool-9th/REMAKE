@@ -261,7 +261,7 @@ Used by the fridge filter, spending-pattern ratios, expiry estimation (receipts 
 - Empty state: "현재 알림이 없어요" (p6-알람-빈 리스트).
 - Expiry soon: each ingredient expiring today to 3 days later (D-3 to D-DAY) gets one notification per day during that period. D-DAY is "danger" on the fridge screen but "soon" in notifications, on purpose.
 - Expired: one notification per day with the count. The expired event fires once, when first found.
-- Daily job at 09:00 KST for expiry notifications. No expiry notifications for members who turned them off. Meal-plan notifications are created when the generation job ends, regardless of the setting. Notifications older than 30 days are deleted every early morning. No user-configurable thresholds or times.
+- Daily job at 09:00 KST for expiry notifications. Expiry-soon also right after save (#621, notification owner's decision 12/5): when an ingredient is added (manual add, receipt registration, cart → fridge, test-account fridge seed) or its expiry date is changed, and it is D-3 to D-DAY, create one `EXPIRY_SOON` right after the save commits if that ingredient has none today. The one-per-ingredient-per-day rule is shared with the job, so the job skips it later that day. Expired ingredients (`EXPIRED`) stay job-only. Failing to create the notification never fails the save. No expiry notifications for members who turned them off. Meal-plan notifications are created when the generation job ends, regardless of the setting. Notifications older than 30 days are deleted every early morning. No user-configurable thresholds or times.
 
 ## 7. Cart and sharing (최유리)
 

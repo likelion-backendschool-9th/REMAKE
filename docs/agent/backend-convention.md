@@ -270,7 +270,7 @@ Build new APIs by following the ingredient category list (`GET /api/v1/user/ingr
 
 | Job | When | What |
 | --- | --- | --- |
-| Expiry notifications | Daily 09:00 | `EXPIRY_SOON` (3 days or less, one per ingredient) and `EXPIRED` (one per day) (in-app only, no device push). Skip users with notifications off. Emit `ingredient_expired` and `notification_sent` |
+| Expiry notifications | Daily 09:00 | `EXPIRY_SOON` (3 days or less, one per ingredient) and `EXPIRED` (one per day) (in-app only, no device push). Skip users with notifications off. Emit `ingredient_expired` and `notification_sent`. `EXPIRY_SOON` is also created right after an ingredient save (#621): the ingredient services call `CreateExpirySoonNotificationUseCase`, which runs after the caller's commit and saves each notification in its own `REQUIRES_NEW` transaction (`ExpirySoonNotificationWriter`), skipping unique-index conflicts and logging other failures |
 | Weekly ranking and reward | Monday 00:00 | Fix last week's TOP 100 in `shared_recipe_weekly_ranks` and give the authors of the top 3 recipes +10/+6/+3 recipe generations (valid one month), in one transaction. Rules in the [ERD](erd.md) table 22. Emit `weekly_reward_granted` |
 | Ranking snapshot cleanup | Hourly at minute 15, KST | Delete popular paging sessions created at least 24 hours ago and cascade their items (#398). No event |
 | Receipt cleanup | Daily early morning | Delete receipts older than 6 months by purchase date, with images and items |
