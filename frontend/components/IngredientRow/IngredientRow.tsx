@@ -22,6 +22,8 @@ type IngredientRowProps = {
   onClick?: () => void;
   /** 있으면 맨 오른쪽에 > 링크. 냉장고: 재료 수정으로 이동 */
   editHref?: string;
+  /** editHref 대신 > 버튼을 눌렀을 때 할 일. 냉장고: 묶인 재료(#614)의 수정할 원본 고르기 */
+  onEdit?: () => void;
   className?: string;
 };
 
@@ -37,6 +39,7 @@ export function IngredientRow({
   trailing,
   onClick,
   editHref,
+  onEdit,
   className,
 }: IngredientRowProps) {
   const square = imageFrame === "square";
@@ -74,9 +77,10 @@ export function IngredientRow({
       ) : (
         <div className={styles.main}>{content}</div>
       )}
-      {editHref && (
+      {(editHref || onEdit) && (
         <IconButton
           href={editHref}
+          onClick={editHref ? undefined : onEdit}
           icon={<AltArrowRightIcon />}
           iconSize={16}
           label={`${name} 수정`}

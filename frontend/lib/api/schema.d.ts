@@ -426,7 +426,7 @@ export interface paths {
         };
         /**
          * 냉장고 목록
-         * @description 소비기한이 빠른 순입니다. status·storage·categoryCode는 모두 선택이고 없으면 전체입니다. 페이징은 없습니다.
+         * @description 소비기한이 빠른 순입니다. status·storage·categoryCode는 모두 선택이고 없으면 전체입니다. 페이징은 없습니다. 이름·카테고리·보관 위치·단위·소비기한 날짜가 같은 재료는 한 줄로 묶어 amount는 합, id는 가장 먼저 등록된 재료, ingredientIds는 원본 id(등록 순)입니다(#614).
          */
         get: operations["list_1"];
         put?: never;
@@ -452,7 +452,7 @@ export interface paths {
         put?: never;
         /**
          * 재료 사용·폐기
-         * @description USED(사용했어요)·DISCARDED(버렸어요)와 뺄 양. 남은 양이 0이 되면 재료가 지워지고(deleted=true) 기록은 이름·단위와 함께 남습니다. 버린 재료는 가격에 비례한 금액(costAmount)을 기록에 남깁니다.
+         * @description USED(사용했어요)·DISCARDED(버렸어요)와 뺄 양. 남은 양이 0이 되면 재료가 지워지고(deleted=true) 기록은 이름·단위와 함께 남습니다. 버린 재료는 가격에 비례한 금액(costAmount)을 기록에 남깁니다. 목록에서 묶인 재료면 같은 묶음의 원본을 먼저 등록된 것부터 빼고, remainingAmount는 묶음에 남은 양의 합입니다(#614).
          */
         post: operations["consume"];
         delete?: never;
@@ -1119,7 +1119,7 @@ export interface paths {
         };
         /**
          * 냉장고 요약
-         * @description 재료 전체의 total·danger·soon·ok.
+         * @description 재료 전체의 total·danger·soon·ok. 목록과 같이 묶음 하나를 한 개로 셉니다(#614).
          */
         get: operations["summary_1"];
         put?: never;
@@ -2331,6 +2331,7 @@ export interface components {
             dDay: number;
             /** @enum {string} */
             status: "DANGER" | "SOON" | "OK";
+            ingredientIds: number[];
         };
         FridgeSummaryResponse: {
             /** Format: int32 */

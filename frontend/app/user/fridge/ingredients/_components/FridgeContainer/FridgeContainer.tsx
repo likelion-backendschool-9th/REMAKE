@@ -51,6 +51,7 @@ import {
   STATUS_ORDER,
 } from "../../_lib/fridge";
 import { CookFeedbackSheet } from "../CookFeedbackSheet/CookFeedbackSheet";
+import { EditTargetSheet } from "../EditTargetSheet/EditTargetSheet";
 import { FridgeHero } from "../FridgeHero/FridgeHero";
 import {
   type SheetKind,
@@ -100,6 +101,7 @@ function toFridgeIngredient(item: FridgeIngredientItem): FridgeIngredient {
     unit: item.unit,
     expiryStatus: item.status,
     dDay: formatDDay(item.dDay),
+    ingredientIds: item.ingredientIds,
   };
 }
 
@@ -275,8 +277,14 @@ export function FridgeContainer({
   // 목록 제목: 단계를 골랐으면 그 단계, 아니면 위험 재료 개수(피그마 p2-냉장고)
   const titleStatus = statusFilter ?? "DANGER";
   const titleCount = statusFilter ? visible.length : counts.DANGER;
+  // 묶인 줄(#614)은 원본 id 중 어느 것으로 들어와도(알림의 ?use= 등) 그 줄을 연다
   const usingIngredient =
-    (live ? visible : localIngredients).find((item) => item.id === usingId) ?? null;
+    (live ? visible : localIngredients).find(
+      (item) =>
+        item.id === usingId || (usingId !== null && !!item.ingredientIds?.includes(usingId)),
+    ) ?? null;
+  // 수정할 원본을 고르는 묶인 줄(#614). 원본이 하나면 시트 없이 바로 수정 화면으로 간다
+  const [editGroup, setEditGroup] = useState<FridgeIngredient | null>(null);
   const consumeMutation = useConsumeIngredientMutation();
 
   const handleUse = (kind: UseKind, amount: number) => {
@@ -425,7 +433,9 @@ export function FridgeContainer({
                     description={`${getStorage(item.storage).place} · ${formatAmount(item.amount, item.unit)}`}
                     trailing={<ExpiryLabel status={item.expiryStatus} text={item.dDay} />}
                     onClick={() => setUsingId(item.id)}
-                    editHref={`/user/fridge/ingredients/${item.id}/edit`}
+                    {...((item.ingredientIds?.length ?? 1) > 1
+                      ? { onEdit: () => setEditGroup(item) }
+                      : { editHref: `/user/fridge/ingredients/${item.id}/edit` })}
                   />
                 </li>
               ))}
@@ -446,6 +456,15 @@ export function FridgeContainer({
         onSubmit={(recipeId, recommended) => {
           setFeedbackRecipeId(null);
           if (live) submitCookFeedback(recipeId, recommended);
+        }}
+      />
+      <EditTargetSheet
+        ingredientIds={editGroup?.ingredientIds ?? null}
+        name={editGroup?.name ?? ""}
+        onClose={() => setEditGroup(null)}
+        onSelect={(id) => {
+          setEditGroup(null);
+          router.push(`/user/fridge/ingredients/${id}/edit`);
         }}
       />
       <UseIngredientSheet
