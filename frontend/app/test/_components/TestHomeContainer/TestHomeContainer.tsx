@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,10 +8,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { Checkbox } from "@/components/Checkbox/Checkbox";
+import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { api, unwrap } from "@/lib/api/client";
 import { HOME_PATH } from "@/lib/auth/login-redirect";
-import { dayjs } from "@/lib/dayjs";
+import { dayjs, todayInKst } from "@/lib/dayjs";
 import { flushEvents, setEventsAuthenticated } from "@/lib/events";
 import { stopMealPlanWatch } from "@/lib/meal-plan-generation-watch";
 import { useSatisfactionScoresQuery } from "@/lib/queries/satisfaction-scores";
@@ -44,7 +45,7 @@ const NO_BUG_REPORTS: TestBugReport[] = [];
 
 /**
  * 1·2차 테스트 진입(/test, 피그마에 없는 임시 화면). 테스트 계정으로 로그인하면 과제 3개를 순서대로 보여 준다.
- * 아래 큰 버튼 하나("시작하기")로 과제를 차례로 진행하고(AI 레시피 → 영수증 → 식단표), 화면 왼쪽 아래 "과제 리스트" 버튼(TestTaskReturnButton)으로 돌아온다.
+ * 아래 큰 버튼 하나("테스트 시작")로 과제를 차례로 진행하고(AI 레시피 → 영수증 → 식단표), 화면 왼쪽 아래 "과제 리스트" 버튼(TestTaskReturnButton)으로 돌아온다.
  * 3개를 모두 마치면 버튼이 "테스트 완료"로 바뀌고 별점 페이지(/test/rating)로 간다(피그마 테스트 페이지 Frame 7535·7536).
  * 이번 회차 평가까지 보낸 계정은 과제 목록 대신 평가를 마친 안내(Frame 7539)를 보여 준다(#494).
  * 체크 표시는 테스터 안내용이고, 성공·실패 수치는 서버 이벤트로 센다.
@@ -68,6 +69,15 @@ export function TestHomeContainer() {
     queryFn: async () => unwrap(await api.GET("/api/v1/user/profile")),
     retry: false,
   });
+  // 이 기기에 남은 신고 사본 중 지금 계정이 오늘(과제 체크와 같은 날짜 기준) 남긴 것만 보인다.
+  // 1차 때나 같은 기기를 쓴 다른 테스터의 신고는 숨기기만 하고 지우지 않는다(서버 저장에 실패한 신고를 옮겨 적을 수 있게)
+  const sessionBugReports = session
+    ? bugReports.filter(
+        (report) =>
+          report.loginId === session.loginId &&
+          todayInKst(new Date(report.createdAt)) === session.startedOn,
+      )
+    : NO_BUG_REPORTS;
   const loggedIn = profile.isSuccess && profile.data.provider === "TEST" && session !== null;
   // 이번 회차 평가를 이미 보냈는지. 불러오지 못하면 과제 목록을 그대로 보여 준다
   const rating = useSatisfactionScoresQuery({ enabled: loggedIn });
@@ -102,11 +112,28 @@ export function TestHomeContainer() {
     ? TEST_TASKS.filter((task) => session.done.includes(task.id)).length
     : 0;
   const allDone = doneCount === TEST_TASKS.length;
-  // "시작하기"는 남은 과제가 있으면 앱의 첫 화면(냉장고)으로 간다. 로그인한 사용자가 처음 보는 화면과 같게 두고,
+  // "테스트 시작"은 남은 과제가 있으면 앱의 첫 화면(냉장고)으로 간다. 로그인한 사용자가 처음 보는 화면과 같게 두고,
   // 과제 화면까지 가는 길은 테스터가 직접 찾게 한다(질문 recipe_start 등이 그 길을 잰다). 3개를 모두 마치면 "테스트 완료"로 별점 페이지에 간다
   const hasNextTask = session ? TEST_TASKS.some((task) => !session.done.includes(task.id)) : false;
+  // 직접 체크만 되고 자동 확인은 안 된 과제. 잘못 체크하고 평가로 넘어가는 일을 막으려고 "테스트 완료" 때 한 번 묻는다
+  const manualOnlyTasks = session
+    ? TEST_TASKS.filter((task) => session.done.includes(task.id) && !session.auto.includes(task.id))
+    : [];
+  const [confirmingFinish, setConfirmingFinish] = useState(false);
   const handleStart = () => {
-    router.push(hasNextTask ? HOME_PATH : TEST_RATING_PATH);
+    if (hasNextTask) {
+      router.push(HOME_PATH);
+      return;
+    }
+    if (manualOnlyTasks.length > 0) {
+      setConfirmingFinish(true);
+      return;
+    }
+    router.push(TEST_RATING_PATH);
+  };
+  const handleConfirmFinish = () => {
+    setConfirmingFinish(false);
+    router.push(TEST_RATING_PATH);
   };
 
   if (loggedIn && ratingSent) {
@@ -146,17 +173,19 @@ export function TestHomeContainer() {
             {TEST_TASKS.map((task, index) => {
               const done = session.done.includes(task.id);
               const auto = session.auto.includes(task.id);
-              const checkboxId = `test-task-${task.id}`;
               return (
                 <li key={task.id} className={styles.card} data-done={done || undefined}>
-                  <Checkbox
-                    id={checkboxId}
-                    checked={done}
-                    onChange={() => toggleTestTaskDone(task.id)}
-                    disabled={auto}
-                    aria-label={`${task.title} 완료`}
-                  />
-                  <label htmlFor={checkboxId} className={styles.body}>
+                  {/* 20px 체크박스는 휴대폰에서 누르기 어려워 둘레를 44×44로 넓힌다. 카드 나머지는 눌러도 체크되지 않는다 */}
+                  <label className={styles.checkArea}>
+                    <Checkbox
+                      checked={done}
+                      onChange={() => toggleTestTaskDone(task.id)}
+                      disabled={auto}
+                      aria-label={`${task.title} 완료`}
+                    />
+                  </label>
+                  {/* 카드를 눌러 과제를 시작하려다 체크되는 일이 있어, 체크는 체크박스를 눌렀을 때만 바뀐다(label로 묶지 않음) */}
+                  <div className={styles.body}>
                     <span className={styles.taskTitle}>
                       {index + 1}. {task.title}
                     </span>
@@ -166,7 +195,7 @@ export function TestHomeContainer() {
                         {auto ? "자동으로 확인됐어요" : "직접 체크했어요"}
                       </span>
                     )}
-                  </label>
+                  </div>
                 </li>
               );
             })}
@@ -176,13 +205,13 @@ export function TestHomeContainer() {
             다른 계정으로 로그인
           </TextButton>
 
-          {bugReports.length > 0 && (
+          {sessionBugReports.length > 0 && (
             <section className={styles.reports} aria-labelledby="test-bug-reports-title">
               <h2 id="test-bug-reports-title" className={styles.reportsTitle}>
                 버그 신고
               </h2>
               <ul className={styles.reportList}>
-                {bugReports.map((report) => (
+                {sessionBugReports.map((report) => (
                   <li key={report.id} className={styles.report}>
                     <p className={styles.reportMessage}>{report.message}</p>
                     <p className={styles.reportMeta}>
@@ -207,8 +236,18 @@ export function TestHomeContainer() {
           )}
 
           <BottomBar>
-            <Button onClick={handleStart}>{allDone ? "테스트 완료" : "시작하기"}</Button>
+            <Button onClick={handleStart}>{allDone ? "테스트 완료" : "테스트 시작"}</Button>
           </BottomBar>
+
+          <ConfirmModal
+            isOpen={confirmingFinish}
+            onClose={() => setConfirmingFinish(false)}
+            onConfirm={handleConfirmFinish}
+            title="과제를 모두 마치셨나요?"
+            message={`자동으로 확인되지 않은 과제가 있어요: ${manualOnlyTasks.map((task) => task.title).join(", ")}. 아직 하지 않았다면 체크를 풀고 과제를 먼저 해 주세요. 평가는 보낸 뒤에 고칠 수 없어요.`}
+            confirmLabel="평가하러 가기"
+            cancelLabel="돌아가기"
+          />
         </section>
       ) : (
         <TestAccountLoginForm onLoggedIn={handleLoggedIn} />
