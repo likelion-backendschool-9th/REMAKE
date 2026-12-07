@@ -5,6 +5,7 @@ import { QuickActionFab } from "../../../user/_components/QuickActionFab/QuickAc
 import { FridgeContainer } from "../../../user/fridge/ingredients/_components/FridgeContainer/FridgeContainer";
 import { SAMPLE_INGREDIENTS, SAMPLE_NOTICE } from "../../../user/fridge/ingredients/_lib/fridge";
 import {
+  SAMPLE_DEFAULT_UNIT_DRAFT,
   SAMPLE_DETAIL,
   SAMPLE_EDITED_DRAFT,
   SAMPLE_FILLED_DRAFT,
@@ -224,6 +225,22 @@ export const P2_STATES: PreviewState[] = [
     render: () => <AddIngredientContainer initialSheet="price" />,
   },
   {
+    slug: "add-amount",
+    label: "p2.2-재료 추가-수량 변경(사전에 없는 재료: 단위 칩)",
+    route: "/user/fridge/ingredients/new",
+    render: () => (
+      <AddIngredientContainer initialDraft={SAMPLE_DEFAULT_UNIT_DRAFT} initialSheet="amount" />
+    ),
+  },
+  {
+    slug: "add-amount-catalog",
+    label: "p2.2-재료 추가-수량 변경(사전 단위: 칩 없음)",
+    route: "/user/fridge/ingredients/new",
+    render: () => (
+      <AddIngredientContainer initialDraft={SAMPLE_FILLED_DRAFT} initialSheet="amount" />
+    ),
+  },
+  {
     slug: "edit",
     label: "p2.1-재료 수정-기본(바뀐 값 없음)",
     route: "/user/fridge/ingredients/1/edit",
@@ -248,6 +265,12 @@ export const P2_STATES: PreviewState[] = [
     label: "p2.1-재료 수정-소비 기한 시트",
     route: "/user/fridge/ingredients/1/edit",
     render: () => <EditIngredientContainer ingredient={SAMPLE_DETAIL} initialSheet="expiry" />,
+  },
+  {
+    slug: "edit-amount",
+    label: "p2.1-재료 수정-수량 변경(단위 칩 없음)",
+    route: "/user/fridge/ingredients/1/edit",
+    render: () => <EditIngredientContainer ingredient={SAMPLE_DETAIL} initialSheet="amount" />,
   },
   {
     slug: "edit-delete",

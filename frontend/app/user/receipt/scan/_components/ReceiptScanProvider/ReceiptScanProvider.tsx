@@ -152,7 +152,12 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
     const originalIndex = current.originalIndices[index];
     const edited = new Set(current.edited);
     for (const key of Object.keys(EDIT_FIELDS) as (keyof typeof EDIT_FIELDS)[]) {
-      if (previous[key] !== item[key]) {
+      // 사전에 없는 품목은 숫자를 그대로 두고 칩으로 단위만 바꿀 수 있어(1개 → 1L), 단위가 바뀌어도 수량을 고친 것으로 센다(#641 리뷰)
+      const changed =
+        key === "amount"
+          ? previous.amount !== item.amount || previous.unit !== item.unit
+          : previous[key] !== item[key];
+      if (changed) {
         track("receipt_item_edited", { item_index: index, edit_field: EDIT_FIELDS[key] });
         if (originalIndex !== null) edited.add(originalIndex);
       }
@@ -259,9 +264,11 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
           void (async () => {
             try {
               let unit = item.unit;
+              let unitSource = item.unitSource;
               if (invalid.field === "confirmedUnit") {
-                // 캐시 없이 다시 받는다(냉장고 재료 추가·수정과 같은 방식, #607)
-                unit = await resolveFreshUnit(item.name, item.categoryCode);
+                // 캐시 없이 다시 받는다(냉장고 재료 추가·수정과 같은 방식, #607). 출처도 바뀌었을 수 있어 함께 넣는다:
+                // 사전에 새로 들어간 재료면 수정 화면에서 단위 칩이 사라진다(#642)
+                ({ unit, unitSource } = await resolveFreshUnit(item.name, item.categoryCode));
               }
               if (latestSession.current !== current) return;
               const next: Session = {
@@ -273,6 +280,7 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
                       ? {
                           ...old,
                           unit,
+                          unitSource,
                           confirmedUnit: undefined,
                           requiresQuantityConfirmation: true,
                         }

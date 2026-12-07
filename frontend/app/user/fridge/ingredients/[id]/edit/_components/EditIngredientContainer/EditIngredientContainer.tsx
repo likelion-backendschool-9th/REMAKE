@@ -135,7 +135,7 @@ function EditIngredientLoading() {
       <SubHeader title="재료 수정" />
       <main className={styles.main} aria-busy="true">
         <div className={styles.loadingRow}>
-          <Skeleton width="2.75rem" height="1.8125rem" radius="var(--radius-xs)" />
+          <Skeleton width="3.125rem" height="3.125rem" radius="var(--radius-xs)" />
           <Skeleton width="10rem" height="2.25rem" />
         </div>
         <div className={styles.form}>
@@ -204,7 +204,7 @@ function EditIngredientBody({
       const [detail, fresh] = await Promise.all([
         fetchIngredientDetail(ingredient.id),
         resolveFreshUnit(sent.name.trim(), sent.categoryCode).then(
-          (unit) => ({ unit }),
+          ({ unit }) => ({ unit }),
           (error: unknown) => ({ error }),
         ),
       ]);
@@ -300,7 +300,9 @@ function EditIngredientBody({
         <IngredientRow
           name={ingredient.name}
           imageSrc={getIngredientImage(ingredient.categoryCode, ingredient.imageUrl)}
+          imageFrame="square"
           description={describeIngredient(ingredient)}
+          className={styles.summary}
         />
         {/* 단위를 다시 받는 동안은 입력을 막는다(#607 리뷰) */}
         <fieldset
@@ -316,6 +318,9 @@ function EditIngredientBody({
             keepUnit={live && followsName === false}
             amountMax={amountLocked ? remainingMax : undefined}
             onUnitError={(error) => showError(error)}
+            waitForUnitOnName
+            fillAmountOnUnit={false}
+            info="edit"
           />
         </fieldset>
       </main>
