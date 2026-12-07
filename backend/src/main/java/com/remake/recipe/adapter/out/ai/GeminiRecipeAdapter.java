@@ -83,7 +83,7 @@ public class GeminiRecipeAdapter implements GenerateRecipeAiPort {
 			    단순히 굽거나 올리기만 하는 조합(예: 달걀 프라이 쌈밥)은 피한다.
 			14. 가능하면 TO_TASTE(약간) 대신 구체적인 계량(예: 1작은술, 0.5큰술, 5g)을 우선 쓰고, servings에 비례해 주재료와 양념 분량을 실제로 늘린다.
 			    steps에는 단위 코드를 그대로 음차하지 말고 자연스러운 한국어 단위(PINCH→꼬집, TBSP→큰술, TSP→작은술)로 적는다.
-			15. fridgeIngredients에 탄산음료·단백질 쉐이크·커피·에너지드링크·과자 등 일반 가정 요리에 어울리지 않는 음료나 간식이 섞여 있어도 레시피에 쓰지 않는다.
+			15. fridgeIngredients에 콜라·단백질 쉐이크·캔커피·아메리카노·에너지드링크·과자 등 일반 가정 요리에 어울리지 않는 음료나 간식이 섞여 있어도 레시피에 쓰지 않는다.
 			""".formatted(Arrays.toString(RecipeUnit.values()),
 			Arrays.toString(IngredientCategoryCode.values()));
 

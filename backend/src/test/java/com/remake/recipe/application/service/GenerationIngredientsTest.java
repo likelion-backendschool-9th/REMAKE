@@ -20,19 +20,43 @@ class GenerationIngredientsTest {
 	private static final LocalDate TODAY = LocalDate.of(2026, 12, 3);
 
 	@Test
-	void 음료_카테고리와_부적합_음료_간식은_생성_대상에서_제외한다() {
+	void 비조리_음료_간식과_사전에_없는_음료는_생성_대상에서_제외한다() {
 		List<FridgeIngredient> fridge = List.of(
 				fridgeItem(1L, "돼지고기", IngredientCategoryCode.MEAT, 3),
 				fridgeItem(2L, "양파", IngredientCategoryCode.VEGETABLE, 5),
 				fridgeItem(3L, "콜라", IngredientCategoryCode.BEVERAGE, 30),
-				fridgeItem(4L, "단백질 쉐이크", IngredientCategoryCode.ETC, 30),
-				fridgeItem(5L, "제로 콜라", IngredientCategoryCode.ETC, 30),
-				fridgeItem(6L, "아이스크림", IngredientCategoryCode.PROCESSED, 30));
+				fridgeItem(4L, "캔커피", IngredientCategoryCode.BEVERAGE, 30),
+				fridgeItem(5L, "포카리스웨트", IngredientCategoryCode.BEVERAGE, 30),
+				fridgeItem(6L, "단백질 쉐이크", IngredientCategoryCode.ETC, 30),
+				fridgeItem(7L, "제로 콜라", IngredientCategoryCode.ETC, 30),
+				fridgeItem(8L, "아이스크림", IngredientCategoryCode.PROCESSED, 30),
+				fridgeItem(9L, "케이크", IngredientCategoryCode.ETC, 3),
+				fridgeItem(10L, "딸기잼", IngredientCategoryCode.ETC, 30));
 
 		List<FridgeIngredient> selected = GenerationIngredients.select(fridge, List.of());
 
 		assertThat(selected).extracting(f -> f.ingredient().name())
 				.containsExactly("돼지고기", "양파");
+	}
+
+	@Test
+	void 요리에_쓰이는_사전_음료는_BEVERAGE_카테고리여도_생성_대상에_남긴다() {
+		List<FridgeIngredient> fridge = List.of(
+				fridgeItem(1L, "와인", IngredientCategoryCode.BEVERAGE, 30),
+				fridgeItem(2L, "맥주", IngredientCategoryCode.BEVERAGE, 30),
+				fridgeItem(3L, "소주", IngredientCategoryCode.BEVERAGE, 30),
+				fridgeItem(4L, "막걸리", IngredientCategoryCode.BEVERAGE, 7),
+				fridgeItem(5L, "탄산수", IngredientCategoryCode.BEVERAGE, 30),
+				fridgeItem(6L, "오렌지주스", IngredientCategoryCode.BEVERAGE, 7),
+				fridgeItem(7L, "커피", IngredientCategoryCode.BEVERAGE, 30),
+				fridgeItem(8L, "아메리카노", IngredientCategoryCode.BEVERAGE, 3),
+				fridgeItem(9L, "두유", IngredientCategoryCode.DAIRY_EGG, 7),
+				fridgeItem(10L, "두유음료", IngredientCategoryCode.BEVERAGE, 7));
+
+		List<FridgeIngredient> selected = GenerationIngredients.select(fridge, List.of());
+
+		assertThat(selected).extracting(f -> f.ingredient().name())
+				.containsExactly("와인", "맥주", "소주", "막걸리", "탄산수", "오렌지주스", "커피", "두유");
 	}
 
 	@Test
