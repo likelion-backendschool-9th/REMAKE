@@ -13,7 +13,7 @@ const { outputFiles } = await build({
   format: "esm",
   write: false,
 });
-const { amountSchema, toAmountInput } = await import(
+const { amountSchema, amountSchemaWithMax, toAmountInput } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`
 );
 
@@ -35,4 +35,14 @@ test("저장된 소수 수량(0.985)을 그대로 입력칸에 넣으면 검사�
   assert.equal(toAmountInput(0.985), "0.985");
   assert.equal(accepts(toAmountInput(0.985)), true);
   assert.equal(toAmountInput(0), "");
+});
+
+test("기록이 있는 재료는 남은 양까지만 받고, 넘으면 단위 붙은 상한을 알린다", () => {
+  const schema = amountSchemaWithMax(0.985, "0.985L");
+  assert.equal(schema.safeParse({ value: "0.985" }).success, true);
+  assert.equal(schema.safeParse({ value: "0.5" }).success, true);
+  const over = schema.safeParse({ value: "0.986" });
+  assert.equal(over.success, false);
+  assert.equal(over.error.issues[0].message, "남은 양은 0.985L까지 작성할 수 있어요");
+  assert.equal(amountSchemaWithMax(undefined, ""), amountSchema);
 });

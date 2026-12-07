@@ -80,6 +80,11 @@ type IngredientFormProps = {
   unmeasuredAmount?: boolean;
   /** 영수증 수량 시트(p3.3.1·p3.3.2): g·kg·ml·L일 때 구매한 총 무게·용량 안내를 보인다 */
   receiptAmountSheet?: boolean;
+  /**
+   * 수량의 최댓값. 사용·폐기 기록이 있는 재료 수정(p2.1)은 지금 남은 양을 넘을 수 없어(#609) 이 값을 넘기고,
+   * 수량 행 이름을 "남은 양"으로 바꾼다. 수량 시트가 이 값보다 큰 수량을 막는다. 없으면 AMOUNT_MAX
+   */
+  amountMax?: number;
 };
 
 /**
@@ -103,6 +108,7 @@ export function IngredientForm({
   receiptAmountSheet = false,
   unitChoice = false,
   info = "add",
+  amountMax,
 }: IngredientFormProps) {
   const [sheet, setSheet] = useState<IngredientSheet | null>(initialSheet);
   const closeSheet = () => setSheet(null);
@@ -253,7 +259,7 @@ export function IngredientForm({
           className={styles.row}
         />
         <SettingRow
-          label="재료 수량"
+          label={amountMax === undefined ? "재료 수량" : "남은 양"}
           value={
             unit && draft.amount > 0
               ? formatAmount(draft.amount, unit)
@@ -323,6 +329,7 @@ export function IngredientForm({
           unit={unit}
           unitChoice={unitChoice && draft.unitSource === "DEFAULT"}
           variant={receiptAmountSheet ? "receipt" : "fridge"}
+          max={amountMax}
           onClose={closeSheet}
           onConfirm={(amount, nextUnit) => update({ amount, unit: nextUnit })}
         />

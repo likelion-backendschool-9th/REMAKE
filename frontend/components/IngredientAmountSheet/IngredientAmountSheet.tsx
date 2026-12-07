@@ -9,9 +9,9 @@ import { BottomSheet } from "@/components/BottomSheet/BottomSheet";
 import { Button } from "@/components/Button/Button";
 import { Chip } from "@/components/Chip/Chip";
 import { TextField } from "@/components/TextField/TextField";
-import { FRIDGE_UNITS, type FridgeUnit } from "@/lib/ingredients";
+import { formatAmount, FRIDGE_UNITS, type FridgeUnit } from "@/lib/ingredients";
 
-import { type AmountForm, amountSchema, toAmountInput } from "./amount-input";
+import { type AmountForm, amountSchemaWithMax, toAmountInput } from "./amount-input";
 
 import styles from "./IngredientAmountSheet.module.css";
 
@@ -28,6 +28,8 @@ type IngredientAmountSheetProps = {
   unitChoice?: boolean;
   /** receipt=영수증 재료 수정·추가: g·kg·ml·L이면 구매한 총 무게·용량을 쓰라는 안내를 먼저 보인다(#608) */
   variant?: "fridge" | "receipt";
+  /** 수량 상한. 사용·폐기 기록이 있는 재료 수정(p2.1)은 지금 남은 양까지만 받는다(#609). 없으면 AMOUNT_MAX */
+  max?: number;
   onClose: () => void;
   /** 쓴 수량과 단위(칩을 고르지 않았으면 처음 단위 그대로) */
   onConfirm: (amount: number, unit: FridgeUnit) => void;
@@ -60,6 +62,7 @@ export function IngredientAmountSheet({
   unit,
   unitChoice = false,
   variant = "fridge",
+  max,
   onClose,
   onConfirm,
 }: IngredientAmountSheetProps) {
@@ -67,12 +70,16 @@ export function IngredientAmountSheet({
   const notesId = useId();
   const [selectedUnit, setSelectedUnit] = useState(unit);
   const unitLabel = FRIDGE_UNITS[selectedUnit].label;
+  // 상한은 시트가 열려 있는 동안 바뀌지 않는다(상한이 있는 냉장고 재료 수정은 단위 칩이 없음)
+  const [schema] = useState(() =>
+    amountSchemaWithMax(max, max === undefined ? "" : formatAmount(max, unit)),
+  );
   const { register, handleSubmit, control, setValue } = useForm<AmountForm>({
-    resolver: zodResolver(amountSchema),
+    resolver: zodResolver(schema),
     defaultValues: { value: toAmountInput(defaultAmount) },
   });
   const value = useWatch({ control, name: "value" }) ?? "";
-  const error = amountSchema.safeParse({ value }).error?.issues[0]?.message;
+  const error = schema.safeParse({ value }).error?.issues[0]?.message;
   const shownError = value.trim() ? error : undefined;
   const isReceipt = variant === "receipt";
   const purchaseTotalNote = isReceipt ? PURCHASE_TOTAL_NOTES[selectedUnit] : undefined;

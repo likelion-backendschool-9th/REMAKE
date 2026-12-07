@@ -9,7 +9,6 @@ import { AltArrowDownIcon } from "@solar-icons/react/linear";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { useLiquidGlass } from "@/components/LiquidGlass/useLiquidGlass";
 import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
-import { MainHeader } from "@/components/MainHeader/MainHeader";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { useIsClient } from "@/hooks/useIsClient";
 import { todayInKst } from "@/lib/dayjs";
@@ -17,10 +16,9 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track } from "@/lib/events";
 import { formatDateRange, formatNumber, formatWon } from "@/lib/format";
 import type { GlassEffect } from "@/lib/liquid-glass";
-import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
-import { useNoticeBarQuery } from "@/lib/queries/notifications";
 import { useReceiptMonthQuery } from "@/lib/queries/receipts";
 
+import { TabScreenHeader } from "../../../../_components/TabScreenHeader/TabScreenHeader";
 import { StoreBadge } from "../../../_components/StoreBadge/StoreBadge";
 import { useReceiptCapture } from "../../../_lib/capture";
 import {
@@ -80,20 +78,12 @@ export function ReceiptsContainer({
     style: scanCardStyle,
     layers: scanCardLayers,
   } = useLiquidGlass<HTMLButtonElement>(SCAN_CARD_GLASS, { fallbackBlur: 2 });
-  const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
-  const bannerNotice = notice ?? noticeBar.notice;
   // 월 선택지·이번 달은 오늘 날짜가 필요한데, 미리 그리는 화면에서는 시계를 읽지 않는다(cacheComponents). 브라우저에서만 그린다
   const isClient = useIsClient();
 
   return (
     <>
-      <MainHeader
-        tabs={MAIN_TABS}
-        activeHref={RECEIPTS_PATH}
-        settingsHref={SETTINGS_HREF}
-        notice={bannerNotice && { ...bannerNotice, href: NOTIFICATIONS_HREF }}
-        isNoticeLoading={noticeBar.isLoading}
-      />
+      <TabScreenHeader activeHref={RECEIPTS_PATH} notice={notice} />
       <main className={styles.main}>
         <div className={styles.top}>
           <button

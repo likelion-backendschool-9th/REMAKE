@@ -110,6 +110,18 @@ public class Ingredient {
 	}
 
 	/**
+	 * 사용·폐기 기록이 있는 재료의 남은 양만 줄인다(#609). 처음 등록량은 그대로라 사용·폐기 기록 합이 처음 등록량을 넘지 않는다.
+	 * 지금 남은 양보다 크면 IllegalArgumentException이다(늘리는 보정은 하지 않는다). 0 이하·소수 셋째 자리 초과도 같다.
+	 */
+	public void reduceRemaining(BigDecimal newAmount) {
+		validateAmount(newAmount);
+		if (newAmount.compareTo(amount) > 0) {
+			throw new IllegalArgumentException("남은 양은 지금보다 줄이는 것만 할 수 있습니다.");
+		}
+		this.amount = newAmount;
+	}
+
+	/**
 	 * 재료를 쓰거나 버려서 남은 양을 뺀다. 남은 양이 0이 되면 호출한 쪽이 재료 행을 지운다(isEmpty).
 	 * 남은 양보다 많으면 InsufficientAmountException을 던지고, 그 밖의 잘못된 수량(0 이하, 소수 셋째 자리 초과)은
 	 * IllegalArgumentException이다.

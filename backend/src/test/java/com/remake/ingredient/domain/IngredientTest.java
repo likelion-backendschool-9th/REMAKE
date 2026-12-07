@@ -151,6 +151,24 @@ class IngredientTest {
 		assertThatThrownBy(() -> ingredient.changeAmount(null)).isInstanceOf(IllegalArgumentException.class);
 	}
 
+	// #609: 기록이 있는 재료는 남은 양만 줄이고 처음 양은 그대로다. 늘리는 보정은 하지 않는다
+	@Test
+	void 남은_양_보정은_줄이는_것만_되고_처음_양은_그대로다() {
+		Ingredient ingredient = register("우유", new BigDecimal("2"), null);
+		ingredient.consume(new BigDecimal("0.5"));
+
+		ingredient.reduceRemaining(new BigDecimal("1"));
+		assertThat(ingredient.amount()).isEqualByComparingTo("1");
+		assertThat(ingredient.initialAmount()).isEqualByComparingTo("2");
+
+		ingredient.reduceRemaining(new BigDecimal("1"));
+		assertThat(ingredient.amount()).isEqualByComparingTo("1");
+		assertThatThrownBy(() -> ingredient.reduceRemaining(new BigDecimal("1.5"))).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> ingredient.reduceRemaining(BigDecimal.ZERO)).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> ingredient.reduceRemaining(new BigDecimal("0.1234"))).isInstanceOf(IllegalArgumentException.class);
+		assertThat(ingredient.amount()).isEqualByComparingTo("1");
+	}
+
 	// ---- 사용·폐기(consume) ----
 
 	private static Ingredient pack(String amount, Long price) {

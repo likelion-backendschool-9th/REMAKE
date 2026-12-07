@@ -604,16 +604,94 @@ class IngredientApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.amount").value(4))
 				.andExpect(jsonPath("$.unit").value("EA"));
 
-		// 사용한 기록이 있으면 수량을 고칠 수 없다.
+		// 사용한 기록이 있으면 지금 남은 양(3)보다 크게 고칠 수 없다(#609)
 		mockMvc.perform(json(as(me, post(URL + "/" + id + "/consume")), "{ \"type\": \"USED\", \"amount\": 1 }"))
 				.andExpect(status().isOk());
 		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"amount\": 9 }"))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("amount"));
 
 		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"amount\": 0 }"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[?(@.field == 'amount')]").exists());
+	}
+
+	// #609: 사용·폐기 기록이 있는 재료는 남은 양만 줄인다. 처음 등록량·지난 기록·직접 등록 지출은 그대로다
+	@Test
+	void 기록이_있는_재료는_남은_양만_줄이고_처음_양과_기록과_지출은_그대로다() throws Exception {
+		mockMvc.perform(json(as(me, post(URL)), createBody())).andExpect(status().isCreated());
+		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
+		mockMvc.perform(json(as(me, post(URL + "/" + id + "/consume")), "{ \"type\": \"DISCARDED\", \"amount\": 0.5 }"))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"amount\": 1 }"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.amount").value(1))
+				.andExpect(jsonPath("$.amountEditable").value(false));
+
+		Map<String, Object> row = jdbcTemplate.queryForMap(
+				"SELECT amount, initial_amount FROM ingredients WHERE id = ?", id);
+		assertThat((java.math.BigDecimal) row.get("amount")).isEqualByComparingTo("1");
+		assertThat((java.math.BigDecimal) row.get("initial_amount")).isEqualByComparingTo("2");
+		assertThat(jdbcTemplate.queryForList("SELECT amount FROM ingredient_logs WHERE ingredient_id = ?",
+				java.math.BigDecimal.class, id)).singleElement()
+				.satisfies(amount -> assertThat(amount).isEqualByComparingTo("0.5"));
+		assertThat(jdbcTemplate.queryForObject("SELECT amount FROM manual_ingredient_expenses WHERE ingredient_id = ?",
+				java.math.BigDecimal.class, id)).isEqualByComparingTo("2");
+	}
+
+	@Test
+	void 기록이_있는_재료는_지금_남은_양보다_크게_고치면_fieldErrors_amount로_거절하고_같으면_그대로다() throws Exception {
+		mockMvc.perform(json(as(me, post(URL)), createBody())).andExpect(status().isCreated());
+		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
+		mockMvc.perform(json(as(me, post(URL + "/" + id + "/consume")), "{ \"type\": \"USED\", \"amount\": 0.5 }"))
+				.andExpect(status().isOk());
+
+		// 처음 등록량(2)까지도 늘릴 수 없다. 늘리면 누적 사용·폐기량이 처음 등록량을 넘을 수 있다.
+		// 이름을 함께 고치므로 화면이 보여 준 지금 단위(confirmedUnit)를 보낸다(#608)
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"amount\": 2, \"name\": \"저지방 우유\", \"confirmedUnit\": \"%s\" }"
+				.formatted(shownUnit("우유", "DAIRY_EGG"))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.fieldErrors.length()").value(1))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("amount"))
+				.andExpect(jsonPath("$.fieldErrors[0].message").value(
+						"사용하거나 폐기한 기록이 있는 재료는 남은 양을 지금보다 줄이는 것만 할 수 있습니다. 새로 산 재료는 새로 추가해 주세요."));
+		// 함께 보낸 이름도 바뀌지 않는다
+		assertThat(jdbcTemplate.queryForObject("SELECT name FROM ingredients WHERE id = ?", String.class, id))
+				.isEqualTo("우유");
+
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"amount\": 1.5 }"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.amount").value(1.5));
+		assertThat(jdbcTemplate.queryForObject("SELECT initial_amount FROM ingredients WHERE id = ?",
+				java.math.BigDecimal.class, id)).isEqualByComparingTo("2");
+	}
+
+	@Test
+	void 수량을_0으로_고치면_사용_폐기로_안내한다() throws Exception {
+		Long id = createMilk(me);
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"amount\": 0 }"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("amount"))
+				.andExpect(jsonPath("$.fieldErrors[0].message").value("수량은 0보다 커야 합니다. 다 쓰거나 버렸다면 사용·폐기로 기록해 주세요."));
+	}
+
+	// 기록이 없는 재료는 지금처럼 남은 양과 처음 등록량, 직접 등록 지출을 함께 고친다(입력 실수 정정)
+	@Test
+	void 기록이_없는_재료는_처음_양과_지출도_함께_고친다() throws Exception {
+		mockMvc.perform(json(as(me, post(URL)), createBody())).andExpect(status().isCreated());
+		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
+
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"amount\": 5 }"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.amount").value(5))
+				.andExpect(jsonPath("$.amountEditable").value(true));
+		assertThat(jdbcTemplate.queryForObject("SELECT initial_amount FROM ingredients WHERE id = ?",
+				java.math.BigDecimal.class, id)).isEqualByComparingTo("5");
+		assertThat(jdbcTemplate.queryForObject("SELECT amount FROM manual_ingredient_expenses WHERE ingredient_id = ?",
+				java.math.BigDecimal.class, id)).isEqualByComparingTo("5");
 	}
 
 	// 재료 사전은 테스트 사이에 비워지지 않는 기준 데이터라, 이미지를 바꾼 이름은 원래 값으로 되돌린다(#542).
