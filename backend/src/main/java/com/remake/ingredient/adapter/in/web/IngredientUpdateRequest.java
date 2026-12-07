@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonSetter;
 import com.remake.ingredient.application.port.in.UpdateIngredientCommand;
 import com.remake.ingredient.application.port.in.UpdateIngredientCommand.PriceChange;
 import com.remake.ingredient.domain.IngredientCategoryCode;
+import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.ingredient.domain.StorageLocation;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -38,6 +39,8 @@ public class IngredientUpdateRequest {
 	@Schema(nullable = true, description = "키를 보내지 않으면 그대로, null이면 가격을 지웁니다.")
 	private Long price;
 	private boolean priceSpecified;
+	@Schema(nullable = true, description = "화면이 수량과 함께 보여 준 단위. 이름·카테고리를 바꿔 서버가 다시 정한 단위와 다르면 INVALID_INPUT과 fieldErrors.confirmedUnit으로 거절하고 아무것도 바꾸지 않습니다. 보내지 않으면 확인하지 않습니다.")
+	private IngredientUnit confirmedUnit;
 
 	public String getName() {
 		return name;
@@ -89,8 +92,16 @@ public class IngredientUpdateRequest {
 		this.priceSpecified = true;
 	}
 
+	public IngredientUnit getConfirmedUnit() {
+		return confirmedUnit;
+	}
+
+	public void setConfirmedUnit(IngredientUnit confirmedUnit) {
+		this.confirmedUnit = confirmedUnit;
+	}
+
 	public UpdateIngredientCommand toCommand(Long userId, Long ingredientId) {
 		return new UpdateIngredientCommand(userId, ingredientId, name, categoryCode, expirationDate, storage,
-				priceSpecified ? new PriceChange(price) : null, amount);
+				priceSpecified ? new PriceChange(price) : null, amount, confirmedUnit);
 	}
 }

@@ -140,6 +140,7 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 		// 단위는 서버가 정한다. 호출한 기능이 정해서 넘긴 단위(영수증 PACK 예외 등)가 있으면 그대로 쓴다.
 		IngredientUnit unit = command.unit() != null ? command.unit()
 				: resolveIngredientUnitUseCase.resolveUnit(command.name(), command.categoryCode());
+		IngredientUnitConfirmation.check(command.confirmedUnit(), unit);
 
 		try {
 			Ingredient ingredient = Ingredient.register(command.userId(), category.id(), command.receiptItemId(),
