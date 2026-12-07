@@ -1,5 +1,10 @@
 package com.remake.ingredient.application.service;
 
+import java.util.EnumMap;
+import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,23 +32,47 @@ public class IngredientUnitService implements ResolveIngredientUnitUseCase {
 
 	@Override
 	public IngredientUnit resolveUnit(String name, IngredientCategoryCode categoryCode) {
-		if (name == null || name.isBlank()) {
-			throw new BusinessException(ErrorCode.INVALID_INPUT, "재료명은 필수입니다.");
-		}
-		String stripped = name.strip();
-
+		String stripped = requireName(name);
 		var exact = loadIngredientCatalogPort.loadByName(stripped);
 		if (exact.isPresent()) {
 			return exact.get().unit();
 		}
-		if (categoryCode == null) {
-			return IngredientUnitPolicy.DEFAULT_UNIT;
-		}
+		return categoryCode == null ? IngredientUnitPolicy.DEFAULT_UNIT
+				: resolveContainedUnit(stripped, loadCategoryItems(categoryCode));
+	}
 
+	@Override
+	public List<IngredientUnit> resolveUnits(List<UnitLookup> lookups) {
+		var names = lookups.stream().map(lookup -> requireName(lookup.name())).distinct().toList();
+		var exact = loadIngredientCatalogPort.loadByNames(names).stream()
+				.collect(Collectors.toMap(IngredientCatalogItem::name, Function.identity()));
+		var byCategory = new EnumMap<IngredientCategoryCode, List<IngredientCatalogItem>>(IngredientCategoryCode.class);
+		return lookups.stream().map(lookup -> {
+			String name = lookup.name().strip();
+			var entry = exact.get(name);
+			if (entry != null) {
+				return entry.unit();
+			}
+			return lookup.categoryCode() == null ? IngredientUnitPolicy.DEFAULT_UNIT : resolveContainedUnit(name,
+					byCategory.computeIfAbsent(lookup.categoryCode(), this::loadCategoryItems));
+		}).toList();
+	}
+
+	private static String requireName(String name) {
+		if (name == null || name.isBlank()) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT, "재료명은 필수입니다.");
+		}
+		return name.strip();
+	}
+
+	private List<IngredientCatalogItem> loadCategoryItems(IngredientCategoryCode categoryCode) {
 		IngredientCategory category = loadIngredientCategoryPort.loadByCode(categoryCode)
 				.orElseThrow(() -> new BusinessException(ErrorCode.INGREDIENT_CATEGORY_NOT_FOUND));
-		return IngredientUnitPolicy
-				.findContainedItem(stripped, loadIngredientCatalogPort.loadByCategoryId(category.id()))
+		return loadIngredientCatalogPort.loadByCategoryId(category.id());
+	}
+
+	private static IngredientUnit resolveContainedUnit(String name, List<IngredientCatalogItem> candidates) {
+		return IngredientUnitPolicy.findContainedItem(name, candidates)
 				.map(IngredientCatalogItem::unit)
 				.orElse(IngredientUnitPolicy.DEFAULT_UNIT);
 	}

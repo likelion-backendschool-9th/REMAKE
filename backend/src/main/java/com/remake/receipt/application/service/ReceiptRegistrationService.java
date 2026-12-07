@@ -29,6 +29,7 @@ import com.remake.ingredient.application.port.in.GetIngredientCategoriesUseCase;
 import com.remake.ingredient.application.port.in.RegisterIngredientCommand;
 import com.remake.ingredient.application.port.in.RegisterIngredientUseCase;
 import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase;
+import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase.UnitLookup;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase;
 import com.remake.receipt.application.port.out.ReceiptFirstApplicationPort;
 import com.remake.receipt.application.port.out.ReceiptImageStoragePort;
@@ -61,11 +62,12 @@ class ReceiptRegistrationService implements RegisterReceiptUseCase {
 			throw new BusinessException(ErrorCode.RECEIPT_TOO_OLD);
 		}
 		validateOcrStats(command.ocrStats(), command.items().size());
+		var resolvedUnits = ingredientUnits.resolveUnits(command.items().stream()
+				.map(item -> new UnitLookup(item.name(), item.categoryCode())).toList());
 		var items = new ArrayList<Item>(command.items().size());
 		for (int index = 0; index < command.items().size(); index++) {
 			ItemRequest request = command.items().get(index);
-			var unit = ingredientUnits.resolveUnit(request.name(), request.categoryCode());
-			items.add(ReceiptQuantity.resolve(request, unit, index));
+			items.add(ReceiptQuantity.resolve(request, resolvedUnits.get(index), index));
 		}
 		if (saveReceiptPort.lockOwnerAndCheckDuplicate(userId, command)) {
 			throw new BusinessException(ErrorCode.RECEIPT_DUPLICATE);

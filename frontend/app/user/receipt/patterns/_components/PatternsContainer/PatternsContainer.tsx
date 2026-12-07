@@ -50,7 +50,7 @@ type PatternsContainerProps = {
 /**
  * p3.4 나의 소비. 지난 6개월 월 탭, 버린 식비(→ p3.4.1), 그 달 지출·평균 차이, 카테고리 비율 막대 + 범례,
  * 월~일 한 주(고른 날 아래 그 날 금액), 고른 날의 "총 N원"과 품목 목록(domain-rules 3).
- * 상태: 기본(p3.4-소비 패턴) / 그 날 소비 없음(p3.4-소비 패턴-빈 리스트) / 불러오는 중(p3.4-소비 패턴-스켈레톤).
+ * 상태: 기본(p3.4-소비 패턴) / 그 달 지출 없음(p3.4-소비 패턴-빈 달) / 그 날 소비 없음(p3.4-소비 패턴-빈 리스트) / 불러오는 중(p3.4-소비 패턴-스켈레톤).
  * 오늘 날짜는 서버와 같은 KST 날짜(todayInKst)로, 브라우저에서만 읽는다(미리 그리는 화면에서 시계를 읽지 않음, cacheComponents).
  */
 export function PatternsContainer({
@@ -161,8 +161,13 @@ function PatternsBody({
               {monthNumber}월 버린 식비 {formatWon(data.discardedAmount)}
             </Link>
             <p className={styles.total}>{formatWon(data.totalAmount)} 지출</p>
-            {data.averageDiffAmount !== null && (
-              <p className={styles.average}>{formatPatternAverageDiff(data.averageDiffAmount)}</p>
+            {data.totalAmount === 0 ? (
+              // 피그마 p3.4-소비 패턴-빈 달: 평균 비교 대신 영수증 안내
+              <p className={styles.average}>영수증을 찍어 식비를 관리 하세요</p>
+            ) : (
+              data.averageDiffAmount !== null && (
+                <p className={styles.average}>{formatPatternAverageDiff(data.averageDiffAmount)}</p>
+              )
             )}
           </div>
           <CategoryBar categories={data.categories} />
@@ -194,7 +199,8 @@ function PatternsBody({
                 <p className={styles.dayTotal}>총 {formatWon(items.totalAmount)}</p>
               )
             ) : (
-              <Skeleton width="4.75rem" height="0.8125rem" />
+              // "총 N원"(Remake/assist, 행간 1.4)과 같은 높이
+              <Skeleton width="4.75rem" height="1.05rem" />
             )}
           </div>
           {live && dailyQuery.isError && !items ? (
@@ -208,8 +214,8 @@ function PatternsBody({
           ) : !items ? (
             // 피그마 p3.4-소비 패턴-스켈레톤: 품목 자리 2개
             <div className={styles.itemSkeletons} aria-busy="true">
-              <Skeleton width="100%" height="4.125rem" />
-              <Skeleton width="100%" height="4.125rem" />
+              <Skeleton width="100%" height="var(--pattern-item-height)" />
+              <Skeleton width="100%" height="var(--pattern-item-height)" />
             </div>
           ) : items.items.length === 0 ? (
             // 피그마 p3.4-소비 패턴-빈 리스트
@@ -248,9 +254,16 @@ function CategoryBar({ categories }: { categories: SpendingPattern["categories"]
     )
     .join(", ");
 
+  const empty = shown.length === 0;
+
   return (
     <div className={styles.chart}>
-      <div className={styles.bar} role="img" aria-label={`카테고리별 지출 비율: ${description}`}>
+      <div
+        className={styles.bar}
+        data-empty={empty || undefined}
+        role="img"
+        aria-label={empty ? "이번 달 지출이 없습니다" : `카테고리별 지출 비율: ${description}`}
+      >
         {shown.map((category) => (
           <span
             key={category.categoryCode}
@@ -423,14 +436,14 @@ function WeekStrip({
   );
 }
 
-/** 피그마 p3.4-소비 패턴-스켈레톤: 글 3줄 자리, 막대 자리 + 범례 */
+/** 피그마 p3.4-소비 패턴-스켈레톤: 글 3줄 자리, 막대 자리 + 범례. 줄 높이는 본문(버린 식비·지출·평균)과 같게 */
 function SummarySkeleton() {
   return (
     <div className={styles.summary} aria-busy="true">
-      <div className={styles.summarySkeleton}>
-        <Skeleton width="9.375rem" height="1.0625rem" />
-        <Skeleton width="9.375rem" height="1.0625rem" />
-        <Skeleton width="9.375rem" height="1.0625rem" />
+      <div className={styles.summaryText}>
+        <Skeleton width="9.375rem" height="1.05rem" />
+        <Skeleton className={styles.total} width="9.375rem" height="1.575rem" />
+        <Skeleton width="9.375rem" height="1.225rem" />
       </div>
       <div className={styles.chart}>
         <Skeleton width="100%" height="0.875rem" radius="0.1875rem" />

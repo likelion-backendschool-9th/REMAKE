@@ -11,6 +11,7 @@ import com.remake.event.domain.EventName;
 import com.remake.event.domain.Screen;
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
+import com.remake.recipe.application.port.in.GetRecipeForSharingUseCase;
 import com.remake.share.application.port.in.ReportSharedRecipeUseCase;
 import com.remake.share.application.port.out.LoadSharedRecipePort;
 import com.remake.share.application.port.out.SaveSharedRecipeReportPort;
@@ -23,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class SharedRecipeReportingService implements ReportSharedRecipeUseCase {
 	private final LoadSharedRecipePort sharedRecipes;
+	private final GetRecipeForSharingUseCase recipes;
 	private final SaveSharedRecipeReportPort reports;
 	private final EventTracker events;
 
@@ -32,8 +34,11 @@ class SharedRecipeReportingService implements ReportSharedRecipeUseCase {
 		if (reason == null) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
-		sharedRecipes.findById(sharedRecipeId).filter(p -> p.status() == SharedRecipe.Status.VISIBLE)
+		SharedRecipe post = sharedRecipes.findById(sharedRecipeId).filter(p -> p.status() == SharedRecipe.Status.VISIBLE)
 				.orElseThrow(() -> new BusinessException(ErrorCode.SHARED_RECIPE_NOT_FOUND));
+		if (recipes.getSharedContent(post.recipeId()).userId().equals(userId)) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT, "본인이 공유한 레시피는 신고할 수 없어요");
+		}
 		reports.save(userId, sharedRecipeId, reason);
 		events.track(EventName.SHARED_RECIPE_REPORTED, Screen.SHARED_REPORT,
 				Map.of("shared_recipe_id", sharedRecipeId, "report_reason", reason.eventValue()),

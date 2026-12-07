@@ -1,0 +1,180 @@
+/* 피그마 플로팅 버튼(6425:7622 / 6425:7749).
+   자리: 앱 폭(480) 안 오른쪽 16, 화면 아래에서 35(피그마 800 - 765). 아이폰 홈 바 안전 영역(약 34)도 이 안에 든다.
+   하단 고정 영역이 있으면 그 위 12(lib/bottom-bar-inset). 이 값과 탭 화면 아래 여백은 globals.css의 --quick-action-fab-* 하나로 맞춘다.
+   버튼 사이 5, 닫기 버튼에 가까운 것부터 쌓인다. 빈 곳은 아래 화면을 누를 수 있게 비운다 */
+.root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+
+  position: fixed;
+  right: max(
+    var(--layout-gutter),
+    calc((100vw - var(--layout-max-width)) / 2 + var(--layout-gutter))
+  );
+  bottom: var(--quick-action-fab-bottom);
+  /* 하단 고정 영역(--z-fixed) 위, 메뉴·딤·시트·토스트 아래 */
+  z-index: calc(var(--z-fixed) + 1);
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 0.3125rem;
+  pointer-events: none;
+}
+
+/* 시트·모달이 열려 있거나(hooks/useDialogLayer) 화면이 잠시 숨겨 달라고 하면(레시피 생성 중) 숨긴다 */
+:global(html[data-dialog-open]) .root,
+:global(html[data-quick-actions-hidden]) .root {
+  display: none;
+}
+
+.list {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 0.3125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 리퀴드 글라스 알약(피그마 GLASS: 굴절 0.8·깊이 10·분산 0.5·빛 -45° 0.8·흐림 0)
+   - 채우기 #D6E6FD 20%, 그림자 (0,2) blur 4 검정 20%, radius 100, 여백 6/8, 간격 5
+   - 굴절·분산·흐림 대체·빛 반사·광택은 components/LiquidGlass(useLiquidGlass)가 그린다 */
+.glass {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3125rem;
+  padding: 0.375rem 0.5rem;
+  overflow: clip;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: rgba(214, 230, 253, 0.2);
+  box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2);
+  color: var(--color-text-primary);
+  /* 피그마 Pretendard SemiBold 12, 행간 140%(같은 글자 토큰 없음) */
+  font: 600 0.75rem/1.4 var(--font-family-base);
+  text-decoration: none;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: scale 0.12s ease;
+}
+
+.glass:active {
+  scale: 0.95;
+}
+
+.glass:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
+.icon {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* "빠른 사용" ↔ "닫기": 두 글자 묶음을 한 칸에 겹치고, 버튼 폭은 보이는 묶음 폭(+ 옆 여백 16)으로 부드럽게 바뀐다.
+   재기 전에는 피그마 "빠른 사용" 폭(64 + 16 = 80) */
+.toggle {
+  display: grid;
+  grid-template-columns: max-content;
+  justify-content: center;
+  align-items: center;
+  width: calc(var(--face-width, 4rem) + 1rem);
+  transition:
+    width 0.32s var(--ease-out),
+    scale 0.12s ease;
+}
+
+.face {
+  grid-area: 1 / 1;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  transition:
+    opacity 0.2s ease,
+    translate 0.32s var(--ease-out);
+}
+
+/* 펼치면 "빠른 사용"은 위로 빠지고 "닫기"가 아래에서 올라온다. 접으면 반대로 */
+.toggle[data-open] .face[data-face="closed"] {
+  opacity: 0;
+  translate: 0 -0.625rem;
+}
+
+.toggle:not([data-open]) .face[data-face="open"] {
+  opacity: 0;
+  translate: 0 0.625rem;
+}
+
+/* 바로 가기: 펼칠 때 닫기 버튼에 가까운 것부터 45ms씩 늦게 아래에서 위로 떠오르며 나타난다.
+   접을 때는 먼 것부터 35ms씩 늦게 내려가며 사라지고, 다 사라진 뒤 visibility로 숨긴다.
+   투명도는 유리 버튼 자신에 건다(부모에 걸면 그동안 뒤 배경을 못 읽어 굴절이 사라진다) */
+.item {
+  --enter-delay: calc(var(--order) * 45ms);
+  --exit-delay: calc((var(--count) - 1 - var(--order)) * 35ms);
+}
+
+.action {
+  opacity: 0;
+  translate: 0 0.75rem;
+  visibility: hidden;
+  transition:
+    opacity 0.16s ease-in var(--exit-delay),
+    translate 0.22s var(--ease-in) var(--exit-delay),
+    visibility 0s linear calc(var(--exit-delay) + 0.22s),
+    scale 0.12s ease;
+}
+
+.list[data-open] .action {
+  opacity: 1;
+  translate: 0 0;
+  visibility: visible;
+  transition:
+    opacity 0.24s ease-out var(--enter-delay),
+    translate 0.42s var(--ease-out) var(--enter-delay),
+    visibility 0s linear var(--enter-delay),
+    scale 0.12s ease;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 움직임 줄이기: 위치 이동 없이 투명도만 바꾼다 */
+@media (prefers-reduced-motion: reduce) {
+  .toggle {
+    transition: none;
+  }
+
+  .face,
+  .action,
+  .list[data-open] .action,
+  .toggle[data-open] .face[data-face="closed"],
+  .toggle:not([data-open]) .face[data-face="open"] {
+    translate: none;
+  }
+}
+
+/* 투명도 줄이기는 LiquidGlass 겹이 불투명한 바탕으로 덮는다(--glass-solid) */
+.glass {
+  --glass-solid: #edf4fe;
+}
+
+/* 고대비(강제 색상): 배경이 사라지므로 테두리로 버튼 모양을 남긴다 */
+@media (forced-colors: active) {
+  .glass {
+    border: 1px solid ButtonText;
+  }
+}
