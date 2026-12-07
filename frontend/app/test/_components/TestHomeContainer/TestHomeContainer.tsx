@@ -12,7 +12,7 @@ import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { api, unwrap } from "@/lib/api/client";
 import { HOME_PATH } from "@/lib/auth/login-redirect";
-import { dayjs } from "@/lib/dayjs";
+import { dayjs, todayInKst } from "@/lib/dayjs";
 import { flushEvents, setEventsAuthenticated } from "@/lib/events";
 import { stopMealPlanWatch } from "@/lib/meal-plan-generation-watch";
 import { useSatisfactionScoresQuery } from "@/lib/queries/satisfaction-scores";
@@ -69,6 +69,15 @@ export function TestHomeContainer() {
     queryFn: async () => unwrap(await api.GET("/api/v1/user/profile")),
     retry: false,
   });
+  // 이 기기에 남은 신고 사본 중 지금 계정이 오늘(과제 체크와 같은 날짜 기준) 남긴 것만 보인다.
+  // 1차 때나 같은 기기를 쓴 다른 테스터의 신고는 숨기기만 하고 지우지 않는다(서버 저장에 실패한 신고를 옮겨 적을 수 있게)
+  const sessionBugReports = session
+    ? bugReports.filter(
+        (report) =>
+          report.loginId === session.loginId &&
+          todayInKst(new Date(report.createdAt)) === session.startedOn,
+      )
+    : NO_BUG_REPORTS;
   const loggedIn = profile.isSuccess && profile.data.provider === "TEST" && session !== null;
   // 이번 회차 평가를 이미 보냈는지. 불러오지 못하면 과제 목록을 그대로 보여 준다
   const rating = useSatisfactionScoresQuery({ enabled: loggedIn });
@@ -196,13 +205,13 @@ export function TestHomeContainer() {
             다른 계정으로 로그인
           </TextButton>
 
-          {bugReports.length > 0 && (
+          {sessionBugReports.length > 0 && (
             <section className={styles.reports} aria-labelledby="test-bug-reports-title">
               <h2 id="test-bug-reports-title" className={styles.reportsTitle}>
                 버그 신고
               </h2>
               <ul className={styles.reportList}>
-                {bugReports.map((report) => (
+                {sessionBugReports.map((report) => (
                   <li key={report.id} className={styles.report}>
                     <p className={styles.reportMessage}>{report.message}</p>
                     <p className={styles.reportMeta}>
