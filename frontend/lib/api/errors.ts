@@ -76,6 +76,11 @@ export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }
 
+/** 응답을 받지 못한 시간 초과(CLIENT_TIMEOUT, 프록시 504 포함). 서버가 알려 준 OCR_TIMEOUT·AI_TIMEOUT은 아니다 */
+export function isTimeoutError(error: unknown): boolean {
+  return isApiError(error) && error.code === CLIENT_ERROR_CODES.clientTimeout;
+}
+
 /**
  * openapi-fetch 결과에서 data를 꺼내고, 실패면 ApiError를 던진다. TanStack Query의 queryFn·mutationFn에서 쓴다.
  * 예: queryFn: async () => unwrap(await api.GET("/api/v1/user/profile"))
