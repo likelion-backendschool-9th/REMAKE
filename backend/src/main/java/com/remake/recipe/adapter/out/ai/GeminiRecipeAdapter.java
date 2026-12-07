@@ -77,6 +77,13 @@ public class GeminiRecipeAdapter implements GenerateRecipeAiPort {
 			    애매하면 ETC를 쓴다. 냉장고 재료(fridgeIngredientId가 있는 재료)의 categoryCode는 null로 둔다.
 			11. previousTitles가 있으면 "다시 받기" 요청이다. previousTitles에 있는 요리나 이름만 살짝 바꾼 비슷한 요리(예: "두부 김치찌개" → "김치 두부 찌개")는
 			    모두 피하고, 조리 방식이나 주메뉴가 다른 새로운 요리를 만든다.
+			12. 제목(title)에 들어가는 핵심 재료·양념·소스 이름(예: 카레, 김치, 된장, 고추장, 크림, 토마토, 치즈)은 반드시 ingredients와 steps에 실제로 포함한다.
+			    냉장고에 없어 쓸 수 없는 재료·양념 이름은 제목에 넣지 않는다.
+			13. 냉장고에 기본 양념(간장·소금·설탕·고춧가루·식용유·다진 마늘 등)이 있으면 최소 1개 이상 활용해 간이 맞는 실제 가정식 요리를 만든다.
+			    단순히 굽거나 올리기만 하는 조합(예: 달걀 프라이 쌈밥)은 피한다.
+			14. 가능하면 TO_TASTE(약간) 대신 구체적인 계량(예: 1작은술, 0.5큰술, 5g)을 우선 쓰고, servings에 비례해 주재료와 양념 분량을 실제로 늘린다.
+			    steps에는 단위 코드를 그대로 음차하지 말고 자연스러운 한국어 단위(PINCH→꼬집, TBSP→큰술, TSP→작은술)로 적는다.
+			15. fridgeIngredients에 콜라·단백질 쉐이크·캔커피·아메리카노·에너지드링크·과자 등 일반 가정 요리에 어울리지 않는 음료나 간식이 섞여 있어도 레시피에 쓰지 않는다.
 			""".formatted(Arrays.toString(RecipeUnit.values()),
 			Arrays.toString(IngredientCategoryCode.values()));
 
