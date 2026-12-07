@@ -158,7 +158,8 @@ final class MealPlanPrompt {
 			- 아침도 날마다 주재료와 조리법을 바꾼다(예: 매일 계란 요리나 매일 죽이 되지 않게).
 			- referenceRecipes가 있으면 다른 사용자들이 많이 저장한 레시피다. menuPlan을 정할 때 메뉴 아이디어로만 참고한다.
 			  그대로 따라 하지 않아도 되고, 1번 안전·2번 재료 규칙과 부딪히는 재료는 쓰지 않는다.
-			- 답의 맨 앞 menuPlan에 칸마다 요리 이름(title)·주재료(mainIngredient)·밥·면·빵(staple)·재료 목록(coreIngredients)·조리법(method)·
+			- 답의 맨 앞 menuPlan에 칸마다 요리 이름(title)·주재료(mainIngredient)·밥·면·빵(staple)·재료 목록(coreIngredients)·
+			  간 맞추는 양념(seasonings)·조리법(method)·
 			  그 칸에 쓸 냉장고 재료 id(fridgeIngredientIds)만 먼저 적는다. 냉장고 재료가 남아 있는 동안 fridgeIngredientIds는 비우지 않는다.
 			  다 적은 뒤 위 기준(같은 title, 같은 날 같은 mainIngredient, 이틀 연속 같은 끼니의 같은 method)을 확인해 고치고,
 			  slots의 title은 menuPlan과 같게 쓰되, 6번 규칙대로 쓰지 않게 된 재료는 이름에서 뺀다(그때는 menuPlan과 달라도 된다).
@@ -194,7 +195,10 @@ final class MealPlanPrompt {
 			  단계에 쓴 시간의 합은 cookMinutes를 넘지 않게 한다(밥 짓는 시간은 빼고 센다).
 			  예: "양파를 볶는다."가 아니라 "중불로 달군 팬에 식용유 1큰술을 두르고 채 썬 양파를 2~3분, 투명해질 때까지 볶는다."
 			- ingredients에는 steps에서 실제로 쓰는 재료만, 실제로 쓰는 양만큼 넣는다. ingredients의 모든 재료는 steps 어딘가에 나와야 한다.
-			- 맛을 내는 데 필요한 양념(간장·소금·식용유 등)은 넣는다. 물은 실제로 쓰는 만큼만 넣는다.
+			- 칸마다 간을 맞추는 양념(소금·간장·된장·고추장·굴소스·고춧가루 등)을 1가지 이상 menuPlan의 seasonings에 먼저 적고,
+			  slots의 ingredients에 넣고, steps에 간하는 과정(예: "간장 1큰술로 간한다")을 쓴다. 식용유·참기름 같은 기름은 간이 아니라
+			  세지 않는다. 냉장고에 있는 양념을 먼저 쓰고, 없으면 냉장고에 없는 재료로 넣는다(장바구니에 담긴다).
+			  맛을 내는 데 필요한 다른 양념(식용유·설탕 등)도 넣는다. 물은 실제로 쓰는 만큼만 넣는다.
 			  소금의 unit은 PINCH나 TSP만 쓰고 TBSP는 쓰지 않는다. TSP로 쓸 때는 1인분에 0.25TSP 안팎으로 한다(2인분이면 0.5TSP, 단계에는 "소금 0.5작은술").
 			- 요리 이름은 실제로 들어가는 주재료로 짧게 짓는다. ingredients를 다 쓴 뒤 이름을 다시 보고,
 			  ingredients에 없는 재료(냉장고 재료가 떨어져 뺀 재료 포함)는 이름에서 뺀다(예: 계란만 쓴 "양파계란국" → "계란국").

@@ -485,6 +485,10 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 	 * 그 칸이 못 만든 칸이 됐다(3가지 미만 48칸 중 37칸, 한 응답의 점심이 한꺼번에 걸려 0일, 아침만 고르면 실패). 쌀·면·빵을 적을
 	 * 칸을 coreIngredients 앞에 따로 두어 그곳에 적게 한다. 시제품 실측(주재료 배정과 함께)에서 3가지 미만 칸 7% → 1%.
 	 * 서버는 읽지 않는다.
+	 * <p>
+	 * seasonings(12-07 로컬 확인): 지시문에 "맛을 내는 데 필요한 양념은 넣는다"만 있어 식용유 하나로 끝나고 간을 하지 않는 칸이
+	 * 나왔다(측정용 냉장고 5~18%, 무작위 냉장고 48칸 중 44%, 냉장고에 소금·간장이 있어도). 재료 3가지처럼 간 맞추는 양념을
+	 * 1개 이상 먼저 적게 한다(minItems). 기름은 간이 아니라 세지 않는다. 서버는 읽지 않는다.
 	 */
 	private static final Map<String, Object> MENU_PLAN_SCHEMA = Map.of(
 			"type", "ARRAY",
@@ -507,13 +511,16 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 													"source", Map.of("type", "STRING", "enum", List.of("FRIDGE", "BUY"))),
 											"propertyOrdering", List.of("name", "source"),
 											"required", List.of("name", "source"))),
+							"seasonings", Map.of("type", "ARRAY", "minItems", 1, "items", Map.of("type", "STRING"),
+									"description", "간을 맞추는 양념(소금·간장·된장·고추장·굴소스·고춧가루 등) 1개 이상. "
+											+ "식용유·참기름 같은 기름은 세지 않는다. 냉장고에 있는 양념을 먼저 쓴다"),
 							"fridgeIngredientIds", Map.of("type", "ARRAY", "items", Map.of("type", "INTEGER"), "description",
 									"이 칸에 쓸 냉장고 재료 id. 냉장고 재료가 남아 있는 동안은 1개 이상"),
 							"method", Map.of("type", "STRING", "description", "볶음·국·찌개·구이·무침·조림·찜·죽 같은 조리법")),
 					"propertyOrdering", List.of("day", "mealType", "title", "mainIngredient", "staple", "coreIngredients",
-							"fridgeIngredientIds", "method"),
+							"seasonings", "fridgeIngredientIds", "method"),
 					"required", List.of("day", "mealType", "title", "mainIngredient", "staple", "coreIngredients",
-							"fridgeIngredientIds", "method")));
+							"seasonings", "fridgeIngredientIds", "method")));
 
 	/**
 	 * Gemini 응답 스키마(OpenAPI 부분집합). 메뉴 목록(menuPlan) → 배분표(fridgePlan) → 칸(slots) 순서로 쓰게 한다.

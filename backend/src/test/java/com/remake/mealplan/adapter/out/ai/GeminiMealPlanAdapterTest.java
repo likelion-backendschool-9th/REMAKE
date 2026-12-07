@@ -331,6 +331,20 @@ class GeminiMealPlanAdapterTest {
 	}
 
 	@Test
+	void 메뉴_목록에는_간_맞추는_양념을_1개_이상_먼저_적고_지시문은_단계에_간하는_과정을_쓰게_한다() {
+		// 12-07 로컬 확인: 식용유 하나로 끝나고 간을 하지 않는 칸이 무작위 냉장고에서 44%
+		String schema = JSON.writeValueAsString(GeminiMealPlanAdapter.RESPONSE_SCHEMA);
+
+		assertThat(schema).contains("\"staple\",\"coreIngredients\",\"seasonings\",\"fridgeIngredientIds\"",
+				"\"seasonings\":{");
+		assertThat(schema.substring(schema.indexOf("\"seasonings\":{"))).startsWith("\"seasonings\":{")
+				.contains("\"minItems\":1");
+		assertThat(MealPlanPrompt.systemInstruction(MealPurpose.BALANCED)).contains(
+				"간을 맞추는 양념(소금·간장·된장·고추장·굴소스·고춧가루 등)을 1가지 이상 menuPlan의 seasonings에 먼저 적고",
+				"steps에 간하는 과정", "기름은 간이 아니라");
+	}
+
+	@Test
 	void 메뉴_목록에는_쌀_면_빵을_적는_칸이_재료_목록보다_먼저_있고_지시문은_쌀을_재료_목록에_넣지_않게_한다() {
 		// 12-07 정밀 분석: coreIngredients에 쌀을 넣어 3개를 채우면 서버가 세지 않아 그 칸이 못 만든 칸이 됐다
 		String schema = JSON.writeValueAsString(GeminiMealPlanAdapter.RESPONSE_SCHEMA);
