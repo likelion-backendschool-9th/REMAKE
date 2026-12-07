@@ -18,6 +18,19 @@
   padding: var(--space-10) var(--space-16) var(--space-4);
 }
 
+/* 로고 링크: 로고 그대로 보이고, 키보드로 왔을 때만 테두리 */
+.logoLink {
+  display: inline-flex;
+  border-radius: var(--radius-xs);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.logoLink:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
 .noticeRow {
   padding: 0 var(--space-16);
 }

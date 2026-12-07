@@ -2,8 +2,11 @@
 
 import type { TopTab } from "@/components/TopTabs/TopTabs";
 
+/** 냉장고(첫 화면, lib/auth/login-redirect의 HOME_PATH와 같은 주소). 상단 탭 첫 칸이고, 메인 헤더 로고도 이리로 간다 */
+export const FRIDGE_HREF = "/user/fridge/ingredients";
+
 export const MAIN_TABS: readonly TopTab[] = [
-  { href: "/user/fridge/ingredients", label: "냉장고" },
+  { href: FRIDGE_HREF, label: "냉장고" },
   { href: "/user/receipt/receipts", label: "영수증" },
   { href: "/user/recipe/saved-recipes", label: "레시피" },
   { href: "/user/meal-plan/calendar", label: "식단표" },
