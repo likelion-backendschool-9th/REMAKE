@@ -86,8 +86,11 @@ final class GenerationIngredients {
 
 	/** 재료 보충 OFF일 때 재료가 충분한지. 양념은 세지 않는다. */
 	static boolean enoughWithoutSupplement(List<FridgeIngredient> selected) {
+		// 같은 재료가 냉장고에 여러 행(소비기한·등록이 다름, 목록에서 묶인 줄 #614)으로 있어도 재료 하나로 센다. 화면도 이름으로 센다
 		long main = selected.stream()
 				.filter(f -> f.category().code() != IngredientCategoryCode.SEASONING)
+				.map(f -> f.ingredient().name())
+				.distinct()
 				.count();
 		return main >= MIN_MAIN_INGREDIENTS;
 	}
@@ -96,16 +99,16 @@ final class GenerationIngredients {
 	 * 재료 보충 OFF일 때 AI가 만든 레시피가 양념 밖 냉장고 재료를 {@link #MIN_MAIN_INGREDIENTS}개 이상 썼는지.
 	 * 미리 하는 검사({@link #enoughWithoutSupplement})는 고른 재료 수만 센다. 알레르기(설정·커스텀 칩)는 AI에 지시로만 가므로
 	 * AI가 고른 재료 일부를 빼면 실제로 쓴 재료가 모자랄 수 있다(예: 돼지고기·감자 + PORK → 감자만). 그래서 결과로 다시 센다.
-	 * 줄은 냉장고 재료 id로 센다(같은 재료를 두 줄로 써도 1개). 물·보충 재료(id 없음)와 양념은 세지 않는다.
+	 * 줄은 냉장고 재료 이름으로 센다(같은 재료를 두 줄로 쓰거나, 같은 재료의 냉장고 행 두 개(#614)를 써도 1개). 물·보충 재료(id 없음)와 양념은 세지 않는다.
 	 */
 	static boolean usesEnoughWithoutSupplement(Recipe draft, List<FridgeItem> fridgeItems) {
-		Set<Long> mainIds = fridgeItems.stream()
+		Map<Long, String> mainNames = fridgeItems.stream()
 				.filter(f -> f.categoryCode() != IngredientCategoryCode.SEASONING)
-				.map(FridgeItem::ingredientId)
-				.collect(Collectors.toSet());
+				.collect(Collectors.toMap(FridgeItem::ingredientId, FridgeItem::name, (a, b) -> a));
 		long used = draft.ingredients().stream()
 				.map(RecipeIngredient::ingredientId)
-				.filter(mainIds::contains)
+				.filter(mainNames::containsKey)
+				.map(mainNames::get)
 				.distinct()
 				.count();
 		return used >= MIN_MAIN_INGREDIENTS;

@@ -365,12 +365,13 @@ function CustomRecipeForm({
   };
 
   // 재료 보충이 꺼져 있으면 양념 제외 주재료가 2개 이상 있어야 한다(서버 NO_INGREDIENTS 기준).
-  // 생성 요청과 같게, 고른 재료가 없으면 고를 수 있는 냉장고 재료 전체를 센다
+  // 생성 요청과 같게, 고른 재료가 없으면 고를 수 있는 냉장고 재료 전체를 센다.
+  // 서버처럼 이름으로 센다: 같은 재료가 소비기한이 달라 두 줄이어도 재료 하나다(#614)
   const sourceIngredients =
     selectedIngredients.length > 0 ? selectedIngredients : pickableIngredients;
-  const mainIngredientCount = sourceIngredients.filter(
-    (item) => item.categoryCode !== "SEASONING",
-  ).length;
+  const mainIngredientCount = new Set(
+    sourceIngredients.filter((item) => item.categoryCode !== "SEASONING").map((item) => item.name),
+  ).size;
   const showSupplementNotice =
     defaults.recipeSupplementEnabled === false && mainIngredientCount < 2;
 

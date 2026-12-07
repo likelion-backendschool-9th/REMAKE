@@ -14,6 +14,11 @@ import com.remake.ingredient.domain.IngredientCategory;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.ingredient.domain.StorageLocation;
+import com.remake.recipe.application.port.out.RecipeAiRequest.FridgeItem;
+import com.remake.recipe.domain.Recipe;
+import com.remake.recipe.domain.RecipeIngredient;
+import com.remake.recipe.domain.RecipeSource;
+import com.remake.recipe.domain.RecipeUnit;
 
 class GenerationIngredientsTest {
 
@@ -96,6 +101,37 @@ class GenerationIngredientsTest {
 
 		assertThat(selected).extracting(f -> f.ingredient().name())
 				.containsExactly("신선 계란");
+	}
+
+	@Test
+	void 같은_재료의_냉장고_행이_둘이어도_주재료는_하나로_센다() {
+		// 목록에서 한 줄로 묶이는 돼지고기 두 행(#614)과 소비기한이 다른 돼지고기는 모두 재료 하나다
+		List<FridgeIngredient> pork = List.of(
+				fridgeItem(1L, "돼지고기", IngredientCategoryCode.MEAT, 3),
+				fridgeItem(2L, "돼지고기", IngredientCategoryCode.MEAT, 3),
+				fridgeItem(3L, "돼지고기", IngredientCategoryCode.MEAT, 5));
+
+		assertThat(GenerationIngredients.enoughWithoutSupplement(pork)).isFalse();
+		assertThat(GenerationIngredients.enoughWithoutSupplement(List.of(pork.get(0),
+				fridgeItem(4L, "감자", IngredientCategoryCode.VEGETABLE, 5)))).isTrue();
+	}
+
+	@Test
+	void 결과에서도_같은_재료의_냉장고_행_둘은_주재료_하나로_센다() {
+		List<FridgeItem> fridge = GenerationIngredients.toAiItems(List.of(
+				fridgeItem(1L, "돼지고기", IngredientCategoryCode.MEAT, 3),
+				fridgeItem(2L, "돼지고기", IngredientCategoryCode.MEAT, 3),
+				fridgeItem(3L, "감자", IngredientCategoryCode.VEGETABLE, 5)));
+
+		assertThat(GenerationIngredients.usesEnoughWithoutSupplement(draft(1L, 2L), fridge)).isFalse();
+		assertThat(GenerationIngredients.usesEnoughWithoutSupplement(draft(1L, 3L), fridge)).isTrue();
+	}
+
+	private static Recipe draft(Long... ingredientIds) {
+		List<RecipeIngredient> lines = java.util.Arrays.stream(ingredientIds)
+				.map(id -> new RecipeIngredient(id, "재료" + id, BigDecimal.ONE, RecipeUnit.EA))
+				.toList();
+		return Recipe.create(1L, RecipeSource.QUICK, "레시피", 1, 10, null, null, lines, List.of("만든다"));
 	}
 
 	private static FridgeIngredient fridgeItem(Long id, String name, IngredientCategoryCode code, long dDayOffset) {
