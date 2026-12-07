@@ -329,7 +329,11 @@ function ConditionChip({
   );
 }
 
-/** 즐겨찾기 별(API 36·37). 켜짐 노랑, 꺼짐 회색 */
+/**
+ * 즐겨찾기 별(API 36·37). 켜짐 노랑, 꺼짐 회색.
+ * 켜질 때(꺼짐 → 켜짐) 살짝 커졌다 줄어들며 뒤로 노란 고리가 퍼진다. live는 서버 응답으로 노랗게 바뀌는 순간에 맞춘다.
+ * 처음 그릴 때와 끌 때는 움직이지 않는다
+ */
 function FavoriteStar({
   title,
   isFavorite,
@@ -341,9 +345,21 @@ function FavoriteStar({
   disabled?: boolean;
   onToggle: () => void;
 }) {
+  const [popCount, setPopCount] = useState(0);
+  const [wasFavorite, setWasFavorite] = useState(isFavorite);
+  // 켜짐으로 바뀐 렌더에서 바로 세어 key를 바꾼다(애니메이션을 처음부터 다시 튼다)
+  if (isFavorite !== wasFavorite) {
+    setWasFavorite(isFavorite);
+    if (isFavorite) setPopCount((count) => count + 1);
+  }
+
   return (
     <IconButton
-      icon={<StarIcon />}
+      icon={
+        <span key={popCount} className={styles.starIcon} data-pop={popCount > 0 || undefined}>
+          <StarIcon />
+        </span>
+      }
       label={`${title} 즐겨찾기`}
       aria-pressed={isFavorite}
       disabled={disabled}
