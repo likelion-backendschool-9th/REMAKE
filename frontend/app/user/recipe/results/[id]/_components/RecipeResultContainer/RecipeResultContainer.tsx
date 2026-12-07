@@ -30,7 +30,7 @@ import { ReadingIndicator } from "../../../../_components/ReadingIndicator/Readi
 import { RecipeBody } from "../../../../_components/RecipeBody/RecipeBody";
 import { RecipeGenerationStatus } from "../../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
 import { RecipeQuotaSnackbar } from "../../../../_components/RecipeQuotaSnackbar/RecipeQuotaSnackbar";
-import { useStepReader } from "../../../../_hooks/useStepReader";
+import { SPEECH_ERROR_MESSAGE, useStepReader } from "../../../../_hooks/useStepReader";
 import {
   clearRecipeQuotaNotice,
   markRecipeQuotaNotice,
@@ -161,7 +161,7 @@ export function RecipeResultContainer({
     onError: (error) => {
       if (!mountedRef.current) return;
       trackErrorShown(error);
-      toast.show({ variant: "error", message: getErrorMessage(error) });
+      toast.show({ variant: "error", message: SPEECH_ERROR_MESSAGE });
     },
   });
   const isPlaying = reader.playingStepNo !== null;

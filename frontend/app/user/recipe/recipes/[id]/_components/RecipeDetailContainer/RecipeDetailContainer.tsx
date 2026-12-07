@@ -24,7 +24,7 @@ import { recipeKeys, useRecipeDetailQuery, useUnsaveRecipeMutation } from "@/lib
 
 import { ReadingIndicator } from "../../../../_components/ReadingIndicator/ReadingIndicator";
 import { RecipeBody } from "../../../../_components/RecipeBody/RecipeBody";
-import { useStepReader } from "../../../../_hooks/useStepReader";
+import { SPEECH_ERROR_MESSAGE, useStepReader } from "../../../../_hooks/useStepReader";
 import { RECIPE_HOME_PATH, recipePath, SHARED_RECIPES_PATH } from "../../../../_lib/recipe";
 import { type RecipeDetail, toRecipeDetail } from "../../_lib/recipe-detail";
 
@@ -99,7 +99,7 @@ export function RecipeDetailContainer({
     onError: (error) => {
       if (!mountedRef.current) return;
       trackErrorShown(error);
-      toast.show(getErrorMessage(error));
+      toast.show(SPEECH_ERROR_MESSAGE);
     },
   });
   const isPlaying = reader.playingStepNo !== null;
