@@ -79,7 +79,7 @@ public class GeminiRecipeAdapter implements GenerateRecipeAiPort {
 			    모두 피하고, 조리 방식이나 주메뉴가 다른 새로운 요리를 만든다.
 			12. 제목(title)에 들어가는 핵심 재료·양념·소스 이름(예: 카레, 김치, 된장, 고추장, 크림, 토마토, 치즈)은 반드시 ingredients와 steps에 실제로 포함한다.
 			    냉장고에 없어 쓸 수 없는 재료·양념 이름은 제목에 넣지 않는다.
-			13. 냉장고에 기본 양념(간장·소금·설탕·고춧가루·식용유·다진 마늘 등)이 있으면 최소 1개 이상 활용해 간이 맞는 실제 가정식 요리를 만든다.
+			13. 냉장고에 기본 양념(간장·소금·설탕·고춧가루·식용유·다진마늘 등)이 있으면 최소 1개 이상 활용해 간이 맞는 실제 가정식 요리를 만든다.
 			    단순히 굽거나 올리기만 하는 조합(예: 달걀 프라이 쌈밥)은 피한다.
 			14. 가능하면 TO_TASTE(약간) 대신 구체적인 계량(예: 1작은술, 0.5큰술, 5g)을 우선 쓰고, servings에 비례해 주재료와 양념 분량을 실제로 늘린다.
 			    steps에는 단위 코드를 그대로 음차하지 말고 자연스러운 한국어 단위(PINCH→꼬집, TBSP→큰술, TSP→작은술)로 적는다.
@@ -106,13 +106,13 @@ public class GeminiRecipeAdapter implements GenerateRecipeAiPort {
 							   {"fridgeIngredientId": 1, "name": "콩나물", "amount": 300, "unit": "G", "categoryCode": null},
 							   {"fridgeIngredientId": 2, "name": "대파", "amount": 0.2, "unit": "BUNCH", "categoryCode": null},
 							   {"fridgeIngredientId": null, "name": "물", "amount": 800, "unit": "ML", "categoryCode": "ETC"},
-							   {"fridgeIngredientId": null, "name": "다진 마늘", "amount": 1, "unit": "TSP", "categoryCode": "SEASONING"},
+							   {"fridgeIngredientId": null, "name": "다진마늘", "amount": 1, "unit": "TSP", "categoryCode": "SEASONING"},
 							   {"fridgeIngredientId": null, "name": "국간장", "amount": 1, "unit": "TBSP", "categoryCode": "SEASONING"},
 							   {"fridgeIngredientId": null, "name": "소금", "amount": null, "unit": "TO_TASTE", "categoryCode": "SEASONING"}],
 							 "steps": [
 							   "콩나물 300g은 흐르는 물에 씻어 체에 밭치고, 대파 0.2단은 0.5cm 두께로 송송 썬다.",
 							   "냄비에 물 800ml와 콩나물 300g을 넣고 뚜껑을 덮어 센 불에서 끓인다. 물이 끓기 시작하면 그대로 5분 더 끓인다.",
-							   "뚜껑을 열고 다진 마늘 1작은술과 국간장 1큰술을 넣은 뒤 중불로 줄여 3분간 끓인다.",
+							   "뚜껑을 열고 다진마늘 1작은술과 국간장 1큰술을 넣은 뒤 중불로 줄여 3분간 끓인다.",
 							   "썰어 둔 대파 0.2단을 넣고 중불에서 1분 더 끓인 다음 소금 약간으로 부족한 간을 맞추고 불을 끈다."]}
 							"""),
 			new Example(
@@ -158,10 +158,10 @@ public class GeminiRecipeAdapter implements GenerateRecipeAiPort {
 							   {"fridgeIngredientId": null, "name": "물", "amount": 300, "unit": "ML", "categoryCode": "ETC"},
 							   {"fridgeIngredientId": null, "name": "간장", "amount": 2, "unit": "TBSP", "categoryCode": "SEASONING"},
 							   {"fridgeIngredientId": null, "name": "설탕", "amount": 1, "unit": "TBSP", "categoryCode": "SEASONING"},
-							   {"fridgeIngredientId": null, "name": "다진 마늘", "amount": 1, "unit": "TBSP", "categoryCode": "SEASONING"}],
+							   {"fridgeIngredientId": null, "name": "다진마늘", "amount": 1, "unit": "TBSP", "categoryCode": "SEASONING"}],
 							 "steps": [
 							   "고등어 1마리는 흐르는 물에 씻어 3등분하고, 무 0.5개는 1cm 두께의 반달 모양으로 썰고, 대파 0.2단은 어슷하게 썬다.",
-							   "볼에 고춧가루 1큰술, 간장 2큰술, 설탕 1큰술, 다진 마늘 1큰술을 섞어 양념장을 만든다.",
+							   "볼에 고춧가루 1큰술, 간장 2큰술, 설탕 1큰술, 다진마늘 1큰술을 섞어 양념장을 만든다.",
 							   "냄비에 무 0.5개를 깔고 물 300ml를 부어 센 불에서 끓인다. 끓기 시작하면 중불로 줄여 5분간 익힌다.",
 							   "무 위에 고등어 1마리를 올리고 양념장을 골고루 끼얹은 뒤 중불에서 10분간 끓인다. 중간에 국물을 숟가락으로 한두 번 끼얹어 준다.",
 							   "대파 0.2단을 넣고 약불에서 3분간 더 졸인다. 국물이 자작해지면 불을 끈다."]}
@@ -203,15 +203,15 @@ public class GeminiRecipeAdapter implements GenerateRecipeAiPort {
 							   {"fridgeIngredientId": null, "name": "고춧가루", "amount": 1, "unit": "TBSP", "categoryCode": "SEASONING"},
 							   {"fridgeIngredientId": null, "name": "식초", "amount": 1, "unit": "TBSP", "categoryCode": "SEASONING"},
 							   {"fridgeIngredientId": null, "name": "설탕", "amount": 1, "unit": "TSP", "categoryCode": "SEASONING"},
-							   {"fridgeIngredientId": null, "name": "다진 마늘", "amount": 0.5, "unit": "TSP", "categoryCode": "SEASONING"},
+							   {"fridgeIngredientId": null, "name": "다진마늘", "amount": 0.5, "unit": "TSP", "categoryCode": "SEASONING"},
 							   {"fridgeIngredientId": null, "name": "참기름", "amount": 1, "unit": "TSP", "categoryCode": "SEASONING"},
-							   {"fridgeIngredientId": null, "name": "통깨", "amount": null, "unit": "TO_TASTE", "categoryCode": "SEASONING"}],
+							   {"fridgeIngredientId": null, "name": "참깨", "amount": null, "unit": "TO_TASTE", "categoryCode": "SEASONING"}],
 							 "steps": [
 							   "오이 2개는 흐르는 물에 씻고 0.5cm 두께로 동글게 썬다.",
 							   "썬 오이 2개에 소금 1작은술을 뿌려 10분간 절인 뒤 손으로 꼭 짜서 물기를 뺀다.",
-							   "볼에 고춧가루 1큰술, 식초 1큰술, 설탕 1작은술, 다진 마늘 0.5작은술을 섞어 양념을 만든다.",
+							   "볼에 고춧가루 1큰술, 식초 1큰술, 설탕 1작은술, 다진마늘 0.5작은술을 섞어 양념을 만든다.",
 							   "물기를 뺀 오이 2개를 넣고 손으로 가볍게 무쳐 양념이 고루 묻게 한다.",
-							   "참기름 1작은술과 통깨 약간을 뿌려 한 번 더 가볍게 섞는다."]}
+							   "참기름 1작은술과 참깨 약간을 뿌려 한 번 더 가볍게 섞는다."]}
 							"""),
 			new Example(
 					new RecipeAiRequest(RecipeSource.QUICK, 2, true,
@@ -225,11 +225,11 @@ public class GeminiRecipeAdapter implements GenerateRecipeAiPort {
 							   {"fridgeIngredientId": 1, "name": "가지", "amount": 2, "unit": "EA", "categoryCode": null},
 							   {"fridgeIngredientId": null, "name": "식용유", "amount": 2, "unit": "TBSP", "categoryCode": "SEASONING"},
 							   {"fridgeIngredientId": null, "name": "간장", "amount": 1, "unit": "TBSP", "categoryCode": "SEASONING"},
-							   {"fridgeIngredientId": null, "name": "다진 마늘", "amount": 0.5, "unit": "TSP", "categoryCode": "SEASONING"},
+							   {"fridgeIngredientId": null, "name": "다진마늘", "amount": 0.5, "unit": "TSP", "categoryCode": "SEASONING"},
 							   {"fridgeIngredientId": null, "name": "참기름", "amount": 1, "unit": "TSP", "categoryCode": "SEASONING"}],
 							 "steps": [
 							   "가지 2개는 꼭지를 떼고 1cm 두께로 어슷하게 썬다.",
-							   "볼에 간장 1큰술, 다진 마늘 0.5작은술, 참기름 1작은술을 섞어 양념장을 만든다.",
+							   "볼에 간장 1큰술, 다진마늘 0.5작은술, 참기름 1작은술을 섞어 양념장을 만든다.",
 							   "달군 팬에 식용유 2큰술을 두르고 가지 2개를 한 겹으로 올려 중불에서 3분간 굽는다. 아랫면이 노릇해지면 뒤집는다.",
 							   "반대쪽도 중불에서 3분간 굽는다. 젓가락이 쑥 들어가면 다 익은 것이다.",
 							   "불을 끄고 구운 가지 위에 만들어 둔 양념장을 골고루 끼얹는다."]}
