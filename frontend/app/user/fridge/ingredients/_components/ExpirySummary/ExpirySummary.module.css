@@ -1,12 +1,13 @@
-/* 피그마 요약 숫자 카드: 글래스(흰색 8% + 그림자 0 2 4 8%), radius/lg, 여백 10/12.
+/* 피그마 요약 숫자 카드: 리퀴드 글라스(흰색 8% + 그림자 0 2 4 8%), radius/lg, 여백 10/12.
+   굴절·빛 반사와 흐림 대체(사파리 2px)는 useLiquidGlass가 그린다(5784:6227).
    칸마다 점 6 + 라벨(Remake/assist·text/body), 그 아래 8에 개수(Remake/header·text/strong) */
 .card {
+  position: relative;
   display: flex;
   padding: var(--space-10) var(--space-12);
   border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.08);
   box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.08);
-  backdrop-filter: blur(2px);
 }
 
 .cell {
@@ -57,6 +58,14 @@
 
 .dot[data-status="OK"] {
   background: var(--color-text-safe);
+}
+
+/* 개수(Remake/header 줄 높이) 자리를 스켈레톤에도 유지한다. 19px 막대는 그 칸 가운데 */
+.countSlot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(1.125rem * 1.4);
 }
 
 .count {

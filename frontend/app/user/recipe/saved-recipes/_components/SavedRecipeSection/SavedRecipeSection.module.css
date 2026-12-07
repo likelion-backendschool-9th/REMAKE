@@ -2,7 +2,8 @@
 .section {
   display: flex;
   flex-direction: column;
-  padding: 1.875rem var(--layout-gutter) 3.125rem;
+  /* 레시피 홈 맨 아래 영역이라, 아래는 빠른 사용 버튼에 가리지 않게 그 자리만큼 더 둔다 */
+  padding: 1.875rem var(--layout-gutter) max(3.125rem, var(--quick-action-fab-clearance));
 }
 
 /* "저장한 레시피 N": Medium 18·줄 높이 normal·text/title. 숫자는 피그마 text/primary지만 누를 수 없는 숫자라

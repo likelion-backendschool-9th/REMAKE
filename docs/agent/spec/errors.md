@@ -274,6 +274,7 @@ No data returns 200 with empty values; the screen draws its empty state.
 | Same recipe saved twice | PUT, same result (not an error). `saved_recipes` UK(user_id + recipe_id) |
 | Same recipe has two VISIBLE/HIDDEN posts in a week (DELETED excluded) | `ALREADY_SHARED` |
 | Same post reported twice | `REPORT_ALREADY_EXISTS` |
+| Reporting my own VISIBLE post (#647) | `INVALID_INPUT` (400), message "본인이 공유한 레시피는 신고할 수 없어요". No report or `shared_recipe_reported` event. Missing/HIDDEN/DELETED posts keep `SHARED_RECIPE_NOT_FOUND` (404) before ownership checks |
 | Weekly reward job runs twice | `generation_quota_grants` UK(week_start + rank_no), no double grant |
 | Today's meal cooked during overwrite | Cooked meals (`cooked_at` set) are not overwritten |
 

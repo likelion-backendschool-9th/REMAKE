@@ -3,12 +3,15 @@ package com.remake.ingredient;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase;
+import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase.UnitLookup;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.support.IntegrationTestSupport;
@@ -21,6 +24,21 @@ class IngredientUnitResolveTest extends IntegrationTestSupport {
 
 	private IngredientUnit resolve(String name, IngredientCategoryCode category) {
 		return resolveIngredientUnitUseCase.resolveUnit(name, category);
+	}
+
+	@Test
+	void 일괄_조회는_기존_단위_규칙과_입력_순서를_유지한다() {
+		var lookups = List.of(
+				new UnitLookup(" 우유 ", IngredientCategoryCode.ETC),
+				new UnitLookup("유기농 우유", IngredientCategoryCode.DAIRY_EGG),
+				new UnitLookup("저지방 우유", IngredientCategoryCode.DAIRY_EGG),
+				new UnitLookup("쌀과자", IngredientCategoryCode.PROCESSED),
+				new UnitLookup("유기농 우유", null),
+				new UnitLookup("유기농 우유", IngredientCategoryCode.DAIRY_EGG));
+
+		assertThat(resolveIngredientUnitUseCase.resolveUnits(lookups))
+				.containsExactlyElementsOf(lookups.stream()
+						.map(lookup -> resolve(lookup.name(), lookup.categoryCode())).toList());
 	}
 
 	@Test

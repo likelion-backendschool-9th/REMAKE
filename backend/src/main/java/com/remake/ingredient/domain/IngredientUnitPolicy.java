@@ -15,6 +15,12 @@ import java.util.Optional;
  */
 public final class IngredientUnitPolicy {
 
+	/**
+	 * 화면이 수량과 함께 보여 준 단위(confirmedUnit)가 서버가 정한 단위와 다를 때의 문구(#607).
+	 * 재료 추가·수정(API 15·16)과 영수증 등록(API 21)이 같은 응답을 내도록 같이 쓴다.
+	 */
+	public static final String UNIT_CHANGED_MESSAGE = "등록 단위가 변경되었습니다. 수량을 다시 확인해 주세요.";
+
 	/** 사전에서 정하지 못했을 때 쓰는 최종 단위 */
 	public static final IngredientUnit DEFAULT_UNIT = IngredientUnit.EA;
 

@@ -13,7 +13,7 @@
 
 ```
 com.remake
-├── user / auth / subscription / ingredient / receipt / recipe / mealplan / cart / share / quota / notification / event / admin
+├── user / auth / subscription / ingredient / receipt / recipe / mealplan / cart / share / quota / notification / event / monitoring
 │   ├── domain                  핵심 객체와 규칙 (Spring, JPA 모름)
 │   ├── application
 │   │   ├── port
@@ -42,16 +42,16 @@ com.remake
 | `user` | users, user_excluded_ingredients, account_deletion_requests |
 | `auth` | refresh_tokens, test_satisfaction_scores, test_satisfaction_reviews, test_bug_reports |
 | `subscription` | subscriptions, subscription_payments |
-| `ingredient` | ingredient_categories, ingredient_catalog, ingredients, ingredient_logs |
+| `ingredient` | ingredient_categories, ingredient_catalog, ingredient_volume_weights, ingredients, ingredient_logs |
 | `receipt` | receipts, receipt_items |
 | `recipe` | recipes, recipe_ingredients, recipe_steps, saved_recipes |
 | `mealplan` | meal_plans, meal_plan_slots |
 | `cart` | cart_items |
-| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items |
+| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items, user_sanctions(신고 처리) |
 | `quota` | usage_logs, generation_quota_grants |
 | `notification` | notifications |
 | `event` | events |
-| `admin` | user_sanctions(11/26 운영자 페이지). 어드민 API 61~71은 나머지 테이블(신고·보상 횟수·이벤트)을 각 기능의 UseCase로 부릅니다 |
+| `monitoring` | 없음(자체 테이블 없음). 대시보드·지표·퍼널·이벤트 검색 등 운영 모니터링 기능. 타 기능의 `UseCase`로 집계합니다 |
 
 지킬 것:
 
@@ -69,6 +69,27 @@ com.remake
 - 다른 기능의 데이터는 domain 객체와 JPA Entity 모두 `Long ingredientId`처럼 ID만 가집니다. 다른 기능의 Entity와 JPA 연관관계(`@ManyToOne` 등)를 맺지 않습니다. DB의 외래 키는 그대로 둡니다.
 - 다른 기능의 domain enum(`ingredient/domain`의 `IngredientUnit`, `StorageLocation` 같은 고정 값 목록)은 그대로 가져다 씁니다. `UseCase` 규칙은 데이터를 읽고 쓸 때의 규칙이고, 값 타입에는 해당하지 않습니다. enum은 그 값을 정하는 기능에 두고 `global`로 옮기지 않습니다.
 - 같은 기능 안에서는 객체로 묶고 JPA 연관관계를 써도 됩니다. 예: `Recipe`와 `RecipeStep`.
+
+### 패키지 경계 (`global/security` · `auth` · `user` · `monitoring`)
+
+최상위 패키지는 사용자 역할(`admin`, `user`)이 아니라 비즈니스 기능(도메인) 기준으로 나눕니다. 따라서 어드민 전용 API도 별도 역할 패키지에 몰아넣지 않고 해당 도메인에 둡니다. 신고·주간 보상은 `share`, 회원 관리는 `user`, 운영 지표는 `monitoring`입니다. 공통 보안 인프라, 로그인 수명주기, 회원·계정 정보, 운영 지표 집계의 경계를 아래와 같이 구분합니다.
+
+| 패키지 | 담당 범위 | 두지 않는 것 |
+|---|---|---|
+| `global/security` | HTTP 진입 계층의 공통 보안 인프라: Spring Security 설정, JWT 파싱·검증 필터, 계정 정지 차단 필터, `/public` · `/user` · `/admin` 경로 인가 | 도메인 비즈니스 규칙, 토큰 영속화 |
+| `auth` | 로그인과 토큰 수명주기: 소셜 OAuth 로그인, 테스트 계정 로그인, 액세스/리프레시 토큰 발급·갱신·로그아웃 *(사용성 테스트용 설문·버그 신고는 테스트 계정 흐름과 함께 임시로 두고 2차 테스트 후 정리 예정)* | 회원 프로필 설정, 계정 탈퇴 |
+| `user` | 일반 사용자 역할 패키지가 아니라 `users` 테이블을 소유한 회원·계정·프로필 도메인: 회원 프로필, 설정, 온보딩, 제외 알레르기, 계정 탈퇴(이메일 인증·소셜 연결 끊기), 회원 조회/관리 `UseCase`(회원 데이터에 직접 붙는 어드민 회원 API 포함) | 소셜 로그인 흐름, 다중 도메인 운영 집계 |
+| `monitoring` | 운영 모니터링(대시보드·지표·퍼널·이벤트 검색). 여러 도메인의 `UseCase`(신고 `share`, 보상 횟수 `quota`, 이벤트 `event`, 회원 `user`)를 조합해 운영 지표를 집계합니다. 자체 테이블 없음 | 다른 기능의 Repository 직접 참조 |
+
+중복 네이밍 방지 기준:
+
+- Spring Bean·OpenAPI 전역 스키마 이름이 충돌할 수 있는 범용 이름(`Controller`, `Service`, `PersistenceAdapter` 등)에는 도메인 식별자를 붙입니다. 예: `MonitoringController`, `MonitoringService`.
+- 이미 의미가 고유한 도메인 객체나 DTO(`TimeRange`, `DashboardResponse`, `FunnelsResponse` 등) 앞에는 패키지명이나 역할명(`Admin` 등)을 기계적으로 중복해 붙이지 않습니다.
+- DTO 이름을 바꿨지만 공개 OpenAPI 스키마 이름은 유지해야 하면 `@Schema(name = "...")`로 고정합니다.
+
+`.gitkeep` 규칙:
+
+- `.gitkeep`은 실제로 비어 있는 자리표시 폴더에만 두고, `.java` 파일이 생기면 불필요한 `.gitkeep`은 삭제합니다.
 
 ### 필요한 기능만 만드는 폴더
 
@@ -191,6 +212,7 @@ com.remake
 - 계정 정지 시 구독 종료(#547): 신고 처리(API 67)가 `ACCOUNT_BAN`을 저장하면 같은 트랜잭션에서 `EndSubscriptionForAccountBanUseCase`를 호출해 ACTIVE/CANCELED 구독을 ENDED로 바꾸고(`billing_key` 비움·`users.plan` BASIC) 7일·미사용 환불 자격만 판정합니다. 토스 취소와 E89/E88은 커밋 뒤(`@TransactionalEventListener(AFTER_COMMIT)`)에 돌려, 신고 처리가 롤백돼도 환불만 남지 않게 하고 advisory/`users` 잠금을 쥔 채 외부 HTTP를 기다리지 않습니다. 자격 있고 토스 성공 → E89만, 그 밖·토스 실패 → E88 `account_banned`(실패 시 수동 환불 로그). share 기능은 subscription UseCase만 호출하고 subscription Port는 쓰지 않습니다.
 - 계정 정지 조회 캐시(#549): `CheckUserSanctionUseCase.isAccountSuspended`는 회원별 결과를 서버 메모리에 짧게 둡니다(`AccountBanStatusCache`, TTL 30초). 제재 `ends_at`도 같이 두어 TTL보다 먼저 해제를 반영합니다. 운영은 서버 1대(호출 제한과 같음). 블루·그린 전환 중에는 슬롯마다 따로 둡니다. 운영자가 `ACCOUNT_BAN`을 새로 저장한 뒤에는 커밋 시 `evictAccountBanCache`로 그 회원 항목을 지웁니다. `SHARE_BAN`은 이 캐시를 쓰지 않습니다. 통합 테스트는 DB truncate 뒤 회원 id가 다시 쓰이므로 `IntegrationTestSupport.cleanUp`에서 캐시를 비웁니다.
 - 재료 사전 캐시(#620): `IngredientCatalogPersistenceAdapter`는 처음 쓸 때 `ingredient_catalog` 전체를 한 번 읽고, `LoadIngredientCatalogPort`의 모든 조회를 서버 메모리에서 돌려줍니다(`IngredientCatalogCache`, TTL 없음). 사전은 Flyway 마이그레이션으로만 바뀌고 배포하면 서버가 다시 뜨므로, 다음 조회에서 새 값을 읽습니다. 운영은 서버 1대이고, 블루·그린 전환 중에는 슬롯마다 따로 둡니다. 운영 중에 사전을 바꾸는 코드는 넣지 않습니다. 통합 테스트는 `IntegrationTestSupport.cleanUp`에서 캐시를 비웁니다. JDBC로 `ingredient_catalog`를 바꾸는 테스트는 바꾼 직후 `clearIngredientCatalogCache()`를 부릅니다.
+- 재료 계량 환산표 캐시(#610): `IngredientVolumeWeightPersistenceAdapter`는 처음 쓸 때 `ingredient_volume_weights` 전체를 한 번 읽어 서버 메모리에 두고, TTL은 없습니다(이유는 사전 캐시와 같음). 배포하면 서버가 다시 뜨므로 다음 조회에서 새 마이그레이션 값을 읽습니다. 테스트는 이 표를 바꾸지 않습니다(기준 데이터).
 - `Idempotency-Key` 헤더와 중복 요청 키 테이블은 없습니다. 등록·차감 같은 버튼은 프론트가 요청이 끝날 때까지 비활성으로 막습니다.
 - 인증 방식은 [#42](https://github.com/likelion-backendschool-9th/REMAKE/issues/42)에서 A안으로 확정했습니다. 액세스(30분)·리프레시(14일) JWT를 모두 HttpOnly 쿠키(`Secure; SameSite=Lax`)로 둡니다. 토큰은 `Authorization` 헤더가 아니라 쿠키에서 읽습니다. 로그인·재발급 응답에는 `accessToken`을 넣지 않습니다.
 
@@ -231,6 +253,13 @@ com.remake
 - 레시피를 보여 주는 목록 한 줄(저장 목록 33, 식단표 40·42, 공유 49·50)은 `IngredientSummary.of`(`recipe/domain`)로 `ingredientSummary`·`extraIngredientCount`를 만듭니다. 레시피 재료 순서대로 앞 3개 이름을 `" · "`로 잇고 나머지 개수를 줍니다(화면은 "+N", 0이면 생략). 물·`PINCH`·`TO_TASTE` 줄도 그대로 셉니다(레시피 영역 담당 결정, 피그마 p4.1·p4.1.4). 다른 기능은 레시피 한 줄을 `GetRecipeListItemsUseCase`(레시피 id 목록으로 제목·요약·즐겨찾기)로 읽습니다. 공유 영역은 남의 공개 레시피 요약을 `GetRecipeIngredientSummariesUseCase`(레시피 id 목록 → id별 `IngredientSummary`)로 한 번에 읽습니다. 볼 수 있는지 확인하지 않으므로 부르는 쪽이 숨기지 않은(VISIBLE) 공유 글의 원본 레시피 id만 넘깁니다.
 - 저장 목록 `AVAILABLE`(바로 가능): 물을 뺀 모든 재료가 내 냉장고에 같은 이름으로, 소비기한 안에 있는 레시피입니다. 양은 단위 환산(#63) 전까지 비교하지 않습니다. 저장한 공유 레시피는 다른 사람 냉장고의 재료 id를 가리키므로 이름으로 비교합니다.
 - 단위 환산은 `UnitConversion`(`recipe/domain`, #63) 한 곳에서만 합니다. 무게↔무게, 부피↔부피(큰술 15ml·작은술 5ml·컵 200ml), 개수 단위는 같은 단위끼리만, `PINCH`·`TO_TASTE`는 바꾸지 않고, 결과는 소수 셋째 자리에서 반올림합니다. 식단표 배정(`StockUnits`)과 장바구니 → 냉장고(`CartFridgeQuantity`)도 이 클래스를 씁니다. 환산 표를 따로 만들지 않습니다.
+- 부피 ↔ 무게 환산 계약(#610, #588에서 결정): 부피(ML·L·TBSP·TSP·CUP)를 무게(G·KG)로, 또는 그 반대로 바꾸는 것은 `UnitConversion.convertWithGramsPerMl(amount, from, to, gramsPerMl)`만 합니다. `gramsPerMl`은 `GetIngredientVolumeWeightUseCase`(사전 이름 정확히 일치, `ingredient_volume_weights`, ERD 37번)로 받고, 재료별 값을 코드에 적지 않습니다.
+  - 기존 `convert`는 바뀌지 않고 g/ml을 쓰지 않습니다.
+  - 같은 종류끼리: `convert`와 같은 값, `approximate=false`.
+  - 값이 있을 때 부피 ↔ 무게: `양 × factor(from) × gramsPerMl ÷ factor(to)`(무게 → 부피는 `gramsPerMl`로 나눔), `approximate=true`. 예: g/ml 0.5에서 2큰술 → 30ml → 15g.
+  - 값이 없거나(null·0 이하), 개수 단위, `PINCH`·`TO_TASTE`, 양이 null이면 `convert`처럼 빈 값입니다. 호출하는 쪽은 종류가 다른 단위일 때의 지금 동작을 그대로 둡니다.
+  - 반올림: 마지막에 한 번 나눌 때 소수 셋째 자리, `HALF_UP`(냉장고 양과 같은 자릿수). 중간에는 반올림하지 않습니다.
+  - 반환 타입은 `ConvertedAmount(amount, approximate)`입니다. 근사 결과는 화면에서 근사값으로 보여 주고, 요리 차감에서는 사용자가 양을 확인합니다.
 - 요리 미리보기(31)는 레시피 재료마다 같은 이름이고 소비기한이 지나지 않은 내 냉장고 재료 중 소비기한이 가장 빠른 것과 짝짓습니다. 물·`PINCH`·`TO_TASTE`·양 없는 줄은 뺍니다. 양은 냉장고 단위로 바꾸고 남은 양을 넘지 않게 하며, 종류가 다르면(1개 ↔ 300g, 영수증 `PACK` 재고 ↔ g, #145) `null`로 두어 사용자가 정합니다. 요리 완료(32)는 `ConsumeIngredientUseCase`(via `COOK`, E25 발행)로 모두 함께 성공하거나 실패하게 빼고, 오늘 식단 칸은 `MarkMealSlotCookedUseCase`로 표시합니다. 칸이 지워졌거나 다른 레시피로 바뀌었으면(삭제·덮어쓰기·교체) 표시만 건너뛰고 요리 완료는 성공합니다(레시피 영역 담당 결정).
 - `recipe_ingredients`의 줄마다 `category_code`(V28, #76)를 저장해 부족 재료를 장바구니에 담을 수 있게 합니다. `GeneratedRecipeValidator`가 정합니다: 사전 이름과 정확히 같으면 사전 카테고리, 아니면 그 줄의 냉장고 재료 카테고리, 아니면 AI가 고른 값(12개 코드 중 하나, 애매하면 `ETC`). AI 값이 코드에 없으면 비웁니다. 내 레시피 저장(34)은 재료 보충으로 들어간 줄 중 소비기한 안의 내 냉장고에 없는 것을 `AddCartItemsUseCase`로 넘기고, 카테고리도 없고 사전에도 없는 줄은 건너뛰며 저장은 계속합니다.
 - 식단표 칸 레시피(#91)도 같은 순서입니다: 저장 전에 `MealPlanIngredientCategories`가 줄마다 카테고리를 정합니다(사전, 그 줄의 냉장고 재료, AI의 `categoryCode` 순). 일수 자르기 전에 AI 칸마다 `MealPlanStockReader.normalizeFridgeLinks`를 거칩니다: 다른 회원의 냉장고 id를 지우고, 이름이 같고 단위를 바꿀 수 있고 기한 안인 내 냉장고 재료로 "사야 할 재료" 줄을 다시 연결합니다. `MealPlanCartItems`가 칸의 부족 재료(`SlotIngredient.isShortage`)를 원본 `recipeId`와 칸 id를 넣은 `CartAdditionCommand`로 바꾸고, 쓸 수 있는 같은 이름의 냉장고 재료가 있는 줄, 카테고리가 없는 줄, 이름이 50자를 넘는 줄은 건너뜁니다. 생성은 `MealPlanResultWriter`에서 담습니다. 칸을 지우거나(41, 38 덮어쓰기) 칸 레시피를 바꾸기(42) 전에 칸 id → 빠지는 레시피 id로 `CleanUpMealPlanSlotCartItemsUseCase`를 부릅니다. 손대지 않은 행은 지우고, 고친 행과 저장한 레시피의 행은 연결만 비웁니다. 교체는 그다음 새 레시피의 행을 담으며, 모두 한 트랜잭션입니다.

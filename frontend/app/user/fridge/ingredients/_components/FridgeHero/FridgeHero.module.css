@@ -16,10 +16,18 @@
   gap: 0.9375rem;
 }
 
-/* #121212: 피그마 값(토큰 없음, 가장 가까운 text/strong #111827과 다름) */
+/* 두 줄이 42(줄 21 × 2). 스켈레톤(38)도 이 칸 안에서 가운데에 두어 링크·카드가 내려가지 않게 한다 */
+.titleSlot {
+  display: flex;
+  align-items: center;
+  min-height: 2.625rem;
+}
+
+/* 피그마 p2-냉장고(6485:10324): SemiBold 18, #121212(피그마 값, 토큰 없음. 가장 가까운 text/strong #111827과 다름).
+   피그마는 leading normal이고 두 줄 프레임이 42다. normal은 글꼴마다 달라 21px로 고정한다 */
 .title {
   color: #121212;
-  font: 600 1.125rem / normal var(--font-family-base);
+  font: 600 1.125rem / 1.3125rem var(--font-family-base);
 }
 
 /* 피그마 p2-냉장고-빈 리스트: "냉장고가 비어 있어요"는 Remake/header(Bold 18, 줄 간격 1.4)·text/title */

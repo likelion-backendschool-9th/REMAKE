@@ -43,13 +43,12 @@ class ExpenseHistoryService implements ExpenseHistoryUseCase {
 		var categories = new EnumMap<IngredientCategoryCode, BigInteger>(IngredientCategoryCode.class);
 		var dailyTotals = new TreeMap<LocalDate, BigInteger>();
 		var monthlyTotals = new TreeMap<YearMonth, BigInteger>();
-		for (var entry : expenses.findBetween(userId, earliestMonth(current).atDay(1), current.plusMonths(1).atDay(1))) {
-			YearMonth entryMonth = YearMonth.from(entry.date());
-			BigInteger price = BigInteger.valueOf(entry.item().price());
-			monthlyTotals.merge(entryMonth, price, BigInteger::add);
-			if (entryMonth.equals(selected)) {
-				categories.merge(entry.item().categoryCode(), price, BigInteger::add);
-				dailyTotals.merge(entry.date(), price, BigInteger::add);
+		for (var entry : expenses.findTotals(userId, earliestMonth(current).atDay(1),
+				current.plusMonths(1).atDay(1), selected)) {
+			monthlyTotals.merge(entry.month(), entry.amount(), BigInteger::add);
+			if (entry.date() != null) {
+				categories.merge(entry.category(), entry.amount(), BigInteger::add);
+				dailyTotals.merge(entry.date(), entry.amount(), BigInteger::add);
 			}
 		}
 
