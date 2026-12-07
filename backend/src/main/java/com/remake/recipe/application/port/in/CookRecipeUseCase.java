@@ -11,15 +11,17 @@ import com.remake.ingredient.domain.IngredientUnit;
 public interface CookRecipeUseCase {
 
 	/**
-	 * 차감할 내 냉장고 재료 후보. 레시피 재료 순서대로, 같은 이름의 소비기한이 지나지 않은 냉장고 재료 중 소비기한이 가장 빠른 것 하나와 짝짓는다.
+	 * 차감할 내 냉장고 재료 후보. 레시피 재료 순서대로, 같은 이름의 소비기한이 지나지 않은 냉장고 재료 중
+	 * 단위를 환산할 수 있는 행을 우선 고르고(여럿이면 소비기한이 가장 빠른 것), 환산 가능한 행이 없으면 소비기한이 가장 빠른 행과 짝짓는다(#588).
 	 * 물·꼬집·약간·양 없는 재료와 냉장고에 없는 재료는 빠진다.
 	 *
-	 * @param amount          냉장고 단위로 바꾼 차감 예정량(남은 양을 넘지 않음). 단위 종류가 달라 바꿀 수 없으면(양파 1개 ↔ 300g,
-	 *                        팩 ↔ g, #145) null이고, 사용자가 직접 정한다
+	 * @param amount          냉장고 단위로 바꾼 차감 예정량(남은 양을 넘지 않음). 바꿀 수 없으면(양파 1개 ↔ 300g, 팩 ↔ g, #145)
+	 *                        null이고, 사용자가 직접 정한다
 	 * @param remainingAmount 지금 남은 양
+	 * @param approximate     재료 계량 환산표(#610)로 부피↔무게를 근사 환산한 양인지 여부(amount가 null이면 false)
 	 */
 	record PreviewItem(Long ingredientId, String name, String imageUrl, BigDecimal amount, IngredientUnit unit,
-			BigDecimal remainingAmount) {
+			BigDecimal remainingAmount, boolean approximate) {
 	}
 
 	/** 체크한 재료와 사용자가 정한 차감량(냉장고 단위). */

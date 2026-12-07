@@ -1,14 +1,15 @@
 package com.remake.recipe.application.service;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ import com.remake.global.error.ErrorCode;
 import com.remake.ingredient.application.port.in.ConsumeIngredientCommand;
 import com.remake.ingredient.application.port.in.ConsumeIngredientUseCase;
 import com.remake.ingredient.application.port.in.GetFridgeUseCase;
+import com.remake.ingredient.application.port.in.GetIngredientVolumeWeightUseCase;
 import com.remake.ingredient.domain.ConsumeVia;
 import com.remake.ingredient.domain.FridgeIngredient;
 import com.remake.ingredient.domain.Ingredient;
@@ -30,6 +32,7 @@ import com.remake.ingredient.domain.IngredientLogType;
 import com.remake.mealplan.application.port.in.MarkMealSlotCookedUseCase;
 import com.remake.recipe.application.port.in.CookRecipeUseCase;
 import com.remake.recipe.application.port.in.GetRecipeUseCase;
+import com.remake.recipe.domain.ConvertedAmount;
 import com.remake.recipe.domain.Recipe;
 import com.remake.recipe.domain.RecipeIngredient;
 import com.remake.recipe.domain.RecipeUnit;
@@ -47,6 +50,7 @@ class RecipeCookService implements CookRecipeUseCase {
 
 	private final GetRecipeUseCase getRecipeUseCase;
 	private final GetFridgeUseCase getFridgeUseCase;
+	private final GetIngredientVolumeWeightUseCase getIngredientVolumeWeightUseCase;
 	private final ConsumeIngredientUseCase consumeIngredientUseCase;
 	private final MarkMealSlotCookedUseCase markMealSlotCookedUseCase;
 	private final EventTracker eventTracker;
@@ -105,30 +109,60 @@ class RecipeCookService implements CookRecipeUseCase {
 		return items.size();
 	}
 
-	/** 레시피 재료마다 냉장고 재료 하나와 짝짓는다. 같은 냉장고 재료에 두 줄이 걸리면 양을 더한다(하나라도 못 바꾸면 null). */
+	/**
+	 * 레시피 재료마다 냉장고 재료 하나와 짝짓는다. 같은 이름의 소비기한 안 냉장고 행이 여러 개면 단위를 환산할 수 있는 행을 우선 고르고
+	 * (여럿이면 소비기한이 가장 빠른 것), 환산 가능한 행이 없으면 소비기한이 가장 빠른 행을 고른다(#588).
+	 * 부피↔무게는 재료 계량 환산표(g/ml, #610)가 있으면 근사 환산한다. 같은 냉장고 재료에 두 줄이 걸리면 양을 더한다(하나라도 못 바꾸면 null).
+	 */
 	private List<PreviewItem> previewOf(Long userId, Recipe recipe) {
-		// 소비기한이 빠른 순(GetFridgeUseCase 정렬)이라 같은 이름이면 앞의 것을 고른다. 지난 재료는 없는 것으로 본다("바로 가능"과 같음)
-		Map<String, FridgeIngredient> byName = getFridgeUseCase.getFridgeIngredients(userId, null, null, null)
-				.stream()
-				.filter(f -> f.dDay() >= 0)
-				.collect(Collectors.toMap(f -> f.ingredient().name().strip(), Function.identity(), (first, later) -> first,
-						LinkedHashMap::new));
+		// 소비기한이 빠른 순(GetFridgeUseCase 정렬)을 유지해 이름별로 모은다. 지난 재료는 없는 것으로 본다("바로 가능"과 같음)
+		Map<String, List<FridgeIngredient>> byName = new LinkedHashMap<>();
+		for (FridgeIngredient f : getFridgeUseCase.getFridgeIngredients(userId, null, null, null)) {
+			if (f.dDay() < 0) {
+				continue;
+			}
+			byName.computeIfAbsent(f.ingredient().name().strip(), ignored -> new ArrayList<>()).add(f);
+		}
+		Set<String> matchedNames = recipe.ingredients().stream()
+				.filter(RecipeCookService::deductible)
+				.map(line -> line.name().strip())
+				.filter(byName::containsKey)
+				.collect(Collectors.toSet());
+		Map<String, BigDecimal> gramsPerMlByName = matchedNames.isEmpty() ? Map.of()
+				: getIngredientVolumeWeightUseCase.findGramsPerMl(matchedNames);
+
 		Map<Long, PreviewItem> items = new LinkedHashMap<>();
 		for (RecipeIngredient line : recipe.ingredients()) {
 			if (!deductible(line)) {
 				continue;
 			}
-			FridgeIngredient match = byName.get(line.name().strip());
-			if (match == null) {
+			String name = line.name().strip();
+			List<FridgeIngredient> candidates = byName.get(name);
+			if (candidates == null || candidates.isEmpty()) {
 				continue;
 			}
-			Ingredient ingredient = match.ingredient();
-			BigDecimal amount = UnitConversion.convert(line.amount(), line.unit(), ingredient.unit()).orElse(null);
-			PreviewItem item = new PreviewItem(ingredient.id(), ingredient.name(), match.category().imageUrl(), amount,
-					ingredient.unit(), ingredient.amount());
-			items.merge(ingredient.id(), item, RecipeCookService::sum);
+			PreviewItem item = toPreviewItem(candidates, line, gramsPerMlByName.get(name));
+			items.merge(item.ingredientId(), item, RecipeCookService::sum);
 		}
 		return items.values().stream().map(RecipeCookService::capped).toList();
+	}
+
+	private static PreviewItem toPreviewItem(List<FridgeIngredient> candidates, RecipeIngredient line,
+			BigDecimal gramsPerMl) {
+		for (FridgeIngredient candidate : candidates) {
+			Ingredient ingredient = candidate.ingredient();
+			Optional<ConvertedAmount> converted = UnitConversion.convertWithGramsPerMl(line.amount(), line.unit(),
+					ingredient.unit(), gramsPerMl);
+			if (converted.isPresent()) {
+				return new PreviewItem(ingredient.id(), ingredient.name(), candidate.category().imageUrl(),
+						converted.get().amount(), ingredient.unit(), ingredient.amount(),
+						converted.get().approximate());
+			}
+		}
+		FridgeIngredient fallback = candidates.getFirst();
+		Ingredient ingredient = fallback.ingredient();
+		return new PreviewItem(ingredient.id(), ingredient.name(), fallback.category().imageUrl(), null,
+				ingredient.unit(), ingredient.amount(), false);
 	}
 
 	/** 물(#158)·꼬집·약간·양 없는 재료는 차감하지 않는다(domain-rules "Units"). */
@@ -138,18 +172,28 @@ class RecipeCookService implements CookRecipeUseCase {
 	}
 
 	private static PreviewItem sum(PreviewItem a, PreviewItem b) {
-		BigDecimal amount = a.amount() == null || b.amount() == null ? null : a.amount().add(b.amount());
-		return new PreviewItem(a.ingredientId(), a.name(), a.imageUrl(), amount, a.unit(), a.remainingAmount());
+		if (a.amount() == null || b.amount() == null) {
+			return new PreviewItem(a.ingredientId(), a.name(), a.imageUrl(), null, a.unit(), a.remainingAmount(),
+					false);
+		}
+		return new PreviewItem(a.ingredientId(), a.name(), a.imageUrl(), a.amount().add(b.amount()), a.unit(),
+				a.remainingAmount(), a.approximate() || b.approximate());
 	}
 
 	/** 남은 양을 넘지 않게 한다. 반올림으로 0이 되면(아주 적은 양) 사용자가 정하게 null로 둔다. */
 	private static PreviewItem capped(PreviewItem item) {
 		BigDecimal amount = item.amount();
+		boolean approximate = item.approximate();
 		if (amount != null) {
-			amount = amount.signum() == 0 ? null : amount.min(item.remainingAmount()).stripTrailingZeros();
+			if (amount.signum() == 0) {
+				amount = null;
+				approximate = false;
+			} else {
+				amount = amount.min(item.remainingAmount()).stripTrailingZeros();
+			}
 		}
-		return Objects.equals(amount, item.amount()) ? item
+		return Objects.equals(amount, item.amount()) && approximate == item.approximate() ? item
 				: new PreviewItem(item.ingredientId(), item.name(), item.imageUrl(), amount, item.unit(),
-						item.remainingAmount());
+						item.remainingAmount(), approximate);
 	}
 }

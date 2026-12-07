@@ -262,7 +262,7 @@ export interface paths {
         put?: never;
         /**
          * 공유 레시피 신고
-         * @description 네 가지 사유 중 하나만 선택합니다. OTHER도 자유 입력이 없고 회원당 게시글별 한 번만 신고할 수 있습니다. 자동 숨김은 하지 않습니다.
+         * @description 타인의 공개 글만 신고할 수 있습니다. 본인 공개 글은 400 INVALID_INPUT으로 거절합니다. 네 가지 사유 중 하나만 선택하며 OTHER도 자유 입력이 없고 회원당 게시글별 한 번만 신고할 수 있습니다. 자동 숨김은 하지 않습니다.
          */
         post: operations["report"];
         delete?: never;
@@ -928,6 +928,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/user/recipes/{id}/steps/{stepNo}/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 조리 단계 음성
+         * @description 조리 단계 하나를 MP3로 읽어 줍니다. stepNo는 1부터 시작하고 범위를 벗어나면 INVALID_INPUT(400)입니다.
+         *     내가 만들었거나 저장한 레시피만 가능하고 그 밖은 RECIPE_NOT_FOUND(404)입니다.
+         *     음성 서버 오류는 AI_UPSTREAM_ERROR(502), 시간 초과는 AI_TIMEOUT(504)이며 화면은 브라우저 음성으로 대신 읽습니다.
+         */
+        get: operations["stepSpeech"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/user/recipes/{id}/cook-preview": {
         parameters: {
             query?: never;
@@ -937,8 +959,8 @@ export interface paths {
         };
         /**
          * 요리 후 차감 미리보기
-         * @description 레시피 재료 중 내 냉장고에 있는 재료와 차감 예정량(냉장고 단위)을 돌려줍니다. 같은 이름의 소비기한이 남은 재료 중 소비기한이 가장 빠른 것을 고릅니다.
-         *     같은 종류(무게·부피)끼리만 바꾸고(큰술 15·작은술 5·컵 200ml), 종류가 달라 바꿀 수 없으면 amount는 null입니다(사용자가 직접 정함).
+         * @description 레시피 재료 중 내 냉장고에 있는 재료와 차감 예정량(냉장고 단위)을 돌려줍니다. 같은 이름의 소비기한이 남은 재료 중 단위를 환산할 수 있는 행을 우선 고르고, 여럿이면 소비기한이 가장 빠른 것을 고릅니다(환산 가능한 행이 없으면 소비기한이 가장 빠른 행).
+         *     같은 종류(무게·부피)끼리는 정확히 환산(큰술 15·작은술 5·컵 200ml, approximate=false)하고, 재료 계량 환산표에 g/ml 값이 있는 재료의 부피↔무게는 근사 환산(approximate=true)합니다. 바꿀 수 없으면 amount는 null입니다(사용자가 직접 정함).
          *     물·꼬집·약간은 빠집니다. 식단 칸에서 열었는지(mealPlanSlotId)와 관계없이 같은 결과입니다.
          */
         get: operations["cookPreview"];
@@ -2107,6 +2129,8 @@ export interface components {
             /** @enum {string} */
             unit: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET";
             remainingAmount: number;
+            /** @description 재료 계량 환산표로 부피↔무게를 근사 환산한 양인지 여부 */
+            approximate: boolean;
         };
         CookPreviewResponse: {
             items: components["schemas"]["CookPreviewItem"][];
@@ -4991,6 +5015,45 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RecipeDetailResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    stepSpeech: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path: {
+                id: number;
+                stepNo: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/mpeg": string;
                 };
             };
             /** @description 오류 응답 */
