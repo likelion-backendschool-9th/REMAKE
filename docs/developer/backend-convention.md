@@ -13,7 +13,7 @@
 
 ```
 com.remake
-├── user / auth / subscription / ingredient / receipt / recipe / mealplan / cart / share / quota / notification / event / admin
+├── user / auth / subscription / ingredient / receipt / recipe / mealplan / cart / share / quota / notification / event / monitoring
 │   ├── domain                  핵심 객체와 규칙 (Spring, JPA 모름)
 │   ├── application
 │   │   ├── port
@@ -47,11 +47,11 @@ com.remake
 | `recipe` | recipes, recipe_ingredients, recipe_steps, saved_recipes |
 | `mealplan` | meal_plans, meal_plan_slots |
 | `cart` | cart_items |
-| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items |
+| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items, user_sanctions(신고 처리) |
 | `quota` | usage_logs, generation_quota_grants |
 | `notification` | notifications |
 | `event` | events |
-| `admin` | user_sanctions(11/26 운영자 페이지). 어드민 API 61~71은 나머지 테이블(신고·보상 횟수·이벤트)을 각 기능의 UseCase로 부릅니다 |
+| `monitoring` | 없음(자체 테이블 없음). 대시보드·지표·퍼널·이벤트 검색 등 운영 모니터링 기능. 타 기능의 `UseCase`로 집계합니다 |
 
 지킬 것:
 
@@ -69,6 +69,27 @@ com.remake
 - 다른 기능의 데이터는 domain 객체와 JPA Entity 모두 `Long ingredientId`처럼 ID만 가집니다. 다른 기능의 Entity와 JPA 연관관계(`@ManyToOne` 등)를 맺지 않습니다. DB의 외래 키는 그대로 둡니다.
 - 다른 기능의 domain enum(`ingredient/domain`의 `IngredientUnit`, `StorageLocation` 같은 고정 값 목록)은 그대로 가져다 씁니다. `UseCase` 규칙은 데이터를 읽고 쓸 때의 규칙이고, 값 타입에는 해당하지 않습니다. enum은 그 값을 정하는 기능에 두고 `global`로 옮기지 않습니다.
 - 같은 기능 안에서는 객체로 묶고 JPA 연관관계를 써도 됩니다. 예: `Recipe`와 `RecipeStep`.
+
+### 패키지 경계 (`global/security` · `auth` · `user` · `monitoring`)
+
+최상위 패키지는 사용자 역할(`admin`, `user`)이 아니라 비즈니스 기능(도메인) 기준으로 나눕니다. 따라서 어드민 전용 API도 별도 역할 패키지에 몰아넣지 않고 해당 도메인에 둡니다. 신고·주간 보상은 `share`, 회원 관리는 `user`, 운영 지표는 `monitoring`입니다. 공통 보안 인프라, 로그인 수명주기, 회원·계정 정보, 운영 지표 집계의 경계를 아래와 같이 구분합니다.
+
+| 패키지 | 담당 범위 | 두지 않는 것 |
+|---|---|---|
+| `global/security` | HTTP 진입 계층의 공통 보안 인프라: Spring Security 설정, JWT 파싱·검증 필터, 계정 정지 차단 필터, `/public` · `/user` · `/admin` 경로 인가 | 도메인 비즈니스 규칙, 토큰 영속화 |
+| `auth` | 로그인과 토큰 수명주기: 소셜 OAuth 로그인, 테스트 계정 로그인, 액세스/리프레시 토큰 발급·갱신·로그아웃 *(사용성 테스트용 설문·버그 신고는 테스트 계정 흐름과 함께 임시로 두고 2차 테스트 후 정리 예정)* | 회원 프로필 설정, 계정 탈퇴 |
+| `user` | 일반 사용자 역할 패키지가 아니라 `users` 테이블을 소유한 회원·계정·프로필 도메인: 회원 프로필, 설정, 온보딩, 제외 알레르기, 계정 탈퇴(이메일 인증·소셜 연결 끊기), 회원 조회/관리 `UseCase`(회원 데이터에 직접 붙는 어드민 회원 API 포함) | 소셜 로그인 흐름, 다중 도메인 운영 집계 |
+| `monitoring` | 운영 모니터링(대시보드·지표·퍼널·이벤트 검색). 여러 도메인의 `UseCase`(신고 `share`, 보상 횟수 `quota`, 이벤트 `event`, 회원 `user`)를 조합해 운영 지표를 집계합니다. 자체 테이블 없음 | 다른 기능의 Repository 직접 참조 |
+
+중복 네이밍 방지 기준:
+
+- Spring Bean·OpenAPI 전역 스키마 이름이 충돌할 수 있는 범용 이름(`Controller`, `Service`, `PersistenceAdapter` 등)에는 도메인 식별자를 붙입니다. 예: `MonitoringController`, `MonitoringService`.
+- 이미 의미가 고유한 도메인 객체나 DTO(`TimeRange`, `DashboardResponse`, `FunnelsResponse` 등) 앞에는 패키지명이나 역할명(`Admin` 등)을 기계적으로 중복해 붙이지 않습니다.
+- DTO 이름을 바꿨지만 공개 OpenAPI 스키마 이름은 유지해야 하면 `@Schema(name = "...")`로 고정합니다.
+
+`.gitkeep` 규칙:
+
+- `.gitkeep`은 실제로 비어 있는 자리표시 폴더에만 두고, `.java` 파일이 생기면 불필요한 `.gitkeep`은 삭제합니다.
 
 ### 필요한 기능만 만드는 폴더
 

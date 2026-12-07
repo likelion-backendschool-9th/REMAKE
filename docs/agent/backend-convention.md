@@ -13,7 +13,7 @@ Use hexagonal architecture. Group code by feature, and give every feature folder
 
 ```
 com.remake
-├── user / auth / subscription / ingredient / receipt / recipe / mealplan / cart / share / quota / notification / event / admin
+├── user / auth / subscription / ingredient / receipt / recipe / mealplan / cart / share / quota / notification / event / monitoring
 │   ├── domain                  Core objects and rules (no Spring, no JPA)
 │   ├── application
 │   │   ├── port
@@ -47,11 +47,11 @@ Feature folders and tables (ERD v4):
 | `recipe` | recipes, recipe_ingredients, recipe_steps, saved_recipes |
 | `mealplan` | meal_plans, meal_plan_slots |
 | `cart` | cart_items |
-| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items |
+| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items, user_sanctions (reports handling) |
 | `quota` | usage_logs, generation_quota_grants |
 | `notification` | notifications |
 | `event` | events |
-| `admin` | user_sanctions (operator page, 11/26). Admin APIs 61-71 call each feature's UseCase for the other tables (reports, grants, events) |
+| `monitoring` | None (no tables of its own). Operations monitoring: dashboard, metrics, funnels, and event search. Aggregates by calling other features' `UseCase`s |
 
 Rules:
 
@@ -69,6 +69,27 @@ Rules:
 - Reference another feature's data by ID only, such as `Long ingredientId`, in both domain objects and JPA entities. Do not create JPA associations (`@ManyToOne`, etc.) to another feature's entities. Keep the DB foreign keys.
 - Another feature's domain enums (fixed value lists such as `IngredientUnit` and `StorageLocation` in `ingredient/domain`) may be imported directly. The `UseCase` rule applies to reading and writing data, not to value types. Keep each enum in the feature that owns the values; do not move it to `global`.
 - Within one feature, compose objects and use JPA associations freely. Example: `Recipe` and `RecipeStep`.
+
+### Package boundaries (`global/security`, `auth`, `user`, `monitoring`)
+
+Top-level packages are split by business feature (domain), not by user role (`admin`, `user`). Admin-only APIs therefore live in the domain they belong to, not in a role package: report handling and weekly rewards in `share`, member management in `user`, operations metrics in `monitoring`. Keep cross-cutting security, login lifecycle, member/account data, and operations aggregation clearly separated:
+
+| Package | Responsibility | Out of scope |
+|---|---|---|
+| `global/security` | HTTP-layer security infrastructure: Spring Security config, JWT parsing/validation filter, account-ban filter, `/public` · `/user` · `/admin` path authorization | Domain business rules, token persistence |
+| `auth` | Login and token lifecycle: social OAuth login, test-account login, access/refresh token issuance, rotation, and logout *(temporary usability-test survey/bug-report endpoints live here alongside test-account login and are scheduled for cleanup after the 2nd test)* | User profile settings, account deletion |
+| `user` | Not a "general user role" package. It is the member/account/profile domain that owns the `users` table: profile, preferences, onboarding, excluded allergens, account deletion (email verification, social unlink), and member lookup/management `UseCase`s (including admin member endpoints bound directly to user data) | OAuth login flow, cross-domain operations aggregation |
+| `monitoring` | Operations monitoring (dashboard, metrics, funnels, event search). It combines other domains' `UseCase`s (reports in `share`, quota grants in `quota`, events in `event`, members in `user`) to aggregate operations metrics. No tables of its own | Direct access to other features' repositories |
+
+Naming rules to avoid duplicates:
+
+- Add a domain identifier to generic names that can collide as Spring Bean names or OpenAPI global schema names (`Controller`, `Service`, `PersistenceAdapter`, etc.), e.g. `MonitoringController`, `MonitoringService`.
+- Do not mechanically prefix a package or role name (`Admin`, etc.) to domain objects and DTOs whose meaning is already unique (`TimeRange`, `DashboardResponse`, `FunnelsResponse`, etc.).
+- If a DTO name was changed but the public OpenAPI schema name must stay the same, pin it with `@Schema(name = "...")`.
+
+`.gitkeep` rule:
+
+- Keep `.gitkeep` only in genuinely empty placeholder folders; remove `.gitkeep` once a `.java` file exists in the folder.
 
 ### Folders created only where needed
 
