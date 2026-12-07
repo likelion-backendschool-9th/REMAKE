@@ -229,6 +229,7 @@ function PatternsBody({
                   <IngredientRow
                     name={item.name}
                     imageSrc={item.imageUrl ?? getCategoryImage(item.categoryCode)}
+                    imageFrame="square"
                     description={`${getStorage(item.storage).place} · ${formatAmount(item.amount, item.unit)}`}
                     trailing={<span className={styles.price}>{formatWon(item.price)}</span>}
                     className={styles.item}

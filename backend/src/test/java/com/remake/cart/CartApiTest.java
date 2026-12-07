@@ -89,9 +89,17 @@ class CartApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.items[1].id").value(second))
 				.andExpect(jsonPath("$.items[0].recipeTitle").value("테스트 레시피"))
 				.andExpect(jsonPath("$.items[0].categoryCode").value("VEGETABLE"))
-				.andExpect(jsonPath("$.items[0].imageUrl").isString())
+				.andExpect(jsonPath("$.items[0].imageUrl").value("/images/ingredients/onion.webp"))
 				.andExpect(jsonPath("$.items[0].amount").value(2))
 				.andExpect(jsonPath("$.items[0].unit").value("EA"));
+	}
+
+	@Test
+	void 이름이_정확히_일치하지_않으면_카테고리사진을_반환한다() throws Exception {
+		Long user = createUser();
+		item(user, createRecipe(user), "양파 없는 재료", "1", "EA", "VEGETABLE");
+		mockMvc.perform(asUser(get("/api/v1/user/cart-items"), user)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].imageUrl").value("/images/categories/vegetable.png"));
 	}
 
 	@Test

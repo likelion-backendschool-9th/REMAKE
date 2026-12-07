@@ -256,11 +256,9 @@
   font: var(--font-content);
 }
 
-/* 재료 행과 같음: 위아래 여백 8 + 이름(14/1.4) + 간격 2 + 설명(12/1.4) + 아래 선 1 */
+/* 재료 행과 같음: 위아래 여백 8 + 그림 칸 50(이름·설명보다 높음) + 아래 선 1 */
 .itemSkeletons {
-  --pattern-item-height: calc(
-    var(--space-8) * 2 + 0.875rem * 1.4 + var(--space-2) + 0.75rem * 1.4 + 1px
-  );
+  --pattern-item-height: calc(var(--space-8) * 2 + 3.125rem + 1px);
   display: flex;
   flex-direction: column;
   gap: 0.3125rem;

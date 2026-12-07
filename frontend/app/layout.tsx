@@ -3,6 +3,7 @@ import "./fonts/pretendard-preload";
 
 import type { Metadata, Viewport } from "next";
 
+import { env } from "@/lib/env";
 import { AppProviders } from "@/providers/app-providers";
 
 import { gmarketSans } from "./fonts/fonts";
@@ -17,11 +18,30 @@ import "./globals.css";
 import styles from "./layout.module.css";
 
 const APP_NAME = "REMAKE";
+const SITE_TITLE = "리메이크 - 당신에게 딱 맞춘 AI 식생활 비서!";
+const SITE_DESCRIPTION = "당신에게 딱 맞춘 AI 식생활 비서, 리메이크";
+// 링크 미리보기(카카오톡·슬랙·X 등) 이미지. 피그마 '오픈 그래프'(6416:7376, 1200×630)를 수정 없이 내보낸 파일
+const OG_IMAGE = "/images/og-image.jpg";
 
 export const metadata: Metadata = {
+  // 링크를 읽는 서비스는 절대 주소만 받으므로 og:image 같은 상대 경로를 이 주소 기준으로 바꾼다
+  metadataBase: new URL(env.siteUrl),
   applicationName: APP_NAME,
-  title: { default: APP_NAME, template: `%s | ${APP_NAME}` },
-  description: "AI 기반 냉장고 식재료 관리 서비스",
+  title: { default: SITE_TITLE, template: `%s | ${APP_NAME}` },
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    type: "website",
+    locale: "ko_KR",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: SITE_TITLE }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [OG_IMAGE],
+  },
   appleWebApp: { capable: true, statusBarStyle: "default", title: APP_NAME },
   formatDetection: { telephone: false },
 };

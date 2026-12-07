@@ -289,6 +289,7 @@ export function CookContainer({
                     <IngredientRow
                       name={item.name}
                       imageSrc={item.imageUrl}
+                      imageFrame="square"
                       trailing={
                         <span className={styles.amount}>
                           {formatCookAmount({ ...item, amount: amountOf(item) })}
@@ -312,8 +313,8 @@ export function CookContainer({
           )
         ) : (
           <div className={styles.skeletons} aria-busy="true">
-            <Skeleton width="100%" height="1.75rem" />
-            <Skeleton width="100%" height="1.75rem" />
+            <Skeleton width="100%" height="4.125rem" />
+            <Skeleton width="100%" height="4.125rem" />
           </div>
         )}
       </main>

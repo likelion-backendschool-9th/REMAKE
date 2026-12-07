@@ -8,6 +8,6 @@ public interface SaveNotificationPort {
 
 	Notification save(Notification notification);
 
-	/** 회원의 안 읽은 알림 모두에 read_at을 넣는다. 이미 읽은 것은 건드리지 않는다. */
-	int markAllUnreadAsRead(Long userId, LocalDateTime readAt);
+	/** 방문 시각까지 회원에게 도착한 안 읽은 알림을 읽음 처리한다. */
+	int markUnreadThrough(Long userId, LocalDateTime openedAt);
 }

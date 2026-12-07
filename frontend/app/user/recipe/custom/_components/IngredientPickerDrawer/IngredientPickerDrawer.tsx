@@ -90,6 +90,7 @@ function PickerBody({
                   <IngredientRow
                     name={ingredient.name}
                     imageSrc={getCategoryImage(ingredient.categoryCode)}
+                    imageFrame="square"
                     description={`${getStorage(ingredient.storage).place} · ${formatAmount(ingredient.amount, ingredient.unit)}`}
                     trailing={
                       <ExpiryLabel status={ingredient.expiryStatus} text={ingredient.dDay} />

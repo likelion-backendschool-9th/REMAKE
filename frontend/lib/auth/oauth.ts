@@ -98,6 +98,26 @@ export function takePendingOAuth(
   } catch {
     return null;
   }
+  return parsePendingOAuth(raw, provider, state);
+}
+
+/** 남겨 둔 인증 정보를 지우지 않고 읽는다. 돌아오는 화면이 로그인하기 전에 기다리는 동안의 모양을 정할 때 쓴다 */
+export function peekPendingOAuth(
+  provider: SocialProvider,
+  state: string | null,
+): PendingOAuth | null {
+  try {
+    return parsePendingOAuth(sessionStorage.getItem(PENDING_KEY), provider, state);
+  } catch {
+    return null;
+  }
+}
+
+function parsePendingOAuth(
+  raw: string | null,
+  provider: SocialProvider,
+  state: string | null,
+): PendingOAuth | null {
   if (!raw) return null;
   try {
     const pending = JSON.parse(raw) as Partial<PendingOAuth>;

@@ -45,6 +45,7 @@ const ITEM_SHEETS = [
   ["storage", "보관 위치"],
   ["expiry", "소비 기한"],
   ["price", "재료 가격 수정"],
+  ["amount", "재료 수량 수정"],
 ] as const;
 const NOTICE = { message: "당근의 소비기한이 임박했어요!", unreadCount: 2 };
 const TODAY = "2026-11-24";
@@ -173,6 +174,17 @@ export const P3_STATES: PreviewState[] = [
     route: ITEM_EDIT_ROUTE,
     render: () => (
       <ReceiptItemEditContainer item={SAMPLE_SCAN_EDIT_ITEM} initialDraft={EDITED_DRAFT} />
+    ),
+  },
+  {
+    slug: "item-edit-unmeasured",
+    label: "p3.3.1-재료 수정-수량 측정 불가",
+    route: ITEM_EDIT_ROUTE,
+    render: () => (
+      <ReceiptItemEditContainer
+        item={{ ...SAMPLE_SCAN_EDIT_ITEM, amount: 1, unit: "EA" }}
+        initialDraft={{ ...EDITED_DRAFT, amount: 0, unit: "EA" }}
+      />
     ),
   },
   {

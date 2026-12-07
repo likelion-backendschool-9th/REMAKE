@@ -37,11 +37,13 @@ export function ExpirySummary({
             <span className={styles.dot} data-status={status} aria-hidden="true" />
             {STATUS_LABEL[status]}
           </span>
-          {isLoading ? (
-            <Skeleton width="0.8125rem" height="1.1875rem" radius="var(--radius-xs)" />
-          ) : (
-            <span className={styles.count}>{counts[status]}</span>
-          )}
+          <span className={styles.countSlot}>
+            {isLoading ? (
+              <Skeleton width="0.8125rem" height="1.1875rem" radius="var(--radius-xs)" />
+            ) : (
+              <span className={styles.count}>{counts[status]}</span>
+            )}
+          </span>
         </button>
       ))}
     </div>

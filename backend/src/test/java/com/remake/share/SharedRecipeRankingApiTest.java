@@ -12,18 +12,22 @@ import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.util.List;
 
+import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
-
-import com.remake.share.application.port.in.GetSharedRecipeRankingUseCase;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.remake.global.web.LoginUserIdArgumentResolver;
+import com.remake.share.application.port.in.GetSharedRecipeRankingUseCase;
 import com.remake.share.domain.SharedRecipe;
 import com.remake.support.IntegrationTestSupport;
 import com.remake.support.MutableClock;
+
+import jakarta.persistence.EntityManagerFactory;
 
 class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 	private static final String ROOT = "/api/v1/user/shared-recipes";
@@ -32,12 +36,61 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 	private LocalDateTime now;
 	private LocalDateTime monday;
 
+	@Autowired
+	private EntityManagerFactory entityManagerFactory;
+
 	@BeforeEach
 	void setUp() {
 		author = createUser();
 		reader = createUser();
 		now = LocalDateTime.now(clock);
 		monday = SharedRecipe.weekStart(clock);
+	}
+
+	@ParameterizedTest
+	@CsvSource({"popular,false,true", "latest,false,true", "popular,true,true", "latest,true,true",
+			"popular,false,false", "popular,true,false", "top,false,true"})
+	void 목록_크기와_관계없이_재료를_일괄조회하고_단계는_읽지않는다(String sort, boolean cursor, boolean ranked)
+			throws Exception {
+		for (int i = 0; i < 25; i++) {
+			Long id = post("요약 " + i, monday.plusSeconds(i), "대파", "계란", "물", "소금");
+			if (ranked) {
+				save(id, reader, now);
+			}
+			jdbcTemplate.update("""
+					INSERT INTO recipe_steps (recipe_id, step_no, content, created_at)
+					SELECT recipe_id, 1, '단계 조회 검증', ? FROM shared_recipes WHERE id=?
+					""", now, id);
+		}
+		var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+		boolean enabled = statistics.isStatisticsEnabled();
+		statistics.setStatisticsEnabled(true);
+		try {
+			for (int size : "top".equals(sort) ? List.of(3) : List.of(1, 3, 20)) {
+				var builder = get(ROOT + ("top".equals(sort) ? "/weekly-top" : "/ranking"));
+				if (!"top".equals(sort)) {
+					builder.param("sort", sort).param("size", String.valueOf(size));
+					if (cursor) {
+						builder.param("cursor", "");
+					}
+				}
+				statistics.clear();
+				String field = "top".equals(sort) ? "items" : "content";
+				request(builder)
+						.andExpect(jsonPath("$." + field + ".length()").value(size))
+						.andExpect(jsonPath("$." + field + "[0].ingredientSummary").value("대파 · 계란 · 물"))
+						.andExpect(jsonPath("$." + field + "[0].extraIngredientCount").value(1));
+				System.out.printf("RANKING_QUERIES sort=%s cursor=%s ranked=%s size=%d hibernate=%d%n",
+						sort, cursor, ranked, size, statistics.getPrepareStatementCount());
+				// 랭킹 자체의 JDBC 쿼리는 제외: 레시피·재료 각 1회, 조리 단계 조회 없음.
+				assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+				assertThat(statistics.getEntityStatistics(
+						"com.remake.recipe.adapter.out.persistence.RecipeStepJpaEntity").getLoadCount()).isZero();
+			}
+		} finally {
+			statistics.clear();
+			statistics.setStatisticsEnabled(enabled);
+		}
 	}
 
 	@Test

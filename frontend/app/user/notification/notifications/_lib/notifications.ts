@@ -15,6 +15,8 @@ export type NotificationItem = {
   message: string;
   /** MEAL_PLAN_COMPLETED만 있음 */
   mealPlanId: number | null;
+  /** 이번에 목록을 열기 전에 이미 읽은 알림. 흐린 글자(text/disabled)로 보인다 */
+  read: boolean;
   /** ISO 날짜·시각 */
   createdAt: string;
 };
@@ -30,6 +32,7 @@ export function toNotificationItem(
     type: item.type,
     message: item.message,
     mealPlanId: item.mealPlanId ?? null,
+    read: item.read,
     createdAt: item.createdAt,
   };
 }
@@ -59,7 +62,10 @@ export function getNotificationHref(item: NotificationItem): string | null {
   return null;
 }
 
-/** 마크업 확인용 값(피그마 p6-알람과 같은 문구 + 식단표 알림 3개, 그중 하나는 긴 완성 알림). 미리보기(app/dev)에서만 쓴다 */
+/**
+ * 마크업 확인용 값(피그마 p6-알람과 같은 문구 + 식단표 알림 3개, 그중 하나는 긴 완성 알림). 미리보기(app/dev)에서만 쓴다.
+ * 읽음은 피그마처럼 오늘은 모두 안 읽음, 1일 전은 두 번째부터, 2일 전은 모두 읽음
+ */
 export function createSampleNotifications(now: Date): NotificationItem[] {
   const at = (daysAgo: number, hour: number) =>
     dayjs(now).subtract(daysAgo, "day").hour(hour).minute(0).second(0).toISOString();
@@ -71,6 +77,7 @@ export function createSampleNotifications(now: Date): NotificationItem[] {
       message:
         "11월 24일부터 3일치 식단표가 완성됐어요. 재료가 부족해 3일치만 만들었어요. 부족한 재료 4개를 장바구니에 담았어요",
       mealPlanId: 13,
+      read: false,
       createdAt: at(0, 10),
     },
     {
@@ -78,6 +85,7 @@ export function createSampleNotifications(now: Date): NotificationItem[] {
       type: "MEAL_PLAN_COMPLETED",
       message: "11월 24일부터 5일치 식단표가 완성됐어요",
       mealPlanId: 12,
+      read: false,
       createdAt: at(0, 9),
     },
     {
@@ -85,6 +93,7 @@ export function createSampleNotifications(now: Date): NotificationItem[] {
       type: "EXPIRY_SOON",
       message: "우유의 소비기한이 얼마 남지 않았어요. 제품의 포장지에서 사용 기한을 확인해 주세요",
       mealPlanId: null,
+      read: false,
       createdAt: at(0, 9),
     },
     {
@@ -92,6 +101,7 @@ export function createSampleNotifications(now: Date): NotificationItem[] {
       type: "EXPIRED",
       message: "기한이 지난 재료 2개가 있어요. 냉장고를 확인해 주세요",
       mealPlanId: null,
+      read: false,
       createdAt: at(0, 9),
     },
     {
@@ -99,6 +109,7 @@ export function createSampleNotifications(now: Date): NotificationItem[] {
       type: "EXPIRY_SOON",
       message: "우유의 소비기한이 얼마 남지 않았어요. 제품의 포장지에서 사용 기한을 확인해 주세요",
       mealPlanId: null,
+      read: false,
       createdAt: at(1, 9),
     },
     {
@@ -107,6 +118,7 @@ export function createSampleNotifications(now: Date): NotificationItem[] {
       message:
         "식단표를 만들지 못했어요. 잠시 후 다시 만들어 주세요. 생성 횟수는 차감되지 않았어요",
       mealPlanId: null,
+      read: true,
       createdAt: at(1, 9),
     },
     {
@@ -114,6 +126,7 @@ export function createSampleNotifications(now: Date): NotificationItem[] {
       type: "EXPIRY_SOON",
       message: "만두의 소비기한이 얼마 남지 않았어요. 제품의 포장지에서 사용 기한을 확인해 주세요",
       mealPlanId: null,
+      read: true,
       createdAt: at(2, 9),
     },
     {
@@ -121,6 +134,7 @@ export function createSampleNotifications(now: Date): NotificationItem[] {
       type: "EXPIRED",
       message: "기한이 지난 재료 2개가 있어요. 냉장고를 확인해 주세요",
       mealPlanId: null,
+      read: true,
       createdAt: at(2, 9),
     },
   ];

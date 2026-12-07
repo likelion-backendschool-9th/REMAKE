@@ -20,7 +20,7 @@ type RecipeBodyProps = {
 /**
  * 레시피 본문: 재료 준비(N인분 · N분 이내, 재료 칩), 만드는 방법(재생하기·번호 단계), Tips!.
  * 내 레시피 상세(p4.1.1)·생성 결과(p4.1.3)·공유 상세(p4.1.4.1)·공유 작성(p4.1.1.1)이 같이 쓴다.
- * 공유 상세에서는 내 냉장고에 없는 재료(have=false)를 빨간 테두리로 보인다(domain-rules 7).
+ * 내 냉장고에 없는 재료(have=false)는 빨간 테두리로 보인다(공유 상세·내 레시피 상세·생성 결과, domain-rules 7).
  */
 export function RecipeBody({
   recipe,

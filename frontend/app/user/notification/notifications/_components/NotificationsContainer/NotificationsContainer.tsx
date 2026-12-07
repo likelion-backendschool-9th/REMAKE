@@ -28,7 +28,7 @@ type NotificationsContainerProps = {
 /**
  * p6 알림. "오늘", "1일 전" … 묶음으로 보인다(domain-rules 6).
  * 소비기한 알림은 누르는 동작이 없고, 식단표 완성·실패 알림은 식단표 화면으로 간다.
- * 화면을 열면 서버가 모두 읽음 처리한다(개별·모두 읽음 버튼 없음).
+ * 화면을 열면 서버가 모두 읽음 처리한다(개별·모두 읽음 버튼 없음). 이번에 열기 전에 이미 읽은 알림(read)은 점·글자를 흐리게 보인다.
  * 상태: 목록(p6-알람) / 불러오는 중(p6-알람-스켈레톤) / 빈 목록(p6-알람-빈 리스트) / 불러오기 실패(피그마 네트워크 에러-요청 실패).
  * 20개가 넘으면 목록 끝(footer, 공용 LoadMore)에서 이어 받는다(무한 스크롤: 받는 중 스피너, 실패하면 "다시 불러오기", 피그마 없음).
  */
@@ -86,7 +86,7 @@ function NotificationGroups({ notifications }: { notifications: NotificationItem
         {group.items.map((item) => {
           const href = getNotificationHref(item);
           return (
-            <li key={item.id} className={styles.item}>
+            <li key={item.id} className={styles.item} data-read={item.read || undefined}>
               {href ? (
                 <Link href={href} className={styles.link}>
                   {item.message}
