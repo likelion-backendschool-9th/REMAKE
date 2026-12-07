@@ -240,7 +240,7 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 		mockMvc.perform(patch("/api/v1/user/ingredients/{id}", ingredientId).cookie(accessToken(userId))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
-						{"name":"대파","categoryCode":"VEGETABLE"}
+						{"name":"대파","categoryCode":"VEGETABLE","confirmedUnit":"ML"}
 						"""))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.unit").value("ML"))

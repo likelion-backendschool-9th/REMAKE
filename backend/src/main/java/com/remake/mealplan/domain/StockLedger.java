@@ -11,6 +11,7 @@ import java.util.Optional;
 
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.mealplan.domain.StockUnits.BaseAmount;
+import com.remake.recipe.domain.UnitConversion;
 
 /**
  * 냉장고 재료별 남은 양 장부. 같은 재료 양을 여러 칸에 배정하지 않게 한다(domain-rules 5장).
@@ -18,6 +19,8 @@ import com.remake.mealplan.domain.StockUnits.BaseAmount;
  * <p>재료마다 냉장고 양에서 칸들이 쓰기로 한 양을 뺀다.
  * <ul>
  * <li>칸 재료가 냉장고 재료와 같은 종류의 단위면 기준 단위로 바꿔 뺀다.</li>
+ * <li>부피↔무게는 그 냉장고 재료의 g/ml(계량 환산표, #610)이 있으면 바꿔 뺀다(냉장고 다진마늘 200g, 레시피 1큰술 → 12g).
+ * 근사값이지만 배정은 남은 양을 가늠하는 데만 쓰고 실제 차감은 요리 완료 때 따로 하므로 정확한 환산과 구분하지 않는다.</li>
  * <li>종류가 달라 계산할 수 없으면(냉장고 2팩, 레시피 300g) 그 칸이 재료를 통째로 쓴 것으로 본다.</li>
  * <li>양이 없거나 꼬집·약간인 재료는 빼지 않는다.</li>
  * </ul>
@@ -74,7 +77,7 @@ public final class StockLedger {
 				// 카테고리도 넘긴다: AI에 보내지 않을 냉장고 재료를 고를 때 이름을 사전 이름에 맞추는 데 쓴다(#288 F1, #145 규칙)
 				result.add(new FridgeStock(source.ingredientId(), source.name(),
 						StockUnits.fromBase(remaining, source.unit()), source.unit(), source.expirationDate(),
-						source.categoryCode()));
+						source.categoryCode(), source.gramsPerMl()));
 			}
 		}
 		return result;
@@ -191,13 +194,13 @@ public final class StockLedger {
 		return usesFridge ? Optional.of(claimed) : Optional.empty();
 	}
 
-	/** 연결된 줄과 이름이 같은 다른 줄 중 이 재료를 그 칸에 쓸 수 있는 것(기한이 가장 빠른 것). 양은 같은 종류 단위로 셀 수 있어야 한다. */
+	/** 연결된 줄과 이름이 같은 다른 줄 중 이 재료를 그 칸에 쓸 수 있는 것(기한이 가장 빠른 것). 양은 그 줄 단위로 셀 수 있어야 한다(neededBase). */
 	private Optional<Stock> sameNameStock(Stock linked, LocalDate slotDate, SlotIngredient ingredient) {
 		String name = linked.source().name().strip();
 		return stocks.values().stream()
 				.filter(stock -> stock != linked)
 				.filter(stock -> stock.source().name().strip().equals(name))
-				.filter(stock -> !ingredient.isMeasured() || stock.sameDimension(ingredient).isPresent())
+				.filter(stock -> !ingredient.isMeasured() || stock.neededBase(ingredient).isPresent())
 				.filter(stock -> stock.canServe(slotDate, ingredient))
 				.min(Comparator.comparing(stock -> stock.source().expirationDate()));
 	}
@@ -222,7 +225,7 @@ public final class StockLedger {
 	}
 
 	/**
-	 * 재료 하나의 장부. claimed는 같은 종류 단위로 쓰기로 한 양의 합(기준 단위), wholeClaims는 통째로 쓴 칸 수다.
+	 * 재료 하나의 장부. claimed는 기준 단위로 바꿔 쓰기로 한 양의 합(neededBase), wholeClaims는 통째로 쓴 칸 수다.
 	 * 통째로 쓴 칸이 하나라도 있으면 남은 양은 0이다.
 	 */
 	private static final class Stock {
@@ -267,11 +270,12 @@ public final class StockLedger {
 		/**
 		 * 이 줄의 양을 남은 양에서 빼지 않는지: 양념(SEASONING)인데 냉장고 단위로 바꿀 수 없을 때만. 12-04 실측(E4): 냉장고
 		 * 설탕·소금은 g인데 AI가 작은술로 쓰면 단위를 바꿀 수 없어 통째로 쓴 것으로 처리되고, 다음 칸에서 "남은 양 0"으로 잘렸다.
-		 * 양념별 부피·무게 환산표를 두기 어려워 그때만 양을 세지 않는다. g↔g처럼 바꿀 수 있는 양념은 다른 재료처럼 빼야 요리 완료
-		 * 차감과 맞는다(고추장 30g을 끼니마다 10g씩 7끼에 쓰지 않게, #78·#158, PR #580 리뷰). 기한 지난 양념은 쓰지 않는다.
+		 * 계량 환산표(#610)에 g/ml이 없는 양념은 그때만 양을 세지 않는다. g↔g처럼 바꿀 수 있거나 g/ml이 있는 양념(고춧가루 2큰술 →
+		 * 15g)은 다른 재료처럼 빼야 요리 완료 차감과 맞는다(고추장 30g을 끼니마다 10g씩 7끼에 쓰지 않게, #78·#158, PR #580 리뷰).
+		 * 기한 지난 양념은 쓰지 않는다.
 		 */
 		boolean ignoresAmount(SlotIngredient ingredient) {
-			return isSeasoning() && sameDimension(ingredient).isEmpty();
+			return isSeasoning() && neededBase(ingredient).isEmpty();
 		}
 
 		/** 양념(SEASONING)인지. 양념은 "냉장고 재료를 1개 이상 쓴다"에 세지 않는다(E4). */
@@ -281,20 +285,30 @@ public final class StockLedger {
 
 		boolean canClaim(SlotIngredient ingredient) {
 			BigDecimal remaining = remaining();
-			return sameDimension(ingredient)
+			return neededBase(ingredient)
 					.map(need -> remaining.compareTo(need) >= 0)
 					.orElse(remaining.signum() > 0);
 		}
 
 		void claim(SlotIngredient ingredient) {
-			sameDimension(ingredient).ifPresentOrElse(need -> claimed = claimed.add(need), () -> wholeClaims++);
+			neededBase(ingredient).ifPresentOrElse(need -> claimed = claimed.add(need), () -> wholeClaims++);
 		}
 
-		/** 같은 종류 단위면 기준 단위로 바꾼 필요량, 계산할 수 없으면 비어 있다. */
-		Optional<BigDecimal> sameDimension(SlotIngredient ingredient) {
-			return StockUnits.toBase(ingredient.amount(), ingredient.unit())
-					.filter(need -> need.dimension() == base.dimension())
-					.map(BaseAmount::amount);
+		/**
+		 * 기준 단위로 바꾼 필요량, 계산할 수 없으면 비어 있다. 같은 종류 단위면 그대로 모으고, 부피↔무게는 이 재료의 g/ml이 있을 때만
+		 * 냉장고 단위로 바꾼 뒤 모은다(#610, 소수 셋째 자리 반올림은 UnitConversion과 같음).
+		 */
+		Optional<BigDecimal> neededBase(SlotIngredient ingredient) {
+			Optional<BaseAmount> need = StockUnits.toBase(ingredient.amount(), ingredient.unit());
+			if (need.isEmpty()) {
+				return Optional.empty();
+			}
+			if (need.get().dimension() == base.dimension()) {
+				return Optional.of(need.get().amount());
+			}
+			return UnitConversion.convertWithGramsPerMl(ingredient.amount(), ingredient.unit(), source.unit(),
+					source.gramsPerMl())
+					.map(converted -> StockUnits.toBase(converted.amount(), source.unit()).amount());
 		}
 
 		Stock copy() {

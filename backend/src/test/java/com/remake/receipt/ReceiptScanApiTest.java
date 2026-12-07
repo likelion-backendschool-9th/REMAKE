@@ -585,7 +585,7 @@ class ReceiptScanApiTest extends IntegrationTestSupport {
 				  "purchasedTime":"14:25:08", "receiptNumber":"000123",
 				  "items":[
 				    {"name":"양파", "categoryCode":"VEGETABLE", "storage":"PANTRY", "purchaseQuantity":1},
-				    {"name":"우유", "categoryCode":"DAIRY_EGG", "storage":"FRIDGE", "purchaseQuantity":2}
+				    {"name":"우유", "categoryCode":"DAIRY_EGG", "storage":"FRIDGE", "purchaseQuantity":2, "amount":1800}
 				  ]
 				}
 				""".getBytes(StandardCharsets.UTF_8));

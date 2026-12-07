@@ -237,10 +237,9 @@ class ExpirySoonNotificationOnSaveTest extends IntegrationTestSupport {
 		return "G".equals(unit) ? "ML" : "G";
 	}
 
+	// 재료 추가는 화면 단위(confirmedUnit)가 필수라(#608) 화면처럼 API 14로 받은 단위를 함께 보낸다
 	private Long add(String name, String categoryCode, LocalDate expirationDate) throws Exception {
-		String body = """
-				{ "name": "%s", "categoryCode": "%s", "storage": "FRIDGE", "expirationDate": "%s", "amount": 1 }
-				""".formatted(name, categoryCode, expirationDate);
+		String body = addBody(name, categoryCode, expirationDate, previewUnit(name, categoryCode));
 		String response = mockMvc.perform(as(post(URL)).contentType(MediaType.APPLICATION_JSON).content(body))
 				.andExpect(status().isCreated())
 				.andReturn().getResponse().getContentAsString();

@@ -206,7 +206,7 @@ class IngredientRegistrationTest extends IntegrationTestSupport {
 		Long unknown = registerUseCase.registerIngredient(commandWithUnit("알수없는재료", IngredientCategoryCode.ETC, null));
 
 		assertThat(getUseCase.getIngredient(userId, exact).fridgeIngredient().ingredient().unit()).isEqualTo(IngredientUnit.BUNCH);
-		assertThat(getUseCase.getIngredient(userId, contained).fridgeIngredient().ingredient().unit()).isEqualTo(IngredientUnit.PACK);
+		assertThat(getUseCase.getIngredient(userId, contained).fridgeIngredient().ingredient().unit()).isEqualTo(IngredientUnit.ML);
 		assertThat(getUseCase.getIngredient(userId, unknown).fridgeIngredient().ingredient().unit()).isEqualTo(IngredientUnit.EA);
 	}
 

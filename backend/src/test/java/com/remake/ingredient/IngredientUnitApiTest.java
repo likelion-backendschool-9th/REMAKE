@@ -41,7 +41,7 @@ class IngredientUnitApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.unit").value("BUNCH"))
 				.andExpect(jsonPath("$.unitSource").value("CATALOG"));
 		mockMvc.perform(login(get(URL).param("name", " 우유 ")))
-				.andExpect(jsonPath("$.unit").value("PACK"))
+				.andExpect(jsonPath("$.unit").value("ML"))
 				.andExpect(jsonPath("$.unitSource").value("CATALOG"));
 	}
 
@@ -73,7 +73,7 @@ class IngredientUnitApiTest extends IntegrationTestSupport {
 		// 같은 카테고리의 사전 이름이 들어 있으면 그 단위다
 		mockMvc.perform(login(get(URL).param("name", "유기농 우유").param("categoryCode", "DAIRY_EGG")))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.unit").value("PACK"))
+				.andExpect(jsonPath("$.unit").value("ML"))
 				.andExpect(jsonPath("$.unitSource").value("CATALOG"));
 		// 카테고리가 다르면 들어 있어도 쓰지 않는다
 		mockMvc.perform(login(get(URL).param("name", "유기농 우유").param("categoryCode", "VEGETABLE")))
