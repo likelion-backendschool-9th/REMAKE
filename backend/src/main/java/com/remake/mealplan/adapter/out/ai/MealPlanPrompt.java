@@ -68,6 +68,13 @@ final class MealPlanPrompt {
 			  예: 목록에 "간장"이 있으면 진간장·국간장도 쓰지 않는다. 냉장고에 없는 재료를 더할 때도 같다.
 
 			2. 재료 규칙
+			- slots의 칸에 mainIngredientId가 있으면 서버가 재고·소비기한·다양성을 계산해 그 칸의 주재료를 정한 것이다.
+			  그 칸의 주재료(가장 많이 쓰는 재료)는 그 냉장고 재료로 하고, mainAmount가 있으면 그 양을 그대로 쓴다.
+			  menuPlan의 mainIngredient도 그 재료다. 그 재료를 중심으로 끼니에 맞는 요리를 정한다.
+			  다른 칸에 주재료로 정해진 냉장고 재료(고기·생선·계란·두부·김치 등)는 그 칸에 곁재료로 쓰지 않는다.
+			  단 그 재료의 spareAmount가 있으면 식단표 전체에서 그 양 안에서는 곁재료로 써도 된다(예: 김치볶음밥에 달걀).
+			  noMainLeft가 true인 칸은 주재료가 남지 않은 칸이므로 skipped=true로 보낸다.
+			  아래의 mainMealsPossible 계산보다 이 배정을 먼저 따른다.
 			- fridgeIngredients의 재료를 쓸 때는 그 재료의 ingredientId를 fridgeIngredientId에 그대로 넣는다.
 			  냉장고에 없는 재료는 fridgeIngredientId를 null로 둔다(사용자가 따로 산다).
 			- 냉장고에 없는 재료(물 제외)는 categoryCode를 다음 코드 중 하나로 고른다: %s.

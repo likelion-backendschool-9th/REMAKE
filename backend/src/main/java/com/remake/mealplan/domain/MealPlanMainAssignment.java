@@ -1,0 +1,245 @@
+package com.remake.mealplan.domain;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import com.remake.ingredient.domain.IngredientUnit;
+import com.remake.recipe.domain.UnitConversion;
+
+/**
+ * 칸마다 주재료를 서버가 정한다(12-07 식단표 정밀 분석 D4, 식단표 담당 제안).
+ * <p>
+ * #556부터 서버가 재료마다 주재료 끼니 수(mainMealsPossible)를 계산해 보냈지만, 칸마다 어느 주재료를 쓸지는 AI가 정했다.
+ * 12-07 로컬 실측 원문 35개에서 AI가 쓴 칸의 15%가 주재료 없이 채소만 쓴 칸이었고(막은 원인 1위), 그렇게 막힌 원문 17개 중
+ * 16개는 그때 주재료가 3끼분 이상 남아 있었다. 다양성 규칙(같은 날 주재료 겹침 피하기, 아침 매일 계란 아님)을 지키려고 채소를
+ * 주재료로 쓴 것으로 보인다. 배정을 서버가 하면 AI는 정해 준 주재료로 요리만 만든다. 시제품 실측에서 주재료 없는 칸 15% → 1%,
+ * 아침만 고른 식단표 0일 → 7일, 아침 달걀 95% → 41%.
+ * <ul>
+ * <li>후보: 주재료가 될 수 있는 냉장고 재료({@link MealPlanMainPortion#isMainKind}). 끼니 수는 {@link MealPlanMainPortion#mealsPossible}.
+ * 양을 판단할 수 없는 단위(고기 1팩, 닭다리 4개)는 판단할 수 있는 주재료가 없는 칸에만 쓰고, 끼니 수는 개수(내림, 최소 1)로
+ * 어림하며 양은 AI가 정한다(넘치면 장부가 잡는다).</li>
+ * <li>날짜·끼니 순으로 하나씩 고른다: 소비기한 안에 다 쓰려면 매일 써야 하는 재료 → 어제 같은 끼니와 다른 재료 → 아침이면 계란·두부·햄·소시지
+ * → 남은 끼니가 많은 재료 → 소비기한이 빠른 재료. 같은 날에는 되도록 겹치지 않게 한다.</li>
+ * <li>하루의 끼니를 다 채울 수 없으면 그날부터는 배정하지 않는다(하루 단위 자르기 #78과 같다).</li>
+ * <li>양: 칸마다 최소량(1인분 최소량 × 인분)을 주고, 무게 단위 주재료는 남는 양을 배정된 칸에 고르게 더 나눈다(10g 단위 내림,
+ * 1인분 {@link #MAX_WEIGHT_PER_SERVING_G}g까지). 계란·두부는 최소량만 주고 남은 양은 곁재료 여분({@link Result#spare})이다.
+ * 시제품에서 최소량만 주니 AI가 더 쓰고(두부 0.6 → 0.7모) 다음 칸이 모자랐다.</li>
+ * </ul>
+ */
+public final class MealPlanMainAssignment {
+
+	/** 남는 무게를 더 나눌 때 1인분 상한(g). 지시문 6번 고기·생선 1인분 기준량 위쪽(150g)과 같다. */
+	static final BigDecimal MAX_WEIGHT_PER_SERVING_G = BigDecimal.valueOf(150);
+	/** 남는 무게를 더 나누는 단위(g). */
+	private static final BigDecimal WEIGHT_STEP_G = BigDecimal.TEN;
+	private static final BigDecimal G_PER_KG = BigDecimal.valueOf(1000);
+
+	/** 칸의 주재료. amount가 null이면 양을 판단할 수 없는 단위(AI가 정한다). amount는 냉장고 재료 단위다. */
+	public record Assigned(Long ingredientId, BigDecimal amount) {
+	}
+
+	/**
+	 * @param slots 칸마다 배정. 없는 칸은 주재료가 남지 않은 칸(그날부터 비운다)
+	 * @param spare 양을 판단할 수 있는 주재료마다 배정하고 남은 양(냉장고 재료 단위). 그 안에서는 곁재료로 써도 된다
+	 */
+	public record Result(Map<MealSlotKey, Assigned> slots, Map<Long, BigDecimal> spare) {
+
+		public Result {
+			slots = slots == null ? Map.of() : Map.copyOf(slots);
+			spare = spare == null ? Map.of() : Map.copyOf(spare);
+		}
+
+		public static Result empty() {
+			return new Result(Map.of(), Map.of());
+		}
+
+		public boolean isEmpty() {
+			return slots.isEmpty() && spare.isEmpty();
+		}
+
+		/** 배정한 날 수(앞에서부터 이어진 날). */
+		public long days() {
+			return slots.keySet().stream().map(MealSlotKey::date).distinct().count();
+		}
+
+		/**
+		 * 배정된 주재료 줄이 배정량보다 많으면 배정량으로 줄인다(냉장고 단위로). 적으면 그대로 둔다(끼니 검사가 최소량을 본다).
+		 * 지시문 6번이 조리 단계에는 양념·물만 양을 쓰게 해서, 주재료 줄의 양을 줄여도 단계와 어긋나지 않는다.
+		 */
+		public List<SlotIngredient> limitMain(MealSlotKey key, List<SlotIngredient> ingredients,
+				Map<Long, FridgeStock> fridgeById) {
+			Assigned assigned = slots.get(key);
+			if (assigned == null || assigned.amount() == null) {
+				return ingredients;
+			}
+			FridgeStock stock = fridgeById.get(assigned.ingredientId());
+			if (stock == null) {
+				return ingredients;
+			}
+			List<SlotIngredient> result = new ArrayList<>(ingredients.size());
+			for (SlotIngredient ingredient : ingredients) {
+				boolean over = assigned.ingredientId().equals(ingredient.fridgeIngredientId()) && ingredient.isMeasured()
+						&& UnitConversion.convert(ingredient.amount(), ingredient.unit(), stock.unit())
+								.filter(used -> used.compareTo(assigned.amount()) > 0)
+								.isPresent();
+				result.add(over
+						? new SlotIngredient(ingredient.fridgeIngredientId(), ingredient.name(), assigned.amount(),
+								UnitConversion.asRecipeUnit(stock.unit()), ingredient.categoryCode())
+						: ingredient);
+			}
+			return result;
+		}
+	}
+
+	private MealPlanMainAssignment() {
+	}
+
+	public static Result assign(MealSchedule schedule, List<FridgeStock> stocks, int servings) {
+		List<Candidate> candidates = new ArrayList<>();
+		for (FridgeStock stock : stocks) {
+			if (!MealPlanMainPortion.isMainKind(stock) || stock.amount().signum() <= 0) {
+				continue;
+			}
+			Optional<BigDecimal> perMeal = MealPlanMainPortion.perMeal(stock, servings);
+			int capacity = perMeal.isPresent()
+					? MealPlanMainPortion.mealsPossible(stock, servings).orElse(0)
+					: Math.max(1, stock.amount().setScale(0, RoundingMode.DOWN).intValue());
+			if (capacity > 0) {
+				candidates.add(new Candidate(stock, perMeal.orElse(null), capacity));
+			}
+		}
+		Map<MealSlotKey, Candidate> picked = new LinkedHashMap<>();
+		Map<MealType, Long> yesterday = new EnumMap<>(MealType.class);
+		for (LocalDate date : schedule.dates()) {
+			Set<Long> usedToday = new HashSet<>();
+			Map<MealSlotKey, Candidate> day = new LinkedHashMap<>();
+			boolean complete = true;
+			for (MealType mealType : schedule.mealTypesOn(date)) {
+				Candidate pick = pick(candidates, date, mealType, usedToday, yesterday.get(mealType));
+				if (pick == null) {
+					complete = false;
+					break;
+				}
+				pick.capacity--;
+				usedToday.add(pick.stock.ingredientId());
+				day.put(new MealSlotKey(date, mealType), pick);
+			}
+			if (!complete) {
+				day.values().forEach(candidate -> candidate.capacity++);
+				break;
+			}
+			day.forEach((key, candidate) -> {
+				picked.put(key, candidate);
+				yesterday.put(key.mealType(), candidate.stock.ingredientId());
+			});
+		}
+		return amounts(picked, candidates, servings);
+	}
+
+	/** 판단할 수 있는 주재료가 있으면 그중에서, 없으면 양을 판단할 수 없는 주재료에서 고른다. 같은 날 겹침은 마지막에 허용한다. */
+	private static Candidate pick(List<Candidate> candidates, LocalDate date, MealType mealType, Set<Long> usedToday,
+			Long sameMealYesterday) {
+		for (boolean judged : List.of(true, false)) {
+			for (boolean distinctToday : List.of(true, false)) {
+				Optional<Candidate> pick = candidates.stream()
+						.filter(candidate -> (candidate.perMeal != null) == judged)
+						.filter(candidate -> candidate.capacity > 0)
+						.filter(candidate -> !candidate.stock.expirationDate().isBefore(date))
+						.filter(candidate -> !distinctToday || !usedToday.contains(candidate.stock.ingredientId()))
+						.min(Comparator
+								.comparing((Candidate candidate) -> !candidate.urgent(date))
+								.thenComparing(candidate -> candidate.stock.ingredientId().equals(sameMealYesterday))
+								.thenComparing(candidate -> mealType == MealType.BREAKFAST && !candidate.breakfastFriendly())
+								.thenComparing(candidate -> -candidate.capacity)
+								.thenComparing(candidate -> candidate.stock.expirationDate())
+								.thenComparing(candidate -> candidate.stock.ingredientId()));
+				if (pick.isPresent()) {
+					return pick.get();
+				}
+			}
+		}
+		return null;
+	}
+
+	/** 칸마다 양을 정하고(무게 주재료는 남는 양을 고르게 더 나눔) 재료마다 남은 양을 계산한다. */
+	private static Result amounts(Map<MealSlotKey, Candidate> picked, List<Candidate> candidates, int servings) {
+		Map<Long, Integer> slotCount = new HashMap<>();
+		picked.values().forEach(candidate -> slotCount.merge(candidate.stock.ingredientId(), 1, Integer::sum));
+		Map<Long, BigDecimal> perSlot = new HashMap<>();
+		Map<Long, BigDecimal> spare = new LinkedHashMap<>();
+		for (Candidate candidate : candidates) {
+			if (candidate.perMeal == null) {
+				continue;
+			}
+			int count = slotCount.getOrDefault(candidate.stock.ingredientId(), 0);
+			BigDecimal amount = candidate.perMeal.add(count == 0 ? BigDecimal.ZERO : extraPerSlot(candidate, count, servings));
+			perSlot.put(candidate.stock.ingredientId(), plain(amount));
+			spare.put(candidate.stock.ingredientId(),
+					plain(candidate.stock.amount().subtract(amount.multiply(BigDecimal.valueOf(count)))));
+		}
+		Map<MealSlotKey, Assigned> slots = new LinkedHashMap<>();
+		picked.forEach((key, candidate) -> slots.put(key,
+				new Assigned(candidate.stock.ingredientId(), perSlot.get(candidate.stock.ingredientId()))));
+		return new Result(slots, spare);
+	}
+
+	/** 무게 단위 주재료만: 남는 양을 칸 수로 나눠 10g 단위로 내리고, 1인분 상한까지만 더한다. 계란·두부(개)는 더하지 않는다. */
+	private static BigDecimal extraPerSlot(Candidate candidate, int count, int servings) {
+		IngredientUnit unit = candidate.stock.unit();
+		if (unit != IngredientUnit.G && unit != IngredientUnit.KG) {
+			return BigDecimal.ZERO;
+		}
+		BigDecimal toGrams = unit == IngredientUnit.KG ? G_PER_KG : BigDecimal.ONE;
+		BigDecimal perMealG = candidate.perMeal.multiply(toGrams);
+		BigDecimal leftoverG = candidate.stock.amount().multiply(toGrams)
+				.subtract(perMealG.multiply(BigDecimal.valueOf(count)));
+		BigDecimal capG = MAX_WEIGHT_PER_SERVING_G.multiply(BigDecimal.valueOf(servings)).subtract(perMealG).max(BigDecimal.ZERO);
+		BigDecimal extraG = leftoverG.divide(BigDecimal.valueOf(count), 0, RoundingMode.DOWN)
+				.divide(WEIGHT_STEP_G, 0, RoundingMode.DOWN).multiply(WEIGHT_STEP_G)
+				.min(capG).max(BigDecimal.ZERO);
+		return extraG.divide(toGrams);
+	}
+
+	/** 끝의 0을 지우되 300이 3E+2가 되지 않게 정수는 소수 자리 0으로 둔다(AI에 보내는 JSON 숫자). */
+	private static BigDecimal plain(BigDecimal value) {
+		BigDecimal stripped = value.stripTrailingZeros();
+		return stripped.scale() < 0 ? stripped.setScale(0) : stripped;
+	}
+
+	private static final class Candidate {
+
+		private final FridgeStock stock;
+		private final BigDecimal perMeal;
+		private int capacity;
+
+		Candidate(FridgeStock stock, BigDecimal perMeal, int capacity) {
+			this.stock = stock;
+			this.perMeal = perMeal;
+			this.capacity = capacity;
+		}
+
+		/** 소비기한까지 남은 날보다 남은 끼니가 많거나 같으면 매일 써야 다 쓴다. */
+		boolean urgent(LocalDate date) {
+			long daysLeft = ChronoUnit.DAYS.between(date, stock.expirationDate()) + 1;
+			return capacity >= daysLeft;
+		}
+
+		boolean breakfastFriendly() {
+			String name = stock.name();
+			return name.contains("달걀") || name.contains("계란") || name.contains("두부") || name.contains("햄")
+					|| name.contains("소시지");
+		}
+	}
+}

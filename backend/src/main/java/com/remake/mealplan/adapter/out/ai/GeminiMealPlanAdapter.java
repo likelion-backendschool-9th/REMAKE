@@ -34,9 +34,11 @@ import com.remake.mealplan.application.port.out.ReplaceMealSlotAiPort;
 import com.remake.mealplan.domain.AllergenIngredients;
 import com.remake.mealplan.domain.FridgeStock;
 import com.remake.mealplan.domain.MealPlanCoreIngredients;
+import com.remake.mealplan.domain.MealPlanMainAssignment;
 import com.remake.mealplan.domain.MealPlanMainPortion;
 import com.remake.mealplan.domain.MealPlanSidePortion;
 import com.remake.mealplan.domain.MealSchedule;
+import com.remake.mealplan.domain.MealSlotKey;
 import com.remake.mealplan.domain.MealType;
 import com.remake.mealplan.domain.ReferenceRecipe;
 import com.remake.mealplan.domain.SlotIngredient;
@@ -335,6 +337,8 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 	 * 사용자 메시지에 넣을 데이터. 칸은 시작일 = 1일째로 번호를 붙이고, 냉장고 재료의 소비기한은 날짜 대신
 	 * "며칠째까지 쓸 수 있는지"(usableUntilDay)로 보낸다. 덮어쓰기에서 남기는 칸은 넣지 않는다.
 	 * 칸 교체는 그 칸 날짜가 1일째이고, 주재료로 쓰지 않을 냉장고 재료(avoidMainIngredientIds)와 피할 요리 이름(avoidTitles)을 더한다.
+	 * 생성은 칸마다 서버가 정한 주재료(mainIngredientId·mainAmount, 못 채우는 칸은 noMainLeft)와 주재료마다 남은 양(spareAmount)을
+	 * 더한다(D4). 배정이 없으면(칸 교체) 넣지 않는다.
 	 */
 	static Map<String, Object> promptData(MealPlanAiRequest request, boolean replace) {
 		MealSchedule schedule = request.schedule();
@@ -346,6 +350,7 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 				slot.put("day", dayNumber(startDate, date));
 				slot.put("date", date.toString());
 				slot.put("mealType", mealType.name());
+				putMainAssignment(slot, request.mainAssignment(), new MealSlotKey(date, mealType));
 				slots.add(slot);
 			}
 		}
@@ -354,7 +359,7 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 		data.put("servings", request.servings());
 		data.put("slots", slots);
 		data.put("fridgeIngredients", request.ingredients().stream()
-				.map(stock -> fridgeItem(stock, startDate, request.servings())).toList());
+				.map(stock -> fridgeItem(stock, startDate, request.servings(), request.mainAssignment())).toList());
 		data.put("excludedAllergenCodes", request.excludedAllergenCodes().stream().map(Enum::name).toList());
 		// 코드만으로는 간장(대두·밀)·마요네즈(난류) 같은 가공품을 AI가 놓치므로 서버의 재료 이름 표도 보낸다(#192 MEAL-11)
 		data.put("excludedIngredientNames", AllergenIngredients.of(request.excludedAllergenCodes()).names());
@@ -373,6 +378,23 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 		return data;
 	}
 
+	/** 서버가 정한 칸의 주재료(D4). 배정이 비었으면(칸 교체) 아무것도 넣지 않는다. 양을 판단할 수 없는 주재료는 mainAmount 없이. */
+	private static void putMainAssignment(Map<String, Object> slot, MealPlanMainAssignment.Result assignment,
+			MealSlotKey key) {
+		if (assignment.isEmpty()) {
+			return;
+		}
+		MealPlanMainAssignment.Assigned assigned = assignment.slots().get(key);
+		if (assigned == null) {
+			slot.put("noMainLeft", true);
+			return;
+		}
+		slot.put("mainIngredientId", assigned.ingredientId());
+		if (assigned.amount() != null) {
+			slot.put("mainAmount", assigned.amount());
+		}
+	}
+
 	private static Map<String, Object> referenceItem(ReferenceRecipe recipe) {
 		Map<String, Object> item = new LinkedHashMap<>();
 		if (recipe.title() != null) {
@@ -386,7 +408,8 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 	 * 주재료 최소량을 정할 수 있는 재료(고기·생선·계란·두부·김치·면)에는 n인분 한 끼 주재료 양(mainAmountPerMeal)과
 	 * 그 재료를 주재료로 쓸 수 있는 끼니 수(mainMealsPossible)를 서버가 계산해 넣는다(#556, AI가 나눗셈을 틀려 양을 줄이던 것).
 	 */
-	private static Map<String, Object> fridgeItem(FridgeStock stock, LocalDate startDate, int servings) {
+	private static Map<String, Object> fridgeItem(FridgeStock stock, LocalDate startDate, int servings,
+			MealPlanMainAssignment.Result assignment) {
 		Map<String, Object> item = new LinkedHashMap<>();
 		item.put("ingredientId", stock.ingredientId());
 		item.put("name", stock.name());
@@ -397,6 +420,10 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 			item.put("mainAmountPerMeal", perMeal);
 			item.put("mainMealsPossible", MealPlanMainPortion.mealsPossible(stock, servings).orElseThrow());
 		});
+		// 주재료로 배정하고 남은 양(D4): 그 안에서는 다른 칸의 곁재료로 써도 된다(김치볶음밥에 달걀 등)
+		if (assignment.spare().containsKey(stock.ingredientId())) {
+			item.put("spareAmount", assignment.spare().get(stock.ingredientId()));
+		}
 		// 채소 곁재료 한 끼 양(12-04 E3: 3인분에 대파 1단씩 써서 곁재료가 먼저 떨어짐)
 		MealPlanSidePortion.perMeal(stock, servings).ifPresent(perMeal -> {
 			item.put("sideAmountPerMeal", perMeal);

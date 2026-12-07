@@ -425,6 +425,42 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 서버가_칸마다_주재료를_정해_보내고_배정량보다_많이_쓴_주재료는_배정량으로_줄여_저장한다() throws Exception {
+		// D4: 2인분 저녁, 돼지고기 1000g = 5끼(칸마다 200g). AI가 칸마다 300g을 쓰면 지금은 4일째에 1000g을 넘어 잘렸지만,
+		// 서버가 배정량 200g으로 줄여 5일 모두 만든다
+		Long userId = createUser();
+		Long porkId = fridgeItem(userId, "돼지고기", "MEAT", 1000, "G");
+		given(mealPlanAiAdapter.generate(any())).willAnswer(invocation -> {
+			MealPlanAiRequest request = invocation.getArgument(0);
+			List<GeneratedMealSlot> slots = new ArrayList<>();
+			for (LocalDate date : request.schedule().dates()) {
+				slots.add(new GeneratedMealSlot(date, MealType.DINNER, "돼지고기 볶음 " + date, 15, null, CoreSides.with(
+						new SlotIngredient(porkId, "돼지고기", BigDecimal.valueOf(300), RecipeUnit.G),
+						new SlotIngredient(null, "양파", BigDecimal.ONE, RecipeUnit.EA)),
+						List.of("돼지고기와 양파를 썬다", "볶는다")));
+			}
+			return slots;
+		});
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		ArgumentCaptor<MealPlanAiRequest> request = ArgumentCaptor.forClass(MealPlanAiRequest.class);
+		verify(mealPlanAiAdapter).generate(request.capture());
+		assertThat(request.getValue().mainAssignment().slots()).hasSize(5).allSatisfy((key, assigned) -> {
+			assertThat(assigned.ingredientId()).isEqualTo(porkId);
+			assertThat(assigned.amount()).isEqualByComparingTo("200");
+		});
+		Long planId = newestPlanId(userId);
+		assertThat(mealPlan(planId)).containsEntry("status", "COMPLETED").containsEntry("generated_days", 5);
+		assertThat(jdbcTemplate.queryForList("""
+				SELECT ri.amount FROM meal_plan_slots s JOIN recipe_ingredients ri ON ri.recipe_id = s.recipe_id
+				WHERE s.meal_plan_id = ? AND ri.name = '돼지고기'
+				""", BigDecimal.class, planId)).hasSize(5)
+				.allSatisfy(amount -> assertThat(amount).isEqualByComparingTo("200"));
+	}
+
+	@Test
 	void 재료가_3가지보다_적은_칸은_못_만든_칸으로_보고_한_번_더_만들어_긴_쪽을_저장한다() throws Exception {
 		Long userId = createUser();
 		Long fridgeId = fridgeGrams(userId, "대파", 1000);

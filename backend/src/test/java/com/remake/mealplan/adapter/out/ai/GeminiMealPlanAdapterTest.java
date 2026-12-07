@@ -41,6 +41,7 @@ import com.remake.mealplan.application.port.out.GeneratedMealSlot;
 import com.remake.mealplan.application.port.out.MealPlanAiBusyException;
 import com.remake.mealplan.application.port.out.MealPlanAiRequest;
 import com.remake.mealplan.domain.FridgeStock;
+import com.remake.mealplan.domain.MealPlanMainAssignment;
 import com.remake.mealplan.domain.MealPurpose;
 import com.remake.mealplan.domain.MealSchedule;
 import com.remake.mealplan.domain.MealSlotKey;
@@ -216,6 +217,37 @@ class GeminiMealPlanAdapterTest {
 						"usableUntilDay", 1L),
 				Map.of("ingredientId", 33L, "name", "돼지고기", "amount", new BigDecimal("300"), "unit", "G",
 						"usableUntilDay", 8L, "mainAmountPerMeal", new BigDecimal("200"), "mainMealsPossible", 1)));
+	}
+
+	@Test
+	void 주재료_배정이_있으면_칸마다_주재료와_양을_붙이고_못_채우는_칸은_noMainLeft_주재료에는_남은_양을_붙인다() {
+		// D4: 2인분 저녁 3일, 돼지고기 500g → 2끼(칸마다 200g + 남는 100g을 50g씩 = 250g, 여분 0), 3일째는 주재료가 없다
+		MealSchedule schedule = new MealSchedule(LocalDate.of(2026, 3, 4), 3, Set.of(MealType.DINNER), Set.of());
+		FridgeStock pork = new FridgeStock(51L, "돼지고기", new BigDecimal("500"), IngredientUnit.G,
+				LocalDate.of(2026, 3, 20), IngredientCategoryCode.MEAT);
+		FridgeStock onion = new FridgeStock(52L, "양파", new BigDecimal("3"), IngredientUnit.EA,
+				LocalDate.of(2026, 3, 20), IngredientCategoryCode.VEGETABLE);
+		MealPlanMainAssignment.Result assignment = MealPlanMainAssignment.assign(schedule, List.of(pork, onion), 2);
+		MealPlanAiRequest request = new MealPlanAiRequest(MealPurpose.BALANCED, 2, schedule, List.of(pork, onion),
+				List.of(), List.of(), List.of(), List.of(), assignment);
+
+		Map<String, Object> data = GeminiMealPlanAdapter.promptData(request, false);
+		Map<String, Object> withoutAssignment = GeminiMealPlanAdapter.promptData(new MealPlanAiRequest(
+				MealPurpose.BALANCED, 2, schedule, List.of(pork, onion), List.of()), false);
+
+		assertThat(data.get("slots")).isEqualTo(List.of(
+				Map.of("day", 1L, "date", "2026-03-04", "mealType", "DINNER", "mainIngredientId", 51L, "mainAmount",
+						new BigDecimal("250")),
+				Map.of("day", 2L, "date", "2026-03-05", "mealType", "DINNER", "mainIngredientId", 51L, "mainAmount",
+						new BigDecimal("250")),
+				Map.of("day", 3L, "date", "2026-03-06", "mealType", "DINNER", "noMainLeft", true)));
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> fridgeItems = (List<Map<String, Object>>) data.get("fridgeIngredients");
+		assertThat(fridgeItems.get(0)).containsEntry("spareAmount", new BigDecimal("0"));
+		assertThat(fridgeItems.get(1)).doesNotContainKey("spareAmount");
+		assertThat(withoutAssignment.get("slots").toString()).doesNotContain("mainIngredientId", "noMainLeft");
+		assertThat(MealPlanPrompt.systemInstruction(MealPurpose.BALANCED)).contains(
+				"slots의 칸에 mainIngredientId가 있으면", "spareAmount가 있으면", "noMainLeft가 true인 칸은");
 	}
 
 	@Test
