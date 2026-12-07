@@ -125,8 +125,8 @@ class MealPlanTrimmerTest {
 
 	@Test
 	void g_ml이_있는_재료는_큰술을_g으로_바꿔_남은_양에서_뺀다() {
-		// #610: 냉장고 다진마늘 30g(채소, g/ml 0.8), 끼니마다 1큰술 = 15ml × 0.8 = 12g → 2일(24g)까지 냉장고에서 쓰고, 3일째는 6g만 남는다.
-		// g/ml이 없으면 첫 끼가 다진마늘을 통째로 쓴 것으로 본다. 채소는 모자라도 자르지 않고 사야 할 재료로 바뀐다(D5)
+		// #610: 냉장고 다진마늘 30g(채소, g/ml 0.8), 끼니마다 1큰술 = 15ml × 0.8 = 12g → 2일(24g)까지, 3일째는 6g만 남는다.
+		// g/ml이 없으면 첫 끼가 다진마늘을 통째로 쓴 것으로 봐서 하루만 된다.
 		Set<MealType> meals = EnumSet.of(MealType.DINNER);
 		FridgeStock garlic = new FridgeStock(ONION, "다진마늘", new BigDecimal("30"), IngredientUnit.G, FAR,
 				IngredientCategoryCode.VEGETABLE);
@@ -140,43 +140,9 @@ class MealPlanTrimmerTest {
 		TrimResult without = MealPlanTrimmer.trim(schedule(3, meals), slots,
 				ledger(List.of(stock(PORK, "1000", IngredientUnit.G), garlic)));
 
-		assertThat(withGramsPerMl.generatedDays()).isEqualTo(3);
-		assertThat(garlicFromFridge(withGramsPerMl)).containsExactly(true, true, false);
-		assertThat(without.generatedDays()).isEqualTo(3);
-		assertThat(garlicFromFridge(without)).containsExactly(true, false, false);
-		assertThat(without.shortages()).extracting(shortage -> shortage.ingredient().name())
-				.containsExactly("재료" + ONION, "재료" + ONION);
-	}
-
-	/** 날마다 다진마늘 줄(칸의 두 번째 줄)이 냉장고에서 나왔는지(false면 사야 할 재료로 바뀜). */
-	private static List<Boolean> garlicFromFridge(TrimResult result) {
-		return result.slots().stream().map(slot -> slot.ingredients().get(1).usesFridge()).toList();
-	}
-
-	@Test
-	void 채소가_모자라거나_기한이_지나면_그날을_자르지_않고_사야_할_재료로_바꾸고_고기는_그대로_자른다() {
-		// D5: 냉장고 대파 0.4단(2일째 기한), 끼니마다 0.2단. 3일째는 기한이 지나 사야 할 재료로, 고기 250g은 3일째에 모자라 자른다
-		Set<MealType> meals = EnumSet.of(MealType.DINNER);
-		FridgeStock greenOnion = new FridgeStock(ONION, "우리집 대파", new BigDecimal("0.4"), IngredientUnit.BUNCH,
-				TODAY.plusDays(1), IngredientCategoryCode.VEGETABLE);
-		List<PlannedSlot> slots = new ArrayList<>();
-		for (int day = 1; day <= 3; day++) {
-			slots.add(slot(day, MealType.DINNER, fridge(PORK, "100", RecipeUnit.G),
-					new SlotIngredient(ONION, "우리집 대파", new BigDecimal("0.2"), RecipeUnit.BUNCH)));
-		}
-
-		TrimResult enoughMeat = MealPlanTrimmer.trim(schedule(3, meals), slots,
-				ledger(List.of(stock(PORK, "1000", IngredientUnit.G), greenOnion)));
-		TrimResult shortMeat = MealPlanTrimmer.trim(schedule(3, meals), slots,
-				ledger(List.of(stock(PORK, "250", IngredientUnit.G), greenOnion)));
-
-		assertThat(enoughMeat.generatedDays()).isEqualTo(3);
-		SlotIngredient bought = enoughMeat.slots().get(2).ingredients().get(1);
-		assertThat(bought.usesFridge()).isFalse();
-		assertThat(bought.categoryCode()).isEqualTo(IngredientCategoryCode.VEGETABLE);
-		assertThat(enoughMeat.shortages()).extracting(shortage -> shortage.ingredient().name()).containsExactly("우리집 대파");
-		assertThat(shortMeat.generatedDays()).isEqualTo(2);
-		assertThat(shortMeat.stop()).isEqualTo(TrimResult.Stop.OUT_OF_STOCK);
+		assertThat(withGramsPerMl.generatedDays()).isEqualTo(2);
+		assertThat(withGramsPerMl.stopDetail()).isEqualTo("2026-11-27 DINNER 남은 양 부족 fridgeId=2 필요=1TBSP 남음=6G");
+		assertThat(without.generatedDays()).isEqualTo(1);
 	}
 
 	@Test

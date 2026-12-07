@@ -461,36 +461,6 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 냉장고_채소가_모자라면_그날을_자르지_않고_사야_할_재료로_바꿔_장바구니에_담는다() throws Exception {
-		// D5: 대파 1단을 칸마다 0.4단씩 쓰면 3일째부터 모자란다. 지금까지는 2일로 잘렸지만 3~5일째 대파는 장바구니로 가고 5일 모두 만든다
-		Long userId = createUser();
-		Long porkId = fridgeItem(userId, "돼지고기", "MEAT", 1000, "G");
-		Long onionId = fridgeItem(userId, "대파", "VEGETABLE", 1, "BUNCH");
-		given(mealPlanAiAdapter.generate(any())).willAnswer(invocation -> {
-			MealPlanAiRequest request = invocation.getArgument(0);
-			List<GeneratedMealSlot> slots = new ArrayList<>();
-			for (LocalDate date : request.schedule().dates()) {
-				slots.add(new GeneratedMealSlot(date, MealType.DINNER, "돼지고기 볶음 " + date, 15, null, CoreSides.with(
-						new SlotIngredient(porkId, "돼지고기", BigDecimal.valueOf(200), RecipeUnit.G),
-						new SlotIngredient(onionId, "대파", new BigDecimal("0.4"), RecipeUnit.BUNCH)),
-						List.of("돼지고기와 대파를 썬다", "볶는다")));
-			}
-			return slots;
-		});
-
-		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
-		awaitMealPlanJobs();
-
-		Long planId = newestPlanId(userId);
-		assertThat(mealPlan(planId)).containsEntry("status", "COMPLETED").containsEntry("generated_days", 5);
-		assertThat(count("SELECT COUNT(*) FROM cart_items WHERE user_id = ? AND name = '대파'", userId)).isEqualTo(3);
-		assertThat(count("""
-				SELECT COUNT(*) FROM meal_plan_slots s JOIN recipe_ingredients ri ON ri.recipe_id = s.recipe_id
-				WHERE s.meal_plan_id = ? AND ri.name = '대파' AND ri.ingredient_id IS NOT NULL
-				""", planId)).isEqualTo(2);
-	}
-
-	@Test
 	void 재료가_3가지보다_적은_칸은_못_만든_칸으로_보고_한_번_더_만들어_긴_쪽을_저장한다() throws Exception {
 		Long userId = createUser();
 		Long fridgeId = fridgeGrams(userId, "대파", 1000);
