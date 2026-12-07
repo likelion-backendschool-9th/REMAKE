@@ -38,16 +38,28 @@ class IngredientUnitApiTest extends IntegrationTestSupport {
 	void 사전_이름과_같으면_사전_단위를_준다() throws Exception {
 		mockMvc.perform(login(get(URL).param("name", "대파")))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.unit").value("BUNCH"));
+				.andExpect(jsonPath("$.unit").value("BUNCH"))
+				.andExpect(jsonPath("$.unitSource").value("CATALOG"));
 		mockMvc.perform(login(get(URL).param("name", " 우유 ")))
-				.andExpect(jsonPath("$.unit").value("PACK"));
+				.andExpect(jsonPath("$.unit").value("PACK"))
+				.andExpect(jsonPath("$.unitSource").value("CATALOG"));
 	}
 
 	@Test
 	void 사전에_없는_이름은_EA다() throws Exception {
 		mockMvc.perform(login(get(URL).param("name", "없는재료이름")))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.unit").value("EA"));
+				.andExpect(jsonPath("$.unit").value("EA"))
+				.andExpect(jsonPath("$.unitSource").value("DEFAULT"));
+	}
+
+	@Test
+	void 사전에서_원래_EA인_재료는_CATALOG다() throws Exception {
+		// 계란처럼 사전 단위가 EA인 재료는 기본값과 단위가 같아도 사용자가 고칠 수 없다(#642)
+		mockMvc.perform(login(get(URL).param("name", "계란").param("categoryCode", "DAIRY_EGG")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.unit").value("EA"))
+				.andExpect(jsonPath("$.unitSource").value("CATALOG"));
 	}
 
 	@Test
@@ -61,13 +73,16 @@ class IngredientUnitApiTest extends IntegrationTestSupport {
 		// 같은 카테고리의 사전 이름이 들어 있으면 그 단위다
 		mockMvc.perform(login(get(URL).param("name", "유기농 우유").param("categoryCode", "DAIRY_EGG")))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.unit").value("PACK"));
+				.andExpect(jsonPath("$.unit").value("PACK"))
+				.andExpect(jsonPath("$.unitSource").value("CATALOG"));
 		// 카테고리가 다르면 들어 있어도 쓰지 않는다
 		mockMvc.perform(login(get(URL).param("name", "유기농 우유").param("categoryCode", "VEGETABLE")))
-				.andExpect(jsonPath("$.unit").value("EA"));
+				.andExpect(jsonPath("$.unit").value("EA"))
+				.andExpect(jsonPath("$.unitSource").value("DEFAULT"));
 		// 사전 이름과 정확히 같으면 카테고리와 상관없이 사전 단위다
 		mockMvc.perform(login(get(URL).param("name", "대파").param("categoryCode", "MEAT")))
-				.andExpect(jsonPath("$.unit").value("BUNCH"));
+				.andExpect(jsonPath("$.unit").value("BUNCH"))
+				.andExpect(jsonPath("$.unitSource").value("CATALOG"));
 	}
 
 	@Test

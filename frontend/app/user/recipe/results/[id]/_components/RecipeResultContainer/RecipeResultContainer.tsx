@@ -37,7 +37,7 @@ import {
 import { ReadingIndicator } from "../../../../_components/ReadingIndicator/ReadingIndicator";
 import { RecipeBody } from "../../../../_components/RecipeBody/RecipeBody";
 import { RecipeQuotaSnackbar } from "../../../../_components/RecipeQuotaSnackbar/RecipeQuotaSnackbar";
-import { useStepReader } from "../../../../_hooks/useStepReader";
+import { SPEECH_ERROR_MESSAGE, useStepReader } from "../../../../_hooks/useStepReader";
 import { RECIPE_HOME_PATH, recipePath } from "../../../../_lib/recipe";
 import { type RecipeResult, toRecipeResult } from "../../_lib/recipe-result";
 import { BookmarkIcon } from "../BookmarkIcon/BookmarkIcon";
@@ -156,7 +156,15 @@ export function RecipeResultContainer({
     showQuotaSnackbar,
   ]);
 
-  const reader = useStepReader(effectiveRecipe?.steps);
+  const reader = useStepReader(effectiveRecipe?.steps, {
+    recipeId: effectiveRecipe?.id,
+    live,
+    onError: (error) => {
+      if (!mountedRef.current) return;
+      trackErrorShown(error);
+      toast.show({ variant: "error", message: SPEECH_ERROR_MESSAGE });
+    },
+  });
   const isPlaying = reader.playingStepNo !== null;
   const isSavePending = saveMutation.isPending || unsaveMutation.isPending;
   const saved = live
@@ -180,6 +188,13 @@ export function RecipeResultContainer({
 
   const handlePlay = () => {
     const started = reader.play();
+    if (live && started && effectiveRecipe) {
+      track("step_play_started", { recipe_id: effectiveRecipe.id });
+    }
+  };
+
+  const handlePlayFrom = (stepNo: number) => {
+    const started = reader.playFrom(stepNo);
     if (live && started && effectiveRecipe) {
       track("step_play_started", { recipe_id: effectiveRecipe.id });
     }
@@ -379,6 +394,7 @@ export function RecipeResultContainer({
           recipe={effectiveRecipe}
           playingStepNo={reader.playingStepNo}
           onPlay={handlePlay}
+          onPlayFrom={handlePlayFrom}
           onStop={reader.stop}
         />
       </main>

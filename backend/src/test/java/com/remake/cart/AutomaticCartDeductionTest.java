@@ -93,6 +93,92 @@ class AutomaticCartDeductionTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 무게_구매량을_기준량으로_합쳐_여러레시피에_한번만_배분한다() {
+		Long user = createUser();
+		Long first = item(user, "쌀", "300", "G");
+		Long second = item(user, "쌀", "1", "KG");
+		Long third = item(user, "쌀", "400", "G");
+		var purchases = List.of(new AutomaticCartDeductionCommand("쌀", new BigDecimal("0.5"), IngredientUnit.KG),
+				new AutomaticCartDeductionCommand("쌀", new BigDecimal("500"), IngredientUnit.G));
+		assertThat(deduct.deductAutomatically(user, purchases)).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM cart_items WHERE id=?", Long.class, first)).isZero();
+		assertThat(amount(second)).isEqualByComparingTo("0.3");
+		assertThat(amount(third)).isEqualByComparingTo("400");
+		assertThat(jdbcTemplate.queryForObject("SELECT unit FROM cart_items WHERE id=?", String.class, second)).isEqualTo("KG");
+	}
+
+	@Test
+	void 용량도_양방향_환산하고_초과구매를_중복적용하지않는다() {
+		Long user = createUser();
+		Long first = item(user, "우유", "1", "L");
+		Long second = item(user, "우유", "250", "ML");
+		assertThat(deduct.deductAutomatically(user, List.of(
+				new AutomaticCartDeductionCommand("우유", new BigDecimal("500"), IngredientUnit.ML)))).isZero();
+		assertThat(amount(first)).isEqualByComparingTo("0.5");
+		assertThat(amount(second)).isEqualByComparingTo("250");
+		assertThat(deduct.deductAutomatically(user, List.of(
+				new AutomaticCartDeductionCommand("우유", BigDecimal.ONE, IngredientUnit.L)))).isEqualTo(2);
+	}
+
+	@Test
+	void 정밀도초과행은_변경시각과_구매량을_유지하고_뒤의_g행을_차감한다() {
+		Long user = createUser();
+		Long kg = item(user, "쌀", "1", "KG");
+		Long grams = item(user, "쌀", "1", "G");
+		var before = jdbcTemplate.queryForMap("SELECT amount, unit, updated_at FROM cart_items WHERE id=?", kg);
+		clock.advance(java.time.Duration.ofMinutes(1));
+		assertThat(deduct.deductAutomatically(user, List.of(
+				new AutomaticCartDeductionCommand("쌀", new BigDecimal("0.5"), IngredientUnit.G)))).isZero();
+		assertThat(jdbcTemplate.queryForMap("SELECT amount, unit, updated_at FROM cart_items WHERE id=?", kg)).isEqualTo(before);
+		assertThat(amount(grams)).isEqualByComparingTo("0.5");
+	}
+
+	@Test
+	void 반올림하면_0이되는_차감도_건너뛰고_1g차감은_정확히_저장한다() {
+		Long user = createUser();
+		Long kg = item(user, "쌀", "1", "KG");
+		for (String value : List.of("0.001", "0.5", "0.999")) {
+			assertThat(deduct.deductAutomatically(user, List.of(
+					new AutomaticCartDeductionCommand("쌀", new BigDecimal(value), IngredientUnit.G)))).isZero();
+			assertThat(amount(kg)).isEqualByComparingTo("1");
+		}
+		assertThat(deduct.deductAutomatically(user, List.of(
+				new AutomaticCartDeductionCommand("쌀", BigDecimal.ONE, IngredientUnit.G)))).isZero();
+		assertThat(amount(kg)).isEqualByComparingTo("0.999");
+	}
+
+	@Test
+	void 환산표가_있어도_기존_ML과_PACK과_다른이름은_무게구매로_재해석하지않는다() {
+		Long user = createUser();
+		Long ml = item(user, "고춧가루", "15", "ML");
+		Long pack = item(user, "고춧가루", "1", "PACK");
+		Long spaced = item(user, " 고춧가루", "7.5", "G");
+		Long other = item(createUser(), "고춧가루", "7.5", "G");
+		Long grams = item(user, "고춧가루", "7.5", "G");
+		assertThat(deduct.deductAutomatically(user, List.of(
+				new AutomaticCartDeductionCommand("고춧가루", new BigDecimal("500"), IngredientUnit.G)))).isEqualTo(1);
+		assertThat(amount(ml)).isEqualByComparingTo("15");
+		assertThat(amount(pack)).isEqualByComparingTo("1");
+		assertThat(amount(spaced)).isEqualByComparingTo("7.5");
+		assertThat(amount(other)).isEqualByComparingTo("7.5");
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM cart_items WHERE id=?", Long.class, grams)).isZero();
+	}
+
+	@Test
+	void 환산_삭제와_부분차감도_호출자실패시_모두롤백한다() {
+		Long user = createUser();
+		Long first = item(user, "쌀", "300", "G");
+		Long second = item(user, "쌀", "1", "KG");
+		assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(tx -> {
+			assertThat(deduct.deductAutomatically(user, List.of(
+					new AutomaticCartDeductionCommand("쌀", new BigDecimal("0.5"), IngredientUnit.KG)))).isEqualTo(1);
+			throw new IllegalStateException("등록 실패");
+		})).isInstanceOf(IllegalStateException.class);
+		assertThat(amount(first)).isEqualByComparingTo("300");
+		assertThat(amount(second)).isEqualByComparingTo("1");
+	}
+
+	@Test
 	void 빈목록과_매칭없는입력은_0이다() {
 		Long user = createUser();
 		assertThat(deduct.deductAutomatically(user, List.of())).isZero();
@@ -165,6 +251,29 @@ class AutomaticCartDeductionTest extends IntegrationTestSupport {
 			assertThat(first.get(15, TimeUnit.SECONDS) + second.get(15, TimeUnit.SECONDS)).isEqualTo(2);
 		}
 		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM cart_items", Long.class)).isZero();
+	}
+
+	@Test
+	void 다른단위의_동시구매도_잠금후_잔량만_차감한다() throws Exception {
+		Long user = createUser();
+		item(user, "쌀", "300", "G");
+		Long kg = item(user, "쌀", "1", "KG");
+		CountDownLatch start = new CountDownLatch(1);
+		try (var executor = Executors.newFixedThreadPool(2)) {
+			var first = executor.submit(() -> {
+				start.await();
+				return deduct.deductAutomatically(user, List.of(
+						new AutomaticCartDeductionCommand("쌀", new BigDecimal("0.5"), IngredientUnit.KG)));
+			});
+			var second = executor.submit(() -> {
+				start.await();
+				return deduct.deductAutomatically(user, List.of(
+						new AutomaticCartDeductionCommand("쌀", new BigDecimal("500"), IngredientUnit.G)));
+			});
+			start.countDown();
+			assertThat(first.get(15, TimeUnit.SECONDS) + second.get(15, TimeUnit.SECONDS)).isEqualTo(1);
+		}
+		assertThat(amount(kg)).isEqualByComparingTo("0.3");
 	}
 
 	@Test

@@ -122,6 +122,24 @@
   gap: 0.625rem;
 }
 
+.stepButton {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stepButton:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
 /* 번호: Remake/assist-strong·text/primary(피그마). 읽는 중인 단계는 파랑 테두리 1 */
 .stepNo {
   display: flex;

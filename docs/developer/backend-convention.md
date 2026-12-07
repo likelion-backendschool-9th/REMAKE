@@ -13,7 +13,7 @@
 
 ```
 com.remake
-├── user / auth / subscription / ingredient / receipt / recipe / mealplan / cart / share / quota / notification / event / admin
+├── user / auth / subscription / ingredient / receipt / recipe / mealplan / cart / share / quota / notification / event / monitoring
 │   ├── domain                  핵심 객체와 규칙 (Spring, JPA 모름)
 │   ├── application
 │   │   ├── port
@@ -47,11 +47,11 @@ com.remake
 | `recipe` | recipes, recipe_ingredients, recipe_steps, saved_recipes |
 | `mealplan` | meal_plans, meal_plan_slots |
 | `cart` | cart_items |
-| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items |
+| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items, user_sanctions(신고 처리) |
 | `quota` | usage_logs, generation_quota_grants |
 | `notification` | notifications |
 | `event` | events |
-| `admin` | user_sanctions(11/26 운영자 페이지). 어드민 API 61~71은 나머지 테이블(신고·보상 횟수·이벤트)을 각 기능의 UseCase로 부릅니다 |
+| `monitoring` | 없음(자체 테이블 없음). 대시보드·지표·퍼널·이벤트 검색 등 운영 모니터링 기능. 타 기능의 `UseCase`로 집계합니다 |
 
 지킬 것:
 
@@ -70,6 +70,27 @@ com.remake
 - 다른 기능의 domain enum(`ingredient/domain`의 `IngredientUnit`, `StorageLocation` 같은 고정 값 목록)은 그대로 가져다 씁니다. `UseCase` 규칙은 데이터를 읽고 쓸 때의 규칙이고, 값 타입에는 해당하지 않습니다. enum은 그 값을 정하는 기능에 두고 `global`로 옮기지 않습니다.
 - 같은 기능 안에서는 객체로 묶고 JPA 연관관계를 써도 됩니다. 예: `Recipe`와 `RecipeStep`.
 
+### 패키지 경계 (`global/security` · `auth` · `user` · `monitoring`)
+
+최상위 패키지는 사용자 역할(`admin`, `user`)이 아니라 비즈니스 기능(도메인) 기준으로 나눕니다. 따라서 어드민 전용 API도 별도 역할 패키지에 몰아넣지 않고 해당 도메인에 둡니다. 신고·주간 보상은 `share`, 회원 관리는 `user`, 운영 지표는 `monitoring`입니다. 공통 보안 인프라, 로그인 수명주기, 회원·계정 정보, 운영 지표 집계의 경계를 아래와 같이 구분합니다.
+
+| 패키지 | 담당 범위 | 두지 않는 것 |
+|---|---|---|
+| `global/security` | HTTP 진입 계층의 공통 보안 인프라: Spring Security 설정, JWT 파싱·검증 필터, 계정 정지 차단 필터, `/public` · `/user` · `/admin` 경로 인가 | 도메인 비즈니스 규칙, 토큰 영속화 |
+| `auth` | 로그인과 토큰 수명주기: 소셜 OAuth 로그인, 테스트 계정 로그인, 액세스/리프레시 토큰 발급·갱신·로그아웃 *(사용성 테스트용 설문·버그 신고는 테스트 계정 흐름과 함께 임시로 두고 2차 테스트 후 정리 예정)* | 회원 프로필 설정, 계정 탈퇴 |
+| `user` | 일반 사용자 역할 패키지가 아니라 `users` 테이블을 소유한 회원·계정·프로필 도메인: 회원 프로필, 설정, 온보딩, 제외 알레르기, 계정 탈퇴(이메일 인증·소셜 연결 끊기), 회원 조회/관리 `UseCase`(회원 데이터에 직접 붙는 어드민 회원 API 포함) | 소셜 로그인 흐름, 다중 도메인 운영 집계 |
+| `monitoring` | 운영 모니터링(대시보드·지표·퍼널·이벤트 검색). 여러 도메인의 `UseCase`(신고 `share`, 보상 횟수 `quota`, 이벤트 `event`, 회원 `user`)를 조합해 운영 지표를 집계합니다. 자체 테이블 없음 | 다른 기능의 Repository 직접 참조 |
+
+중복 네이밍 방지 기준:
+
+- Spring Bean·OpenAPI 전역 스키마 이름이 충돌할 수 있는 범용 이름(`Controller`, `Service`, `PersistenceAdapter` 등)에는 도메인 식별자를 붙입니다. 예: `MonitoringController`, `MonitoringService`.
+- 이미 의미가 고유한 도메인 객체나 DTO(`TimeRange`, `DashboardResponse`, `FunnelsResponse` 등) 앞에는 패키지명이나 역할명(`Admin` 등)을 기계적으로 중복해 붙이지 않습니다.
+- DTO 이름을 바꿨지만 공개 OpenAPI 스키마 이름은 유지해야 하면 `@Schema(name = "...")`로 고정합니다.
+
+`.gitkeep` 규칙:
+
+- `.gitkeep`은 실제로 비어 있는 자리표시 폴더에만 두고, `.java` 파일이 생기면 불필요한 `.gitkeep`은 삭제합니다.
+
 ### 필요한 기능만 만드는 폴더
 
 `adapter/in/web`과 `adapter/out/persistence` 말고 다른 연결이 필요하면, 그 기능을 맡은 사람이 필요할 때 아래 이름으로 폴더를 만듭니다.
@@ -78,6 +99,7 @@ com.remake
 |---|---|---|
 | 정해진 시각에 저절로 도는 작업 | `adapter/in/scheduler` | 임박 알림 만들기, 영수증 정리, 금주의 레시피 보상 |
 | AI (레시피·식단표 생성, 카테고리 추정) | `adapter/out/ai` | `recipe/adapter/out/ai` |
+| 음성 합성 TTS (조리 단계 읽어 주기, Typecast) | `adapter/out/tts` | `recipe/adapter/out/tts` |
 | 앱이 켜질 때 읽는 데이터 파일 (식약처 조합 검사, #288) | `adapter/out/mfds` | `mealplan/adapter/out/mfds` |
 | OCR (영수증 글자 읽기) | `adapter/out/ocr` | `receipt/adapter/out/ocr` |
 | 소셜 로그인 | `adapter/out/oauth` | `auth/adapter/out/oauth` |
@@ -249,7 +271,7 @@ com.remake
 
 | 작업 | 시각 | 하는 일 |
 | --- | --- | --- |
-| 소비기한 알림 | 매일 09:00 | `EXPIRY_SOON`(3일 이하, 재료마다), `EXPIRED`(하루 한 건) 생성(앱 안 알림만, 기기 푸시 없음). 알림을 끈 사용자는 제외. `ingredient_expired`, `notification_sent` 발행 |
+| 소비기한 알림 | 매일 09:00 | `EXPIRY_SOON`(3일 이하, 재료마다), `EXPIRED`(하루 한 건) 생성(앱 안 알림만, 기기 푸시 없음). 알림을 끈 사용자는 제외. `ingredient_expired`, `notification_sent` 발행. `EXPIRY_SOON`은 재료 저장 직후에도 만든다(#621): 재료 서비스가 `CreateExpirySoonNotificationUseCase`를 부르면, 부른 쪽 트랜잭션이 커밋된 뒤 알림마다 따로 `REQUIRES_NEW` 트랜잭션(`ExpirySoonNotificationWriter`)으로 저장하고, 고유 인덱스 충돌은 건너뛰고 다른 실패는 로그만 남긴다 |
 | 주간 랭킹·보상 | 월요일 0시 | 지난주 TOP 100을 `shared_recipe_weekly_ranks`에 확정하고, 상위 레시피 3개의 작성자에게 레시피 생성 +10/+6/+3회(한 달 유효)를 한 트랜잭션에서 지급. 규칙은 [ERD](erd.md) 22번 테이블. `weekly_reward_granted` 발행 |
 | 랭킹 스냅샷 정리 | 매시 15분, KST | 생성 후 24시간 이상 지난 인기순 조회 세션과 연결 항목을 함께 삭제(#398). 이벤트 없음 |
 | 영수증 정리 | 매일 새벽 | 구매일 기준 6개월 지난 영수증을 이미지·품목과 함께 삭제 |

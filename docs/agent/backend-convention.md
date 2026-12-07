@@ -13,7 +13,7 @@ Use hexagonal architecture. Group code by feature, and give every feature folder
 
 ```
 com.remake
-├── user / auth / subscription / ingredient / receipt / recipe / mealplan / cart / share / quota / notification / event / admin
+├── user / auth / subscription / ingredient / receipt / recipe / mealplan / cart / share / quota / notification / event / monitoring
 │   ├── domain                  Core objects and rules (no Spring, no JPA)
 │   ├── application
 │   │   ├── port
@@ -47,11 +47,11 @@ Feature folders and tables (ERD v4):
 | `recipe` | recipes, recipe_ingredients, recipe_steps, saved_recipes |
 | `mealplan` | meal_plans, meal_plan_slots |
 | `cart` | cart_items |
-| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items |
+| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items, user_sanctions (reports handling) |
 | `quota` | usage_logs, generation_quota_grants |
 | `notification` | notifications |
 | `event` | events |
-| `admin` | user_sanctions (operator page, 11/26). Admin APIs 61-71 call each feature's UseCase for the other tables (reports, grants, events) |
+| `monitoring` | None (no tables of its own). Operations monitoring: dashboard, metrics, funnels, and event search. Aggregates by calling other features' `UseCase`s |
 
 Rules:
 
@@ -70,6 +70,27 @@ Rules:
 - Another feature's domain enums (fixed value lists such as `IngredientUnit` and `StorageLocation` in `ingredient/domain`) may be imported directly. The `UseCase` rule applies to reading and writing data, not to value types. Keep each enum in the feature that owns the values; do not move it to `global`.
 - Within one feature, compose objects and use JPA associations freely. Example: `Recipe` and `RecipeStep`.
 
+### Package boundaries (`global/security`, `auth`, `user`, `monitoring`)
+
+Top-level packages are split by business feature (domain), not by user role (`admin`, `user`). Admin-only APIs therefore live in the domain they belong to, not in a role package: report handling and weekly rewards in `share`, member management in `user`, operations metrics in `monitoring`. Keep cross-cutting security, login lifecycle, member/account data, and operations aggregation clearly separated:
+
+| Package | Responsibility | Out of scope |
+|---|---|---|
+| `global/security` | HTTP-layer security infrastructure: Spring Security config, JWT parsing/validation filter, account-ban filter, `/public` · `/user` · `/admin` path authorization | Domain business rules, token persistence |
+| `auth` | Login and token lifecycle: social OAuth login, test-account login, access/refresh token issuance, rotation, and logout *(temporary usability-test survey/bug-report endpoints live here alongside test-account login and are scheduled for cleanup after the 2nd test)* | User profile settings, account deletion |
+| `user` | Not a "general user role" package. It is the member/account/profile domain that owns the `users` table: profile, preferences, onboarding, excluded allergens, account deletion (email verification, social unlink), and member lookup/management `UseCase`s (including admin member endpoints bound directly to user data) | OAuth login flow, cross-domain operations aggregation |
+| `monitoring` | Operations monitoring (dashboard, metrics, funnels, event search). It combines other domains' `UseCase`s (reports in `share`, quota grants in `quota`, events in `event`, members in `user`) to aggregate operations metrics. No tables of its own | Direct access to other features' repositories |
+
+Naming rules to avoid duplicates:
+
+- Add a domain identifier to generic names that can collide as Spring Bean names or OpenAPI global schema names (`Controller`, `Service`, `PersistenceAdapter`, etc.), e.g. `MonitoringController`, `MonitoringService`.
+- Do not mechanically prefix a package or role name (`Admin`, etc.) to domain objects and DTOs whose meaning is already unique (`TimeRange`, `DashboardResponse`, `FunnelsResponse`, etc.).
+- If a DTO name was changed but the public OpenAPI schema name must stay the same, pin it with `@Schema(name = "...")`.
+
+`.gitkeep` rule:
+
+- Keep `.gitkeep` only in genuinely empty placeholder folders; remove `.gitkeep` once a `.java` file exists in the folder.
+
 ### Folders created only where needed
 
 When a feature needs a connection other than `adapter/in/web` and `adapter/out/persistence`, the feature owner creates the folder when needed, using the names below.
@@ -78,6 +99,7 @@ When a feature needs a connection other than `adapter/in/web` and `adapter/out/p
 |---|---|---|
 | Jobs that run automatically on a schedule | `adapter/in/scheduler` | Creating expiry alerts, receipt cleanup, weekly recipe rewards |
 | AI (recipe and meal plan generation, category estimation) | `adapter/out/ai` | `recipe/adapter/out/ai` |
+| Text-to-speech (cooking step audio, Typecast) | `adapter/out/tts` | `recipe/adapter/out/tts` |
 | Bundled data files read at startup (MFDS combination check, #288) | `adapter/out/mfds` | `mealplan/adapter/out/mfds` |
 | OCR (reading receipt text) | `adapter/out/ocr` | `receipt/adapter/out/ocr` |
 | Social login | `adapter/out/oauth` | `auth/adapter/out/oauth` |
@@ -249,7 +271,7 @@ Build new APIs by following the ingredient category list (`GET /api/v1/user/ingr
 
 | Job | When | What |
 | --- | --- | --- |
-| Expiry notifications | Daily 09:00 | `EXPIRY_SOON` (3 days or less, one per ingredient) and `EXPIRED` (one per day) (in-app only, no device push). Skip users with notifications off. Emit `ingredient_expired` and `notification_sent` |
+| Expiry notifications | Daily 09:00 | `EXPIRY_SOON` (3 days or less, one per ingredient) and `EXPIRED` (one per day) (in-app only, no device push). Skip users with notifications off. Emit `ingredient_expired` and `notification_sent`. `EXPIRY_SOON` is also created right after an ingredient save (#621): the ingredient services call `CreateExpirySoonNotificationUseCase`, which runs after the caller's commit and saves each notification in its own `REQUIRES_NEW` transaction (`ExpirySoonNotificationWriter`), skipping unique-index conflicts and logging other failures |
 | Weekly ranking and reward | Monday 00:00 | Fix last week's TOP 100 in `shared_recipe_weekly_ranks` and give the authors of the top 3 recipes +10/+6/+3 recipe generations (valid one month), in one transaction. Rules in the [ERD](erd.md) table 22. Emit `weekly_reward_granted` |
 | Ranking snapshot cleanup | Hourly at minute 15, KST | Delete popular paging sessions created at least 24 hours ago and cascade their items (#398). No event |
 | Receipt cleanup | Daily early morning | Delete receipts older than 6 months by purchase date, with images and items |

@@ -34,6 +34,11 @@ remake:
     # 운영은 서버 .env의 GEMINI_API_KEY를 compose.prod.yml이 넘긴다(운영 전용 프로젝트 키, 로컬에서 쓰지 않는다).
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+  typecast:
+    # 조리 단계 음성(TTS). 키는 backend/.env의 TYPECAST_API_KEY에 넣는다(커밋 금지). 비어 있어도 앱은 뜨고 음성 요청만 AI_UPSTREAM_ERROR로 실패한다.
+    api-key: ${TYPECAST_API_KEY:}
+    voice-id: ${TYPECAST_VOICE_ID:tc_68f9c6a72f0f04a417bb136f}
+    model: ${TYPECAST_MODEL:ssfm-v30}
   oauth:
     # true면 네이버·카카오·구글 키 없이 code를 provider_user_id로 로그인한다. 실제 연동 때 false로 바꾸고 키를 넣는다.
     mock-enabled: ${OAUTH_MOCK_ENABLED:true}

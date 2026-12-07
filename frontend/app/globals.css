@@ -14,7 +14,7 @@
   --layout-max-width: 480px;
   --layout-gutter: 1rem;
   /* 480px 컨테이너 바깥(넓은 화면의 좌우) 배경 */
-  --layout-outside-bg: #ececec;
+  --layout-outside-bg: #121212;
 
   /* 빠른 사용 버튼(app/user/_components/QuickActionFab, 상단 탭 화면 5개 오른쪽 아래) 자리.
      bottom: 화면 아래에서 버튼까지. 하단 고정 영역(--bottom-bar-height, lib/bottom-bar-inset)이 있으면 그 위 12, 없으면 35(피그마)

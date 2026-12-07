@@ -31,6 +31,13 @@ public final class ExpiryPolicy {
 		return today.plusDays(SOON_DAYS);
 	}
 
+	/** 알림 기준 임박(D-3~D-DAY)인지. 등록·기한 변경 직후 바로 만드는 임박 알림(#621)이 쓴다 */
+	public static boolean isExpiringSoon(LocalDate expirationDate, LocalDate today) {
+		return expirationDate != null
+				&& !expirationDate.isBefore(expiringFrom(today))
+				&& !expirationDate.isAfter(expiringTo(today));
+	}
+
 	/** 이 날짜보다 소비기한이 이전이면 만료 */
 	public static LocalDate expiredBefore(LocalDate today) {
 		return today;
