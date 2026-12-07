@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.remake.global.error.BusinessException;
+import com.remake.global.error.InvalidFieldException;
 import com.remake.global.error.ErrorCode;
 import com.remake.ingredient.application.port.in.DeleteIngredientUseCase;
 import com.remake.ingredient.application.port.in.GetIngredientUseCase;
@@ -41,6 +42,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class IngredientService implements GetIngredientUseCase, UpdateIngredientUseCase, DeleteIngredientUseCase {
 
+	static final String AMOUNT_FIELD = "amount";
+	/** 기록이 있는 재료의 남은 양을 지금보다 크게 고칠 때(#609). 새로 산 것이면 새로 추가하게 안내한다 */
+	static final String REMAINING_EXCEEDED_MESSAGE = "사용하거나 폐기한 기록이 있는 재료는 남은 양을 지금보다 줄이는 것만 할 수 있습니다. 새로 산 재료는 새로 추가해 주세요.";
+
+
 	private final LoadIngredientPort loadIngredientPort;
 	private final LoadIngredientCategoryPort loadIngredientCategoryPort;
 	private final LoadIngredientCatalogPort loadIngredientCatalogPort;
@@ -62,14 +68,17 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 	@Transactional
 	public IngredientDetail updateIngredient(UpdateIngredientCommand command) {
 		Ingredient ingredient = loadOwned(command.userId(), command.ingredientId());
-		// 수량 수정은 입력 실수를 바로잡는 용도라, 쓰거나 버린 기록이 있으면 처음 양이 달라지므로 거부한다.
-		if (command.amount() != null && loadIngredientLogPort.existsByIngredientId(ingredient.id())) {
-			throw new BusinessException(ErrorCode.INVALID_INPUT, "사용하거나 폐기한 기록이 있는 재료는 수량을 고칠 수 없습니다.");
+		// 기록이 없으면 수량 수정은 입력 실수 정정이라 남은 양과 처음 등록량을 함께 바꾼다(#128).
+		// 쓰거나 버린 기록이 있으면 남은 양만 줄인다(#609). 처음 등록량·지난 기록·폐기 금액은 그대로이고,
+		// 늘리면 누적 사용·폐기량이 처음 등록량을 넘을 수 있어 지금 남은 양보다 크게는 고칠 수 없다.
+		boolean hasLogs = command.amount() != null && loadIngredientLogPort.existsByIngredientId(ingredient.id());
+		if (hasLogs && command.amount().compareTo(ingredient.amount()) > 0) {
+			throw new InvalidFieldException(AMOUNT_FIELD, REMAINING_EXCEEDED_MESSAGE);
 		}
 		String nameBefore = ingredient.name();
 		Long categoryBefore = ingredient.categoryId();
 		StorageLocation storageBefore = ingredient.storage();
-		BigDecimal amountBefore = ingredient.amount();
+		BigDecimal initialAmountBefore = ingredient.initialAmount();
 		IngredientUnit unitBefore = ingredient.unit();
 		Long priceBefore = ingredient.price();
 		try {
@@ -100,7 +109,11 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 			// 화면이 보여 준 단위와 저장될 단위가 다르면(화면을 연 뒤 사전이 바뀜 등) 아무것도 저장하지 않고 다시 확인받는다(#607)
 			IngredientUnitConfirmation.check(command.confirmedUnit(), ingredient.unit());
 			if (command.amount() != null) {
-				ingredient.changeAmount(command.amount());
+				if (hasLogs) {
+					ingredient.reduceRemaining(command.amount());
+				} else {
+					ingredient.changeAmount(command.amount());
+				}
 			}
 			if (command.expirationDate() != null) {
 				ingredient.changeExpirationDate(command.expirationDate());
@@ -117,7 +130,7 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 		Ingredient saved = saveIngredientPort.save(ingredient);
 		// 실제로 바뀐 필드만 담아 한 번 알린다. 바뀐 게 없으면 부르지 않는다. 지출 행이 없는 재료(영수증)는 UseCase가 무시한다(#278, #358).
 		UpdateManualIngredientExpenseUseCase.Command expenseChange = expenseChange(saved, nameBefore, categoryBefore,
-				storageBefore, amountBefore, unitBefore, priceBefore);
+				storageBefore, initialAmountBefore, unitBefore, priceBefore);
 		if (expenseChange.hasChanges()) {
 			manualExpenses.update(expenseChange);
 		}
@@ -125,15 +138,15 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 	}
 
 	// 수정 전후를 비교해 바뀐 필드만 담는다(안 바뀐 필드는 null). 단위는 이름·카테고리 변경으로 다시 정해질 수 있어 결과 값으로 비교한다.
-	// 수량은 수정 뒤 처음 양(initialAmount)에 해당한다. 기록이 있는 재료는 수량 수정이 막혀 있어 남은 양과 처음 양이 같다(#128).
+	// 수량은 수정 뒤 처음 양(initialAmount)에 해당한다. 기록이 있는 재료의 남은 양 보정(#609)은 처음 양이 그대로라 지출에 반영하지 않는다.
 	private UpdateManualIngredientExpenseUseCase.Command expenseChange(Ingredient saved, String nameBefore,
-			Long categoryBefore, StorageLocation storageBefore, BigDecimal amountBefore, IngredientUnit unitBefore,
+			Long categoryBefore, StorageLocation storageBefore, BigDecimal initialAmountBefore, IngredientUnit unitBefore,
 			Long priceBefore) {
 		return new UpdateManualIngredientExpenseUseCase.Command(saved.id(),
 				nameBefore.equals(saved.name()) ? null : saved.name(),
 				categoryBefore.equals(saved.categoryId()) ? null : saved.categoryId(),
 				storageBefore == saved.storage() ? null : saved.storage(),
-				amountBefore.compareTo(saved.amount()) == 0 ? null : saved.initialAmount(),
+				initialAmountBefore.compareTo(saved.initialAmount()) == 0 ? null : saved.initialAmount(),
 				unitBefore == saved.unit() ? null : saved.unit(),
 				!Objects.equals(priceBefore, saved.price()), saved.price());
 	}

@@ -31,9 +31,9 @@ public class IngredientUpdateRequest {
 	private IngredientCategoryCode categoryCode;
 	private StorageLocation storage;
 	private LocalDate expirationDate;
-	@DecimalMin(value = "0", inclusive = false)
+	@DecimalMin(value = "0", inclusive = false, message = "수량은 0보다 커야 합니다. 다 쓰거나 버렸다면 사용·폐기로 기록해 주세요.")
 	@Digits(integer = 7, fraction = 3)
-	@Schema(description = "사용·폐기한 적이 없는 재료만 고칠 수 있습니다. 단위는 받지 않고, 이름이나 카테고리를 바꾸면 서버가 단위를 다시 정합니다.")
+	@Schema(description = "사용·폐기한 적이 없는 재료는 남은 양과 처음 등록량을 함께 고칩니다(입력 실수 정정). 기록이 있는 재료는 남은 양만 지금보다 줄일 수 있고, 지금보다 크면 INVALID_INPUT과 fieldErrors.amount로 거절합니다(#609). 0은 fieldErrors.amount입니다. 단위는 받지 않고, 이름이나 카테고리를 바꾸면 서버가 단위를 다시 정합니다.")
 	private BigDecimal amount;
 	@PositiveOrZero
 	@Schema(nullable = true, description = "키를 보내지 않으면 그대로, null이면 가격을 지웁니다.")
