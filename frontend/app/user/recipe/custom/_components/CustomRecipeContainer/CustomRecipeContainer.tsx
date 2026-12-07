@@ -119,6 +119,7 @@ export function CustomRecipeContainer({
             expiryStatus: item.status,
             dDay: formatDDay(item.dDay),
             isExpired: item.dDay < 0,
+            ingredientIds: item.ingredientIds,
           })),
           recipeSupplementEnabled: profile.recipeSupplementEnabled,
         }
@@ -218,11 +219,21 @@ function CustomRecipeForm({
   // 레시피에 쓸 수 없는 재료(만료·비조리, 선택창과 같은 기준)는 빼고 알린다. 미리보기는 넘긴 값
   const [initialSelection] = useState(() => {
     if (!live) return { ids: initialIngredientIds, droppedCount: 0 };
-    const byId = new Map(defaults.ingredients.map((item) => [item.id, item]));
-    const inFridge = readCustomBasket().flatMap((id) => {
-      const item = byId.get(id);
-      return item ? [item] : [];
-    });
+    // 담을 때와 지금 사이에 묶음(#614)이 바뀌었으면 담아 둔 id가 대표 id가 아닐 수 있어, 원본 id로도 그 줄을 찾는다
+    const byId = new Map(
+      defaults.ingredients.flatMap((item) =>
+        (item.ingredientIds ?? [item.id]).map((id) => [id, item] as const),
+      ),
+    );
+    // 같은 묶음의 원본 id가 여럿 담겨 있어도 한 줄로 센다
+    const inFridge = [
+      ...new Set(
+        readCustomBasket().flatMap((id) => {
+          const item = byId.get(id);
+          return item ? [item] : [];
+        }),
+      ),
+    ];
     const ids = inFridge.filter(isPickableIngredient).map((item) => item.id);
     return { ids, droppedCount: inFridge.length - ids.length };
   });
@@ -299,7 +310,10 @@ function CustomRecipeForm({
 
     // 안 고른 옵션(null)과 빈 배열은 보내지 않는다. id·코드·인원수만 보낸다(자유 입력 없음)
     const body: GenerateRecipeVariables["body"] = { mode: "CUSTOM", servings };
-    if (selectedIngredientIds.length > 0) body.ingredientIds = selectedIngredientIds;
+    // 묶인 줄(#614)은 원본 id를 모두 펼쳐 보낸다. 대표 id만 보내면 첫 원본의 양만 AI에 간다
+    if (selectedIngredientIds.length > 0) {
+      body.ingredientIds = selectedIngredients.flatMap((item) => item.ingredientIds ?? [item.id]);
+    }
     if (options.taste) body.taste = options.taste;
     if (options.cookTime) body.cookTime = options.cookTime;
     if (options.tool) body.tool = options.tool;

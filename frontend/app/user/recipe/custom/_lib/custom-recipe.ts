@@ -86,6 +86,11 @@ export type PickableIngredient = {
   dDay: string;
   /** 소비기한이 지난 재료(API 12 dDay < 0). true면 고를 수 없다. 없으면 만료 아님(미리보기 호환) */
   isExpired?: boolean;
+  /**
+   * 냉장고 목록에서 같은 재료·같은 소비기한으로 묶인 원본 id(API 12, 첫 번째가 id, #614). 생성 요청에는 이것을 모두 펼쳐 보내야
+   * 서버가 묶음의 양 전체(예: 15ml + 5ml)를 AI에 넘긴다. 없으면 원본 하나다(미리보기)
+   */
+  ingredientIds?: number[];
 };
 
 /**
