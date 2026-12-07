@@ -50,6 +50,7 @@ class MealPlanStockReaderTest {
 	private static final long GREEN_ONION = 9L;
 	private static final long CABBAGE = 10L;
 	private static final long TOFU = 11L;
+	private static final long SHIITAKE = 12L;
 
 	private static List<FridgeStock> fridge() {
 		return List.of(
@@ -69,19 +70,33 @@ class MealPlanStockReaderTest {
 	}
 
 	@Test
-	void 냉장고와_다른_개수_단위로_쓴_줄은_한_끼_양에_가까우면_냉장고_단위로_읽는다() {
+	void 냉장고와_다른_단_단위로_쓴_줄은_한_끼_양에_가까우면_냉장고_단위로_읽는다() {
 		// 12-07 실측: 냉장고 애호박 EA인데 "애호박 0.6BUNCH"(2인분 곁재료 한 끼 0.6개)로 써서 장부가 통째로 쓴 것으로 봤다
 		SlotIngredient written = new SlotIngredient(ZUCCHINI, "애호박", new BigDecimal("0.6"), RecipeUnit.BUNCH);
-		// 주재료도 같다: 두부 EA에 "두부 0.6PACK"(2인분 주재료 한 끼 0.6모)
-		SlotIngredient tofu = new SlotIngredient(TOFU, "두부", new BigDecimal("0.6"), RecipeUnit.PACK);
 
 		SlotIngredient matched = only(MealPlanStockReader.normalizeFridgeLinks(slotUsing(written), fridge(), 2));
-		SlotIngredient matchedTofu = only(MealPlanStockReader.normalizeFridgeLinks(slotUsing(tofu), fridge(), 2));
 
 		assertThat(matched.unit()).isEqualTo(RecipeUnit.EA);
 		assertThat(matched.amount()).isEqualByComparingTo("0.6");
 		assertThat(matched.fridgeIngredientId()).isEqualTo(ZUCCHINI);
-		assertThat(matchedTofu.unit()).isEqualTo(RecipeUnit.EA);
+	}
+
+	@Test
+	void 단이_아닌_다른_개수_단위끼리는_숫자가_그_단위일_수_있어_바꾸지_않는다() {
+		// PR #665 리뷰: 냉장고 표고버섯 1팩, 4인분에 "표고버섯 2개"를 2팩으로 읽어 남은 1팩보다 많아져 잘렸다.
+		// 1팩에 몇 개인지 알 수 없으므로 바꾸지 않고 지금처럼 통째로 쓴 것으로 본다
+		List<FridgeStock> fridge = List.of(new FridgeStock(SHIITAKE, "표고버섯", BigDecimal.ONE, IngredientUnit.PACK,
+				DAY.plusDays(5), IngredientCategoryCode.VEGETABLE));
+		SlotIngredient pieces = new SlotIngredient(SHIITAKE, "표고버섯", new BigDecimal("2"), RecipeUnit.EA);
+		// 두부 EA에 "두부 0.6PACK"도 같다(개수 단위끼리지만 단이 아님)
+		SlotIngredient tofu = new SlotIngredient(TOFU, "두부", new BigDecimal("0.6"), RecipeUnit.PACK);
+
+		SlotIngredient kept = only(MealPlanStockReader.normalizeFridgeLinks(slotUsing(pieces), fridge, 4));
+		SlotIngredient keptTofu = only(MealPlanStockReader.normalizeFridgeLinks(slotUsing(tofu), fridge(), 2));
+
+		assertThat(kept.unit()).isEqualTo(RecipeUnit.EA);
+		assertThat(kept.amount()).isEqualByComparingTo("2");
+		assertThat(keptTofu.unit()).isEqualTo(RecipeUnit.PACK);
 	}
 
 	@Test
