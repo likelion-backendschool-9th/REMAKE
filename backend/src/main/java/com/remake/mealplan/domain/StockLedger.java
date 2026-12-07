@@ -135,6 +135,10 @@ public final class StockLedger {
 			Optional<Stock> serving = linked.canServe(slot.date(), ingredient)
 					? Optional.of(linked)
 					: probe.sameNameStock(linked, slot.date(), ingredient);
+			if (serving.isEmpty() && linked.isVegetable()) {
+				// 채소는 모자라도 막지 않는다(사야 할 재료로 바뀜, tryClaim)
+				continue;
+			}
 			if (serving.isEmpty()) {
 				if (linked.expiresBefore(slot.date())) {
 					return Optional.of("기한 지남 fridgeId=" + ingredient.fridgeIngredientId());
@@ -165,6 +169,12 @@ public final class StockLedger {
 	 *
 	 * <p>양념(SEASONING)은 냉장고 단위로 바꿀 수 없으면 기한만 보고 양은 빼지 않는다(12-04 E4, Stock.ignoresAmount). 바꿀 수 있으면
 	 * 다른 재료처럼 뺀다. 양념은 "냉장고 재료를 1개 이상"에 세지 않는다.
+	 *
+	 * <p>채소 부족은 장바구니로(12-07 식단표 정밀 분석 D5, 식단표 담당 제안, #78 변경): 채소(VEGETABLE) 냉장고 재료가 남은 양보다 많이
+	 * 필요하거나 그 칸 날짜 전에 기한이 끝나고 같은 이름 다른 줄도 없으면, 그날을 막지 않고 그 줄을 사야 할 재료(냉장고 id 없음)로
+	 * 바꾼다. 줄 전체를 산다(한 줄은 냉장고 한 줄에서만, 나눠 쓰지 않음). 바꾼 줄은 장바구니에 담기고(MealPlanCartItems) 이 장부에서
+	 * 빼지 않는다. 대파·양파는 거의 모든 끼니에 들어가 2~3일 만에 떨어져, 주재료가 남아도 식단표가 끝났다(12-07 D1~D4 실측에서 막은
+	 * 원인 11건 중 9건). 주재료·양념·유제품 등 다른 재료는 지금처럼 모자라면 막는다.
 	 */
 	private Optional<List<SlotIngredient>> tryClaim(LocalDate slotDate, List<SlotIngredient> ingredients) {
 		boolean usesFridge = false;
@@ -181,6 +191,13 @@ public final class StockLedger {
 			Optional<Stock> serving = linked.canServe(slotDate, ingredient)
 					? Optional.of(linked)
 					: sameNameStock(linked, slotDate, ingredient);
+			if (serving.isEmpty() && linked.isVegetable()) {
+				// 사전에 없는 이름(우리집 대파)도 장바구니에 담기도록 냉장고 재료의 카테고리를 넘긴다
+				claimed.add(ingredient.categoryCode() == null
+						? ingredient.withoutFridge().withCategoryCode(linked.source().categoryCode())
+						: ingredient.withoutFridge());
+				continue;
+			}
 			if (serving.isEmpty()) {
 				return Optional.empty();
 			}
@@ -276,6 +293,11 @@ public final class StockLedger {
 		 */
 		boolean ignoresAmount(SlotIngredient ingredient) {
 			return isSeasoning() && neededBase(ingredient).isEmpty();
+		}
+
+		/** 채소(VEGETABLE)인지. 채소가 모자라면 막지 않고 사야 할 재료로 바꾼다(D5). */
+		boolean isVegetable() {
+			return source.categoryCode() == IngredientCategoryCode.VEGETABLE;
 		}
 
 		/** 양념(SEASONING)인지. 양념은 "냉장고 재료를 1개 이상 쓴다"에 세지 않는다(E4). */
