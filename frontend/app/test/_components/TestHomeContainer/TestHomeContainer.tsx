@@ -12,6 +12,7 @@ import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { api, unwrap } from "@/lib/api/client";
 import { HOME_PATH } from "@/lib/auth/login-redirect";
+import { dismissCoachMark, requestCoachMark } from "@/lib/coach-mark";
 import { dayjs, todayInKst } from "@/lib/dayjs";
 import { flushEvents, setEventsAuthenticated } from "@/lib/events";
 import { stopMealPlanWatch } from "@/lib/meal-plan-generation-watch";
@@ -94,6 +95,9 @@ export function TestHomeContainer() {
 
   const handleLoggedIn = (loginId: string) => {
     startTestSession(loginId);
+    // 테스트 계정은 서버가 온보딩을 대신 마쳐 "완료" 화면을 지나지 않는다. 그래서 로그인할 때 사용 가이드 신호를 켠다.
+    // "테스트 시작"으로 냉장고에 도착하면 일반 사용자처럼 한 번 뜬다(lib/coach-mark)
+    requestCoachMark();
     refreshAccount();
   };
 
@@ -103,6 +107,8 @@ export function TestHomeContainer() {
     await api.POST("/api/v1/user/auth/logout").catch(() => undefined);
     // lib/auth/logout.ts를 타지 않으므로 식단표 감시도 여기서 지운다(공용 QA에서 A→B 전환 시 A 결과 토스트 방지)
     stopMealPlanWatch();
+    // 이전 계정이 냉장고에 가지 않아 남은 사용 가이드 신호도 지운다. 다음 계정은 로그인할 때 다시 켠다
+    dismissCoachMark();
     // 로그인 확인 표시를 지운다. 남으면 로그인 화면 새로고침에서 로그인 전 이벤트를 먼저 빼 버린다
     setEventsAuthenticated(false);
     refreshAccount();
