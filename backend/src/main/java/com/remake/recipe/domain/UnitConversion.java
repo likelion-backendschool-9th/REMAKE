@@ -12,6 +12,8 @@ import com.remake.ingredient.domain.IngredientUnit;
  * <li>같은 종류끼리만 바꾼다. 무게는 g, 부피는 ml로 모은다. 큰술 15ml·작은술 5ml·컵 200ml는 정의서의 제안 값이라 상수로 둔다.</li>
  * <li>개수 단위(개·팩·단·쪽·장)는 서로 바꾸지 않는다. 같은 단위끼리만 같은 종류다.</li>
  * <li>꼬집·약간은 양이 없어 어느 종류에도 속하지 않는다(자동 차감 안 함).</li>
+ * <li>부피↔무게는 재료별 g/ml 값이 있을 때만 {@link #convertWithGramsPerMl}로 바꾼다(#610). 결과는 근사값으로 표시한다.
+ * {@link #convert}는 g/ml을 쓰지 않는다.</li>
  * </ul>
  */
 public final class UnitConversion {
@@ -82,5 +84,39 @@ public final class UnitConversion {
 		}
 		BigDecimal base = amount.multiply(factorOf(from));
 		return Optional.of(base.divide(factorOf(target), AMOUNT_SCALE, RoundingMode.HALF_UP).stripTrailingZeros());
+	}
+
+	/**
+	 * {@link #convert}에 재료별 g/ml을 더한 환산(#610). g/ml은 {@code GetIngredientVolumeWeightUseCase}로 찾는다.
+	 * <ul>
+	 * <li>같은 종류끼리면 {@link #convert}와 같은 값이고 근사가 아니다(g/ml은 쓰지 않는다).</li>
+	 * <li>부피(ml·L·큰술·작은술·컵)↔무게(g·kg)는 g/ml이 있으면 바꾸고 근사로 표시한다. 예: g/ml 0.5에서 2큰술 → 30ml → 15g.</li>
+	 * <li>g/ml이 없거나(null) 0 이하, 개수 단위·꼬집·약간처럼 바꿀 수 없으면 비어 있다.</li>
+	 * <li>결과는 소수 셋째 자리에서 반올림한다(HALF_UP, {@link #convert}와 같음). 곱하고 나누는 중간에는 반올림하지 않는다.</li>
+	 * </ul>
+	 */
+	public static Optional<ConvertedAmount> convertWithGramsPerMl(BigDecimal amount, RecipeUnit from, IngredientUnit to,
+			BigDecimal gramsPerMl) {
+		Optional<BigDecimal> exact = convert(amount, from, to);
+		if (exact.isPresent()) {
+			return Optional.of(new ConvertedAmount(exact.get(), false));
+		}
+		if (amount == null || gramsPerMl == null || gramsPerMl.signum() <= 0) {
+			return Optional.empty();
+		}
+		RecipeUnit target = asRecipeUnit(to);
+		Optional<Dimension> fromDimension = dimensionOf(from);
+		Optional<Dimension> toDimension = dimensionOf(target);
+		BigDecimal numerator = amount.multiply(factorOf(from));
+		BigDecimal denominator = factorOf(target);
+		if (fromDimension.equals(Optional.of(Dimension.VOLUME)) && toDimension.equals(Optional.of(Dimension.WEIGHT))) {
+			numerator = numerator.multiply(gramsPerMl);
+		} else if (fromDimension.equals(Optional.of(Dimension.WEIGHT)) && toDimension.equals(Optional.of(Dimension.VOLUME))) {
+			denominator = denominator.multiply(gramsPerMl);
+		} else {
+			return Optional.empty();
+		}
+		BigDecimal result = numerator.divide(denominator, AMOUNT_SCALE, RoundingMode.HALF_UP).stripTrailingZeros();
+		return Optional.of(new ConvertedAmount(result, true));
 	}
 }
