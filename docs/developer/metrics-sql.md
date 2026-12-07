@@ -100,7 +100,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 | 계정 | `users.provider = 'TEST'`, `provider_user_id`가 `tester01`~`tester20`만. 그룹은 개발자=01~10, 일반인=11~20. `tester21`~`tester24`(스모크·예비)와 실제 사용자는 세지 않음 |
 | 시드 | `is_seed = false`만 |
 | 기간 | 블록마다 `[period_from, period_to)`, 기본값은 12/2 하루(한국 시각). 그룹이 다른 시각에 시작하면 시간대마다 따로 실행 |
-| 블록 | U1 과제·그룹별 시도·성공·이탈·걸린 시간(초), U2 `error_code`별 실패 이유, U3 테스터별 상세, U4 과제 이벤트가 쌓였는지 확인, U5 과제·그룹별 서버 처리 시간(`duration_ms`) |
+| 블록 | U1 과제·그룹별 시도·성공·이탈·걸린 시간(초), U2 `error_code`별 실패 이유, U3 테스터별 상세, U4 과제 이벤트가 쌓였는지 확인, U5 과제·그룹별 서버 처리 시간(`duration_ms`), U6 그룹별 AI 레시피 진행 단계(생성 → 요리 완료 → 차감) |
 
 과제 이벤트: 시작은 `receipt_scan_started` / `recipe_generate_started` / `meal_plan_generate_started`(CLIENT), 성공은 `receipt_saved` / `recipe_generated` / `meal_plan_generated`, 실패는 `receipt_scan_failed` / `recipe_generate_failed` / `meal_plan_generate_failed`(SERVER)입니다. 과제 ②(영수증)는 중간 단계로 `receipt_scan_succeeded`(E30)도 함께 셉니다.
 
@@ -116,6 +116,8 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 - 실패 이유(U2): `OCR_UPSTREAM_ERROR`, `OCR_TIMEOUT`, `AI_UPSTREAM_ERROR`, `AI_TIMEOUT`, `INTERNAL_ERROR`(식단표 생성 작업의 예상 못 한 예외), `SERVICE_UNAVAILABLE`은 "서버·외부 장애", `AI_INVALID_RESPONSE`는 "AI 응답 검증 실패", 그 밖은 "사용자·업무 거절"로 나눕니다.
 - 결과는 "N명 중 M명"으로 적습니다. 그룹당 10명이라 작은 차이는 의미를 두지 않습니다.
 - 서버 처리 시간(U5): SERVER 결과 이벤트의 `duration_ms`를 성공·실패로 나눠 봅니다. 영수증 분석(`receipt_scan_succeeded` / `receipt_scan_failed`), AI 레시피 생성·다시 받기(`recipe_generated` / `recipe_generate_failed`), AI 식단표 작업의 접수부터 작업 끝까지(`meal_plan_generated` / `meal_plan_generate_failed`)입니다. 요청 하나에 서버가 쓴 시간이고, 테스터가 화면에서 기다린 시간(U1)과는 다릅니다. 같은 SQL로 1차와 2차를 비교합니다(#436 B3). Gemini 속도는 시간대와 무료 한도에 따라 달라지므로 `median_sec`와 `p95_sec`를 U2의 서버 쪽 실패와 함께 읽습니다. 숫자로 된 `duration_ms`가 없는 행은 시간에서 빼고 `no_duration_events`로 셉니다.
+
+- AI 레시피 진행 단계(U6): #369에 따라 레시피 과제를 "생성까지 18명, 차감까지 17명"처럼 단계별 인원으로 적습니다. 그룹별로 생성을 시작한 사람(`recipe_generate_started`), 레시피를 받은 사람(`recipe_generated`), 요리 완료를 누른 사람(`cook_completed`), 차감까지 간 사람을 셉니다. 차감 = `deducted_count`가 1 이상이고 `from_meal_plan`이 true가 아닌 `cook_completed`로, 테스트 화면의 과제 확인(#491)과 같은 기준이며 어느 레시피든 셉니다. `stopped_after_generate`는 생성만 하고 차감까지 가지 않은 사람, `meal_plan_cook_only`는 식단표 요리만 하고 다른 레시피로는 요리하지 않은 사람(다른 레시피로 요리했지만 차감이 0건인 사람도 빠짐), `median_generate_to_deduct_sec`는 첫 `recipe_generated`부터 첫 차감까지 걸린 시간의 중앙값입니다(둘 다 서버 시각). 첫 차감이 첫 `recipe_generated`보다 앞선 사람(저장한 레시피로 먼저 요리한 경우)은 이 중앙값에서 빠집니다. 테스트 흐름에서는 거의 없습니다.
 
 ## 사용성 테스트 만족도 (#441)
 

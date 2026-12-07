@@ -280,10 +280,10 @@ export function CartContainer({
             isRetrying={query.isFetching}
           />
         ) : isLoading ? (
-          // 피그마 p7-장바구니-스켈레톤: "전체 선택" 줄 아래 28에 회색 줄 두 개(44, 간격 24)
+          // 피그마 p7-장바구니-스켈레톤: "전체 선택" 줄 아래 회색 줄 두 개(50 칸 행, 간격 24)
           <div className={styles.skeletons}>
-            <Skeleton width="100%" height="2.75rem" />
-            <Skeleton width="100%" height="2.75rem" />
+            <Skeleton width="100%" height="4.375rem" />
+            <Skeleton width="100%" height="4.375rem" />
           </div>
         ) : isEmpty ? (
           <EmptyState className={styles.empty}>장바구니가 비어있습니다</EmptyState>

@@ -10,6 +10,9 @@ export const AMOUNT_LOCKED_MESSAGE = "사용하거나 버린 기록이 있는 �
 
 type EditField = ClientEventProperties["ingredient_edited"]["edit_field"];
 
+/** 바뀐 값만 담은 수정 본문. 화면 단위 확인(confirmedUnit)은 보낼 때 붙인다(withConfirmedUnit) */
+export type EditedBody = Omit<UpdateIngredientBody, "confirmedUnit">;
+
 /** 서버 상세(API 13)를 수정 화면이 쓰는 모양으로 */
 export function toIngredientDetail(data: IngredientDetailData): IngredientDetail {
   return {
@@ -26,11 +29,8 @@ export function toIngredientDetail(data: IngredientDetailData): IngredientDetail
 }
 
 /** 저장된 값과 입력을 견주어 바뀐 필드만 요청 본문에 담는다 */
-export function toUpdateBody(
-  draft: IngredientDraft,
-  saved: IngredientDetail,
-): UpdateIngredientBody {
-  const body: UpdateIngredientBody = {};
+export function toUpdateBody(draft: IngredientDraft, saved: IngredientDetail): EditedBody {
+  const body: EditedBody = {};
   const name = draft.name.trim();
   if (name !== saved.name) body.name = name;
   if (draft.categoryCode && draft.categoryCode !== saved.categoryCode) {
@@ -45,7 +45,26 @@ export function toUpdateBody(
   return body;
 }
 
-const EDIT_FIELD_BY_KEY: Record<keyof UpdateIngredientBody, EditField> = {
+/** 이름·카테고리를 바꾸는지. 서버가 단위를 다시 정할 수 있는 수정이다 */
+export function changesUnitSource(body: EditedBody): boolean {
+  return body.name !== undefined || body.categoryCode !== undefined;
+}
+
+/**
+ * 이름·카테고리나 수량을 바꿀 때 화면이 보여 준 단위를 confirmedUnit으로 붙인다(#607).
+ * 이름·카테고리: 서버가 단위를 다시 정하는 경우라, 화면을 연 뒤 사전 단위가 바뀌었으면 거절된다.
+ * 수량: 그 사이 다른 기기에서 이름을 바꿔 단위가 달라졌으면, 본 적 없는 단위로 숫자가 저장되지 않게 거절된다(#607 리뷰).
+ * 보관 위치·소비 기한·가격만 바꿀 때는 단위와 상관없어 붙이지 않는다
+ */
+export function withConfirmedUnit(
+  body: EditedBody,
+  unit: IngredientDraft["unit"],
+): UpdateIngredientBody {
+  const needsUnit = changesUnitSource(body) || body.amount !== undefined;
+  return needsUnit && unit ? { ...body, confirmedUnit: unit } : body;
+}
+
+const EDIT_FIELD_BY_KEY: Record<keyof EditedBody, EditField> = {
   name: "name",
   categoryCode: "category",
   storage: "storage",
@@ -55,6 +74,6 @@ const EDIT_FIELD_BY_KEY: Record<keyof UpdateIngredientBody, EditField> = {
 };
 
 /** 보낸 값에 해당하는 E23 edit_field 목록 */
-export function editedFields(body: UpdateIngredientBody): EditField[] {
-  return (Object.keys(body) as (keyof UpdateIngredientBody)[]).map((key) => EDIT_FIELD_BY_KEY[key]);
+export function editedFields(body: EditedBody): EditField[] {
+  return (Object.keys(body) as (keyof EditedBody)[]).map((key) => EDIT_FIELD_BY_KEY[key]);
 }

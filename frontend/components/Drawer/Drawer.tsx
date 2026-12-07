@@ -49,6 +49,8 @@ export function Drawer({
         aria-labelledby={hideTitle ? undefined : titleId}
         aria-label={hideTitle ? title : undefined}
         tabIndex={-1}
+        // 드로워가 화면의 주 스크롤이라 문서처럼 부드럽게 굴린다(문서 Lenis는 열린 동안 멈춤)
+        smooth
         className={styles.drawer}
         contentClassName={styles.scrollBody}
       >

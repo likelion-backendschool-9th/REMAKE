@@ -181,6 +181,22 @@ export const P4_STATES: PreviewState[] = [
     render: () => <RecipeDetailContainer recipe={SAMPLE_RECIPE_DETAIL} />,
   },
   {
+    slug: "detail-missing",
+    label: "p4.1.1-레시피 상세 (보유·미보유 재료 표시)",
+    route: DETAIL_ROUTE,
+    render: () => (
+      <RecipeDetailContainer
+        recipe={{
+          ...SAMPLE_RECIPE_DETAIL,
+          ingredients: SAMPLE_RECIPE_DETAIL.ingredients.map((item, idx) => ({
+            ...item,
+            have: idx < 2,
+          })),
+        }}
+      />
+    ),
+  },
+  {
     slug: "detail-menu",
     label: "p4.1.1-레시피 상세-케밥 클릭-디세이블",
     route: DETAIL_ROUTE,
@@ -300,6 +316,12 @@ export const P4_STATES: PreviewState[] = [
     render: () => (
       <RecipeResultContainer recipe={{ ...SAMPLE_RECIPE_RESULT, saved: true }} remainingCount={1} />
     ),
+  },
+  {
+    slug: "result-exhausted",
+    label: "p4.1.3-레시피 생성 (남은 횟수 0회, 다시 받기를 누르면 소진 스낵바)",
+    route: RESULT_ROUTE,
+    render: () => <RecipeResultContainer recipe={SAMPLE_RECIPE_RESULT} remainingCount={0} />,
   },
   {
     slug: "ranking",

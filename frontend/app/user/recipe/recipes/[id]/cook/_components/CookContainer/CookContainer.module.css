@@ -35,7 +35,7 @@
   list-style: none;
 }
 
-/* 한 줄: [체크박스 22 + 10 + 재료(그림 44×29 + 5 + 이름) … 양] + ">" 44 */
+/* 한 줄: [체크박스 22 + 10 + 재료(그림 50×50 칸 + 이름) … 양] + ">" 44 */
 .item {
   display: flex;
   align-items: center;
@@ -67,7 +67,7 @@
   color: var(--color-text-assist);
 }
 
-/* 피그마 스켈레톤: 줄 자리 2개(높이 28, 사이 16) */
+/* 스켈레톤: 50 칸 재료 줄 자리 2개(사이 16) */
 .skeletons {
   display: flex;
   flex-direction: column;

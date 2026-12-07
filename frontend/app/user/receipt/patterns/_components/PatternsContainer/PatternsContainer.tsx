@@ -208,8 +208,8 @@ function PatternsBody({
           ) : !items ? (
             // 피그마 p3.4-소비 패턴-스켈레톤: 품목 자리 2개
             <div className={styles.itemSkeletons} aria-busy="true">
-              <Skeleton width="100%" height="2.25rem" />
-              <Skeleton width="100%" height="2.25rem" />
+              <Skeleton width="100%" height="4.125rem" />
+              <Skeleton width="100%" height="4.125rem" />
             </div>
           ) : items.items.length === 0 ? (
             // 피그마 p3.4-소비 패턴-빈 리스트
@@ -223,6 +223,7 @@ function PatternsBody({
                   <IngredientRow
                     name={item.name}
                     imageSrc={item.imageUrl ?? getCategoryImage(item.categoryCode)}
+                    imageFrame="square"
                     description={`${getStorage(item.storage).place} · ${formatAmount(item.amount, item.unit)}`}
                     trailing={<span className={styles.price}>{formatWon(item.price)}</span>}
                     className={styles.item}

@@ -1,0 +1,81 @@
+/* 피그마 p1.3-사이트맵 드로워: 헤더 영역 60 아래 목록 여백 위 16·옆 16·아래 24, 카드 사이 12 */
+.content {
+  padding: var(--space-16) var(--layout-gutter) calc(var(--space-24) + env(safe-area-inset-bottom));
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 카드: bg/surface, border/default, radius 12. 행 사이 선은 bg/1depth(#F2F4F7 = bg/subtle) */
+.card {
+  overflow: clip;
+  border: 1px solid var(--color-border-default);
+  border-radius: 0.75rem;
+  background: var(--color-bg-surface);
+}
+
+.groupHeading {
+  margin: 0;
+  font: inherit;
+}
+
+/* 사이트맵/섹션 헤더: 높이 44, 옆 여백 16, Remake/content-strong·text/title, 화살표 20 */
+.groupHeader,
+.page {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 var(--space-16);
+  border: 0;
+  background: none;
+  text-align: left;
+  text-decoration: none;
+}
+
+.groupHeader {
+  color: var(--color-text-title);
+  font: var(--font-content-strong);
+}
+
+.links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 사이트맵/페이지: Remake/content. 묶음 안 행은 왼쪽 28 들여쓰고 위에 선(머리·앞 행과 나눔) */
+.page {
+  font: var(--font-content);
+}
+
+.nested {
+  padding-left: 1.75rem;
+  border-top: 1px solid var(--color-bg-subtle);
+  color: var(--color-text-body);
+}
+
+.single {
+  color: var(--color-text-title);
+}
+
+.groupHeader:focus-visible,
+.page:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: -2px;
+}
+
+.icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-icon-default);
+}

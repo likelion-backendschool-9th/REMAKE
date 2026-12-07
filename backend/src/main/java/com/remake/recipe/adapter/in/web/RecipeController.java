@@ -1,5 +1,7 @@
 package com.remake.recipe.adapter.in.web;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -13,18 +15,23 @@ import com.remake.global.config.OpenApiConfig;
 import com.remake.global.web.LoginUserId;
 import com.remake.recipe.application.port.in.CookRecipeUseCase;
 import com.remake.recipe.application.port.in.GenerateRecipeUseCase;
+import com.remake.recipe.application.port.in.GetRecipeIngredientHaveUseCase;
 import com.remake.recipe.application.port.in.GetRecipeUseCase;
+import com.remake.recipe.application.port.in.GetRecipeUseCase.RecipeDetail;
 import com.remake.recipe.application.port.in.RegenerateRecipeUseCase;
+import com.remake.recipe.domain.Recipe;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /** AI 레시피. 사용자는 항상 로그인한 사용자 본인이다. */
 @Tag(name = "레시피")
 @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/user/recipes")
 @RequiredArgsConstructor
@@ -33,6 +40,7 @@ public class RecipeController {
 	private final GenerateRecipeUseCase generateRecipeUseCase;
 	private final RegenerateRecipeUseCase regenerateRecipeUseCase;
 	private final GetRecipeUseCase getRecipeUseCase;
+	private final GetRecipeIngredientHaveUseCase getRecipeIngredientHaveUseCase;
 	private final CookRecipeUseCase cookRecipeUseCase;
 
 	@Operation(summary = "레시피 생성", description = """
@@ -42,7 +50,8 @@ public class RecipeController {
 	@PostMapping("/generate")
 	@ResponseStatus(HttpStatus.CREATED)
 	public RecipeDetailResponse generate(@LoginUserId Long userId, @Valid @RequestBody GenerateRecipeRequest request) {
-		return RecipeDetailResponse.from(generateRecipeUseCase.generate(userId, request.toCommand()));
+		Recipe recipe = generateRecipeUseCase.generate(userId, request.toCommand());
+		return RecipeDetailResponse.from(recipe, haveFlagsAfterGeneration(userId, recipe));
 	}
 
 	@Operation(summary = "레시피 다시 받기", description = """
@@ -51,13 +60,15 @@ public class RecipeController {
 	@PostMapping("/{id}/regenerate")
 	@ResponseStatus(HttpStatus.CREATED)
 	public RecipeDetailResponse regenerate(@LoginUserId Long userId, @PathVariable Long id) {
-		return RecipeDetailResponse.from(regenerateRecipeUseCase.regenerate(userId, id));
+		Recipe recipe = regenerateRecipeUseCase.regenerate(userId, id);
+		return RecipeDetailResponse.from(recipe, haveFlagsAfterGeneration(userId, recipe));
 	}
 
 	@Operation(summary = "레시피 상세", description = "내가 만들었거나 저장한 레시피(저장한 공유 레시피 포함)만 볼 수 있습니다. 그 밖은 RECIPE_NOT_FOUND(404)입니다.")
 	@GetMapping("/{id}")
 	public RecipeDetailResponse detail(@LoginUserId Long userId, @PathVariable Long id) {
-		return RecipeDetailResponse.from(getRecipeUseCase.getRecipe(userId, id));
+		RecipeDetail detail = getRecipeUseCase.getRecipe(userId, id);
+		return RecipeDetailResponse.from(detail, getRecipeIngredientHaveUseCase.getHaveFlags(userId, detail.recipe()));
 	}
 
 	@Operation(summary = "요리 후 차감 미리보기", description = """
@@ -76,5 +87,19 @@ public class RecipeController {
 	@PostMapping("/{id}/cook")
 	public CookResponse cook(@LoginUserId Long userId, @PathVariable Long id, @Valid @RequestBody CookRequest request) {
 		return new CookResponse(cookRecipeUseCase.cook(userId, id, request.toItems(), request.mealPlanSlotId()));
+	}
+
+	/**
+	 * 생성·다시 받기(API 28·29) 응답의 재료 보유 여부. 이 시점에는 레시피 저장과 횟수 차감이 이미 커밋됐다.
+	 * 조회 실패를 그대로 던지면 레시피와 차감은 남았는데 사용자는 실패를 보고 다시 시도해 횟수를 또 쓴다.
+	 * 그래서 실패해도 생성 응답은 성공으로 돌려주고 have만 null(모름)로 둔다. 화면은 빨간 테두리 없이 보인다.
+	 */
+	private List<Boolean> haveFlagsAfterGeneration(Long userId, Recipe recipe) {
+		try {
+			return getRecipeIngredientHaveUseCase.getHaveFlags(userId, recipe);
+		} catch (RuntimeException e) {
+			log.warn("레시피 재료 보유 여부 조회 실패, have 없이 응답 userId={} recipeId={}", userId, recipe.id(), e);
+			return null;
+		}
 	}
 }

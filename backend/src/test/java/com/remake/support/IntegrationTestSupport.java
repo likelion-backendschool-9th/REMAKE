@@ -47,6 +47,7 @@ import com.remake.global.config.RateLimitProperties;
 import com.remake.global.config.UploadProperties;
 import com.remake.global.security.RateLimitFilter;
 import com.remake.global.security.TestLoginAttributeFilter;
+import com.remake.ingredient.adapter.out.persistence.IngredientCatalogCache;
 import com.remake.mealplan.adapter.out.ai.GeminiMealPlanAdapter;
 import com.remake.share.application.port.in.CheckUserSanctionUseCase;
 import com.remake.share.application.service.AccountBanStatusCache;
@@ -54,6 +55,7 @@ import com.remake.mealplan.application.port.out.MealPlanJobQueuePort;
 import com.remake.receipt.adapter.out.ocr.GeminiReceiptTextAdapter;
 import com.remake.receipt.application.port.out.ReceiptImageStoragePort;
 import com.remake.recipe.adapter.out.ai.GeminiRecipeAdapter;
+import com.remake.recipe.application.port.in.GetRecipeIngredientHaveUseCase;
 import com.remake.user.adapter.out.mail.LoggingDeletionCodeMailAdapter;
 import com.remake.subscription.adapter.out.payment.TossPaymentsAdapter;
 import com.remake.user.domain.AuthProvider;
@@ -134,6 +136,10 @@ public abstract class IntegrationTestSupport {
 	@Autowired
 	private CheckUserSanctionUseCase checkUserSanctionUseCase;
 
+	// 재료 사전 캐시(#620). 사전을 직접 바꾼 테스트가 있으면 다음 테스트가 옛 값을 보지 않게 테스트마다 지운다.
+	@Autowired
+	private IngredientCatalogCache ingredientCatalogCache;
+
 	// 이벤트 비동기 적재가 truncate 전에 끝나게 기다린다. SyncTaskExecutor로 바꾸지 않는다.
 	@Autowired
 	@Qualifier(AsyncConfig.EVENT_TASK_EXECUTOR)
@@ -177,6 +183,10 @@ public abstract class IntegrationTestSupport {
 	// 영수증 등록의 장바구니 자동 차감. 진짜 구현을 그대로 쓰되 일부 테스트가 실패를 끼워 넣어 롤백을 확인한다.
 	@MockitoSpyBean
 	protected CartDeductionService cartDeductionService;
+
+	// 레시피 재료 보유 여부. 진짜 구현을 그대로 쓰되, 생성·다시 받기 테스트가 조회 실패를 끼워 넣어 응답이 성공으로 남는지 확인한다.
+	@MockitoSpyBean
+	protected GetRecipeIngredientHaveUseCase recipeIngredientHave;
 
 	// 짧은 시간 과다 호출 제한 설정. test 프로필은 꺼 두고(application-test.yml) RateLimitApiTest만 enabled()를 stub해 켠다.
 	// 설정값을 테스트 클래스에서 바꾸면(@TestPropertySource) 앱이 하나 더 뜨므로 여기서 바꾼다.
@@ -352,6 +362,11 @@ public abstract class IntegrationTestSupport {
 		checkUserSanctionUseCase.evictAccountBanCache(userId);
 	}
 
+	/** JDBC로 {@code ingredient_catalog}를 바꾼 뒤 호출한다. 캐시에 남은 옛 사전을 버리고 다음 조회에서 다시 읽게 한다(#620). */
+	protected void clearIngredientCatalogCache() {
+		ingredientCatalogCache.clear();
+	}
+
 	@AfterEach
 	void cleanUp() throws IOException {
 		awaitMealPlanJobs();
@@ -360,6 +375,7 @@ public abstract class IntegrationTestSupport {
 		Mockito.reset(rateLimitProperties);
 		clearRateLimitCounts();
 		accountBanStatusCache.clear();
+		ingredientCatalogCache.clear();
 		testDatabase.cleanUp();
 		// 파일 저장 어댑터는 가짜로 바꾸지 않는다. 테스트 전용 폴더의 파일만 지운다.
 		Path root = Path.of(uploadProperties.rootDirectory());

@@ -19,3 +19,13 @@
   padding: 0 var(--layout-gutter);
   pointer-events: none;
 }
+
+/* 입력 카드를 감싸 단위를 다시 받는 동안 한꺼번에 막는다(disabled). 모양은 바꾸지 않는다 */
+.fieldset {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
