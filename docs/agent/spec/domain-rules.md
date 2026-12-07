@@ -64,6 +64,8 @@ Source: PRD v4 and policy doc v4 (Figma-based, 2026-11-22; Korean, kept in Notio
 | PINCH | 꼬집 | small | - | no | yes |
 | TO_TASTE | 약간 | small (no amount) | - | no | yes |
 
+- Volume ↔ weight (#610, decided in #588): only for catalog ingredients with a grams-per-ml value (`ingredient_volume_weights`, ERD table 37; first values 고춧가루 0.5, 다진마늘 0.8). The result is an approximation (10–20% by spoon, grain and how it is filled). Without a value, volume and weight stay different kinds. Each feature connects it separately (cart #632/#633, cook deduction, meal-plan allocation); until connected, the feature keeps its current behavior.
+
 - **The server picks the unit from the ingredient name** (the internal `ingredient_catalog` dictionary, see [`../erd.md`](../erd.md) table 26). The user never chooses a unit. The unit is decided in this order (#145): the name equals a dictionary name exactly; otherwise the longest dictionary name (two characters or more, same category) contained in the name; otherwise `EA`. A unit printed on a receipt does not override it. Cart-to-fridge transfer is the quantity-preservation exception recorded in section 7; it does not call the name resolver.
 - Packaging words (봉지, 캔, 병, 통) map to PACK; counting words (마리, 알, 모, 포기) map to EA.
 - Deduction converts automatically only within the same kind (weight↔weight, volume↔volume with measures in ml). Different kinds need the user to confirm the amount. PINCH and TO_TASTE are never deducted.
