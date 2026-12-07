@@ -54,14 +54,18 @@ type CoachMarkProps = {
 export function CoachMark({ isOpen, onClose }: CoachMarkProps) {
   const layerRef = useRef<HTMLDivElement>(null);
   const isClient = useIsClient();
-  useDialogLayer(isOpen && isClient, onClose, layerRef);
+  const isShown = isOpen && isClient;
+  useDialogLayer(isShown, onClose, layerRef);
+  // 판 배치는 layer를 그리는 이 컴포넌트에서 한다. React는 ref를 자식 → 부모 순서로 붙여서
+  // 자식(캐러셀)의 layout effect에서는 layerRef가 아직 비어 있다(개발 모드는 effect를 두 번 돌려 가려진다)
+  useStageLayout(layerRef, isShown);
 
   // 포털은 document가 있어야 하므로 서버 렌더링에서는 그리지 않는다
-  if (!isOpen || !isClient) return null;
+  if (!isShown) return null;
 
   return createPortal(
     <div ref={layerRef} className={styles.layer}>
-      <CoachMarkCarousel layerRef={layerRef} onClose={onClose} />
+      <CoachMarkCarousel onClose={onClose} />
     </div>,
     document.body,
   );
@@ -78,13 +82,7 @@ type Drag = {
 };
 
 /** 열릴 때마다 새로 그려 시작 화면부터 보인다 */
-function CoachMarkCarousel({
-  layerRef,
-  onClose,
-}: {
-  layerRef: RefObject<HTMLDivElement | null>;
-  onClose: () => void;
-}) {
+function CoachMarkCarousel({ onClose }: { onClose: () => void }) {
   const trackRef = useRef<HTMLDivElement>(null);
   // leaving: 방금 떠난 화면. 밀려 나가는 동안 안내를 보인 채 두고, 다시 오면 처음부터 올라오게 한다
   const [view, setView] = useState<{ index: number; leaving: number | null }>({
@@ -95,8 +93,6 @@ function CoachMarkCarousel({
   const dragRef = useRef<Drag | null>(null);
   const autoAdvanceRef = useRef(true);
   const autoTimerRef = useRef<number | undefined>(undefined);
-
-  useStageLayout(layerRef);
 
   const goTo = useCallback((next: number) => {
     const target = Math.min(LAST_INDEX, Math.max(0, next));
@@ -258,10 +254,11 @@ function CoachMarkCarousel({
 /**
  * 판 배치. 낮은 화면에서만 줄이는 배율(--coach-scale, 1 이하)을 정하고(줄이면 판의 폭·높이를 그만큼 넓혀 화면을 채운다),
  * 번호 묶음마다 배경 화면의 실제 자리(data-coach-target)를 재서 피그마 좌표와 다른 만큼 위아래로 옮긴다(--coach-dy).
- * 화면 크기가 바뀌거나 글꼴을 다 받으면 다시 잰다.
+ * 화면 크기가 바뀌거나 글꼴을 다 받으면 다시 잰다. 열릴 때마다(isShown) layer가 새로 붙으므로 그때 다시 시작한다.
  */
-function useStageLayout(layerRef: RefObject<HTMLDivElement | null>) {
+function useStageLayout(layerRef: RefObject<HTMLDivElement | null>, isShown: boolean) {
   useLayoutEffect(() => {
+    if (!isShown) return;
     const layer = layerRef.current;
     if (!layer) return;
     let isActive = true;
@@ -279,7 +276,7 @@ function useStageLayout(layerRef: RefObject<HTMLDivElement | null>) {
       isActive = false;
       observer.disconnect();
     };
-  }, [layerRef]);
+  }, [layerRef, isShown]);
 }
 
 /** 피그마 코치 마크 프레임 높이. 화면 아래 끝 기준 묶음(빠른 이동)은 판 높이와의 차이만큼 옮긴다 */
