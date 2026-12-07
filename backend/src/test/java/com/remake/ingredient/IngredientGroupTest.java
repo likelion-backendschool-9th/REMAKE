@@ -321,18 +321,21 @@ class IngredientGroupTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 묶음_양을_줄이면_먼저_등록된_원본부터_줄이고_0이_된_원본은_지운다() throws Exception {
-		Long first = sesameOil(me, 180, "15", null);
+	void 묶음_양을_줄이면_나중에_넣은_원본부터_줄이고_0이_된_원본은_지운다() throws Exception {
+		// 영수증으로 넣은 15ml(가격 있음)에 같은 참기름 5ml를 또 넣은 경우: 바로잡으면 나중 것이 빠지고 앞의 것은 남는다
+		Long first = sesameOil(me, 180, "15", 3000L);
 		Long second = sesameOil(me, 180, "5", null);
 
-		mockMvc.perform(patchJson(second, "{ \"amount\": 3 }"))
+		mockMvc.perform(patchJson(second, "{ \"amount\": 12 }"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.id").value(second))
-				.andExpect(jsonPath("$.amount").value(3))
-				.andExpect(jsonPath("$.ingredientIds", contains(second.intValue())));
+				.andExpect(jsonPath("$.id").value(first))
+				.andExpect(jsonPath("$.amount").value(12))
+				.andExpect(jsonPath("$.ingredientIds", contains(first.intValue())));
 
-		assertThat(exists(first)).isFalse();
-		assertThat(amountOf(second)).isEqualByComparingTo("3");
+		assertThat(exists(second)).isFalse();
+		assertThat(amountOf(first)).isEqualByComparingTo("12");
+		assertThat(jdbcTemplate.queryForObject("SELECT price FROM ingredients WHERE id = ?", Long.class, first))
+				.isEqualTo(3000L);
 		// 수정은 사용 기록을 남기지 않는다
 		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM ingredient_logs", Long.class)).isZero();
 	}

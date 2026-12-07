@@ -96,8 +96,9 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 
 	/**
 	 * 묶음 전체 수정(#614). 이름·카테고리·보관 위치·소비기한은 원본마다 applyUpdate로 같이 적용한다(같은 이름·카테고리·단위라 단위도 똑같이 다시 정해진다).
-	 * 양은 묶음 합계를 받아 원본에 나눠 적용한다. 줄이면 사용·폐기처럼 먼저 등록된 원본부터 줄이고, 0이 된 원본은 지운다(사용 기록은 남기지 않는다).
-	 * 늘리면 기록 없는 가장 나중 원본에 더한다(기록 있는 원본은 늘릴 수 없다, #609).
+	 * 양은 묶음 합계를 받아 원본에 나눠 적용한다. 수정은 잘못 넣은 양을 바로잡는 것이라(#128), 줄이면 나중에 등록된 원본부터 줄이고
+	 * 0이 된 원본은 지운다(사용 기록은 남기지 않는다). 그래서 영수증으로 먼저 넣은 것을 직접 또 넣은 경우 나중 것이 먼저 빠지고 영수증 연결·가격이 남는다.
+	 * 사용·폐기(API 18)가 먼저 등록된 원본부터 빼는 것과 반대다. 늘리면 기록 없는 가장 나중 원본에 더한다(기록 있는 원본은 늘릴 수 없다, #609).
 	 */
 	private IngredientDetail updateGroup(UpdateIngredientCommand command, List<Ingredient> group) {
 		if (command.price() != null) {
@@ -137,7 +138,7 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 			result.put(target.id(), target.amount().add(total.subtract(current)));
 		} else if (compare < 0) {
 			BigDecimal left = current.subtract(total);
-			for (Ingredient row : group) {
+			for (Ingredient row : group.reversed()) {
 				if (left.signum() == 0) {
 					break;
 				}
