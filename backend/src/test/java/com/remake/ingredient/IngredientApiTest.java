@@ -648,8 +648,10 @@ class IngredientApiTest extends IntegrationTestSupport {
 		mockMvc.perform(json(as(me, post(URL + "/" + id + "/consume")), "{ \"type\": \"USED\", \"amount\": 0.5 }"))
 				.andExpect(status().isOk());
 
-		// 처음 등록량(2)까지도 늘릴 수 없다. 늘리면 누적 사용·폐기량이 처음 등록량을 넘을 수 있다
-		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"amount\": 2, \"name\": \"저지방 우유\" }"))
+		// 처음 등록량(2)까지도 늘릴 수 없다. 늘리면 누적 사용·폐기량이 처음 등록량을 넘을 수 있다.
+		// 이름을 함께 고치므로 화면이 보여 준 지금 단위(confirmedUnit)를 보낸다(#608)
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"amount\": 2, \"name\": \"저지방 우유\", \"confirmedUnit\": \"%s\" }"
+				.formatted(shownUnit("우유", "DAIRY_EGG"))))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
 				.andExpect(jsonPath("$.fieldErrors.length()").value(1))
