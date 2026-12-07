@@ -8,6 +8,7 @@ import {
   useEffect,
   useReducer,
   useRef,
+  useState,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -23,13 +24,14 @@ import {
   RECEIPT_SCAN_RESULT_PATH,
 } from "../../_lib/paths";
 import { revokeObjectUrl } from "../../scan/register/_lib/object-url";
+import { prepareReceiptImage } from "./prepare-image";
 
 import styles from "./ReceiptCaptureProvider.module.css";
 
 /** 1·2차 테스트용 영수증 이미지(public). 테스트가 끝나면 이 파일과 함께 지운다(#379) */
 const TEST_RECEIPT_URL = "/images/test/test-receipt.jpg";
 
-/** 사진은 등록 전까지 메모리로만 유지한다. OCR 요청과 E28은 #383에서 연결한다. */
+/** 사진은 등록 전까지 메모리로만 유지한다. */
 export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
   const [capture, setCapture] = useReducer(
     (_previous: ReceiptCapture | null, next: ReceiptCapture | null) => next,
@@ -39,11 +41,23 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
   const uploadRef = useRef<HTMLInputElement>(null);
   // 테스트 영수증을 받는 중인지. 빠르게 두 번 눌러도 한 번만 첨부한다(#480)
   const attachingRef = useRef(false);
+  const [preparingPhoto, setPreparingPhoto] = useState<ScanMethod | null>(null);
+  const pendingSelection = useRef<AbortController | null>(null);
   // Suspense 안의 경로 감시 컴포넌트가 다시 마운트돼도 마지막 경로는 유지한다.
   const previousPathRef = useRef<string | null>(null);
   const router = useRouter();
   const toast = useTimedToast<string>();
-  const clearCapture = useCallback(() => setCapture(null), []);
+  const cancelPreparation = useCallback(() => {
+    if (!pendingSelection.current) return;
+    pendingSelection.current.abort();
+    pendingSelection.current = null;
+    setPreparingPhoto(null);
+  }, []);
+  const clearCapture = useCallback(() => {
+    cancelPreparation();
+    setCapture(null);
+  }, [cancelPreparation]);
+  useEffect(() => () => pendingSelection.current?.abort(), []);
   const capturedImage = capture?.image;
   // 사진이 바뀌거나 지워지면(또는 영수증 화면을 떠나면) 등록하기 화면이 만든 blob 주소를 해제한다.
   useEffect(() => {
@@ -55,6 +69,7 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
       const previousPath = previousPathRef.current;
       if (previousPath === pathname) return;
       previousPathRef.current = pathname;
+      if (previousPath !== null) cancelPreparation();
 
       const wasInScanFlow = previousPath?.startsWith(`${RECEIPT_SCAN_PATH}/`) ?? false;
       const isInScanFlow = pathname.startsWith(`${RECEIPT_SCAN_PATH}/`);
@@ -63,7 +78,7 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
         clearCapture();
       }
     },
-    [clearCapture],
+    [cancelPreparation, clearCapture],
   );
 
   function openInput(input: HTMLInputElement | null) {
@@ -100,6 +115,7 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
   }
 
   function startCapture(scanMethod: ScanMethod) {
+    if (pendingSelection.current) return;
     // 이 탭에서 /test로 들어온 테스트 중일 때만. 테스트 세션만 보면 /test를 써 본 브라우저의 일반 계정에도 적용된다(#480 리뷰)
     if (isTestingInThisTab()) {
       void attachTestReceipt(scanMethod);
@@ -108,24 +124,38 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
     openInput(scanMethod === "camera" ? cameraRef.current : uploadRef.current);
   }
 
-  function selectImage(event: ChangeEvent<HTMLInputElement>, scanMethod: ScanMethod) {
+  async function selectImage(event: ChangeEvent<HTMLInputElement>, scanMethod: ScanMethod) {
     const image = event.currentTarget.files?.item(0);
     event.currentTarget.value = "";
     // 취소는 오류로 처리하지 않고 현재 화면을 유지한다.
     if (!image) return;
+    cancelPreparation();
     if (image.size === 0) {
       toast.show(ERROR_MESSAGES.CAMERA_UNAVAILABLE);
       return;
     }
-    setCapture({ image, scanMethod });
-    // 앨범에서 고른 사진은 등록하기 화면에서 확인한다(#467). 카메라로 찍은 사진은 바로 결과로 간다
-    router.push(scanMethod === "upload" ? RECEIPT_REGISTER_PATH : RECEIPT_SCAN_RESULT_PATH);
+    const selection = new AbortController();
+    pendingSelection.current = selection;
+    setPreparingPhoto(scanMethod);
+    try {
+      const preparedImage = await prepareReceiptImage(image);
+      if (selection.signal.aborted) return;
+      setCapture({ image: preparedImage, scanMethod });
+      // 앨범에서 고른 사진은 등록하기 화면에서 확인한다(#467). 카메라로 찍은 사진은 바로 결과로 간다.
+      router.push(scanMethod === "upload" ? RECEIPT_REGISTER_PATH : RECEIPT_SCAN_RESULT_PATH);
+    } finally {
+      if (pendingSelection.current === selection) {
+        pendingSelection.current = null;
+        setPreparingPhoto(null);
+      }
+    }
   }
 
   return (
     <ReceiptCaptureContext
       value={{
         capture,
+        preparingPhoto,
         openCamera: () => startCapture("camera"),
         openUpload: () => startCapture("upload"),
         clearCapture,
@@ -143,7 +173,7 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
         capture="environment"
         hidden
         aria-label="영수증 촬영"
-        onChange={(event) => selectImage(event, "camera")}
+        onChange={(event) => void selectImage(event, "camera")}
         onError={() => toast.show(ERROR_MESSAGES.CAMERA_UNAVAILABLE)}
       />
       <input
@@ -152,10 +182,11 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
         accept="image/*"
         hidden
         aria-label="영수증 이미지 선택"
-        onChange={(event) => selectImage(event, "upload")}
+        onChange={(event) => void selectImage(event, "upload")}
         onError={() => toast.show(ERROR_MESSAGES.CAMERA_UNAVAILABLE)}
       />
       <div className={styles.toast} aria-live="polite" aria-atomic="true">
+        {preparingPhoto && <span className={styles.srOnly}>사진 준비 중</span>}
         {toast.value && (
           <Toast variant="error" isLeaving={toast.isLeaving} onLeft={toast.remove}>
             {toast.value}
