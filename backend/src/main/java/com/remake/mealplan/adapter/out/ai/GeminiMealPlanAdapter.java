@@ -413,6 +413,9 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 	/** 끼니 코드 목록(스키마 enum) */
 	private static final List<String> MEAL_TYPES = Arrays.stream(MealType.values()).map(Enum::name).toList();
 
+	/** menuPlan의 staple 값(쌀·면·빵이 없으면 없음). MENU_PLAN_SCHEMA보다 먼저 둔다(정적 초기화 순서). */
+	private static final List<String> STAPLES = List.of("쌀", "면", "빵", "없음");
+
 	/**
 	 * 냉장고 재료 배분표. 칸을 쓰기 전에 재료별로 어느 칸에 얼마를 쓸지 먼저 쓰게 해 합계 초과를 줄인다
 	 * (11-24 실측: 지시 문장만으로는 계란 12~19개/10개처럼 합계가 넘쳐 3일 안팎에서 잘림). 서버는 읽지 않는다(자르기가 최종 판단).
@@ -450,6 +453,11 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 	 * coreIngredients(#556, 12-04): 양념·물·쌀·면·빵을 뺀 재료를 칸마다 3개 이상 먼저 정하게 한다(minItems).
 	 * 지시문에 "반드시 3가지"만 두니 AI가 냉장고 재료만 2가지 쓰고 사야 할 곁재료를 넣지 않아 36칸 중 7칸만 통과했다
 	 * (round3/ai-raw.md). 주재료 양을 서버 계산값으로 풀었을 때처럼 규칙보다 형식으로 강제한다.
+	 * <p>
+	 * staple(12-07 정밀 분석): 덮밥·볶음밥·죽의 coreIngredients에 쌀을 넣어 3개를 채우고(돼지고기·양파·쌀) 서버는 쌀을 세지 않아
+	 * 그 칸이 못 만든 칸이 됐다(3가지 미만 48칸 중 37칸, 한 응답의 점심이 한꺼번에 걸려 0일, 아침만 고르면 실패). 쌀·면·빵을 적을
+	 * 칸을 coreIngredients 앞에 따로 두어 그곳에 적게 한다. 시제품 실측(주재료 배정과 함께)에서 3가지 미만 칸 7% → 1%.
+	 * 서버는 읽지 않는다.
 	 */
 	private static final Map<String, Object> MENU_PLAN_SCHEMA = Map.of(
 			"type", "ARRAY",
@@ -460,8 +468,11 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 							"mealType", Map.of("type", "STRING", "enum", MEAL_TYPES),
 							"title", Map.of("type", "STRING"),
 							"mainIngredient", Map.of("type", "STRING"),
+							"staple", Map.of("type", "STRING", "enum", STAPLES, "description",
+									"이 요리에 들어가는 밥·면·빵. 없으면 없음. 여기 적은 것은 coreIngredients에 넣지 않는다"),
 							"coreIngredients", Map.of("type", "ARRAY", "minItems", MealPlanCoreIngredients.MIN,
-									"description", "양념·물·쌀·면·빵을 뺀 서로 다른 재료. 냉장고 재료가 모자라면 BUY(사야 할 재료)로 채운다",
+									"description", "양념·물과 staple(쌀·밥·면·빵)을 뺀 서로 다른 재료. 쌀·밥·면·빵은 여기에 쓰지 않는다. "
+											+ "냉장고 재료가 모자라면 BUY(사야 할 재료)로 채운다",
 									"items", Map.of(
 											"type", "OBJECT",
 											"properties", Map.of(
@@ -472,9 +483,9 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 							"fridgeIngredientIds", Map.of("type", "ARRAY", "items", Map.of("type", "INTEGER"), "description",
 									"이 칸에 쓸 냉장고 재료 id. 냉장고 재료가 남아 있는 동안은 1개 이상"),
 							"method", Map.of("type", "STRING", "description", "볶음·국·찌개·구이·무침·조림·찜·죽 같은 조리법")),
-					"propertyOrdering", List.of("day", "mealType", "title", "mainIngredient", "coreIngredients",
+					"propertyOrdering", List.of("day", "mealType", "title", "mainIngredient", "staple", "coreIngredients",
 							"fridgeIngredientIds", "method"),
-					"required", List.of("day", "mealType", "title", "mainIngredient", "coreIngredients",
+					"required", List.of("day", "mealType", "title", "mainIngredient", "staple", "coreIngredients",
 							"fridgeIngredientIds", "method")));
 
 	/**

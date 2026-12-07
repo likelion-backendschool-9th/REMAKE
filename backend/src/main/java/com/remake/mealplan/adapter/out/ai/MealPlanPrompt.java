@@ -89,6 +89,8 @@ final class MealPlanPrompt {
 			  예: 냉장고에 달걀·대파만 있으면 달걀스크램블 = 달걀(FRIDGE) + 대파(FRIDGE) + 시금치(BUY).
 			  냉장고에 두부·감자만 남았으면 두부감자국 = 두부(FRIDGE) + 감자(FRIDGE) + 부추(BUY).
 			  slots의 ingredients에는 coreIngredients의 재료를 모두 양을 정해 넣는다(BUY 재료는 fridgeIngredientId를 null로).
+			  쌀·밥·면·빵은 menuPlan의 staple에 적고 coreIngredients에는 넣지 않는다(coreIngredients에 쌀을 넣으면 서버가 세지 않아
+			  그 칸이 못 만든 칸이 된다). 예: 돼지고기덮밥 = staple 쌀, coreIngredients 돼지고기 + 양파 + 대파.
 			  쌀은 세지 않으므로 볶음밥·덮밥·죽은 주재료 외에 곁재료 2가지가 더 있어야 한다.
 			  면도 세지 않으므로 면이 주재료인 국수·파스타·라면은 면 말고 재료가 %d가지 더 있어야 한다
 			  (예: 칼국수 = 칼국수면 + 애호박 + 양파 + 달걀).
@@ -145,7 +147,7 @@ final class MealPlanPrompt {
 			- 아침도 날마다 주재료와 조리법을 바꾼다(예: 매일 계란 요리나 매일 죽이 되지 않게).
 			- referenceRecipes가 있으면 다른 사용자들이 많이 저장한 레시피다. menuPlan을 정할 때 메뉴 아이디어로만 참고한다.
 			  그대로 따라 하지 않아도 되고, 1번 안전·2번 재료 규칙과 부딪히는 재료는 쓰지 않는다.
-			- 답의 맨 앞 menuPlan에 칸마다 요리 이름(title)·주재료(mainIngredient)·재료 목록(coreIngredients)·조리법(method)·
+			- 답의 맨 앞 menuPlan에 칸마다 요리 이름(title)·주재료(mainIngredient)·밥·면·빵(staple)·재료 목록(coreIngredients)·조리법(method)·
 			  그 칸에 쓸 냉장고 재료 id(fridgeIngredientIds)만 먼저 적는다. 냉장고 재료가 남아 있는 동안 fridgeIngredientIds는 비우지 않는다.
 			  다 적은 뒤 위 기준(같은 title, 같은 날 같은 mainIngredient, 이틀 연속 같은 끼니의 같은 method)을 확인해 고치고,
 			  slots의 title은 menuPlan과 같게 쓰되, 6번 규칙대로 쓰지 않게 된 재료는 이름에서 뺀다(그때는 menuPlan과 달라도 된다).

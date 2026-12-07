@@ -291,6 +291,19 @@ class GeminiMealPlanAdapterTest {
 	}
 
 	@Test
+	void 메뉴_목록에는_쌀_면_빵을_적는_칸이_재료_목록보다_먼저_있고_지시문은_쌀을_재료_목록에_넣지_않게_한다() {
+		// 12-07 정밀 분석: coreIngredients에 쌀을 넣어 3개를 채우면 서버가 세지 않아 그 칸이 못 만든 칸이 됐다
+		String schema = JSON.writeValueAsString(GeminiMealPlanAdapter.RESPONSE_SCHEMA);
+
+		assertThat(schema).contains(
+				"\"propertyOrdering\":[\"day\",\"mealType\",\"title\",\"mainIngredient\",\"staple\",\"coreIngredients\"",
+				"\"enum\":[\"쌀\",\"면\",\"빵\",\"없음\"]");
+		assertThat(MealPlanPrompt.systemInstruction(MealPurpose.BALANCED)).contains(
+				"쌀·밥·면·빵은 menuPlan의 staple에 적고 coreIngredients에는 넣지 않는다",
+				"돼지고기덮밥 = staple 쌀, coreIngredients 돼지고기 + 양파 + 대파");
+	}
+
+	@Test
 	void 지시문은_주재료를_인분만큼_쓰고_모자라면_양을_줄이지_않고_다른_재료나_빈_칸으로_가게_한다() {
 		String instruction = MealPlanPrompt.systemInstruction(MealPurpose.BALANCED);
 		String materialRules = instruction.substring(instruction.indexOf("2. 재료 규칙"), instruction.indexOf("3. 끼니별 규칙"));
