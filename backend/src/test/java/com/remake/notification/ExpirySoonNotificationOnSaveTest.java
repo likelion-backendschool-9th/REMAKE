@@ -2,6 +2,7 @@ package com.remake.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -179,6 +180,61 @@ class ExpirySoonNotificationOnSaveTest extends IntegrationTestSupport {
 		assertThat(expirySoon(me)).hasSize(1);
 		assertThat(sentEvents(me)).singleElement()
 				.satisfies(row -> assertThat(row).containsEntry("is_seed", true));
+	}
+
+	// #607과 함께: 화면 단위(confirmedUnit)가 달라 저장을 거절하면 알림·E66이 없고, 다시 확인해 저장하면 각각 한 건이다
+	@Test
+	void 추가가_단위_확인으로_거절되면_알림이_없고_다시_저장하면_한_건이다() throws Exception {
+		String unit = previewUnit("두부", "BEAN_TOFU");
+		mockMvc.perform(as(post(URL)).contentType(MediaType.APPLICATION_JSON)
+						.content(addBody("두부", "BEAN_TOFU", TODAY.plusDays(1), otherUnit(unit))))
+				.andExpect(status().isBadRequest());
+		awaitEventWrites();
+		assertThat(expirySoon(me)).isEmpty();
+		assertThat(sentEvents(me)).isEmpty();
+
+		String response = mockMvc.perform(as(post(URL)).contentType(MediaType.APPLICATION_JSON)
+						.content(addBody("두부", "BEAN_TOFU", TODAY.plusDays(1), unit)))
+				.andExpect(status().isCreated())
+				.andReturn().getResponse().getContentAsString();
+		awaitEventWrites();
+		assertThat(expirySoon(me)).containsExactly(((Number) JsonPath.read(response, "$.id")).longValue());
+		assertThat(sentEvents(me)).hasSize(1);
+	}
+
+	@Test
+	void 수정이_단위_확인으로_거절되면_알림이_없고_다시_저장하면_한_건이다() throws Exception {
+		Long id = add("두부", "BEAN_TOFU", TODAY.plusDays(10));
+		String scallionUnit = previewUnit("대파", "VEGETABLE");
+		String body = "{ \"name\": \"대파\", \"categoryCode\": \"VEGETABLE\", \"expirationDate\": \"%s\", \"confirmedUnit\": \"%s\" }";
+
+		patchBody(id, body.formatted(TODAY.plusDays(1), otherUnit(scallionUnit))).andExpect(status().isBadRequest());
+		awaitEventWrites();
+		assertThat(expirySoon(me)).isEmpty();
+		assertThat(sentEvents(me)).isEmpty();
+
+		patchBody(id, body.formatted(TODAY.plusDays(1), scallionUnit)).andExpect(status().isOk());
+		awaitEventWrites();
+		assertThat(expirySoon(me)).containsExactly(id);
+		assertThat(sentEvents(me)).hasSize(1);
+	}
+
+	private String addBody(String name, String categoryCode, LocalDate expirationDate, String confirmedUnit) {
+		return """
+				{ "name": "%s", "categoryCode": "%s", "storage": "FRIDGE", "expirationDate": "%s", "amount": 1,
+				  "confirmedUnit": "%s" }
+				""".formatted(name, categoryCode, expirationDate, confirmedUnit);
+	}
+
+	private String previewUnit(String name, String categoryCode) throws Exception {
+		return JsonPath.read(mockMvc.perform(as(get("/api/v1/user/ingredient-units"))
+						.param("name", name).param("categoryCode", categoryCode))
+				.andReturn().getResponse().getContentAsString(), "$.unit");
+	}
+
+	// 사전 단위와 반드시 다른 단위(사전 값이 바뀌어도 맞게 고정값을 쓰지 않는다)
+	private static String otherUnit(String unit) {
+		return "G".equals(unit) ? "ML" : "G";
 	}
 
 	private Long add(String name, String categoryCode, LocalDate expirationDate) throws Exception {
