@@ -154,11 +154,11 @@ function Line({
   );
 }
 
-/** 피그마 닫기 안내: 닫기 버튼 아래 "사용 가이드를 닫을 수 있습니다"(시작·마지막 화면). 닫기처럼 오른쪽에 붙는다 */
+/** 피그마 닫기 안내: 닫기 버튼 아래 "사용 가이드를 닫을 수 있어요"(시작·마지막 화면). 닫기처럼 오른쪽에 붙는다 */
 function CloseHint() {
   return (
     <p className={cx(styles.at, styles.closeHint)} style={at(159, 54, "right")}>
-      사용 가이드를 닫을 수 있습니다
+      사용 가이드를 닫을 수 있어요
     </p>
   );
 }
@@ -194,7 +194,7 @@ const START_CONTENT = (
       </span>
     </div>
     <p className={cx(styles.at, styles.swipeHint)} style={at(42, 407, "center")}>
-      좌우로 스와이프 하여 사용 가이드를 탐색해 주세요
+      좌우로 스와이프하여 사용 가이드를 탐색해 주세요
     </p>
   </>
 );
@@ -215,7 +215,7 @@ const FRIDGE_CONTENT = (
         x={28}
         y={110}
         label="알림"
-        text={"소비기한이 임박한 재료를\n알림으로 먼저 알려드려요"}
+        text={"소비기한이 임박한 재료를\n알림으로 먼저 알려 드려요"}
       />
     </RiseGroup>
 
@@ -273,7 +273,7 @@ const RECEIPT_CONTENT = (
     <RiseGroup order={0} total={3} target={anchorOf("receipt-scan")} targetY={182}>
       <Highlight className={styles.scan} style={at(16, 182)}>
         <span className={styles.scanLabel}>쉽고 빠르게 재료 담기</span>
-        <span className={styles.scanTitle}>영수증으로 재료 등록 하기</span>
+        <span className={styles.scanTitle}>영수증으로 재료 등록하기</span>
         <Image
           loading="eager"
           src="/images/receipt/scan-camera.webp"
@@ -303,7 +303,7 @@ const RECEIPT_CONTENT = (
         y={412}
         anchor="right"
         label="소비 패턴"
-        text={"내 식비를 분석해\n소비 패턴을 알려드려요"}
+        text={"내 식비를 분석해\n소비 패턴을 알려 드려요"}
       />
     </RiseGroup>
 

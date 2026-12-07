@@ -86,7 +86,7 @@ const CUSTOM_RECIPE_HREF = "/user/recipe/custom";
 
 type FridgeToast = { variant: "success" | "error"; message: string };
 
-const USE_FAILED_MESSAGE = "재료 처리에 실패했습니다. 다시 시도해주세요";
+const USE_FAILED_MESSAGE = "재료 처리에 실패했어요. 다시 시도해 주세요";
 
 /** 서버 목록 한 건을 화면 모양으로. status·dDay는 서버 값을 그대로 쓴다(dDay는 문구로만 바꿈) */
 function toFridgeIngredient(item: FridgeIngredientItem): FridgeIngredient {
@@ -112,7 +112,7 @@ function getUseFailedMessage(error: unknown): string {
 }
 
 function getUseSuccessMessage(name: string, kind: UseKind): string {
-  return kind === "USED" ? `${name}을(를) 사용하셨습니다` : `${name}을(를) 버리셨습니다`;
+  return kind === "USED" ? `${name}을(를) 사용했어요` : `${name}을(를) 버렸어요`;
 }
 
 type FridgeContainerProps = {
@@ -150,7 +150,7 @@ type FridgeContainerProps = {
  * p2 냉장고(메인). 메인 헤더, 재료 개수·요약 카드, 상태·위치·종류로 거른 재료 목록.
  * 행을 누르면 사용·폐기 시트, 오른쪽 >는 재료 수정, +는 재료 추가(domain-rules 2).
  * 요약 카드·위치·종류 칩은 다시 누르면 거르기가 풀린다(토글).
- * 사용·폐기를 확인하면 시트를 닫고 결과 토스트("목살을(를) 사용하셨습니다" / 실패 문구)를 띄운다.
+ * 사용·폐기를 확인하면 시트를 닫고 결과 토스트("목살을(를) 사용했어요" / 실패 문구)를 띄운다.
  * 시트의 "재료 담기"는 재료를 커스텀 레시피 재료 바구니에 담고(lib/custom-recipe-basket) 시트를 닫은 뒤,
  * "커스텀 재료 N개를 담았어요" + "레시피 만들기"(커스텀 레시피로 이동) 스낵바를 5초 띄운다. 커스텀 화면은 담은 재료를 미리 고른다.
  * 상태: 기본 / 불러오는 중 / 재료 사용 시트 / 사용·폐기 성공·실패 토스트 / 재료 위치 시트 / 재료 종류 시트 / 빈 냉장고 / 거른 결과 없음 / 불러오기 실패.

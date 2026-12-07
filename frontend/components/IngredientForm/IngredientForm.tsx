@@ -246,7 +246,7 @@ export function IngredientForm({
           className={styles.row}
         />
         <SettingRow
-          label="소비 기한"
+          label="소비기한"
           value={draft.expirationDate ? formatExpiry(draft.expirationDate) : undefined}
           onClick={() => setSheet("expiry")}
           className={styles.row}
@@ -358,7 +358,7 @@ const SKELETON_LABELS = [
   "재료명",
   "카테고리",
   "보관 위치",
-  "소비 기한",
+  "소비기한",
   "재료 가격",
   "재료 수량",
 ] as const;

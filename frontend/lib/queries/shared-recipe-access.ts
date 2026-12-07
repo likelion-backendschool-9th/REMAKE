@@ -2,7 +2,7 @@ import type { ApiError } from "@/lib/api/errors";
 import { isApiError } from "@/lib/api/errors";
 
 export const HIDDEN_SHARED_RECIPE_MESSAGE =
-  "운영자가 숨긴 공유 글입니다. 이 글은 수정하거나 삭제할 수 없습니다.";
+  "운영자가 숨긴 공유 글이에요. 이 글은 수정하거나 삭제할 수 없어요.";
 
 /** 일반 FORBIDDEN(운영자 권한 등)을 숨김 글로 추정하지 않는다. */
 export function isHiddenSharedRecipeError(error: unknown): error is ApiError {

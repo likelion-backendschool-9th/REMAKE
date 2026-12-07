@@ -68,7 +68,7 @@ export function MealSlotRow({
           <IconButton
             icon={<MenuDotsVerticalIcon />}
             iconSize={24}
-            label={`${slot.title} 더보기`}
+            label={`${slot.title} 더 보기`}
             onClick={onMore}
             disabled={isMoreDisabled}
             className={styles.more}

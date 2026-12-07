@@ -242,7 +242,7 @@ export const SAMPLE_CUSTOM_DEFAULTS: CustomRecipeDefaults = {
     },
     {
       id: 6,
-      name: "마르까네 치즈",
+      name: "마스카르포네 치즈",
       categoryCode: "DAIRY_EGG",
       storage: "FRIDGE",
       amount: 200,

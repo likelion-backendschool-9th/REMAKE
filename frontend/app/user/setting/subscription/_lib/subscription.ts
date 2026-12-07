@@ -44,7 +44,7 @@ export const BENEFITS = [
     name: "프리미엄",
     highlight: "PLUS",
     description:
-      "하루 2회만 가능했던 나만의 맞춤 레시피 추천,\n이제 하루 최대 4회까지 더 풍성하게 받아볼 수 있습니다",
+      "하루 2회만 가능했던 나만의 맞춤 레시피 추천,\n이제 하루 최대 4회까지 더 풍성하게 받아볼 수 있어요",
   },
   {
     image: "/images/subscription/benefit-meal-plan.png",
@@ -53,7 +53,7 @@ export const BENEFITS = [
     name: "맥스",
     highlight: "MENUS",
     description:
-      "월 1회(최대 5일) 제공되던 식단 관리에서 벗어나,\n매주 7일 치 맞춤 식단표를 월 4회까지 자유롭게 생성할 수 있습니다",
+      "월 1회(최대 5일) 제공되던 식단 관리에서 벗어나,\n매주 7일 치 맞춤 식단표를 월 4회까지 자유롭게 생성할 수 있어요",
   },
 ] as const;
 

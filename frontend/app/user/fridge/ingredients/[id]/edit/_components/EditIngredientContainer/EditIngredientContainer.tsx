@@ -336,7 +336,7 @@ function EditIngredientBody({
         onClose={() => setIsDeleteOpen(false)}
         onConfirm={handleDelete}
         title="재료 삭제"
-        message={`삭제한 재료는 되돌릴 수 없습니다. ${ingredient.name}을(를) 냉장고에서 삭제하시겠습니까?`}
+        message={`삭제한 재료는 되돌릴 수 없어요. ${ingredient.name}을(를) 냉장고에서 삭제할까요?`}
         confirmLabel="삭제"
         tone="danger"
       />

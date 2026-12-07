@@ -56,7 +56,7 @@ export function HouseholdContainer({
 
   return (
     <QuestionLayout
-      title="가구원 수를 알려주세요!"
+      title="가구원 수를 알려 주세요!"
       footer={
         <Button type="submit" form={FORM_ID} disabled={!isValid}>
           다음
@@ -68,7 +68,7 @@ export function HouseholdContainer({
           field={register("householdSize")}
           value={value}
           placeholder="가구원 수를 작성해 주세요"
-          helperText="정확한 인원 수에 따라 레시피의 정확도가 올라갑니다"
+          helperText="정확한 인원수에 따라 레시피의 정확도가 올라가요"
         />
       </form>
     </QuestionLayout>
