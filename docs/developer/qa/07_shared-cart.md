@@ -123,9 +123,9 @@ v3에서 사라진 것: 닉네임·작성자 표시, 사진 여러 장, 공유 �
 | SHARE-18 | shared_detail · 52 | 공유 레시피(재료 4개, 내 냉장고에 2개 있음) | 공유 상세 열기 | 사진·제목·깃발·"재료 준비·N인분·N분"·재료(`name`·`amount`·`unit`·`have`)·단계·Tips·하트+저장 수·"레시피 저장". **내게 없는 재료는 빨간 테두리**(`have` false). 소비기한이 지난 재료·물 보유 판정 규칙을 확인(#214 수정 사항). 이벤트 `shared_recipe_viewed`(`view_from`·`rank_bucket`) | A, E, V | 확정 | P0 | #86, E70 |
 | SHARE-19 | 52 | 숨김(HIDDEN)·없는 글 | 상세 | 정책 비활성·미정리 숨김 글만 작성자 상세 조회·삭제를 허용(imageUrl=null, canDelete=true). 정책 활성화 또는 정리 후 본인 상세는 내용 없는 403 FORBIDDEN과 canEdit/canDelete=false 안내. 타인·없는 글·DELETED는 404 SHARED_RECIPE_NOT_FOUND. SHARE-DEL-02와 함께 검증 | A | BE 구현 / #230 확정 | P0 | #296 |
 | SHARE-20 | 52 | 내가 공유한 글 | 상세 | 내 글이어도 같은 화면(작성자 표시 없음). 저장 수·`saved` 값 확인 | A | 확정 | P1 | |
-| SHARE-21 | 53 · shared_detail | 내가 저장하지 않은 공유 글(내게 없는 재료 3개) | 하트 또는 "레시피 저장" | 200 `{saveCount: +1, saved: true, cartAddedCount: 3}`. **사본이 아니라 원본**을 내 저장 목록에 넣는다(`saved_recipes.shared_recipe_id`). 내게 없는 재료는 장바구니로(CART-02). 이벤트 `recipe_saved`(`save_source`=shared, `shared_recipe_id`=그 글) | A, D, V | 확정 | P0 | #86, E44 |
+| SHARE-21 | 53 · shared_detail | 내가 저장하지 않은 공유 글(내게 없는 재료 3개) | "레시피 저장"(하트는 눌러도 저장되지 않음) | 200 `{saveCount: +1, saved: true, cartAddedCount: 3}`. **사본이 아니라 원본**을 내 저장 목록에 넣는다(`saved_recipes.shared_recipe_id`). 내게 없는 재료는 장바구니로(CART-02). 하트가 그라데이션으로 차고 화면 가운데 하트 버스트가 한 번 나온다. 이벤트 `recipe_saved`(`save_source`=shared, `shared_recipe_id`=그 글) | A, D, V | 확정 | P0 | #86, E44 |
 | SHARE-22 | 53 | 이미 저장한 글 | 다시 저장(PUT) | 같은 결과, 저장 수가 늘지 않고 새 담기 없음(멱등) | A | 확정 | P0 | |
-| SHARE-23 | 54 | 저장한 글 | 하트를 다시 눌러 취소 | 200 `{saveCount, saved:false, cartRemovedCount}`. 저장 수는 취소 후 실제 값이며 음수가 아니다. 해당 원본의 본인 장바구니도 삭제한다(#558). 지운 행이 있으면 "레시피와 연결된 장바구니 재료를 삭제했어요" 토스트, 0건이면 토스트 없음(남은 "담았어요" 토스트도 내려감, #559) | A, E, V | 확정 | P0 | CART-11, E45 |
+| SHARE-23 | 54 | 저장한 글 | "저장 해제"를 눌러 취소 | 200 `{saveCount, saved:false, cartRemovedCount}`. 저장 수는 취소 후 실제 값이며 음수가 아니다. 해당 원본의 본인 장바구니도 삭제한다(#558). 지운 행이 있으면 "레시피와 연결된 장바구니 재료를 삭제했어요" 토스트, 0건이면 토스트 없음(남은 "담았어요" 토스트도 내려감, #559) | A, E, V | 확정 | P0 | CART-11, E45 |
 | SHARE-24 | 53, 54 | 숨김·없는 글 | 저장·취소 | 404 `SHARED_RECIPE_NOT_FOUND` | A | 확정 | P0 | |
 | SHARE-25 | 53 | 두 사용자가 같은 글을 동시에 저장 | 동시 요청 | `saveCount`가 정확히 +2(경쟁으로 +1이 되지 않는다) | A, D | 확인 | P0 | ING-43 유형 |
 | SHARE-26 | 53, 54 | 같은 사용자가 저장·취소를 빠르게 연타 | 동시 요청 | 최종 상태와 `saveCount`가 어긋나지 않는다(음수 없음) | A, D | 확인 | P1 | |
