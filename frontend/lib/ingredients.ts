@@ -62,9 +62,27 @@ export const FRIDGE_UNITS = {
 
 export type FridgeUnit = keyof typeof FRIDGE_UNITS;
 
-/** 600, "G" → "600g" / 1, "BUNCH" → "1단" */
+/** g·ml을 보일 때 바꿀 큰 단위(1000g = 1kg, 1000ml = 1L) */
+const LARGER_UNITS: Partial<Record<FridgeUnit, FridgeUnit>> = { G: "KG", ML: "L" };
+
+/**
+ * 보일 수량과 단위. 1000 이상인 정수 g·ml은 kg·L로 바꾼다(1500g → 1.5kg, 사용자 결정 12/7).
+ * 보이는 것만 바꾸고 저장 단위는 그대로다(서버가 재료명으로 정함). 소수가 있는 g·ml(1234.5g)은
+ * kg으로 바꾸면 소수점 아래 3자리를 넘어 값이 잘리므로 그대로 둔다
+ */
+export function toShownAmount(
+  amount: number,
+  unit: FridgeUnit,
+): { amount: number; unit: FridgeUnit } {
+  const larger = LARGER_UNITS[unit];
+  if (!larger || amount < 1000 || !Number.isInteger(amount)) return { amount, unit };
+  return { amount: amount / 1000, unit: larger };
+}
+
+/** 600, "G" → "600g" / 1500, "G" → "1.5kg" / 1, "BUNCH" → "1단" */
 export function formatAmount(amount: number, unit: FridgeUnit): string {
-  return `${amount}${FRIDGE_UNITS[unit].label}`;
+  const shown = toShownAmount(amount, unit);
+  return `${shown.amount}${FRIDGE_UNITS[shown.unit].label}`;
 }
 
 /** 레시피·장바구니 단위 14개 이름(domain-rules "Units"). 냉장고 단위 9개 + 계량 단위 5개 */

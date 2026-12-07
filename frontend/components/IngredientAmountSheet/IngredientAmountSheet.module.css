@@ -12,6 +12,13 @@
   gap: 0.3125rem var(--space-10);
 }
 
+/* 1000 이상인 g·ml을 kg·L로 바꿔 보인 양(= 1.5kg). 피그마에 없어 안내와 같은 글자에 본문 색으로 쓴다(사용자 결정 12/7) */
+.shownAmount {
+  margin: 0;
+  color: var(--color-text-body);
+  font: var(--font-content);
+}
+
 /* 안내: Remake/content-regular·text/assist. 영수증은 구매한 총 무게·용량 안내가 한 줄 더 있다 */
 .notes {
   display: flex;
