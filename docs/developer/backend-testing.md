@@ -84,7 +84,7 @@ class IngredientApiTest extends IntegrationTestSupport {
 
 ## 기준 데이터
 
-- 기준 데이터(재료 카테고리, 재료 사전)는 Flyway 마이그레이션으로만 넣는다. 알레르기는 칩 코드 19개(`allergen_code`)이고 재료 사전 행이 아니다. 그 테이블은 `IntegrationTestSupport.REFERENCE_TABLES`에 적혀 있고, `TestDatabase`는 이 테이블을 비우지 않는다.
+- 기준 데이터(재료 카테고리, 재료 사전, 재료 계량 환산표)는 Flyway 마이그레이션으로만 넣는다. 알레르기는 칩 코드 19개(`allergen_code`)이고 재료 사전 행이 아니다. 그 테이블은 `IntegrationTestSupport.REFERENCE_TABLES`에 적혀 있고, `TestDatabase`는 이 테이블을 비우지 않는다.
 - 마이그레이션으로 기준 데이터 테이블을 추가하면 같은 PR에서 이 목록에도 추가한다. 빠뜨리면 앱이 뜰 때 `앱이 뜬 직후 행이 있는 테이블: [...]`로 실패한다.
 - 테이블을 비울 때 `CASCADE`를 붙이지 않는다. `cannot truncate a table referenced in a foreign key constraint`로 실패하면 기준 데이터 테이블이 사용자 데이터를 참조하고 있는 것이다. 스키마를 고친다.
 - 서버는 재료 사전을 메모리에 캐시한다(#620, `IngredientCatalogCache`). 이미지 경로처럼 사전 행을 JDBC로 꼭 바꿔야 하는 테스트는 바꾼 직후 `clearIngredientCatalogCache()`를 부르고, 테스트가 끝나기 전에 원래 값으로 되돌린다. 부르지 않으면 바꾼 값이 보이지 않고, 되돌리지 않으면 `TestDatabase`가 그 테스트를 실패시킨다. `IntegrationTestSupport.cleanUp`은 테스트마다 캐시를 비운다.

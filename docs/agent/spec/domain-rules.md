@@ -64,6 +64,8 @@ Source: PRD v4 and policy doc v4 (Figma-based, 2026-11-22; Korean, kept in Notio
 | PINCH | 꼬집 | small | - | no | yes |
 | TO_TASTE | 약간 | small (no amount) | - | no | yes |
 
+- Volume ↔ weight (#610, decided in #588): only for catalog ingredients with a grams-per-ml value (`ingredient_volume_weights`, ERD table 37; first values 고춧가루 0.5, 다진마늘 0.8). The result is an approximation (10–20% by spoon, grain and how it is filled). Without a value, volume and weight stay different kinds. Each feature connects it separately (cart #632/#633, cook deduction, meal-plan allocation); until connected, the feature keeps its current behavior.
+
 - **The server picks the unit from the ingredient name** (the internal `ingredient_catalog` dictionary, see [`../erd.md`](../erd.md) table 26). The user never chooses a unit. The unit is decided in this order (#145): the name equals a dictionary name exactly; otherwise the longest dictionary name (two characters or more, same category) contained in the name; otherwise `EA`. A unit printed on a receipt does not override it. Cart-to-fridge transfer is the quantity-preservation exception recorded in section 7; it does not call the name resolver.
 - Packaging words (봉지, 캔, 병, 통) map to PACK; counting words (마리, 알, 모, 포기) map to EA.
 - Deduction converts automatically only within the same kind (weight↔weight, volume↔volume with measures in ml). Different kinds need the user to confirm the amount. PINCH and TO_TASTE are never deducted.
@@ -252,8 +254,8 @@ Used by the fridge filter, spending-pattern ratios, expiry estimation (receipts 
 - Text: "OO의 소비기한이 얼마 남지 않았어요. 제품의 포장지에서 사용 기한을 확인해 주세요", "기한이 지난 재료 N개가 있어요. 냉장고를 확인해 주세요". Meal plans (section 5): "11월 24일부터 5일치 식단표가 완성됐어요" (proposal), "식단표를 만들지 못했어요. 잠시 후 다시 만들어 주세요. 생성 횟수는 차감되지 않았어요", "냉장고 재료가 부족해 식단표를 만들지 못했어요. 생성 횟수는 차감되지 않았어요".
 - **In-app only** (top banner, notification screen, and the short meal-plan result toast while a generation watch is active). No device push.
 - Banner: at the top of every tab screen. Shows the latest notification text and a red unread count. When there are 2+ unread messages, the banner rotates through up to 5 newest unread texts with a vertical fade (API 43 `unreadMessages`). Tap opens the notification screen. Summary API 43 also returns `latestId`/`latestType`/`latestMealPlanId` so the meal-plan watch can detect completion/failure without parsing message text.
-- Screen: grouped by 오늘, 1일 전, 2일 전. Expiry items have no tap action; meal-plan items open p5 at the plan's start date (completed) or the meal-plan setup screen (failed). Items already read before this visit (API 44 `read`) show their dot and text in text/disabled gray; unread ones stay dark (user decision 2026-12-06, Figma p6-알람). Known limit: the first page marks every unread item as read, so unread items on later pages also arrive as read (follow-up #635).
-- Opening the screen marks all as read. No per-item or mark-all button.
+- Screen: grouped by 오늘, 1일 전, 2일 전. Expiry items have no tap action; meal-plan items open p5 at the plan's start date (completed) or the meal-plan setup screen (failed). Across all pages, items read before this visit (API 44 `read`) show their dot and text in text/disabled gray; items unread at opening stay dark until the next visit (Figma p6-알람, #635).
+- The first page issues the server's `openedAt` and marks all items that arrived by then as read. Later pages use the same `openedAt` without marking items as read. Items that arrive while scrolling stay unread and appear on the next opening. No per-item or mark-all button.
 - Empty state: "현재 알림이 없어요" (p6-알람-빈 리스트).
 - Expiry soon: each ingredient expiring today to 3 days later (D-3 to D-DAY) gets one notification per day during that period. D-DAY is "danger" on the fridge screen but "soon" in notifications, on purpose.
 - Expired: one notification per day with the count. The expired event fires once, when first found.

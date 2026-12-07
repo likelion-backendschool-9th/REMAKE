@@ -13,7 +13,7 @@ Use hexagonal architecture. Group code by feature, and give every feature folder
 
 ```
 com.remake
-├── user / auth / subscription / ingredient / receipt / recipe / mealplan / cart / share / quota / notification / event / admin
+├── user / auth / subscription / ingredient / receipt / recipe / mealplan / cart / share / quota / notification / event / monitoring
 │   ├── domain                  Core objects and rules (no Spring, no JPA)
 │   ├── application
 │   │   ├── port
@@ -42,16 +42,16 @@ Feature folders and tables (ERD v4):
 | `user` | users, user_excluded_ingredients, account_deletion_requests |
 | `auth` | refresh_tokens, test_satisfaction_scores, test_satisfaction_reviews, test_bug_reports |
 | `subscription` | subscriptions, subscription_payments |
-| `ingredient` | ingredient_categories, ingredient_catalog, ingredients, ingredient_logs |
+| `ingredient` | ingredient_categories, ingredient_catalog, ingredient_volume_weights, ingredients, ingredient_logs |
 | `receipt` | receipts, receipt_items |
 | `recipe` | recipes, recipe_ingredients, recipe_steps, saved_recipes |
 | `mealplan` | meal_plans, meal_plan_slots |
 | `cart` | cart_items |
-| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items |
+| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items, user_sanctions (reports handling) |
 | `quota` | usage_logs, generation_quota_grants |
 | `notification` | notifications |
 | `event` | events |
-| `admin` | user_sanctions (operator page, 11/26). Admin APIs 61-71 call each feature's UseCase for the other tables (reports, grants, events) |
+| `monitoring` | None (no tables of its own). Operations monitoring: dashboard, metrics, funnels, and event search. Aggregates by calling other features' `UseCase`s |
 
 Rules:
 
@@ -69,6 +69,27 @@ Rules:
 - Reference another feature's data by ID only, such as `Long ingredientId`, in both domain objects and JPA entities. Do not create JPA associations (`@ManyToOne`, etc.) to another feature's entities. Keep the DB foreign keys.
 - Another feature's domain enums (fixed value lists such as `IngredientUnit` and `StorageLocation` in `ingredient/domain`) may be imported directly. The `UseCase` rule applies to reading and writing data, not to value types. Keep each enum in the feature that owns the values; do not move it to `global`.
 - Within one feature, compose objects and use JPA associations freely. Example: `Recipe` and `RecipeStep`.
+
+### Package boundaries (`global/security`, `auth`, `user`, `monitoring`)
+
+Top-level packages are split by business feature (domain), not by user role (`admin`, `user`). Admin-only APIs therefore live in the domain they belong to, not in a role package: report handling and weekly rewards in `share`, member management in `user`, operations metrics in `monitoring`. Keep cross-cutting security, login lifecycle, member/account data, and operations aggregation clearly separated:
+
+| Package | Responsibility | Out of scope |
+|---|---|---|
+| `global/security` | HTTP-layer security infrastructure: Spring Security config, JWT parsing/validation filter, account-ban filter, `/public` · `/user` · `/admin` path authorization | Domain business rules, token persistence |
+| `auth` | Login and token lifecycle: social OAuth login, test-account login, access/refresh token issuance, rotation, and logout *(temporary usability-test survey/bug-report endpoints live here alongside test-account login and are scheduled for cleanup after the 2nd test)* | User profile settings, account deletion |
+| `user` | Not a "general user role" package. It is the member/account/profile domain that owns the `users` table: profile, preferences, onboarding, excluded allergens, account deletion (email verification, social unlink), and member lookup/management `UseCase`s (including admin member endpoints bound directly to user data) | OAuth login flow, cross-domain operations aggregation |
+| `monitoring` | Operations monitoring (dashboard, metrics, funnels, event search). It combines other domains' `UseCase`s (reports in `share`, quota grants in `quota`, events in `event`, members in `user`) to aggregate operations metrics. No tables of its own | Direct access to other features' repositories |
+
+Naming rules to avoid duplicates:
+
+- Add a domain identifier to generic names that can collide as Spring Bean names or OpenAPI global schema names (`Controller`, `Service`, `PersistenceAdapter`, etc.), e.g. `MonitoringController`, `MonitoringService`.
+- Do not mechanically prefix a package or role name (`Admin`, etc.) to domain objects and DTOs whose meaning is already unique (`TimeRange`, `DashboardResponse`, `FunnelsResponse`, etc.).
+- If a DTO name was changed but the public OpenAPI schema name must stay the same, pin it with `@Schema(name = "...")`.
+
+`.gitkeep` rule:
+
+- Keep `.gitkeep` only in genuinely empty placeholder folders; remove `.gitkeep` once a `.java` file exists in the folder.
 
 ### Folders created only where needed
 
@@ -191,6 +212,7 @@ On failure, every API returns this shape. Include `fieldErrors` (`{ field, messa
 - Account ban ends subscription (#547): when report handling (API 67) saves an `ACCOUNT_BAN`, call `EndSubscriptionForAccountBanUseCase` in the same transaction so ACTIVE/CANCELED subscriptions become ENDED (clear `billing_key`, `users.plan` BASIC). Judge 7-day unused refund eligibility in that transaction, but run Toss cancel and E89/E88 only after commit (`@TransactionalEventListener(AFTER_COMMIT)`) so a rolled-back report handling cannot leave a refund without a ban, and so advisory/`users` locks are not held during the HTTP call. Eligible + Toss success → E89 only; otherwise E88 `account_banned` (Toss failure also logs for a manual refund). The share feature calls the subscription UseCase only (not subscription ports).
 - Account-ban lookup cache (#549): `CheckUserSanctionUseCase.isAccountSuspended` keeps a per-member result in server memory (`AccountBanStatusCache`, TTL 30s) with the sanction `ends_at` so expiry can clear the ban before TTL. Production is one server (same as the rate limiter); during blue-green each slot has its own map. After an admin saves a new `ACCOUNT_BAN`, evict that member's entry on commit (`evictAccountBanCache`). Do not cache `SHARE_BAN` this way. Integration tests clear the map in `IntegrationTestSupport.cleanUp` (member ids restart after DB truncate).
 - Ingredient catalog cache (#620): `IngredientCatalogPersistenceAdapter` reads the whole `ingredient_catalog` once on first use and serves every `LoadIngredientCatalogPort` lookup from server memory (`IngredientCatalogCache`, no TTL). The catalog changes only through Flyway migrations, and a deploy restarts the server, so the next lookup reads the new rows. Production is one server; during blue-green each slot has its own copy. Do not add code that changes the catalog at runtime. Integration tests clear it in `IntegrationTestSupport.cleanUp`; a test that updates `ingredient_catalog` with JDBC calls `clearIngredientCatalogCache()` right after the update.
+- Ingredient volume weight cache (#610): `IngredientVolumeWeightPersistenceAdapter` reads the whole `ingredient_volume_weights` once on first use and keeps it in server memory with no TTL, for the same reasons as the catalog cache. A deploy restarts the server, so the next lookup reads new migration values. Tests never change it (reference data).
 - There is no `Idempotency-Key` header and no duplicate-request key table. The frontend disables buttons such as register and deduct until the request ends.
 - Authentication is decided in [#42](https://github.com/likelion-backendschool-9th/REMAKE/issues/42) (option A): the access (30 min) and refresh (14 d) JWTs are both HttpOnly cookies (`Secure; SameSite=Lax`). Read the token from the cookie, not the `Authorization` header. Login and refresh responses do not include `accessToken`.
 
@@ -231,6 +253,13 @@ Build new APIs by following the ingredient category list (`GET /api/v1/user/ingr
 - List rows that show a recipe (saved list 33, meal plan 40·42, shared 49·50) build `ingredientSummary` and `extraIngredientCount` with `IngredientSummary.of` (`recipe/domain`): the first 3 ingredient names in recipe order joined with `" · "`, plus the count of the rest (the screen shows "+N", hidden when 0). Water, `PINCH`, and `TO_TASTE` lines count like any other (recipe area owner's decision, Figma p4.1 and p4.1.4). Other features read recipe rows through `GetRecipeListItemsUseCase` (title, summary, favorite by recipe ID list). The sharing area reads summaries of other users' public recipes in one call through `GetRecipeIngredientSummariesUseCase` (recipe ID list → `IngredientSummary` per ID). It does not check visibility: the caller passes only the original recipe IDs of VISIBLE shared posts.
 - Saved list `AVAILABLE` ("바로 가능"): every ingredient except water has a non-expired fridge ingredient with the same name. Amounts are not compared until unit conversion (#63). Compare by name because a saved shared recipe points at another user's fridge IDs.
 - Unit conversion lives only in `UnitConversion` (`recipe/domain`, #63): weight↔weight, volume↔volume (TBSP 15 ml, TSP 5 ml, CUP 200 ml), count units only with the same unit, `PINCH`/`TO_TASTE` never; results are rounded to 3 decimals. Meal-plan allocation (`StockUnits`) and cart → fridge (`CartFridgeQuantity`) use it too. Do not add another conversion table.
+- Volume ↔ weight conversion contract (#610, decided in #588): only `UnitConversion.convertWithGramsPerMl(amount, from, to, gramsPerMl)` converts volume (ML, L, TBSP, TSP, CUP) to weight (G, KG) or back. Get `gramsPerMl` from `GetIngredientVolumeWeightUseCase` (exact catalog name, `ingredient_volume_weights`, ERD table 37); never hard-code per-ingredient values.
+  - The existing `convert` does not change and never uses grams per ml.
+  - Same kind: the same value as `convert`, `approximate=false`.
+  - Volume ↔ weight with a value: `amount × factor(from) × gramsPerMl ÷ factor(to)` (weight → volume divides by `gramsPerMl`), `approximate=true`. Example: 0.5 g/ml, 2 TBSP → 30 ml → 15 g.
+  - No value (null or ≤ 0), count units, `PINCH`/`TO_TASTE`, or a null amount: empty, like `convert`. Callers keep their current behavior for a different kind of unit.
+  - Rounding: one division at the end, 3 decimals, `HALF_UP`, the same scale as fridge amounts. No rounding in between.
+  - Return type `ConvertedAmount(amount, approximate)`. Show approximate results as approximate on screens; cook deduction lets the user confirm the amount.
 - Cook preview (31) pairs each recipe line with my non-expired fridge ingredient of the same name, the one expiring first. It skips water, `PINCH`, `TO_TASTE`, and lines without an amount. The amount is converted to the fridge unit and capped at the remaining amount; when the kinds differ (1 EA ↔ 300 g, a receipt `PACK` stock ↔ g, #145) it is `null` and the user decides. Cook (32) deducts through `ConsumeIngredientUseCase` (via `COOK`, which emits E25), all or nothing, and marks today's meal slot through `MarkMealSlotCookedUseCase`. If the slot was deleted or now holds another recipe (delete, overwrite, replace), it only skips the mark; the cook still succeeds (recipe area owner's decision).
 - Each `recipe_ingredients` line stores `category_code` (V28, #76) so missing ingredients can go to the cart. `GeneratedRecipeValidator` decides it: catalog exact name match, else the line's fridge ingredient category, else the AI's pick (one of the 12 codes, `ETC` when unsure); an invalid AI code leaves it empty. Saving my recipe (34) passes the supplemented lines missing from my non-expired fridge to `AddCartItemsUseCase`; lines with no category and no catalog match are skipped, and the save still succeeds.
 - Meal-plan slot recipes (#91) use the same order: `MealPlanIngredientCategories` decides each line's category (catalog, then the line's fridge ingredient, then the AI's `categoryCode`) before saving. `MealPlanStockReader.normalizeFridgeLinks` runs on every AI slot before trimming: it drops other users' fridge IDs and links purchase lines back to my fridge ingredient with the same name, a convertible unit and a usable expiry. `MealPlanCartItems` turns a slot's missing ingredients (`SlotIngredient.isShortage`) into `CartAdditionCommand`s with the original `recipeId` and slot id; lines whose name matches a usable fridge ingredient, lines with no category, and names over 50 characters are skipped. Generation adds them in `MealPlanResultWriter`. Before a slot is deleted (41, 38 overwrite) or its recipe replaced (42), call `CleanUpMealPlanSlotCartItemsUseCase` with slot id → leaving recipe id: it deletes unchanged rows and unlinks edited rows and saved-recipe rows. Replace then adds the new recipe's rows, all in one transaction.

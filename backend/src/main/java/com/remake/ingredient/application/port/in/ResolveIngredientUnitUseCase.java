@@ -1,5 +1,7 @@
 package com.remake.ingredient.application.port.in;
 
+import java.util.List;
+
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.ingredient.domain.ResolvedIngredientUnit;
@@ -24,4 +26,9 @@ public interface ResolveIngredientUnitUseCase {
 	 * 재료 직접 추가·수정(API 15·16)이 쓰고, 영수증 스캔·등록이 쓸 기준이다(#642 후속).
 	 */
 	ResolvedIngredientUnit resolve(String name, IngredientCategoryCode categoryCode);
+
+	/** 같은 단위 정책을 여러 재료에 적용하고 입력 순서대로 반환한다. */
+	List<IngredientUnit> resolveUnits(List<UnitLookup> lookups);
+
+	record UnitLookup(String name, IngredientCategoryCode categoryCode) { }
 }
