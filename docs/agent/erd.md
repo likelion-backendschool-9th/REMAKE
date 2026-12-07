@@ -4,7 +4,7 @@
 
 2026-11-22 · 이준호. Source: Notion "ERD v4" (Figma-based, with a screen-evidence column). This file carries the same content for development; see the source for the Figma node evidence.
 
-- Tables documented here: **36** — the previous 34 plus two internal popular-ranking paging tables from #398. The original planning ERD has 26 tables; the inventory below includes subsequent additions.
+- Tables documented here: **37** — the previous 34, two internal popular-ranking paging tables from #398, and the ingredient volume weight table from #610. The original planning ERD has 26 tables; the inventory below includes subsequent additions.
 - 11/26, from the Figma "운영자 페이지" (operator page): added `user_sanctions`, report handling results (`result`, `handled_by`, `handled_at`), operator quota adjustments (`grant_type`, `reason`, `admin_id`), and the shared post status `DELETED`. The planning ERD counts 26 tables, 219 columns, and 42 relationships; it numbers `user_sanctions` 26, while this file keeps the repo numbering (30).
 - Notifications are in-app only (no device push).
 
@@ -12,7 +12,7 @@
 
 - **Types**: amounts `numeric(10,3)`, money `bigint` (KRW), time `timestamp` (Korea time, Java `LocalDateTime`), JSON `jsonb`.
 - **Time columns**: every row the app creates has `created_at` (`BaseCreatedEntity`). Only tables whose values change also have `updated_at` (`BaseTimeEntity`). The server `Clock` sets times; do not use `DEFAULT now()`. Exceptions: the internal shared-photo deletion queue uses `requested_at` rather than auditing columns (section 31); immutable ranking snapshot items have no time columns (section 36). Internal JDBC snapshot sessions store Clock-based `created_at` explicitly without a JPA base entity (section 35).
-- **Reference data**: `ingredient_categories` and `ingredient_catalog` are inserted only by Flyway migrations. Never edit a merged migration file; add a new numbered one.
+- **Reference data**: `ingredient_categories`, `ingredient_catalog` and `ingredient_volume_weights` are inserted only by Flyway migrations. Never edit a merged migration file; add a new numbered one.
   - Exception (#288): the meal-plan ingredient combination check data is not a table. `scripts/mfds/build_combination_check.py` builds it from the MFDS cooking recipe DB and writes `backend/src/main/resources/mfds/combination-check.json`; the backend reads the file at startup (a missing or broken file stops startup). The lists (caution, breakfast, groups, name fixes) are still being tuned before the deadline, and each change would otherwise need a new migration. The file also carries a copy of the `ingredient_catalog` names and categories (read from V5) so meal plans can match names without another feature's port; rerun the script when the catalog migration changes.
 - **Code values**: Appendix C. Enum names equal the code values.
 
@@ -56,6 +56,7 @@
 | 34 | `test_bug_reports` | Test bug reports | Bug reports testers send from the screen during the 1st and 2nd usability tests (severity, page, text). Test accounts only (#460) | 1 login/settings | 김재연 | 7 |
 | 35  | `shared_ranking_snapshots`         | Popular paging sessions          | Frozen week and search fingerprint, 24-hour retention                                                                                           | 7 sharing        | —      | 5       |
 | 36  | `shared_ranking_snapshot_items`    | Frozen popular order             | IDs and ranks without copied content                                                                                                            | 7 sharing        | —      | 4       |
+| 37 | `ingredient_volume_weights` | Ingredient volume weights | Grams per ml for catalog ingredients, used to convert TBSP/TSP/CUP/ml ↔ g/kg as an approximation (#610). Used only inside the server | 2 fridge | 김재연 | 3 |
 
 ## ERD diagram
 
@@ -110,6 +111,7 @@ erDiagram
   ingredients |o--o{ notifications : "ingredient_id"
   meal_plans |o--o{ notifications : "meal_plan_id"
   ingredient_categories ||--o{ ingredient_catalog : "category_id"
+  ingredient_catalog ||--o| ingredient_volume_weights : "catalog_id"
   users ||--o{ shared_ranking_snapshots : "user_id"
   shared_ranking_snapshots ||--o{ shared_ranking_snapshot_items : "snapshot_id"
   shared_recipes ||--o{ shared_ranking_snapshot_items : "shared_recipe_id"
@@ -412,6 +414,11 @@ erDiagram
     boolean is_common_exclusion
     varchar image_url
   }
+  ingredient_volume_weights {
+    bigint catalog_id PK,FK
+    numeric grams_per_ml
+    varchar source
+  }
   shared_ranking_snapshots {
     uuid id PK
     bigint user_id FK
@@ -529,6 +536,23 @@ One row per payment attempt: the first payment and each monthly auto-payment, su
 | `period_end` | date |  |  | no |  | End of the period (next billing date) |
 | `approved_at` | timestamp |  |  | yes |  | Approval time |
 | `created_at` | timestamp |  |  | no |  | Attempt time |
+
+#### `account_ban_refunds` (Account ban refund work)
+
+V47. Insert one row for each eligible refund in the same transaction as ending the subscription. The worker looks up the Toss order without storing a payment key. Withdrawal still deletes `subscription_payments`. Pending refund work is retained until the full refund has been confirmed.
+
+| Column | Type | Key | Ref | Null | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `order_id` | varchar(64) | PK | | no | | Toss order ID |
+| `user_id` | bigint | FK | users | no | | Internal member ID for the refund event |
+| `amount` | bigint | | | no | | Full refund amount in KRW, positive |
+| `subscribed_days` | bigint | | | no | | Subscription days at the time of the ban |
+| `created_at` | timestamp | | | no | | Time the work was recorded |
+| `next_attempt_at` | timestamp | | | yes | | Next attempt or claim expiry. NULL requires operator reconciliation |
+| `attempts` | integer | | | no | 0 | Number of claims |
+| `claim_id` | uuid | | | yes | | Current worker's claim token |
+
+The worker retries in five minutes after an upstream failure. It makes at most five cancellation attempts and always looks up Toss first, including when it checks the final ambiguous attempt. It stops automatic cancellation 14 days after enqueueing to stay within Toss's 15-day idempotency window. To reconcile, find rows where `next_attempt_at IS NULL` and check their `order_id` in Toss. If a full cancellation is already confirmed, or after operations completes the missing cancellation, set `next_attempt_at` to the current KST timestamp so the worker can confirm the result and remove the row. The worker emits E89 after confirmed success.
 
 ### 7. `ingredient_categories` (Ingredient categories, reference data)
 
@@ -1022,6 +1046,20 @@ Index: `created_at`. Create only when another page exists. Bind cursors to the o
 
 PK `(snapshot_id, rank_no)`; UNIQUE `(snapshot_id, shared_recipe_id)`. These are immutable session members, without auditing columns (like join rows). Read strictly after the cursor's frozen rank and join current VISIBLE posts; skip hidden/deleted rows and fill from later members. Do not reapply save eligibility or title search to an existing snapshot. Titles, image keys and recipe content are never copied. Latest paging uses a stateless created_at/id cursor and creates no snapshot rows.
 
+### 37. `ingredient_volume_weights` (Ingredient volume weights, #610)
+
+V48. Internal reference data: one "grams per ml" value per catalog ingredient, decided in #588 (option A) so that the cart, cook deduction and meal-plan allocation read the same value. Owner 김재연 (2 fridge). Not exposed by screens or APIs.
+
+| Column | Type | Key | Ref | Null | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `catalog_id` | bigint | PK, FK | ingredient_catalog | no |  | Catalog ingredient (one row per ingredient) |
+| `grams_per_ml` | numeric(5,3) |  |  | no |  | Grams per 1 ml, greater than 0. TBSP 15 ml, TSP 5 ml and CUP 200 ml are multiplied by it |
+| `source` | varchar(500) |  |  | no |  | Source and measuring condition (level measuring spoon) |
+
+- Values are inserted and changed only by new Flyway migrations. No version column, no time columns (reference data). Cart amounts that were already saved do not change when a value changes.
+- First values (V48): 고춧가루 0.5, 다진마늘 0.8. Sources: the #588 comment table (average of public measuring tables, 15 ml tablespoon).
+- Lookup: `GetIngredientVolumeWeightUseCase` (ingredient feature) finds the value by a name equal to a catalog name (stripped; no partial or similar match). No row means no conversion. Conversion rules: `UnitConversion.convertWithGramsPerMl` ([`backend-convention.md`](backend-convention.md)).
+
 ## Relationships
 
 | Parent | Child | Column | Relation | Parent optional | On parent delete |
@@ -1073,6 +1111,7 @@ PK `(snapshot_id, rank_no)`; UNIQUE `(snapshot_id, shared_recipe_id)`. These are
 | `ingredients` | `notifications` | ingredient_id | 1:N | yes | SET NULL |
 | `meal_plans` | `notifications` | meal_plan_id | 1:N | yes | SET NULL |
 | `ingredient_categories` | `ingredient_catalog` | category_id | 1:N | no | RESTRICT (reference data) |
+| `ingredient_catalog` | `ingredient_volume_weights` | catalog_id | 1:0..1 | no | RESTRICT (reference data) |
 | `users` | `user_sanctions` | user_id | 1:N | no | - (users rows are never deleted; see withdrawal) |
 | `users` | `user_sanctions` | admin_id | 1:N | no | - (users rows are never deleted) |
 | `shared_recipes` | `user_sanctions` | shared_recipe_id | 1:N | no | RESTRICT (shared posts stay with the DELETED status) |
@@ -1132,7 +1171,7 @@ These values appear on screens but have no column. They are computed from the so
 | Subscription start | Toss card registration -> the server issues a billingKey -> on first payment success create `subscriptions` (ACTIVE) and `subscription_payments` (DONE) and set `users.plan` = PREMIUM. If the first payment fails, do not create a subscription and do not insert a `subscription_payments` row (E85 only). Premium limits apply at once (recipes 4 per day, meal plans 4 this month and 7 days) |
 | Subscription renewal | Every early morning, charge ACTIVE subscriptions whose `next_billing_date` is on or before today with the billingKey. On success extend the period by a month (signup day-of-month anchor). On failure end the subscription at once (ENDED, clear `billing_key`, `users.plan` = BASIC); to subscribe again, register a card again (11/24 terms decision; resolves policy ch. 12 item 11) |
 | Subscription cancel | Cancel request sets `status` = CANCELED and `canceled_at`. PREMIUM stays until the day before the next billing date; on that date's early morning do not charge, set ENDED, clear `billing_key`, set `users.plan` = BASIC. Basic limits apply afterwards (counts already used this month still count) |
-| Report handling (operator) | Handle per post. Set all of the post's PENDING reports to DONE and record `result`, `handled_by`, `handled_at`. VIOLATION sets `shared_recipes.status` = HIDDEN and DELETED sets DELETED; both add one `user_sanctions` row at the next step (1st SHARE_BAN 7 days, 2nd SHARE_BAN 30 days, 3rd ACCOUNT_BAN 30 days, 4th ACCOUNT_BAN permanent). NO_ISSUE leaves the post and sanctions unchanged. No pending report -> 409 (already handled). Lock the author's `users` row while deciding the level (`UK(user_id + level)` is the last guard). A new sanction starts at the handling time, not after the previous one. After the 4th ban, VIOLATION and DELETED only change the post. Weekly rewards already granted are not taken back (11/26, PR #292 review) |
+| Report handling (operator) | Handle per post. Set all of the post's PENDING reports to DONE and record `result`, `handled_by`, `handled_at`. VIOLATION sets `shared_recipes.status` = HIDDEN and DELETED sets DELETED; both add one `user_sanctions` row at the next step (1st SHARE_BAN 7 days, 2nd SHARE_BAN 30 days, 3rd ACCOUNT_BAN 30 days, 4th ACCOUNT_BAN permanent). An ACCOUNT_BAN also ends any unfinished subscription at once (#547): 7-day unused → full refund (E89 only); otherwise ENDED with E88 account_banned (clear billing_key, users.plan BASIC). NO_ISSUE leaves the post and sanctions unchanged. No pending report -> 409 (already handled). Lock the author's `users` row while deciding the level (`UK(user_id + level)` is the last guard). A new sanction starts at the handling time, not after the previous one. After the 4th ban, VIOLATION and DELETED only change the post. Weekly rewards already granted are not taken back (11/26, PR #292 review) |
 | Generation count adjustment (operator) | An increase adds an ADMIN_ADJUST row (`remaining` = `amount`, valid one month). A decrease keeps a row with a negative `amount` and `remaining` 0, and subtracts from the remaining reward rows, nearest expiry first (cannot exceed the remaining reward) |
 | Ranking snapshot cleanup (#398) | Every hour at minute 15 KST, delete `shared_ranking_snapshots` with `created_at <= now - 24 hours`; FK cascade deletes items. Expired cursors are rejected even before cleanup. No event |
 | Common | Amounts `numeric(10,3)`, money `bigint` (KRW), time `timestamp` (Korea time), JSON `jsonb`. `created_at` on app-created rows except the photo queue (`requested_at`) and immutable snapshot items (no time column); `updated_at` only on tables whose values change |

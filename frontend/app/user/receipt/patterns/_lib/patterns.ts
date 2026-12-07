@@ -232,6 +232,23 @@ export const SAMPLE_DAILY_ITEMS: DailyItems = {
 /** 고른 날에 소비가 없는 상태(피그마 p3.4-소비 패턴-빈 리스트: 11월 17일) */
 export const SAMPLE_EMPTY_DAY: DailyItems = { date: "2026-11-17", totalAmount: 0, items: [] };
 
+/** 그 달 지출이 없는 상태(피그마 p3.4-소비 패턴-빈 달). 미리보기(app/dev)에서만 쓴다 */
+export const SAMPLE_EMPTY_MONTH: SpendingPattern = {
+  month: "2026-11",
+  totalAmount: 0,
+  averageDiffAmount: null,
+  discardedAmount: 0,
+  categories: [],
+  dailyTotals: [],
+};
+
+/** 빈 달에서 고른 날(피그마 11월 20일). 미리보기(app/dev)에서만 쓴다 */
+export const SAMPLE_EMPTY_MONTH_DAY: DailyItems = {
+  date: "2026-11-20",
+  totalAmount: 0,
+  items: [],
+};
+
 /** 마크업 확인용 값(피그마 p3.4.1-이번 달 버린 식재료와 같음). 미리보기(app/dev)에서만 쓴다 */
 export const SAMPLE_DISCARDED: DiscardedMonth = {
   month: "2026-11",

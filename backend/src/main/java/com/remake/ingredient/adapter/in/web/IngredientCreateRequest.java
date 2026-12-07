@@ -5,8 +5,10 @@ import java.time.LocalDate;
 
 import com.remake.ingredient.application.port.in.RegisterIngredientCommand;
 import com.remake.ingredient.domain.IngredientCategoryCode;
+import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.ingredient.domain.StorageLocation;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -18,6 +20,7 @@ import jakarta.validation.constraints.Size;
 /**
  * 재료 직접 추가 요청. 값 검사는 여기(Bean Validation)와 도메인 두 곳에서 하고, 여기서 막으면 fieldErrors가 붙는다.
  * 단위는 받지 않는다. 서버가 재료명과 카테고리로 정하고, 요청에 unit이 들어와도 읽지 않는다.
+ * 대신 화면이 수량과 함께 보여 준 단위(confirmedUnit)를 받아, 서버가 정한 단위와 다르면 저장하지 않고 거절한다(#607).
  */
 public record IngredientCreateRequest(
 		@NotBlank @Size(max = 50)
@@ -26,10 +29,12 @@ public record IngredientCreateRequest(
 		@NotNull StorageLocation storage,
 		@NotNull LocalDate expirationDate,
 		@NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 7, fraction = 3) BigDecimal amount,
-		@PositiveOrZero Long price) {
+		@PositiveOrZero Long price,
+		@Schema(nullable = true, description = "화면이 수량과 함께 보여 준 단위(API 14로 받은 값). 서버가 정한 단위와 다르면 INVALID_INPUT과 fieldErrors.confirmedUnit으로 거절합니다. 보내지 않으면 확인하지 않습니다.")
+		IngredientUnit confirmedUnit) {
 
 	public RegisterIngredientCommand toCommand(Long userId) {
 		return new RegisterIngredientCommand(userId, name, categoryCode, storage, expirationDate, null, amount,
-				null, price, null);
+				null, price, null, confirmedUnit);
 	}
 }

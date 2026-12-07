@@ -1,7 +1,9 @@
 package com.remake.recipe;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -101,6 +103,73 @@ class RecipeRegenerateAndDetailApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.saved").value(false))
 				.andExpect(jsonPath("$.favorite").value(false))
 				.andExpect(jsonPath("$.shareable").value(true));
+	}
+
+	@Test
+	void 상세의_재료_have는_냉장고_보유_여부를_공유_상세와_같은_규칙으로_돌려준다() throws Exception {
+		fridge("DAIRY_EGG", "계란");
+		createIngredient(userId, "SEASONING", "소금", TODAY.minusDays(1));
+		Recipe recipe = transactionTemplate.execute(status -> saveRecipePort.save(Recipe.create(userId,
+				RecipeSource.QUICK, "계란국", 2, 15, null, null,
+				List.of(new RecipeIngredient(null, "계란", new BigDecimal("2"), RecipeUnit.EA),
+						new RecipeIngredient(null, "대파", new BigDecimal("1"), RecipeUnit.EA),
+						new RecipeIngredient(null, "물", new BigDecimal("500"), RecipeUnit.ML),
+						new RecipeIngredient(null, "소금", null, RecipeUnit.TO_TASTE)),
+				List.of("끓인다."))));
+
+		mockMvc.perform(as(userId, get(URL + recipe.id())))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.ingredients[0].have").value(true))
+				.andExpect(jsonPath("$.ingredients[1].have").value(false))
+				.andExpect(jsonPath("$.ingredients[2].have").value(true))
+				.andExpect(jsonPath("$.ingredients[3].have").value(false));
+	}
+
+	@Test
+	void 상세의_재료_have는_남의_냉장고를_보지_않는다() throws Exception {
+		Recipe recipe = saveRecipe(userId, RecipeSource.QUICK, null);
+		createIngredient(createUser(), "DAIRY_EGG", "계란", TODAY.plusDays(5));
+
+		mockMvc.perform(as(userId, get(URL + recipe.id())))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.ingredients[0].have").value(false));
+	}
+
+	@Test
+	void 다시_받기_응답의_재료_have도_지금_냉장고_기준이다() throws Exception {
+		// 냉장고에 없는 재료(파)를 쓰려면 재료 보충이 켜져 있어야 한다(꺼져 있으면 재료 1개로는 NO_INGREDIENTS)
+		jdbcTemplate.update("UPDATE users SET recipe_supplement_enabled = true WHERE id = ?", userId);
+		Long egg = fridge("DAIRY_EGG", "재료 계란");
+		Recipe original = saveRecipe(userId, RecipeSource.QUICK, null);
+		when(geminiRecipeAdapter.generate(any())).thenReturn(new GeneratedRecipe("새 레시피", 20, null,
+				List.of(new GeneratedRecipe.Ingredient(egg, "재료 계란", BigDecimal.ONE, "EA"),
+						new GeneratedRecipe.Ingredient(null, "파", BigDecimal.ONE, "EA", "VEGETABLE")),
+				List.of("만든다.")));
+
+		mockMvc.perform(as(userId, post(URL + original.id() + "/regenerate")))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.ingredients[0].have").value(true))
+				.andExpect(jsonPath("$.ingredients[1].have").value(false));
+	}
+
+	@Test
+	void 다시_받기_뒤_보유_여부_조회가_실패해도_성공으로_응답하고_have만_비운다() throws Exception {
+		Long egg = fridge("DAIRY_EGG", "계란");
+		Long onion = fridge("VEGETABLE", "양파");
+		Recipe original = saveRecipe(userId, RecipeSource.QUICK, null);
+		when(geminiRecipeAdapter.generate(any())).thenReturn(aiRecipe(egg, onion));
+		doThrow(new IllegalStateException("조회 실패")).when(recipeIngredientHave).getHaveFlags(any(), any());
+
+		mockMvc.perform(as(userId, post(URL + original.id() + "/regenerate")))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.title").value("새 레시피"))
+				.andExpect(jsonPath("$.ingredients[0].have").value(nullValue()))
+				.andExpect(jsonPath("$.ingredients[1].have").value(nullValue()));
+
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM recipes WHERE user_id = ?", Integer.class,
+				userId)).as("응답한 새 레시피는 저장돼 있다").isEqualTo(2);
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM usage_logs WHERE user_id = ?", Integer.class,
+				userId)).as("횟수는 한 번만 쓴다").isEqualTo(1);
 	}
 
 	@Test

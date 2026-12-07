@@ -93,6 +93,8 @@ export function ShareRecipeContainer({
           ingredients: query.data.ingredients.map((item) => ({
             ...item,
             amount: item.amount ?? null,
+            // 생성·다시 받기 응답과 모양이 같아 타입상 null이 올 수 있다(상세 API 30은 항상 값이 있음)
+            have: item.have ?? undefined,
           })),
         }
       : undefined);

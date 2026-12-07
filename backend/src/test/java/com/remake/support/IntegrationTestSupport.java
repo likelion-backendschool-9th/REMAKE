@@ -55,6 +55,7 @@ import com.remake.mealplan.application.port.out.MealPlanJobQueuePort;
 import com.remake.receipt.adapter.out.ocr.GeminiReceiptTextAdapter;
 import com.remake.receipt.application.port.out.ReceiptImageStoragePort;
 import com.remake.recipe.adapter.out.ai.GeminiRecipeAdapter;
+import com.remake.recipe.application.port.in.GetRecipeIngredientHaveUseCase;
 import com.remake.user.adapter.out.mail.LoggingDeletionCodeMailAdapter;
 import com.remake.subscription.adapter.out.payment.TossPaymentsAdapter;
 import com.remake.user.domain.AuthProvider;
@@ -73,7 +74,8 @@ public abstract class IntegrationTestSupport {
 	 * 마이그레이션이 넣는 기준 데이터 테이블. 테스트가 비우지 않는다.
 	 * 기준 데이터를 넣는 마이그레이션을 만들면 같은 PR에서 여기에 추가한다. 빠뜨리면 앱이 뜰 때 TestDatabase가 알려 준다.
 	 */
-	static final Set<String> REFERENCE_TABLES = Set.of("ingredient_categories", "ingredient_catalog");
+	static final Set<String> REFERENCE_TABLES = Set.of("ingredient_categories", "ingredient_catalog",
+			"ingredient_volume_weights");
 
 	@TestConfiguration(proxyBeanMethods = false)
 	static class TestConfig {
@@ -182,6 +184,10 @@ public abstract class IntegrationTestSupport {
 	// 영수증 등록의 장바구니 자동 차감. 진짜 구현을 그대로 쓰되 일부 테스트가 실패를 끼워 넣어 롤백을 확인한다.
 	@MockitoSpyBean
 	protected CartDeductionService cartDeductionService;
+
+	// 레시피 재료 보유 여부. 진짜 구현을 그대로 쓰되, 생성·다시 받기 테스트가 조회 실패를 끼워 넣어 응답이 성공으로 남는지 확인한다.
+	@MockitoSpyBean
+	protected GetRecipeIngredientHaveUseCase recipeIngredientHave;
 
 	// 짧은 시간 과다 호출 제한 설정. test 프로필은 꺼 두고(application-test.yml) RateLimitApiTest만 enabled()를 stub해 켠다.
 	// 설정값을 테스트 클래스에서 바꾸면(@TestPropertySource) 앱이 하나 더 뜨므로 여기서 바꾼다.

@@ -4,7 +4,7 @@
 import { formatCookingTime, formatServings } from "@/lib/format";
 import { formatUnitAmount, type RecipeUnit, UNIT_LABELS } from "@/lib/ingredients";
 
-/** 레시피 재료 한 줄(API 30·52 ingredients[]). have는 공유 상세에서만 온다(없으면 빨간 테두리) */
+/** 레시피 재료 한 줄(API 28·29·30·52 ingredients[]). have가 false면 빨간 테두리(미리보기 값처럼 없으면 표시 안 함) */
 export type RecipeIngredient = {
   name: string;
   /** 양. 약간(TO_TASTE)처럼 양이 없으면 null */
@@ -95,11 +95,6 @@ export const SHARED_RECIPES_PATH = "/user/recipe/shared-recipes";
 /** 내 레시피 상세 주소(p4.1.1) */
 export function recipePath(recipeId: number): string {
   return `/user/recipe/recipes/${recipeId}`;
-}
-
-/** 생성·다시 받기 결과 주소(p4.1.3) */
-export function recipeResultPath(recipeId: number): string {
-  return `/user/recipe/results/${recipeId}`;
 }
 
 /** 공유 레시피 상세 주소(p4.1.4.1, 작성자면 p4.1.4.2) */

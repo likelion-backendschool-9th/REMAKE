@@ -4,7 +4,7 @@
 
 2026-11-22 · 이준호. 원본은 노션 "ERD v4"(피그마 기준, 화면 근거 칸 포함)이고, 이 문서는 그 내용을 개발용으로 옮긴 것이에요. 화면 근거(피그마 노드)는 원본에서 보세요.
 
-- 이 문서의 테이블은 **36개**예요. 기존 34개에 #398의 내부 인기 랭킹 페이징 세션·고정 항목 테이블 2개를 추가했어요. 원본 기획 ERD의 26개 테이블과 이후 확장 이력은 아래 목록을 따릅니다.
+- 이 문서의 테이블은 **37개**예요. 기존 34개에 #398의 내부 인기 랭킹 페이징 세션·고정 항목 테이블 2개와 #610의 재료 계량 환산표 1개를 추가했어요. 원본 기획 ERD의 26개 테이블과 이후 확장 이력은 아래 목록을 따릅니다.
 - 11/26 피그마 '운영자 페이지' 기준으로 `user_sanctions`를 추가하고, 신고 처리 결과(`result`·`handled_by`·`handled_at`), 운영자 횟수 조정(`grant_type`·`reason`·`admin_id`), 공유 글 `DELETED` 상태를 넣었어요. 기획 ERD는 테이블 26개·컬럼 219개·관계 42개로 세고 `user_sanctions`를 26번으로 매기지만, 이 문서는 레포 번호(30번)를 유지해요.
 - 알림은 앱 안에서만 보여요(휴대폰 푸시 없음).
 
@@ -12,7 +12,7 @@
 
 - **타입**: 수량 `numeric(10,3)`, 금액 `bigint`(원), 시각 `timestamp`(한국 시간, Java `LocalDateTime`), JSON `jsonb`.
 - **시각 컬럼**: 앱이 만드는 행은 모두 `created_at`을 가짐(`BaseCreatedEntity`). 값이 바뀌는 테이블만 `updated_at`도 가짐(`BaseTimeEntity`). 시각은 서버 `Clock`이 넣고 `DEFAULT now()`는 쓰지 않음. 예외로 내부 공유 사진 삭제 큐는 감사 컬럼 대신 `requested_at`을 사용함(31번). 불변 랭킹 스냅샷 항목은 시각 컬럼이 없음(36번). 내부 JDBC 스냅샷 세션은 JPA 공통 엔티티 없이 Clock 기준 `created_at`을 직접 저장함(35번).
-- **기준 데이터**: `ingredient_categories`, `ingredient_catalog`는 Flyway 마이그레이션으로만 넣음. 머지된 마이그레이션 파일은 고치지 않고 새 번호를 추가함.
+- **기준 데이터**: `ingredient_categories`, `ingredient_catalog`, `ingredient_volume_weights`는 Flyway 마이그레이션으로만 넣음. 머지된 마이그레이션 파일은 고치지 않고 새 번호를 추가함.
   - 예외(#288): 식단표 재료 조합 검사 데이터는 테이블이 아님. `scripts/mfds/build_combination_check.py`가 식약처 조리식품 레시피 DB로 만들어 `backend/src/main/resources/mfds/combination-check.json`에 쓰고, 백엔드는 앱이 켜질 때 이 파일을 읽음(파일이 없거나 망가지면 앱이 뜨지 않음). 목록(주의 재료·아침 재료·무리·이름 고침표)을 마감 전까지 다듬는 중이라, 테이블이면 고칠 때마다 새 마이그레이션이 필요하기 때문. 다른 기능의 포트 없이 이름을 맞추려고 `ingredient_catalog`의 이름·카테고리 사본(V5에서 읽음)도 파일에 들어 있음. 사전 마이그레이션이 바뀌면 스크립트를 다시 돌림.
 - **코드값**: 부록 C. enum 이름은 코드값과 같게.
 
@@ -56,6 +56,7 @@
 | 34 | `test_bug_reports` | 테스트 버그 신고 | 1·2차 사용성 테스트 중 테스터가 화면에서 보낸 버그 신고(심각도, 페이지, 내용). 테스트 계정만 저장(#460) | 1 로그인·설정 | 김재연 | 7 |
 | 35   | `shared_ranking_snapshots`         | 인기순 페이징 세션  | 고정 주차·검색 지문, 24시간 보관                                                                                        | 7 공유               | —      | 5       |
 | 36   | `shared_ranking_snapshot_items`    | 인기순 고정 목록    | 본문 사본 없이 ID·순위 보관                                                                                             | 7 공유               | —      | 4       |
+| 37 | `ingredient_volume_weights` | 재료 계량 환산표 | 사전 재료의 1ml당 g. 큰술·작은술·컵·ml ↔ g·kg 근사 환산에 씀(#610). 서버 안에서만 씀 | 2 냉장고 | 김재연 | 3 |
 
 ## 관계도
 
@@ -110,6 +111,7 @@ erDiagram
   ingredients |o--o{ notifications : "ingredient_id"
   meal_plans |o--o{ notifications : "meal_plan_id"
   ingredient_categories ||--o{ ingredient_catalog : "category_id"
+  ingredient_catalog ||--o| ingredient_volume_weights : "catalog_id"
   users ||--o{ shared_ranking_snapshots : "user_id"
   shared_ranking_snapshots ||--o{ shared_ranking_snapshot_items : "snapshot_id"
   shared_recipes ||--o{ shared_ranking_snapshot_items : "shared_recipe_id"
@@ -412,6 +414,11 @@ erDiagram
     boolean is_common_exclusion
     varchar image_url
   }
+  ingredient_volume_weights {
+    bigint catalog_id PK,FK
+    numeric grams_per_ml
+    varchar source
+  }
   shared_ranking_snapshots {
     uuid id PK
     bigint user_id FK
@@ -530,6 +537,23 @@ erDiagram
 | `period_end` | date |  |  | 아니오 |  | 이 결제로 쓰는 기간 끝(다음 결제일) |
 | `approved_at` | timestamp |  |  | 예 |  | 결제 승인 시각 |
 | `created_at` | timestamp |  |  | 아니오 |  | 결제 시도 시각 |
+
+#### `account_ban_refunds` 계정 정지 환불 작업
+
+V47. 구독을 끝내는 트랜잭션에서 환불 대상마다 한 행을 넣는다. 작업자는 결제 키를 저장하지 않고 토스 주문을 조회한다. 탈퇴 시 `subscription_payments`는 파기하고, 이미 접수한 환불 작업은 전액 환불이 확인될 때까지 보관한다.
+
+| 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `order_id` | varchar(64) | PK | | 아니오 | | 토스 주문 번호 |
+| `user_id` | bigint | FK | users | 아니오 | | 환불 이벤트에 쓰는 내부 회원 번호 |
+| `amount` | bigint | | | 아니오 | | 전액 환불 금액(원), 양수 |
+| `subscribed_days` | bigint | | | 아니오 | | 정지 시점의 구독 일수 |
+| `created_at` | timestamp | | | 아니오 | | 작업 저장 시각 |
+| `next_attempt_at` | timestamp | | | 예 | | 다음 시도 또는 선점 만료 시각. NULL이면 운영자 대사가 필요함 |
+| `attempts` | integer | | | 아니오 | 0 | 작업 선점 횟수 |
+| `claim_id` | uuid | | | 예 | | 현재 작업자의 선점 토큰 |
+
+토스 호출이 실패하면 5분 뒤 재시도한다. 최대 다섯 번 취소를 시도하며, 마지막 시도의 결과가 불명확할 때의 확인을 포함해 항상 토스 주문부터 조회한다. 토스의 멱등키 유효기간 15일을 넘기지 않도록 작업 등록 14일 뒤부터는 자동 취소를 중단한다. 대사가 필요하면 `next_attempt_at IS NULL`인 행의 `order_id`를 토스에서 조회한다. 이미 전액 취소됐거나 운영자가 누락된 취소를 처리한 뒤에는 `next_attempt_at`을 현재 KST 시각으로 지정해 작업자가 결과를 확인하고 행을 삭제하도록 한다. 전액 환불이 확인되면 작업자가 E89를 발행한다.
 
 ### 7. `ingredient_categories` 재료 카테고리
 
@@ -1022,6 +1046,20 @@ created_at 인덱스를 둬요. 다음 페이지가 있을 때만 만들고 curs
 
 PK는 (snapshot_id, rank_no), UNIQUE는 (snapshot_id, shared_recipe_id)예요. 변경하지 않는 세션 구성 행으로 조인 행처럼 감사 컬럼을 두지 않아요. cursor의 고정 순위 뒤에서 현재 VISIBLE 글만 조인하고 숨김·삭제 행은 건너뛰어 뒤의 항목으로 채워요. 기존 스냅샷에는 저장 자격·제목 검색을 재적용하지 않아요. 제목·사진 키·레시피 내용은 복사하지 않아요. 최신순은 상태를 저장하지 않는 created_at/id cursor를 사용하며 스냅샷 행을 만들지 않아요.
 
+### 37. `ingredient_volume_weights` 재료 계량 환산표 (#610)
+
+V48. 사전 재료마다 "1ml에 몇 g"(g/ml) 값 하나를 두는 내부 기준 데이터예요. 장바구니·요리 차감·식단표 배정이 같은 값을 읽도록 #588에서 정했어요(A안). 담당 김재연(2 냉장고). 화면·API로 노출하지 않아요.
+
+| 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `catalog_id` | bigint | PK, FK | ingredient_catalog | 아니오 |  | 사전 재료(재료당 1행) |
+| `grams_per_ml` | numeric(5,3) |  |  | 아니오 |  | 1ml당 g, 0보다 큼. 큰술 15ml·작은술 5ml·컵 200ml에 곱함 |
+| `source` | varchar(500) |  |  | 아니오 |  | 출처와 계량 조건(평평하게 깎아 담은 계량스푼) |
+
+- 값은 Flyway 마이그레이션으로만 넣고, 고칠 때도 새 마이그레이션을 추가해요. 버전 열과 시각 열은 두지 않아요(기준 데이터). 값을 고쳐도 장바구니에 이미 저장된 양은 바뀌지 않아요.
+- 첫 값(V48): 고춧가루 0.5, 다진마늘 0.8. 근거는 #588 댓글의 표(공개 계량표 평균, 15ml 큰술 기준)예요.
+- 조회: `GetIngredientVolumeWeightUseCase`(냉장고 기능)가 사전 이름과 정확히 같은 이름으로 찾아요(앞뒤 공백 무시, 부분·유사 일치 없음). 행이 없으면 바꾸지 않아요. 환산 규칙은 `UnitConversion.convertWithGramsPerMl`([`backend-convention.md`](backend-convention.md))을 따라요.
+
 ## 관계 목록
 
 | 부모 | 자식 | 연결 컬럼 | 관계 | 부모가 없어도 됨 | 부모 삭제 시 |
@@ -1073,6 +1111,7 @@ PK는 (snapshot_id, rank_no), UNIQUE는 (snapshot_id, shared_recipe_id)예요. �
 | `ingredients` | `notifications` | ingredient_id | 1:N | 예 | SET NULL |
 | `meal_plans` | `notifications` | meal_plan_id | 1:N | 예 | SET NULL |
 | `ingredient_categories` | `ingredient_catalog` | category_id | 1:N | 아니오 | RESTRICT(기준 데이터) |
+| `ingredient_catalog` | `ingredient_volume_weights` | catalog_id | 1:0..1 | 아니오 | RESTRICT(기준 데이터) |
 | `users` | `user_sanctions` | user_id | 1:N | 아니오 | -(users 행은 지우지 않음. 탈퇴 처리 참고) |
 | `users` | `user_sanctions` | admin_id | 1:N | 아니오 | -(users 행은 지우지 않음) |
 | `shared_recipes` | `user_sanctions` | shared_recipe_id | 1:N | 아니오 | RESTRICT(공유 글은 DELETED 상태로 남김) |
@@ -1132,7 +1171,7 @@ PK는 (snapshot_id, rank_no), UNIQUE는 (snapshot_id, shared_recipe_id)예요. �
 | 구독 시작 | 토스 카드 등록 → 서버가 billingKey 발급 → 첫 결제 성공하면 subscriptions(ACTIVE)·subscription_payments(DONE) 만들고 users.plan = PREMIUM. 첫 결제가 실패하면 구독을 만들지 않고 subscription_payments 행도 남기지 않음(E85로만 기록). 한도는 바로 구독 한도(레시피 하루 4회, 식단표 이번 달 4회·7일치) |
 | 구독 자동 연장 | 매일 새벽, next_billing_date가 오늘 이하인 ACTIVE 구독을 billingKey로 결제. 성공하면 기간을 한 달 늘림(가입일 일 앵커). 실패하면 구독을 바로 끝냄(ENDED, billing_key 비움, users.plan = BASIC). 다시 구독하려면 카드를 새로 등록(11/24 약관 결정, 정책 12장 11 해결) |
 | 구독 해지 | 해지 예약은 status = CANCELED, canceled_at 기록. 다음 결제일 전날까지 PREMIUM 유지, 다음 결제일 새벽에 결제하지 않고 ENDED·billing_key 비움·users.plan = BASIC. 그 뒤 한도는 일반 한도(이번 달 이미 쓴 횟수는 그대로 셈) |
-| 신고 처리(운영자) | 글 단위로 처리. 그 글의 PENDING 신고를 모두 DONE으로 하고 result·handled_by·handled_at 기록. VIOLATION이면 shared_recipes.status = HIDDEN, DELETED면 DELETED이고 둘 다 user_sanctions에 다음 단계 한 행(1차 SHARE_BAN 7일·2차 SHARE_BAN 30일·3차 ACCOUNT_BAN 30일·4차 ACCOUNT_BAN 영구). NO_ISSUE면 글·제재 그대로. 대기 신고가 없으면 409(이미 처리됨). 단계를 정할 때 작성자 users 행을 잠금(UK(user_id+level)은 마지막 안전장치). 새 제재는 처리 시각부터 시작(이전 제재에 이어 붙이지 않음). 4차 이후에는 VIOLATION·DELETED도 글만 바꿈. 이미 준 주간 보상은 회수하지 않음(11/26 PR #292 리뷰) |
+| 신고 처리(운영자) | 글 단위로 처리. 그 글의 PENDING 신고를 모두 DONE으로 하고 result·handled_by·handled_at 기록. VIOLATION이면 shared_recipes.status = HIDDEN, DELETED면 DELETED이고 둘 다 user_sanctions에 다음 단계 한 행(1차 SHARE_BAN 7일·2차 SHARE_BAN 30일·3차 ACCOUNT_BAN 30일·4차 ACCOUNT_BAN 영구). ACCOUNT_BAN이면 미종료 구독도 즉시 종료(#547): 결제 후 7일·혜택 미사용이면 전액 환불(E89만), 아니면 ENDED·billing_key 비움·users.plan BASIC·E88 account_banned. NO_ISSUE면 글·제재 그대로. 대기 신고가 없으면 409(이미 처리됨). 단계를 정할 때 작성자 users 행을 잠금(UK(user_id+level)은 마지막 안전장치). 새 제재는 처리 시각부터 시작(이전 제재에 이어 붙이지 않음). 4차 이후에는 VIOLATION·DELETED도 글만 바꿈. 이미 준 주간 보상은 회수하지 않음(11/26 PR #292 리뷰) |
 | 생성 횟수 조정(운영자) | 늘리면 ADMIN_ADJUST 행(remaining = amount, 한 달 유효). 줄이면 amount 음수·remaining 0 행을 남기고, 남은 보상 행에서 기한 가까운 것부터 뺌(남은 보상보다 많이 줄일 수 없음) |
 | 랭킹 스냅샷 정리(#398) | 매시 15분 KST에 `created_at <= 현재 시각 - 24시간`인 `shared_ranking_snapshots`를 삭제하고 FK cascade로 항목도 삭제. 정리 전에도 만료 cursor는 거부. 이벤트 없음 |
 | 공통 규칙 | 수량 numeric(10,3), 금액 bigint(원), 시각 timestamp(한국 시간), JSON jsonb. 앱이 만드는 행에는 created_at을 두되 사진 큐(requested_at)와 불변 스냅샷 항목(시각 컬럼 없음)은 예외, updated_at은 값이 바뀌는 테이블만 |
