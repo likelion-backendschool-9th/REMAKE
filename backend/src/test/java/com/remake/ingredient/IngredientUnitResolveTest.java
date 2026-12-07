@@ -29,7 +29,7 @@ class IngredientUnitResolveTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 일괄_조회는_기존_단위_규칙과_입력_순서를_유지한다() {
+	void 일괄_조회는_단위와_출처를_입력_순서대로_반환한다() {
 		var lookups = List.of(
 				new UnitLookup(" 우유 ", IngredientCategoryCode.ETC),
 				new UnitLookup("유기농 우유", IngredientCategoryCode.DAIRY_EGG),
@@ -40,7 +40,7 @@ class IngredientUnitResolveTest extends IntegrationTestSupport {
 
 		assertThat(resolveIngredientUnitUseCase.resolveUnits(lookups))
 				.containsExactlyElementsOf(lookups.stream()
-						.map(lookup -> resolve(lookup.name(), lookup.categoryCode())).toList());
+						.map(lookup -> resolveWithSource(lookup.name(), lookup.categoryCode())).toList());
 	}
 
 	@Test

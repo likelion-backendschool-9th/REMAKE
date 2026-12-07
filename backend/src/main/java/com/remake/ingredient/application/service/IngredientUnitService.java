@@ -48,7 +48,7 @@ public class IngredientUnitService implements ResolveIngredientUnitUseCase {
 	}
 
 	@Override
-	public List<IngredientUnit> resolveUnits(List<UnitLookup> lookups) {
+	public List<ResolvedIngredientUnit> resolveUnits(List<UnitLookup> lookups) {
 		var names = lookups.stream().map(lookup -> requireName(lookup.name())).distinct().toList();
 		var exact = loadIngredientCatalogPort.loadByNames(names).stream()
 				.collect(Collectors.toMap(IngredientCatalogItem::name, Function.identity()));
@@ -57,10 +57,10 @@ public class IngredientUnitService implements ResolveIngredientUnitUseCase {
 			String name = lookup.name().strip();
 			var entry = exact.get(name);
 			if (entry != null) {
-				return entry.unit();
+				return ResolvedIngredientUnit.fromCatalog(entry.unit());
 			}
-			return lookup.categoryCode() == null ? IngredientUnitPolicy.DEFAULT_UNIT : resolveContainedUnit(name,
-					byCategory.computeIfAbsent(lookup.categoryCode(), this::loadCategoryItems)).unit();
+			return lookup.categoryCode() == null ? ResolvedIngredientUnit.defaultUnit() : resolveContainedUnit(name,
+					byCategory.computeIfAbsent(lookup.categoryCode(), this::loadCategoryItems));
 		}).toList();
 	}
 

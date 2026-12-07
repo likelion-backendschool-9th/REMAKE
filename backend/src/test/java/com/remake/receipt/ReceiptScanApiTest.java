@@ -52,6 +52,19 @@ class ReceiptScanApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 사전에서_원래_개인_재료도_스캔에서_CATALOG를_반환한다() throws Exception {
+		when(receiptText.read(any(byte[].class), any(Duration.class))).thenReturn("""
+				상품명 단가 수량 금액
+				계란 2,000 1 2,000
+				""");
+		mockMvc.perform(multipart(SCAN_PATH).file(receiptImage()).cookie(accessToken()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].name").value("계란"))
+				.andExpect(jsonPath("$.items[0].unit").value("EA"))
+				.andExpect(jsonPath("$.items[0].unitSource").value("CATALOG"));
+	}
+
+	@Test
 	void 확인된_상품명만_사전에_연결하고_OCR_원문을_함께_보낸다() throws Exception {
 		when(receiptText.read(any(byte[].class), any(Duration.class))).thenReturn("""
 				상품명 단가 수량 금액
