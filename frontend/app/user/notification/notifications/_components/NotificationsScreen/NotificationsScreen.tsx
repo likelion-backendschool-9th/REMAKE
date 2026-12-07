@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef } from "react";
-import { useRouter } from "next/navigation";
 
 import { LoadMore } from "@/components/LoadMore/LoadMore";
 import { getErrorMessage } from "@/lib/error-messages";
@@ -18,19 +17,17 @@ import { NotificationsContainer } from "../NotificationsContainer/NotificationsC
 export function NotificationsScreen() {
   const query = useNotificationListQuery();
   const { mutateAsync: markRead } = useMarkNotificationReadMutation();
-  const router = useRouter();
-  const pending = useRef(false);
+  const pending = useRef(new Set<number>());
 
-  async function openUnreadNotification(id: number, href: string | null) {
-    if (pending.current) return;
-    pending.current = true;
+  async function openUnreadNotification(id: number) {
+    if (pending.current.has(id)) return;
+    pending.current.add(id);
     try {
       await markRead(id);
-      if (href) router.push(href);
     } catch {
       showFlashToast("알림을 읽음 처리하지 못했어요. 다시 시도해 주세요.", "error");
     } finally {
-      pending.current = false;
+      pending.current.delete(id);
     }
   }
 

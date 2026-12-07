@@ -87,9 +87,10 @@ export function useMarkNotificationReadMutation() {
         }),
       ),
     onSuccess: async (_data, notificationId) => {
-      await queryClient.cancelQueries({ queryKey: notificationKeys.list() });
-      queryClient.setQueryData<NotificationListData>(
-        notificationKeys.list(),
+      const listKey = notificationKeys.list();
+      await queryClient.cancelQueries({ queryKey: listKey });
+      const updated = queryClient.setQueryData<NotificationListData>(
+        listKey,
         (list) =>
           list && {
             ...list,
@@ -101,6 +102,8 @@ export function useMarkNotificationReadMutation() {
             })),
           },
       );
+      // 식단표로 이동했다 돌아온 사이 첫 페이지 요청이 시작됐다면 서버의 읽음 상태로 다시 받는다.
+      if (!updated) void queryClient.refetchQueries({ queryKey: listKey, type: "active" });
       void queryClient.invalidateQueries({ queryKey: notificationKeys.summary() });
     },
   });

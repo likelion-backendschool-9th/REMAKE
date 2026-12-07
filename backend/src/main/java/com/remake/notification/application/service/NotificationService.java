@@ -68,20 +68,16 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 	@Override
 	@Transactional(readOnly = true)
 	public NotificationSummary getSummary(Long userId) {
-		// 안 읽은 문구를 먼저 읽어 count·latest를 맞춘다(READ COMMITTED라 문장마다 스냅샷은 다를 수 있음).
-		// 목록을 열면 모두 읽음이므로, 안 읽은 알림이 있으면 그중 최신이 곧 latest(식단표 감시용 id·type 포함)다.
 		List<Notification> unread = loadNotificationPort.findUnreadByUserId(userId, UNREAD_BANNER_LIMIT);
 		List<String> unreadMessages = unread.stream().map(Notification::message).toList();
-		if (unread.isEmpty()) {
-			return loadNotificationPort.findLatestByUserId(userId)
-					.map(latest -> NotificationSummary.from(latest, 0, List.of()))
-					.orElseGet(NotificationSummary::empty);
-		}
-		// 상한 이상일 때만 count 쿼리. 조회 직후 다른 탭이 모두 읽어도 배지 없이 순환하지 않게 목록 길이를 하한으로 둔다.
+		// 상한에 도달했을 때만 전체 수를 센다. 그 사이 읽음 처리가 되어도 이미 조회한 문구 수를 하한으로 둔다.
 		long unreadCount = unread.size() < UNREAD_BANNER_LIMIT
 				? unread.size()
 				: Math.max(loadNotificationPort.countUnreadByUserId(userId), unread.size());
-		return NotificationSummary.from(unread.getFirst(), unreadCount, unreadMessages);
+		// 식단표 생성 감시는 읽음 여부와 상관없이 가장 최근 알림을 사용한다.
+		return loadNotificationPort.findLatestByUserId(userId)
+				.map(latest -> NotificationSummary.from(latest, unreadCount, unreadMessages))
+				.orElseGet(NotificationSummary::empty);
 	}
 
 	@Override

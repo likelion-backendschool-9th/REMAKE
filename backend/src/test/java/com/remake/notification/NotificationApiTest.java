@@ -109,21 +109,35 @@ class NotificationApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 요약의_식단표_완성_알림은_type과_mealPlanId를_준다() throws Exception {
+	void 최신_식단표_완성_알림을_읽어도_요약은_같은_알림을_반환한다() throws Exception {
 		LocalDateTime t0 = LocalDateTime.now(clock);
 		Long mealPlanId = jdbcTemplate.queryForObject("""
 				INSERT INTO meal_plans (user_id, start_date, purpose, meal_types, servings, generated_days, status, created_at, updated_at)
 				VALUES (?, ?, 'BALANCED', 'BREAKFAST,LUNCH,DINNER', 2, 5, 'COMPLETED', ?, ?)
 				RETURNING id
 				""", Long.class, me, t0.toLocalDate(), t0, t0);
-		insertNotification(me, "MEAL_PLAN_COMPLETED", "11월 24일부터 5일치 식단표가 완성됐어요", t0, null, mealPlanId);
+		insertNotification(me, "EXPIRY_SOON", "먼저 도착한 미읽음 알림", t0.minusMinutes(1), null);
+		insertNotification(me, "MEAL_PLAN_COMPLETED", "식단표가 완성됐어요", t0, null, mealPlanId);
 
-		mockMvc.perform(as(me, get(BASE + "/summary")))
+		String beforeReading = mockMvc.perform(as(me, get(BASE + "/summary")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.latestType").value("MEAL_PLAN_COMPLETED"))
 				.andExpect(jsonPath("$.latestMealPlanId").value(mealPlanId))
+				.andExpect(jsonPath("$.unreadCount").value(2))
+				.andReturn().getResponse().getContentAsString();
+		Number latestId = JsonPath.read(beforeReading, "$.latestId");
+		mockMvc.perform(as(me, patch(BASE + "/" + latestId + "/read")))
+				.andExpect(status().isNoContent());
+
+		mockMvc.perform(as(me, get(BASE + "/summary")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.latestId").value(latestId))
+				.andExpect(jsonPath("$.latestMessage").value("식단표가 완성됐어요"))
+				.andExpect(jsonPath("$.latestType").value("MEAL_PLAN_COMPLETED"))
+				.andExpect(jsonPath("$.latestMealPlanId").value(mealPlanId))
 				.andExpect(jsonPath("$.unreadCount").value(1))
-				.andExpect(jsonPath("$.unreadMessages.length()").value(1));
+				.andExpect(jsonPath("$.unreadMessages.length()").value(1))
+				.andExpect(jsonPath("$.unreadMessages[0]").value("먼저 도착한 미읽음 알림"));
 	}
 
 	@Test
