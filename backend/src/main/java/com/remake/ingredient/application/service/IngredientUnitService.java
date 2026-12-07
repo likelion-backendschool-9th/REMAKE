@@ -18,6 +18,7 @@ import com.remake.ingredient.domain.IngredientCategory;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.ingredient.domain.IngredientUnitPolicy;
+import com.remake.ingredient.domain.ResolvedIngredientUnit;
 
 import lombok.RequiredArgsConstructor;
 
@@ -32,12 +33,17 @@ public class IngredientUnitService implements ResolveIngredientUnitUseCase {
 
 	@Override
 	public IngredientUnit resolveUnit(String name, IngredientCategoryCode categoryCode) {
+		return resolve(name, categoryCode).unit();
+	}
+
+	@Override
+	public ResolvedIngredientUnit resolve(String name, IngredientCategoryCode categoryCode) {
 		String stripped = requireName(name);
 		var exact = loadIngredientCatalogPort.loadByName(stripped);
 		if (exact.isPresent()) {
-			return exact.get().unit();
+			return ResolvedIngredientUnit.fromCatalog(exact.get().unit());
 		}
-		return categoryCode == null ? IngredientUnitPolicy.DEFAULT_UNIT
+		return categoryCode == null ? ResolvedIngredientUnit.defaultUnit()
 				: resolveContainedUnit(stripped, loadCategoryItems(categoryCode));
 	}
 
@@ -54,7 +60,7 @@ public class IngredientUnitService implements ResolveIngredientUnitUseCase {
 				return entry.unit();
 			}
 			return lookup.categoryCode() == null ? IngredientUnitPolicy.DEFAULT_UNIT : resolveContainedUnit(name,
-					byCategory.computeIfAbsent(lookup.categoryCode(), this::loadCategoryItems));
+					byCategory.computeIfAbsent(lookup.categoryCode(), this::loadCategoryItems)).unit();
 		}).toList();
 	}
 
@@ -71,9 +77,11 @@ public class IngredientUnitService implements ResolveIngredientUnitUseCase {
 		return loadIngredientCatalogPort.loadByCategoryId(category.id());
 	}
 
-	private static IngredientUnit resolveContainedUnit(String name, List<IngredientCatalogItem> candidates) {
+	// 이름에 들어 있는 같은 카테고리의 사전 이름이 있으면 그 단위(CATALOG), 없으면 기본값(DEFAULT)
+	private static ResolvedIngredientUnit resolveContainedUnit(String name, List<IngredientCatalogItem> candidates) {
 		return IngredientUnitPolicy.findContainedItem(name, candidates)
 				.map(IngredientCatalogItem::unit)
-				.orElse(IngredientUnitPolicy.DEFAULT_UNIT);
+				.map(ResolvedIngredientUnit::fromCatalog)
+				.orElseGet(ResolvedIngredientUnit::defaultUnit);
 	}
 }

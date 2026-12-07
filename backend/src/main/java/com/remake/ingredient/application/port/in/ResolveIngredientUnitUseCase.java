@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
+import com.remake.ingredient.domain.ResolvedIngredientUnit;
 
 /**
  * 재료명으로 단위를 정한다. 재료 직접 추가·수정과 영수증 등록이 이 UseCase를 쓴다.
@@ -18,6 +19,13 @@ public interface ResolveIngredientUnitUseCase {
 	 * (3) 그래도 없으면 EA이다. categoryCode가 null이면 2번을 건너뛴다. 이름이 비어 있으면 INVALID_INPUT이다.
 	 */
 	IngredientUnit resolveUnit(String name, IngredientCategoryCode categoryCode);
+
+	/**
+	 * resolveUnit과 같은 규칙으로 단위를 정하고, 그 단위를 사전에서 찾았는지(CATALOG) 찾지 못해 기본값으로 정했는지(DEFAULT)도
+	 * 함께 돌려준다(#642). 사전에 없어 기본값으로 정한 재료만 사용자가 단위를 고를 수 있다(#588 결정). 단위를 고르는 것은 처음 넣을 때뿐이라
+	 * 단위 조회(API 14)와 재료 추가(API 15)가 쓰고, 영수증 스캔·등록이 쓸 기준이다(#642 후속). 재료 수정(API 16)은 쓰지 않는다.
+	 */
+	ResolvedIngredientUnit resolve(String name, IngredientCategoryCode categoryCode);
 
 	/** 같은 단위 정책을 여러 재료에 적용하고 입력 순서대로 반환한다. */
 	List<IngredientUnit> resolveUnits(List<UnitLookup> lookups);
