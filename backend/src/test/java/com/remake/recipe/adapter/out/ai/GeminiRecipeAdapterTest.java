@@ -275,15 +275,26 @@ class GeminiRecipeAdapterTest {
 		Map<String, Object> body = adapter.requestBody(request());
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> contents = (List<Map<String, Object>>) body.get("contents");
-		@SuppressWarnings("unchecked")
-		List<Map<String, Object>> sausageUserParts = (List<Map<String, Object>>) contents.get(2).get("parts");
-		@SuppressWarnings("unchecked")
-		List<Map<String, Object>> sausageModelParts = (List<Map<String, Object>>) contents.get(3).get("parts");
+		List<String[]> sausagePairs = new java.util.ArrayList<>();
+		for (int i = 0; i < contents.size() - 1; i += 2) {
+			@SuppressWarnings("unchecked")
+			List<Map<String, Object>> userParts = (List<Map<String, Object>>) contents.get(i).get("parts");
+			@SuppressWarnings("unchecked")
+			List<Map<String, Object>> modelParts = (List<Map<String, Object>>) contents.get(i + 1).get("parts");
+			String userText = (String) userParts.get(0).get("text");
+			if (userText.contains("\"name\":\"소시지\"")) {
+				sausagePairs.add(new String[] { userText, (String) modelParts.get(0).get("text") });
+			}
+		}
 
-		assertThat((String) sausageUserParts.get(0).get("text")).contains("\"name\":\"소시지\"").contains("\"unit\":\"G\"");
-		assertThat((String) sausageModelParts.get(0).get("text"))
-				.contains("\"name\": \"소시지\", \"amount\": 150, \"unit\": \"G\"")
-				.doesNotContain("소시지 4개");
+		assertThat(sausagePairs).singleElement().satisfies(pair -> {
+			assertThat(pair[0]).contains("\"name\":\"소시지\"").contains("\"unit\":\"G\"");
+			assertThat(pair[1])
+					.contains("\"name\": \"소시지\", \"amount\": 150, \"unit\": \"G\"")
+					.contains("소시지 150g은 한입 크기로 어슷하게 썬다")
+					.doesNotContain("소시지 4개")
+					.doesNotContain("3등분");
+		});
 	}
 
 	@Test

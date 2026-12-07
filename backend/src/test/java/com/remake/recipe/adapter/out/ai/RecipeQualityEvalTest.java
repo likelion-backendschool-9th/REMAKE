@@ -93,7 +93,7 @@ class RecipeQualityEvalTest {
 				item(4, "대파", "1", "BUNCH", false))));
 		cases.add(new EvalCase("04 빠른·2인·보충켬·임박 재료 여러 개", quick(2, true, none,
 				item(1, "우유", "500", "ML", true), item(2, "베이컨", "200", "G", true), item(3, "계란", "4", "EA", false),
-				item(4, "슬라이스 치즈", "80", "G", true))));
+				item(4, "슬라이스치즈", "4", "SHEET", true))));
 		cases.add(new EvalCase("05 빠른·2인·보충켬·어울리지 않는 조합", quick(2, true, none,
 				item(1, "우유", "500", "ML", false), item(2, "김치", "300", "G", true), item(3, "초콜릿", "100", "G", false),
 				item(4, "멸치", "50", "G", false))));

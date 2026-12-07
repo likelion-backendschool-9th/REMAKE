@@ -133,7 +133,7 @@ public class GeminiRecipeAdapter implements GenerateRecipeAiPort {
 							   {"fridgeIngredientId": 3, "name": "양파", "amount": 0.5, "unit": "EA", "categoryCode": null},
 							   {"fridgeIngredientId": null, "name": "물", "amount": 50, "unit": "ML", "categoryCode": "ETC"}],
 							 "steps": [
-							   "감자 1개는 껍질을 벗겨 0.5cm 두께로 얇게 썰고, 양파 0.5개는 1cm 굵기로 채 썰고, 소시지 150g은 어슷하게 3등분한다.",
+							   "감자 1개는 껍질을 벗겨 0.5cm 두께로 얇게 썰고, 양파 0.5개는 1cm 굵기로 채 썰고, 소시지 150g은 한입 크기로 어슷하게 썬다.",
 							   "달군 팬에 소시지 150g을 넣고 중불에서 3분간 굴려 가며 기름이 나오고 노릇해질 때까지 굽는다.",
 							   "감자 1개를 넣고 물 50ml를 부은 뒤 뚜껑을 덮어 약불에서 6분간 익힌다. 젓가락이 쑥 들어가면 다 익은 것이다.",
 							   "뚜껑을 열고 양파 0.5개를 넣어 중불에서 2분간 볶는다. 양파가 투명해지면 불을 끈다."]}
