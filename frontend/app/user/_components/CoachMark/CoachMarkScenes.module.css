@@ -109,10 +109,10 @@
   gap: 0.9375rem;
 }
 
-/* #121212: 피그마 값(FridgeHero와 같음) */
+/* #121212·SemiBold 18, 줄 21(FridgeHero와 같음: 두 줄 42) */
 .fridgeTitle {
   color: #121212;
-  font: 600 1.125rem / normal var(--font-family-base);
+  font: 600 1.125rem / 1.3125rem var(--font-family-base);
 }
 
 .fridgeLink {
@@ -212,10 +212,11 @@
   gap: 0.3125rem;
 }
 
+/* 실제 냉장고 목록과 같이 행 사이 간격 없음(행 높이 66: 위아래 8 + 그림 칸 50) */
 .fridgeRows {
   display: flex;
   flex-direction: column;
-  gap: 0.3125rem;
+  gap: 0;
 }
 
 /* 재료 행 + 수정 화살표 16(실제 IngredientRow .edit: 44 칸, 왼쪽 -4·오른쪽 -14) */
