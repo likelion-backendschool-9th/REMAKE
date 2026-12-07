@@ -54,7 +54,7 @@ class ReceiptImageAnalysisServiceTest {
 
 	@BeforeEach
 	void stubCatalog() {
-		when(catalog.findCatalogItemsByNames(any())).thenAnswer(call -> {
+		when(catalog.getCatalogItemsByNames(any())).thenAnswer(call -> {
 			List<String> names = call.getArgument(0);
 			return names.stream().filter(entries::containsKey).map(entries::get).toList();
 		});
@@ -96,7 +96,7 @@ class ReceiptImageAnalysisServiceTest {
 						&& (long) properties.get("duration_ms") >= 0),
 				eq(EventTrackCommand.ofUser(USER_ID)));
 		verifyNoMoreInteractions(events);
-		verify(catalog).findCatalogItemsByNames(List.of("우유", "수세미"));
+		verify(catalog).getCatalogItemsByNames(List.of("우유", "수세미"));
 		verifyNoMoreInteractions(catalog);
 	}
 
@@ -119,7 +119,7 @@ class ReceiptImageAnalysisServiceTest {
 		assertThat(items).extracting(item -> item.source().totalPrice()).containsExactly(3000L, 5000L, 4000L);
 		assertThat(items.get(1).amount()).isEqualByComparingTo("2");
 		assertThat(items.get(2).amount()).isEqualByComparingTo("1");
-		verify(catalog).findCatalogItemsByNames(List.of("유정란(봉)", "유정란", "달걀"));
+		verify(catalog).getCatalogItemsByNames(List.of("유정란(봉)", "유정란", "달걀"));
 
 		entries.remove("유정란(봉)");
 		items = service.analyze(USER_ID, new byte[0]).items();
@@ -166,11 +166,8 @@ class ReceiptImageAnalysisServiceTest {
 		entries.put("사과", new IngredientCatalogItem(6L, 2L, "사과", IngredientUnit.EA, 7, false));
 		entries.put("칼국수", new IngredientCatalogItem(7L, 2L, "칼국수", IngredientUnit.EA, 7, false));
 
-
-
 		when(categories.getIngredientCategory(2L)).thenReturn(new IngredientCategory(2L,
 				IngredientCategoryCode.ETC, "기타", null, StorageLocation.FRIDGE, 6));
-
 
 		var service = new ReceiptImageAnalysisService(reader, events, CLOCK, catalog, categories, (userId, key) -> false);
 
@@ -208,8 +205,6 @@ class ReceiptImageAnalysisServiceTest {
 		when(categories.getIngredientCategory(2L)).thenReturn(new IngredientCategory(2L,
 				IngredientCategoryCode.ETC, "기타", null, StorageLocation.FRIDGE, 6));
 
-
-
 		var service = new ReceiptImageAnalysisService(reader, events, CLOCK, catalog, categories, (userId, key) -> false);
 
 		assertThat(service.analyze(USER_ID, image).items()).extracting(item -> item.name())
@@ -235,7 +230,6 @@ class ReceiptImageAnalysisServiceTest {
 		entries.put("모둠쌈", new IngredientCatalogItem(2L, 2L, "모둠쌈", IngredientUnit.G, 5, false));
 		when(categories.getIngredientCategory(2L)).thenReturn(new IngredientCategory(2L,
 				IngredientCategoryCode.ETC, "기타", null, StorageLocation.FRIDGE, 6));
-
 
 		var service = new ReceiptImageAnalysisService(reader, events, CLOCK, catalog, categories, (userId, key) -> false);
 

@@ -106,7 +106,7 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 	private List<ScannedItem> matchFood(List<Item> items, OcrReceiptHeader header, long started) {
 		var candidatesByItem = items.stream().map(ReceiptImageAnalysisService::catalogCandidates).toList();
 		var lookupNames = candidatesByItem.stream().flatMap(List::stream).distinct().toList();
-		var catalogEntriesByName = catalog.findCatalogItemsByNames(lookupNames).stream()
+		var catalogEntriesByName = catalog.getCatalogItemsByNames(lookupNames).stream()
 				.collect(Collectors.toMap(IngredientCatalogItem::name, Function.identity()));
 		var matched = new HashMap<Integer, IngredientCatalogItem>();
 		var unmatched = new ArrayList<Integer>();
