@@ -269,6 +269,24 @@ class GeminiRecipeAdapterTest {
 	}
 
 	@Test
+	void 생성_지침과_퓨샷_예시는_사전_전환된_어묵과_소시지에_G_단위를_쓴다() {
+		assertThat(GeminiRecipeAdapter.SYSTEM_INSTRUCTION).contains("어묵은 100~150g").doesNotContain("0.5~1팩");
+
+		Map<String, Object> body = adapter.requestBody(request());
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> contents = (List<Map<String, Object>>) body.get("contents");
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> sausageUserParts = (List<Map<String, Object>>) contents.get(2).get("parts");
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> sausageModelParts = (List<Map<String, Object>>) contents.get(3).get("parts");
+
+		assertThat((String) sausageUserParts.get(0).get("text")).contains("\"name\":\"소시지\"").contains("\"unit\":\"G\"");
+		assertThat((String) sausageModelParts.get(0).get("text"))
+				.contains("\"name\": \"소시지\", \"amount\": 150, \"unit\": \"G\"")
+				.doesNotContain("소시지 4개");
+	}
+
+	@Test
 	void API_키가_없으면_호출하지_않고_공급자_오류다() {
 		GeminiRecipeAdapter noKey = adapterWithKey("");
 

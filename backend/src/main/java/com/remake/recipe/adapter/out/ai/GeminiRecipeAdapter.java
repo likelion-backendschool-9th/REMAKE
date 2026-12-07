@@ -59,7 +59,7 @@ public class GeminiRecipeAdapter implements GenerateRecipeAiPort {
 			1. 레시피 하나를 한국어로 만든다. 인분은 servings에 맞춘다.
 			2. fridgeIngredients의 재료를 우선 쓰고, expiringSoon이 true인 재료를 가장 먼저 쓴다.
 			   냉장고 재료를 쓸 때는 그 재료의 ingredientId와 unit을 바꾸지 말고 그대로 쓰며, 가진 양(amount)을 넘기지 않는다.
-			   인분(servings)에 맞는 현실적인 분량만 쓴다(예: 2인분 국·볶음에 대파는 0.2단, 어묵은 0.5~1팩 정도).
+			   인분(servings)에 맞는 현실적인 분량만 쓴다(예: 2인분 국·볶음에 대파는 0.2단, 어묵은 100~150g 정도).
 			3. supplementEnabled가 false면 fridgeIngredients에 있는 재료와 물(이름은 "물")로만 만든다. 소금·식용유 같은 기본 양념도,
 			   꼬집(PINCH)·약간(TO_TASTE)으로 쓰는 양념도 fridgeIngredients에 없으면 쓰지 않는다. true면 냉장고에 없는 재료를 더해도 되고 그 재료의 fridgeIngredientId는 null이다.
 			4. excludedAllergenCodes의 알레르기 재료는 절대 쓰지 않는다.
@@ -117,7 +117,7 @@ public class GeminiRecipeAdapter implements GenerateRecipeAiPort {
 							"""),
 			new Example(
 					new RecipeAiRequest(RecipeSource.QUICK, 1, false,
-							List.of(new RecipeAiRequest.FridgeItem(1L, "소시지", new BigDecimal("4"), "EA",
+							List.of(new RecipeAiRequest.FridgeItem(1L, "소시지", new BigDecimal("200"), "G",
 									LocalDate.of(2026, 11, 28), true),
 									new RecipeAiRequest.FridgeItem(2L, "감자", new BigDecimal("2"), "EA",
 											LocalDate.of(2026, 12, 20), false),
@@ -128,13 +128,13 @@ public class GeminiRecipeAdapter implements GenerateRecipeAiPort {
 							{"title": "소시지 감자 볶음", "cookMinutes": 15,
 							 "tips": "소시지의 기름과 짠맛으로 간이 되니 따로 간을 하지 않아도 됩니다. 감자가 바닥에 붙으면 물을 조금씩 더하세요.",
 							 "ingredients": [
-							   {"fridgeIngredientId": 1, "name": "소시지", "amount": 4, "unit": "EA", "categoryCode": null},
+							   {"fridgeIngredientId": 1, "name": "소시지", "amount": 150, "unit": "G", "categoryCode": null},
 							   {"fridgeIngredientId": 2, "name": "감자", "amount": 1, "unit": "EA", "categoryCode": null},
 							   {"fridgeIngredientId": 3, "name": "양파", "amount": 0.5, "unit": "EA", "categoryCode": null},
 							   {"fridgeIngredientId": null, "name": "물", "amount": 50, "unit": "ML", "categoryCode": "ETC"}],
 							 "steps": [
-							   "감자 1개는 껍질을 벗겨 0.5cm 두께로 얇게 썰고, 양파 0.5개는 1cm 굵기로 채 썰고, 소시지 4개는 어슷하게 3등분한다.",
-							   "달군 팬에 소시지 4개를 넣고 중불에서 3분간 굴려 가며 기름이 나오고 노릇해질 때까지 굽는다.",
+							   "감자 1개는 껍질을 벗겨 0.5cm 두께로 얇게 썰고, 양파 0.5개는 1cm 굵기로 채 썰고, 소시지 150g은 어슷하게 3등분한다.",
+							   "달군 팬에 소시지 150g을 넣고 중불에서 3분간 굴려 가며 기름이 나오고 노릇해질 때까지 굽는다.",
 							   "감자 1개를 넣고 물 50ml를 부은 뒤 뚜껑을 덮어 약불에서 6분간 익힌다. 젓가락이 쑥 들어가면 다 익은 것이다.",
 							   "뚜껑을 열고 양파 0.5개를 넣어 중불에서 2분간 볶는다. 양파가 투명해지면 불을 끈다."]}
 							"""),

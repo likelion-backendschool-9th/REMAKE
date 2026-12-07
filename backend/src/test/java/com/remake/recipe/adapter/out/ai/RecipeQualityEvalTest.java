@@ -87,13 +87,13 @@ class RecipeQualityEvalTest {
 				item(1, "계란", "4", "EA", true), item(2, "대파", "1", "BUNCH", false))));
 		cases.add(new EvalCase("02 빠른·2인·보충켬·가정식 재료", quick(2, true, none,
 				item(1, "계란", "6", "EA", false), item(2, "대파", "1", "BUNCH", true), item(3, "양파", "2", "EA", false),
-				item(4, "두부", "1", "PACK", true), item(5, "김치", "300", "G", false))));
+				item(4, "두부", "1", "EA", true), item(5, "김치", "300", "G", false))));
 		cases.add(new EvalCase("03 빠른·2인·보충끔·채소와 두부", quick(2, false, none,
-				item(1, "두부", "1", "PACK", true), item(2, "애호박", "1", "EA", false), item(3, "양파", "1", "EA", false),
+				item(1, "두부", "1", "EA", true), item(2, "애호박", "1", "EA", false), item(3, "양파", "1", "EA", false),
 				item(4, "대파", "1", "BUNCH", false))));
 		cases.add(new EvalCase("04 빠른·2인·보충켬·임박 재료 여러 개", quick(2, true, none,
 				item(1, "우유", "500", "ML", true), item(2, "베이컨", "200", "G", true), item(3, "계란", "4", "EA", false),
-				item(4, "슬라이스 치즈", "4", "PACK", true))));
+				item(4, "슬라이스 치즈", "80", "G", true))));
 		cases.add(new EvalCase("05 빠른·2인·보충켬·어울리지 않는 조합", quick(2, true, none,
 				item(1, "우유", "500", "ML", false), item(2, "김치", "300", "G", true), item(3, "초콜릿", "100", "G", false),
 				item(4, "멸치", "50", "G", false))));
@@ -101,7 +101,7 @@ class RecipeQualityEvalTest {
 				item(1, "돼지고기 앞다리살", "400", "G", true), item(2, "감자", "3", "EA", false),
 				item(3, "당근", "1", "EA", false), item(4, "양파", "2", "EA", false))));
 		cases.add(new EvalCase("07 빠른·1인·보충끔·냉동 재료", quick(1, false, none,
-				item(1, "냉동만두", "10", "EA", false), item(2, "대파", "1", "BUNCH", false))));
+				item(1, "냉동만두", "350", "G", false), item(2, "대파", "1", "BUNCH", false))));
 		cases.add(new EvalCase("08 빠른·2인·보충켬·알레르기(냉장고에 있는 새우·계란 제외)", quick(2, true,
 				List.of(AllergenCode.SHRIMP, AllergenCode.EGG),
 				item(1, "냉동새우", "200", "G", true), item(2, "계란", "4", "EA", false), item(3, "애호박", "1", "EA", false),
@@ -114,7 +114,7 @@ class RecipeQualityEvalTest {
 				item(4, "김치", "200", "G", false))));
 		cases.add(new EvalCase("11 커스텀·4인·보충켬·순한 찌개 30분 이내", custom(4, true, Taste.MILD, CookTime.WITHIN_30,
 				CookingTool.POT, CookingMethod.SOUP_STEW, Cuisine.KOREAN, none,
-				item(1, "두부", "1", "PACK", true), item(2, "애호박", "1", "EA", false), item(3, "감자", "2", "EA", false),
+				item(1, "두부", "1", "EA", true), item(2, "애호박", "1", "EA", false), item(3, "감자", "2", "EA", false),
 				item(4, "양파", "1", "EA", false), item(5, "대파", "1", "BUNCH", false))));
 		cases.add(new EvalCase("12 커스텀·2인·보충켬·양식 오븐", custom(2, true, null, CookTime.WITHIN_60,
 				CookingTool.OVEN, CookingMethod.GRILL, Cuisine.WESTERN, none,
@@ -124,10 +124,10 @@ class RecipeQualityEvalTest {
 				item(1, "고구마", "3", "EA", false), item(2, "베이컨", "100", "G", true))));
 		cases.add(new EvalCase("14 커스텀·2인·보충켬·분식", custom(2, true, Taste.SPICY, null,
 				CookingTool.FRYING_PAN, null, Cuisine.BUNSIK, none,
-				item(1, "떡볶이떡", "300", "G", true), item(2, "어묵", "4", "PACK", false), item(3, "대파", "1", "BUNCH", false))));
+				item(1, "떡볶이떡", "300", "G", true), item(2, "어묵", "200", "G", false), item(3, "대파", "1", "BUNCH", false))));
 		cases.add(new EvalCase("15 커스텀·3인·보충켬·밥솥 1시간", custom(3, true, null, CookTime.WITHIN_60,
 				CookingTool.RICE_COOKER, null, Cuisine.SIMPLE, none,
-				item(1, "쌀", "600", "G", false), item(2, "당근", "1", "EA", false), item(3, "표고버섯", "5", "EA", true),
+				item(1, "쌀", "0.6", "KG", false), item(2, "당근", "1", "EA", false), item(3, "표고버섯", "150", "G", true),
 				item(4, "소고기 다짐육", "150", "G", true))));
 		cases.add(new EvalCase("16 커스텀·2인·보충켬·무침(오징어)", custom(2, true, Taste.SPICY, CookTime.WITHIN_30,
 				null, CookingMethod.SEASONED, Cuisine.KOREAN, none,
