@@ -66,7 +66,7 @@
 | 18 | POST | `/user/ingredients/{id}/consume` | 사용·버림 기록. 버리면 버린 금액 계산(가격이 있을 때). 0이 되면 재료 삭제 | `{ type: "USED"\|"DISCARDED", amount }` | `200 { remainingAmount, deleted, costAmount? }` | ingredients, ingredient_logs |
 | 19 | GET | `/user/ingredient-categories` | 카테고리 12개 | `-` | `200 { items: [{ code, name, imageUrl }] }` | ingredient_categories |
 
-14는 저장(15·16·21)과 같은 규칙으로 단위를 정해요. `categoryCode`를 넣으면 저장될 단위와 같아요(예: "유기농 우유" + 달걀·유제품 → `PACK`). 넣지 않으면 사전 이름과 정확히 같을 때만 사전 단위이고 아니면 `EA`예요. 재료 추가(p2.2)·OCR 품목 수정(p3.3.1)은 저장 전에 카테고리가 정해져 있으니, 프론트는 카테고리가 있으면 항상 같이 보내고 이름이나 카테고리가 바뀔 때마다 다시 불러요. 숫자는 그대로 두고 단위만 바뀌므로, 미리 본 단위와 저장 단위가 다르면 입력한 양의 뜻이 바뀌기 때문이에요. `name`이 비어 있거나 없는 `categoryCode`면 `INVALID_INPUT`이에요.
+14는 저장(15·16·21)과 같은 규칙으로 단위를 정해요. `categoryCode`를 넣으면 저장될 단위와 같아요(예: "유기농 우유" + 달걀·유제품 → `ML`). 넣지 않으면 사전 이름과 정확히 같을 때만 사전 단위이고 아니면 `EA`예요. 재료 추가(p2.2)·OCR 품목 수정(p3.3.1)은 저장 전에 카테고리가 정해져 있으니, 프론트는 카테고리가 있으면 항상 같이 보내고 이름이나 카테고리가 바뀔 때마다 다시 불러요. 숫자는 그대로 두고 단위만 바뀌므로, 미리 본 단위와 저장 단위가 다르면 입력한 양의 뜻이 바뀌기 때문이에요. `name`이 비어 있거나 없는 `categoryCode`면 `INVALID_INPUT`이에요.
 
 재료 사전 자동완성 API(`GET /user/ingredient-catalog`)는 없어요(11/22 결정). `ingredient_catalog`는 서버 안에서 단위를 정할 때만 써요(API 14·15·16·21).
 
