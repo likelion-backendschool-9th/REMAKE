@@ -3,13 +3,13 @@ package com.remake.notification.application.service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -81,9 +81,22 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 
 	@Override
 	@Transactional
-	public Page<Notification> getNotifications(Long userId, Pageable pageable) {
-		saveNotificationPort.markAllUnreadAsRead(userId, LocalDateTime.now(clock));
-		return loadNotificationPort.findByUserId(userId, pageable);
+	public NotificationPage getNotifications(Long userId, Pageable pageable, LocalDateTime openedAt) {
+		boolean firstPage = !pageable.hasPrevious();
+		LocalDateTime snapshot = firstPage || openedAt == null ? nextOpenedAt(userId) : openedAt;
+		if (firstPage) {
+			saveNotificationPort.markUnreadThrough(userId, snapshot);
+		}
+		return new NotificationPage(loadNotificationPort.findByUserIdAt(userId, snapshot, pageable), snapshot);
+	}
+
+	private LocalDateTime nextOpenedAt(Long userId) {
+		// DB의 마이크로초 정밀도에 맞추고, 같은 시각에 다시 열어도 이전 방문에서 읽은 알림은 회색으로 표시한다.
+		LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS).plus(1, ChronoUnit.MICROS);
+		return loadNotificationPort.findLatestReadAt(userId)
+				.filter(latest -> !latest.isBefore(now))
+				.map(latest -> latest.plus(1, ChronoUnit.MICROS))
+				.orElse(now);
 	}
 
 	@Override

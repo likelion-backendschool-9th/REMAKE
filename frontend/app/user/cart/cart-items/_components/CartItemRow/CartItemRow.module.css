@@ -1,4 +1,4 @@
-/* 피그마 p7 장바구니 리스트(5776-2348·6293-4911): 위아래 10(줄 높이 49, 줄 사이 0), 체크박스-그림 10, 그림-글 5,
+/* 피그마 p7 장바구니 리스트(5776-2352·6293-4911): 위아래 10, 체크박스-그림 10, 그림 50×50 칸, 그림-글 5,
    오른쪽 [레시피 확인]/[리스트 닫기] */
 .item {
   display: flex;
@@ -29,10 +29,25 @@
   min-width: 0;
 }
 
-.image {
+.imageFrame {
+  display: flex;
   flex: none;
-  width: 2.75rem;
-  height: 1.8125rem;
+  align-items: center;
+  justify-content: center;
+  width: 3.125rem;
+  height: 3.125rem;
+  overflow: hidden;
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.imageContain {
+  height: auto;
+  aspect-ratio: 3 / 2;
   object-fit: contain;
 }
 

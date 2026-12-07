@@ -660,7 +660,7 @@ export interface paths {
         put?: never;
         /**
          * 보상 생성 횟수 조정
-         * @description 보상 생성 횟수를 늘리거나 줄입니다. 사유는 필수이고 delta는 0이 아니어야 합니다. 감소는 보상 잔여를 넘을 수 없습니다. 조정 행은 처리자와 사유와 함께 남깁니다. ADMIN 권한이 필요합니다.
+         * @description 보상 생성 횟수를 늘리거나 줄입니다. 사유는 필수이고 delta는 0이 아니어야 합니다. 감소는 보상 잔여를 넘을 수 없습니다. 계정 정지·탈퇴 회원은 403 QUOTA_ADJUST_NOT_ALLOWED입니다. 조정 행은 처리자와 사유와 함께 남깁니다. ADMIN 권한이 필요합니다.
          */
         post: operations["adjustQuota"];
         delete?: never;
@@ -994,7 +994,7 @@ export interface paths {
         };
         /**
          * 알림 목록
-         * @description 최근 것부터. 이 목록을 불러오면 안 읽은 알림이 모두 읽음이 됩니다.
+         * @description 최근 것부터. 첫 페이지는 방문 시각까지 도착한 알림을 읽음 처리합니다. 다음 페이지에 같은 openedAt을 보내면 각 항목의 read는 그 방문 전 읽음 여부를 나타냅니다.
          */
         get: operations["list_3"];
         put?: never;
@@ -1552,6 +1552,7 @@ export interface components {
             amount?: number | null;
             /** @enum {string} */
             unit: "G" | "KG" | "ML" | "L" | "TBSP" | "TSP" | "CUP" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET" | "PINCH" | "TO_TASTE";
+            have?: boolean | null;
         };
         RecipeDetailResponse: {
             /** Format: int64 */
@@ -1761,6 +1762,11 @@ export interface components {
             amount: number;
             /** Format: int64 */
             price?: number;
+            /**
+             * @description 화면이 수량과 함께 보여 준 단위(API 14로 받은 값). 서버가 정한 단위와 다르면 INVALID_INPUT과 fieldErrors.confirmedUnit으로 거절합니다. 보내지 않으면 확인하지 않습니다.
+             * @enum {string|null}
+             */
+            confirmedUnit?: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET" | null;
         };
         IngredientResponse: {
             /** Format: int64 */
@@ -1783,6 +1789,7 @@ export interface components {
             /** Format: int64 */
             price?: number | null;
             unitFollowsName: boolean;
+            amountEditable: boolean;
         };
         IngredientConsumeRequest: {
             /** @enum {string} */
@@ -1904,6 +1911,11 @@ export interface components {
             expirationDate?: string;
             /** @description 사용·폐기한 적이 없는 재료만 고칠 수 있습니다. 단위는 받지 않고, 이름이나 카테고리를 바꾸면 서버가 단위를 다시 정합니다. */
             amount?: number;
+            /**
+             * @description 화면이 수량과 함께 보여 준 단위. 이름·카테고리를 바꿔 서버가 다시 정한 단위와 다르면 INVALID_INPUT과 fieldErrors.confirmedUnit으로 거절하고 아무것도 바꾸지 않습니다. 보내지 않으면 확인하지 않습니다.
+             * @enum {string|null}
+             */
+            confirmedUnit?: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET" | null;
             /**
              * Format: int64
              * @description 키를 보내지 않으면 그대로, null이면 가격을 지웁니다.
@@ -2152,18 +2164,7 @@ export interface components {
             /** Format: int64 */
             totalAmount: number;
         };
-        NotificationResponse: {
-            /** Format: int64 */
-            id: number;
-            /** @enum {string} */
-            type: "EXPIRY_SOON" | "EXPIRED" | "MEAL_PLAN_COMPLETED" | "MEAL_PLAN_FAILED";
-            message: string;
-            /** Format: int64 */
-            mealPlanId?: number | null;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        PageResponseNotificationResponse: {
+        NotificationPageResponse: {
             content: components["schemas"]["NotificationResponse"][];
             /** Format: int32 */
             page: number;
@@ -2172,6 +2173,27 @@ export interface components {
             /** Format: int64 */
             totalElements: number;
             hasNext: boolean;
+            /**
+             * Format: date-time
+             * @description 방문 기준 시각. 다음 페이지에 소수 초까지 그대로 전달
+             */
+            openedAt: string;
+        };
+        NotificationResponse: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            type: "EXPIRY_SOON" | "EXPIRED" | "MEAL_PLAN_COMPLETED" | "MEAL_PLAN_FAILED";
+            message: string;
+            /**
+             * Format: int64
+             * @description MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED일 때만. 그 외 null
+             */
+            mealPlanId?: number | null;
+            /** @description 알림 화면을 열기 전에 이미 읽은 알림이면 true */
+            read: boolean;
+            /** Format: date-time */
+            createdAt: string;
         };
         NotificationSummaryResponse: {
             /** Format: int64 */
@@ -2466,10 +2488,6 @@ export interface components {
             /** Format: int64 */
             sharedRecipeId: number;
             title: string;
-            /**
-             * 공개(VISIBLE) 글 사진 URL. 숨김·삭제는 null
-             * @nullable
-             */
             imageUrl?: string | null;
             /** Format: int64 */
             reportCount: number;
@@ -5134,6 +5152,8 @@ export interface operations {
             query?: {
                 page?: number;
                 size?: number;
+                /** @description 다음 페이지 요청에서는 첫 페이지 응답의 openedAt을 그대로 전달 */
+                openedAt?: string;
             };
             header?: {
                 /** @description 클라이언트 플랫폼 */
@@ -5154,7 +5174,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageResponseNotificationResponse"];
+                    "*/*": components["schemas"]["NotificationPageResponse"];
                 };
             };
             /** @description 오류 응답 */

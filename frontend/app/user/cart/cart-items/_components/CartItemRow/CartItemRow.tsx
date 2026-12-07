@@ -4,7 +4,8 @@ import Image from "next/image";
 import { Checkbox } from "@/components/Checkbox/Checkbox";
 import { SmallButton } from "@/components/SmallButton/SmallButton";
 import { TextButton } from "@/components/TextButton/TextButton";
-import { formatUnitAmount, getCategoryImage } from "@/lib/ingredients";
+import { cx } from "@/lib/cx";
+import { formatUnitAmount, getIngredientImage } from "@/lib/ingredients";
 
 import type { CartGroup } from "../../_lib/cart";
 
@@ -25,7 +26,7 @@ type CartItemRowProps = {
 };
 
 /**
- * 피그마 p7 장바구니 리스트 한 줄: 체크박스 + 그림 44×29 + 재료 이름(Remake/content) + [레시피 확인].
+ * 피그마 p7 장바구니 리스트 한 줄: 체크박스 + 그림 50×50 칸 + 재료 이름(Remake/content) + [레시피 확인].
  * 체크박스·그림·글을 눌러도 선택이 바뀐다(라벨).
  * 같은 재료(이름·단위)는 레시피가 달라도 한 줄로 묶는다(#499). 기본 줄에는 이름만 있고 수량은 없다(#559).
  * [레시피 확인]으로 펼치면(레시피가 하나여도) 회색 띠에 "총 합계"와 레시피별 줄(이름·수량·[냉장고 추가])이 보이고
@@ -45,6 +46,8 @@ export function CartItemRow({
 }: CartItemRowProps) {
   const inputId = useId();
   const listId = useId();
+  const imageSrc = getIngredientImage(group.categoryCode, group.imageUrl);
+  const isCategoryImage = imageSrc.startsWith("/images/categories/");
 
   return (
     <div className={styles.item}>
@@ -58,13 +61,15 @@ export function CartItemRow({
             tone={isDeleteMode ? "danger" : "primary"}
           />
           <span className={styles.body}>
-            <Image
-              src={getCategoryImage(group.categoryCode)}
-              alt=""
-              width={44}
-              height={29}
-              className={styles.image}
-            />
+            <span className={styles.imageFrame}>
+              <Image
+                src={imageSrc}
+                alt=""
+                width={50}
+                height={isCategoryImage ? 33 : 50}
+                className={cx(styles.image, isCategoryImage && styles.imageContain)}
+              />
+            </span>
             <span className={styles.name}>{group.name}</span>
           </span>
         </label>

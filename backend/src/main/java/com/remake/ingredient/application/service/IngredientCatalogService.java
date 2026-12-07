@@ -35,6 +35,14 @@ public class IngredientCatalogService implements GetIngredientCatalogUseCase {
 	}
 
 	@Override
+	public List<IngredientCatalogItem> getCatalogItemsByNames(Collection<String> names) {
+		if (names == null || names.isEmpty()) {
+			return List.of();
+		}
+		return loadIngredientCatalogPort.loadByNames(names);
+	}
+
+	@Override
 	public Optional<IngredientCatalogItem> findCatalogItemByName(String name) {
 		if (name == null || name.isBlank()) {
 			return Optional.empty();
