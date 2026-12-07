@@ -35,6 +35,8 @@ export type CookRequestBody = components["schemas"]["CookRequest"];
 export type CookResponseData = components["schemas"]["CookResponse"];
 export type SavedRecipeItemData = components["schemas"]["SavedRecipeItemResponse"];
 export type SavedRecipesPageData = components["schemas"]["SavedRecipesResponse"];
+export type RecentRecipeItemData = components["schemas"]["RecentRecipeItem"];
+export type RecentRecipesData = components["schemas"]["RecentRecipesResponse"];
 export type SaveRecipeResponseData = components["schemas"]["SaveRecipeResponse"];
 export type FavoriteResponseData = components["schemas"]["FavoriteResponse"];
 export type SavedRecipeFilterParam = "ALL" | "FAVORITE" | "AVAILABLE";
@@ -80,6 +82,7 @@ export const recipeKeys = {
   all: ["recipes"] as const,
   detail: (id: number) => ["recipes", "detail", id] as const,
   cookPreview: (id: number) => ["recipes", "cook-preview", id] as const,
+  recent: () => ["recipes", "recent"] as const,
   savedAll: () => ["recipes", "saved"] as const,
   savedList: (
     filter: SavedRecipeFilterParam,
@@ -173,6 +176,16 @@ export function useRecipeDetailQuery(recipeId: number | null, options?: { enable
   });
 }
 
+/** 최근 생성한 미저장 레시피(3일 임시 보관) 목록 조회(GET /user/recipes/recent) */
+export function useRecentRecipesQuery(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: recipeKeys.recent(),
+    queryFn: async (): Promise<RecentRecipesData> =>
+      unwrap(await api.GET("/api/v1/user/recipes/recent")),
+    enabled: options?.enabled ?? true,
+  });
+}
+
 export function useGenerateRecipeMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -188,6 +201,7 @@ export function useGenerateRecipeMutation() {
       queryClient.setQueryData(recipeKeys.detail(data.id), data);
       setRecipeMode(data.id, variables.body.mode === "CUSTOM" ? "custom" : "quick");
       void queryClient.invalidateQueries({ queryKey: usageQuotaKeys.all });
+      void queryClient.invalidateQueries({ queryKey: recipeKeys.recent() });
     },
     onError: (error) => invalidateQuotaIfUsedUp(queryClient, error),
   });
@@ -219,6 +233,7 @@ export function useRegenerateRecipeMutation() {
       const prevMode = getRecipeMode(variables.recipeId);
       if (prevMode) setRecipeMode(data.id, prevMode);
       void queryClient.invalidateQueries({ queryKey: usageQuotaKeys.all });
+      void queryClient.invalidateQueries({ queryKey: recipeKeys.recent() });
     },
     onError: (error) => invalidateQuotaIfUsedUp(queryClient, error),
   });
@@ -338,6 +353,7 @@ export function useSaveRecipeMutation() {
         prev ? { ...prev, saved: data.saved } : prev,
       );
       void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+      void queryClient.invalidateQueries({ queryKey: recipeKeys.recent() });
       if (data.cartAddedCount > 0) {
         void queryClient.invalidateQueries({ queryKey: cartKeys.all });
       }
@@ -369,6 +385,7 @@ export function useUnsaveRecipeMutation() {
         prev ? { ...prev, saved: false, favorite: false } : prev,
       );
       void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+      void queryClient.invalidateQueries({ queryKey: recipeKeys.recent() });
       void queryClient.invalidateQueries({ queryKey: cartKeys.all });
     },
     onError: (error, variables) => {

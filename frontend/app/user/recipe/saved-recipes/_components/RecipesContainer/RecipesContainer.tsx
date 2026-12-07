@@ -13,7 +13,11 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import type { GlassEffect } from "@/lib/liquid-glass";
-import { useSavedRecipesInfiniteQuery, useToggleFavoriteMutation } from "@/lib/queries/recipes";
+import {
+  useRecentRecipesQuery,
+  useSavedRecipesInfiniteQuery,
+  useToggleFavoriteMutation,
+} from "@/lib/queries/recipes";
 import { useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
@@ -25,6 +29,7 @@ import { RecipeQuotaSnackbar } from "../../../_components/RecipeQuotaSnackbar/Re
 import { CUSTOM_RECIPE_PATH, RECIPE_HOME_PATH } from "../../../_lib/recipe";
 import {
   type MySharedRecipeList,
+  type RecentRecipeList,
   SAVED_RECIPE_VIEW_VALUES,
   type SavedRecipeList,
   type SavedRecipeRow,
@@ -35,6 +40,7 @@ import {
   toSavedRecipeQuery,
   type WeeklyTopItem,
 } from "../../_lib/saved-recipes";
+import { RecentRecipeSection } from "../RecentRecipeSection/RecentRecipeSection";
 import { SavedRecipeSection } from "../SavedRecipeSection/SavedRecipeSection";
 import { WeeklyTopSection } from "../WeeklyTopSection/WeeklyTopSection";
 
@@ -45,6 +51,10 @@ type RecipesContainerProps = {
   weeklyTop?: WeeklyTopItem[];
   /** 저장한 레시피(API 33). 없으면 불러오는 중 */
   savedRecipes?: SavedRecipeList;
+  /** 최근 생성한 미저장 레시피(3일 임시 보관). 미리보기용, 실제 화면은 GET /user/recipes/recent */
+  recentRecipes?: RecentRecipeList;
+  /** 최근 레시피 만료일 계산 기준 오늘 날짜(KST YYYY-MM-DD). 미리보기 고정용 */
+  recentToday?: string;
   /** 가장 급한 알림 한 줄(API 43). 없으면 알림 띠를 그리지 않는다 */
   notice?: { message: string; unreadCount: number };
   /** 빠른 레시피 생성 모달을 처음부터 연다. 미리보기용 */
@@ -74,6 +84,8 @@ type RecipesContainerProps = {
 export function RecipesContainer({
   weeklyTop,
   savedRecipes,
+  recentRecipes,
+  recentToday,
   notice,
   initialQuickModalOpen = false,
   initialSortOpen = false,
@@ -170,6 +182,11 @@ export function RecipesContainer({
         </section>
 
         <WeeklyTopSection items={weeklyTop} live={live} />
+        {live && !recentRecipes ? (
+          <LiveRecentRecipeSection />
+        ) : (
+          <RecentRecipeSection list={recentRecipes} today={recentToday} />
+        )}
         {live && !savedRecipes ? (
           <LiveSavedRecipeSection onErrorToast={toast.show} />
         ) : (
@@ -223,6 +240,12 @@ function ToastArea({
       )}
     </div>
   );
+}
+
+/** 실제 라우트용 최근 생성 미저장 레시피(3일 임시 보관). 비어 있거나 실패해도 저장 목록을 가리지 않는다 */
+function LiveRecentRecipeSection() {
+  const recentQuery = useRecentRecipesQuery();
+  return <RecentRecipeSection list={recentQuery.data} />;
 }
 
 /**

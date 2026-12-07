@@ -17,6 +17,7 @@ import com.remake.global.config.OpenApiConfig;
 import com.remake.global.web.LoginUserId;
 import com.remake.recipe.application.port.in.CookRecipeUseCase;
 import com.remake.recipe.application.port.in.GenerateRecipeUseCase;
+import com.remake.recipe.application.port.in.GetRecentRecipesUseCase;
 import com.remake.recipe.application.port.in.GetRecipeIngredientHaveUseCase;
 import com.remake.recipe.application.port.in.GetRecipeUseCase;
 import com.remake.recipe.application.port.in.GetRecipeUseCase.RecipeDetail;
@@ -43,6 +44,7 @@ public class RecipeController {
 	private final GenerateRecipeUseCase generateRecipeUseCase;
 	private final RegenerateRecipeUseCase regenerateRecipeUseCase;
 	private final GetRecipeUseCase getRecipeUseCase;
+	private final GetRecentRecipesUseCase getRecentRecipesUseCase;
 	private final GetRecipeIngredientHaveUseCase getRecipeIngredientHaveUseCase;
 	private final CookRecipeUseCase cookRecipeUseCase;
 	private final SynthesizeRecipeStepSpeechUseCase synthesizeRecipeStepSpeechUseCase;
@@ -66,6 +68,14 @@ public class RecipeController {
 	public RecipeDetailResponse regenerate(@LoginUserId Long userId, @PathVariable Long id) {
 		Recipe recipe = regenerateRecipeUseCase.regenerate(userId, id);
 		return RecipeDetailResponse.from(recipe, haveFlagsAfterGeneration(userId, recipe));
+	}
+
+	@Operation(summary = "최근 생성한 미저장 레시피 목록", description = """
+			저장 버튼을 누르지 않고 나온 내 빠른·커스텀 생성 레시피 중 최근 3일(72시간) 이내 항목을 최신순으로 돌려줍니다.
+			이미 저장한 레시피와 식단표(MEAL_PLAN) 레시피는 빠집니다.""")
+	@GetMapping("/recent")
+	public RecentRecipesResponse recent(@LoginUserId Long userId) {
+		return RecentRecipesResponse.from(getRecentRecipesUseCase.getRecentRecipes(userId));
 	}
 
 	@Operation(summary = "레시피 상세", description = "내가 만들었거나 저장한 레시피(저장한 공유 레시피 포함)만 볼 수 있습니다. 그 밖은 RECIPE_NOT_FOUND(404)입니다.")

@@ -13,6 +13,7 @@ import { SAMPLE_RECIPE_RESULT } from "../../../user/recipe/results/[id]/_lib/rec
 import { RecipesContainer } from "../../../user/recipe/saved-recipes/_components/RecipesContainer/RecipesContainer";
 import {
   SAMPLE_MY_SHARED_RECIPES,
+  SAMPLE_RECENT_RECIPES,
   SAMPLE_SAVED_RECIPES,
   SAMPLE_WEEKLY_TOP,
 } from "../../../user/recipe/saved-recipes/_lib/saved-recipes";
@@ -57,6 +58,21 @@ export const P4_STATES: PreviewState[] = [
     render: () => (
       <RecipesContainer
         weeklyTop={SAMPLE_WEEKLY_TOP}
+        savedRecipes={SAMPLE_SAVED_RECIPES}
+        mySharedRecipes={SAMPLE_MY_SHARED_RECIPES}
+        notice={NOTICE}
+      />
+    ),
+  },
+  {
+    slug: "recipes-recent",
+    label: "p4.1-레시피 (최근 생성한 미저장 레시피 3일 임시 보관)",
+    route: HOME_ROUTE,
+    render: () => (
+      <RecipesContainer
+        weeklyTop={SAMPLE_WEEKLY_TOP}
+        recentRecipes={SAMPLE_RECENT_RECIPES}
+        recentToday="2026-12-07"
         savedRecipes={SAMPLE_SAVED_RECIPES}
         mySharedRecipes={SAMPLE_MY_SHARED_RECIPES}
         notice={NOTICE}

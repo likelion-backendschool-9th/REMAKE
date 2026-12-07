@@ -1,8 +1,9 @@
 // 레시피 메인(p4.1) 값. API 49(금주의 레시피 TOP 3)·API 33(저장한 레시피) 응답 모양을 따른다.
 // 순위·재료 요약은 서버가 정해 준다. 저장 목록 아래 "공유한 글" 보기는 내 공유 글 목록(GET /user/shared-recipes/mine)을 쓴다.
 
+import { dayjs } from "@/lib/dayjs";
 import type { ClientEventProperties } from "@/lib/events";
-import type { SavedRecipesPageData } from "@/lib/queries/recipes";
+import type { RecentRecipesData, SavedRecipesPageData } from "@/lib/queries/recipes";
 import type { MySharedRecipeItem } from "@/lib/queries/shared-recipes";
 
 /** 금주의 레시피 카드 한 장(API 49). 순위 변동은 보여 주지 않는다(domain-rules 7) */
@@ -60,6 +61,19 @@ export type SavedRecipeList = {
   totalCount: number;
   content: SavedRecipeRow[];
 };
+
+/** 최근 생성한 미저장 레시피 한 줄(GET /user/recipes/recent items[]) */
+export type RecentRecipeRow = RecentRecipesData["items"][number];
+
+/** 최근 생성한 미저장 레시피 목록(3일 임시 보관) */
+export type RecentRecipeList = RecentRecipesData;
+
+/** 임시 보관 만료까지 남은 날짜 표기(KST 기준 오늘 날짜와 비교). 예: "2일 남음", "오늘 만료" */
+export function formatRecentExpiryLabel(expiresAt: string, today: string): string {
+  const daysLeft = dayjs(expiresAt.slice(0, 10)).diff(dayjs(today), "day");
+  if (daysLeft <= 0) return "오늘 만료";
+  return `${daysLeft}일 남음`;
+}
 
 /** 내가 공유한 글 한 줄(GET /user/shared-recipes/mine content[]) */
 export type MySharedRecipeRow = Pick<MySharedRecipeItem, "id" | "title" | "status" | "sharedAt">;
@@ -182,5 +196,28 @@ export const SAMPLE_MY_SHARED_RECIPES: MySharedRecipeList = {
       sharedAt: "2026-11-27T19:10:00+09:00",
     },
     { id: 203, title: null, status: "HIDDEN", sharedAt: "2026-11-20T12:00:00+09:00" },
+  ],
+};
+
+/** 미리보기용 최근 생성한 미저장 레시피(3일 임시 보관) */
+export const SAMPLE_RECENT_RECIPES: RecentRecipeList = {
+  retentionDays: 3,
+  items: [
+    {
+      recipeId: 39,
+      title: "매콤 돼지고기 김치두부볶음",
+      ingredientSummary: "돼지고기 · 김치 · 두부",
+      extraIngredientCount: 0,
+      createdAt: "2026-12-07T15:08:00+09:00",
+      expiresAt: "2026-12-10T15:08:00+09:00",
+    },
+    {
+      recipeId: 38,
+      title: "대파 계란 볶음밥",
+      ingredientSummary: "계란 · 대파 · 간장",
+      extraIngredientCount: 1,
+      createdAt: "2026-12-05T11:20:00+09:00",
+      expiresAt: "2026-12-08T11:20:00+09:00",
+    },
   ],
 };

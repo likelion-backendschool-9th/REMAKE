@@ -928,6 +928,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/user/recipes/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 최근 생성한 미저장 레시피 목록
+         * @description 저장 버튼을 누르지 않고 나온 내 빠른·커스텀 생성 레시피 중 최근 3일(72시간) 이내 항목을 최신순으로 돌려줍니다.
+         * 이미 저장한 레시피와 식단표(MEAL_PLAN) 레시피는 빠집니다.
+         */
+        get: operations["recent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/user/recipes/{id}": {
         parameters: {
             query?: never;
@@ -2129,6 +2150,23 @@ export interface components {
             /** Format: int32 */
             extraIngredientCount: number;
             favorite: boolean;
+        };
+        RecentRecipeItem: {
+            /** Format: int64 */
+            recipeId: number;
+            title: string;
+            ingredientSummary: string;
+            /** Format: int32 */
+            extraIngredientCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        RecentRecipesResponse: {
+            /** Format: int32 */
+            retentionDays: number;
+            items: components["schemas"]["RecentRecipeItem"][];
         };
         SavedRecipesResponse: {
             /** Format: int64 */
@@ -4333,6 +4371,42 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["GenerationQuotaAdjustmentResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    recent: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RecentRecipesResponse"];
                 };
             };
             /** @description 오류 응답 */

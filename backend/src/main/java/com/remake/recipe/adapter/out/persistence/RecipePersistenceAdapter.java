@@ -1,5 +1,6 @@
 package com.remake.recipe.adapter.out.persistence;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,10 +13,12 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
 import com.remake.recipe.application.port.out.LoadRecipePort;
+import com.remake.recipe.application.port.out.RecentRecipeRecord;
 import com.remake.recipe.application.port.out.RecipeHeader;
 import com.remake.recipe.application.port.out.SaveRecipePort;
 import com.remake.recipe.domain.Recipe;
 import com.remake.recipe.domain.RecipeIngredient;
+import com.remake.recipe.domain.RecipeSource;
 
 import lombok.RequiredArgsConstructor;
 
@@ -103,6 +106,28 @@ class RecipePersistenceAdapter implements SaveRecipePort, LoadRecipePort {
 				.map(RecipeJpaEntity::getTitle)
 				.filter(title -> title != null && !title.isBlank())
 				.distinct()
+				.toList();
+	}
+
+	@Override
+	public List<RecentRecipeRecord> loadRecentUnsaved(Long userId, Collection<RecipeSource> sources,
+			LocalDateTime since, int limit) {
+		if (limit <= 0 || sources.isEmpty()) {
+			return List.of();
+		}
+		List<RecipeJpaEntity> recipes = recipeRepository.findRecentUnsaved(userId, sources, since,
+				PageRequest.of(0, limit));
+		if (recipes.isEmpty()) {
+			return List.of();
+		}
+		List<Long> ids = recipes.stream().map(RecipeJpaEntity::getId).toList();
+		Map<Long, List<String>> names = ingredientRepository.findByRecipeIdInOrderByRecipeIdAscSortOrderAsc(ids)
+				.stream()
+				.collect(Collectors.groupingBy(RecipeIngredientJpaEntity::getRecipeId,
+						Collectors.mapping(RecipeIngredientJpaEntity::getName, Collectors.toList())));
+		return recipes.stream()
+				.map(r -> new RecentRecipeRecord(r.getId(), r.getTitle(), names.getOrDefault(r.getId(), List.of()),
+						r.getCreatedAt()))
 				.toList();
 	}
 
