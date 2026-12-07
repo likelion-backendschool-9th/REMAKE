@@ -10,8 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.remake.global.error.BusinessException;
-import com.remake.global.error.InvalidFieldException;
 import com.remake.global.error.ErrorCode;
+import com.remake.global.error.InvalidFieldException;
 import com.remake.ingredient.application.port.in.DeleteIngredientUseCase;
 import com.remake.ingredient.application.port.in.GetIngredientUseCase;
 import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase;
@@ -50,7 +50,6 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 	/** 기록이 있는 재료의 남은 양을 지금보다 크게 고칠 때(#609). 새로 산 것이면 새로 추가하게 안내한다 */
 	static final String REMAINING_EXCEEDED_MESSAGE = "사용하거나 폐기한 기록이 있는 재료는 남은 양을 지금보다 줄이는 것만 할 수 있습니다. 새로 산 재료는 새로 추가해 주세요.";
 
-
 	private final LoadIngredientPort loadIngredientPort;
 	private final LoadIngredientCategoryPort loadIngredientCategoryPort;
 	private final LoadIngredientCatalogPort loadIngredientCatalogPort;
@@ -76,8 +75,8 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 		// 기록이 없으면 수량 수정은 입력 실수 정정이라 남은 양과 처음 등록량을 함께 바꾼다(#128).
 		// 쓰거나 버린 기록이 있으면 남은 양만 줄인다(#609). 처음 등록량·지난 기록·폐기 금액은 그대로이고,
 		// 늘리면 누적 사용·폐기량이 처음 등록량을 넘을 수 있어 지금 남은 양보다 크게는 고칠 수 없다.
-		boolean hasLogs = command.amount() != null && loadIngredientLogPort.existsByIngredientId(ingredient.id());
-		if (hasLogs && command.amount().compareTo(ingredient.amount()) > 0) {
+		boolean remainingOnly = command.amount() != null && loadIngredientLogPort.existsByIngredientId(ingredient.id());
+		if (remainingOnly && command.amount().compareTo(ingredient.amount()) > 0) {
 			throw new InvalidFieldException(AMOUNT_FIELD, REMAINING_EXCEEDED_MESSAGE);
 		}
 		String nameBefore = ingredient.name();
@@ -115,7 +114,7 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 			// 화면이 보여 준 단위와 저장될 단위가 다르면(화면을 연 뒤 사전이 바뀜 등) 아무것도 저장하지 않고 다시 확인받는다(#607)
 			IngredientUnitConfirmation.check(command.confirmedUnit(), ingredient.unit());
 			if (command.amount() != null) {
-				if (hasLogs) {
+				if (remainingOnly) {
 					ingredient.reduceRemaining(command.amount());
 				} else {
 					ingredient.changeAmount(command.amount());
