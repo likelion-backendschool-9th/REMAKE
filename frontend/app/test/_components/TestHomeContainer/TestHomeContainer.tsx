@@ -164,16 +164,17 @@ export function TestHomeContainer() {
             {TEST_TASKS.map((task, index) => {
               const done = session.done.includes(task.id);
               const auto = session.auto.includes(task.id);
-              const checkboxId = `test-task-${task.id}`;
               return (
                 <li key={task.id} className={styles.card} data-done={done || undefined}>
-                  <Checkbox
-                    id={checkboxId}
-                    checked={done}
-                    onChange={() => toggleTestTaskDone(task.id)}
-                    disabled={auto}
-                    aria-label={`${task.title} 완료`}
-                  />
+                  {/* 20px 체크박스는 휴대폰에서 누르기 어려워 둘레를 44×44로 넓힌다. 카드 나머지는 눌러도 체크되지 않는다 */}
+                  <label className={styles.checkArea}>
+                    <Checkbox
+                      checked={done}
+                      onChange={() => toggleTestTaskDone(task.id)}
+                      disabled={auto}
+                      aria-label={`${task.title} 완료`}
+                    />
+                  </label>
                   {/* 카드를 눌러 과제를 시작하려다 체크되는 일이 있어, 체크는 체크박스를 눌렀을 때만 바뀐다(label로 묶지 않음) */}
                   <div className={styles.body}>
                     <span className={styles.taskTitle}>
