@@ -1,0 +1,36 @@
+/* 생성 중·실패 화면을 지금 화면 위에 덮는 층. 앱 화면 영역(최대 480, 가운데)만 덮고 바탕은 화면과 같은 흰색.
+   상단 헤더·하단 고정 영역·빠른 사용 버튼보다 위(모달 층), 토스트보다 아래 */
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--layout-max-width);
+  margin: 0 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-bg-surface);
+}
+
+.screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  outline: 0;
+}
+
+/* 레시피 홈의 토스트 자리와 같다(RecipesContainer.module.css .toastArea) */
+.toastArea {
+  position: fixed;
+  right: 0;
+  bottom: calc(var(--space-24) + env(safe-area-inset-bottom));
+  left: 0;
+  z-index: var(--z-toast);
+  width: 100%;
+  max-width: var(--layout-max-width);
+  margin: 0 auto;
+  padding: 0 var(--layout-gutter);
+  pointer-events: none;
+}

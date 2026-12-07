@@ -38,6 +38,38 @@ final class GeneratedRecipeValidator {
 	/** 재료 보충이 꺼져 있어도 냉장고에 없이 쓸 수 있는 유일한 재료. 물은 냉장고에 등록하는 품목이 아니다(레시피 영역 담당 결정) */
 	static final String WATER = "물";
 
+	/**
+	 * 제목에 키(키워드)가 있으면 재료 이름 하나에 값 중 하나가 들어 있어야 한다. 값은 키워드 자체와
+	 * 같은 재료를 부르는 다른 이름·표기만 둔다(김치찌개에 묵은지, 어묵볶음에 오뎅). 치즈는 종류 이름이 곧 치즈라서
+	 * 치즈 종류도 둔다(치즈 오믈렛에 모짜렐라). 깍두기·햄처럼 비슷하지만 다른 재료는 두지 않는다(#597 리뷰).
+	 * 오탐이 없도록 키워드는 명확한 식재료·양념 이름만 둔다.
+	 */
+	private static final Map<String, List<String>> TITLE_KEYWORDS = Map.ofEntries(
+			Map.entry("카레", List.of("카레", "커리")),
+			// 요리 이름의 김치는 배추김치다. 묵은지는 오래 익힌 배추김치. 배추김치·신김치·갓김치처럼 "김치"가 든 이름은 그대로 맞는다
+			Map.entry("김치", List.of("김치", "묵은지")),
+			Map.entry("된장", List.of("된장")),
+			Map.entry("고추장", List.of("고추장")),
+			// 생크림·휘핑크림·쿠킹크림·크림치즈는 "크림"이 들어 있어 그대로 맞는다.
+			// 집에서 만드는 크림 소스는 생크림 없이 우유(와 치즈·밀가루)로 만드는 경우가 많아 우유도 둔다(레시피 영역 담당 결정)
+			Map.entry("크림", List.of("크림", "우유")),
+			// 방울토마토·토마토소스·토마토통조림·홀토마토·토마토페이스트는 그대로 맞는다
+			Map.entry("토마토", List.of("토마토")),
+			Map.entry("치즈", List.of("치즈", "모짜렐라", "모차렐라", "모짤렐라", "체다", "체더", "파마산", "파르메산",
+					"파르미지아노", "그라나파다노", "페코리노", "리코타", "부라타", "보코치니", "마스카포네", "고다", "에담",
+					"브리", "까망베르", "카망베르", "고르곤졸라", "에멘탈", "그뤼에르", "페타", "할루미", "코티지", "하바티",
+					"몬테레이잭", "프로볼로네")),
+			Map.entry("버터", List.of("버터")),
+			Map.entry("마요네즈", List.of("마요네즈", "마요")),
+			Map.entry("쌈장", List.of("쌈장")),
+			Map.entry("굴소스", List.of("굴소스", "오이스터소스")),
+			// 참치캔·참치통조림은 그대로 맞는다
+			Map.entry("참치", List.of("참치", "튜나")),
+			// 스팸은 런천미트 상품 이름이다. 같은 런천미트인 통조림햄·캔햄과 다른 상품 이름만 둔다(햄·햄버거패티는 다른 재료)
+			Map.entry("스팸", List.of("스팸", "런천미트", "통조림햄", "캔햄", "리챔", "로스팜")),
+			// 어묵탕·사각어묵은 그대로 맞는다. 맛살은 다른 재료
+			Map.entry("어묵", List.of("어묵", "오뎅")));
+
 	private static final int AMOUNT_SCALE = 3;
 
 	private GeneratedRecipeValidator() {
@@ -81,6 +113,10 @@ final class GeneratedRecipeValidator {
 			ingredients.add(line.withCategoryCode(category));
 		}
 
+		if (hasMissingTitleKeyword(generated.title(), ingredients)) {
+			throw invalid();
+		}
+
 		try {
 			return Recipe.create(userId, request.source(), generated.title(), request.servings(),
 					generated.cookMinutes(), generated.tips(), request.customOptions(), ingredients,
@@ -103,6 +139,30 @@ final class GeneratedRecipeValidator {
 	private static BigDecimal normalizeAmount(BigDecimal amount) {
 		BigDecimal stripped = amount.setScale(AMOUNT_SCALE, RoundingMode.HALF_UP).stripTrailingZeros();
 		return stripped.scale() < 0 ? stripped.setScale(0) : stripped;
+	}
+
+	/**
+	 * 제목에 핵심 양념·주재료 키워드가 있는데 최종 재료 이름 어디에도 그 키워드나 같은 재료의 다른 이름이 없는지.
+	 * ("돼지고기 카레 볶음"인데 카레가 재료에 없는 응답을 거른다.) "굴 소스"처럼 띄어 쓴 이름도 맞도록 공백은 빼고 비교한다.
+	 */
+	private static boolean hasMissingTitleKeyword(String title, List<RecipeIngredient> ingredients) {
+		if (title == null) {
+			return false;
+		}
+		String compactTitle = withoutSpaces(title);
+		List<String> names = ingredients.stream()
+				.map(RecipeIngredient::name)
+				.filter(name -> name != null)
+				.map(GeneratedRecipeValidator::withoutSpaces)
+				.toList();
+		return TITLE_KEYWORDS.entrySet().stream()
+				.filter(entry -> compactTitle.contains(entry.getKey()))
+				.anyMatch(entry -> names.stream()
+						.noneMatch(name -> entry.getValue().stream().anyMatch(name::contains)));
+	}
+
+	private static String withoutSpaces(String text) {
+		return text.replaceAll("\\s+", "");
 	}
 
 	/** 물인지. 물은 냉장고에 없어도 부족한 재료로 세지 않는다(장바구니에도 담지 않는다) */

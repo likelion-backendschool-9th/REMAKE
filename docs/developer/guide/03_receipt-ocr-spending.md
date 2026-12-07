@@ -44,7 +44,7 @@
 | 중복 등록 | 등록 버튼은 요청이 끝날 때까지 비활성 | 확정 |
 | 중복 영수증 | 판매처·영수증 번호·구매 시각이 모두 같으면 이미 등록한 영수증으로 보고 등록을 막음(번호를 못 읽었으면 판매처·구매일·식재료, 시각을 못 읽었으면 구매일로 비교). 스캔 직후 확인해 OCR 실패 화면에 "이미 등록한 영수증이에요"(RECEIPT_DUPLICATE 409), 등록 때 한 번 더 확인 | 확정 / 화면 대기 |
 | 삭제 후 재등록 | 영수증 번호가 있으면 최초 냉장고·장바구니 반영을 `receipt_first_applications`에 남김(사용자·매장·구매일·번호). 삭제해도 이 기록은 남고, 같은 키로 다시 등록하면 영수증·식비만 복구하고 `ingredientCount`·`cartRemovedCount`는 0. 번호가 없으면 일반 등록(다시 반영). 구매일 기준 6개월 보관·재등록 연장 없음·탈퇴 시 삭제. 냉장고 추가 0개 안내는 #102와 협의 | 확정(#266) |
-| 장바구니 자동 차감 | 최종 재료명과 단위가 같은 본인 행을 실제 등록량으로 ID 순서대로 잔량까지만 차감하고 0이 된 행만 삭제 | #57·#314·#315 / 선택 시트 제거는 #102 |
+| 장바구니 자동 차감 | 최종 재료명이 같고 단위 종류가 호환되는 본인 행을 실제 등록량으로 ID 순서대로 잔량까지만 차감하고 0이 된 행만 삭제 | #57·#314·#315 / 선택 시트 제거는 #102 |
 | 영수증 목록 | 월 선택 "2026년 11월 ∨"(최근 6개월), 월 합계, "내 평균보다 N원 더 썼어요", 주차 묶음(주차·기간·합계), 영수증 행(마트 아이콘·판매처·날짜·식재료 N개·금액) | 확정(피그마) |
 | 월 합계 | 그 달 영수증의 식재료 품목 금액 합계(구매일 기준) | 확정 |
 | 평균 비교 | 내 과거 평균(최근 6개월 월평균)과의 금액 차이. 이번 달 제외·기록 있는 달만·과거가 없으면 숨김은 제안 | 확정 / 세부는 제안 |
@@ -70,7 +70,7 @@
 | 번호 | 메서드 | 경로 | 설명 | 요청 | 응답 | 관련 테이블 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 20 | POST | `/user/receipts/scan` | OCR 분석만 하고 저장하지 않음(11/20 결정). 동기 처리. 식재료만 돌려줌. 식재료가 하나도 없거나 구매일이 6개월 지난 영수증은 실패로 돌려주고 OCR 실패 화면(추가될 페이지 4번)에서 보여줌(에러 정의서 답 4). 이미 등록한 영수증(판매처(지점명)·영수증 번호·구매 시각이 모두 같은 영수증(번호를 못 읽었으면 판매처·구매일·식재료 이름 목록, 시각을 못 읽었으면 구매일로 비교))도 같은 화면에서 실패로 보여줌(정책 답 8·10). `dDay`·`status`는 주지 않음. 저장 전이고 사용자가 소비기한을 고치는 값이라 프론트가 `expirationDate`와 KST 오늘 날짜로 계산함(11/25) | `multipart image(jpg·png·heic, 10MB)` | `200 { storeName, storeCode, purchasedOn, purchasedTime, receiptNumber, items: [{ name, categoryCode, storage, amount, unit, price, expirationDate, purchaseQuantity?, packageUnit?, unitsPerPackage?, requiresQuantityConfirmation, volume?: { amount, unit, scope } }] }` | receipts(중복 확인만) |
-| 21 | POST | `/user/receipts` | 영수증·품목·냉장고 재료를 한 번에 저장. 단위는 서버가 재료명으로 정함(ERD 답 5). 최종 재료명·단위가 일치하는 본인 장바구니 행을 ID 순으로 잔량까지만 자동 차감하며, 0이 된 행만 삭제(#57·#315). 6개월 지난 영수증은 등록 불가(11/20 결정). 이미 등록한 영수증이면 한 번 더 막음(정책 답 8·10). 삭제 뒤 같은 번호 구매를 다시 등록하면 영수증·식비만 복구하고 냉장고·장바구니는 건너뜀(`ingredientCount`·`cartRemovedCount` 0, #266). 번호 없으면 일반 등록 | `multipart image + payload { storeName, storeCode, purchasedOn, purchasedTime, receiptNumber, items: [{ name, categoryCode, storage, amount?, purchaseQuantity?, packageUnit?, unitsPerPackage?, confirmedUnit?, volume?: { amount, unit, scope }, price, expirationDate }] }` | `201 { receiptId, ingredientCount, cartRemovedCount }` | receipts, receipt_items, ingredients, cart_items, receipt_first_applications |
+| 21 | POST | `/user/receipts` | 영수증·품목·냉장고 재료를 한 번에 저장. 단위는 서버가 재료명으로 정함(ERD 답 5). 최종 재료명이 같고 환산 가능한 본인 장바구니 행을 ID 순으로 잔량까지만 자동 차감하며, 0이 된 행만 삭제(#57·#315). 6개월 지난 영수증은 등록 불가(11/20 결정). 이미 등록한 영수증이면 한 번 더 막음(정책 답 8·10). 삭제 뒤 같은 번호 구매를 다시 등록하면 영수증·식비만 복구하고 냉장고·장바구니는 건너뜀(`ingredientCount`·`cartRemovedCount` 0, #266). 번호 없으면 일반 등록 | `multipart image + payload { storeName, storeCode, purchasedOn, purchasedTime, receiptNumber, items: [{ name, categoryCode, storage, amount?, purchaseQuantity?, packageUnit?, unitsPerPackage?, confirmedUnit?, volume?: { amount, unit, scope }, price, expirationDate }] }` | `201 { receiptId, ingredientCount, cartRemovedCount }` | receipts, receipt_items, ingredients, cart_items, receipt_first_applications |
 | 22 | GET | `/user/receipts` | 그 달 영수증. 월 합계는 영수증 품목만, 평균은 최근 6개월 월 합계 평균 | `?month=2026-11(최근 6개월 안)` | `200 { month, totalAmount, averageDiffAmount, weeks: [{ label, startDate, endDate, totalAmount, receipts: [{ id, storeCode, storeName, purchasedOn, itemCount, totalAmount }] }] }` | receipts, receipt_items |
 | 23 | GET | `/user/receipts/{id}` | 영수증 하나 | `-` | `200 { id, storeCode, storeName, purchasedOn, imageUrl, items: [{ name, categoryCode, imageUrl, storage, amount, unit, price }], totalAmount }` | receipts, receipt_items |
 | 24 | DELETE | `/user/receipts/{id}` | 영수증·품목·이미지 삭제. 식비·소비 패턴에서도 빠지고 냉장고 재료는 남음(ERD 답 1) | `-` | `204` | receipts, receipt_items, ingredients |
@@ -112,7 +112,7 @@ API 25의 월을 생략하면 한국 시간 기준 이번 달을 조회해요. A
 - 중복 영수증: 판매처(지점명)·영수증 번호·구매 시각이 모두 같으면 중복. 번호를 못 읽었으면 판매처·구매일·식재료 이름 목록, 시각을 못 읽었으면 구매일로 비교해요. 스캔 때 확인하고 등록 때 한 번 더 확인해요(409).
 - 삭제 후 재등록(#266): 영수증 번호가 있으면 최초 반영을 `receipt_first_applications`에 남기고, 같은 키로 다시 등록하면 냉장고·장바구니는 건너뛰어요. 번호가 없으면 일반 등록이에요. 보관은 구매일 기준 6개월이고 탈퇴 때 지워요.
 - 구매일·판매처를 못 읽으면 비워서 주고, 등록 때 둘 다 필수예요. 구매일이 6개월 지났으면 스캔 단계에서 실패로 돌려줘요.
-- 최종 재료명·등록량·서버 결정 단위로 `deductAutomatically`를 같은 트랜잭션에서 호출해요. 구버전 요청의 `cartDeductions`는 무시해요. 이름·단위 불일치와 잔량 초과분은 건너뛰고, 차감 처리에 실패하면 영수증·냉장고·장바구니 변경을 롤백하고 사진도 정리해요. `cartRemovedCount`는 0이 되어 실제 삭제된 행 수예요. 상세 계약은 [공유·장바구니 가이드](07_shared-cart.md#영수증-연동-계약57)를 보세요.
+- 최종 재료명·등록량·서버 결정 단위로 `deductAutomatically`를 같은 트랜잭션에서 호출해요. 구버전 요청의 `cartDeductions`는 무시해요. 이름·단위 종류 불일치와 잔량 초과분은 건너뛰고, 차감 처리에 실패하면 영수증·냉장고·장바구니 변경을 롤백하고 사진도 정리해요. `cartRemovedCount`는 0이 되어 실제 삭제된 행 수예요. 상세 계약은 [공유·장바구니 가이드](07_shared-cart.md#영수증-연동-계약57)를 보세요.
 - 월 합계는 그 달 영수증의 식재료 품목 금액(구매일 기준). 평균은 최근 6개월 월 합계 평균과의 차이예요(이번 달 제외 등 세부는 제안).
 - 소비 패턴은 영수증 품목 + 영수증 없이 가격을 넣은 재료(등록일 기준)예요. 등록 후 가격 수정도 반영하고 날짜는 등록일이에요. 가격 없는 재료는 빼고, 버린 재료는 이미 산 것이라 포함해요.
 - 판매처 이름을 14종 코드에 맞춰 `store_code`로 저장하고, 못 맞추면 비워요(기본 아이콘). 마트 배지는 영수증 라우트 안 코드 컴포넌트예요.
@@ -158,3 +158,7 @@ API 25의 월을 생략하면 한국 시간 기준 이번 달을 조회해요. A
 ### #558 장바구니 계량 단위 차감
 
 영수증 최종 등록은 기존처럼 이름·서버 결정 단위·실제 구매량을 자동 차감 UseCase에 전달해요. 장바구니 TBSP/TSP/CUP은 15/5/200배로 ML 정규화 후 비교하므로 참기름 1큰술은 320ml 구매 시 삭제되고 냉장고에는 320ml가 등록돼요. 5ml 구매면 잔량 10ml·cartRemovedCount 0이에요. ID 오름차순·총잔량 한도·0에서만 삭제·영수증/냉장고와 같은 트랜잭션·번호 있는 재등록 건너뛰기는 유지해요. 이름 불일치와 G↔EA 등 환산 불가능한 단위는 그대로 남아요. 구 선택 시트는 사용하지 않으며 FE 표시/토스트는 #559예요.
+
+### #633 구매량 환산 차감
+
+최종 이름은 정확히 비교하고 `UnitConversion`의 계수로 이름·단위 종류별 구매량을 g·ml 또는 동일 개수 단위로 합산해요. ID 오름차순으로 구매량을 한 번만 배분하며 g↔kg·ml↔L을 지원해요. 밀도는 사용하지 않고 기존 ML/PACK 행도 재해석하지 않아요. 저장 단위와 잔량을 유지하며, 부분 차감량을 소수 셋째 자리까지 정확히 표현할 수 없으면 그 행은 구매량을 소비하지 않고 건너뛰고 ID·단위만 로그에 남겨요. 영수증·냉장고에는 구매량 전체를 정상 등록하며 새 응답 필드·화면은 없어요. 0이 된 행만 삭제·집계하고 소유자 행 잠금·호출자 전체 롤백·번호 있는 영수증 재등록 중복 방지를 유지해요(#633, #588 댓글 7448931347).

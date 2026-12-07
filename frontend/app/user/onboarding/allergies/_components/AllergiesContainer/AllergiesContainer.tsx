@@ -7,6 +7,7 @@ import { Button } from "@/components/Button/Button";
 import type { AllergenCode } from "@/lib/allergens";
 import { HOME_PATH, ONBOARDING_PATH } from "@/lib/auth/login-redirect";
 import { setOnboardedLogin } from "@/lib/auth/onboarded-login";
+import { requestCoachMark } from "@/lib/coach-mark";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
@@ -33,6 +34,7 @@ type AllergiesContainerProps = {
  * p1.2 알레르기 선택(온보딩 2단계). 칩 19개 중 여러 개를 고른다. 0개여도 "완료"할 수 있다(정책).
  * 상태: 0개(p1.2-알러지 선택) / N개 선택(p1.2-알러지 선택 포커스).
  * "완료"는 1단계 가구원 수와 고른 코드를 API 4(PUT /user/onboarding)로 한 번에 저장하고 냉장고로 간다(#96).
+ * 냉장고에 도착하면 사용 가이드(코치 마크)가 한 번 뜬다(lib/coach-mark, /user 공통 CoachMarkHost).
  * 1단계 값이 없으면(주소로 바로 들어옴) 1단계로 돌려보낸다. 이미 온보딩을 마친 회원이면 그리지 않고 냉장고로 보낸다(#443).
  */
 export function AllergiesContainer({
@@ -65,6 +67,8 @@ export function AllergiesContainer({
           track("onboarding_step_completed", { onboarding_step: "allergy" });
           clearOnboardingDraft();
           setOnboardedLogin(true);
+          // 냉장고에 도착하면 사용 가이드(코치 마크)를 한 번 띄운다
+          requestCoachMark();
           // 뒤로 가기로 다시 완료 화면에 오지 않게 바꿔 끼운다
           router.replace(HOME_PATH);
         },

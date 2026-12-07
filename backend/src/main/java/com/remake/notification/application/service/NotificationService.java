@@ -13,6 +13,8 @@ import java.util.Set;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.remake.event.application.port.in.EventTrackCommand;
 import com.remake.event.application.port.in.EventTracker;
@@ -22,6 +24,7 @@ import com.remake.ingredient.domain.ExpiredIngredient;
 import com.remake.ingredient.domain.ExpiredIngredientCount;
 import com.remake.ingredient.domain.ExpiringIngredient;
 import com.remake.notification.application.port.in.CleanupOldNotificationsUseCase;
+import com.remake.notification.application.port.in.CreateExpirySoonNotificationUseCase;
 import com.remake.notification.application.port.in.CreateMealPlanNotificationUseCase;
 import com.remake.notification.application.port.in.DeleteUserNotificationsUseCase;
 import com.remake.notification.application.port.in.GetNotificationSummaryUseCase;
@@ -46,7 +49,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class NotificationService implements GetNotificationSummaryUseCase, GetNotificationsUseCase,
 		RunExpiryNotificationBatchUseCase, CleanupOldNotificationsUseCase, CreateMealPlanNotificationUseCase,
-		DeleteUserNotificationsUseCase {
+		DeleteUserNotificationsUseCase, CreateExpirySoonNotificationUseCase {
 
 	private static final int RETENTION_DAYS = 30;
 	/** 알림 띠에서 세로 페이드로 돌릴 안 읽은 문구 상한 */
@@ -58,6 +61,7 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 	private final GetExpiryAlertIngredientsUseCase getExpiryAlertIngredientsUseCase;
 	private final GetUserUseCase getUserUseCase;
 	private final EventTracker eventTracker;
+	private final ExpirySoonNotificationWriter expirySoonNotificationWriter;
 	private final Clock clock;
 
 	@Override
@@ -113,11 +117,15 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 			if (loadNotificationPort.existsExpirySoonOnDate(item.userId(), item.ingredientId(), today)) {
 				continue;
 			}
+			// 위 확인 뒤 저장 직후 알림(#621)이 같은 재료를 먼저 커밋할 수 있다. 그 건만 건너뛰고 이벤트도 남기지 않는다.
+			// 예외로 처리하면 배치 트랜잭션 전체(다른 재료·회원 알림)가 롤백되므로 ON CONFLICT로 넘긴다
 			Notification created = Notification.createExpirySoon(
 					item.userId(),
 					item.ingredientId(),
 					NotificationMessages.expirySoon(item.name()));
-			saveAndTrack(created, NotificationType.EXPIRY_SOON, 1);
+			if (saveNotificationPort.saveExpirySoonIfAbsent(created)) {
+				trackNotificationSent(created.userId(), NotificationType.EXPIRY_SOON, 1);
+			}
 		}
 
 		List<ExpiredIngredientCount> expiredCounts = getExpiryAlertIngredientsUseCase.getExpiredIngredientCounts();
@@ -143,6 +151,36 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 				continue;
 			}
 			trackIngredientExpired(item);
+		}
+	}
+
+	@Override
+	public void notifyExpirySoonAfterCommit(List<ExpiringIngredient> ingredients, boolean seed) {
+		if (ingredients == null || ingredients.isEmpty()) {
+			return;
+		}
+		List<ExpiringIngredient> targets = List.copyOf(ingredients);
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					createExpirySoon(targets, seed);
+				}
+			});
+			return;
+		}
+		createExpirySoon(targets, seed);
+	}
+
+	/** 재료마다 따로 저장하고, 실패는 기록만 한다. 재료 등록·수정은 이미 커밋되어 되돌리지 않는다 */
+	private void createExpirySoon(List<ExpiringIngredient> targets, boolean seed) {
+		for (ExpiringIngredient item : targets) {
+			try {
+				expirySoonNotificationWriter.createIfAbsent(item, seed);
+			}
+			catch (RuntimeException e) {
+				log.warn("등록 직후 임박 알림 생성 실패 ingredientId={}", item.ingredientId(), e);
+			}
 		}
 	}
 
@@ -189,13 +227,17 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 
 	private void saveAndTrack(Notification notification, NotificationType type, long batchCount) {
 		saveNotificationPort.save(notification);
+		trackNotificationSent(notification.userId(), type, batchCount);
+	}
+
+	private void trackNotificationSent(Long userId, NotificationType type, long batchCount) {
 		eventTracker.track(
 				EventName.NOTIFICATION_SENT,
 				null,
 				Map.of(
 						"notification_type", type.eventValue(),
 						"batch_count", batchCount),
-				EventTrackCommand.ofUser(notification.userId()));
+				EventTrackCommand.ofUser(userId));
 	}
 
 	private void trackIngredientExpired(ExpiredIngredient item) {

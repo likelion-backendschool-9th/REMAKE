@@ -7,6 +7,7 @@ import { track } from "@/lib/events";
 import { cartKeys } from "@/lib/queries/cart";
 import { expenseKeys } from "@/lib/queries/expenses";
 import { ingredientKeys } from "@/lib/queries/ingredients";
+import { notificationKeys } from "@/lib/queries/notifications";
 import { receiptKeys } from "@/lib/queries/receipts";
 import { markTestTaskAuto } from "@/lib/test-session";
 
@@ -78,6 +79,8 @@ export function useReceiptRegistrationMutation(
         client.invalidateQueries({ queryKey: ingredientKeys.details() }),
         client.invalidateQueries({ queryKey: expenseKeys.all }),
         client.invalidateQueries({ queryKey: cartKeys.all }),
+        // 임박 재료는 등록 직후 임박 알림이 생긴다(#621)
+        client.invalidateQueries({ queryKey: notificationKeys.summary() }),
       ]);
     },
   });

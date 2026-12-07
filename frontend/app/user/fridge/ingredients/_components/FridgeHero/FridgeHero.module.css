@@ -1,5 +1,5 @@
-/* 피그마 p2-냉장고 위쪽: 배경 bg/section, 헤더 아래 30에 문구(Medium 18·text/title, 줄 간격 normal),
-   문구-링크 15, 링크 Remake/content-regular·text/body + 화살표 16, 그 아래 16에 요약 카드, 카드 아래 33 */
+/* 피그마 p2-냉장고(6485:10324) 위쪽: 배경 bg/section, 헤더 아래 30에 문구(SemiBold 18·#121212, 줄 간격 normal),
+   문구-링크 15, 링크 Medium 14·text/title(줄 간격 normal, 화살표 없음), 그 아래 16에 요약 카드, 카드 아래 33 */
 .hero {
   position: relative;
   overflow: hidden;
@@ -23,23 +23,24 @@
   min-height: 2.625rem;
 }
 
+/* 피그마 p2-냉장고(6485:10324): SemiBold 18, #121212(피그마 값, 토큰 없음. 가장 가까운 text/strong #111827과 다름).
+   피그마는 leading normal이고 두 줄 프레임이 42다. normal은 글꼴마다 달라 21px로 고정한다 */
 .title {
-  color: var(--color-text-title);
-  /* 피그마는 leading normal이고 두 줄 프레임이 42다. normal은 글꼴마다 달라 21px로 고정한다 */
-  font: 500 1.125rem / 1.3125rem var(--font-family-base);
+  color: #121212;
+  font: 600 1.125rem / 1.3125rem var(--font-family-base);
 }
 
-/* 피그마 p2-냉장고-빈 리스트: "냉장고가 비어 있어요"는 Remake/header(Bold 18, 줄 간격 1.4) */
+/* 피그마 p2-냉장고-빈 리스트: "냉장고가 비어 있어요"는 Remake/header(Bold 18, 줄 간격 1.4)·text/title */
 .title[data-empty] {
+  color: var(--color-text-title);
   font: var(--font-header);
 }
 
 .recipeLink {
   display: inline-flex;
   align-items: center;
-  gap: 0.3125rem;
-  color: var(--color-text-body);
-  font: 400 0.875rem / normal var(--font-family-base);
+  color: var(--color-text-title);
+  font: 500 0.875rem / normal var(--font-family-base);
 }
 
 .recipeLink:focus-visible {
@@ -48,60 +49,79 @@
   border-radius: var(--radius-xs);
 }
 
-.arrow {
-  width: 1rem;
-  height: 1rem;
-}
-
 .summary {
   position: relative;
   z-index: 1;
   margin-top: var(--space-16);
 }
 
-/* 얼음 장식: 피그마 위치를 위쪽 영역 기준(헤더 아래 0)으로 옮겼다. 오른쪽 것은 화면 오른쪽 끝 기준 */
-.ice {
+/* 꾸밈 그림: 피그마 위치를 위쪽 영역 기준(헤더 아래 0)으로 옮겼다. 그림 가운데 좌표에 둔다.
+   바나나는 화면 왼쪽, 마늘은 가운데, 나머지는 화면 오른쪽 끝 기준. 영역 밖(헤더·목록 쪽)은 잘린다 */
+.decorations {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 
-.iceItem {
+.decoration {
   position: absolute;
-  height: auto;
-  transform: translate(-50%, -50%) rotate(var(--rotate));
   max-width: none;
+  height: auto;
+  transform: translate(-50%, -50%) rotate(var(--rotate)) scaleY(var(--flip, 1));
 }
 
-.iceItem[data-ice="1"] {
-  top: 4.1375rem;
-  left: calc(100% + 0.369rem);
-  width: 23.25rem;
-  opacity: 0.52;
-  --rotate: -32.91deg;
+/* 바나나 220: 위아래로 뒤집은 뒤 176.09° */
+.decoration[data-decoration="banana"] {
+  --rotate: 176.09deg;
+  --flip: -1;
+
+  top: 12.6878rem;
+  left: 4.4378rem;
+  width: 13.75rem;
 }
 
-.iceItem[data-ice="2"] {
+.decoration[data-decoration="apple"] {
+  --rotate: -18.27deg;
+
+  top: 4.1553rem;
+  left: calc(100% - 1.7822rem);
+  width: 12.319rem;
+  opacity: 0.82;
+}
+
+.decoration[data-decoration="broccoli"] {
+  --rotate: 21.09deg;
+
+  top: 2.4769rem;
+  left: calc(100% - 8.2106rem);
+  width: 3.557rem;
+  opacity: 0.5;
+}
+
+.decoration[data-decoration="ice-large"] {
+  --rotate: 62.23deg;
+
   top: 11.7875rem;
   left: calc(100% - 3.481rem);
   width: 6.1rem;
-  --rotate: 62.23deg;
 }
 
-.iceItem[data-ice="3"] {
+.decoration[data-decoration="ice-small"] {
+  --rotate: -62.23deg;
+
   top: 9.056rem;
   left: calc(100% - 5.856rem);
   width: 3.609rem;
   opacity: 0.3;
-  --rotate: -62.23deg;
 }
 
-.iceItem[data-ice="4"] {
-  top: 12.44rem;
-  left: 0.794rem;
-  width: 8.764rem;
-  opacity: 0.32;
-  --rotate: -75.17deg;
+.decoration[data-decoration="garlic"] {
+  --rotate: -13.64deg;
+
+  top: 5.2094rem;
+  left: calc(50% + 3.8969rem);
+  width: 1.8998rem;
+  opacity: 0.1;
 }
 
 .srOnly {

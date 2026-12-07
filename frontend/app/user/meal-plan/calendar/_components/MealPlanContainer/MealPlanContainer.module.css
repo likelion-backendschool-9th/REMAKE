@@ -39,12 +39,13 @@
   height: 1rem;
 }
 
-/* 하루 식단 시트 내용: 옆 여백 16, 제목 줄 높이 24(손잡이 아래 10), 목록 위 14 */
+/* 하루 식단 시트 내용: 옆 여백 16, 제목 줄 높이 24(손잡이 아래 10), 목록 위 14.
+   시트를 펼쳐 끝까지 내렸을 때 마지막 끼니가 빠른 사용 버튼에 가리지 않게 아래는 그 자리만큼 둔다 */
 .day {
   display: flex;
   flex-direction: column;
   gap: 0.875rem;
-  padding: 0.625rem var(--layout-gutter) var(--space-16);
+  padding: 0.625rem var(--layout-gutter) max(var(--space-16), var(--quick-action-fab-clearance));
 }
 
 /* 제목 줄 + 횟수 소진 안내(피그마 6313:4528: 제목 아래 5) */

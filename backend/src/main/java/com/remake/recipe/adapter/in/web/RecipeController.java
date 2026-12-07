@@ -3,6 +3,8 @@ package com.remake.recipe.adapter.in.web;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,6 +21,7 @@ import com.remake.recipe.application.port.in.GetRecipeIngredientHaveUseCase;
 import com.remake.recipe.application.port.in.GetRecipeUseCase;
 import com.remake.recipe.application.port.in.GetRecipeUseCase.RecipeDetail;
 import com.remake.recipe.application.port.in.RegenerateRecipeUseCase;
+import com.remake.recipe.application.port.in.SynthesizeRecipeStepSpeechUseCase;
 import com.remake.recipe.domain.Recipe;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -42,6 +45,7 @@ public class RecipeController {
 	private final GetRecipeUseCase getRecipeUseCase;
 	private final GetRecipeIngredientHaveUseCase getRecipeIngredientHaveUseCase;
 	private final CookRecipeUseCase cookRecipeUseCase;
+	private final SynthesizeRecipeStepSpeechUseCase synthesizeRecipeStepSpeechUseCase;
 
 	@Operation(summary = "레시피 생성", description = """
 			빠른 생성은 냉장고 재료와 가구원 수, 커스텀은 고른 옵션으로 만듭니다. 한 번에 응답하고(최대 60초) 성공할 때만 하루 횟수를 차감합니다.
@@ -69,6 +73,20 @@ public class RecipeController {
 	public RecipeDetailResponse detail(@LoginUserId Long userId, @PathVariable Long id) {
 		RecipeDetail detail = getRecipeUseCase.getRecipe(userId, id);
 		return RecipeDetailResponse.from(detail, getRecipeIngredientHaveUseCase.getHaveFlags(userId, detail.recipe()));
+	}
+
+	@Operation(summary = "조리 단계 음성", description = """
+			조리 단계 하나를 MP3로 읽어 줍니다. stepNo는 1부터 시작하고 범위를 벗어나면 INVALID_INPUT(400)입니다.
+			내가 만들었거나 저장한 레시피만 가능하고 그 밖은 RECIPE_NOT_FOUND(404)입니다.
+			음성 서버 오류는 AI_UPSTREAM_ERROR(502), 시간 초과는 AI_TIMEOUT(504)이며 화면은 브라우저 음성으로 대신 읽습니다.""")
+	@GetMapping(value = "/{id}/steps/{stepNo}/speech", produces = "audio/mpeg")
+	public ResponseEntity<byte[]> stepSpeech(@LoginUserId Long userId, @PathVariable Long id,
+			@PathVariable int stepNo) {
+		byte[] audio = synthesizeRecipeStepSpeechUseCase.synthesize(userId, id, stepNo);
+		return ResponseEntity.ok()
+				.contentType(MediaType.parseMediaType("audio/mpeg"))
+				.header("Cache-Control", "private, max-age=3600")
+				.body(audio);
 	}
 
 	@Operation(summary = "요리 후 차감 미리보기", description = """

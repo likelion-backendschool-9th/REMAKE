@@ -15,6 +15,7 @@ import { api, isApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
 import { expenseKeys } from "./expenses";
+import { notificationKeys } from "./notifications";
 
 export type FridgeIngredientItem = components["schemas"]["FridgeIngredientResponse"];
 export type FridgeIngredientListData = components["schemas"]["FridgeIngredientListResponse"];
@@ -150,6 +151,11 @@ function invalidateIngredients(queryClient: QueryClient) {
   ]);
 }
 
+/** 임박 재료를 넣거나 기한을 임박으로 바꾸면 서버가 임박 알림을 바로 만든다(#621). 알림 띠가 1분 기다리지 않게 요약을 다시 받는다 */
+function invalidateNotificationSummary(queryClient: QueryClient) {
+  return queryClient.invalidateQueries({ queryKey: notificationKeys.summary() });
+}
+
 /**
  * 재료 직접 추가(API 15). 단위 대신 화면이 보여 준 단위를 confirmedUnit으로 보내고, 서버가 정한 단위와 다르면
  * INVALID_INPUT(fieldErrors.confirmedUnit)으로 거절된다(#607). 저장된 단위는 응답의 unit을 쓴다
@@ -164,6 +170,7 @@ export function useCreateIngredientMutation() {
       Promise.all([
         invalidateIngredients(queryClient),
         queryClient.invalidateQueries({ queryKey: expenseKeys.all }),
+        invalidateNotificationSummary(queryClient),
       ]),
   });
 }
@@ -182,6 +189,7 @@ export function useUpdateIngredientMutation(id: number) {
       Promise.all([
         invalidateIngredients(queryClient),
         queryClient.invalidateQueries({ queryKey: expenseKeys.all }),
+        invalidateNotificationSummary(queryClient),
       ]),
   });
 }
