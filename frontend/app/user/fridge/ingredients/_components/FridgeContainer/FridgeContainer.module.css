@@ -7,13 +7,14 @@
   background: var(--color-bg-section);
 }
 
-/* 목록 영역: bg/surface, 여백 23/16, 묶음 사이 18 */
+/* 목록 영역: bg/surface, 여백 23/16, 묶음 사이 18. 아래는 빠른 사용 버튼에 가리지 않게 그 자리만큼 더 둔다 */
 .panel {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 1.125rem;
-  padding: 1.4375rem var(--layout-gutter) calc(1.4375rem + env(safe-area-inset-bottom));
+  padding: 1.4375rem var(--layout-gutter)
+    max(calc(1.4375rem + env(safe-area-inset-bottom)), var(--quick-action-fab-clearance));
   background: var(--color-bg-surface);
 }
 

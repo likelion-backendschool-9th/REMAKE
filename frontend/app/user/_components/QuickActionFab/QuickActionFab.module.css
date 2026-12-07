@@ -1,6 +1,6 @@
 /* 피그마 플로팅 버튼(6425:7622 / 6425:7749).
    자리: 앱 폭(480) 안 오른쪽 16, 화면 아래에서 35(피그마 800 - 765). 아이폰 홈 바 안전 영역(약 34)도 이 안에 든다.
-   하단 고정 영역이 있으면 그 위 12(lib/bottom-bar-inset).
+   하단 고정 영역이 있으면 그 위 12(lib/bottom-bar-inset). 이 값과 탭 화면 아래 여백은 globals.css의 --quick-action-fab-* 하나로 맞춘다.
    버튼 사이 5, 닫기 버튼에 가까운 것부터 쌓인다. 빈 곳은 아래 화면을 누를 수 있게 비운다 */
 .root {
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -11,7 +11,7 @@
     var(--layout-gutter),
     calc((100vw - var(--layout-max-width)) / 2 + var(--layout-gutter))
   );
-  bottom: max(calc(var(--bottom-bar-height, 0px) + var(--space-12)), 2.1875rem);
+  bottom: var(--quick-action-fab-bottom);
   /* 하단 고정 영역(--z-fixed) 위, 메뉴·딤·시트·토스트 아래 */
   z-index: calc(var(--z-fixed) + 1);
   display: flex;

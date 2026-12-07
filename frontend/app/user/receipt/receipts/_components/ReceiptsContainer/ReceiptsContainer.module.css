@@ -126,7 +126,9 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  padding: 1.8125rem var(--layout-gutter) calc(1.875rem + env(safe-area-inset-bottom));
+  /* 아래는 빠른 사용 버튼에 가리지 않게 그 자리만큼 더 둔다 */
+  padding: 1.8125rem var(--layout-gutter)
+    max(calc(1.875rem + env(safe-area-inset-bottom)), var(--quick-action-fab-clearance));
   border-top: 1px solid var(--color-border-default);
   background: var(--color-bg-surface);
 }

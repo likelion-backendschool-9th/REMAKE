@@ -16,6 +16,12 @@
   /* 480px 컨테이너 바깥(넓은 화면의 좌우) 배경 */
   --layout-outside-bg: #ececec;
 
+  /* 빠른 사용 버튼(app/user/_components/QuickActionFab, 상단 탭 화면 5개 오른쪽 아래) 자리.
+     bottom: 화면 아래에서 버튼까지. 하단 고정 영역(--bottom-bar-height, lib/bottom-bar-inset)이 있으면 그 위 12, 없으면 35(피그마)
+     clearance: 탭 화면 목록 끝이 버튼에 가리지 않게 둘 아래 여백 = bottom + 닫힌 버튼 높이 1.8rem(위아래 6 + 글자 12×1.4) + 여유 16 */
+  --quick-action-fab-bottom: max(calc(var(--bottom-bar-height, 0px) + var(--space-12)), 2.1875rem);
+  --quick-action-fab-clearance: calc(var(--quick-action-fab-bottom) + 1.8rem + var(--space-16));
+
   /* font: 본문은 tokens.css의 --font-family-base(Pretendard), 로고 글자만 GmarketSans */
   --font-family-logo: var(--font-gmarket), var(--font-family-base);
   /* --font-family-base 맨 앞에 들어가는 자리(tokens.css). Pretendard 바로 뒤에 크기를 맞춘 대체 글꼴을 둬서

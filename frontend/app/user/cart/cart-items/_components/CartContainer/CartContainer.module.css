@@ -4,7 +4,11 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
+  /* 빠른 사용 버튼은 BottomBar 위 12에 떠서, 둘 중 더 높은 쪽까지 비운다 */
+  padding-bottom: max(
+    calc(7.5rem + env(safe-area-inset-bottom)),
+    var(--quick-action-fab-clearance)
+  );
 }
 
 .band {
