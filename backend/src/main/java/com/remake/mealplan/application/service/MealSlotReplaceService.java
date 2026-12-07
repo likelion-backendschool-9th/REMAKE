@@ -38,8 +38,10 @@ import com.remake.mealplan.domain.FridgeStock;
 import com.remake.mealplan.domain.MealPlan;
 import com.remake.mealplan.domain.MealPlanCoreIngredients;
 import com.remake.mealplan.domain.MealPlanMainPortion;
+import com.remake.mealplan.domain.MealPlanPurposeAmounts;
 import com.remake.mealplan.domain.MealPlanSlot;
 import com.remake.mealplan.domain.MealPlanTrimmer;
+import com.remake.mealplan.domain.MealPurpose;
 import com.remake.mealplan.domain.MealSchedule;
 import com.remake.mealplan.domain.SlotIngredient;
 import com.remake.mealplan.domain.StockLedger;
@@ -243,7 +245,7 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 		for (int attempt = 1; attempt <= MAX_AI_ATTEMPTS; attempt++) {
 			try {
 				return checked(slotId, schedule, aiPort.replace(request), fridge, ledger,
-						AllergenIngredients.of(request.excludedAllergenCodes()), request.servings());
+						AllergenIngredients.of(request.excludedAllergenCodes()), request.servings(), request.purpose());
 			} catch (BusinessException e) {
 				if (!RETRYABLE.contains(e.getErrorCode())) {
 					throw e;
@@ -264,10 +266,14 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 	 * 그날에서 자르지만 교체는 칸이 하나뿐이라 자를 수 없다). 주재료가 인분보다 적은 칸과 재료가 3가지보다 적은 칸(#556)도 같은 이유로 형식 오류로 본다.
 	 */
 	private GeneratedMealSlot checked(Long slotId, MealSchedule schedule, List<GeneratedMealSlot> generated,
-			List<FridgeStock> fridge, StockLedger ledger, AllergenIngredients allergens, int servings) {
-		GeneratedMealSlot slot = MealPlanStockReader.normalizeFridgeLinks(MealPlanAllergenCheck.check(
+			List<FridgeStock> fridge, StockLedger ledger, AllergenIngredients allergens, int servings,
+			MealPurpose purpose) {
+		GeneratedMealSlot normalized = MealPlanStockReader.normalizeFridgeLinks(MealPlanAllergenCheck.check(
 				combinationCheck.check(GeneratedMealPlanValidator.validate(schedule, generated)), allergens,
 				"slotId=" + slotId).getFirst(), fridge, servings);
+		// 목적별 양(D7): 생성과 같은 기준(가벼운 식단은 쌀 줄을 1인분 0.3컵으로)
+		GeneratedMealSlot slot = normalized.withIngredients(
+				MealPlanPurposeAmounts.limit(purpose, servings, normalized.ingredients()));
 		if (slot.skipped()) {
 			throw invalid("재료가 있는데 못 만듦으로 옴");
 		}

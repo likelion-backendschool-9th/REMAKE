@@ -5,6 +5,7 @@ import java.util.Arrays;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.mealplan.domain.MealPlanCoreIngredients;
 import com.remake.mealplan.domain.MealPlanMainPortion;
+import com.remake.mealplan.domain.MealPlanPurposeAmounts;
 import com.remake.mealplan.domain.MealPurpose;
 import com.remake.recipe.domain.RecipeUnit;
 
@@ -40,12 +41,15 @@ final class MealPlanPrompt {
 	static final int DIET_OIL_TBSP_PER_SERVING = 1;
 	/** 다이어트: 1인분 설탕·물엿(작은술 안팎) */
 	static final int DIET_SUGAR_TSP_PER_SERVING = 1;
-	/** 간편: 조리 시간(분, 되도록) */
-	static final int SIMPLE_COOK_MINUTES = 20;
-	/** 간편: 단계 수(되도록) */
-	static final int SIMPLE_MAX_STEPS = 5;
-	/** 간편: 재료 가짓수(양념 빼고, 되도록) */
-	static final int SIMPLE_MAX_INGREDIENTS = 6;
+	/**
+	 * 간편: 조리 시간(분, 되도록). 12-07 정밀 분석 D7: 20분·5단계·6가지는 모든 목적이 이미 90% 넘게 지켜(아침 15분, 끼니당 냉장고 재료
+	 * 2~3가지 같은 공통 규칙 때문) 간편을 골라도 결과가 같았다. 공통 기준보다 좁게 둔다.
+	 */
+	static final int SIMPLE_COOK_MINUTES = 15;
+	/** 간편: 단계 수(되도록). 공통 3~6단계보다 좁게 */
+	static final int SIMPLE_MAX_STEPS = 4;
+	/** 간편: 재료 가짓수(양념 빼고, 되도록). 끼니 재료 3가지 규칙(쌀·면·빵 빼고)에 밥 하나를 더한 정도 */
+	static final int SIMPLE_MAX_INGREDIENTS = 4;
 	/** 재료 절약: 끼니당 냉장고에 없는 재료 수(양념·쌀·물 빼고, 되도록) */
 	static final int SAVING_PURCHASE_PER_MEAL = 1;
 	/** 재료 절약: 식단표 전체에서 냉장고에 없는 재료 종류 수(양념·쌀·물 빼고, 되도록) */
@@ -134,7 +138,7 @@ final class MealPlanPrompt {
 			  서버는 같은 이름의 재료를 냉장고 재료로 다시 계산하므로, 이렇게 쓰면 양이 넘쳐 그날부터 식단이 잘린다.
 			- 재료가 바닥난 칸에 양을 0으로 적지 않는다. 다른 냉장고 재료로 바꾸거나, 쓸 냉장고 재료가 없으면 skipped=true로 보낸다.
 			- 물(이름은 "물")은 냉장고에 없어도 쓸 수 있다.
-			- 밥이 필요하면 재료 이름은 "쌀"로, 양은 쌀 기준으로 쓴다(1인분 쌀 0.5CUP 안팎). 냉장고에 쌀이 있으면 그 재료를 쓰고,
+			- 밥이 필요하면 재료 이름은 "쌀"로, 양은 쌀 기준으로 쓴다(1인분 쌀 0.5CUP 안팎, 4번 목적에서 따로 정하면 그 양). 냉장고에 쌀이 있으면 그 재료를 쓰고,
 			  밥 짓는 과정은 steps의 한 단계로 쓴다. 재료 이름에 "밥"·"공기밥"·"즉석밥"을 쓰지 않는다.
 
 			3. 끼니별 규칙
@@ -214,7 +218,8 @@ final class MealPlanPrompt {
 			- 되도록 끼니마다 단백질 재료(고기·생선·계란·두부·콩) 한 가지를 곁들인다. 주재료일 필요는 없다.
 			  냉장고에 없으면 냉장고에 없는 재료로 넣어도 되고, 그래도 어려우면 빼도 된다.
 			- 굽기·찌기·데치기·무침을 권하고 튀김·전은 피한다. 튀김에 어울리는 재료뿐이면 굽기로 바꾼다.
-			- 기름은 1인분에 %d큰술 안팎, 설탕·물엿은 1인분에 %d작은술 안팎으로 적게 쓴다.""";
+			- 기름은 1인분에 %d큰술 안팎, 설탕·물엿은 1인분에 %d작은술 안팎으로 적게 쓴다.
+			- 밥은 1인분 쌀 %sCUP으로 한다(servings인분이면 그 곱). 서버가 이보다 많은 쌀은 이 양으로 줄인다.""";
 
 	private static final String HIGH_PROTEIN = """
 			단백질 재료 중심 식단.
@@ -280,7 +285,8 @@ final class MealPlanPrompt {
 	static String purposeBlock(MealPurpose purpose) {
 		return switch (purpose) {
 			case BALANCED -> BALANCED;
-			case DIET -> DIET.formatted(DIET_OIL_TBSP_PER_SERVING, DIET_SUGAR_TSP_PER_SERVING);
+			case DIET -> DIET.formatted(DIET_OIL_TBSP_PER_SERVING, DIET_SUGAR_TSP_PER_SERVING,
+					MealPlanPurposeAmounts.DIET_RICE_CUP_PER_SERVING.toPlainString());
 			case HIGH_PROTEIN -> HIGH_PROTEIN;
 			case SIMPLE -> SIMPLE.formatted(SIMPLE_COOK_MINUTES, SIMPLE_MAX_STEPS, SIMPLE_MAX_INGREDIENTS);
 			case SAVING -> SAVING.formatted(SAVING_PURCHASE_PER_MEAL, SAVING_PURCHASE_KINDS);

@@ -300,6 +300,14 @@ class GeminiMealPlanAdapterTest {
 	}
 
 	@Test
+	void 가벼운_식단은_밥_양을_간편은_공통_기준보다_좁은_시간_단계_재료_수를_쓴다() {
+		// D7: 간편 20분·5단계·6가지는 모든 목적이 이미 지켜 차이가 없었다. 쌀 양은 2번 규칙보다 목적이 먼저다
+		assertThat(MealPlanPrompt.purposeBlock(MealPurpose.DIET)).contains("밥은 1인분 쌀 0.3CUP");
+		assertThat(MealPlanPrompt.purposeBlock(MealPurpose.SIMPLE)).contains("조리 15분 안, 단계 4개 안, 재료 4가지 안");
+		assertThat(MealPlanPrompt.systemInstruction(MealPurpose.DIET)).contains("1인분 쌀 0.5CUP 안팎, 4번 목적에서 따로 정하면 그 양");
+	}
+
+	@Test
 	void 지시문에는_조리_단계를_불_세기와_시간과_양까지_구체적으로_쓰라는_규칙이_들어간다() {
 		for (MealPurpose purpose : MealPurpose.values()) {
 			assertThat(MealPlanPrompt.systemInstruction(purpose)).contains("모양이나 크기를", "불 세기(약불·중불·센불)와 시간, 익은 정도",
