@@ -85,6 +85,8 @@ type IngredientFormProps = {
    * 수량 행 이름을 "남은 양"으로 바꾼다. 수량 시트가 이 값보다 큰 수량을 막는다. 없으면 AMOUNT_MAX
    */
   amountMax?: number;
+  /** 재료 가격 행을 숨긴다. 냉장고에서 같은 재료·같은 소비기한으로 묶인 재료(#614)는 가격이 넣은 것마다 달라 한꺼번에 고치지 않는다 */
+  hidePrice?: boolean;
 };
 
 /**
@@ -109,6 +111,7 @@ export function IngredientForm({
   unitChoice = false,
   info = "add",
   amountMax,
+  hidePrice = false,
 }: IngredientFormProps) {
   const [sheet, setSheet] = useState<IngredientSheet | null>(initialSheet);
   const closeSheet = () => setSheet(null);
@@ -251,13 +254,15 @@ export function IngredientForm({
           onClick={() => setSheet("expiry")}
           className={styles.row}
         />
-        <SettingRow
-          label="재료 가격"
-          value={draft.price === null ? undefined : formatPrice(draft.price)}
-          placeholder="작성하지 않음"
-          onClick={() => setSheet("price")}
-          className={styles.row}
-        />
+        {!hidePrice && (
+          <SettingRow
+            label="재료 가격"
+            value={draft.price === null ? undefined : formatPrice(draft.price)}
+            placeholder="작성하지 않음"
+            onClick={() => setSheet("price")}
+            className={styles.row}
+          />
+        )}
         <SettingRow
           label={amountMax === undefined ? "재료 수량" : "남은 양"}
           value={

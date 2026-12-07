@@ -12,6 +12,12 @@
   margin-top: calc(-1 * var(--space-8));
 }
 
+/* 묶인 재료(#614) 안내. 피그마에 없는 문구라 보조 글자로 둔다 */
+.groupNote {
+  color: var(--color-text-assist);
+  font: var(--font-assist);
+}
+
 /* 행 아래 여백 8 + 10 = 그림 아래 18 */
 .form {
   display: flex;
