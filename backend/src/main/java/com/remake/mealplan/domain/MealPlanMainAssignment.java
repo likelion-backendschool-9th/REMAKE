@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import com.remake.ingredient.domain.IngredientUnit;
+import com.remake.recipe.domain.RecipeUnit;
 import com.remake.recipe.domain.UnitConversion;
 
 /**
@@ -28,8 +29,8 @@ import com.remake.recipe.domain.UnitConversion;
  * 아침만 고른 식단표 0일 → 7일, 아침 달걀 95% → 41%.
  * <ul>
  * <li>후보: 주재료가 될 수 있는 냉장고 재료({@link MealPlanMainPortion#isMainKind}). 끼니 수는 {@link MealPlanMainPortion#mealsPossible}.
- * 양을 판단할 수 없는 단위(고기 1팩, 닭다리 4개)는 그 칸에 같은 날 겹치지 않는 판단 가능한 주재료가 없을 때 쓰고, 끼니 수는 개수(내림,
- * 최소 1)로 어림하며 양은 AI가 정한다(넘치면 장부가 잡는다). 같은 날 겹침은 그 둘 다 없을 때만 한다.</li>
+ * 양을 판단할 수 없는 단위(고기 1팩, 닭다리 4개)는 그 칸에 같은 날 겹치지 않는 판단 가능한 주재료가 없을 때 쓰고, 끼니 수는
+ * 단위 종류별로 어림하며({@link #estimatedMeals}) 양은 AI가 정한다(넘치면 장부가 잡는다). 같은 날 겹침은 그 둘 다 없을 때만 한다.</li>
  * <li>날짜·끼니 순으로 하나씩 고른다: 식단 기간 안에 소비기한이 끝나 매일 써야 다 쓰는 재료 → 어제 같은 끼니와 다른 재료 → 아침이면
  * 계란·두부·햄·소시지 → 이번 식단에서 덜 쓴 재료 → 소비기한이 빠른 재료 → 남은 끼니가 많은 재료. 같은 날에는 되도록 겹치지 않게 한다.
  * 같은 이름의 냉장고 줄(영수증과 직접 등록으로 생긴 달걀 두 줄 등)은 겹침·어제·덜 쓴 횟수를 셀 때 한 재료로 본다.
@@ -48,6 +49,10 @@ public final class MealPlanMainAssignment {
 	/** 남는 무게를 더 나누는 단위(g). */
 	private static final BigDecimal WEIGHT_STEP_G = BigDecimal.TEN;
 	private static final BigDecimal G_PER_KG = BigDecimal.valueOf(1000);
+	/** 양을 판단할 수 없는 무게·부피 주재료의 끼니 수 어림용 1인분(g). 고기·생선 1인분 최소량과 같다. */
+	static final BigDecimal UNJUDGED_G_PER_SERVING = MealPlanMainPortion.MEAT_FISH_G;
+	/** 메추리알 1인분 개수(1개 약 10g, 5개 ≈ 달걀 1개 50g). 끼니 수 어림에만 쓴다. */
+	static final BigDecimal QUAIL_EGG_EA_PER_SERVING = BigDecimal.valueOf(5);
 
 	/** 칸의 주재료. amount가 null이면 양을 판단할 수 없는 단위(AI가 정한다). amount는 냉장고 재료 단위다. */
 	public record Assigned(Long ingredientId, BigDecimal amount) {
@@ -118,7 +123,7 @@ public final class MealPlanMainAssignment {
 			Optional<BigDecimal> perMeal = MealPlanMainPortion.perMeal(stock, servings);
 			int capacity = perMeal.isPresent()
 					? MealPlanMainPortion.mealsPossible(stock, servings).orElse(0)
-					: Math.max(1, stock.amount().setScale(0, RoundingMode.DOWN).intValue());
+					: estimatedMeals(stock, servings);
 			if (capacity > 0) {
 				candidates.add(new Candidate(stock, perMeal.orElse(null), capacity));
 			}
@@ -155,6 +160,30 @@ public final class MealPlanMainAssignment {
 			});
 		}
 		return amounts(picked, candidates, servings);
+	}
+
+	/**
+	 * 양을 판단할 수 없는 주재료의 끼니 수 어림(최소 1). 양은 AI가 정하고 넘치면 장부가 잡는다.
+	 * <ul>
+	 * <li>무게·부피(g·kg·ml·L): 1인분 {@link #UNJUDGED_G_PER_SERVING}g(ml은 g으로 봄)으로 나눠 내림. 냉동만두 500g 1인분 → 5끼</li>
+	 * <li>개수(개·조각): 인분으로 나눠 내림(1인분 1개). 메추리알만 1인분 {@link #QUAIL_EGG_EA_PER_SERVING}개(약 50g, 달걀 1개)</li>
+	 * <li>묶음(팩·단·장): 묶음 하나를 1끼로(고기 2팩 → 2끼)</li>
+	 * </ul>
+	 * PR #665 리뷰(A1): 단위와 인분을 보지 않고 수량의 정수 부분을 끼니 수로 써서 냉동만두 500g이 500끼, 두부 300g이 300끼가
+	 * 되었다. 판단할 수 있는 주재료가 떨어진 뒤 모든 칸에 그 재료가 배정되고 noMainLeft도 붙지 않았다.
+	 */
+	static int estimatedMeals(FridgeStock stock, int servings) {
+		BigDecimal n = BigDecimal.valueOf(servings);
+		RecipeUnit unit = UnitConversion.asRecipeUnit(stock.unit());
+		BigDecimal meals = switch (stock.unit()) {
+			case G, KG, ML, L -> stock.amount().multiply(UnitConversion.factorOf(unit))
+					.divide(UNJUDGED_G_PER_SERVING.multiply(n), 0, RoundingMode.DOWN);
+			case EA, PIECE -> stock.amount().divide(
+					(stock.name().contains("메추리알") ? QUAIL_EGG_EA_PER_SERVING : BigDecimal.ONE).multiply(n), 0,
+					RoundingMode.DOWN);
+			case PACK, BUNCH, SHEET -> stock.amount().setScale(0, RoundingMode.DOWN);
+		};
+		return Math.max(1, meals.intValue());
 	}
 
 	/**

@@ -139,6 +139,34 @@ class MealPlanMainAssignmentTest {
 	}
 
 	@Test
+	void 양을_판단할_수_없는_주재료의_끼니_수는_단위_종류와_인분으로_어림한다() {
+		// PR #665 리뷰(A1): 수량의 정수 부분을 끼니 수로 써서 냉동만두 500g이 500끼, 두부 300g이 300끼였다
+		FridgeStock dumplings = stock(21L, "냉동만두", "500", IngredientUnit.G, IngredientCategoryCode.PROCESSED, FAR);
+		FridgeStock tofuGrams = stock(22L, "두부", "300", IngredientUnit.G, IngredientCategoryCode.BEAN_TOFU, FAR);
+		FridgeStock drumsticks = stock(23L, "닭다리", "4", IngredientUnit.EA, IngredientCategoryCode.MEAT, FAR);
+		FridgeStock quail = stock(24L, "메추리알", "30", IngredientUnit.EA, IngredientCategoryCode.DAIRY_EGG, FAR);
+		FridgeStock porkPacks = stock(25L, "돼지고기", "2", IngredientUnit.PACK, IngredientCategoryCode.MEAT, FAR);
+		FridgeStock oneDrumstick = stock(26L, "닭다리", "1", IngredientUnit.EA, IngredientCategoryCode.MEAT, FAR);
+		FridgeStock kgDumplings = stock(27L, "냉동만두", "1.2", IngredientUnit.KG, IngredientCategoryCode.PROCESSED, FAR);
+
+		assertThat(MealPlanMainAssignment.estimatedMeals(dumplings, 1)).isEqualTo(5);
+		assertThat(MealPlanMainAssignment.estimatedMeals(dumplings, 2)).isEqualTo(2);
+		assertThat(MealPlanMainAssignment.estimatedMeals(kgDumplings, 2)).isEqualTo(6);
+		assertThat(MealPlanMainAssignment.estimatedMeals(tofuGrams, 1)).isEqualTo(3);
+		assertThat(MealPlanMainAssignment.estimatedMeals(drumsticks, 2)).isEqualTo(2);
+		assertThat(MealPlanMainAssignment.estimatedMeals(quail, 1)).isEqualTo(6);
+		assertThat(MealPlanMainAssignment.estimatedMeals(quail, 2)).isEqualTo(3);
+		assertThat(MealPlanMainAssignment.estimatedMeals(porkPacks, 3)).isEqualTo(2);
+		assertThat(MealPlanMainAssignment.estimatedMeals(oneDrumstick, 4)).isEqualTo(1);
+
+		// 냉동만두 500g뿐이면 1인분 저녁 7일 중 5일만 배정하고 6일째부터는 비운다(전에는 7일 모두 만두)
+		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(
+				schedule(7, EnumSet.of(MealType.DINNER)), List.of(dumplings), 1);
+		assertThat(result.days()).isEqualTo(5);
+		assertThat(mainOn(result, 6, MealType.DINNER)).isNull();
+	}
+
+	@Test
 	void 무게_주재료는_남는_양을_칸마다_고르게_더_주고_1인분_150g까지만_준다() {
 		// 2인분 저녁 3일: 돼지고기 800g → 최소 200g × 3 = 600g, 남는 200g을 3칸에 60g씩(10g 단위 내림) → 260g, 여분 20g
 		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(
@@ -169,7 +197,7 @@ class MealPlanMainAssignmentTest {
 
 	@Test
 	void 양을_판단할_수_없는_주재료는_판단할_수_있는_주재료가_떨어진_칸에만_양_없이_쓴다() {
-		// 닭다리 4개(개수라 고기 양을 판단할 수 없음): 끼니 수는 개수로 어림(4끼). 돼지고기 400g(2인분 2끼)을 먼저 쓴다
+		// 닭다리 4개(개수라 고기 양을 판단할 수 없음): 끼니 수는 개수 ÷ 인분으로 어림(2인분 2끼). 돼지고기 400g(2인분 2끼)을 먼저 쓴다
 		FridgeStock drumsticks = stock(5L, "닭다리", "4", IngredientUnit.EA, IngredientCategoryCode.MEAT, FAR);
 		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(
 				schedule(4, EnumSet.of(MealType.DINNER)), List.of(drumsticks, pork("400")), 2);
