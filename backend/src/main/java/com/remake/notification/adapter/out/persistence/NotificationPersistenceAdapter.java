@@ -32,11 +32,6 @@ class NotificationPersistenceAdapter implements LoadNotificationPort, SaveNotifi
 	}
 
 	@Override
-	public Optional<LocalDateTime> findLatestReadAt(Long userId) {
-		return notificationJpaRepository.findLatestReadAt(userId);
-	}
-
-	@Override
 	public Optional<Notification> findLatestByUserId(Long userId) {
 		return notificationJpaRepository.findFirstByUserIdOrderByCreatedAtDescIdDesc(userId)
 				.map(NotificationJpaEntity::toDomain);
@@ -82,8 +77,8 @@ class NotificationPersistenceAdapter implements LoadNotificationPort, SaveNotifi
 	}
 
 	@Override
-	public int markUnreadThrough(Long userId, LocalDateTime openedAt) {
-		return notificationJpaRepository.markUnreadThrough(userId, openedAt);
+	public void markRead(Long userId, Long notificationId, LocalDateTime readAt) {
+		notificationJpaRepository.markRead(userId, notificationId, readAt);
 	}
 
 	@Override

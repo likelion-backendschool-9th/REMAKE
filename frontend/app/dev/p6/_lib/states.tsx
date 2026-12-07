@@ -14,7 +14,7 @@ export const P6_STATES: PreviewState[] = [
   },
   {
     slug: "notifications-skeleton",
-    label: "p6-알람-스켈레톤 (실제 라우트 처음 상태)",
+    label: "알림 목록 불러오는 중",
     route: "/user/notification/notifications",
     render: () => <NotificationsContainer />,
   },

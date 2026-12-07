@@ -1,9 +1,13 @@
 "use client";
 
+import { useRef } from "react";
+import { useRouter } from "next/navigation";
+
 import { LoadMore } from "@/components/LoadMore/LoadMore";
 import { getErrorMessage } from "@/lib/error-messages";
+import { showFlashToast } from "@/lib/flash-toast";
 
-import { useNotificationListQuery } from "../../_lib/queries";
+import { useMarkNotificationReadMutation, useNotificationListQuery } from "../../_lib/queries";
 import { NotificationsContainer } from "../NotificationsContainer/NotificationsContainer";
 
 /**
@@ -13,6 +17,22 @@ import { NotificationsContainer } from "../NotificationsContainer/NotificationsC
  */
 export function NotificationsScreen() {
   const query = useNotificationListQuery();
+  const { mutateAsync: markRead } = useMarkNotificationReadMutation();
+  const router = useRouter();
+  const pending = useRef(false);
+
+  async function openUnreadNotification(id: number, href: string | null) {
+    if (pending.current) return;
+    pending.current = true;
+    try {
+      await markRead(id);
+      if (href) router.push(href);
+    } catch {
+      showFlashToast("알림을 읽음 처리하지 못했어요. 다시 시도해 주세요.", "error");
+    } finally {
+      pending.current = false;
+    }
+  }
 
   return (
     <NotificationsContainer
@@ -20,6 +40,7 @@ export function NotificationsScreen() {
       isError={query.isError && query.data === undefined}
       errorMessage={getErrorMessage(query.error)}
       onRetry={() => void query.refetch()}
+      onOpenUnread={openUnreadNotification}
       footer={<LoadMore query={query} errorMessage="알림을 더 불러오지 못했어요" />}
     />
   );

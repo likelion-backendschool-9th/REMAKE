@@ -14,8 +14,6 @@ public interface LoadNotificationPort {
 
 	Page<Notification> findByUserIdAt(Long userId, LocalDateTime openedAt, Pageable pageable);
 
-	Optional<LocalDateTime> findLatestReadAt(Long userId);
-
 	Optional<Notification> findLatestByUserId(Long userId);
 
 	long countUnreadByUserId(Long userId);

@@ -26,6 +26,7 @@ import com.remake.notification.application.port.in.CreateMealPlanNotificationUse
 import com.remake.notification.application.port.in.DeleteUserNotificationsUseCase;
 import com.remake.notification.application.port.in.GetNotificationSummaryUseCase;
 import com.remake.notification.application.port.in.GetNotificationsUseCase;
+import com.remake.notification.application.port.in.MarkNotificationReadUseCase;
 import com.remake.notification.application.port.in.RunExpiryNotificationBatchUseCase;
 import com.remake.notification.application.port.out.DeleteNotificationPort;
 import com.remake.notification.application.port.out.LoadNotificationPort;
@@ -46,7 +47,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class NotificationService implements GetNotificationSummaryUseCase, GetNotificationsUseCase,
 		RunExpiryNotificationBatchUseCase, CleanupOldNotificationsUseCase, CreateMealPlanNotificationUseCase,
-		DeleteUserNotificationsUseCase {
+		DeleteUserNotificationsUseCase, MarkNotificationReadUseCase {
 
 	private static final int RETENTION_DAYS = 30;
 	/** 알림 띠에서 세로 페이드로 돌릴 안 읽은 문구 상한 */
@@ -80,23 +81,18 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 	}
 
 	@Override
-	@Transactional
+	@Transactional(readOnly = true)
 	public NotificationPage getNotifications(Long userId, Pageable pageable, LocalDateTime openedAt) {
-		boolean firstPage = !pageable.hasPrevious();
-		LocalDateTime snapshot = firstPage || openedAt == null ? nextOpenedAt(userId) : openedAt;
-		if (firstPage) {
-			saveNotificationPort.markUnreadThrough(userId, snapshot);
-		}
+		LocalDateTime snapshot = !pageable.hasPrevious() || openedAt == null
+				? LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS).plus(1, ChronoUnit.MICROS)
+				: openedAt;
 		return new NotificationPage(loadNotificationPort.findByUserIdAt(userId, snapshot, pageable), snapshot);
 	}
 
-	private LocalDateTime nextOpenedAt(Long userId) {
-		// DB의 마이크로초 정밀도에 맞추고, 같은 시각에 다시 열어도 이전 방문에서 읽은 알림은 회색으로 표시한다.
-		LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS).plus(1, ChronoUnit.MICROS);
-		return loadNotificationPort.findLatestReadAt(userId)
-				.filter(latest -> !latest.isBefore(now))
-				.map(latest -> latest.plus(1, ChronoUnit.MICROS))
-				.orElse(now);
+	@Override
+	@Transactional
+	public void markNotificationRead(Long userId, Long notificationId) {
+		saveNotificationPort.markRead(userId, notificationId, LocalDateTime.now(clock));
 	}
 
 	@Override

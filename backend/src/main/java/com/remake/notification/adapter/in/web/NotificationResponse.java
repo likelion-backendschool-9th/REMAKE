@@ -14,16 +14,16 @@ record NotificationResponse(
 		NotificationType type,
 		String message,
 		@Schema(nullable = true, description = "MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED일 때만. 그 외 null") Long mealPlanId,
-		@Schema(description = "알림 화면을 열기 전에 이미 읽은 알림이면 true") boolean read,
+		@Schema(description = "읽은 알림이면 true") boolean read,
 		LocalDateTime createdAt) {
 
-	static NotificationResponse from(Notification notification, LocalDateTime openedAt) {
+	static NotificationResponse from(Notification notification) {
 		return new NotificationResponse(
 				notification.id(),
 				notification.type(),
 				notification.message(),
 				notification.mealPlanIdForResponse(),
-				notification.readAt() != null && notification.readAt().isBefore(openedAt),
+				notification.readAt() != null,
 				notification.createdAt());
 	}
 }

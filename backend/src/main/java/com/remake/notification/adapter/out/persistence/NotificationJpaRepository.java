@@ -18,9 +18,6 @@ interface NotificationJpaRepository extends JpaRepository<NotificationJpaEntity,
 	Page<NotificationJpaEntity> findByUserIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(
 			Long userId, LocalDateTime openedAt, Pageable pageable);
 
-	@Query("select max(n.readAt) from NotificationJpaEntity n where n.userId = :userId")
-	Optional<LocalDateTime> findLatestReadAt(@Param("userId") Long userId);
-
 	Optional<NotificationJpaEntity> findFirstByUserIdOrderByCreatedAtDescIdDesc(Long userId);
 
 	long countByUserIdAndReadAtIsNull(Long userId);
@@ -59,10 +56,11 @@ interface NotificationJpaRepository extends JpaRepository<NotificationJpaEntity,
 	@Modifying(clearAutomatically = true)
 	@Query("""
 			update NotificationJpaEntity n
-			set n.readAt = :openedAt
-			where n.userId = :userId and n.readAt is null and n.createdAt <= :openedAt
+			set n.readAt = :readAt
+			where n.userId = :userId and n.id = :notificationId and n.readAt is null
 			""")
-	int markUnreadThrough(@Param("userId") Long userId, @Param("openedAt") LocalDateTime openedAt);
+	void markRead(@Param("userId") Long userId, @Param("notificationId") Long notificationId,
+			@Param("readAt") LocalDateTime readAt);
 
 	@Modifying(clearAutomatically = true)
 	@Query("delete from NotificationJpaEntity n where n.createdAt < :before")

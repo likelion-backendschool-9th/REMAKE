@@ -2,6 +2,7 @@ package com.remake.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -49,6 +50,7 @@ class NotificationApiTest extends IntegrationTestSupport {
 	void 로그인_없으면_401이다() throws Exception {
 		mockMvc.perform(get(BASE)).andExpect(status().isUnauthorized());
 		mockMvc.perform(get(BASE + "/summary")).andExpect(status().isUnauthorized());
+		mockMvc.perform(patch(BASE + "/1/read")).andExpect(status().isUnauthorized());
 	}
 
 	@Test
@@ -142,7 +144,7 @@ class NotificationApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 목록은_최근순이고_조회하면_모두_읽음이_된다() throws Exception {
+	void 목록은_최근순이고_조회해도_미읽음이_유지된다() throws Exception {
 		LocalDateTime t0 = LocalDateTime.now(clock);
 		insertNotification(me, "EXPIRED", "첫번째", t0, null);
 		clock.advance(Duration.ofMinutes(1));
@@ -166,31 +168,48 @@ class NotificationApiTest extends IntegrationTestSupport {
 		Integer unread = jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read_at IS NULL",
 				Integer.class, me);
-		assertThat(unread).isZero();
+		assertThat(unread).isEqualTo(2);
 
 		mockMvc.perform(as(me, get(BASE + "/summary")))
-				.andExpect(jsonPath("$.unreadCount").value(0))
+				.andExpect(jsonPath("$.unreadCount").value(2))
 				.andExpect(jsonPath("$.latestMessage").value("두번째"));
 	}
 
 	@Test
-	void 목록의_read는_이번에_열기_전_읽음_여부이고_다시_열면_모두_읽음이다() throws Exception {
+	void 선택한_알림만_읽음이고_다시_열어도_다른_알림은_미읽음이다() throws Exception {
 		LocalDateTime t0 = LocalDateTime.now(clock);
 		insertNotification(me, "EXPIRED", "읽은것", t0, t0);
 		clock.advance(Duration.ofMinutes(1));
 		insertNotification(me, "EXPIRY_SOON", "새것", LocalDateTime.now(clock), null);
+		insertNotification(me, "MEAL_PLAN_FAILED", "또 다른 미읽음", LocalDateTime.now(clock).minusSeconds(1), null);
 
-		mockMvc.perform(as(me, get(BASE)))
+		String firstResponse = mockMvc.perform(as(me, get(BASE)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.content[0].message").value("새것"))
 				.andExpect(jsonPath("$.content[0].read").value(false))
-				.andExpect(jsonPath("$.content[1].message").value("읽은것"))
-				.andExpect(jsonPath("$.content[1].read").value(true));
+				.andExpect(jsonPath("$.content[1].read").value(false))
+				.andExpect(jsonPath("$.content[2].read").value(true))
+				.andReturn().getResponse().getContentAsString();
+		Number notificationId = JsonPath.read(firstResponse, "$.content[0].id");
+		String readPath = BASE + "/" + notificationId + "/read";
+
+		mockMvc.perform(as(other, patch(readPath))).andExpect(status().isNoContent());
+		mockMvc.perform(as(me, get(BASE + "/summary")))
+				.andExpect(jsonPath("$.unreadCount").value(2));
+		mockMvc.perform(as(me, patch(readPath))).andExpect(status().isNoContent());
+		LocalDateTime firstReadAt = LocalDateTime.now(clock);
+		clock.advance(Duration.ofMinutes(1));
+		mockMvc.perform(as(me, patch(readPath))).andExpect(status().isNoContent());
+		assertThat(jdbcTemplate.queryForObject("SELECT read_at FROM notifications WHERE id = ?",
+				LocalDateTime.class, notificationId.longValue())).isEqualTo(firstReadAt);
 
 		mockMvc.perform(as(me, get(BASE)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.content[0].read").value(true))
-				.andExpect(jsonPath("$.content[1].read").value(true));
+				.andExpect(jsonPath("$.content[1].read").value(false))
+				.andExpect(jsonPath("$.content[2].read").value(true));
+		mockMvc.perform(as(me, get(BASE + "/summary")))
+				.andExpect(jsonPath("$.unreadCount").value(1));
 	}
 
 	@Test
@@ -230,7 +249,7 @@ class NotificationApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 다음_페이지는_첫_방문에서_미읽음_표시를_유지하고_재방문하면_읽음으로_보인다() throws Exception {
+	void 다음_페이지와_재방문에서도_선택하지_않은_알림은_미읽음이다() throws Exception {
 		LocalDateTime now = LocalDateTime.now(clock);
 		for (int i = 1; i <= 21; i++) {
 			insertNotification(me, "EXPIRY_SOON", "미읽음" + i, now.minusSeconds(i), null);
@@ -247,7 +266,7 @@ class NotificationApiTest extends IntegrationTestSupport {
 
 		mockMvc.perform(as(me, get(BASE + "/summary")))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.unreadCount").value(0));
+				.andExpect(jsonPath("$.unreadCount").value(21));
 		mockMvc.perform(as(other, get(BASE + "/summary")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.unreadCount").value(1));
@@ -258,16 +277,14 @@ class NotificationApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.content[0].read").value(false))
 				.andExpect(jsonPath("$.content[1].read").value(true));
 
-		// 서버 시계가 같은 시각을 가리켜도 새 방문 기준은 이전에 저장한 read_at보다 커야 한다.
 		String reopenResponse = mockMvc.perform(as(me, get(BASE)))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.content[0].read").value(true))
+				.andExpect(jsonPath("$.content[0].read").value(false))
 				.andReturn().getResponse().getContentAsString();
 		String reopenedAt = JsonPath.read(reopenResponse, "$.openedAt");
-		assertThat(reopenedAt).isNotEqualTo(openedAt);
 		mockMvc.perform(as(me, get(BASE).param("page", "1").param("openedAt", reopenedAt)))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.content[0].read").value(true))
+				.andExpect(jsonPath("$.content[0].read").value(false))
 				.andExpect(jsonPath("$.content[1].read").value(true));
 	}
 
@@ -293,12 +310,12 @@ class NotificationApiTest extends IntegrationTestSupport {
 				.andExpect(status().isOk());
 		mockMvc.perform(as(me, get(BASE + "/summary")))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.unreadCount").value(1));
+				.andExpect(jsonPath("$.unreadCount").value(3));
 
 		mockMvc.perform(as(me, get(BASE)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.content[0].message").value("스크롤 중 새 알림"))
 				.andExpect(jsonPath("$.content[0].read").value(false))
-				.andExpect(jsonPath("$.content[1].read").value(true));
+				.andExpect(jsonPath("$.content[1].read").value(false));
 	}
 }

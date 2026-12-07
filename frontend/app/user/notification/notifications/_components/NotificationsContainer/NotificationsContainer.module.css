@@ -47,7 +47,7 @@
   background: currentColor;
 }
 
-/* 읽은 알림(이번에 열기 전에 이미 읽음): 점·글자 text/disabled. 처음 보는 알림만 진하게 남는다(피그마 p6-알람) */
+/* 읽은 알림: 점·글자 text/disabled */
 .item[data-read] {
   color: var(--color-text-disabled);
 }
@@ -58,18 +58,21 @@
   text-decoration: none;
 }
 
-.link:focus-visible {
+.readButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.link:focus-visible,
+.readButton:focus-visible {
   outline: 2px solid var(--color-brand-primary);
   outline-offset: 2px;
   border-radius: var(--radius-xs);
-}
-
-/* 스켈레톤: 피그마 줄 자리 2개(높이 36, 간격 12), 제목과 간격 13 */
-.skeletons {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-top: -0.4375rem;
 }
 
 /* 빈 목록: 공용 빈 상태의 위 여백(space/30)을 거스른다. main 여백과 겹치면 "오늘"보다 아래로 내려간다 */
