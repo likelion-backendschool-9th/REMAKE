@@ -24,7 +24,7 @@ import { recipeKeys, useRecipeDetailQuery, useUnsaveRecipeMutation } from "@/lib
 
 import { ReadingIndicator } from "../../../../_components/ReadingIndicator/ReadingIndicator";
 import { RecipeBody } from "../../../../_components/RecipeBody/RecipeBody";
-import { useStepReader } from "../../../../_hooks/useStepReader";
+import { SPEECH_ERROR_MESSAGE, useStepReader } from "../../../../_hooks/useStepReader";
 import { RECIPE_HOME_PATH, recipePath, SHARED_RECIPES_PATH } from "../../../../_lib/recipe";
 import { type RecipeDetail, toRecipeDetail } from "../../_lib/recipe-detail";
 
@@ -92,7 +92,16 @@ export function RecipeDetailContainer({
     [recipe, live, detailData],
   );
 
-  const reader = useStepReader(effectiveRecipe?.steps, initialPlayingStepNo);
+  const reader = useStepReader(effectiveRecipe?.steps, {
+    recipeId: effectiveRecipe?.id,
+    live,
+    initialStepNo: initialPlayingStepNo,
+    onError: (error) => {
+      if (!mountedRef.current) return;
+      trackErrorShown(error);
+      toast.show(SPEECH_ERROR_MESSAGE);
+    },
+  });
   const isPlaying = reader.playingStepNo !== null;
 
   // E43 recipe_detail_viewed: 실제 상세 데이터가 열렸을 때 레시피당 1회 기록
@@ -127,6 +136,13 @@ export function RecipeDetailContainer({
 
   const handlePlay = () => {
     const started = reader.play();
+    if (live && started && effectiveRecipe) {
+      track("step_play_started", { recipe_id: effectiveRecipe.id });
+    }
+  };
+
+  const handlePlayFrom = (stepNo: number) => {
+    const started = reader.playFrom(stepNo);
     if (live && started && effectiveRecipe) {
       track("step_play_started", { recipe_id: effectiveRecipe.id });
     }
@@ -243,6 +259,7 @@ export function RecipeDetailContainer({
           recipe={effectiveRecipe}
           playingStepNo={reader.playingStepNo}
           onPlay={handlePlay}
+          onPlayFrom={handlePlayFrom}
           onStop={reader.stop}
         />
       </main>

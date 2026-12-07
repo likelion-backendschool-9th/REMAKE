@@ -250,6 +250,25 @@ class GeminiRecipeAdapterTest {
 	}
 
 	@Test
+	void 생성_지침과_퓨샷_예시는_사전_이름_다진마늘과_참깨를_쓴다() {
+		assertThat(GeminiRecipeAdapter.SYSTEM_INSTRUCTION).contains("다진마늘").doesNotContain("다진 마늘");
+
+		Map<String, Object> body = adapter.requestBody(request());
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> contents = (List<Map<String, Object>>) body.get("contents");
+		List<String> modelTexts = new java.util.ArrayList<>();
+		for (int i = 1; i < contents.size() - 1; i += 2) {
+			@SuppressWarnings("unchecked")
+			List<Map<String, Object>> parts = (List<Map<String, Object>>) contents.get(i).get("parts");
+			modelTexts.add((String) parts.get(0).get("text"));
+		}
+
+		assertThat(modelTexts).anyMatch(text -> text.contains("\"name\": \"다진마늘\""));
+		assertThat(modelTexts).anyMatch(text -> text.contains("\"name\": \"참깨\""));
+		assertThat(modelTexts).allSatisfy(text -> assertThat(text).doesNotContain("다진 마늘").doesNotContain("통깨"));
+	}
+
+	@Test
 	void API_키가_없으면_호출하지_않고_공급자_오류다() {
 		GeminiRecipeAdapter noKey = adapterWithKey("");
 

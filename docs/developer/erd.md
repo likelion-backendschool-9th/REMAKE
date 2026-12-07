@@ -4,7 +4,7 @@
 
 2026-11-22 · 이준호. 원본은 노션 "ERD v4"(피그마 기준, 화면 근거 칸 포함)이고, 이 문서는 그 내용을 개발용으로 옮긴 것이에요. 화면 근거(피그마 노드)는 원본에서 보세요.
 
-- 이 문서의 테이블은 **36개**예요. 기존 34개에 #398의 내부 인기 랭킹 페이징 세션·고정 항목 테이블 2개를 추가했어요. 원본 기획 ERD의 26개 테이블과 이후 확장 이력은 아래 목록을 따릅니다.
+- 이 문서의 테이블은 **37개**예요. 기존 34개에 #398의 내부 인기 랭킹 페이징 세션·고정 항목 테이블 2개와 #610의 재료 계량 환산표 1개를 추가했어요. 원본 기획 ERD의 26개 테이블과 이후 확장 이력은 아래 목록을 따릅니다.
 - 11/26 피그마 '운영자 페이지' 기준으로 `user_sanctions`를 추가하고, 신고 처리 결과(`result`·`handled_by`·`handled_at`), 운영자 횟수 조정(`grant_type`·`reason`·`admin_id`), 공유 글 `DELETED` 상태를 넣었어요. 기획 ERD는 테이블 26개·컬럼 219개·관계 42개로 세고 `user_sanctions`를 26번으로 매기지만, 이 문서는 레포 번호(30번)를 유지해요.
 - 알림은 앱 안에서만 보여요(휴대폰 푸시 없음).
 
@@ -12,7 +12,7 @@
 
 - **타입**: 수량 `numeric(10,3)`, 금액 `bigint`(원), 시각 `timestamp`(한국 시간, Java `LocalDateTime`), JSON `jsonb`.
 - **시각 컬럼**: 앱이 만드는 행은 모두 `created_at`을 가짐(`BaseCreatedEntity`). 값이 바뀌는 테이블만 `updated_at`도 가짐(`BaseTimeEntity`). 시각은 서버 `Clock`이 넣고 `DEFAULT now()`는 쓰지 않음. 예외로 내부 공유 사진 삭제 큐는 감사 컬럼 대신 `requested_at`을 사용함(31번). 불변 랭킹 스냅샷 항목은 시각 컬럼이 없음(36번). 내부 JDBC 스냅샷 세션은 JPA 공통 엔티티 없이 Clock 기준 `created_at`을 직접 저장함(35번).
-- **기준 데이터**: `ingredient_categories`, `ingredient_catalog`는 Flyway 마이그레이션으로만 넣음. 머지된 마이그레이션 파일은 고치지 않고 새 번호를 추가함.
+- **기준 데이터**: `ingredient_categories`, `ingredient_catalog`, `ingredient_volume_weights`는 Flyway 마이그레이션으로만 넣음. 머지된 마이그레이션 파일은 고치지 않고 새 번호를 추가함.
   - 예외(#288): 식단표 재료 조합 검사 데이터는 테이블이 아님. `scripts/mfds/build_combination_check.py`가 식약처 조리식품 레시피 DB로 만들어 `backend/src/main/resources/mfds/combination-check.json`에 쓰고, 백엔드는 앱이 켜질 때 이 파일을 읽음(파일이 없거나 망가지면 앱이 뜨지 않음). 목록(주의 재료·아침 재료·무리·이름 고침표)을 마감 전까지 다듬는 중이라, 테이블이면 고칠 때마다 새 마이그레이션이 필요하기 때문. 다른 기능의 포트 없이 이름을 맞추려고 `ingredient_catalog`의 이름·카테고리 사본(V5에서 읽음)도 파일에 들어 있음. 사전 마이그레이션이 바뀌면 스크립트를 다시 돌림.
 - **코드값**: 부록 C. enum 이름은 코드값과 같게.
 
@@ -56,6 +56,7 @@
 | 34 | `test_bug_reports` | 테스트 버그 신고 | 1·2차 사용성 테스트 중 테스터가 화면에서 보낸 버그 신고(심각도, 페이지, 내용). 테스트 계정만 저장(#460) | 1 로그인·설정 | 김재연 | 7 |
 | 35   | `shared_ranking_snapshots`         | 인기순 페이징 세션  | 고정 주차·검색 지문, 24시간 보관                                                                                        | 7 공유               | —      | 5       |
 | 36   | `shared_ranking_snapshot_items`    | 인기순 고정 목록    | 본문 사본 없이 ID·순위 보관                                                                                             | 7 공유               | —      | 4       |
+| 37 | `ingredient_volume_weights` | 재료 계량 환산표 | 사전 재료의 1ml당 g. 큰술·작은술·컵·ml ↔ g·kg 근사 환산에 씀(#610). 서버 안에서만 씀 | 2 냉장고 | 김재연 | 3 |
 
 ## 관계도
 
@@ -110,6 +111,7 @@ erDiagram
   ingredients |o--o{ notifications : "ingredient_id"
   meal_plans |o--o{ notifications : "meal_plan_id"
   ingredient_categories ||--o{ ingredient_catalog : "category_id"
+  ingredient_catalog ||--o| ingredient_volume_weights : "catalog_id"
   users ||--o{ shared_ranking_snapshots : "user_id"
   shared_ranking_snapshots ||--o{ shared_ranking_snapshot_items : "snapshot_id"
   shared_recipes ||--o{ shared_ranking_snapshot_items : "shared_recipe_id"
@@ -411,6 +413,11 @@ erDiagram
     int shelf_life_days
     boolean is_common_exclusion
     varchar image_url
+  }
+  ingredient_volume_weights {
+    bigint catalog_id PK,FK
+    numeric grams_per_ml
+    varchar source
   }
   shared_ranking_snapshots {
     uuid id PK
@@ -890,6 +897,7 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | `image_url` | varchar(500) |  |  | 예 |  | V45, #542: 이 재료의 이미지 경로. NULL이면 카테고리 이미지. V46에서 초기 150×150 WebP 200장을 연결하고 누락된 사전 항목 33개를 추가함. 일부 신규 항목의 소비기한은 유사 사전 항목을 기준으로 채움. 영수증·냉장고의 자동 소비기한 추정에는 카테고리 기본값을 사용함. 등록하거나 재료명을 바꿀 때 읽고(`ingredients.image_url` 참고) 자체 API로는 노출하지 않음 |
 
 - 서버는 재료명으로 단위를 이 순서로 정해요(#145에서 결정). (1) 재료명이 사전 이름과 정확히 같으면 그 단위, (2) 아니면 재료명 안에 들어 있는 사전 이름 중 같은 카테고리의 두 글자 이상인 것, 여러 개면 가장 긴 이름의 단위, (3) 그래도 없으면 `EA`. 영수증에 찍힌 용량 단위(예: "300g"의 g)는 사전 단위보다 앞서지 않아요.
+- 직접 추가와 영수증 최초 등록에서는 사전에 맞는 재료가 없어 기본값 `EA`로 정해진 경우만 사용자가 확인한 다른 단위로 저장할 수 있어요(#642). 영수증 등록은 최종 수량·단위를 `receipt_items`와 연결된 `ingredients` 행에 저장해요. `unitSource`와 `confirmedUnit`은 최종 단위를 정하고 검증할 때 사용하는 API 필드예요.
 - 등록할 때 이미지도 함께 복사해요(#542). 공통 등록 UseCase(직접·영수증·장바구니·시드 경로)가 앞뒤 공백을 뗀 최종 재료명과 정확히 같은 `ingredient_catalog.image_url`을 찾아 `ingredients.image_url`에 저장해요(부분·유사 일치 없음). 냉장고 목록·상세 응답은 이 저장된 스냅샷을 쓰고, NULL이면 카테고리 이미지를 쓰며, 사전의 지금 URL은 읽지 않아요.
 
 ### 27. `manual_ingredient_expenses` 직접 등록 재료 지출
@@ -1039,6 +1047,20 @@ created_at 인덱스를 둬요. 다음 페이지가 있을 때만 만들고 curs
 
 PK는 (snapshot_id, rank_no), UNIQUE는 (snapshot_id, shared_recipe_id)예요. 변경하지 않는 세션 구성 행으로 조인 행처럼 감사 컬럼을 두지 않아요. cursor의 고정 순위 뒤에서 현재 VISIBLE 글만 조인하고 숨김·삭제 행은 건너뛰어 뒤의 항목으로 채워요. 기존 스냅샷에는 저장 자격·제목 검색을 재적용하지 않아요. 제목·사진 키·레시피 내용은 복사하지 않아요. 최신순은 상태를 저장하지 않는 created_at/id cursor를 사용하며 스냅샷 행을 만들지 않아요.
 
+### 37. `ingredient_volume_weights` 재료 계량 환산표 (#610)
+
+V48. 사전 재료마다 "1ml에 몇 g"(g/ml) 값 하나를 두는 내부 기준 데이터예요. 장바구니·요리 차감·식단표 배정이 같은 값을 읽도록 #588에서 정했어요(A안). 담당 김재연(2 냉장고). 화면·API로 노출하지 않아요.
+
+| 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `catalog_id` | bigint | PK, FK | ingredient_catalog | 아니오 |  | 사전 재료(재료당 1행) |
+| `grams_per_ml` | numeric(5,3) |  |  | 아니오 |  | 1ml당 g, 0보다 큼. 큰술 15ml·작은술 5ml·컵 200ml에 곱함 |
+| `source` | varchar(500) |  |  | 아니오 |  | 출처와 계량 조건(평평하게 깎아 담은 계량스푼) |
+
+- 값은 Flyway 마이그레이션으로만 넣고, 고칠 때도 새 마이그레이션을 추가해요. 버전 열과 시각 열은 두지 않아요(기준 데이터). 값을 고쳐도 장바구니에 이미 저장된 양은 바뀌지 않아요.
+- 첫 값(V48): 고춧가루 0.5, 다진마늘 0.8. 근거는 #588 댓글의 표(공개 계량표 평균, 15ml 큰술 기준)예요.
+- 조회: `GetIngredientVolumeWeightUseCase`(냉장고 기능)가 사전 이름과 정확히 같은 이름으로 찾아요(앞뒤 공백 무시, 부분·유사 일치 없음). 행이 없으면 바꾸지 않아요. 환산 규칙은 `UnitConversion.convertWithGramsPerMl`([`backend-convention.md`](backend-convention.md))을 따라요.
+
 ## 관계 목록
 
 | 부모 | 자식 | 연결 컬럼 | 관계 | 부모가 없어도 됨 | 부모 삭제 시 |
@@ -1090,6 +1112,7 @@ PK는 (snapshot_id, rank_no), UNIQUE는 (snapshot_id, shared_recipe_id)예요. �
 | `ingredients` | `notifications` | ingredient_id | 1:N | 예 | SET NULL |
 | `meal_plans` | `notifications` | meal_plan_id | 1:N | 예 | SET NULL |
 | `ingredient_categories` | `ingredient_catalog` | category_id | 1:N | 아니오 | RESTRICT(기준 데이터) |
+| `ingredient_catalog` | `ingredient_volume_weights` | catalog_id | 1:0..1 | 아니오 | RESTRICT(기준 데이터) |
 | `users` | `user_sanctions` | user_id | 1:N | 아니오 | -(users 행은 지우지 않음. 탈퇴 처리 참고) |
 | `users` | `user_sanctions` | admin_id | 1:N | 아니오 | -(users 행은 지우지 않음) |
 | `shared_recipes` | `user_sanctions` | shared_recipe_id | 1:N | 아니오 | RESTRICT(공유 글은 DELETED 상태로 남김) |
@@ -1137,7 +1160,7 @@ PK는 (snapshot_id, rank_no), UNIQUE는 (snapshot_id, shared_recipe_id)예요. �
 | 중복 영수증 | 내 영수증 중 판매처(지점명)·영수증 번호·구매 시각이 모두 같은 영수증(번호를 못 읽었으면 판매처·구매일·식재료 이름 목록, 시각을 못 읽었으면 구매일로 비교)이 있으면 등록을 막음. 스캔 때 확인하고 등록 때 한 번 더 확인 |
 | 삭제 후 재등록(#266) | `receipt_first_applications`에 사용자·매장·구매일·번호가 이미 있으면 영수증·품목만 다시 저장하고 냉장고·장바구니는 건너뜀(`ingredientCount`·`cartRemovedCount` 0). 번호 없으면 일반 등록. 재등록으로 보관 기간을 늘리지 않음 |
 | 장바구니 → 냉장고 | 카테고리의 default_storage·default_shelf_life_days로 보관 위치·소비기한을 채우고 가격은 비움. 카테고리는 장바구니에 담을 때 이미 정해짐. 이름·카테고리·환산한 단위가 같은 행은 더해서 냉장고에 한 줄로 넣음. 냉장고로 넘긴 항목은 cart_items에서 지움. `addedCount`는 냉장고 줄 수, `cart_moved_to_fridge.moved_count` 이벤트 속성은 지금처럼 옮긴 장바구니 행 수(M12) |
-| 영수증 장바구니 차감(#57) | 본인 행 중 장바구니 계량 단위를 ML로 정규화한 뒤 최종 등록 재료명·단위가 일치하는 행을 자동 차감(#558). 이름·단위별 등록량을 합산하고 행 잠금 후 ID 오름차순으로 총잔량까지만 차감하며, 초과분·불일치는 무시. 0이 된 행만 삭제하고 cartRemovedCount는 삭제 행 수. 영수증·냉장고 트랜잭션에 참여해 실패하면 모두 롤백. #314는 UseCase 제공, #315는 등록 API 전환 |
+| 영수증 장바구니 차감(#57) | 최종 이름은 정확히 비교하고 `UnitConversion`의 계수로 이름·단위 종류별 구매량을 g·ml 또는 동일 개수 단위로 합산해요. ID 오름차순으로 구매량을 한 번만 배분하며 g↔kg·ml↔L을 지원해요. 밀도는 사용하지 않고 기존 ML/PACK 행도 재해석하지 않아요. 저장 단위와 잔량을 유지하며, 부분 차감량을 소수 셋째 자리까지 정확히 표현할 수 없으면 그 행은 구매량을 소비하지 않고 건너뛰고 ID·단위만 로그에 남겨요. 영수증·냉장고에는 구매량 전체를 정상 등록하며 새 응답 필드·화면은 없어요. 0이 된 행만 삭제·집계하고 소유자 행 잠금·호출자 전체 롤백·번호 있는 영수증 재등록 중복 방지를 유지해요(#633, #588 댓글 7448931347). |
 | 식단 삭제·교체 | 삭제는 meal_plan_slots 행 삭제, 교체는 새 레시피를 만들어 recipe_id를 바꾸고 하루 레시피 생성 횟수 1회 차감(usage_logs RECIPE 한 줄). 오늘부터의 칸만, 지난 날짜 칸은 안 됨 |
 | 식단표 생성 | API 38이 시작일·횟수·겹침을 확인하고 `meal_plans`를 `GENERATING`으로 만든 뒤 202로 응답. 서버 작업이 칸과 장바구니를 채우고 `COMPLETED`로 바꾼 뒤 `usage_logs` 한 줄 차감, `MEAL_PLAN_COMPLETED` 알림을 만듦. 재료 부족·AI 오류·시간 초과면 `FAILED`, 차감 없음, `MEAL_PLAN_FAILED` 알림. 식단표 알림은 `notification_enabled`와 관계없이 만듦. 생성 중(`GENERATING`)에 다시 요청하면 `MEAL_PLAN_IN_PROGRESS`(409). `MEAL_PLAN_COMPLETED`는 `notifications.meal_plan_id`에 식단표를 연결(누르면 p5에서 시작일), `MEAL_PLAN_FAILED`는 생성 설정 화면으로. 실패 사유 칸은 두지 않음. 덮어쓸 때 겹치는 기존 칸은 작업이 완성될 때 지움(실패하면 기존 식단 유지). 상태별 달력·겹침(#144, 11/25 확정): 달력(39)의 기간·식단 있는 날짜와 `hasAnyMealPlan`에는 `COMPLETED`만 포함하고 `GENERATING`·`FAILED`는 제외. 겹침 검사는 식단표 상태와 무관하게 기존 칸 기준(생성 중·실패 식단표는 칸이 없음) |
 | 식단표 덮어쓰기 | 시작일은 오늘부터만 고를 수 있어서 지난 날 식단은 바뀌지 않음. 요청 기간(시작일부터 최대 일수, 재료가 모자라 못 만든 날 포함, #78) 안의 기존 칸은 지움. 단 오늘 칸 중 이미 요리한 끼니(cooked_at 있음)는 그 레시피로 남기고 새 식단표가 채우지 않음. 지우는 시점은 접수가 아니라 생성 작업이 완성될 때 |

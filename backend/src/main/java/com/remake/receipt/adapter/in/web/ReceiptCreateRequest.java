@@ -90,6 +90,7 @@ public record ReceiptCreateRequest(
 		@Valid Volume volume,
 		IngredientUnit packageUnit,
 		@Positive @Digits(integer = 7, fraction = 0) BigDecimal unitsPerPackage,
+		@Schema(description = "수량과 함께 확인한 단위. 사전에서 정한 단위는 일치해야 하고, 기본값 EA인 품목만 다른 단위를 선택할 수 있습니다.")
 		IngredientUnit confirmedUnit
 	) {
 		RegisterReceiptUseCase.ItemRequest toItemRequest() {

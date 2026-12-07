@@ -8,6 +8,9 @@ import { SplashContainer } from "../../../_components/SplashContainer/SplashCont
 import { OAuthCallbackContainer } from "../../../public/auth/callback/[provider]/_components/OAuthCallbackContainer/OAuthCallbackContainer";
 import { LoginContainer } from "../../../public/auth/login/_components/LoginContainer/LoginContainer";
 import { LegalPageContainer } from "../../../public/legal/_components/LegalPageContainer/LegalPageContainer";
+import { CoachMarkHost } from "../../../user/_components/CoachMarkHost/CoachMarkHost";
+import { FridgeContainer } from "../../../user/fridge/ingredients/_components/FridgeContainer/FridgeContainer";
+import { SAMPLE_INGREDIENTS, SAMPLE_NOTICE } from "../../../user/fridge/ingredients/_lib/fridge";
 import { AllergiesContainer } from "../../../user/onboarding/allergies/_components/AllergiesContainer/AllergiesContainer";
 import { HouseholdContainer } from "../../../user/onboarding/household/_components/HouseholdContainer/HouseholdContainer";
 import { AccountDeletionContainer } from "../../../user/setting/account-deletion/_components/AccountDeletionContainer/AccountDeletionContainer";
@@ -103,6 +106,17 @@ export const P1_STATES: PreviewState[] = [
     label: "p1.2-알러지 선택 포커스 (갑각류·굴)",
     route: "/user/onboarding/allergies",
     render: () => <AllergiesContainer defaultSelected={["CRUSTACEAN", "OYSTER"]} />,
+  },
+  {
+    slug: "coach-mark",
+    label: "사용 가이드(코치 마크): 온보딩 완료 직후 냉장고 위 (시작 → 냉장고 → 영수증 → 레시피)",
+    route: "/user/fridge/ingredients",
+    render: () => (
+      <>
+        <FridgeContainer ingredients={SAMPLE_INGREDIENTS} notice={SAMPLE_NOTICE} />
+        <CoachMarkHost initialOpen />
+      </>
+    ),
   },
   {
     slug: "setting",

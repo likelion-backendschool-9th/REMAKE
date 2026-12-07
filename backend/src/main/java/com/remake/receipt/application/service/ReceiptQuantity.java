@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import com.remake.global.error.InvalidFieldException;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.ingredient.domain.IngredientUnitPolicy;
+import com.remake.ingredient.domain.ResolvedIngredientUnit;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase.Item;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase.ItemRequest;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase.Volume;
@@ -16,7 +17,8 @@ final class ReceiptQuantity {
 	private ReceiptQuantity() {
 	}
 
-	static Item resolve(ItemRequest request, IngredientUnit unit, int itemIndex) {
+	static Item resolve(ItemRequest request, ResolvedIngredientUnit resolved, int itemIndex) {
+		IngredientUnit unit = resolved.unitToSave(request.confirmedUnit());
 		BigDecimal amount = request.amount();
 		BigDecimal purchaseQuantity = request.purchaseQuantity();
 		Volume volume = request.volume();
@@ -37,7 +39,8 @@ final class ReceiptQuantity {
 		if (request.confirmedUnit() != null && request.confirmedUnit() != unit) {
 			throw new InvalidFieldException(field + "confirmedUnit", IngredientUnitPolicy.UNIT_CHANGED_MESSAGE);
 		}
-		if (amount == null) {
+		// 기본값 개를 다른 단위로 고른 경우 구매 개수 자체는 새 단위의 수량 근거가 아니다.
+		if (amount == null && (unit == resolved.unit() || measurementGroup(unit) != 0)) {
 			amount = calculate(unit, purchaseQuantity, volume, packaged, request.unitsPerPackage());
 		}
 		if (amount == null) {

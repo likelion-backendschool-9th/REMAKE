@@ -7,6 +7,7 @@ import Link from "next/link";
 import { AltArrowDownIcon } from "@solar-icons/react/linear";
 
 import { EmptyState } from "@/components/EmptyState/EmptyState";
+import { useLiquidGlass } from "@/components/LiquidGlass/useLiquidGlass";
 import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
@@ -15,6 +16,7 @@ import { todayInKst } from "@/lib/dayjs";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track } from "@/lib/events";
 import { formatDateRange, formatNumber, formatWon } from "@/lib/format";
+import type { GlassEffect } from "@/lib/liquid-glass";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
 import { useNoticeBarQuery } from "@/lib/queries/notifications";
 import { useReceiptMonthQuery } from "@/lib/queries/receipts";
@@ -55,6 +57,16 @@ type ReceiptsContainerProps = {
  * 평균 차이·주차별 영수증, 제목 없이 월 버튼부터). 영수증 줄을 누르면 영수증 상세(domain-rules 3).
  * 상태: 기본(p3-영수증) / 불러오는 중(p3-영수증-스켈레톤) / 빈 리스트(p3-영수증-빈 리스트) / 날짜 선택(p3-영수증-날짜 선택).
  */
+/** 피그마 p3-영수증 촬영 카드(5782:3015)의 GLASS: 굴절 0.8, 깊이 10, 빛 0°(위) 1, 분산 0.5, 흐림 0 */
+const SCAN_CARD_GLASS: GlassEffect = {
+  refraction: 0.8,
+  depth: 10,
+  dispersion: 0.5,
+  lightAngle: 0,
+  lightIntensity: 1,
+  frost: 0,
+};
+
 export function ReceiptsContainer({
   live = false,
   receiptMonth,
@@ -62,7 +74,12 @@ export function ReceiptsContainer({
   today,
   initialMonthSheetOpen = false,
 }: ReceiptsContainerProps) {
-  const { openCamera, openUpload } = useReceiptCapture();
+  const { openCamera, openUpload, preparingPhoto } = useReceiptCapture();
+  const {
+    ref: scanCardRef,
+    style: scanCardStyle,
+    layers: scanCardLayers,
+  } = useLiquidGlass<HTMLButtonElement>(SCAN_CARD_GLASS, { fallbackBlur: 2 });
   const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
   const bannerNotice = notice ?? noticeBar.notice;
   // 월 선택지·이번 달은 오늘 날짜가 필요한데, 미리 그리는 화면에서는 시계를 읽지 않는다(cacheComponents). 브라우저에서만 그린다
@@ -79,9 +96,27 @@ export function ReceiptsContainer({
       />
       <main className={styles.main}>
         <div className={styles.top}>
-          <button type="button" onClick={openCamera} className={styles.scan}>
+          <button
+            ref={scanCardRef}
+            type="button"
+            onClick={openCamera}
+            disabled={preparingPhoto !== null}
+            className={styles.scan}
+            style={scanCardStyle}
+          >
+            {scanCardLayers}
             <span className={styles.scanLabel}>쉽고 빠르게 재료 담기</span>
-            <span className={styles.scanTitle}>영수증으로 재료 등록 하기</span>
+            <span className={styles.scanTitle}>
+              {preparingPhoto === "camera" ? "사진 준비 중" : "영수증으로 재료 등록 하기"}
+            </span>
+            <Image
+              src="/images/receipt/scan-camera.webp"
+              alt=""
+              width={63}
+              height={63}
+              className={styles.scanImage}
+              priority
+            />
           </button>
 
           <section className={styles.tools} aria-label="영수증 도구">
@@ -92,8 +127,13 @@ export function ReceiptsContainer({
                 </span>
                 영수증 이미지 업로드
               </span>
-              <button type="button" onClick={openUpload} className={styles.toolButton}>
-                첨부하기
+              <button
+                type="button"
+                onClick={openUpload}
+                disabled={preparingPhoto !== null}
+                className={styles.toolButton}
+              >
+                {preparingPhoto === "upload" ? "사진 준비 중" : "첨부하기"}
               </button>
             </div>
             <div className={styles.toolRow}>

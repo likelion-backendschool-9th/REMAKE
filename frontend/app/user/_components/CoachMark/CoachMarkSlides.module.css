@@ -1,0 +1,316 @@
+/* 사용 가이드 딤 위 번호별 안내. 좌표는 피그마 코치 마크 프레임(360×800) 값이고,
+   묶음(.group)마다 배경 화면의 실제 자리만큼 위아래로 옮긴다(--coach-dy). 가로는 at()이 고른 쪽에 붙는다.
+   강조 영역 안은 dev 실제 화면 컴포넌트(CoachMarkScenes)를 그대로 쓰고, 둘레에 흰 바탕·그라데이션 선만 더한다 */
+
+.at {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  pointer-events: none;
+}
+
+/* ===== 번호별로 올라오기 =====
+   화면이 보일 때(data-phase="enter") 번호 순서대로 아래에서 올라온다.
+   떠나는 화면(data-phase="hold")은 밀려 나가는 동안 그대로 보이고, 그 뒤 다시 숨어 다음에 오면 처음부터 올라온다 */
+.group {
+  position: absolute;
+  top: var(--coach-dy, 0px);
+  right: 0;
+  left: 0;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-phase="enter"] .group {
+  animation: rise var(--rise-duration) cubic-bezier(0.22, 1, 0.36, 1) var(--rise-delay) both;
+}
+
+[data-phase="hold"] .group {
+  opacity: 1;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ===== 강조 테두리 =====
+   피그마 그라데이션 선 2: 왼쪽 brand/primary → 오른쪽 #FF73FF(피그마 값, 토큰 없음). 기본은 안쪽 선,
+   data-ring="outside"는 바깥 선(월별 식비) */
+.ring {
+  isolation: isolate;
+}
+
+.ring::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 2px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--color-brand-primary), #ff73ff);
+  content: "";
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+.ring[data-ring="outside"]::after {
+  inset: -2px;
+  border-radius: 8px;
+}
+
+/* ===== 안내(피그마 코치 마크/안내) =====
+   라벨: bg/primary-subtle, 선 1.5 text/primary, radius 4, 여백 4/10, Remake/assist-strong·text/primary
+   설명: Remake/content-strong·text/on-color, 그림자(#191F28 90%, 아래 1·흐림 6), 줄 사이 6 */
+.callout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.calloutLabel {
+  padding: 4px 10px;
+  border: 1.5px solid var(--color-text-primary);
+  border-radius: var(--radius-xs);
+  background: var(--color-bg-primary-subtle);
+  color: var(--color-text-primary);
+  font: var(--font-assist-strong);
+}
+
+.calloutText,
+.closeHint {
+  color: var(--color-text-on-color);
+  font: var(--font-content-strong);
+  text-shadow: 0 1px 6px rgba(25, 31, 40, 0.9);
+  white-space: pre;
+}
+
+/* ===== 시작 화면 ===== */
+
+/* 스와이프 화살표 177×22(왼쪽 화살표 + 가운데 원 + 오른쪽 화살표) */
+.swipe {
+  width: 177px;
+  height: 22.09px;
+}
+
+.swipeArrow {
+  display: block;
+  width: 177px;
+  height: 22.09px;
+}
+
+/* 커서 24(흰색): 원 오른쪽(피그마 181, 380)에서 2초마다 왼쪽으로 미끄러진다 */
+.cursor {
+  position: absolute;
+  top: 11.05px;
+  left: 90.5px;
+  display: flex;
+  width: 24px;
+  height: 24px;
+  color: #fff;
+  animation: cursor-swipe 2s ease-in-out infinite;
+}
+
+.cursor svg {
+  width: 24px;
+  height: 24px;
+  filter: drop-shadow(0 1px 3px rgba(25, 31, 40, 0.6));
+}
+
+@keyframes cursor-swipe {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+
+  12% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  65% {
+    opacity: 1;
+    transform: translateX(-64px);
+  }
+
+  85%,
+  100% {
+    opacity: 0;
+    transform: translateX(-64px);
+  }
+}
+
+/* "좌우로 스와이프 하여…": 폭 278, 아래 흰 선 1, 여백 4/2, Remake/content-strong·흰색 */
+.swipeHint {
+  width: 278px;
+  padding: 4px 2px;
+  border-bottom: 1px solid #fff;
+  color: #fff;
+  font: var(--font-content-strong);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ===== 냉장고 ===== */
+
+/* 알림 띠: 실제 헤더처럼 좌우 16, 실제 NoticeBar 그대로 */
+.notice {
+  width: calc(100% - 32px);
+  border-radius: var(--radius-lg);
+}
+
+/* + 버튼: 흰 원(실제 44 칸에 가운데 선 2라 바깥 46), 더하기 20·icon/default */
+.addButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-surface);
+  color: var(--color-icon-default);
+}
+
+.addButton svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* 재료 행: 실제 행(좌우 16) 둘레로 10씩 넓힌 흰 칸, radius 6 */
+.ingredient {
+  width: calc(100% - 12px);
+  padding: 0 10px;
+  border-radius: 6px;
+  background: var(--color-bg-surface);
+}
+
+/* 빠른 이동 버튼 5개(실제 냉장고에는 아직 없음): 오른쪽 맞춤, 간격 5.
+   알약: 파랑 연한 80%(#E7F1FF, 토큰 없음), 여백 6/8, 그림자, 아이콘 14 + SemiBold 12·text/primary */
+.fab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  width: 80px;
+}
+
+.fabItem {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: var(--radius-full);
+  background: rgba(231, 241, 255, 0.8);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  color: var(--color-text-primary);
+  font: 600 12px / 1.4 var(--font-family-base);
+  white-space: nowrap;
+}
+
+.fabItem svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+/* ===== 영수증 ===== */
+
+/* 촬영 카드: 실제 카드와 같은 자리·여백(높이 75, 글 위 19·옆 15, 줄 사이 5)에 흰 바탕 + 카메라 그림 63(오른쪽 16·위 8) */
+.scan {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+  width: calc(100% - 32px);
+  min-height: 4.6875rem;
+  padding: 1.1875rem 0.9375rem 0.875rem;
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+  white-space: nowrap;
+}
+
+.scanLabel {
+  color: var(--color-text-body);
+  font: 400 0.75rem / normal var(--font-family-base);
+  letter-spacing: 0.015rem;
+}
+
+.scanTitle {
+  color: var(--color-text-title);
+  font: var(--font-subheader);
+}
+
+.scanImage {
+  position: absolute;
+  top: 0.5rem;
+  right: 1rem;
+  width: 63px;
+  height: 63px;
+}
+
+/* 소비 패턴 줄: 실제 도구 카드 폭(좌우 16)에 줄 위아래 8, 옆 17(카드 여백), radius 6 */
+.pattern {
+  width: calc(100% - 32px);
+  padding: 8px 17px;
+  border-radius: 6px;
+  background: var(--color-bg-surface);
+}
+
+/* 월별 식비: 실제 월·합계·평균 둘레 8, radius 6, 바깥 선 */
+.month {
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--color-bg-surface);
+  white-space: nowrap;
+}
+
+/* ===== 레시피 ===== */
+
+/* 생성 카드 두 개: 실제 카드 폭(좌우 16) 그대로 */
+.generators {
+  width: calc(100% - 32px);
+}
+
+/* 강조할 때는 회색 테두리 1 대신 그라데이션 선 2가 바깥선부터 덮는다 */
+.ring.generator {
+  border-color: transparent;
+}
+
+.ring.generator::after {
+  inset: -1px;
+}
+
+/* "금주의 레시피": 실제 제목 둘레 8, 흰 바탕, radius 4, Remake/title·text/strong */
+.weekly {
+  padding: 8px;
+  border-radius: var(--radius-xs);
+  background: var(--color-bg-surface);
+  color: var(--color-text-strong);
+  font: var(--font-title);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-phase="enter"] .group {
+    animation: none;
+    opacity: 1;
+  }
+
+  .cursor {
+    animation: none;
+  }
+}

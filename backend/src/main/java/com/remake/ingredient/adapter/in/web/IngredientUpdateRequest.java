@@ -4,10 +4,12 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import com.fasterxml.jackson.annotation.JsonSetter;
+import com.remake.global.error.InvalidFieldException;
 import com.remake.ingredient.application.port.in.UpdateIngredientCommand;
 import com.remake.ingredient.application.port.in.UpdateIngredientCommand.PriceChange;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
+import com.remake.ingredient.domain.IngredientUnitPolicy;
 import com.remake.ingredient.domain.StorageLocation;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -39,7 +41,7 @@ public class IngredientUpdateRequest {
 	@Schema(nullable = true, description = "키를 보내지 않으면 그대로, null이면 가격을 지웁니다.")
 	private Long price;
 	private boolean priceSpecified;
-	@Schema(nullable = true, description = "화면이 수량과 함께 보여 준 단위. 이름·카테고리를 바꿔 서버가 다시 정한 단위와 다르면 INVALID_INPUT과 fieldErrors.confirmedUnit으로 거절하고 아무것도 바꾸지 않습니다. 보내지 않으면 확인하지 않습니다.")
+	@Schema(nullable = true, description = "화면이 수량과 함께 보여 준 단위. 이름이나 카테고리를 바꿀 때는 필수이고, 없으면 INVALID_INPUT과 fieldErrors.confirmedUnit으로 거절합니다. 이름·카테고리를 바꿔 서버가 다시 정한 단위와 다르면 같은 필드로 거절하고 아무것도 바꾸지 않습니다. 사전에 없는 재료(unitSource=DEFAULT)도 수정에서는 단위를 고를 수 없습니다(#642, 고르는 것은 재료 추가·영수증 등록 때만). 그 밖의 수정에서는 보내지 않으면 확인하지 않습니다.")
 	private IngredientUnit confirmedUnit;
 
 	public String getName() {
@@ -101,6 +103,11 @@ public class IngredientUpdateRequest {
 	}
 
 	public UpdateIngredientCommand toCommand(Long userId, Long ingredientId) {
+		// 이름·카테고리를 바꾸면 단위가 다시 정해질 수 있어, 화면이 보여 준 단위를 꼭 받는다(#608).
+		// 단위를 확인하기 전 화면(#617 이전 앱)의 요청은 저장하지 않는다
+		if ((name != null || categoryCode != null) && confirmedUnit == null) {
+			throw new InvalidFieldException("confirmedUnit", IngredientUnitPolicy.UNIT_CONFIRMATION_REQUIRED_MESSAGE);
+		}
 		return new UpdateIngredientCommand(userId, ingredientId, name, categoryCode, expirationDate, storage,
 				priceSpecified ? new PriceChange(price) : null, amount, confirmedUnit);
 	}

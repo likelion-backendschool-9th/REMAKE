@@ -15,11 +15,14 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.jayway.jsonpath.JsonPath;
 import com.remake.global.web.LoginUserIdArgumentResolver;
+import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase;
+import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.support.IntegrationTestSupport;
 
 // 재료 API. 통합 테스트는 요청 속성으로 로그인 사용자를 넣는다(AuthCookieFilter가 SecurityContext로 옮긴다).
@@ -45,16 +48,24 @@ class IngredientApiTest extends IntegrationTestSupport {
 		return builder.contentType(MediaType.APPLICATION_JSON).content(body);
 	}
 
-	private static String createBody() {
+	@Autowired
+	private ResolveIngredientUnitUseCase unitPolicy;
+
+	/** 화면이 API 14로 받아 수량 옆에 보여 줄 단위(confirmedUnit) */
+	private String shownUnit(String name, String categoryCode) {
+		return unitPolicy.resolveUnit(name, IngredientCategoryCode.valueOf(categoryCode)).name();
+	}
+
+	private String createBody() {
 		return createBody("우유", "DAIRY_EGG");
 	}
 
-	// 요청에는 단위가 없다. 서버가 재료명과 카테고리로 정한다.
-	private static String createBody(String name, String categoryCode) {
+	// 요청에는 단위가 없다. 서버가 재료명과 카테고리로 정하고, 화면이 보여 준 단위(confirmedUnit)는 꼭 보낸다(#608).
+	private String createBody(String name, String categoryCode) {
 		return """
 				{ "name": "%s", "categoryCode": "%s", "storage": "FRIDGE", "expirationDate": "2026-03-12",
-				  "amount": 2, "price": 3000 }
-				""".formatted(name, categoryCode);
+				  "amount": 2, "price": 3000, "confirmedUnit": "%s" }
+				""".formatted(name, categoryCode, shownUnit(name, categoryCode));
 	}
 
 	private Long createMilk(Long userId) {
@@ -77,7 +88,7 @@ class IngredientApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.storage").value("FRIDGE"))
 				.andExpect(jsonPath("$.expirationDate").value("2026-03-12"))
 				.andExpect(jsonPath("$.imageUrl").value("/images/ingredients/milk.webp"))
-				.andExpect(jsonPath("$.unit").value("PACK"))
+				.andExpect(jsonPath("$.unit").value("ML"))
 				.andExpect(jsonPath("$.price").value(3000))
 				// 시험용 시계의 오늘(2026-03-04)부터 8일 남아 여유다
 				.andExpect(jsonPath("$.dDay").value(8))
@@ -104,13 +115,13 @@ class IngredientApiTest extends IntegrationTestSupport {
 	void 요청에_단위가_들어와도_읽지_않고_서버가_정한_단위로_저장한다() throws Exception {
 		String body = """
 				{ "name": "우유", "categoryCode": "DAIRY_EGG", "storage": "FRIDGE", "expirationDate": "2026-03-12",
-				  "amount": 2, "unit": "G", "price": 3000 }
+				  "amount": 2, "unit": "G", "price": 3000, "confirmedUnit": "ML" }
 				""";
 
 		mockMvc.perform(json(as(me, post(URL)), body))
 				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.unit").value("PACK"));
-		assertThat(jdbcTemplate.queryForObject("SELECT unit FROM ingredients", String.class)).isEqualTo("PACK");
+				.andExpect(jsonPath("$.unit").value("ML"));
+		assertThat(jdbcTemplate.queryForObject("SELECT unit FROM ingredients", String.class)).isEqualTo("ML");
 	}
 
 	@Test
@@ -172,16 +183,35 @@ class IngredientApiTest extends IntegrationTestSupport {
 				.isZero();
 	}
 
-	// #607: 이전 앱 버전처럼 확인 단위를 보내지 않으면(키 없음·null) 확인 없이 지금처럼 저장한다
+	// #608: 단위를 확인하기 전 화면(#617 이전 앱)이 보낸 "우유 2"가 바뀐 사전 단위(ml)로 저장되지 않게, 화면 단위가 없으면 저장하지 않는다
 	@Test
-	void 확인한_단위가_없으면_확인하지_않고_저장한다() throws Exception {
-		String milkUnit = previewUnit("우유", "DAIRY_EGG");
-		mockMvc.perform(json(as(me, post(URL)), createBody()))
-				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.unit").value(milkUnit));
+	void 추가에서_확인한_단위가_없으면_저장하지_않는다() throws Exception {
 		mockMvc.perform(json(as(me, post(URL)), createBodyWithConfirmedUnit("우유", "DAIRY_EGG", null)))
-				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.unit").value(milkUnit));
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("confirmedUnit"))
+				.andExpect(jsonPath("$.fieldErrors[0].message").value("앱을 새로 고친 뒤 다시 저장해 주세요."));
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM ingredients", Integer.class)).isZero();
+	}
+
+	@Test
+	void 수정에서_이름이나_카테고리를_바꾸면서_확인한_단위가_없으면_아무것도_바꾸지_않는다() throws Exception {
+		Long id = createMilk(me);
+
+		for (String body : new String[] { "{ \"name\": \"대파\" }", "{ \"categoryCode\": \"VEGETABLE\", \"amount\": 3 }" }) {
+			mockMvc.perform(json(as(me, patch(URL + "/" + id)), body))
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.fieldErrors[0].field").value("confirmedUnit"))
+					.andExpect(jsonPath("$.fieldErrors[0].message").value("앱을 새로 고친 뒤 다시 저장해 주세요."));
+		}
+		assertThat(jdbcTemplate.queryForObject("SELECT name FROM ingredients WHERE id = ?", String.class, id))
+				.isEqualTo("우유");
+		assertThat(jdbcTemplate.queryForObject("SELECT amount FROM ingredients WHERE id = ?", java.math.BigDecimal.class, id))
+				.isEqualByComparingTo("1");
+
+		// 이름·카테고리를 바꾸지 않는 수정은 지금처럼 단위 없이도 된다
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"storage\": \"FREEZER\" }"))
+				.andExpect(status().isOk());
 	}
 
 	@Test
@@ -294,7 +324,9 @@ class IngredientApiTest extends IntegrationTestSupport {
 		String scallionUnit = previewUnit("대파", "VEGETABLE");
 		assertThat(scallionUnit).isNotEqualTo(milkUnit);
 		// 다른 기기에서 이름을 대파로 바꿈
-		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"name\": \"대파\", \"categoryCode\": \"VEGETABLE\" }"))
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)),
+						"{ \"name\": \"대파\", \"categoryCode\": \"VEGETABLE\", \"confirmedUnit\": \"%s\" }"
+								.formatted(scallionUnit)))
 				.andExpect(jsonPath("$.unit").value(scallionUnit));
 
 		mockMvc.perform(json(as(me, patch(URL + "/" + id)),
@@ -318,6 +350,118 @@ class IngredientApiTest extends IntegrationTestSupport {
 				.andExpect(status().isOk());
 
 		mockMvc.perform(as(me, get(URL + "/" + id))).andExpect(jsonPath("$.amountEditable").value(false));
+	}
+
+	private String previewUnitSource(String name, String categoryCode) throws Exception {
+		return JsonPath.read(mockMvc.perform(as(me, get("/api/v1/user/ingredient-units")
+						.param("name", name).param("categoryCode", categoryCode)))
+				.andReturn().getResponse().getContentAsString(), "$.unitSource");
+	}
+
+	private String expenseUnit(Long ingredientId) {
+		return jdbcTemplate.queryForObject("SELECT unit FROM manual_ingredient_expenses WHERE ingredient_id = ?",
+				String.class, ingredientId);
+	}
+
+	// #642: 사전에 없어 기본값으로 정한 단위면 화면이 보낸 단위로 저장한다. 고친 단위는 기본값과 달라 unitFollowsName이 false다
+	@Test
+	void 추가에서_사전에_없는_재료는_확인한_단위로_저장한다() throws Exception {
+		assertThat(previewUnitSource("트러플오일", "SEASONING")).isEqualTo("DEFAULT");
+		String body = """
+				{ "name": "트러플오일", "categoryCode": "SEASONING", "storage": "FRIDGE", "expirationDate": "2026-03-12",
+				  "amount": 250, "price": 9000, "confirmedUnit": "ML" }
+				""";
+		mockMvc.perform(json(as(me, post(URL)), body))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.unit").value("ML"))
+				.andExpect(jsonPath("$.amount").value(250))
+				.andExpect(jsonPath("$.unitFollowsName").value(false));
+		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
+		assertThat(expenseUnit(id)).isEqualTo("ML");
+	}
+
+	// #642: 계란처럼 사전 단위가 원래 개(EA)인 재료는 기본값과 단위가 같아도 고칠 수 없다
+	@Test
+	void 추가에서_사전에서_찾은_단위는_다른_단위를_보내면_지금처럼_거절한다() throws Exception {
+		assertThat(previewUnitSource("계란", "DAIRY_EGG")).isEqualTo("CATALOG");
+		String other = otherUnit(previewUnit("계란", "DAIRY_EGG"));
+		mockMvc.perform(json(as(me, post(URL)), createBodyWithConfirmedUnit("계란", "DAIRY_EGG", other)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("confirmedUnit"));
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM ingredients", Long.class)).isZero();
+	}
+
+	// #642: 단위를 고르는 것은 처음 넣을 때(재료 추가·영수증)뿐이다. 수정은 이미 쌓인 기록·지출·장바구니 연결이
+	// 옛 단위로 남아 있어, 사전에 없는 재료라도 다른 단위를 보내면 #607처럼 confirmedUnit으로 거절한다
+	@Test
+	void 수정에서는_사전에_없는_재료도_다른_단위를_보내면_거절한다() throws Exception {
+		mockMvc.perform(json(as(me, post(URL)), createBody("트러플오일", "SEASONING")))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.unit").value("EA"));
+		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
+
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"amount\": 250, \"confirmedUnit\": \"ML\" }"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("confirmedUnit"));
+		Map<String, Object> row = jdbcTemplate.queryForMap("SELECT unit, amount FROM ingredients WHERE id = ?", id);
+		assertThat(row.get("unit")).isEqualTo("EA");
+		assertThat((java.math.BigDecimal) row.get("amount")).isEqualByComparingTo("2");
+		assertThat(expenseUnit(id)).isEqualTo("EA");
+	}
+
+	// #642: 추가에서 고른 단위는 기본값 EA와 달라 unitFollowsName이 false라, 사전 재료 이름으로 바꿔도 단위가 그대로다(#233과 같은 규칙).
+	// 사전 단위가 ML이 아닌 품목(낫토 PACK)으로 본다. 우유는 #608에서 ML이 된다
+	@Test
+	void 추가에서_고른_단위는_이후_이름을_바꿔도_유지한다() throws Exception {
+		String body = """
+				{ "name": "트러플오일", "categoryCode": "SEASONING", "storage": "FRIDGE", "expirationDate": "2026-03-12",
+				  "amount": 250, "confirmedUnit": "ML" }
+				""";
+		mockMvc.perform(json(as(me, post(URL)), body)).andExpect(status().isCreated());
+		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
+		assertThat(previewUnit("낫토", "BEAN_TOFU")).isNotEqualTo("ML");
+
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)),
+						"{ \"name\": \"낫토\", \"categoryCode\": \"BEAN_TOFU\", \"confirmedUnit\": \"ML\" }"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.name").value("낫토"))
+				.andExpect(jsonPath("$.unit").value("ML"))
+				.andExpect(jsonPath("$.amount").value(250));
+	}
+
+	// #642: 사전 재료를 사전에 없는 이름으로 바꾸면 서버가 기본값 EA로 정한다. 수정이라 다른 단위는 고를 수 없다
+	@Test
+	void 수정에서_사전에_없는_이름으로_바꾸면_기본값_EA로_정하고_다른_단위는_거절한다() throws Exception {
+		mockMvc.perform(json(as(me, post(URL)), createBody())).andExpect(status().isCreated());
+		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
+
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)),
+						"{ \"name\": \"트러플오일\", \"categoryCode\": \"SEASONING\", \"amount\": 100, \"confirmedUnit\": \"G\" }"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("confirmedUnit"));
+		assertThat(jdbcTemplate.queryForObject("SELECT name FROM ingredients WHERE id = ?", String.class, id))
+				.isEqualTo("우유");
+
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)),
+						"{ \"name\": \"트러플오일\", \"categoryCode\": \"SEASONING\", \"confirmedUnit\": \"EA\" }"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.unit").value("EA"))
+				.andExpect(jsonPath("$.amount").value(2));
+	}
+
+	// #642: 사전 재료는 수정에서도 다른 단위를 보내면 지금처럼 거절한다(이름을 바꾸지 않을 때)
+	@Test
+	void 수정에서_사전_재료의_단위는_바꿀_수_없다() throws Exception {
+		mockMvc.perform(json(as(me, post(URL)), createBody())).andExpect(status().isCreated());
+		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
+		String milkUnit = previewUnit("우유", "DAIRY_EGG");
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)),
+						"{ \"amount\": 5, \"confirmedUnit\": \"%s\" }".formatted(otherUnit(milkUnit))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("confirmedUnit"));
+		assertThat(jdbcTemplate.queryForObject("SELECT unit FROM ingredients WHERE id = ?", String.class, id))
+				.isEqualTo(milkUnit);
 	}
 
 	@Test
@@ -386,7 +530,7 @@ class IngredientApiTest extends IntegrationTestSupport {
 		Long id = createMilk(me);
 
 		String body = """
-				{ "name": "  두유  ", "categoryCode": "BEAN_TOFU", "expirationDate": "2026-03-20" }
+				{ "name": "  두유  ", "categoryCode": "BEAN_TOFU", "expirationDate": "2026-03-20", "confirmedUnit": "EA" }
 				""";
 		mockMvc.perform(json(as(me, patch(URL + "/" + id)), body))
 				.andExpect(status().isOk())
@@ -542,13 +686,15 @@ class IngredientApiTest extends IntegrationTestSupport {
 		createdImageUrl("우유");
 		Long id = jdbcTemplate.queryForObject("SELECT id FROM ingredients", Long.class);
 
-		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"name\": \"달걀\" }"))
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)),
+						"{ \"name\": \"달걀\", \"confirmedUnit\": \"%s\" }".formatted(shownUnit("달걀", "DAIRY_EGG"))))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.imageUrl").value("/images/ingredients/egg.webp"));
 		mockMvc.perform(as(me, get(URL + "/" + id)))
 				.andExpect(jsonPath("$.imageUrl").value("/images/ingredients/egg.webp"));
 
-		mockMvc.perform(json(as(me, patch(URL + "/" + id)), "{ \"name\": \"사전에없는재료\" }"))
+		mockMvc.perform(json(as(me, patch(URL + "/" + id)),
+						"{ \"name\": \"사전에없는재료\", \"confirmedUnit\": \"%s\" }".formatted(shownUnit("사전에없는재료", "DAIRY_EGG"))))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.imageUrl").value("/images/categories/dairy-egg.png"));
 		assertThat(jdbcTemplate.queryForObject("SELECT image_url FROM ingredients WHERE id = ?", String.class, id))

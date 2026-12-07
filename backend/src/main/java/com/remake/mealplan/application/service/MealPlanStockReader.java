@@ -1,5 +1,6 @@
 package com.remake.mealplan.application.service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 import com.remake.ingredient.application.port.in.GetFridgeUseCase;
+import com.remake.ingredient.application.port.in.GetIngredientVolumeWeightUseCase;
 import com.remake.ingredient.domain.FridgeIngredient;
 import com.remake.ingredient.domain.Ingredient;
 import com.remake.mealplan.application.port.out.GeneratedMealSlot;
@@ -35,12 +37,26 @@ class MealPlanStockReader {
 
 	private final GetFridgeUseCase getFridgeUseCase;
 	private final GetRecipeIngredientsUseCase getRecipeIngredientsUseCase;
+	private final GetIngredientVolumeWeightUseCase getIngredientVolumeWeightUseCase;
 
-	/** 냉장고 재료(ACTIVE)와 그 카테고리. 양·소비기한이 없는 재료는 계산할 수 없어 뺀다. */
+	/**
+	 * 냉장고 재료(ACTIVE)와 그 카테고리·g/ml. 양·소비기한이 없는 재료는 계산할 수 없어 뺀다.
+	 * g/ml은 냉장고 재료 이름(사전 이름과 같을 때만 찾힘)으로 한 번에 조회한다(#610). 레시피 재료 이름이 아니라 냉장고 이름으로 찾아서
+	 * 냉장고에 사전 이름으로 들어 있는 재료는 AI가 쓴 이름과 상관없이 찾는다.
+	 */
 	List<FridgeStock> loadFridge(Long userId) {
-		return getFridgeUseCase.getFridgeIngredients(userId, null, null, null).stream()
-				.filter(fridge -> fridge.ingredient().amount() != null && fridge.ingredient().expirationDate() != null)
+		List<FridgeStock> fridge = getFridgeUseCase.getFridgeIngredients(userId, null, null, null).stream()
+				.filter(item -> item.ingredient().amount() != null && item.ingredient().expirationDate() != null)
 				.map(MealPlanStockReader::toFridgeStock)
+				.toList();
+		if (fridge.isEmpty()) {
+			return fridge;
+		}
+		Map<String, BigDecimal> gramsPerMl = getIngredientVolumeWeightUseCase.findGramsPerMl(
+				fridge.stream().map(FridgeStock::name).collect(Collectors.toSet()));
+		return fridge.stream()
+				.map(stock -> gramsPerMl.containsKey(stock.name()) ? stock.withGramsPerMl(gramsPerMl.get(stock.name()))
+						: stock)
 				.toList();
 	}
 
@@ -97,6 +113,7 @@ class MealPlanStockReader {
 	 * <li>이름이 같고(앞뒤 공백 무시), 단위를 그 냉장고 재료 단위로 바꿀 수 있고, 그 칸 날짜까지 쓸 수 있는 냉장고 재료</li>
 	 * <li>여럿이면 소비기한이 가장 빠른 것(기한 임박 재료를 먼저 쓰는 규칙과 같다)</li>
 	 * </ul>
+	 * 부피↔무게는 그 냉장고 재료의 g/ml이 있으면 바꿀 수 있는 것으로 본다(#610, 장부 StockLedger와 같은 기준).
 	 * 단위를 바꿀 수 없으면(예: 대파 PIECE vs 냉장고 BUNCH) 연결하지 않는다. 그 줄은 장바구니에도 담지 않는다(MealPlanCartItems).
 	 */
 	static GeneratedMealSlot relinkFridgeByName(GeneratedMealSlot slot, List<FridgeStock> fridge) {
@@ -106,8 +123,8 @@ class MealPlanStockReader {
 						: fridge.stream()
 								.filter(stock -> stock.name().strip().equals(ingredient.name().strip()))
 								.filter(stock -> !stock.expirationDate().isBefore(slot.date()))
-								.filter(stock -> UnitConversion.convert(ingredient.amount(), ingredient.unit(),
-										stock.unit()).isPresent())
+								.filter(stock -> UnitConversion.convertWithGramsPerMl(ingredient.amount(),
+										ingredient.unit(), stock.unit(), stock.gramsPerMl()).isPresent())
 								.min(Comparator.comparing(FridgeStock::expirationDate))
 								.map(stock -> ingredient.withFridge(stock.ingredientId()))
 								.orElse(ingredient))

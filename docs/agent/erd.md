@@ -4,7 +4,7 @@
 
 2026-11-22 · 이준호. Source: Notion "ERD v4" (Figma-based, with a screen-evidence column). This file carries the same content for development; see the source for the Figma node evidence.
 
-- Tables documented here: **36** — the previous 34 plus two internal popular-ranking paging tables from #398. The original planning ERD has 26 tables; the inventory below includes subsequent additions.
+- Tables documented here: **37** — the previous 34, two internal popular-ranking paging tables from #398, and the ingredient volume weight table from #610. The original planning ERD has 26 tables; the inventory below includes subsequent additions.
 - 11/26, from the Figma "운영자 페이지" (operator page): added `user_sanctions`, report handling results (`result`, `handled_by`, `handled_at`), operator quota adjustments (`grant_type`, `reason`, `admin_id`), and the shared post status `DELETED`. The planning ERD counts 26 tables, 219 columns, and 42 relationships; it numbers `user_sanctions` 26, while this file keeps the repo numbering (30).
 - Notifications are in-app only (no device push).
 
@@ -12,7 +12,7 @@
 
 - **Types**: amounts `numeric(10,3)`, money `bigint` (KRW), time `timestamp` (Korea time, Java `LocalDateTime`), JSON `jsonb`.
 - **Time columns**: every row the app creates has `created_at` (`BaseCreatedEntity`). Only tables whose values change also have `updated_at` (`BaseTimeEntity`). The server `Clock` sets times; do not use `DEFAULT now()`. Exceptions: the internal shared-photo deletion queue uses `requested_at` rather than auditing columns (section 31); immutable ranking snapshot items have no time columns (section 36). Internal JDBC snapshot sessions store Clock-based `created_at` explicitly without a JPA base entity (section 35).
-- **Reference data**: `ingredient_categories` and `ingredient_catalog` are inserted only by Flyway migrations. Never edit a merged migration file; add a new numbered one.
+- **Reference data**: `ingredient_categories`, `ingredient_catalog` and `ingredient_volume_weights` are inserted only by Flyway migrations. Never edit a merged migration file; add a new numbered one.
   - Exception (#288): the meal-plan ingredient combination check data is not a table. `scripts/mfds/build_combination_check.py` builds it from the MFDS cooking recipe DB and writes `backend/src/main/resources/mfds/combination-check.json`; the backend reads the file at startup (a missing or broken file stops startup). The lists (caution, breakfast, groups, name fixes) are still being tuned before the deadline, and each change would otherwise need a new migration. The file also carries a copy of the `ingredient_catalog` names and categories (read from V5) so meal plans can match names without another feature's port; rerun the script when the catalog migration changes.
 - **Code values**: Appendix C. Enum names equal the code values.
 
@@ -56,6 +56,7 @@
 | 34 | `test_bug_reports` | Test bug reports | Bug reports testers send from the screen during the 1st and 2nd usability tests (severity, page, text). Test accounts only (#460) | 1 login/settings | 김재연 | 7 |
 | 35  | `shared_ranking_snapshots`         | Popular paging sessions          | Frozen week and search fingerprint, 24-hour retention                                                                                           | 7 sharing        | —      | 5       |
 | 36  | `shared_ranking_snapshot_items`    | Frozen popular order             | IDs and ranks without copied content                                                                                                            | 7 sharing        | —      | 4       |
+| 37 | `ingredient_volume_weights` | Ingredient volume weights | Grams per ml for catalog ingredients, used to convert TBSP/TSP/CUP/ml ↔ g/kg as an approximation (#610). Used only inside the server | 2 fridge | 김재연 | 3 |
 
 ## ERD diagram
 
@@ -110,6 +111,7 @@ erDiagram
   ingredients |o--o{ notifications : "ingredient_id"
   meal_plans |o--o{ notifications : "meal_plan_id"
   ingredient_categories ||--o{ ingredient_catalog : "category_id"
+  ingredient_catalog ||--o| ingredient_volume_weights : "catalog_id"
   users ||--o{ shared_ranking_snapshots : "user_id"
   shared_ranking_snapshots ||--o{ shared_ranking_snapshot_items : "snapshot_id"
   shared_recipes ||--o{ shared_ranking_snapshot_items : "shared_recipe_id"
@@ -411,6 +413,11 @@ erDiagram
     int shelf_life_days
     boolean is_common_exclusion
     varchar image_url
+  }
+  ingredient_volume_weights {
+    bigint catalog_id PK,FK
+    numeric grams_per_ml
+    varchar source
   }
   shared_ranking_snapshots {
     uuid id PK
@@ -889,6 +896,7 @@ Internal reference data that maps an ingredient name to a unit, category and she
 | `image_url` | varchar(500) |  |  | yes |  | V45, #542: image path of this ingredient. NULL means the category image. V46 maps 200 initial 150×150 WebP assets and adds 33 missing catalog entries. Some new entries copy the shelf-life values of equivalent catalog entries. Automatic receipt and fridge expiry estimates use the category default. Read at registration and on name changes (see `ingredients.image_url`); never exposed by its own API |
 
 - The server picks the unit for an ingredient name in this order (decided in #145): (1) the name equals a dictionary name exactly, so use its unit; (2) otherwise the dictionary names contained in the name, in the same category only, two characters or more, the longest one wins, so use its unit; (3) otherwise `EA`. A unit printed on a receipt (for example the `g` in "300g") does not override the dictionary unit.
+- On initial manual or receipt registration, only an item whose unit resolver returns the default `EA` can use a different user-confirmed unit (#642). Receipt registration stores the final amount and unit in both `receipt_items` and its linked `ingredients` row. `unitSource` and `confirmedUnit` are API fields used to determine and validate the final unit.
 - Registration also copies the image (#542): the common registration UseCase (direct, receipt, cart and seed paths) looks up `ingredient_catalog.image_url` by the exact final stripped ingredient name (no partial or similar match) and stores it in `ingredients.image_url`. The fridge list and detail responses return that saved snapshot, or the category image when it is NULL, and never read the current catalog URL.
 
 ### 27. `manual_ingredient_expenses` (Manual ingredient expenses)
@@ -1039,6 +1047,20 @@ Index: `created_at`. Create only when another page exists. Bind cursors to the o
 
 PK `(snapshot_id, rank_no)`; UNIQUE `(snapshot_id, shared_recipe_id)`. These are immutable session members, without auditing columns (like join rows). Read strictly after the cursor's frozen rank and join current VISIBLE posts; skip hidden/deleted rows and fill from later members. Do not reapply save eligibility or title search to an existing snapshot. Titles, image keys and recipe content are never copied. Latest paging uses a stateless created_at/id cursor and creates no snapshot rows.
 
+### 37. `ingredient_volume_weights` (Ingredient volume weights, #610)
+
+V48. Internal reference data: one "grams per ml" value per catalog ingredient, decided in #588 (option A) so that the cart, cook deduction and meal-plan allocation read the same value. Owner 김재연 (2 fridge). Not exposed by screens or APIs.
+
+| Column | Type | Key | Ref | Null | Default | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| `catalog_id` | bigint | PK, FK | ingredient_catalog | no |  | Catalog ingredient (one row per ingredient) |
+| `grams_per_ml` | numeric(5,3) |  |  | no |  | Grams per 1 ml, greater than 0. TBSP 15 ml, TSP 5 ml and CUP 200 ml are multiplied by it |
+| `source` | varchar(500) |  |  | no |  | Source and measuring condition (level measuring spoon) |
+
+- Values are inserted and changed only by new Flyway migrations. No version column, no time columns (reference data). Cart amounts that were already saved do not change when a value changes.
+- First values (V48): 고춧가루 0.5, 다진마늘 0.8. Sources: the #588 comment table (average of public measuring tables, 15 ml tablespoon).
+- Lookup: `GetIngredientVolumeWeightUseCase` (ingredient feature) finds the value by a name equal to a catalog name (stripped; no partial or similar match). No row means no conversion. Conversion rules: `UnitConversion.convertWithGramsPerMl` ([`backend-convention.md`](backend-convention.md)).
+
 ## Relationships
 
 | Parent | Child | Column | Relation | Parent optional | On parent delete |
@@ -1090,6 +1112,7 @@ PK `(snapshot_id, rank_no)`; UNIQUE `(snapshot_id, shared_recipe_id)`. These are
 | `ingredients` | `notifications` | ingredient_id | 1:N | yes | SET NULL |
 | `meal_plans` | `notifications` | meal_plan_id | 1:N | yes | SET NULL |
 | `ingredient_categories` | `ingredient_catalog` | category_id | 1:N | no | RESTRICT (reference data) |
+| `ingredient_catalog` | `ingredient_volume_weights` | catalog_id | 1:0..1 | no | RESTRICT (reference data) |
 | `users` | `user_sanctions` | user_id | 1:N | no | - (users rows are never deleted; see withdrawal) |
 | `users` | `user_sanctions` | admin_id | 1:N | no | - (users rows are never deleted) |
 | `shared_recipes` | `user_sanctions` | shared_recipe_id | 1:N | no | RESTRICT (shared posts stay with the DELETED status) |
@@ -1137,7 +1160,7 @@ These values appear on screens but have no column. They are computed from the so
 | Duplicate receipt | Block registration if one of my receipts has the same store (branch name), receipt number, and purchase time (if the number is unreadable compare store, purchase date, and the list of food names; if the time is unreadable compare by purchase date). Check at scan and again at registration |
 | Receipt re-register after delete (#266) | If `receipt_first_applications` already has user + store + purchase date + receipt number, save receipt and items again but skip fridge and cart (`ingredientCount`/`cartRemovedCount` 0). No number → full register. Do not extend the row's retention on re-register |
 | Cart -> fridge | Fill storage and expiry from the category's `default_storage` and `default_shelf_life_days`; leave the price empty. The category was set when the item was added. Sum rows with the same name, category and converted unit into one fridge row. Delete moved items from `cart_items`. `addedCount` is the number of fridge rows; the `cart_moved_to_fridge.moved_count` event property stays the number of cart rows moved (M12) |
-| Receipt cart deduction (#57) | Automatically match owned rows by exact final registered name and unit after cart measures normalize to ML (#558). Sum registration amounts per name/unit and deduct in ascending ID order under row locks, capped at the total remaining quantity; ignore excess and unmatched inputs. Delete only at zero; cartRemovedCount counts deleted rows. Join the receipt/fridge transaction; failures roll back all changes. #314 provides the UseCase, #315 migrates the endpoint |
+| Receipt cart deduction (#57) | Match the final name exactly and pool purchased quantities per name and unit dimension using `UnitConversion` factors (g, ml, or the identical count unit). Allocate the pool once in ascending cart ID order; support g↔kg and ml↔L. Do not use density or reinterpret existing ML/PACK rows. Keep each stored cart unit and balance; if a partial deduction cannot be represented exactly within three decimal places, skip that row without consuming the pool and log only its ID and unit. Receipt/fridge registration continues, with the full purchased amount; no new response field or screen. Delete only at zero and count only those deletions. Keep owner row locks, caller transaction rollback and numbered-receipt reapplication protection (#633, #588 comment 7448931347). |
 | Meal delete / replace | Delete removes the `meal_plan_slots` row. Replace generates a new recipe, changes `recipe_id`, and uses one daily recipe generation (one `usage_logs` RECIPE row). Only slots from today on; past slots cannot be changed |
 | Meal-plan generation | API 38 checks the start date, quota, and overlap, creates `meal_plans` as `GENERATING`, and replies 202. A server job fills the slots and the cart, sets `COMPLETED`, charges one `usage_logs` row, and creates a `MEAL_PLAN_COMPLETED` notification. Too few ingredients, AI error, or timeout set `FAILED`, charge nothing, and create `MEAL_PLAN_FAILED`. Meal-plan notifications ignore `notification_enabled`. A new request while one is `GENERATING` → `MEAL_PLAN_IN_PROGRESS` (409). `MEAL_PLAN_COMPLETED` sets `notifications.meal_plan_id` (tap opens p5 at the start date); `MEAL_PLAN_FAILED` opens the setup screen. No failure-reason column. Overwrite deletes the old overlapping slots when the job completes, so a failed job keeps the existing plan. Calendar and overlap (#144, decided 11/25): only `COMPLETED` plans count for calendar (39) periods, dates with meals, and `hasAnyMealPlan`; `GENERATING`/`FAILED` are excluded. Overlap is checked against existing slots regardless of plan status (generating/failed plans have no slots) |
 | Meal-plan overwrite | The start date can only be today or later, so past days never change. Delete existing slots on dates in the requested period (start date through the maximum days, including days not made for lack of ingredients, #78), except today's meals already cooked (`cooked_at` set): they keep their recipe and the new plan does not fill them. The delete happens when the generation job completes, not at acceptance |

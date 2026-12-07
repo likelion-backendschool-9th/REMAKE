@@ -47,7 +47,11 @@ function CookAmountForm({
   onConfirm: (amount: number) => void;
 }) {
   const { step } = FRIDGE_UNITS[item.unit];
-  const min = Math.min(step, item.remainingAmount);
+  // 계량 환산표 근사값(예: 고춧가루 7.5g)처럼 한 칸(50g)보다 작은 예정량이 그대로 열리도록 최솟값에 반영한다
+  const min =
+    initialAmount !== null && initialAmount > 0
+      ? Math.min(step, initialAmount, item.remainingAmount)
+      : Math.min(step, item.remainingAmount);
   const [amount, setAmount] = useState(() =>
     Math.min(Math.max(initialAmount ?? min, min), item.remainingAmount),
   );
