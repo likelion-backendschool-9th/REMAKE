@@ -13,8 +13,10 @@
   pointer-events: none;
 }
 
+/* 화면 아래에 저장 버튼 영역이 있어 보이는 가운데에 오도록 정가운데보다 20 위에 둔다 */
 .burst {
   position: relative;
+  top: -1.25rem;
   width: 3.75rem;
   height: 3.75rem;
 }
