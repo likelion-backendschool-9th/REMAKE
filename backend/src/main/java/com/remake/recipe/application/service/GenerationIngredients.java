@@ -19,6 +19,8 @@ import com.remake.recipe.domain.RecipeIngredient;
  * 생성에 쓸 냉장고 재료를 고르고, 재료 보충이 꺼져 있을 때 재료가 충분한지 판단한다.
  * <ul>
  * <li>소비기한이 지난 재료는 생성에 쓰지 않는다</li>
+ * <li>식단표 F1(#288) 기준에 맞춰 비조리 음료·간식과 사전에 없는 음료(BEVERAGE)는 생성에 쓰지 않는다.
+ * 와인·맥주·소주·막걸리·탄산수·주스·커피 등 요리에 쓰이는 사전 음료는 허용한다(#597)</li>
  * <li>커스텀에서 재료를 골랐으면 고른 재료만, 아니면 냉장고 전체를 쓴다. 내 진행 중 재료가 아니면 INGREDIENT_NOT_FOUND</li>
  * <li>재료 보충 OFF: 양념(SEASONING)을 뺀 재료가 {@link #MIN_MAIN_INGREDIENTS}개 미만이면 NO_INGREDIENTS(AI를 부르지 않음, 차감 없음)</li>
  * <li>재료 보충 OFF: AI 결과가 양념 밖 냉장고 재료를 {@link #MIN_MAIN_INGREDIENTS}개 미만 쓰면 NO_INGREDIENTS(저장·차감 없음)</li>
@@ -29,6 +31,23 @@ final class GenerationIngredients {
 
 	/** 재료 보충 OFF일 때 필요한 양념 밖 재료 수 */
 	static final int MIN_MAIN_INGREDIENTS = 2;
+
+	/**
+	 * BEVERAGE 카테고리 중 실제 요리에 쓰이는 사전 음료(식단표 #288 F1의 허용 음료와 동일: 물 제외 2글자 이상).
+	 * 사전에 없는 BEVERAGE(예: 포카리스웨트·단백질 쉐이크)는 식단표 F1과 같이 제외한다.
+	 */
+	private static final List<String> COOKING_BEVERAGES = List.of("생수", "탄산수", "사이다", "주스", "오렌지주스",
+			"사과주스", "커피", "녹차", "맥주", "소주", "막걸리", "와인", "코코아");
+
+	/**
+	 * 카테고리와 무관하게 일반 가정 요리 재료로 부적합한 비조리 음료·간식 키워드.
+	 * 식단표 #288 F1 제외 18종(콜라는 채소 "콜라비" 오탐 방지를 위해 정확 일치 + 브랜드명으로 별도 처리)과
+	 * 실사용 비조리 키워드를 포함한다. 공백 제거·소문자 기준으로 검사한다.
+	 */
+	private static final List<String> NON_COOKING_KEYWORDS = List.of("코카콜라", "제로콜라", "펩시", "탄산음료",
+			"단백질쉐이크", "프로틴", "캔커피", "아메리카노", "믹스커피", "홍차", "보리차", "옥수수차", "이온음료",
+			"에너지드링크", "요구르트음료", "두유음료", "식혜", "초콜릿", "아이스크림", "젤리", "사탕", "과자", "감자칩",
+			"케이크", "쿠키", "잼");
 
 	private GenerationIngredients() {
 	}
@@ -101,6 +120,38 @@ final class GenerationIngredients {
 	}
 
 	private static boolean usable(FridgeIngredient f) {
-		return f.dDay() >= 0;
+		if (f.dDay() < 0) {
+			return false;
+		}
+		String name = f.ingredient().name();
+		if (isNonCookingItem(name)) {
+			return false;
+		}
+		if (f.category().code() == IngredientCategoryCode.BEVERAGE) {
+			return isCookingBeverage(name);
+		}
+		return true;
+	}
+
+	private static boolean isCookingBeverage(String name) {
+		if (name == null) {
+			return false;
+		}
+		String normalized = name.replaceAll("\\s+", "").toLowerCase();
+		if (normalized.equals("물")) {
+			return true;
+		}
+		return COOKING_BEVERAGES.stream().anyMatch(normalized::contains);
+	}
+
+	private static boolean isNonCookingItem(String name) {
+		if (name == null) {
+			return false;
+		}
+		String normalized = name.replaceAll("\\s+", "").toLowerCase();
+		if (normalized.equals("콜라")) {
+			return true;
+		}
+		return NON_COOKING_KEYWORDS.stream().anyMatch(normalized::contains);
 	}
 }

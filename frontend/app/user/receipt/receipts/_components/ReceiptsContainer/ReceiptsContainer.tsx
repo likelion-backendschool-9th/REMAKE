@@ -74,7 +74,7 @@ export function ReceiptsContainer({
   today,
   initialMonthSheetOpen = false,
 }: ReceiptsContainerProps) {
-  const { openCamera, openUpload } = useReceiptCapture();
+  const { openCamera, openUpload, preparingPhoto } = useReceiptCapture();
   const {
     ref: scanCardRef,
     style: scanCardStyle,
@@ -100,12 +100,15 @@ export function ReceiptsContainer({
             ref={scanCardRef}
             type="button"
             onClick={openCamera}
+            disabled={preparingPhoto !== null}
             className={styles.scan}
             style={scanCardStyle}
           >
             {scanCardLayers}
             <span className={styles.scanLabel}>쉽고 빠르게 재료 담기</span>
-            <span className={styles.scanTitle}>영수증으로 재료 등록 하기</span>
+            <span className={styles.scanTitle}>
+              {preparingPhoto === "camera" ? "사진 준비 중" : "영수증으로 재료 등록 하기"}
+            </span>
             <Image
               src="/images/receipt/scan-camera.webp"
               alt=""
@@ -124,8 +127,13 @@ export function ReceiptsContainer({
                 </span>
                 영수증 이미지 업로드
               </span>
-              <button type="button" onClick={openUpload} className={styles.toolButton}>
-                첨부하기
+              <button
+                type="button"
+                onClick={openUpload}
+                disabled={preparingPhoto !== null}
+                className={styles.toolButton}
+              >
+                {preparingPhoto === "upload" ? "사진 준비 중" : "첨부하기"}
               </button>
             </div>
             <div className={styles.toolRow}>
