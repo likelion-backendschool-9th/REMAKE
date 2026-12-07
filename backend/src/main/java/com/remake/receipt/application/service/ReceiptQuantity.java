@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import com.remake.global.error.InvalidFieldException;
 import com.remake.ingredient.domain.IngredientUnit;
+import com.remake.ingredient.domain.IngredientUnitPolicy;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase.Item;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase.ItemRequest;
 import com.remake.receipt.application.port.in.RegisterReceiptUseCase.Volume;
@@ -34,7 +35,7 @@ final class ReceiptQuantity {
 			throw new InvalidFieldException(field + "confirmedUnit", "입력한 전체 수량의 단위를 확인해 주세요.");
 		}
 		if (request.confirmedUnit() != null && request.confirmedUnit() != unit) {
-			throw new InvalidFieldException(field + "confirmedUnit", "등록 단위가 변경되었습니다. 수량을 다시 확인해 주세요.");
+			throw new InvalidFieldException(field + "confirmedUnit", IngredientUnitPolicy.UNIT_CHANGED_MESSAGE);
 		}
 		if (amount == null) {
 			amount = calculate(unit, purchaseQuantity, volume, packaged, request.unitsPerPackage());

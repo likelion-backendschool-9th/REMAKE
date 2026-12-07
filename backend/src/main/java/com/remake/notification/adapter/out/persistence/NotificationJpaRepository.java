@@ -15,7 +15,11 @@ import com.remake.notification.domain.NotificationType;
 
 interface NotificationJpaRepository extends JpaRepository<NotificationJpaEntity, Long> {
 
-	Page<NotificationJpaEntity> findByUserIdOrderByCreatedAtDescIdDesc(Long userId, Pageable pageable);
+	Page<NotificationJpaEntity> findByUserIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(
+			Long userId, LocalDateTime openedAt, Pageable pageable);
+
+	@Query("select max(n.readAt) from NotificationJpaEntity n where n.userId = :userId")
+	Optional<LocalDateTime> findLatestReadAt(@Param("userId") Long userId);
 
 	Optional<NotificationJpaEntity> findFirstByUserIdOrderByCreatedAtDescIdDesc(Long userId);
 
@@ -70,10 +74,10 @@ interface NotificationJpaRepository extends JpaRepository<NotificationJpaEntity,
 	@Modifying(clearAutomatically = true)
 	@Query("""
 			update NotificationJpaEntity n
-			set n.readAt = :readAt
-			where n.userId = :userId and n.readAt is null
+			set n.readAt = :openedAt
+			where n.userId = :userId and n.readAt is null and n.createdAt <= :openedAt
 			""")
-	int markAllUnreadAsRead(@Param("userId") Long userId, @Param("readAt") LocalDateTime readAt);
+	int markUnreadThrough(@Param("userId") Long userId, @Param("openedAt") LocalDateTime openedAt);
 
 	@Modifying(clearAutomatically = true)
 	@Query("delete from NotificationJpaEntity n where n.createdAt < :before")

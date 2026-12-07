@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import com.jayway.jsonpath.JsonPath;
 import com.remake.global.web.LoginUserIdArgumentResolver;
 import com.remake.support.IntegrationTestSupport;
 
@@ -226,5 +227,78 @@ class NotificationApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.content.length()").value(1))
 				.andExpect(jsonPath("$.content[0].message").value("첫번째"))
 				.andExpect(jsonPath("$.hasNext").value(false));
+	}
+
+	@Test
+	void 다음_페이지는_첫_방문에서_미읽음_표시를_유지하고_재방문하면_읽음으로_보인다() throws Exception {
+		LocalDateTime now = LocalDateTime.now(clock);
+		for (int i = 1; i <= 21; i++) {
+			insertNotification(me, "EXPIRY_SOON", "미읽음" + i, now.minusSeconds(i), null);
+		}
+		insertNotification(me, "EXPIRED", "이미 읽음", now.minusMinutes(1), now.minusSeconds(1));
+		insertNotification(other, "EXPIRED", "다른 회원의 미읽음", now, null);
+
+		String firstResponse = mockMvc.perform(as(me, get(BASE)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].read").value(false))
+				.andExpect(jsonPath("$.hasNext").value(true))
+				.andReturn().getResponse().getContentAsString();
+		String openedAt = JsonPath.read(firstResponse, "$.openedAt");
+
+		mockMvc.perform(as(me, get(BASE + "/summary")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.unreadCount").value(0));
+		mockMvc.perform(as(other, get(BASE + "/summary")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.unreadCount").value(1));
+		mockMvc.perform(as(me, get(BASE).param("page", "1").param("openedAt", openedAt)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.openedAt").value(openedAt))
+				.andExpect(jsonPath("$.content[0].message").value("미읽음21"))
+				.andExpect(jsonPath("$.content[0].read").value(false))
+				.andExpect(jsonPath("$.content[1].read").value(true));
+
+		// 서버 시계가 같은 시각을 가리켜도 새 방문 기준은 이전에 저장한 read_at보다 커야 한다.
+		String reopenResponse = mockMvc.perform(as(me, get(BASE)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].read").value(true))
+				.andReturn().getResponse().getContentAsString();
+		String reopenedAt = JsonPath.read(reopenResponse, "$.openedAt");
+		assertThat(reopenedAt).isNotEqualTo(openedAt);
+		mockMvc.perform(as(me, get(BASE).param("page", "1").param("openedAt", reopenedAt)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].read").value(true))
+				.andExpect(jsonPath("$.content[1].read").value(true));
+	}
+
+	@Test
+	void 다음_페이지는_방문_중_새로_온_알림을_첫_방문에_넣거나_읽음_처리하지_않는다() throws Exception {
+		LocalDateTime now = LocalDateTime.now(clock);
+		insertNotification(me, "EXPIRY_SOON", "이전 알림", now.minusSeconds(1), null);
+		insertNotification(me, "MEAL_PLAN_FAILED", "가장 최근 알림", now, null);
+		String firstResponse = mockMvc.perform(as(me, get(BASE).param("size", "1")))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		String openedAt = JsonPath.read(firstResponse, "$.openedAt");
+
+		clock.advance(Duration.ofSeconds(1));
+		insertNotification(me, "EXPIRY_SOON", "스크롤 중 새 알림", LocalDateTime.now(clock), null);
+		mockMvc.perform(as(me, get(BASE).param("page", "1").param("size", "1").param("openedAt", openedAt)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalElements").value(2))
+				.andExpect(jsonPath("$.content[0].message").value("이전 알림"))
+				.andExpect(jsonPath("$.content[0].read").value(false));
+		// 이전 클라이언트가 openedAt 없이 다음 페이지를 불러와도 읽음 처리는 하지 않는다.
+		mockMvc.perform(as(me, get(BASE).param("page", "1").param("size", "1")))
+				.andExpect(status().isOk());
+		mockMvc.perform(as(me, get(BASE + "/summary")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.unreadCount").value(1));
+
+		mockMvc.perform(as(me, get(BASE)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].message").value("스크롤 중 새 알림"))
+				.andExpect(jsonPath("$.content[0].read").value(false))
+				.andExpect(jsonPath("$.content[1].read").value(true));
 	}
 }

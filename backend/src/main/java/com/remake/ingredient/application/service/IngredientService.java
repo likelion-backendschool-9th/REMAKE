@@ -103,6 +103,8 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 				ingredient.changeUnit(
 						resolveIngredientUnitUseCase.resolveUnit(ingredient.name(), categoryCodeOf(ingredient)));
 			}
+			// 화면이 보여 준 단위와 저장될 단위가 다르면(화면을 연 뒤 사전이 바뀜 등) 아무것도 저장하지 않고 다시 확인받는다(#607)
+			IngredientUnitConfirmation.check(command.confirmedUnit(), ingredient.unit());
 			if (command.amount() != null) {
 				ingredient.changeAmount(command.amount());
 			}
@@ -156,12 +158,13 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 		deleteIngredientPort.deleteById(ingredient.id());
 	}
 
-	// 카테고리 이미지와 오늘 기준 D-day·상태를 붙이고, 단위를 다시 정하는 재료인지 더한다. D-day·상태 계산은 FridgeIngredient.of 한 곳이라 목록(API 12)과 같다.
+	// 카테고리 이미지와 오늘 기준 D-day·상태를 붙이고, 단위를 다시 정하는 재료인지와 수량을 고칠 수 있는지(사용·폐기 기록 없음) 더한다. D-day·상태 계산은 FridgeIngredient.of 한 곳이라 목록(API 12)과 같다.
 	private IngredientDetail toDetail(Ingredient ingredient) {
 		IngredientCategory category = loadIngredientCategoryPort.loadById(ingredient.categoryId())
 				.orElseThrow(() -> new BusinessException(ErrorCode.INGREDIENT_CATEGORY_NOT_FOUND));
 		return new IngredientDetail(FridgeIngredient.of(ingredient, category, LocalDate.now(clock)),
-				unitFollowsName(ingredient, category.code()));
+				unitFollowsName(ingredient, category.code()),
+				!loadIngredientLogPort.existsByIngredientId(ingredient.id()));
 	}
 
 	// 지금 단위가 지금 이름·카테고리의 사전 단위와 같으면 true. 사전이 바뀌어 달라졌다면 false가 되어 단위를 유지한다.
