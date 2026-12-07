@@ -124,6 +124,63 @@ class MealPlanTrimmerTest {
 	}
 
 	@Test
+	void g_ml이_있는_재료는_큰술을_g으로_바꿔_남은_양에서_뺀다() {
+		// #610: 냉장고 다진마늘 30g(채소, g/ml 0.8), 끼니마다 1큰술 = 15ml × 0.8 = 12g → 2일(24g)까지, 3일째는 6g만 남는다.
+		// g/ml이 없으면 첫 끼가 다진마늘을 통째로 쓴 것으로 봐서 하루만 된다.
+		Set<MealType> meals = EnumSet.of(MealType.DINNER);
+		FridgeStock garlic = new FridgeStock(ONION, "다진마늘", new BigDecimal("30"), IngredientUnit.G, FAR,
+				IngredientCategoryCode.VEGETABLE);
+		List<PlannedSlot> slots = new ArrayList<>();
+		for (int day = 1; day <= 3; day++) {
+			slots.add(slot(day, MealType.DINNER, fridge(PORK, "100", RecipeUnit.G), fridge(ONION, "1", RecipeUnit.TBSP)));
+		}
+
+		TrimResult withGramsPerMl = MealPlanTrimmer.trim(schedule(3, meals), slots,
+				ledger(List.of(stock(PORK, "1000", IngredientUnit.G), garlic.withGramsPerMl(new BigDecimal("0.8")))));
+		TrimResult without = MealPlanTrimmer.trim(schedule(3, meals), slots,
+				ledger(List.of(stock(PORK, "1000", IngredientUnit.G), garlic)));
+
+		assertThat(withGramsPerMl.generatedDays()).isEqualTo(2);
+		assertThat(withGramsPerMl.stopDetail()).isEqualTo("2026-11-27 DINNER 남은 양 부족 fridgeId=2 필요=1TBSP 남음=6G");
+		assertThat(without.generatedDays()).isEqualTo(1);
+	}
+
+	@Test
+	void g_ml이_있는_양념은_큰술을_g으로_바꿔_남은_양으로_자른다() {
+		// #610: 냉장고 고춧가루 40g(양념, g/ml 0.5), 끼니마다 2큰술 = 30ml × 0.5 = 15g → 2일까지.
+		// g/ml이 없으면 바꿀 수 없는 양념이라 양을 세지 않고 3일 모두 만든다(12-04 E4).
+		Set<MealType> meals = EnumSet.of(MealType.DINNER);
+		FridgeStock pepper = new FridgeStock(SOY, "고춧가루", new BigDecimal("40"), IngredientUnit.G, FAR,
+				IngredientCategoryCode.SEASONING);
+		List<PlannedSlot> slots = new ArrayList<>();
+		for (int day = 1; day <= 3; day++) {
+			slots.add(slot(day, MealType.DINNER, fridge(PORK, "100", RecipeUnit.G), fridge(SOY, "2", RecipeUnit.TBSP)));
+		}
+
+		TrimResult withGramsPerMl = MealPlanTrimmer.trim(schedule(3, meals), slots,
+				ledger(List.of(stock(PORK, "1000", IngredientUnit.G), pepper.withGramsPerMl(new BigDecimal("0.5")))));
+		TrimResult without = MealPlanTrimmer.trim(schedule(3, meals), slots,
+				ledger(List.of(stock(PORK, "1000", IngredientUnit.G), pepper)));
+
+		assertThat(withGramsPerMl.generatedDays()).isEqualTo(2);
+		assertThat(without.generatedDays()).isEqualTo(3);
+	}
+
+	@Test
+	void g_ml이_있으면_남은_양을_돌려줄_때도_g_ml을_그대로_둔다() {
+		// AI에 보낼 남은 양 목록을 다시 만들 때 g/ml이 빠지면 교체·재시도에서 다시 통째로 쓴 것으로 계산된다
+		FridgeStock garlic = new FridgeStock(ONION, "다진마늘", new BigDecimal("30"), IngredientUnit.G, FAR,
+				IngredientCategoryCode.VEGETABLE).withGramsPerMl(new BigDecimal("0.8"));
+		AllocatedSlot used = new AllocatedSlot(TODAY, List.of(fridge(ONION, "1", RecipeUnit.TBSP)));
+
+		assertThat(StockLedger.of(List.of(garlic), List.of(used), TODAY).available()).singleElement()
+				.satisfies(stock -> {
+					assertThat(stock.amount()).isEqualByComparingTo("18");
+					assertThat(stock.gramsPerMl()).isEqualByComparingTo("0.8");
+				});
+	}
+
+	@Test
 	void 칸이_빠진_날에서_멈추면_AI가_못_만든_것으로_구분한다() {
 		Set<MealType> meals = EnumSet.of(MealType.DINNER);
 		// 3일째 칸이 없다(AI가 못 만듦으로 보낸 칸은 빠진 칸으로 넘어온다). 재료는 넉넉하다

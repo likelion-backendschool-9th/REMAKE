@@ -51,10 +51,10 @@ class IngredientServiceTest extends IntegrationTestSupport {
 		return createIngredient(userId, "DAIRY_EGG", "우유", EXPIRATION, price);
 	}
 
-	/** 사전 단위(PACK)로 등록된 우유. 이름을 고치면 단위도 다시 정해지는 재료다 */
+	/** 사전 단위(ML, #608 전에는 PACK)로 등록된 우유. 이름을 고치면 단위도 다시 정해지는 재료다 */
 	private Long createDictionaryMilk(Long userId) {
 		Long id = createMilk(userId, null);
-		jdbcTemplate.update("UPDATE ingredients SET unit = 'PACK' WHERE id = ?", id);
+		jdbcTemplate.update("UPDATE ingredients SET unit = 'ML' WHERE id = ?", id);
 		return id;
 	}
 
@@ -239,7 +239,7 @@ class IngredientServiceTest extends IntegrationTestSupport {
 		IngredientDetail updated = updateUseCase.updateIngredient(
 				new UpdateIngredientCommand(owner, id, "대파", null, null, null, null));
 
-		// 우유(사전 단위 PACK) → 대파: 사전에 있는 이름이라 BUNCH
+		// 우유(사전 단위 ML) → 대파: 사전에 있는 이름이라 BUNCH
 		assertThat(updated.fridgeIngredient().ingredient().unit()).isEqualTo(IngredientUnit.BUNCH);
 		assertThat(updated.fridgeIngredient().ingredient().amount()).isEqualByComparingTo("3");
 		assertThat(updated.fridgeIngredient().ingredient().initialAmount()).isEqualByComparingTo("3");
@@ -263,13 +263,13 @@ class IngredientServiceTest extends IntegrationTestSupport {
 
 	@Test
 	void 카테고리만_바꿔도_저장될_단위가_미리보기와_같도록_다시_정한다() {
-		// 같은 카테고리의 사전 이름("우유")이 들어 있는 이름은 그 카테고리일 때만 PACK이다
+		// 같은 카테고리의 사전 이름("우유")이 들어 있는 이름은 그 카테고리일 때만 ML이다
 		Long id = createIngredient(owner, "VEGETABLE", "유기농 우유", EXPIRATION, null);
 
 		IngredientDetail updated = updateUseCase.updateIngredient(
 				new UpdateIngredientCommand(owner, id, null, IngredientCategoryCode.DAIRY_EGG, null, null, null));
 
-		assertThat(updated.fridgeIngredient().ingredient().unit()).isEqualTo(IngredientUnit.PACK);
+		assertThat(updated.fridgeIngredient().ingredient().unit()).isEqualTo(IngredientUnit.ML);
 	}
 
 	@Test

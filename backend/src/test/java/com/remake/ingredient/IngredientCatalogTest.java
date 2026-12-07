@@ -62,12 +62,37 @@ class IngredientCatalogTest extends IntegrationTestSupport {
 		assertThat(withoutUnit).isZero();
 		assertThat(unitOf("달걀")).isEqualTo(IngredientUnit.EA);
 		assertThat(unitOf("계란")).isEqualTo(IngredientUnit.EA);
-		assertThat(unitOf("우유")).isEqualTo(IngredientUnit.PACK);
+		assertThat(unitOf("우유")).isEqualTo(IngredientUnit.ML);
 		assertThat(unitOf("두부")).isEqualTo(IngredientUnit.EA);
 		assertThat(unitOf("대파")).isEqualTo(IngredientUnit.BUNCH);
 		assertThat(unitOf("쌀")).isEqualTo(IngredientUnit.KG);
 		assertThat(unitOf("간장")).isEqualTo(IngredientUnit.ML);
 		assertThat(unitOf("돼지고기")).isEqualTo(IngredientUnit.G);
+	}
+
+	// #608(결정 #588): 포장에 무게·용량이 적히는 PACK 품목 43개는 G·ML로 바꾸고, 보류 3개와 유지 11개만 PACK으로 남는다
+	@Test
+	void PACK_품목_43개는_G_ML로_바뀌고_보류_유지_14개만_PACK이다() {
+		List<String> toMl = List.of("우유", "저지방우유", "두유");
+		List<String> toG = List.of(
+				"콩나물", "숙주", "버섯", "느타리버섯", "새송이버섯", "팽이버섯", "양송이버섯", "표고버섯", "목이버섯",
+				"고사리", "방울토마토", "방울양배추", "샐러드채소", "무순",
+				"치즈", "요거트", "그릭요거트", "크림치즈",
+				"베이컨", "햄", "소시지", "육포",
+				"맛살", "어묵",
+				"유부", "두부면", "청국장", "템페",
+				"냉동감자튀김", "냉동과일", "냉동닭가슴살", "냉동돈가스", "냉동만두", "냉동새우", "냉동야채",
+				"냉동치킨너겟", "떡갈비", "순대", "훈제오리",
+				"김자반");
+		List<String> stillPack = List.of("상추", "깻잎", "청경채",
+				"녹차", "홍차", "보리차", "옥수수차", "낫토", "냉동볶음밥", "어묵탕", "과자", "젤리", "쿠키", "샐러드");
+
+		assertThat(toMl.size() + toG.size()).isEqualTo(43);
+		toMl.forEach(name -> assertThat(unitOf(name)).as(name).isEqualTo(IngredientUnit.ML));
+		toG.forEach(name -> assertThat(unitOf(name)).as(name).isEqualTo(IngredientUnit.G));
+		assertThat(jdbcTemplate.queryForList(
+				"SELECT name FROM ingredient_catalog WHERE unit = 'PACK'", String.class))
+				.containsExactlyInAnyOrderElementsOf(stillPack);
 	}
 
 	private IngredientUnit unitOf(String name) {
