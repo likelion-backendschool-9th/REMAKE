@@ -152,7 +152,12 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
     const originalIndex = current.originalIndices[index];
     const edited = new Set(current.edited);
     for (const key of Object.keys(EDIT_FIELDS) as (keyof typeof EDIT_FIELDS)[]) {
-      if (previous[key] !== item[key]) {
+      // 사전에 없는 품목은 숫자를 그대로 두고 칩으로 단위만 바꿀 수 있어(1개 → 1L), 단위가 바뀌어도 수량을 고친 것으로 센다(#641 리뷰)
+      const changed =
+        key === "amount"
+          ? previous.amount !== item.amount || previous.unit !== item.unit
+          : previous[key] !== item[key];
+      if (changed) {
         track("receipt_item_edited", { item_index: index, edit_field: EDIT_FIELDS[key] });
         if (originalIndex !== null) edited.add(originalIndex);
       }

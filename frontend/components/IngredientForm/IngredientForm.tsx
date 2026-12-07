@@ -15,7 +15,6 @@ import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { SettingRow } from "@/components/SettingRow/SettingRow";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import {
-  firstAmount,
   formatExpiry,
   formatPrice,
   type IngredientDraft,
@@ -26,13 +25,12 @@ import {
   CATEGORIES,
   type CategoryCode,
   formatAmount,
-  type FridgeUnit,
   getCategory,
   getStorage,
   STORAGES,
 } from "@/lib/ingredients";
 
-import { amountAfterUnitLookup } from "./unit-amount";
+import { afterUnitLookup, pickedUnitOf } from "./unit-amount";
 
 import styles from "./IngredientForm.module.css";
 
@@ -113,20 +111,19 @@ export function IngredientForm({
   // 단위 응답이 늦게 와도 그때의 최신 입력 값에 합치고, 더 새로 보낸 요청이 있으면 옛 응답은 버린다
   const latestDraft = useRef(draft);
   const unitRequest = useRef(0);
-  const resolvedUnit = useRef(draft.unit);
-  // 수량 시트 칩으로 고른 단위(서버 단위와 다를 때만). 재료명·카테고리 변경으로 서버 단위로 돌아가면 그 숫자를 버린다.
-  // 다시 연 영수증 품목처럼 처음부터 고른 단위(기본값 개가 아닌 DEFAULT)로 시작할 수 있다
-  const pickedUnit = useRef<FridgeUnit | null>(
-    draft.unitSource === "DEFAULT" && draft.unit !== null && draft.unit !== "EA"
-      ? draft.unit
-      : null,
-  );
+  // 마지막으로 보인 단위와, 그것이 칩으로 고른 단위인지. 단위를 다시 묻느라 비운 동안에도 남아 있어 응답과 비교한다.
+  // 입력 값에서 바로 계산하므로 밖에서 입력이 바뀌어도(단위 재확인, 다시 연 영수증 품목) 어긋나지 않는다(#641 리뷰)
+  const shownUnit = useRef({ unit: draft.unit, picked: pickedUnitOf(draft) });
+  const remember = (next: IngredientDraft) => {
+    latestDraft.current = next;
+    if (next.unit !== null) shownUnit.current = { unit: next.unit, picked: pickedUnitOf(next) };
+  };
   useEffect(() => {
-    latestDraft.current = draft;
+    remember(draft);
   });
   // 바꾸는 즉시 최신 값을 적어 둔다(캐시된 단위 응답이 렌더 전에 와도 방금 바꾼 값에 합쳐짐)
   const onChange = (next: IngredientDraft) => {
-    latestDraft.current = next;
+    remember(next);
     onChangeDraft(next);
   };
 
@@ -140,26 +137,15 @@ export function IngredientForm({
 
   const unitAmountMode = resetAmountOnUnitChange ? "reset" : fillAmountOnUnit ? "fill" : "keep";
 
-  // 받은 단위·출처를 최신 입력 값에 합친다. 숫자는 그대로 두고, 빈 수량은 unitAmountMode대로(unit-amount.ts).
-  // 칩으로 고른 단위가 서버 단위로 돌아가면 고른 단위로 쓴 숫자는 버린다
-  const applyUnit = ({ unit, unitSource }: ResolvedUnit, patch?: Partial<IngredientDraft>) => {
+  // 받은 단위·출처를 최신 입력 값에 합친다(unit-amount.ts afterUnitLookup). 숫자는 그대로 두고, 빈 수량은 unitAmountMode대로.
+  // 다시 받아도 사전에 없는 재료면 칩으로 고른 단위를 그대로 두고, 다른 사전 단위로 바뀌면 고른 단위로 쓴 숫자는 버린다
+  const applyUnit = (resolved: ResolvedUnit, patch?: Partial<IngredientDraft>) => {
     const current = latestDraft.current;
-    const changedUnit = resolvedUnit.current !== null && resolvedUnit.current !== unit;
-    const replacesPickedUnit = pickedUnit.current !== null && pickedUnit.current !== unit;
-    resolvedUnit.current = unit;
-    pickedUnit.current = null;
+    const { unit: shown, picked } = shownUnit.current;
     onChange({
       ...current,
       ...patch,
-      unit,
-      unitSource,
-      amount: amountAfterUnitLookup(
-        current.amount,
-        unit,
-        changedUnit,
-        unitAmountMode,
-        replacesPickedUnit,
-      ),
+      ...afterUnitLookup(current.amount, shown, picked, resolved, unitAmountMode),
     });
   };
 
@@ -224,21 +210,9 @@ export function IngredientForm({
       refreshUnit(name, draft.categoryCode);
       return;
     }
-    // 미리보기: 서버 없이 예시 단위(사전 예시에 없는 이름은 기본값 개, DEFAULT). 칩으로 고른 단위가 돌아가는 규칙은 실제와 같다
-    const { unit, unitSource } = pickSampleUnit(name);
-    const replacesPickedUnit = pickedUnit.current !== null && pickedUnit.current !== unit;
-    pickedUnit.current = null;
-    resolvedUnit.current = unit;
-    update({
-      name,
-      unit,
-      unitSource,
-      amount: replacesPickedUnit
-        ? amountAfterUnitLookup(draft.amount, unit, true, unitAmountMode, true)
-        : draft.unit || !fillAmountOnUnit
-          ? draft.amount
-          : firstAmount(unit),
-    });
+    // 미리보기: 서버 없이 예시 단위(사전 예시에 없는 이름은 기본값 개, DEFAULT). 단위·수량 규칙은 실제와 같다
+    applyUnit(pickSampleUnit(name), { name });
+    closeSheet();
   };
 
   const unit = draft.unit;
@@ -326,6 +300,11 @@ export function IngredientForm({
         options={CATEGORY_OPTIONS}
         defaultValues={draft.categoryCode ? [draft.categoryCode] : []}
         onConfirm={([categoryCode]) => {
+          // 같은 카테고리를 다시 확인하면 단위를 다시 묻지 않는다(#641 리뷰)
+          if (categoryCode === draft.categoryCode && draft.unit) {
+            closeSheet();
+            return;
+          }
           update({ categoryCode, ...(needsUnitLookup(draft.name) && { unit: null }) });
           refreshUnit(draft.name, categoryCode);
         }}
@@ -345,10 +324,7 @@ export function IngredientForm({
           unitChoice={unitChoice && draft.unitSource === "DEFAULT"}
           variant={receiptAmountSheet ? "receipt" : "fridge"}
           onClose={closeSheet}
-          onConfirm={(amount, nextUnit) => {
-            pickedUnit.current = nextUnit !== resolvedUnit.current ? nextUnit : null;
-            update({ amount, unit: nextUnit });
-          }}
+          onConfirm={(amount, nextUnit) => update({ amount, unit: nextUnit })}
         />
       )}
     </>
