@@ -202,6 +202,105 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 띄어쓰기와_탭_줄바꿈_전각공백을_무시하고_offset_검색과_건수를_일치시킨다() throws Exception {
+		Long other = post("다른 요리", monday);
+		Long spaced = post("두부 찌개", monday.plusMinutes(1));
+		Long compact = post("두부찌개", monday.plusMinutes(2));
+		Long unranked = post("두부\t\u3000찌개", monday.plusMinutes(3));
+		for (Long id : List.of(other, spaced, compact)) { save(id, reader, now); }
+		Long hidden = post("두부 찌개 숨김", monday);
+		jdbcTemplate.update("UPDATE shared_recipes SET status='HIDDEN', hidden_at=? WHERE id=?", now, hidden);
+		Long deleted = post("두부찌개 삭제", monday);
+		jdbcTemplate.update("UPDATE shared_recipes SET status='DELETED', title=NULL, image_key=NULL WHERE id=?", deleted);
+
+		for (String sort : List.of("popular", "latest")) {
+			var expected = "popular".equals(sort) ? List.of(spaced, compact, unranked) : List.of(unranked, compact, spaced);
+			for (String query : List.of("두부찌개", "두부 찌개", "  두부  찌개  ", "두부\t찌개", "두부\n찌개", "두부\u3000찌개")) {
+				for (int page = 0; page < expected.size(); page++) {
+					var result = request(get(ROOT + "/ranking").param("sort", sort).param("q", query)
+							.param("size", "1").param("page", Integer.toString(page)))
+							.andExpect(jsonPath("$.content.length()").value(1))
+							.andExpect(jsonPath("$.content[0].id").value(expected.get(page)))
+							.andExpect(jsonPath("$.totalElements").value(3))
+							.andExpect(jsonPath("$.hasNext").value(page < 2));
+					if ("popular".equals(sort) && page < 2) {
+						result.andExpect(jsonPath("$.content[0].rank").value(page + 2));
+					} else {
+						result.andExpect(jsonPath("$.content[0].rank").value(nullValue()));
+					}
+				}
+			}
+			request(get(ROOT + "/ranking").param("sort", sort).param("q", "두부찌개").param("page", "3").param("size", "1"))
+					.andExpect(jsonPath("$.content").isEmpty()).andExpect(jsonPath("$.totalElements").value(3));
+		}
+		request(get(ROOT + "/ranking").param("q", "두부찌개"))
+				.andExpect(jsonPath("$.content[0].title").value("두부 찌개"));
+	}
+
+	@Test
+	void 공백을_무시한_cursor검색은_순위권과_0건목록을_중복누락없이_이어받는다() throws Exception {
+		Long first = post("두부 찌개", monday);
+		Long second = post("두부찌개", monday.plusMinutes(1));
+		save(first, reader, now);
+		save(second, reader, now);
+		Long older = post("두부\t찌개", monday.plusMinutes(2));
+		Long newer = post("두부\u3000찌개", monday.plusMinutes(3));
+		post("검색 밖", monday.plusMinutes(4));
+		for (String sort : List.of("popular", "latest")) {
+			for (String query : List.of("두부찌개", "두부 찌개")) {
+				var expected = "popular".equals(sort) ? List.of(first, second, newer, older) : List.of(newer, older, second, first);
+				String cursor = "";
+				for (int page = 0; page < expected.size(); page++) {
+					var result = request(get(ROOT + "/ranking").param("sort", sort).param("q", query)
+							.param("cursor", cursor).param("size", "1"))
+							.andExpect(jsonPath("$.content.length()").value(1))
+							.andExpect(jsonPath("$.content[0].id").value(expected.get(page)))
+							.andExpect(jsonPath("$.totalElements").value(4))
+							.andExpect(jsonPath("$.hasNext").value(page < 3));
+					var body = JSON.readTree(result.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+					if (page < 3) {
+						cursor = body.path("nextCursor").asString();
+						if ("popular".equals(sort)) { assertThat(cursor).startsWith(page == 0 ? "p." : "z."); }
+					} else {
+						assertThat(body.path("nextCursor").isNull()).isTrue();
+					}
+				}
+				// 결과가 같아도 검색어가 달라지면 기존 cursor를 재사용하지 않는다.
+				String next = nextCursor(get(ROOT + "/ranking").param("sort", sort).param("q", query).param("cursor", "").param("size", "1"));
+				for (String changed : List.of("다른 검색", query.equals("두부찌개") ? "두부 찌개" : "두부찌개")) {
+					mockMvc.perform(get(ROOT + "/ranking").param("sort", sort).param("q", changed).param("cursor", next)
+							.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, reader))
+							.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+				}
+			}
+		}
+	}
+
+	@Test
+	void 공백만_검색하면_빈검색과_같고_부분검색과_대소문자검색은_유지한다() throws Exception {
+		Long first = post("Chicken Soup", monday);
+		post("다른 요리", monday.plusMinutes(1));
+		for (String sort : List.of("popular", "latest")) {
+			for (String cursor : List.of("offset", "")) {
+				for (String query : List.of("", " \t\n\r\f\u000b\u3000 ")) {
+					var builder = get(ROOT + "/ranking").param("sort", sort).param("q", query);
+					if (cursor.isEmpty()) { builder.param("cursor", ""); }
+					request(builder).andExpect(jsonPath("$.content.length()").value(2))
+							.andExpect(jsonPath("$.totalElements").value(2));
+				}
+				for (String query : List.of("CHICKENsoup", "ken so", "c h i c k e n")) {
+					var builder = get(ROOT + "/ranking").param("sort", sort).param("q", query);
+					if (cursor.isEmpty()) { builder.param("cursor", ""); }
+					request(builder).andExpect(jsonPath("$.content[0].id").value(first))
+							.andExpect(jsonPath("$.totalElements").value(1));
+				}
+			}
+		}
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM events", Long.class)).isZero();
+	}
+
+	@Test
 	void 인기순은_TOP100을_먼저_정하고_최신순은_100위밖의_글도_검색한다() throws Exception {
 		for (int i = 0; i < 100; i++) {
 			save(post("공유 " + i, monday.plusSeconds(i)), reader, now);
