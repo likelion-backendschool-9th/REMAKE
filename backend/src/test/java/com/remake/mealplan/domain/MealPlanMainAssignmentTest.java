@@ -242,4 +242,28 @@ class MealPlanMainAssignmentTest {
 		assertThat(mainOn(result, 2, MealType.DINNER)).isEqualTo(4L);
 		assertThat(mainOn(result, 3, MealType.DINNER)).isEqualTo(5L);
 	}
+
+	@Test
+	void 배정된_줄과_이름이_같은_다른_냉장고_줄로_쓴_주재료도_배정된_줄로_연결하고_배정량으로_줄인다() {
+		// 영수증과 직접 등록으로 생긴 달걀 두 줄. 이 칸에는 id 2를 2개 배정했다
+		FridgeStock eggA = egg("10");
+		FridgeStock eggB = stock(6L, "달걀 ", "15", IngredientUnit.EA, IngredientCategoryCode.DAIRY_EGG,
+				START.plusDays(3));
+		Map<Long, FridgeStock> fridge = Map.of(2L, eggA, 6L, eggB, 9L, ONION);
+		MealSlotKey key = new MealSlotKey(START, MealType.BREAKFAST);
+		MealPlanMainAssignment.Result result = new MealPlanMainAssignment.Result(
+				Map.of(key, new MealPlanMainAssignment.Assigned(2L, new BigDecimal("2"))), Map.of());
+
+		List<SlotIngredient> over = result.limitMain(key, List.of(
+				new SlotIngredient(6L, "달걀", new BigDecimal("4"), RecipeUnit.EA),
+				new SlotIngredient(9L, "양파", new BigDecimal("0.6"), RecipeUnit.EA)), fridge);
+		List<SlotIngredient> within = result.limitMain(key, List.of(
+				new SlotIngredient(6L, "달걀", new BigDecimal("1"), RecipeUnit.EA)), fridge);
+
+		assertThat(over.get(0).fridgeIngredientId()).isEqualTo(2L);
+		assertThat(over.get(0).amount()).isEqualByComparingTo("2");
+		assertThat(over.get(1)).isEqualTo(new SlotIngredient(9L, "양파", new BigDecimal("0.6"), RecipeUnit.EA));
+		assertThat(within.get(0).fridgeIngredientId()).isEqualTo(2L);
+		assertThat(within.get(0).amount()).isEqualByComparingTo("1");
+	}
 }

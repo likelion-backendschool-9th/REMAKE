@@ -85,6 +85,11 @@ public final class MealPlanMainAssignment {
 		/**
 		 * 배정된 주재료 줄이 배정량보다 많으면 배정량으로 줄인다(냉장고 단위로). 적으면 그대로 둔다(끼니 검사가 최소량을 본다).
 		 * 지시문 6번이 조리 단계에는 양념·물만 양을 쓰게 해서, 주재료 줄의 양을 줄여도 단계와 어긋나지 않는다.
+		 * <p>
+		 * 배정된 냉장고 줄과 이름이 같은 다른 냉장고 줄(영수증과 직접 등록으로 생긴 달걀 두 줄)에 연결된 줄도 배정된 줄로 다시 연결한
+		 * 뒤 같은 기준으로 줄인다. 단위를 배정된 줄 단위로 바꿀 수 없으면 그대로 둔다. PR #665 리뷰(A6): 배정은 같은 이름 줄을 한
+		 * 재료로 보지만, AI가 다른 줄 id를 쓰거나 이름으로 다시 연결(기한이 가장 빠른 줄)되면 id가 달라 줄지 않았다. 그러면 장부가
+		 * 그 줄에서 더 빼서, 뒤에 그 줄이 배정된 칸이 모자라 잘렸다.
 		 */
 		public List<SlotIngredient> limitMain(MealSlotKey key, List<SlotIngredient> ingredients,
 				Map<Long, FridgeStock> fridgeById) {
@@ -98,16 +103,30 @@ public final class MealPlanMainAssignment {
 			}
 			List<SlotIngredient> result = new ArrayList<>(ingredients.size());
 			for (SlotIngredient ingredient : ingredients) {
-				boolean over = assigned.ingredientId().equals(ingredient.fridgeIngredientId()) && ingredient.isMeasured()
-						&& UnitConversion.convert(ingredient.amount(), ingredient.unit(), stock.unit())
-								.filter(used -> used.compareTo(assigned.amount()) > 0)
-								.isPresent();
-				result.add(over
-						? new SlotIngredient(ingredient.fridgeIngredientId(), ingredient.name(), assigned.amount(),
-								UnitConversion.asRecipeUnit(stock.unit()), ingredient.categoryCode())
-						: ingredient);
+				result.add(limitOne(ingredient, assigned, stock, fridgeById));
 			}
 			return result;
+		}
+
+		private static SlotIngredient limitOne(SlotIngredient ingredient, Assigned assigned, FridgeStock stock,
+				Map<Long, FridgeStock> fridgeById) {
+			if (!ingredient.usesFridge() || !ingredient.isMeasured()) {
+				return ingredient;
+			}
+			boolean sameRow = assigned.ingredientId().equals(ingredient.fridgeIngredientId());
+			FridgeStock linked = fridgeById.get(ingredient.fridgeIngredientId());
+			if (!sameRow && (linked == null || !linked.name().strip().equals(stock.name().strip()))) {
+				return ingredient;
+			}
+			Optional<BigDecimal> used = UnitConversion.convert(ingredient.amount(), ingredient.unit(), stock.unit());
+			if (used.isEmpty()) {
+				return ingredient;
+			}
+			if (used.get().compareTo(assigned.amount()) > 0) {
+				return new SlotIngredient(assigned.ingredientId(), ingredient.name(), assigned.amount(),
+						UnitConversion.asRecipeUnit(stock.unit()), ingredient.categoryCode());
+			}
+			return sameRow ? ingredient : ingredient.withFridge(assigned.ingredientId());
 		}
 	}
 
