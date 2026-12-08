@@ -1,0 +1,20 @@
+/* FlashToastHost와 같은 자리(화면 아래 16 + 56). 도착한 화면에 아래 고정 영역(BottomBar)이 있으면 그 위 12에 띄워
+   버튼을 가리지 않는다(lib/bottom-bar-inset). 앱 폭 안, 빈 곳은 누름을 통과시키고 스낵바만 다시 받는다 */
+.area {
+  position: fixed;
+  right: 0;
+  bottom: max(
+    calc(var(--bottom-bar-height, 0px) + var(--space-12)),
+    calc(var(--space-16) + 3.5rem + env(safe-area-inset-bottom))
+  );
+  left: 0;
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  width: 100%;
+  max-width: var(--layout-max-width);
+  margin: 0 auto;
+  padding: 0 var(--layout-gutter);
+  pointer-events: none;
+}
