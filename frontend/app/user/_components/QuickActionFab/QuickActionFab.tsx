@@ -16,6 +16,7 @@ import {
 
 import { useLiquidGlass } from "@/components/LiquidGlass/useLiquidGlass";
 import { showFlashToast } from "@/lib/flash-toast";
+import { reloadOnImportError } from "@/lib/lazy-import";
 import type { GlassEffect } from "@/lib/liquid-glass";
 import { MAIN_TABS } from "@/lib/navigation";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
@@ -25,10 +26,10 @@ import { RECIPE_QUOTA_EXHAUSTED_SNACKBAR } from "../../_lib/recipe-generation";
 import styles from "./QuickActionFab.module.css";
 
 // "레시피"를 눌렀을 때만 쓰는 확인 모달·생성 흐름이라 탭 화면 첫 로딩에 싣지 않는다(#537)
-const QuickRecipeFlow = dynamic(
-  () => import("../QuickRecipeFlow/QuickRecipeFlow").then((mod) => mod.QuickRecipeFlow),
-  { ssr: false },
-);
+const loadQuickRecipeFlow = () =>
+  import("../QuickRecipeFlow/QuickRecipeFlow").then((mod) => mod.QuickRecipeFlow);
+// 배포로 옛 조각 주소가 사라져 받지 못하면 한 번 새로고침해 새 버전을 받는다(lib/lazy-import)
+const QuickRecipeFlow = dynamic(reloadOnImportError(loadQuickRecipeFlow), { ssr: false });
 
 type QuickAction = {
   /** 버튼 글자(피그마) */
@@ -110,7 +111,12 @@ function QuickActionMenu({
   // 닫힌 메뉴 4개의 유리 굴절 지도는 버튼에 손을 댔을 때(올리기·누르기·초점) 만든다. 누르기보다 먼저 와서 펼칠 때는 준비돼 있다.
   // 처음부터 만들면 숨겨 둔 4개 때문에 탭 화면 첫 로딩이 늦어졌다(#537)
   const [isGlassArmed, setIsGlassArmed] = useState(initialOpen);
-  const armGlass = () => setIsGlassArmed(true);
+  const armGlass = () => {
+    setIsGlassArmed(true);
+    // "레시피" 확인 모달 코드도 이때 미리 받아, 느린 망에서 누른 뒤 반응이 늦는 틈을 줄인다.
+    // 미리 받기 실패는 무시한다(누를 때 다시 받고, 그때도 실패하면 reloadOnImportError가 새로고침)
+    loadQuickRecipeFlow().catch(() => {});
+  };
   // 빠른 레시피 생성을 시작한 화면 주소. 다른 화면으로 가면(성공해 결과 화면으로 가도) 내려가며 요청을 취소한다
   const [quickRecipeAt, setQuickRecipeAt] = useState<string | null>(null);
   // 오늘 남은 레시피 생성 횟수(API 27). 펼칠 때 받아 두고, 0이면 "레시피"가 모달 대신 토스트를 띄운다(레시피 홈과 같은 문구).
