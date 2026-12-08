@@ -153,13 +153,14 @@ components/Button/
 | `/public/auth/callback/[provider]`           | (화면 없음)                       | 소셜 인증 되돌아오는 주소. API 1(로그인) 또는 API 10(네이버 재인증) 호출. 기다리는 화면: §3.1 2번 |
 | `/user/onboarding/household`                 | p1.1 가구원 수                    | 1~50, 숫자만. 입력 전 "다음" 비활성. 온보딩을 마친 회원은 냉장고로(#443)   |
 | `/user/onboarding/allergies`                 | p1.2 알레르기 선택                | 칩 19개, 0개 가능. 온보딩 값 두 개를 한 번에 저장(API 4). 온보딩을 마친 회원은 냉장고로(#443) |
-| `/user/setting/profile`                      | p1.3 설정                         | 로그아웃 모달, 계정 삭제 모달, 사이트맵 드로워가 이 화면 안                |
+| `/user/setting/profile`                      | p1.3 계정(예전 설정)              | 레시피 수, 나의 레시피 행. 알림 받기 없음(12/8). 모달·사이트맵 드로워 안   |
 | `/user/setting/household`                    | p1.3.1 가구원 설정                |                                                                            |
 | `/user/setting/excluded-ingredients`         | p1.3.2 알레르기 재료 제외         | 0개 가능                                                                   |
 | `/user/setting/subscription`                 | p1.3.4 구독 관리(구독 전·구독 중) | 토스페이먼츠 카드 등록                                                     |
 | `/user/setting/subscription/billing-success` | (화면 없음)                       | 토스가 돌려보내는 주소. 구독 시작(API 59) 후 구독 관리로                   |
 | `/user/setting/subscription/billing-fail`    | (화면 없음)                       | 토스 실패·취소 때 돌아오는 주소. 토스트 후 구독 관리로                     |
 | `/user/setting/account-deletion`             | p1.3.3 이메일 인증번호            | 카카오·구글만. 네이버는 재인증                                             |
+| `/user/recipe/my-recipes`                    | p1.3.6 나의 레시피                | 탭 전체·공유·즐겨찾기(`?tab=`), 정렬 시트(`?sort=`). `/user/recipe` 아래   |
 | `/user/fridge/ingredients`                   | p2 냉장고(인덱스)                 | 상태 카드, 위치·종류 시트, 재료 담기·사용 여부 시트                                  |
 | `/user/fridge/ingredients/new`               | p2.2 재료 추가                    |                                                                            |
 | `/user/fridge/ingredients/[id]/edit`         | p2.1 재료 수정                    | 값 변경 시트, 삭제 아이콘                                                  |

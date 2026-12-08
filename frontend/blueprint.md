@@ -153,13 +153,14 @@ Source: WBS v2 §3 "Frontend URL" (2026-11-22). Format `/{role}/{feature}/{resou
 | `/public/auth/callback/[provider]`           | (no screen)                               | Social auth return URL; calls API 1 (login) or API 10 (Naver re-auth). Wait screen: §3.1 rule 2          |
 | `/user/onboarding/household`                 | p1.1 Household size                       | 1–50, digits only. "다음" disabled until entered. Completed members → fridge (#443)                      |
 | `/user/onboarding/allergies`                 | p1.2 Allergies                            | 19 chips, 0 allowed. Saves both onboarding values at once (API 4). Completed members → fridge (#443)     |
-| `/user/setting/profile`                      | p1.3 Settings                             | Logout modal, account-deletion modal, and sitemap drawer inside                                          |
+| `/user/setting/profile`                      | p1.3 Account (renamed from Settings)      | Recipe count, 나의 레시피 row. No notification toggle (12/8). Modals and sitemap drawer inside           |
 | `/user/setting/household`                    | p1.3.1 Household size                     |                                                                                                          |
 | `/user/setting/excluded-ingredients`         | p1.3.2 Excluded ingredients               | 0 allowed                                                                                                |
 | `/user/setting/subscription`                 | p1.3.4 Subscription (before / subscribed) | Toss Payments card registration                                                                          |
 | `/user/setting/subscription/billing-success` | (no screen)                               | Toss return URL; starts the subscription (API 59), then back to subscription                             |
 | `/user/setting/subscription/billing-fail`    | (no screen)                               | Toss failure/cancel return URL; toast, then back to subscription                                         |
 | `/user/setting/account-deletion`             | p1.3.3 Email verification code            | Kakao and Google only; Naver re-authenticates instead                                                    |
+| `/user/recipe/my-recipes`                    | p1.3.6 My recipes                         | Tabs all/shared/favorite (`?tab=`), sort sheet (`?sort=`). Under `/user/recipe` (§3.1 rule 2)            |
 | `/user/fridge/ingredients`                   | p2 Fridge (index)                         | Status cards, location/category sheets, add/use/discard sheet                                            |
 | `/user/fridge/ingredients/new`               | p2.2 Add ingredient                       |                                                                                                          |
 | `/user/fridge/ingredients/[id]/edit`         | p2.1 Edit ingredient                      | Value sheets, delete icon                                                                                |
