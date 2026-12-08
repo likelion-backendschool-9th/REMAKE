@@ -158,7 +158,7 @@ export function pickSampleUnit(name: string): ResolvedUnit {
   return unit ? { unit, unitSource: "CATALOG" } : { unit: "EA", unitSource: "DEFAULT" };
 }
 
-/** 처음 단위가 정해질 때 수량: 스테퍼 한 칸(50g, 1개 ...) */
+/** 처음 단위가 정해질 때 수량: 단위별 기본 한 칸(50g, 1개 ...) */
 export function firstAmount(unit: FridgeUnit): number {
   return FRIDGE_UNITS[unit].step;
 }

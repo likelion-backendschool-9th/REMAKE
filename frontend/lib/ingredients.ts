@@ -47,7 +47,7 @@ export function getStorage(code: StorageCode) {
   return STORAGES.find((storage) => storage.code === code) ?? STORAGES[0];
 }
 
-/** 냉장고 단위 9개. step=스테퍼 한 번에 바뀌는 양(blueprint §10: g·ml 50, kg·L 0.5, 나머지 1) */
+/** 냉장고 단위 9개. step=단위가 처음 정해질 때 채우는 수량(firstAmount, blueprint §10: g·ml 50, kg·L 0.5, 나머지 1) */
 export const FRIDGE_UNITS = {
   G: { label: "g", step: 50 },
   KG: { label: "kg", step: 0.5 },

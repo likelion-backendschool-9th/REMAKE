@@ -2,12 +2,21 @@
 
 import { useState } from "react";
 
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
+
 import { BottomSheet } from "@/components/BottomSheet/BottomSheet";
 import { Button } from "@/components/Button/Button";
 import { ExpiryLabel } from "@/components/ExpiryLabel/ExpiryLabel";
 import { SegmentedControl } from "@/components/SegmentedControl/SegmentedControl";
-import { Stepper } from "@/components/Stepper/Stepper";
+import { TextField } from "@/components/TextField/TextField";
 import { useScreen } from "@/hooks/useScreen";
+import {
+  AMOUNT_PLACEHOLDER,
+  type AmountForm,
+  amountSchemaWithMax,
+  toAmountInput,
+} from "@/lib/amount-input";
 import { formatAmount, FRIDGE_UNITS } from "@/lib/ingredients";
 
 import type { FridgeIngredient } from "../../_lib/fridge";
@@ -20,17 +29,18 @@ export type UseKind = "USED" | "DISCARDED";
 export type SheetKind = "ADD" | UseKind;
 
 const SHEET_OPTIONS = [
-  { value: "ADD", label: "재료 담기" },
+  { value: "ADD", label: "재료 추가" },
   { value: "USED", label: "사용했어요" },
   { value: "DISCARDED", label: "버렸어요" },
 ] as const satisfies readonly { value: SheetKind; label: string }[];
 
-/** 고른 일마다 수량 줄 이름과 버튼 글자(피그마 6431:7961 담기 / 6431:8004 사용 / 6431:8050 폐기) */
-const SHEET_TEXT: Record<SheetKind, { amountLabel: string | null; confirmLabel: string }> = {
-  // 커스텀 레시피 생성(API 28)은 재료 id만 받아 담을 수량을 보낼 수 없다. 피그마의 "담을 수량" 줄은 두지 않는다(2026-12-05 결정)
-  ADD: { amountLabel: null, confirmLabel: "커스텀 재료에 담기" },
-  USED: { amountLabel: "사용 수량", confirmLabel: "사용하기" },
-  DISCARDED: { amountLabel: "버린 수량", confirmLabel: "버리기" },
+/**
+ * 사용·폐기 수량 입력칸의 스크린 리더용 이름(화면에는 입력칸만 보인다, 피그마 6553:7918).
+ * 재료 추가는 수량을 받지 않는다: 커스텀 레시피 생성(API 28)은 재료 id만 받는다(2026-12-05 결정)
+ */
+const AMOUNT_LABELS: Record<UseKind, string> = {
+  USED: "사용 수량",
+  DISCARDED: "버린 수량",
 };
 
 type UseIngredientSheetProps = {
@@ -46,9 +56,9 @@ type UseIngredientSheetProps = {
 };
 
 /**
- * 피그마 바텀시트/재료 사용/커스텀 담기(UseIngredientSheet). 냉장고에서 재료 행을 누르면 뜬다.
- * 재료 담기 / 사용했어요 / 버렸어요. 사용·폐기는 수량을 고르고(남은 양을 넘지 않게 막음, domain-rules 2),
- * 재료 담기는 커스텀 레시피 재료 바구니에 담는다(lib/custom-recipe-basket).
+ * 피그마 바텀시트/재료 사용(6553:7918). 냉장고에서 재료 행을 누르면 뜬다.
+ * 재료 추가 / 사용했어요 / 버렸어요. 사용·폐기는 남은 양 전부를 채운 입력칸에서 뺄 양을 고쳐 쓰고
+ * (소수점 아래 3자리, 남은 양까지, domain-rules 2) 확인한다. 재료 추가는 커스텀 레시피 재료 바구니에 담는다(lib/custom-recipe-basket).
  */
 export function UseIngredientSheet({
   ingredient,
@@ -87,19 +97,41 @@ function UseIngredientForm({
   onConfirm: UseIngredientSheetProps["onConfirm"];
   onAddToCustom: UseIngredientSheetProps["onAddToCustom"];
 }) {
-  const { step } = FRIDGE_UNITS[ingredient.unit];
   const [kind, setKind] = useState<SheetKind>(initialKind);
-  // 한 번에 빼는 기본 양: 한 칸(step). 남은 양이 더 적으면 남은 양
-  const [amount, setAmount] = useState(Math.min(step, ingredient.amount));
-  const { amountLabel, confirmLabel } = SHEET_TEXT[kind];
+  const unitLabel = FRIDGE_UNITS[ingredient.unit].label;
+  // 남은 양까지만 뺄 수 있다(서버도 INSUFFICIENT_QUANTITY로 거절). 시트가 열린 동안 상한은 바뀌지 않는다.
+  // 오류 문구의 상한은 입력칸 단위로 쓴다(1500g이 "1.5kg까지"로 보이지 않게, IngredientAmountSheet와 같음)
+  const [schema] = useState(() =>
+    amountSchemaWithMax(ingredient.amount, `${toAmountInput(ingredient.amount)}${unitLabel}`),
+  );
+  // 뺄 양은 남은 양 전부로 채워 연다. 남은 양보다 많이 쓰면 확인 버튼이 꺼진다
+  const { register, handleSubmit, control } = useForm<AmountForm>({
+    resolver: zodResolver(schema),
+    defaultValues: { value: toAmountInput(ingredient.amount) },
+  });
+  const value = useWatch({ control, name: "value" }) ?? "";
+  const error = schema.safeParse({ value }).error?.issues[0]?.message;
+  const shownError = value.trim() ? error : undefined;
+  const isAdd = kind === "ADD";
 
-  const confirm = () => {
-    if (kind === "ADD") onAddToCustom();
-    else onConfirm(kind, amount);
-  };
+  const confirmAmount = handleSubmit(({ value: submitted }) => {
+    if (kind !== "ADD") onConfirm(kind, Number(submitted));
+  });
 
   return (
-    <div className={styles.body}>
+    <form
+      className={styles.body}
+      onSubmit={(event) => {
+        // 재료 추가는 수량을 받지 않으므로 입력 검사 없이 담는다
+        if (isAdd) {
+          event.preventDefault();
+          onAddToCustom();
+          return;
+        }
+        void confirmAmount(event);
+      }}
+      noValidate
+    >
       <p className={styles.remaining}>
         <span>남은 수량 {formatAmount(ingredient.amount, ingredient.unit)}</span>
         <ExpiryLabel status={ingredient.expiryStatus} text={ingredient.dDay} variant="badge" />
@@ -110,24 +142,25 @@ function UseIngredientForm({
         value={kind}
         onChange={setKind}
       />
-      {amountLabel && (
-        <div className={styles.amount}>
-          <span className={styles.amountLabel}>{amountLabel}</span>
-          <Stepper
-            label={amountLabel}
-            value={amount}
-            onChange={setAmount}
-            step={step}
-            min={Math.min(step, ingredient.amount)}
-            max={ingredient.amount}
-            formatValue={(value) => formatAmount(value, ingredient.unit)}
-          />
-        </div>
+      {/* 열면 입력칸에 바로 포커스하고 채운 남은 양을 전체 선택(요리 뺄 양 시트와 같음).
+          재료 추가로 열면 입력칸이 없어 시트에 포커스 */}
+      {!isAdd && (
+        <TextField
+          {...register("value")}
+          data-autofocus="select"
+          aria-label={`${AMOUNT_LABELS[kind]}, ${unitLabel}`}
+          placeholder={AMOUNT_PLACEHOLDER}
+          inputMode="decimal"
+          autoComplete="off"
+          clearable={false}
+          unit={unitLabel}
+          errorMessage={shownError}
+        />
       )}
       <p className={styles.notice}>버렸어요를 고르시면 이번 달 버린 식재료 금액에 더해져요</p>
-      <Button className={styles.confirm} onClick={confirm}>
-        {confirmLabel}
+      <Button type="submit" className={styles.confirm} disabled={!isAdd && Boolean(error)}>
+        {isAdd ? "커스텀 재료에 담기" : "확인"}
       </Button>
-    </div>
+    </form>
   );
 }

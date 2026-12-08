@@ -87,6 +87,10 @@ export function useDialogLayer(
       layer.querySelector<HTMLElement>("[data-autofocus]") ??
       layer.querySelector<HTMLElement>('[role="dialog"]');
     target?.focus();
+    // data-autofocus="select"인 입력칸은 미리 채운 글자를 전체 선택해 둔다. 바로 숫자를 누르면 덮어써진다
+    // (남은 양 20으로 열린 칸에서 5를 누르면 205가 아니라 5)
+    if (target instanceof HTMLInputElement && target.dataset.autofocus === "select")
+      target.select();
 
     return () => {
       unlockScroll();
