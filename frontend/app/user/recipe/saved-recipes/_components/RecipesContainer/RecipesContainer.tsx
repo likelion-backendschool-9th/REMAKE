@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import { ArrowRightIcon } from "@solar-icons/react/linear";
-import { useQueryClient } from "@tanstack/react-query";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { useLiquidGlass } from "@/components/LiquidGlass/useLiquidGlass";
@@ -15,7 +14,7 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import type { GlassEffect } from "@/lib/liquid-glass";
 import { useSavedRecipesInfiniteQuery, useToggleFavoriteMutation } from "@/lib/queries/recipes";
-import { setMySharedRecipeFavorite, useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
+import { useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
 import { QuickRecipeConfirmModal } from "../../../../_components/QuickRecipeConfirmModal/QuickRecipeConfirmModal";
@@ -257,7 +256,6 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
   const sharedQuery = useMySharedRecipesQuery({ enabled: isShared });
   const activeQuery = isShared ? sharedQuery : savedQuery;
   const toggleFavoriteMutation = useToggleFavoriteMutation();
-  const queryClient = useQueryClient();
 
   const list = useMemo<SavedRecipeList | undefined>(
     () => (savedQuery.data ? toSavedRecipeList(savedQuery.data.pages) : undefined),
@@ -293,27 +291,24 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
     const nextFavorite = !row.favorite;
     setPendingFavoriteIds((prev) => new Set(prev).add(row.recipeId));
 
-    toggleFavoriteMutation.mutate(
-      { recipeId: row.recipeId, favorite: nextFavorite },
-      {
-        onSuccess: (data) => {
-          // 저장 목록 캐시는 훅이 고친다. 공유한 글 목록의 같은 원본 줄 별도 맞춘다
-          setMySharedRecipeFavorite(queryClient, row.recipeId, data.favorite);
-          track("recipe_favorited", { is_favorite: data.favorite });
-        },
-        onError: (error) => {
-          trackErrorShown(error);
-          onErrorToast(getErrorMessage(error));
-        },
-        onSettled: () => {
-          setPendingFavoriteIds((prev) => {
-            const next = new Set(prev);
-            next.delete(row.recipeId);
-            return next;
-          });
-        },
-      },
-    );
+    // 저장 목록·공유한 글 목록 캐시는 훅이 요청마다 고친다. 다른 별을 연달아 눌러도 요청마다 이벤트·오류 토스트·처리 중 표시를
+    // 정리하도록 mutate의 개별 콜백(마지막 요청 것만 실행) 대신 요청마다 돌아오는 mutateAsync를 쓴다
+    void toggleFavoriteMutation
+      .mutateAsync({ recipeId: row.recipeId, favorite: nextFavorite })
+      .then((data) => {
+        track("recipe_favorited", { is_favorite: data.favorite });
+      })
+      .catch((error: unknown) => {
+        trackErrorShown(error);
+        onErrorToast(getErrorMessage(error));
+      })
+      .finally(() => {
+        setPendingFavoriteIds((prev) => {
+          const next = new Set(prev);
+          next.delete(row.recipeId);
+          return next;
+        });
+      });
   };
 
   const handleLoadMore = () => {
