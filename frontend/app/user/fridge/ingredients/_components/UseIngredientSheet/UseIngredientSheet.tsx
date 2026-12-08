@@ -7,6 +7,7 @@ import { Button } from "@/components/Button/Button";
 import { ExpiryLabel } from "@/components/ExpiryLabel/ExpiryLabel";
 import { SegmentedControl } from "@/components/SegmentedControl/SegmentedControl";
 import { Stepper } from "@/components/Stepper/Stepper";
+import { TextButton } from "@/components/TextButton/TextButton";
 import { useScreen } from "@/hooks/useScreen";
 import { formatAmount, getConsumeStep } from "@/lib/ingredients";
 
@@ -100,10 +101,22 @@ function UseIngredientForm({
 
   return (
     <div className={styles.body}>
-      <p className={styles.remaining}>
-        <span>남은 수량 {formatAmount(ingredient.amount, ingredient.unit)}</span>
-        <ExpiryLabel status={ingredient.expiryStatus} text={ingredient.dDay} variant="badge" />
-      </p>
+      <div className={styles.remaining}>
+        <p className={styles.remainingInfo}>
+          <span>남은 수량 {formatAmount(ingredient.amount, ingredient.unit)}</span>
+          <ExpiryLabel status={ingredient.expiryStatus} text={ingredient.dDay} variant="badge" />
+        </p>
+        {amountLabel && ingredient.amount > step && (
+          <TextButton
+            tone="primary"
+            disabled={amount === ingredient.amount}
+            aria-label="남은 수량 전부 선택"
+            onClick={() => setAmount(ingredient.amount)}
+          >
+            전부
+          </TextButton>
+        )}
+      </div>
       <SegmentedControl
         label="재료 사용 여부"
         options={SHEET_OPTIONS}

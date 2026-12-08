@@ -110,9 +110,12 @@ export function CustomRecipeContainer({
   const profile = profileQuery.data;
   const ingredients = ingredientsQuery.data;
   const excluded = excludedQuery.data;
+  // 내 제외·알레르기(API 7) 조회가 실패해도 커스텀 생성 화면 전체를 막지 않고 잠금 알레르기만 비운다.
+  // 서버가 레시피 생성 시 프로필 알레르기를 항상 합집합으로 제외한다
+  const excludedSettled = excluded !== undefined || excludedQuery.isError;
   const resolvedDefaults: CustomRecipeDefaults | undefined =
     defaults ??
-    (shouldFetch && profile && ingredients && excluded
+    (shouldFetch && profile && ingredients && excludedSettled
       ? {
           householdSize: profile.householdSize ?? 1,
           ingredients: ingredients.items.map((item) => ({
@@ -128,7 +131,7 @@ export function CustomRecipeContainer({
             isExpired: item.dDay < 0,
           })),
           recipeSupplementEnabled: profile.recipeSupplementEnabled,
-          myAllergens: excluded.allergenCodes,
+          myAllergens: excluded?.allergenCodes ?? [],
         }
       : undefined);
 
@@ -144,7 +147,7 @@ export function CustomRecipeContainer({
     );
   }
 
-  if (shouldFetch && (profileQuery.isError || ingredientsQuery.isError || excludedQuery.isError)) {
+  if (shouldFetch && (profileQuery.isError || ingredientsQuery.isError)) {
     return (
       <>
         <SubHeader title="커스텀 레시피" />
@@ -152,9 +155,7 @@ export function CustomRecipeContainer({
           <ResultState
             variant="error"
             title="정보를 불러오지 못했어요"
-            description={getErrorMessage(
-              profileQuery.error ?? ingredientsQuery.error ?? excludedQuery.error,
-            )}
+            description={getErrorMessage(profileQuery.error ?? ingredientsQuery.error)}
             action={
               <Button
                 onClick={() => {
