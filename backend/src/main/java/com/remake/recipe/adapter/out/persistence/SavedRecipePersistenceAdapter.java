@@ -151,7 +151,7 @@ class SavedRecipePersistenceAdapter implements SavedRecipePort {
 				       SELECT 1 FROM saved_recipes s
 				       WHERE s.user_id = ? AND s.recipe_id = r.id
 				   )""";
-		Long count = jdbc.queryForObject("SELECT count(*)" + where, Long.class, userId, unsavedSince, userId);
+		Long count = jdbc.queryForObject("SELECT count(*) " + where, Long.class, userId, unsavedSince, userId);
 		long total = count == null ? 0L : count;
 		if (total == 0L) {
 			return Page.empty(pageable);
@@ -160,7 +160,7 @@ class SavedRecipePersistenceAdapter implements SavedRecipePort {
 				? " ORDER BY r.created_at ASC, r.id ASC"
 				: " ORDER BY r.created_at DESC, r.id DESC";
 		List<SavedRecipeEntry> rows = jdbc.query(
-				"SELECT r.id AS recipe_id, r.created_at AS created_at" + where + order + " LIMIT ? OFFSET ?",
+				"SELECT r.id AS recipe_id, r.created_at AS created_at " + where + order + " LIMIT ? OFFSET ?",
 				(rs, n) -> {
 					LocalDateTime createdAt = rs.getTimestamp("created_at").toLocalDateTime();
 					return new SavedRecipeEntry(rs.getLong("recipe_id"), false, false,
