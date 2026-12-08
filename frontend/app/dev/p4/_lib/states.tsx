@@ -2,6 +2,7 @@
 // 상태를 더하면 여기에 한 줄 추가한다(blueprint §3.1 7번). 실제 라우트는 컨테이너 기본값(불러오는 중)을 쓰고, 마크업 확인용 값은 여기서만 넘긴다.
 // 피그마 "디자인" 페이지(디자인 v2)의 p4 프레임과 "추가 화면" 페이지의 생성 중·실패·횟수 소진 프레임(p4.1.3, #322)을 둔다.
 
+import { UnsavedRecipeSnackbar } from "../../../user/_components/UnsavedRecipeSnackbar/UnsavedRecipeSnackbar";
 import { CustomRecipeContainer } from "../../../user/recipe/custom/_components/CustomRecipeContainer/CustomRecipeContainer";
 import { SAMPLE_CUSTOM_DEFAULTS } from "../../../user/recipe/custom/_lib/custom-recipe";
 import { RecipeDetailContainer } from "../../../user/recipe/recipes/[id]/_components/RecipeDetailContainer/RecipeDetailContainer";
@@ -370,6 +371,22 @@ export const P4_STATES: PreviewState[] = [
     label: "p4.1.3-레시피 생성 (남은 횟수 0회, 다시 받기를 누르면 소진 스낵바)",
     route: RESULT_ROUTE,
     render: () => <RecipeResultContainer recipe={SAMPLE_RECIPE_RESULT} remainingCount={0} />,
+  },
+  {
+    slug: "result-leave",
+    label:
+      "p4.1.3-생성 결과를 저장 안 하고 떠남 → 도착한 레시피 홈 스낵바 (5초, 저장 누르면 저장 토스트)",
+    route: HOME_ROUTE,
+    render: () => (
+      <>
+        <RecipesContainer
+          weeklyTop={SAMPLE_WEEKLY_TOP}
+          savedRecipes={SAMPLE_SAVED_RECIPES}
+          notice={NOTICE}
+        />
+        <UnsavedRecipeSnackbar initialRecipeId={SAMPLE_RECIPE_RESULT.id} live={false} />
+      </>
+    ),
   },
   {
     slug: "ranking",
