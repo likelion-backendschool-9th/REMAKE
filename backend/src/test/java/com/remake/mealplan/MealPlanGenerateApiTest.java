@@ -632,6 +632,24 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 첫날부터_주재료를_못_채우면_AI를_부르지_않고_재료_부족으로_실패한다() throws Exception {
+		// 2인분이라 계란 1개로는 한 끼도 못 채운다(1인분 1개). 채소는 넉넉해도 주재료 없는 칸은 끼니 검사에 걸린다
+		Long userId = createUser();
+		fridgeItem(userId, "계란", "DAIRY_EGG", 1, "EA");
+		fridgeItem(userId, "양파", "VEGETABLE", 5, "EA");
+		fridgeItem(userId, "애호박", "VEGETABLE", 3, "EA");
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "FAILED");
+		verify(mealPlanAiAdapter, never()).generate(any());
+		verify(mealPlanAiAdapter, never()).generateOnce(any());
+		assertThat(count("SELECT COUNT(*) FROM usage_logs WHERE user_id = ?", userId)).isZero();
+		assertThat(eventProperty("meal_plan_generate_failed", "error_code")).isEqualTo("MEAL_PLAN_NO_INGREDIENTS");
+	}
+
+	@Test
 	void 냉장고_재료가_없으면_AI를_부르지_않고_재료_부족으로_실패한다() throws Exception {
 		Long userId = createUser();
 

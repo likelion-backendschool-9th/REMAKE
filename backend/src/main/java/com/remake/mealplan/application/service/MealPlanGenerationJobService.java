@@ -204,6 +204,11 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 				plan.servings(), plan.purpose());
 		log.info("식단표 주재료 배정 mealPlanId={} slots={} days={}/{}", plan.id(), mainAssignment.slots().size(),
 				mainAssignment.days(), job.maxDays());
+		// 첫날부터 주재료를 못 채우면 모든 칸이 noMainLeft라 AI는 칸을 건너뛰고, 채워 보내도 끼니 검사(주재료 없는 칸)에 걸려
+		// 0일이 된다. 결과가 정해져 있으므로 AI를 부르지 않고 바로 재료 부족으로 끝낸다(PR #665 리뷰: 16~27초 기다린 뒤 실패를 봄)
+		if (mainAssignment.applied() && mainAssignment.days() == 0) {
+			throw new NoIngredientsException();
+		}
 		// 참고 레시피(#576): 공개 공유 레시피 가운데 냉장고 재료와 겹치는 것. 다시 부를 때도 같은 목록을 쓴다
 		MealPlanAiRequest aiRequest = new MealPlanAiRequest(plan.purpose(), plan.servings(), schedule, available,
 				excludedAllergens, List.of(), List.of(),
