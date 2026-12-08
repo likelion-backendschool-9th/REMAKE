@@ -15,6 +15,11 @@ import { FridgeContainer } from "../../../user/fridge/ingredients/_components/Fr
 import { SAMPLE_INGREDIENTS, SAMPLE_NOTICE } from "../../../user/fridge/ingredients/_lib/fridge";
 import { AllergiesContainer } from "../../../user/onboarding/allergies/_components/AllergiesContainer/AllergiesContainer";
 import { HouseholdContainer } from "../../../user/onboarding/household/_components/HouseholdContainer/HouseholdContainer";
+import { MyRecipesContainer } from "../../../user/recipe/my-recipes/_components/MyRecipesContainer/MyRecipesContainer";
+import {
+  SAMPLE_MY_RECIPES,
+  SAMPLE_MY_SHARED_CARDS,
+} from "../../../user/recipe/my-recipes/_lib/my-recipes";
 import { AccountDeletionContainer } from "../../../user/setting/account-deletion/_components/AccountDeletionContainer/AccountDeletionContainer";
 import { ExcludedIngredientsContainer } from "../../../user/setting/excluded-ingredients/_components/ExcludedIngredientsContainer/ExcludedIngredientsContainer";
 import { SettingHouseholdContainer } from "../../../user/setting/household/_components/SettingHouseholdContainer/SettingHouseholdContainer";
@@ -293,5 +298,66 @@ export const P1_STATES: PreviewState[] = [
         initialOpenCancel
       />
     ),
+  },
+  {
+    slug: "my-recipes",
+    label: "p1.3.6-설정-나의 레시피-전체",
+    route: "/user/recipe/my-recipes",
+    render: () => (
+      <MyRecipesContainer recipes={SAMPLE_MY_RECIPES} sharedCards={SAMPLE_MY_SHARED_CARDS} />
+    ),
+  },
+  {
+    slug: "my-recipes-shared",
+    label: "p1.3.6-설정-나의 레시피-공유",
+    route: "/user/recipe/my-recipes?tab=shared",
+    render: () => (
+      <MyRecipesContainer
+        recipes={SAMPLE_MY_RECIPES}
+        sharedCards={SAMPLE_MY_SHARED_CARDS}
+        initialTab="shared"
+      />
+    ),
+  },
+  {
+    slug: "my-recipes-favorite",
+    label: "p1.3.6-설정-나의 레시피-즐겨찾기",
+    route: "/user/recipe/my-recipes?tab=favorite",
+    render: () => (
+      <MyRecipesContainer
+        recipes={SAMPLE_MY_RECIPES}
+        sharedCards={SAMPLE_MY_SHARED_CARDS}
+        initialTab="favorite"
+      />
+    ),
+  },
+  {
+    slug: "my-recipes-sort",
+    label: "p1.3.6-설정-나의 레시피-전체-바텀 시트 (레시피 정렬)",
+    route: "/user/recipe/my-recipes",
+    render: () => (
+      <MyRecipesContainer
+        recipes={SAMPLE_MY_RECIPES}
+        sharedCards={SAMPLE_MY_SHARED_CARDS}
+        initialSortOpen
+      />
+    ),
+  },
+  {
+    slug: "my-recipes-empty",
+    label: "p1.3.6-설정-나의 레시피 (빈 목록, 피그마 없음)",
+    route: "/user/recipe/my-recipes",
+    render: () => (
+      <MyRecipesContainer
+        recipes={{ totalCount: 0, content: [] }}
+        sharedCards={{ totalCount: 0, content: [] }}
+      />
+    ),
+  },
+  {
+    slug: "my-recipes-loading",
+    label: "p1.3.6-설정-나의 레시피 (불러오는 중, 실제 라우트 처음 상태)",
+    route: "/user/recipe/my-recipes",
+    render: () => <MyRecipesContainer />,
   },
 ];
