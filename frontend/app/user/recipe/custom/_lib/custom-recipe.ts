@@ -78,6 +78,8 @@ export type PickableIngredient = {
   id: number;
   name: string;
   categoryCode: CategoryCode;
+  /** 냉장고 재료 그림(API 12, 냉장고 목록과 같은 값). 없으면 카테고리 그림을 쓴다 */
+  imageUrl?: string;
   storage: StorageCode;
   amount: number;
   unit: FridgeUnit;
@@ -194,6 +196,7 @@ export const SAMPLE_CUSTOM_DEFAULTS: CustomRecipeDefaults = {
       id: 1,
       name: "우유",
       categoryCode: "DAIRY_EGG",
+      imageUrl: "/images/ingredients/milk.webp",
       storage: "FRIDGE",
       amount: 500,
       unit: "ML",
@@ -214,6 +217,7 @@ export const SAMPLE_CUSTOM_DEFAULTS: CustomRecipeDefaults = {
       id: 3,
       name: "굴소스",
       categoryCode: "SEASONING",
+      imageUrl: "/images/ingredients/oyster_sauce.webp",
       storage: "FRIDGE",
       amount: 350,
       unit: "ML",
@@ -234,6 +238,7 @@ export const SAMPLE_CUSTOM_DEFAULTS: CustomRecipeDefaults = {
       id: 5,
       name: "당근",
       categoryCode: "VEGETABLE",
+      imageUrl: "/images/ingredients/carrot.webp",
       storage: "FRIDGE",
       amount: 1,
       unit: "KG",
@@ -254,6 +259,7 @@ export const SAMPLE_CUSTOM_DEFAULTS: CustomRecipeDefaults = {
       id: 7,
       name: "초고추장",
       categoryCode: "SEASONING",
+      imageUrl: "/images/ingredients/vinegared_chili_paste.webp",
       storage: "FRIDGE",
       amount: 500,
       unit: "ML",

@@ -81,7 +81,7 @@ export type ReceiptDetail = {
 export type ReceiptItem = {
   name: string;
   categoryCode: CategoryCode;
-  /** 재료 그림. 없으면 카테고리 기본 그림 */
+  /** 재료 그림(이름이 같은 사전 재료 그림, 없으면 카테고리 그림). 카테고리 그림이면 화면이 지금 카테고리 WebP로 그린다 */
   imageUrl: string | null;
   storage: StorageCode;
   amount: number;
@@ -98,13 +98,17 @@ export function toReceiptMonth(data: MonthlyReceiptsData): ReceiptMonth {
 /**
  * API 23 응답 → 화면 값. 원본 사진 주소는 로그인 쿠키가 필요한 API 주소("/api/v1/user/receipts/{id}/image")라서
  * API 서버 주소를 붙여 브라우저가 쿠키와 함께 직접 받게 한다(운영은 같은 도메인이라 주소가 비어 있다).
- * 품목 그림은 서버의 imageUrl 대신 카테고리 기본 그림을 쓴다(다른 화면과 같게).
+ * 품목 그림은 서버 imageUrl을 그대로 쓴다(냉장고·장바구니와 같게).
  */
 export function toReceiptDetail(data: ReceiptDetailData): ReceiptDetail {
   return {
     ...data,
     imageUrl: data.imageUrl ? `${env.apiBaseUrl}${data.imageUrl}` : null,
-    items: data.items.map((item) => ({ ...item, imageUrl: null, price: item.price ?? null })),
+    items: data.items.map((item) => ({
+      ...item,
+      imageUrl: item.imageUrl ?? null,
+      price: item.price ?? null,
+    })),
   };
 }
 
@@ -197,7 +201,7 @@ export const SAMPLE_RECEIPT_DETAIL: ReceiptDetail = {
     {
       name: "달걀",
       categoryCode: "DAIRY_EGG",
-      imageUrl: null,
+      imageUrl: "/images/ingredients/egg.webp",
       storage: "FRIDGE",
       amount: 30,
       unit: "EA",
@@ -224,7 +228,7 @@ export const SAMPLE_RECEIPT_DETAIL: ReceiptDetail = {
     {
       name: "배추",
       categoryCode: "VEGETABLE",
-      imageUrl: null,
+      imageUrl: "/images/ingredients/napa_cabbage.webp",
       storage: "FREEZER",
       amount: 1,
       unit: "KG",
@@ -233,7 +237,7 @@ export const SAMPLE_RECEIPT_DETAIL: ReceiptDetail = {
     {
       name: "당근",
       categoryCode: "VEGETABLE",
-      imageUrl: null,
+      imageUrl: "/images/ingredients/carrot.webp",
       storage: "FREEZER",
       amount: 1,
       unit: "KG",

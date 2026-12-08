@@ -113,6 +113,7 @@ export function CustomRecipeContainer({
             id: item.id,
             name: item.name,
             categoryCode: item.categoryCode,
+            imageUrl: item.imageUrl,
             storage: item.storage,
             amount: item.amount,
             unit: item.unit,

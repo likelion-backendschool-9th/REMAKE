@@ -24,8 +24,8 @@ import {
   isDraftComplete,
   toDraft,
 } from "@/lib/ingredient-form";
-import { getCategoryImage } from "@/lib/ingredients";
-import { useIngredientUnitResolver } from "@/lib/queries/ingredients";
+import { getIngredientImage } from "@/lib/ingredients";
+import { useIngredientImageResolver, useIngredientUnitResolver } from "@/lib/queries/ingredients";
 
 import {
   draftToScanItem,
@@ -100,16 +100,24 @@ function ReceiptItemEditBody({
   const router = useRouter();
   const context = useContext(ReceiptScanContext);
   const resolveUnit = useIngredientUnitResolver();
+  const resolveImage = useIngredientImageResolver();
   const detail = scanItemToDetail(item, index);
   const [draft, setDraft] = useState(() => initialDraft ?? toDraft(detail));
   const [isDeleteOpen, setIsDeleteOpen] = useState(initialDeleteOpen);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const canSubmit = isDraftComplete(draft) && isDraftChanged(draft, detail);
+  const canSubmit = isDraftComplete(draft) && isDraftChanged(draft, detail) && !isSaving;
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const next = draftToScanItem(draft);
     if (!next) return;
-    if (live) context?.editItem(index, next);
+    if (live) {
+      // 이름을 바꾸면 새 이름의 사전 그림을 받아 둔다(API 14, 단위와 같은 캐시). 없으면 카테고리 그림
+      setIsSaving(true);
+      const imageUrl =
+        next.name === item.name ? item.imageUrl : await resolveImage(next.name, next.categoryCode);
+      context?.editItem(index, { ...next, imageUrl });
+    }
     router.replace(SCAN_RESULT_PATH);
   };
 
@@ -136,7 +144,7 @@ function ReceiptItemEditBody({
       <main className={styles.main}>
         <IngredientRow
           name={item.name}
-          imageSrc={getCategoryImage(item.categoryCode)}
+          imageSrc={getIngredientImage(item.categoryCode, item.imageUrl)}
           imageFrame="square"
           description={describeIngredient(detail)}
           className={styles.summary}

@@ -100,7 +100,7 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.items[0].storage").value("FRIDGE"))
 				.andExpect(jsonPath("$.items[0].amount").value(500))
 				.andExpect(jsonPath("$.items[0].unit").value("G"))
-				.andExpect(jsonPath("$.items[0].imageUrl").isString())
+				.andExpect(jsonPath("$.items[0].imageUrl").value("/images/ingredients/pork.webp"))
 				.andExpect(jsonPath("$.items[0].price").value(3000));
 	}
 
@@ -487,9 +487,29 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.items.length()").value(2))
 				.andExpect(jsonPath("$.items[0].name").value("양파"))
 				.andExpect(jsonPath("$.items[0].categoryCode").value("VEGETABLE"))
+				.andExpect(jsonPath("$.items[0].imageUrl").value("/images/ingredients/onion.webp"))
 				.andExpect(jsonPath("$.items[0].discardedOn").value("2026-03-04"))
 				.andExpect(jsonPath("$.items[0].amount").doesNotExist())
 				.andExpect(jsonPath("$.items[1].amount").value(4000));
+	}
+
+	@Test
+	void 사전에_없는_이름은_날짜별_품목과_버린_목록에서_카테고리_이미지를_준다() throws Exception {
+		var response = mockMvc.perform(post(INGREDIENTS).cookie(cookie(owner)).contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"없는재료이름","categoryCode":"MEAT","storage":"FRIDGE","expirationDate":"2026-03-31","amount":1,"price":1000,"confirmedUnit":"EA"}
+								"""))
+				.andExpect(status().isCreated()).andReturn().getResponse();
+		long id = json.readTree(response.getContentAsByteArray()).get("id").asLong();
+
+		mockMvc.perform(get(EXPENSES + "/daily-items").param("date", "2026-03-04").cookie(cookie(owner)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].imageUrl").value("/images/categories/meat.png"));
+		discardIngredient(owner, id);
+		mockMvc.perform(get(EXPENSES + "/discarded-items").cookie(cookie(owner)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].name").value("없는재료이름"))
+				.andExpect(jsonPath("$.items[0].imageUrl").value("/images/categories/meat.png"));
 	}
 
 	@Test

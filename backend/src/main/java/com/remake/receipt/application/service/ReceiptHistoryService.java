@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
+import com.remake.ingredient.application.port.in.GetIngredientCatalogUseCase;
 import com.remake.ingredient.application.port.in.GetIngredientCategoriesUseCase;
 import com.remake.ingredient.domain.IngredientCategory;
 import com.remake.receipt.application.port.in.ReceiptHistoryUseCase;
@@ -39,6 +40,7 @@ class ReceiptHistoryService implements ReceiptHistoryUseCase {
 	private final ReceiptImageStoragePort images;
 	private final ReceiptDeletionService deletion;
 	private final GetIngredientCategoriesUseCase categories;
+	private final GetIngredientCatalogUseCase catalog;
 	private final Clock clock;
 
 	@Override
@@ -87,9 +89,13 @@ class ReceiptHistoryService implements ReceiptHistoryUseCase {
 		StoredReceipt receipt = requireReceipt(userId, id);
 		Map<Long, IngredientCategory> byId = categories.getIngredientCategories().stream()
 				.collect(Collectors.toMap(IngredientCategory::id, category -> category));
-		List<Item> items = receipts.items(id).stream().map(item -> {
+		var stored = receipts.items(id);
+		// 장바구니와 같이 이름이 정확히 같은 사전 재료 이미지를 쓰고, 없으면 카테고리 이미지를 쓴다.
+		Map<String, String> images = catalog.getImageUrlsByNames(stored.stream().map(item -> item.name()).toList());
+		List<Item> items = stored.stream().map(item -> {
 			var category = byId.get(item.categoryId());
-			return new Item(item.name(), category.code(), category.imageUrl(), item.storage(), item.amount(),
+			return new Item(item.name(), category.code(),
+					images.getOrDefault(item.name().strip(), category.imageUrl()), item.storage(), item.amount(),
 					item.unit(), item.price());
 		}).toList();
 		long total = items.stream().filter(item -> item.price() != null).mapToLong(Item::price).sum();
