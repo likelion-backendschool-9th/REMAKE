@@ -13,6 +13,7 @@ import { FIRST_PAGE, flattenPages, getNextPageParam, PAGE_SIZE } from "@/lib/api
 import type { components } from "@/lib/api/schema";
 import { env } from "@/lib/env";
 
+import { STALE_TIME } from "./cache-policy";
 import { cartKeys } from "./cart";
 import { type RecipeDetailData, recipeKeys } from "./recipes";
 import { deniedSharedRecipeAccess, type SharedRecipeAccess } from "./shared-recipe-access";
@@ -52,7 +53,7 @@ export function useWeeklyTopQuery() {
     queryKey: sharedRecipeKeys.weeklyTop(),
     queryFn: async ({ signal }) =>
       unwrap(await api.GET("/api/v1/user/shared-recipes/weekly-top", { signal })),
-    staleTime: 5 * 60 * 1000,
+    staleTime: STALE_TIME.periodic,
     select: (data) => ({
       ...data,
       items: data.items.map((item) => ({ ...item, imageUrl: sharedPhotoUrl(item.imageUrl) })),
@@ -75,7 +76,7 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
       if (lastPage.nextCursor === undefined) return { page: lastPage.page + 1 };
       return lastPage.nextCursor === null ? undefined : { cursor: lastPage.nextCursor };
     },
-    staleTime: 0,
+    staleTime: STALE_TIME.realtime,
     gcTime: 0,
     queryFn: async ({ pageParam, signal }): Promise<SharedRankingData> =>
       unwrap(
@@ -200,7 +201,7 @@ export function useSharedRecipeQuery(id: number | null, options?: { enabled?: bo
       }
     },
     enabled: id !== null && (options?.enabled ?? true),
-    staleTime: 0,
+    staleTime: STALE_TIME.realtime,
     gcTime: 0,
     refetchOnMount: "always",
   });

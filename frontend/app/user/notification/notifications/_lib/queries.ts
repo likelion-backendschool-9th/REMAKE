@@ -10,6 +10,7 @@ import { api, unwrap } from "@/lib/api/client";
 import { FIRST_PAGE, flattenPages, getNextPageParam, PAGE_SIZE } from "@/lib/api/paging";
 import { type components } from "@/lib/api/schema";
 import { track } from "@/lib/events";
+import { STALE_TIME } from "@/lib/queries/cache-policy";
 import { notificationKeys, notificationSummaryOptions } from "@/lib/queries/notifications";
 
 import { type NotificationItem, toNotificationItem } from "./notifications";
@@ -32,7 +33,7 @@ export function useNotificationListQuery() {
   return useInfiniteQuery({
     queryKey: notificationKeys.list(),
     initialPageParam,
-    staleTime: 0,
+    staleTime: STALE_TIME.realtime,
     gcTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -42,7 +43,7 @@ export function useNotificationListQuery() {
       // 요약을 못 받아도 목록은 보여 준다. 그때는 열람 이벤트를 보내지 않는다
       const unreadBefore = isFirstPage
         ? await queryClient
-            .fetchQuery({ ...notificationSummaryOptions, staleTime: 0 })
+            .fetchQuery({ ...notificationSummaryOptions, staleTime: STALE_TIME.realtime })
             .then((summary) => summary.unreadCount)
             .catch(() => null)
         : null;

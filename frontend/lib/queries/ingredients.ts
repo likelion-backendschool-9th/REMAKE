@@ -15,6 +15,7 @@ import { api, isApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import type { ResolvedUnit } from "@/lib/ingredient-form";
 
+import { STALE_TIME } from "./cache-policy";
 import { expenseKeys } from "./expenses";
 import { notificationKeys } from "./notifications";
 
@@ -110,7 +111,7 @@ function fetchIngredientUnit(
           params: { query: { name, ...(categoryCode ? { categoryCode } : {}) } },
         }),
       ),
-    staleTime: 10 * 60 * 1000,
+    staleTime: STALE_TIME.static,
   });
 }
 
