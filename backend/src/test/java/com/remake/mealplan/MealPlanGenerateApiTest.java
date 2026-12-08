@@ -839,4 +839,31 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 		assertThat(count("SELECT COUNT(*) FROM usage_logs WHERE user_id = ?", userId)).isZero();
 		assertThat(eventProperty("meal_plan_generate_failed", "error_code")).isEqualTo("INVALID_INPUT");
 	}
+
+	@Test
+	void 냉장고_소금이_g이어도_AI_작은술_소금은_근사값으로_냉장고에_붙어_장바구니에_담지_않는다() throws Exception {
+		// 계량 환산표에 소금 값이 없어도 식단표 장부용 근사값(MealPlanSeasoningDensity)으로 바꿔 붙인다(#707 c안)
+		Long userId = createUser();
+		pork(userId, 5000);
+		Long saltId = fridgeItem(userId, "소금", "SEASONING", 500, "G");
+		given(mealPlanAiAdapter.writePlan(any())).willAnswer(invocation -> {
+			MealStepsRequest request = invocation.getArgument(0);
+			return request.slots().stream()
+					.map(slot -> new MealSteps(slot.date(), slot.mealType(), "밥과 곁들인다.",
+							List.of("재료를 손질한다.", "소금으로 간해 익힌다."),
+							List.of(new SlotIngredient(null, "소금", new BigDecimal("0.5"), RecipeUnit.TSP))))
+					.toList();
+		});
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		Long planId = newestPlanId(userId);
+		assertThat(mealPlan(planId)).containsEntry("status", "COMPLETED").containsEntry("generated_days", 5);
+		assertThat(count("""
+				SELECT COUNT(*) FROM meal_plan_slots s JOIN recipe_ingredients i ON i.recipe_id = s.recipe_id
+				WHERE s.meal_plan_id = ? AND i.name = '소금' AND i.ingredient_id = ?
+				""", planId, saltId)).isEqualTo(5);
+		assertThat(count("SELECT COUNT(*) FROM cart_items WHERE user_id = ? AND name = '소금'", userId)).isZero();
+	}
 }

@@ -13,7 +13,10 @@ import com.remake.ingredient.application.port.in.GetIngredientVolumeWeightUseCas
 import com.remake.ingredient.domain.FridgeIngredient;
 import com.remake.ingredient.domain.Ingredient;
 import com.remake.mealplan.domain.AllocatedSlot;
+import com.remake.mealplan.application.port.out.LoadMealPlanCombinationRulesPort;
 import com.remake.mealplan.domain.FridgeStock;
+import com.remake.mealplan.domain.MealPlanIngredientNames;
+import com.remake.mealplan.domain.MealPlanSeasoningDensity;
 import com.remake.mealplan.domain.MealPlanSlot;
 import com.remake.mealplan.domain.SlotIngredient;
 import com.remake.mealplan.domain.StockLedger;
@@ -33,11 +36,13 @@ class MealPlanStockReader {
 	private final GetFridgeUseCase getFridgeUseCase;
 	private final GetRecipeIngredientsUseCase getRecipeIngredientsUseCase;
 	private final GetIngredientVolumeWeightUseCase getIngredientVolumeWeightUseCase;
+	private final LoadMealPlanCombinationRulesPort combinationRulesPort;
 
 	/**
 	 * 냉장고 재료(ACTIVE)와 그 카테고리·g/ml. 양·소비기한이 없는 재료는 계산할 수 없어 뺀다.
 	 * g/ml은 냉장고 재료 이름(사전 이름과 같을 때만 찾힘)으로 한 번에 조회한다(#610). 레시피 재료 이름이 아니라 냉장고 이름으로 찾아서
 	 * 냉장고에 사전 이름으로 들어 있는 재료는 AI가 쓴 이름과 상관없이 찾는다.
+	 * 환산표 값이 없는 기본 양념(소금·설탕·고추장 등)은 식단표 장부용 근사값을 채운다(MealPlanSeasoningDensity, #707 c안).
 	 */
 	List<FridgeStock> loadFridge(Long userId) {
 		List<FridgeStock> fridge = getFridgeUseCase.getFridgeIngredients(userId, null, null, null).stream()
@@ -49,9 +54,12 @@ class MealPlanStockReader {
 		}
 		Map<String, BigDecimal> gramsPerMl = getIngredientVolumeWeightUseCase.findGramsPerMl(
 				fridge.stream().map(FridgeStock::name).collect(Collectors.toSet()));
+		MealPlanSeasoningDensity density = new MealPlanSeasoningDensity(
+				new MealPlanIngredientNames(combinationRulesPort.load()));
 		return fridge.stream()
 				.map(stock -> gramsPerMl.containsKey(stock.name()) ? stock.withGramsPerMl(gramsPerMl.get(stock.name()))
 						: stock)
+				.map(density::withFallback)
 				.toList();
 	}
 
