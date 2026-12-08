@@ -33,6 +33,11 @@ const noopSubscribe = () => () => {};
 type LiquidGlassOptions = {
   /** 굴절을 못 그리는 브라우저(사파리 등)의 흐림(px). 피그마 흐림이 더 크면 그 값을 쓴다 */
   fallbackBlur?: number;
+  /**
+   * false면 굴절 지도를 만들지 않고 흐림 유리로 둔다. 숨겨 둔 요소(닫힌 메뉴 등)는 보이기 직전에 true로 바꿔
+   * 첫 로딩에 지도 계산(픽셀마다 도는 캔버스 작업)을 하지 않게 한다(#537). 기본 true
+   */
+  enabled?: boolean;
 };
 
 /**
@@ -48,7 +53,7 @@ type LiquidGlassOptions = {
  */
 export function useLiquidGlass<T extends HTMLElement>(
   effect: GlassEffect,
-  { fallbackBlur = 3 }: LiquidGlassOptions = {},
+  { fallbackBlur = 3, enabled = true }: LiquidGlassOptions = {},
 ) {
   // 콜백 ref: 요소가 다시 붙으면 그 요소에 다시 건다. element는 이벤트 처리에서도 쓸 수 있다
   const [element, setElement] = useState<T | null>(null);
@@ -59,7 +64,7 @@ export function useLiquidGlass<T extends HTMLElement>(
   const { depth } = effect;
 
   useEffect(() => {
-    if (!element || !canRefract) return;
+    if (!element || !canRefract || !enabled) return;
     let frame = 0;
     const update = () => {
       frame = 0;
@@ -84,9 +89,9 @@ export function useLiquidGlass<T extends HTMLElement>(
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [element, canRefract, depth]);
+  }, [element, canRefract, depth, enabled]);
 
-  const refracting = canRefract && size !== null;
+  const refracting = canRefract && enabled && size !== null;
   const backdrop = refracting
     ? `url(#${filterId})`
     : `blur(${Math.max(effect.frost / 2, fallbackBlur)}px) saturate(160%)`;

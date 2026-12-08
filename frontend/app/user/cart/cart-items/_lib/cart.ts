@@ -1,8 +1,6 @@
 // 장바구니(p7) 값. 모양은 API 45(GET /user/cart-items) 응답 items 한 줄에서 화면이 쓰는 것만 따랐다.
 // 서버 목록은 페이징이 없다. 그림은 서버 imageUrl을 쓰고, 없으면 카테고리 기본 이미지를 쓴다.
 
-import { z } from "zod";
-
 import { type CategoryCode, formatUnitAmount, type RecipeUnit } from "@/lib/ingredients";
 
 export type CartItem = {
@@ -77,20 +75,6 @@ export function formatCartAmount(item: Pick<CartItem, "amount" | "unit" | "appro
 function roundAmount(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
-
-/** 수량 최대값: 백엔드 numeric(10,3)과 같은 범위(정수 7자리, 1천만 미만) */
-export const CART_AMOUNT_MAX = 9_999_999.999;
-
-/** 수량 변경 입력: 숫자와 소수만(분수 없음, 소수 3자리까지, domain-rules "Units") */
-export const cartAmountSchema = z.object({
-  amount: z
-    .string()
-    .regex(/^\d+(\.\d{1,3})?$/, "숫자만 작성해 주세요(소수는 3자리까지)")
-    .refine((value) => Number(value) > 0, "0보다 큰 수량을 작성해 주세요")
-    .refine((value) => Number(value) <= CART_AMOUNT_MAX, "수량이 너무 커요"),
-});
-
-export type CartAmountForm = z.infer<typeof cartAmountSchema>;
 
 /**
  * 마크업 확인용 값. 미리보기(app/dev)에서만 쓴다.
