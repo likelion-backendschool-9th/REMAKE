@@ -7,17 +7,15 @@ import { Button } from "@/components/Button/Button";
 import { Checkbox } from "@/components/Checkbox/Checkbox";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
-import { MainHeader } from "@/components/MainHeader/MainHeader";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SmallButton } from "@/components/SmallButton/SmallButton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
-import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
 import { useCartItemsQuery, useCartMutation } from "@/lib/queries/cart";
-import { useNoticeBarQuery } from "@/lib/queries/notifications";
 
+import { TabScreenHeader } from "../../../../_components/TabScreenHeader/TabScreenHeader";
 import { type CartGroup, type CartItem, groupCartItems } from "../../_lib/cart";
 import { CartItemRow } from "../CartItemRow/CartItemRow";
 
@@ -68,11 +66,6 @@ export function CartContainer({
   const isBusy = mutation.isPending;
   const hasError = live && query.isError;
   const isDisabled = isLoading || isBusy || hasError;
-
-  const noticeBar = useNoticeBarQuery({
-    enabled: live && notice === undefined,
-  });
-  const bannerNotice = notice ?? noticeBar.notice;
 
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<number>>(
     () => new Set(initialSelectedIds),
@@ -238,13 +231,7 @@ export function CartContainer({
 
   return (
     <>
-      <MainHeader
-        tabs={MAIN_TABS}
-        activeHref={CART_PATH}
-        settingsHref={SETTINGS_HREF}
-        notice={bannerNotice && { ...bannerNotice, href: NOTIFICATIONS_HREF }}
-        isNoticeLoading={noticeBar.isLoading}
-      />
+      <TabScreenHeader activeHref={CART_PATH} notice={notice} fetchNotice={live} />
       <main className={styles.main} aria-busy={isLoading || isBusy || undefined}>
         <div className={styles.band} aria-hidden="true" />
 

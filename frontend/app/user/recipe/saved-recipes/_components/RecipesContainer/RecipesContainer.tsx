@@ -7,21 +7,19 @@ import { ArrowRightIcon } from "@solar-icons/react/linear";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { useLiquidGlass } from "@/components/LiquidGlass/useLiquidGlass";
-import { MainHeader } from "@/components/MainHeader/MainHeader";
 import { SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import type { GlassEffect } from "@/lib/liquid-glass";
-import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
-import { useNoticeBarQuery } from "@/lib/queries/notifications";
 import { useSavedRecipesInfiniteQuery, useToggleFavoriteMutation } from "@/lib/queries/recipes";
 import { useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
 import { QuickRecipeConfirmModal } from "../../../../_components/QuickRecipeConfirmModal/QuickRecipeConfirmModal";
 import { RecipeGenerationStatus } from "../../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
+import { TabScreenHeader } from "../../../../_components/TabScreenHeader/TabScreenHeader";
 import { useQuickRecipeGeneration } from "../../../../_hooks/useQuickRecipeGeneration";
 import { RecipeQuotaSnackbar } from "../../../_components/RecipeQuotaSnackbar/RecipeQuotaSnackbar";
 import { CUSTOM_RECIPE_PATH, RECIPE_HOME_PATH } from "../../../_lib/recipe";
@@ -86,8 +84,6 @@ export function RecipesContainer({
   initialQuotaSnackbar = false,
   live = false,
 }: RecipesContainerProps) {
-  const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
-  const bannerNotice = notice ?? noticeBar.notice;
   const [isQuickModalOpen, setIsQuickModalOpen] = useState(initialQuickModalOpen);
   const toast = useTimedToast<string>();
   const quotaSnackbar = useTimedToast<true>(initialQuotaSnackbar || null, SNACKBAR_VISIBLE_MS);
@@ -126,13 +122,7 @@ export function RecipesContainer({
 
   return (
     <>
-      <MainHeader
-        tabs={MAIN_TABS}
-        activeHref={RECIPE_HOME_PATH}
-        settingsHref={SETTINGS_HREF}
-        notice={bannerNotice && { ...bannerNotice, href: NOTIFICATIONS_HREF }}
-        isNoticeLoading={noticeBar.isLoading}
-      />
+      <TabScreenHeader activeHref={RECIPE_HOME_PATH} notice={notice} />
       <main className={styles.main}>
         <section className={styles.hero} aria-labelledby="recipe-hero-title">
           <div className={styles.heroBackground} aria-hidden="true">

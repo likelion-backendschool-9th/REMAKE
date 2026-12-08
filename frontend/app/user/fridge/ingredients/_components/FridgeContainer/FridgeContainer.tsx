@@ -11,7 +11,6 @@ import { ExpiryLabel, type ExpiryStatus } from "@/components/ExpiryLabel/ExpiryL
 import { IconButton } from "@/components/IconButton/IconButton";
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
 import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
-import { MainHeader } from "@/components/MainHeader/MainHeader";
 import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { Snackbar, SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
@@ -37,15 +36,14 @@ import {
   type StorageCode,
   STORAGES,
 } from "@/lib/ingredients";
-import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
 import {
   type FridgeIngredientItem,
   useConsumeIngredientMutation,
   useIngredientsQuery,
   useIngredientSummaryQuery,
 } from "@/lib/queries/ingredients";
-import { useNoticeBarQuery } from "@/lib/queries/notifications";
 
+import { TabScreenHeader } from "../../../../_components/TabScreenHeader/TabScreenHeader";
 import {
   type FridgeIngredient,
   type FridgeNotice,
@@ -175,8 +173,6 @@ export function FridgeContainer({
 }: FridgeContainerProps) {
   const [localIngredients, setIngredients] = useState(initialIngredients ?? []);
   // 알림 띠는 재료 목록·요약과 따로 받는다. 요약이 실패해도 띠는 기본 문구로 그린다
-  const noticeBar = useNoticeBarQuery({ enabled: notice === undefined && !loadingOnly });
-  const bannerNotice = notice ?? noticeBar.notice;
   const toast = useTimedToast<FridgeToast>(initialToast ?? null);
   // 커스텀 재료에 담은 뒤 스낵바. 값은 바구니에 든 재료 수
   const basketSnackbar = useTimedToast<number>(null, SNACKBAR_VISIBLE_MS);
@@ -346,13 +342,7 @@ export function FridgeContainer({
 
   return (
     <>
-      <MainHeader
-        tabs={MAIN_TABS}
-        activeHref={LIST_PATH}
-        settingsHref={SETTINGS_HREF}
-        notice={bannerNotice && { ...bannerNotice, href: NOTIFICATIONS_HREF }}
-        isNoticeLoading={loadingOnly || noticeBar.isLoading}
-      />
+      <TabScreenHeader activeHref={LIST_PATH} notice={notice} isNoticeLoading={loadingOnly} />
       <main className={styles.main} aria-busy={showSkeleton || undefined}>
         <FridgeHero
           total={total}

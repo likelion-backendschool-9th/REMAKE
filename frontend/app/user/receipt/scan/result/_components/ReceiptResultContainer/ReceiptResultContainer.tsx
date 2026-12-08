@@ -16,15 +16,15 @@ import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { useHasTestSession } from "@/hooks/useHasTestSession";
 import { todayInKst } from "@/lib/dayjs";
 import { formatWon } from "@/lib/format";
-import { formatAmount, getCategoryImage, getStorage } from "@/lib/ingredients";
+import { formatAmount, getIngredientImage, getStorage } from "@/lib/ingredients";
 
 import { StoreBadge } from "../../../../_components/StoreBadge/StoreBadge";
 import {
   applyScanInfoEdit,
-  EXPIRY_NOTICE,
   formatScanPurchase,
   getExpiry,
   needsQuantityConfirmation,
+  RESULT_NOTICE,
   SCAN_ITEM_NEW_PATH,
   SCAN_PATH,
   type ScanInfoEdit,
@@ -314,7 +314,7 @@ function ResultItems({
             <li key={index}>
               <IngredientRow
                 name={item.name}
-                imageSrc={getCategoryImage(item.categoryCode)}
+                imageSrc={getIngredientImage(item.categoryCode, item.imageUrl)}
                 imageFrame="square"
                 description={
                   <>
@@ -342,7 +342,9 @@ function ResultItems({
           );
         })}
       </ul>
-      <p className={styles.notice}>{EXPIRY_NOTICE}</p>
+      <InfoBox variant="section" className={styles.notice}>
+        {RESULT_NOTICE}
+      </InfoBox>
     </>
   );
 }

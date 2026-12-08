@@ -31,4 +31,20 @@ export const SAMPLE_FILLED_DRAFT: IngredientDraft = {
   price: null,
   amount: 1,
   unit: "BUNCH",
+  unitSource: "CATALOG",
+};
+
+/**
+ * 사전에 없어 기본값 개로 정한 재료(unitSource=DEFAULT, #642). 재료 추가 수량 시트에 단위 칩이 보인다.
+ * 수량은 아직 쓰지 않았다(냉장고 재료 추가는 빈 칸으로 시작)
+ */
+export const SAMPLE_DEFAULT_UNIT_DRAFT: IngredientDraft = {
+  name: "트러플오일",
+  categoryCode: "SEASONING",
+  storage: "PANTRY",
+  expirationDate: "2027-06-30",
+  price: null,
+  amount: 0,
+  unit: "EA",
+  unitSource: "DEFAULT",
 };

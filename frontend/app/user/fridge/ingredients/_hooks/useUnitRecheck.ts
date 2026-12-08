@@ -2,11 +2,11 @@
 
 import { type Dispatch, type SetStateAction, useState } from "react";
 
-import { hasSameUnitSource, type IngredientDraft } from "@/lib/ingredient-form";
+import { hasSameUnitSource, type IngredientDraft, type UnitSource } from "@/lib/ingredient-form";
 import type { FridgeUnit } from "@/lib/ingredients";
 
-/** 다시 받은 서버 단위와, 수량을 비워 다시 입력받을지 */
-export type UnitRecheckResult = { unit: FridgeUnit; clearAmount: boolean };
+/** 다시 받은 서버 단위(와 출처, 재료 추가만), 수량을 비워 다시 입력받을지 */
+export type UnitRecheckResult = { unit: FridgeUnit; unitSource?: UnitSource; clearAmount: boolean };
 
 /**
  * 저장이 단위 변경으로 거절됐을 때(#607) 서버 단위를 다시 받아 입력에 넣는다. 재료 추가(p2.2)·수정(p2.1)이 같이 쓴다.
@@ -33,7 +33,12 @@ export function useUnitRecheck(setDraft: Dispatch<SetStateAction<IngredientDraft
       const result = await lookup();
       setDraft((current) =>
         hasSameUnitSource(current, sent)
-          ? { ...current, unit: result.unit, ...(result.clearAmount && { amount: 0 }) }
+          ? {
+              ...current,
+              unit: result.unit,
+              ...(result.unitSource && { unitSource: result.unitSource }),
+              ...(result.clearAmount && { amount: 0 }),
+            }
           : restoreSentUnit(current),
       );
       return result;

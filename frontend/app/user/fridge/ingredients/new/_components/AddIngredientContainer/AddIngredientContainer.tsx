@@ -37,7 +37,7 @@ type AddIngredientContainerProps = {
   live?: boolean;
   /** 처음 값. 미리보기용, 기본 빈 값(피그마 p2.2-재료 추가) */
   initialDraft?: IngredientDraft;
-  /** 처음부터 열어 둘 값 시트. 미리보기용 */
+  /** 처음부터 열어 둘 값 시트. 실제 화면은 재료명 시트로 들어온다(page.tsx) */
   initialSheet?: IngredientSheet | null;
 };
 
@@ -61,7 +61,8 @@ function toCreateBody(draft: IngredientDraft): CreateIngredientBody | null {
 
 /**
  * p2.2 재료 추가. 가격을 뺀 값을 모두 채우면 "재료 추가" 버튼이 켜진다.
- * 재료명이나 카테고리를 바꾸면 서버가 정한 단위를 다시 받고(API 14), 저장하면(API 15) 냉장고로 돌아간다.
+ * 재료명 시트를 연 채로 들어온다. 재료명을 확인하면 서버가 정한 단위(API 14)를 받을 때까지 시트 버튼이 로딩이고,
+ * 받으면 시트가 닫히고 수량 시트에서 수량을 쓸 수 있다(수량은 빈 칸으로 시작). 카테고리를 바꿔도 단위를 다시 받고, 저장하면(API 15) 냉장고로 돌아간다.
  * 상태: 빈 값(버튼 꺼짐) / 모두 채움 / 값 시트(재료명·카테고리·보관 위치·소비 기한·가격) / 저장 중(버튼 꺼짐) / 저장·단위 조회 실패 토스트.
  * 화면을 연 뒤 사전 단위가 바뀌어 저장이 거절되면(#607) 단위를 다시 받아 바꾸고(받는 동안 입력을 막음), 단위가 바뀌었으면 수량을 비워
  * 다시 입력하라고 알린다. 다른 입력은 그대로다.
@@ -117,8 +118,8 @@ export function AddIngredientContainer({
   // 팩이 g로 바뀌면 숫자(1팩 → 1g)도 뜻이 달라져 그대로 저장하면 틀린 값이 된다. 다시 입력해야 버튼이 켜진다
   const recheckUnit = (sent: IngredientDraft) =>
     unitRecheck.recheck(sent, async () => {
-      const unit = await resolveFreshUnit(sent.name.trim(), sent.categoryCode);
-      return { unit, clearAmount: unit !== sent.unit };
+      const { unit, unitSource } = await resolveFreshUnit(sent.name.trim(), sent.categoryCode);
+      return { unit, unitSource, clearAmount: unit !== sent.unit };
     });
 
   const handleSubmit = () => {
@@ -166,6 +167,9 @@ export function AddIngredientContainer({
             onUnitError={(error) => {
               if (formKey === activeFormKey.current) showError(error);
             }}
+            waitForUnitOnName
+            fillAmountOnUnit={false}
+            unitChoice
           />
         </fieldset>
       </main>

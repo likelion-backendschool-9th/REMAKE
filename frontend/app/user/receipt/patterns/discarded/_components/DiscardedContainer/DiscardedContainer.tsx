@@ -14,7 +14,7 @@ import { useIsClient } from "@/hooks/useIsClient";
 import { todayInKst } from "@/lib/dayjs";
 import { getErrorMessage } from "@/lib/error-messages";
 import { formatMonthDay, formatWon } from "@/lib/format";
-import { getCategoryImage } from "@/lib/ingredients";
+import { getIngredientImage } from "@/lib/ingredients";
 import { useDiscardedItemsQuery } from "@/lib/queries/expenses";
 
 import { type DiscardedMonth, patternMonths } from "../../../_lib/patterns";
@@ -120,7 +120,7 @@ export function DiscardedContainer({
                   <li key={index}>
                     <IngredientRow
                       name={item.name}
-                      imageSrc={getCategoryImage(item.categoryCode)}
+                      imageSrc={getIngredientImage(item.categoryCode, item.imageUrl)}
                       imageFrame="square"
                       description={`${formatMonthDay(item.discardedOn)} 버림`}
                       trailing={

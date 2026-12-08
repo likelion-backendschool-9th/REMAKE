@@ -721,6 +721,26 @@ export interface paths {
         patch: operations["updateProfile"];
         trace?: never;
     };
+    "/api/v1/user/notifications/{notificationId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 알림 한 건 읽음 처리
+         * @description 로그인한 회원의 미읽음 알림 한 건만 읽음 처리합니다. 같은 요청을 반복해도 최초 읽음 시각을 유지합니다.
+         */
+        patch: operations["markRead"];
+        trace?: never;
+    };
     "/api/v1/user/ingredients/{id}": {
         parameters: {
             query?: never;
@@ -1016,7 +1036,7 @@ export interface paths {
         };
         /**
          * 알림 목록
-         * @description 최근 것부터. 첫 페이지는 방문 시각까지 도착한 알림을 읽음 처리합니다. 다음 페이지에 같은 openedAt을 보내면 각 항목의 read는 그 방문 전 읽음 여부를 나타냅니다.
+         * @description 최근 것부터 조회하며 읽음 상태를 바꾸지 않습니다. 같은 openedAt으로 방문 중 도착한 알림을 제외합니다.
          */
         get: operations["list_3"];
         put?: never;
@@ -1119,7 +1139,7 @@ export interface paths {
         };
         /**
          * 재료명에 맞는 단위
-         * @description 재료명(필수)과 카테고리(선택)로 단위를 알려 줍니다. 재료 저장과 같은 규칙입니다. 카테고리를 넣으면 저장될 단위와 같고, 없으면 사전 이름과 정확히 같을 때만 사전 단위, 아니면 EA입니다. 이름이나 카테고리가 바뀌면 다시 부릅니다. unitSource는 사전에서 찾은 단위면 CATALOG, 사전에 없어 기본값 EA로 정했으면 DEFAULT입니다.
+         * @description 재료명(필수)과 카테고리(선택)로 단위를 알려 줍니다. 재료 저장과 같은 규칙입니다. 카테고리를 넣으면 저장될 단위와 같고, 없으면 사전 이름과 정확히 같을 때만 사전 단위, 아니면 EA입니다. 이름이나 카테고리가 바뀌면 다시 부릅니다. unitSource는 사전에서 찾은 단위면 CATALOG, 사전에 없어 기본값 EA로 정했으면 DEFAULT입니다. imageUrl은 사전 이름과 정확히 같을 때 그 재료 이미지(등록하면 저장될 이미지)이고, 아니면 null이라 화면이 카테고리 이미지를 씁니다.
          */
         get: operations["getUnit"];
         put?: never;
@@ -1714,6 +1734,7 @@ export interface components {
             requiresQuantityConfirmation: boolean;
             /** @enum {string} */
             categoryCode: "VEGETABLE" | "FRUIT" | "MEAT" | "SEAFOOD" | "DAIRY_EGG" | "GRAIN" | "BEAN_TOFU" | "PROCESSED" | "SIDE_DISH" | "SEASONING" | "BEVERAGE" | "ETC";
+            imageUrl: string;
             /** @enum {string} */
             storage: "FRIDGE" | "FREEZER" | "PANTRY";
             /** Format: date */
@@ -1936,7 +1957,7 @@ export interface components {
             storage?: "FRIDGE" | "FREEZER" | "PANTRY";
             /** Format: date */
             expirationDate?: string;
-            /** @description 사용·폐기한 적이 없는 재료만 고칠 수 있습니다. 단위는 받지 않고, 이름이나 카테고리를 바꾸면 서버가 단위를 다시 정합니다. */
+            /** @description 사용·폐기한 적이 없는 재료는 남은 양과 처음 등록량을 함께 고칩니다(입력 실수 정정). 기록이 있는 재료는 남은 양만 지금보다 줄일 수 있고, 지금보다 크면 INVALID_INPUT과 fieldErrors.amount로 거절합니다(#609). 0은 fieldErrors.amount입니다. 단위는 받지 않고, 이름이나 카테고리를 바꾸면 서버가 단위를 다시 정합니다. */
             amount?: number;
             /**
              * @description 화면이 수량과 함께 보여 준 단위. 이름이나 카테고리를 바꿀 때는 필수이고, 없으면 INVALID_INPUT과 fieldErrors.confirmedUnit으로 거절합니다. 이름·카테고리를 바꿔 서버가 다시 정한 단위와 다르면 같은 필드로 거절하고 아무것도 바꾸지 않습니다. 사전에 없는 재료(unitSource=DEFAULT)도 수정에서는 단위를 고를 수 없습니다(#642, 고르는 것은 재료 추가·영수증 등록 때만). 그 밖의 수정에서는 보내지 않으면 확인하지 않습니다.
@@ -2220,7 +2241,7 @@ export interface components {
              * @description MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED일 때만. 그 외 null
              */
             mealPlanId?: number | null;
-            /** @description 알림 화면을 열기 전에 이미 읽은 알림이면 true */
+            /** @description 읽은 알림이면 true */
             read: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -2327,6 +2348,7 @@ export interface components {
             unit: "G" | "KG" | "ML" | "L" | "EA" | "PACK" | "BUNCH" | "PIECE" | "SHEET";
             /** @enum {string} */
             unitSource: "CATALOG" | "DEFAULT";
+            imageUrl?: string | null;
         };
         IngredientCategoryResponse: {
             /** Format: int64 */
@@ -2364,6 +2386,7 @@ export interface components {
             name: string;
             /** @enum {string} */
             categoryCode: "VEGETABLE" | "FRUIT" | "MEAT" | "SEAFOOD" | "DAIRY_EGG" | "GRAIN" | "BEAN_TOFU" | "PROCESSED" | "SIDE_DISH" | "SEASONING" | "BEVERAGE" | "ETC";
+            imageUrl: string;
             /** Format: date */
             discardedOn: string;
             /** Format: int64 */
@@ -4507,6 +4530,42 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ProfileResponse"];
                 };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    markRead: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 클라이언트 플랫폼 */
+                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
+                /** @description 앱 버전 */
+                "X-App-Version"?: string;
+                /** @description 현재 화면 코드 */
+                "X-Screen"?: string;
+            };
+            path: {
+                notificationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description 오류 응답 */
             default: {

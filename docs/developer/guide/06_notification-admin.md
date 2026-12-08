@@ -23,11 +23,11 @@
 | 항목 | 규칙 | 상태 |
 | --- | --- | --- |
 | 알림 종류 | 소비기한 임박(EXPIRY_SOON), 기한 지난 재료(EXPIRED), 식단표 완성(MEAL_PLAN_COMPLETED), 식단표 생성 실패(MEAL_PLAN_FAILED) 네 가지 | 확정 |
-| 알림 문구 | "OO의 소비기한이 얼마 남지 않았어요. 제품의 포장지에서 사용 기한을 확인해 주세요", "기한이 지난 재료 N개가 있어요. 냉장고를 확인해 주세요". 식단표(05): "11월 24일부터 5일치 식단표가 완성됐어요"(제안), "식단표를 만들지 못했어요. 잠시 후 다시 만들어 주세요. 생성 횟수는 차감되지 않았어요", "냉장고 재료가 부족해 식단표를 만들지 못했어요. 생성 횟수는 차감되지 않았어요" | 확정 / 완성 문구는 제안 |
+| 알림 문구 | "OO의 소비기한이 얼마 남지 않았어요. 제품의 포장지에서 사용 기한을 확인해 주세요", "기한이 지난 재료 N개가 있어요. 냉장고를 확인해 주세요". 식단표(05): "11월 24일부터 5일 치 식단표가 완성됐어요"(제안), "식단표를 만들지 못했어요. 잠시 후 다시 만들어 주세요. 생성 횟수는 차감되지 않았어요", "냉장고 재료가 부족해 식단표를 만들지 못했어요. 생성 횟수는 차감되지 않았어요" | 확정 / 완성 문구는 제안 |
 | 채널 | 앱 안에서만(상단 알림 띠·알림 화면). 기기 푸시 없음 | 확정 |
-| 알림 띠 | 모든 탭 화면 상단에 최신 알림 문구 + 안 읽은 개수 빨간 숫자. 안 읽은 알림이 2건 이상이면 최신 최대 5건을 세로 페이드로 순환(API 43 `unreadMessages`). 식단표 생성 감시는 같은 요약의 `latestId`/`latestType`/`latestMealPlanId`로 완성·실패를 판정. 누르면 알림 화면 | 확정 |
-| 알림 화면 | 오늘·1일 전·2일 전 묶음. 소비기한 알림 항목은 누르는 동작 없음. 식단표 완성 알림은 p5에서 그 식단표 시작일, 실패 알림은 식단표 생성 설정 화면으로 이동. 이번에 열기 전에 이미 읽은 알림(API 44 `read`)은 점·글자를 회색(text/disabled)으로, 안 읽은 알림은 진하게(2026-12-06 사용자 결정, 피그마 p6-알람) | 확정 |
-| 읽음 처리 | 첫 페이지를 열면 그 시점까지 도착한 알림을 모두 읽음으로 처리. 다음 페이지는 같은 방문 기준으로 조회만 함. 개별 읽음·모두 읽음 버튼 없음 | 확정 |
+| 알림 띠 | 모든 탭 상단에 안 읽은 문구와 개수를 표시. 2건 이상이면 최신 최대 5건을 세로 페이드로 순환(API 43 `unreadMessages`), 0건이면 최신 알림 문구를 표시. 식단표 생성 감시는 읽음 여부와 관계없이 최신 알림의 `latestId`/`latestType`/`latestMealPlanId`로 완성·실패를 판정. 누르면 알림 화면 | 확정 |
+| 알림 화면 | 오늘·1일 전·2일 전 묶음. 소비기한 알림을 눌러도 목록에 머묾. 식단표 완성 알림은 p5의 식단표 시작일, 실패 알림은 생성 설정으로 이동. 읽은 알림은 점·글자를 회색(text/disabled)으로, 안 읽은 알림은 진하게 표시(피그마 p6-알람) | 확정 |
+| 읽음 처리 | 목록 조회는 읽음 상태를 유지하고, 누른 미읽음 알림 한 건만 처리. 목록을 다시 열었을 때 아직 확인하지 않은 알림을 구분할 수 있도록 변경(2026-12-07 사용자 결정, [PR #652](https://github.com/likelion-backendschool-9th/REMAKE/pull/652)) | 확정 |
 | 빈 화면 | 알림 0건: "현재 알림이 없어요" (p6-알람-빈 리스트) | 확정 |
 | 임박 기준 | 소비기한이 오늘~3일 뒤(D-3~D-DAY)인 재료는 그동안 매일 재료마다 한 건. 냉장고 화면에서 D-DAY는 "위험"이지만 알림은 "임박"(의도한 차이) | 확정 |
 | 기한 지남 | 기한 지난 재료는 하루 한 건으로 묶어 개수로 알림. 기한 지남 이벤트는 처음 찾았을 때 한 번 | 확정 |
@@ -65,8 +65,9 @@
 
 | 번호 | 메서드 | 경로 | 설명 | 요청 | 응답 | 관련 테이블 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 43 | GET | `/user/notifications/summary` | 가장 최근 알림(id·문구·type·완성·실패 시 mealPlanId), 안 읽은 수, 안 읽은 문구 최대 5건(띠 페이드·식단표 감시용) | `-` | `200 { latestId, latestMessage, latestType, latestMealPlanId, unreadCount, unreadMessages: string[] }` (`latestMealPlanId`는 `MEAL_PLAN_COMPLETED`·`MEAL_PLAN_FAILED`) | notifications |
-| 44 | GET | `/user/notifications` | 알림 목록(최근 것부터). 종류 EXPIRY_SOON·EXPIRED·MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED. 소비기한 알림은 누르는 동작 없음, 식단표 완성은 p5 시작일(`mealPlanId`), 실패는 생성 설정 화면. 첫 페이지는 `openedAt`까지의 알림을 읽음 처리하고, 후속 페이지는 조회만 한다. 모든 페이지의 `read`는 `openedAt` 전에 읽었는지를 나타낸다(#635) | `?page=0&size=20`. 후속 페이지는 첫 응답의 `openedAt`을 소수 초까지 그대로 전달 | `200 { content: [{ id, type, message, mealPlanId, read, createdAt }], page, size, totalElements, hasNext, openedAt }`(`mealPlanId`는 MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED, 나머지는 null) | notifications |
+| 43 | GET | `/user/notifications/summary` | 읽음 여부와 관계없이 가장 최근 알림(id·문구·type·완성·실패 시 mealPlanId), 안 읽은 수, 안 읽은 문구 최대 5건(띠 페이드·식단표 감시용) | `-` | `200 { latestId, latestMessage, latestType, latestMealPlanId, unreadCount, unreadMessages: string[] }` (`latestMealPlanId`는 `MEAL_PLAN_COMPLETED`·`MEAL_PLAN_FAILED`) | notifications |
+| 44 | GET | `/user/notifications` | 알림 목록(최근 것부터). 모든 페이지에서 현재 저장된 `read`를 반환하고 읽음 상태를 유지한다 | `?page=0&size=20`. 후속 페이지는 첫 응답의 `openedAt`을 소수 초까지 그대로 전달 | `200 { content: [{ id, type, message, mealPlanId, read, createdAt }], page, size, totalElements, hasNext, openedAt }`(`mealPlanId`는 MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED, 나머지는 null) | notifications |
+| 44a | PATCH | `/user/notifications/{notificationId}/read` | 본인의 미읽음 알림 한 건을 읽음 처리한다. 반복 요청은 최초 읽음 시각을 유지한다 | `-` | `204`(조건에 맞는 알림이 없어도 동일) | notifications |
 
 기기 푸시가 없어 푸시 구독 API는 없어요.
 
@@ -94,7 +95,7 @@
 - 알림 받기를 끈 회원(`users.notification_enabled = false`)은 소비기한 알림을 만들지 않아요. 식단표 완성·실패 알림은 끈 회원에게도 만들어요.
 - 식단표 알림은 05의 생성 작업이 끝날 때 만들어요. 완성 알림은 `notifications.meal_plan_id`에 식단표를 연결하고, 누르면 p5에서 그 식단표 시작일을 열어요. 실패 알림은 식단표 생성 설정 화면으로 가요. `notification_sent`(E66)는 식단표 알림에도 보내요(`notification_type` `meal_plan_completed`·`meal_plan_failed`, `batch_count` 1).
 - `ingredient_expired` 이벤트는 기한 지난 재료를 처음 찾았을 때 한 번만 발행해요. `notification_sent`도 이 작업이 발행해요.
-- 알림 목록(API 44)의 첫 페이지를 열면 그때까지 도착한 알림을 모두 읽음으로 바꿔요. 같은 방문에서는 2페이지가 넘어가도 처음 보는 알림은 진하게, 이미 읽었던 알림은 회색으로 보여요. 스크롤 중 도착한 알림은 미읽음으로 남았다가 다음에 열 때 보여요. 소비기한 알림은 누르는 동작이 없고, 식단표 알림은 해당 식단표 화면으로 이동해요.
+- 알림 목록(API 44)을 열거나 스크롤해도 읽음 상태는 유지돼요. 스크롤 중 도착한 알림은 다음에 열 때 보여요. 미읽음 알림을 누르면 API 44a로 선택한 한 건만 읽음 처리해요. 식단표 알림은 읽음 요청이 실패해도 해당 화면으로 이동해요.
 - 30일 지난 알림은 매일 새벽 정리 작업이 지워요.
 - 신고 처리(API 67)는 글 단위예요. 그 글의 PENDING 신고를 모두 DONE으로 하고 `result`·`handled_by`·`handled_at`을 기록해요. VIOLATION이면 `shared_recipes.status = HIDDEN`, DELETED면 `DELETED`이고 둘 다 `user_sanctions`에 다음 단계 한 행(1차 SHARE_BAN 7일·2차 SHARE_BAN 30일·3차 ACCOUNT_BAN 30일·4차 ACCOUNT_BAN 영구)을 넣어요. ACCOUNT_BAN이 적용되면 미종료 구독도 같은 처리에서 즉시 종료해요(#547). 결제 후 7일·혜택 미사용이면 토스 취소·E89만 남기고, 아니면 ENDED·`billing_key` 비움·`users.plan` BASIC·E88 `end_reason`=`account_banned`예요. NO_ISSUE면 글·제재 그대로예요. 대기 신고가 없으면 409 `REPORT_ALREADY_HANDLED`예요.
 - 생성 횟수 조정(API 70)은 늘리면 ADMIN_ADJUST 행(`remaining` = `amount`, 한 달 유효)을 만들어요. 줄이면 `amount` 음수·`remaining` 0 행을 남기고, 남은 보상 행에서 기한 가까운 것부터 빼요(남은 보상보다 많이 줄일 수 없음). `delta` 0·잔여 초과 감소는 `INVALID_INPUT`(400)이에요(#481). 계정 정지(유효한 ACCOUNT_BAN)·탈퇴(`deleted_at`) 회원은 `QUOTA_ADJUST_NOT_ALLOWED`(403)이에요(#482). `FORBIDDEN`은 비 ADMIN이 `/api/v1/admin/**`에 들어올 때만 써요.
@@ -117,13 +118,13 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | E66 | `notification_sent` | 소비기한 알림 작업이나 식단표 생성 작업(05)이 앱 안 알림을 만들었을 때(알림 1건당 1건) | notification_type, batch_count | BE | P0 | 서버 정기 작업 소비기한 알림(API 정의서 5장) |
 | E67 | `notification_banner_clicked` | 상단 알림 띠를 눌러 알림 화면으로 갈 때 | unread_count | FE | P0 | 56 POST /user/events(프론트 전송) |
-| E68 | `notification_list_viewed` | 알림 화면이 열릴 때(열면 모두 읽음) | unread_count | FE | P1 | 56 POST /user/events(프론트 전송) |
+| E68 | `notification_list_viewed` | 알림 화면이 열릴 때 | unread_count | FE | P1 | 56 POST /user/events(프론트 전송) |
 
 ## 체크리스트
 
 - [ ] 오전 9시 작업: 임박은 재료마다, 기한 지남은 하루 한 건
 - [ ] 알림 끈 회원 제외
-- [ ] 목록 조회로 모두 읽음, 알림 띠 안 읽은 수
+- [ ] 목록 조회에서 읽음 상태 유지, 개별 읽음 처리와 알림 띠 안 읽은 수
 - [ ] 30일 지난 알림 정리
 - [ ] 식단표 완성·실패 알림(05 생성 작업이 만듦, 알림 끔과 관계없음)
 - [ ] 어드민 권한: `/api/v1/admin/**`는 ADMIN만, 아니면 403 `FORBIDDEN`

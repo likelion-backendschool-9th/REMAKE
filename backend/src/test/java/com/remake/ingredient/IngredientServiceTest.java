@@ -176,7 +176,7 @@ class IngredientServiceTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 수량을_고치면_처음_양도_바뀌고_사용한_재료는_거부한다() {
+	void 수량을_고치면_처음_양도_바뀌고_사용한_재료는_남은_양보다_크게_못_고친다() {
 		Long id = createMilk(owner, null);
 
 		updateUseCase.updateIngredient(new UpdateIngredientCommand(owner, id, null, null, null, null, null,
@@ -186,7 +186,7 @@ class IngredientServiceTest extends IntegrationTestSupport {
 		assertThat(jdbcTemplate.queryForObject("SELECT initial_amount FROM ingredients WHERE id = ?",
 				java.math.BigDecimal.class, id)).isEqualByComparingTo("5");
 
-		// 쓰거나 버린 기록이 생기면 수량을 고칠 수 없다.
+		// 쓰거나 버린 기록이 생기면 지금 남은 양(2)보다 크게 고칠 수 없고, 처음 양은 그대로다(#609)
 		jdbcTemplate.update("UPDATE ingredients SET amount = 2 WHERE id = ?", id);
 		jdbcTemplate.update("""
 				INSERT INTO ingredient_logs (user_id, ingredient_id, category_id, type, name, amount, unit, created_at)

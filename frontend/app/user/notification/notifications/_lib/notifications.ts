@@ -1,5 +1,5 @@
 // 알림 화면(p6) 값. 모양은 API 44(GET /user/notifications) 응답 content 한 줄을 따랐다.
-// 화면은 _lib/queries.ts로 API 44 첫 페이지(20개)를 받는다. hasNext면 이어 불러오기는 아직 없다(후속).
+// 화면은 _lib/queries.ts에서 API 44 응답을 20개씩 이어 받는다.
 
 import type { components } from "@/lib/api/schema";
 import { dayjs } from "@/lib/dayjs";
@@ -15,7 +15,7 @@ export type NotificationItem = {
   message: string;
   /** MEAL_PLAN_COMPLETED만 있음 */
   mealPlanId: number | null;
-  /** 이번에 목록을 열기 전에 이미 읽은 알림. 흐린 글자(text/disabled)로 보인다 */
+  /** 읽은 알림. 흐린 글자(text/disabled)로 보인다 */
   read: boolean;
   /** ISO 날짜·시각 */
   createdAt: string;
@@ -50,7 +50,7 @@ export function groupByDay(items: readonly NotificationItem[], now: Date): Notif
 }
 
 /**
- * 누르면 갈 곳(domain-rules 6). 소비기한 알림은 누르는 동작이 없다.
+ * 누르면 갈 곳(domain-rules 6). 소비기한 알림은 읽음 처리만 한다.
  * 식단표 완성은 p5에서 그 식단표 시작일, 실패는 식단표 생성 설정.
  * p5는 ?mealPlanId=로 지난달~다다음달 달력에서 그 식단표를 찾아 시작일을 연다(못 찾으면 오늘).
  */
@@ -75,7 +75,7 @@ export function createSampleNotifications(now: Date): NotificationItem[] {
       id: 8,
       type: "MEAL_PLAN_COMPLETED",
       message:
-        "11월 24일부터 3일치 식단표가 완성됐어요. 재료가 부족해 3일치만 만들었어요. 부족한 재료 4개를 장바구니에 담았어요",
+        "11월 24일부터 3일 치 식단표가 완성됐어요. 재료가 부족해 3일 치만 만들었어요. 부족한 재료 4개를 장바구니에 담았어요",
       mealPlanId: 13,
       read: false,
       createdAt: at(0, 10),
@@ -83,7 +83,7 @@ export function createSampleNotifications(now: Date): NotificationItem[] {
     {
       id: 7,
       type: "MEAL_PLAN_COMPLETED",
-      message: "11월 24일부터 5일치 식단표가 완성됐어요",
+      message: "11월 24일부터 5일 치 식단표가 완성됐어요",
       mealPlanId: 12,
       read: false,
       createdAt: at(0, 9),

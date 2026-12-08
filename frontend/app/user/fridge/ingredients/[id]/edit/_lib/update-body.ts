@@ -5,8 +5,12 @@ import type { ClientEventProperties } from "@/lib/events";
 import type { IngredientDetail, IngredientDraft } from "@/lib/ingredient-form";
 import type { IngredientDetailData, UpdateIngredientBody } from "@/lib/queries/ingredients";
 
-/** 수량이 사용·폐기 기록 때문에 거절됐을 때 보이는 문구(서버 오류 code는 INVALID_INPUT) */
-export const AMOUNT_LOCKED_MESSAGE = "사용하거나 버린 기록이 있는 재료는 수량을 고칠 수 없어요";
+/**
+ * 사용·폐기 기록이 있는 재료의 남은 양을 지금보다 크게 고쳐 거절됐을 때 보이는 문구(#609).
+ * 서버는 INVALID_INPUT + fieldErrors.amount로 거절한다(다른 입력 오류와 칸으로 구분, #394)
+ */
+export const REMAINING_ONLY_MESSAGE =
+  "사용하거나 버린 기록이 있는 재료는 남은 양을 줄이는 것만 할 수 있어요. 새로 산 재료는 새로 추가해 주세요";
 
 type EditField = ClientEventProperties["ingredient_edited"]["edit_field"];
 

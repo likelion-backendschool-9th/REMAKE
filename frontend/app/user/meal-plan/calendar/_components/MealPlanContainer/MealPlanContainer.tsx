@@ -13,7 +13,6 @@ import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { IconButton } from "@/components/IconButton/IconButton";
 import { InputSheet } from "@/components/InputSheet/InputSheet";
 import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
-import { MainHeader } from "@/components/MainHeader/MainHeader";
 import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { Snackbar, SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
@@ -25,7 +24,7 @@ import { isApiError } from "@/lib/api/errors";
 import { dayjs, todayInKst } from "@/lib/dayjs";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
-import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF, SUBSCRIPTION_HREF } from "@/lib/navigation";
+import { SUBSCRIPTION_HREF } from "@/lib/navigation";
 import {
   useDeleteMealSlotMutation,
   useMealPlanCalendarQueries,
@@ -33,10 +32,10 @@ import {
   useMealPlanDayQuery,
   useReplaceMealSlotMutation,
 } from "@/lib/queries/meal-plans";
-import { useNoticeBarQuery } from "@/lib/queries/notifications";
 import { useProfileQuery } from "@/lib/queries/profile";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
+import { TabScreenHeader } from "../../../../_components/TabScreenHeader/TabScreenHeader";
 import { MealPlanQuotaNotice } from "../../../_components/MealPlanQuotaNotice/MealPlanQuotaNotice";
 import { MEAL_PLAN_FAIL_NOTICE, MEAL_PLAN_SETUP_PATH } from "../../../_lib/meal-plan";
 import {
@@ -157,17 +156,9 @@ export function MealPlanContainer({
   focusMealPlanId = null,
   ...rest
 }: MealPlanContainerProps) {
-  const noticeBar = useNoticeBarQuery({ enabled: notice === undefined });
-  const bannerNotice = notice ?? noticeBar.notice;
   return (
     <>
-      <MainHeader
-        tabs={MAIN_TABS}
-        activeHref={CALENDAR_PATH}
-        settingsHref={SETTINGS_HREF}
-        notice={bannerNotice && { ...bannerNotice, href: NOTIFICATIONS_HREF }}
-        isNoticeLoading={noticeBar.isLoading}
-      />
+      <TabScreenHeader activeHref={CALENDAR_PATH} notice={notice} />
       {live ? (
         <LiveMealPlan focusMealPlanId={focusMealPlanId} {...rest} />
       ) : calendar ? (

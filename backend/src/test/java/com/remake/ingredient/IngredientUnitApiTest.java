@@ -46,6 +46,20 @@ class IngredientUnitApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 사전_이름과_정확히_같을_때만_재료_이미지를_준다() throws Exception {
+		// 등록(#542)과 같이 앞뒤 공백만 빼고 정확히 같아야 한다. 아니면 null이라 화면이 카테고리 이미지를 쓴다
+		mockMvc.perform(login(get(URL).param("name", " 대파 ")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.imageUrl").value("/images/ingredients/green_onion.webp"));
+		mockMvc.perform(login(get(URL).param("name", "유기농 우유").param("categoryCode", "DAIRY_EGG")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.imageUrl").doesNotExist());
+		mockMvc.perform(login(get(URL).param("name", "없는재료이름")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.imageUrl").doesNotExist());
+	}
+
+	@Test
 	void 사전에_없는_이름은_EA다() throws Exception {
 		mockMvc.perform(login(get(URL).param("name", "없는재료이름")))
 				.andExpect(status().isOk())

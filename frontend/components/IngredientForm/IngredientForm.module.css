@@ -14,11 +14,6 @@
   padding: 1.5rem 0.3125rem 1.4375rem;
 }
 
-/* 수량 행: 스테퍼(24)가 있어 위 20·아래 19 */
-.amountRow {
-  padding: 1.25rem 0.3125rem 1.1875rem;
-}
-
 .card > :last-child {
   border-bottom: 0;
 }

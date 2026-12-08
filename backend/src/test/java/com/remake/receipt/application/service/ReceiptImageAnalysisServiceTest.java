@@ -65,7 +65,8 @@ class ReceiptImageAnalysisServiceTest {
 	@Test
 	void 같은_OCR_출력에서_판매처와_구매일과_품목을_읽는다() {
 		byte[] image = {1, 2, 3};
-		entries.put("우유", new IngredientCatalogItem(1L, 2L, "우유", IngredientUnit.PACK, 7, false));
+		entries.put("우유", new IngredientCatalogItem(1L, 2L, "우유", IngredientUnit.PACK, 7, false,
+				"/images/ingredients/milk.webp"));
 
 		when(categories.getIngredientCategory(2L)).thenReturn(new IngredientCategory(2L,
 				IngredientCategoryCode.DAIRY_EGG, "유제품·달걀", null, StorageLocation.FRIDGE, 6));
@@ -88,6 +89,8 @@ class ReceiptImageAnalysisServiceTest {
 			assertThat(item.source().name()).isEqualTo("우유");
 			assertThat(item.source().totalPrice()).isEqualTo(5000);
 			assertThat(item.unit()).isEqualTo(IngredientUnit.PACK);
+			// 맞춘 사전 재료의 이미지(등록 후 냉장고에 보일 그림)
+			assertThat(item.imageUrl()).isEqualTo("/images/ingredients/milk.webp");
 		});
 		verify(events).track(eq(EventName.RECEIPT_SCAN_SUCCEEDED), eq(Screen.RECEIPT_SCAN),
 				argThat(properties -> properties.keySet().equals(Set.of("item_count", "food_item_count", "duration_ms"))
@@ -106,7 +109,7 @@ class ReceiptImageAnalysisServiceTest {
 		entries.put("유정란", new IngredientCatalogItem(2L, 2L, "유정란", IngredientUnit.EA, 7, false));
 		entries.put("달걀", new IngredientCatalogItem(3L, 2L, "달걀", IngredientUnit.EA, 7, false));
 		when(categories.getIngredientCategory(2L)).thenReturn(new IngredientCategory(2L,
-				IngredientCategoryCode.DAIRY_EGG, "유제품·달걀", null, StorageLocation.FRIDGE, 6));
+				IngredientCategoryCode.DAIRY_EGG, "유제품·달걀", "/images/categories/dairy-egg.png", StorageLocation.FRIDGE, 6));
 		var service = new ReceiptImageAnalysisService((image, timeout) -> """
 				품목명 수량 금액
 				유정란(봉) 1 3,000
@@ -119,6 +122,8 @@ class ReceiptImageAnalysisServiceTest {
 		assertThat(items).extracting(item -> item.source().totalPrice()).containsExactly(3000L, 5000L, 4000L);
 		assertThat(items.get(1).amount()).isEqualByComparingTo("2");
 		assertThat(items.get(2).amount()).isEqualByComparingTo("1");
+		// 사전 재료에 이미지가 없으면 카테고리 이미지
+		assertThat(items).extracting(item -> item.imageUrl()).containsOnly("/images/categories/dairy-egg.png");
 		verify(catalog).getCatalogItemsByNames(List.of("유정란(봉)", "유정란", "달걀"));
 
 		entries.remove("유정란(봉)");
