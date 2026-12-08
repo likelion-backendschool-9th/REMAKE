@@ -1,6 +1,7 @@
 "use client";
 
 import { type CSSProperties, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -20,9 +21,14 @@ import { MAIN_TABS } from "@/lib/navigation";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
 import { RECIPE_QUOTA_EXHAUSTED_SNACKBAR } from "../../_lib/recipe-generation";
-import { QuickRecipeFlow } from "../QuickRecipeFlow/QuickRecipeFlow";
 
 import styles from "./QuickActionFab.module.css";
+
+// "레시피"를 눌렀을 때만 쓰는 확인 모달·생성 흐름이라 탭 화면 첫 로딩에 싣지 않는다(#537)
+const QuickRecipeFlow = dynamic(
+  () => import("../QuickRecipeFlow/QuickRecipeFlow").then((mod) => mod.QuickRecipeFlow),
+  { ssr: false },
+);
 
 type QuickAction = {
   /** 버튼 글자(피그마) */
@@ -101,6 +107,10 @@ function QuickActionMenu({
   // 펼친 화면 주소. 다른 화면으로 가면 주소가 달라져 저절로 닫힌다
   const [openedAt, setOpenedAt] = useState<string | null>(initialOpen ? pathname : null);
   const isOpen = openedAt === pathname;
+  // 닫힌 메뉴 4개의 유리 굴절 지도는 버튼에 손을 댔을 때(올리기·누르기·초점) 만든다. 누르기보다 먼저 와서 펼칠 때는 준비돼 있다.
+  // 처음부터 만들면 숨겨 둔 4개 때문에 탭 화면 첫 로딩이 늦어졌다(#537)
+  const [isGlassArmed, setIsGlassArmed] = useState(initialOpen);
+  const armGlass = () => setIsGlassArmed(true);
   // 빠른 레시피 생성을 시작한 화면 주소. 다른 화면으로 가면(성공해 결과 화면으로 가도) 내려가며 요청을 취소한다
   const [quickRecipeAt, setQuickRecipeAt] = useState<string | null>(null);
   // 오늘 남은 레시피 생성 횟수(API 27). 펼칠 때 받아 두고, 0이면 "레시피"가 모달 대신 토스트를 띄운다(레시피 홈과 같은 문구).
@@ -148,7 +158,13 @@ function QuickActionMenu({
         aria-expanded={isOpen}
         aria-controls={listId}
         data-open={isOpen || undefined}
-        onClick={() => setOpenedAt(isOpen ? null : pathname)}
+        onClick={() => {
+          armGlass();
+          setOpenedAt(isOpen ? null : pathname);
+        }}
+        onPointerEnter={armGlass}
+        onPointerDown={armGlass}
+        onFocus={armGlass}
       >
         {toggleLayers}
         {/* 두 글자 묶음을 겹쳐 두고 바꿔 보인다. 안 보이는 쪽은 버튼 이름에서 뺀다 */}
@@ -182,6 +198,7 @@ function QuickActionMenu({
           >
             <QuickActionItem
               action={action}
+              isGlassEnabled={isGlassArmed}
               onSelect={() => {
                 setOpenedAt(null);
                 if (!("action" in action)) return;
@@ -205,8 +222,19 @@ function QuickActionMenu({
   );
 }
 
-function QuickActionItem({ action, onSelect }: { action: QuickAction; onSelect: () => void }) {
-  const { ref, style, layers } = useLiquidGlass<HTMLElement>(FAB_GLASS);
+function QuickActionItem({
+  action,
+  isGlassEnabled,
+  onSelect,
+}: {
+  action: QuickAction;
+  /** false면 굴절 지도를 아직 만들지 않는다(닫힌 동안 숨겨 둔 항목) */
+  isGlassEnabled: boolean;
+  onSelect: () => void;
+}) {
+  const { ref, style, layers } = useLiquidGlass<HTMLElement>(FAB_GLASS, {
+    enabled: isGlassEnabled,
+  });
   const { Icon } = action;
   const content = (
     <>
