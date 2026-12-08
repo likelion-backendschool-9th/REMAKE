@@ -10,7 +10,7 @@ Korean translation for developers: [`docs/developer/agent-guide.md`](docs/develo
 | Path | Contents | More rules |
 | --- | --- | --- |
 | `backend/` | Spring Boot API server | [`docs/agent/backend-convention.md`](docs/agent/backend-convention.md) (conventions), [`docs/agent/erd.md`](docs/agent/erd.md) (ERD), [`docs/agent/backend-testing.md`](docs/agent/backend-testing.md) (tests) |
-| `frontend/` | Next.js PWA | `frontend/AGENTS.md` (if present) |
+| `frontend/` | Next.js PWA | `frontend/AGENTS.md` (if present), [`docs/agent/frontend-performance.md`](docs/agent/frontend-performance.md) (performance and caching) |
 | `deploy/`, `compose.prod.yml` | Deployment config | [`docs/agent/deployment.md`](docs/agent/deployment.md) |
 | `design/tokens/` | Design token generator (`build_tokens.py`) and its output | [`docs/agent/design-tokens.md`](docs/agent/design-tokens.md) |
 | `docs/agent/` | Docs for AI agents (English) | see §5 |
@@ -189,5 +189,6 @@ Current pairs:
 | `docs/agent/metrics-sql.md` | `docs/developer/metrics-sql.md` |
 | `docs/agent/demo-seed.md` | `docs/developer/demo-seed.md` |
 | `docs/agent/backend-performance-test.md` | `docs/developer/backend-performance-test.md` |
+| `docs/agent/frontend-performance.md` | `docs/developer/frontend-performance.md` |
 
 When you add a new pair, add a row to this table and to the matching table in `docs/developer/agent-guide.md`.

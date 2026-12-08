@@ -112,6 +112,50 @@ class ExpiryNotificationBatchTest extends IntegrationTestSupport {
 		assertThat(expiredEvents).isEqualTo(1);
 	}
 
+	// #696: 기한 지남도 고유 충돌을 예외로 올리지 않고, 다른 회원 알림은 이어 간다
+	@Test
+	void 기한_지남_알림이_다른_서버에_먼저_들어가도_나머지_회원_알림은_저장한다() {
+		Long otherUser = createUser();
+		createIngredient(onUser, "MEAT", "어제고기A", TODAY.minusDays(1));
+		createIngredient(otherUser, "MEAT", "어제고기B", TODAY.minusDays(1));
+
+		TransactionTemplate otherServer = new TransactionTemplate(transactionManager);
+		otherServer.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+		AtomicBoolean raced = new AtomicBoolean();
+		doAnswer(invocation -> {
+			Object exists = invocation.callRealMethod();
+			if (raced.compareAndSet(false, true)) {
+				// 배치가 "오늘 기한 지남 없음"을 읽은 직후, 다른 서버가 같은 회원 알림을 먼저 커밋한다
+				otherServer.executeWithoutResult(status -> jdbcTemplate.update(
+						"INSERT INTO notifications (user_id, type, message, created_at) VALUES (?, 'EXPIRED', '먼저', ?)",
+						onUser, TODAY.atTime(9, 0)));
+			}
+			return exists;
+		}).when(loadNotificationPort).existsExpiredOnDate(eq(onUser), any());
+
+		runExpiryNotificationBatchUseCase.runExpiryNotificationBatch();
+		awaitEventWrites();
+
+		assertThat(raced).isTrue();
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'EXPIRED'", Integer.class, onUser))
+				.isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT message FROM notifications WHERE user_id = ? AND type = 'EXPIRED'", String.class, onUser))
+				.isEqualTo("먼저");
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'EXPIRED'", Integer.class, otherUser))
+				.isEqualTo(1);
+		assertThat(countSent(onUser, "expired")).isZero();
+		assertThat(countSent(otherUser, "expired")).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'ingredient_expired' AND user_id = ?",
+				Integer.class, onUser)).isZero();
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE event_name = 'ingredient_expired' AND user_id = ?",
+				Integer.class, otherUser)).isEqualTo(1);
+	}
+
 	// #631: 배치는 트랜잭션 하나다. 확인과 저장 사이에 저장 직후 알림이 같은 재료를 먼저 커밋해도 그 재료만 건너뛰어야 한다
 	@Test
 	void 배치가_확인한_직후_저장_직후_알림이_먼저_커밋되어도_그_재료만_건너뛰고_나머지_알림은_저장한다() {

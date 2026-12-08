@@ -13,6 +13,7 @@ import { FIRST_PAGE, flattenPages, getNextPageParam, PAGE_SIZE } from "@/lib/api
 import type { components } from "@/lib/api/schema";
 import { env } from "@/lib/env";
 
+import { STALE_TIME } from "./cache-policy";
 import { cartKeys } from "./cart";
 import { type RecipeDetailData, recipeKeys } from "./recipes";
 import { deniedSharedRecipeAccess, type SharedRecipeAccess } from "./shared-recipe-access";
@@ -54,7 +55,7 @@ export function useWeeklyTopQuery() {
     queryKey: sharedRecipeKeys.weeklyTop(),
     queryFn: async ({ signal }) =>
       unwrap(await api.GET("/api/v1/user/shared-recipes/weekly-top", { signal })),
-    staleTime: 5 * 60 * 1000,
+    staleTime: STALE_TIME.periodic,
     select: (data) => ({
       ...data,
       items: data.items.map((item) => ({ ...item, imageUrl: sharedPhotoUrl(item.imageUrl) })),
@@ -77,7 +78,7 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
       if (lastPage.nextCursor === undefined) return { page: lastPage.page + 1 };
       return lastPage.nextCursor === null ? undefined : { cursor: lastPage.nextCursor };
     },
-    staleTime: 0,
+    staleTime: STALE_TIME.realtime,
     gcTime: 0,
     queryFn: async ({ pageParam, signal }): Promise<SharedRankingData> =>
       unwrap(
@@ -233,7 +234,7 @@ export function useSharedRecipeQuery(id: number | null, options?: { enabled?: bo
       }
     },
     enabled: id !== null && (options?.enabled ?? true),
-    staleTime: 0,
+    staleTime: STALE_TIME.realtime,
     gcTime: 0,
     refetchOnMount: "always",
   });
@@ -288,9 +289,32 @@ export function usePublishSharedRecipeMutation() {
   });
 }
 
+type SharedSaveState = Pick<SharedRecipeData, "saved" | "saveCount">;
+
+/**
+ * 보이는 공유 글 상세 캐시의 저장 상태·저장 수만 바꾸고, 바꾸기 전 값을 돌려준다(낙관적 업데이트 되돌리기용).
+ * 상세가 없거나 숨김·삭제 상태면 아무것도 바꾸지 않는다.
+ */
+function patchSharedRecipeSave(
+  queryClient: QueryClient,
+  id: number,
+  next: (recipe: SharedSaveState) => SharedSaveState,
+): SharedSaveState | undefined {
+  const key = sharedRecipeKeys.detail(id);
+  const prev = queryClient.getQueryData<SharedRecipeAccess<SharedRecipeData>>(key);
+  if (prev?.state !== "visible") return undefined;
+  const patched: SharedRecipeAccess<SharedRecipeData> = {
+    state: "visible",
+    recipe: { ...prev.recipe, ...next(prev.recipe) },
+  };
+  queryClient.setQueryData(key, patched);
+  return { saved: prev.recipe.saved, saveCount: prev.recipe.saveCount };
+}
+
 /**
  * 하트·하단 버튼은 같은 저장 상태를 변경한다. 저장하면 부족한 재료가 장바구니에 담기고,
  * 저장을 취소하면 서버가 그 레시피로 담긴 내 장바구니 행을 지운다(#558). 둘 다 장바구니 목록을 다시 받는다(#559).
+ * 누르자마자 하트와 저장 수를 바꾸고(낙관적 업데이트), 실패하면 누르기 전 값으로 되돌린 뒤 접근 거절을 반영한다.
  */
 export function useSharedRecipeSaveMutation(id: number) {
   const queryClient = useQueryClient();
@@ -308,7 +332,18 @@ export function useSharedRecipeSaveMutation(id: number) {
             cartAddedCount: 0,
           };
     },
-    onError: (error) => {
+    onMutate: async (saved) => {
+      await queryClient.cancelQueries({ queryKey: sharedRecipeKeys.detail(id) });
+      const previous = patchSharedRecipeSave(queryClient, id, (recipe) =>
+        recipe.saved === saved
+          ? recipe
+          : { saved, saveCount: Math.max(0, recipe.saveCount + (saved ? 1 : -1)) },
+      );
+      return { previous };
+    },
+    onError: (error, _saved, context) => {
+      const previous = context?.previous;
+      if (previous) patchSharedRecipeSave(queryClient, id, () => previous);
       return cacheSharedRecipeDenial(queryClient, id, error);
     },
     onSuccess: async (result) => {

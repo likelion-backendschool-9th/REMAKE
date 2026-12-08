@@ -16,7 +16,9 @@ export function TestTaskReturnButton() {
   if (!session) return null;
 
   return (
-    <Link href={TEST_PATH} className={styles.button}>
+    // 화면에 보이자마자 /test를 미리 받지 않는다. 미리 받기가 화면 첫 로딩과 대역폭을 다퉈 LCP를 늦췄다(#537).
+    // 누른 뒤에 받는다(App Router의 prefetch={false}는 마우스를 올려도 미리 받지 않는다)
+    <Link href={TEST_PATH} prefetch={false} className={styles.button}>
       과제 리스트
     </Link>
   );

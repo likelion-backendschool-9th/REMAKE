@@ -9,6 +9,7 @@ import type { components } from "@/lib/api/schema";
 import { startMealPlanWatch } from "@/lib/meal-plan-generation-watch";
 import { markTestTaskAuto } from "@/lib/test-session";
 
+import { STALE_TIME } from "./cache-policy";
 import { cartKeys } from "./cart";
 import { notificationSummaryOptions } from "./notifications";
 import { usageQuotaKeys } from "./usage-quotas";
@@ -34,7 +35,7 @@ export function mealPlanCalendarQueryOptions(month: string) {
           params: { query: { month } },
         }),
       ),
-    staleTime: 30_000,
+    staleTime: STALE_TIME.short,
   };
 }
 
@@ -89,7 +90,7 @@ export function useMealPlanDayQuery(date: string | null, options?: { enabled?: b
         }),
       ),
     enabled: (options?.enabled ?? true) && date !== null,
-    staleTime: 30_000,
+    staleTime: STALE_TIME.short,
   });
 }
 

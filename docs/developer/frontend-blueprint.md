@@ -227,9 +227,15 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
 - 사용자가 입력해서 요청에 들어가는 글(검색어, `?q=`)은 `useDebounce`(`hooks/useDebounce.ts`, 기본 300ms)를 거친 뒤 queryKey에 넣습니다. 글자를 칠 때마다 요청이 나가지 않게 하려는 것입니다. 입력을 비웠을 때는 기다리지 않고 바로 전체 목록을 보여 줘도 됩니다.
 - **API 클라이언트**: 모든 호출은 `lib/api/client.ts`를 거칩니다. 쿠키를 함께 보냅니다(`credentials: "include"`). 타임아웃은 `AbortSignal.timeout`으로 겁니다. 개발 중에는 넉넉하게 기본 30초, OCR 60초, AI 레시피 생성 120초로 둡니다. 프론트 타임아웃은 백엔드 제한(위 참고)보다 길어야 합니다. 그래야 프론트가 먼저 끊지 않고 서버의 `OCR_TIMEOUT`·`AI_TIMEOUT` 응답을 화면에서 처리할 수 있습니다. 최종 값은 개발 막바지에 #122에서 정합니다.
 - **재시도**: GET만 1회 재시도합니다. POST·PUT·PATCH·DELETE는 재시도하지 않습니다. TanStack Query는 기본으로 3회 재시도하므로 query는 1, mutation은 0으로 설정합니다.
-- **캐싱**: 자주 안 바뀌는 데이터(카테고리, 마트 목록, 알레르기 목록, 금주의 레시피)는 `staleTime`을 길게(수 분~1시간) 둡니다. 자주 바뀌는 데이터(냉장고 재료, 장바구니)는 짧게 두고, 바꾼 뒤에는 `invalidateQueries`를 합니다.
+- **캐싱**: 서버 데이터는 브라우저에서 받으므로 Next fetch 캐시(`force-cache`, `revalidate`, `revalidateTag`)는 적용되지 않습니다. `staleTime`은 숫자 대신 `lib/queries/cache-policy.ts`의 `STALE_TIME` 단계로 정합니다.
+  - `static`(10분): 거의 안 바뀌는 공용 데이터.
+  - `periodic`(5분): 정해진 주기로 바뀌는 공용 데이터.
+  - `realtime`(0): 열 때마다 최신이어야 하는 개인 데이터. 한 화면의 두 곳이 같이 읽으면 `short`(30초).
+  - `default`(60초): 검색·필터 목록을 포함한 나머지 전부.
+  - 변경 요청은 모두 영향받는 키에 `invalidateQueries`를 합니다. 자세한 내용: [frontend-performance](./frontend-performance.md) §3.
 - **페이지 목록(무한 스크롤)**: `?page=&size=`에 `{ content, page, hasNext }`로 답하는 API(저장 레시피, 알림, 어드민 목록)는 `useInfiniteQuery`에 `lib/api/paging.ts`의 `initialPageParam: FIRST_PAGE`, `getNextPageParam`, `PAGE_SIZE`를 넣고, `select`에서 `flattenPages`로 페이지를 이어 붙이며(페이지 사이에 같은 id가 다시 오면 처음 것만 남김), 첫 페이지를 받은 뒤 목록 아래에 `<LoadMore query={query} />`(`components/LoadMore`)를 둡니다. `LoadMore`는 목록 끝이 화면에서 200px 안으로 들어오면 다음 페이지를 받고(`hooks/useInfiniteScroll.ts`, IntersectionObserver), 받는 동안 공용 `Spinner`(`components/Spinner`, 24px)를 살짝 튀어 오르듯 보이며, 다음 페이지가 실패하면 문구와 "다시 불러오기"를 보이고(자동으로 되풀이하지 않음), 마지막 페이지면 아무것도 그리지 않습니다. Lenis가 터치 스크롤을 맡아서(`lib/smooth-scroll`, `syncTouch`) 브라우저 기본 바운스가 나오지 않으므로, 다음 페이지가 남아 있을 때 터치 화면에서 목록 끝을 넘어 더 당기면 화면 내용(`main`)이 고무줄처럼 저항을 받으며 올라오고 스피너가 커지며 나타납니다. 손을 떼면 튕기며 돌아오고, 충분히 당겼으면 다음 페이지를 받습니다(`components/LoadMore/usePullToLoad.ts`. 움직임 줄이기 설정이면 없고, 마우스 휠에는 효과가 없음). 문서가 실제로 스크롤될 때만 당깁니다(`document.documentElement.scrollHeight > window.innerHeight`). 어드민 목록은 `OverlayScroll` 안에서 스크롤되어 창이 움직이지 않으므로 당기기를 하지 않습니다. 이미 다 받은 목록을 나눠 그리는 경우(예: 버린 식재료, #561: 50줄씩)는 쿼리 모양의 값을 `LoadMore`에 넘기고, 줄을 더 붙이기 전에 스피너를 0.4초 보입니다. 이후 받기가 실패해도 이미 보인 페이지는 그대로 두고, 화면 전체 오류는 캐시 데이터가 없을 때만 보입니다(`isError && data === undefined`). 다시 열 때마다 0페이지부터 받으려는 목록(예: 알림, `staleTime: 0`)은 `gcTime: 0`으로 두어 화면이 없어지면 캐시를 바로 지우고, 다시 열 때 첫 페이지만 받게 합니다(`resetQueries`를 unmount cleanup에서 부르면 관찰자가 남은 채로 첫 페이지를 다시 받으니 쓰지 않습니다). 예: `app/user/notification/notifications`.
 - **에러**: 백엔드 에러 `code`를 사용자 문구로 바꾸는 표는 `lib/error-messages.ts` 하나로 관리합니다(§10 에러). 처음 불러오기가 `CLIENT_TIMEOUT`(1번 다시 보낸 뒤에도, 프록시 504 포함)으로 끝난 조회는 최상위 `app/error.tsx`로 던져져(`lib/query-client.ts`의 `throwOnError`) 타임아웃 화면을 보입니다. 이미 받은 값이 있는 조회는 그 값을 그대로 보입니다. 타임아웃 화면이 뜨면 `app/error.tsx`가 `useQueryErrorResetBoundary().reset()`을 부릅니다. 그러지 않으면 TanStack Query가 던진 조회를 다시 마운트돼도 부르지 않고(`retryOnMount=false`) 다시 던져서, 이전 화면으로 갔다가 그 조회를 쓰는 화면(예: `/user` 레이아웃의 알림 요약)에 다시 들어오면 요청 없이 타임아웃 화면이 다시 뜹니다. 변경 요청은 화면마다 따로 안내합니다(OCR·레시피 생성은 각자의 실패 화면).
+- **낙관적 업데이트**: 한 번 눌러 결과를 미리 알 수 있는 토글(저장, 즐겨찾기, 하트, 읽음)은 `onMutate`에서 (`cancelQueries` 뒤) 캐시를 바꾸고, `onError`에서 바꾼 항목만 되돌리고, `onSuccess`에서 서버 값을 반영한 뒤 무효화합니다. 서버가 정하는 결과, 삭제, 화면을 떠나는 동작에는 쓰지 않습니다. Server Actions나 `useOptimistic`은 쓰지 않습니다. 자세한 내용: [frontend-performance](./frontend-performance.md) §2.
 - **중복 제출과 호출 제한**(#444): POST·PUT·PATCH·DELETE를 보내는 버튼(저장·삭제·결제·생성·신고)은 요청이 끝날 때까지 누르지 못하게 합니다. `Button`에 `isLoading` 또는 `disabled={mutation.isPending}`을 넘기고(`isLoading`도 버튼을 막습니다), 한 번 누르면 여러 단계가 이어지는 경우는 ref로 핸들러를 막습니다. 아직 API를 붙이지 않은 화면은 붙일 때 같이 넣습니다. 서버도 1분 호출 수를 제한하고(공개 API IP당 20회, 로그인 API 회원당 120회, AI·OCR API 회원당 5회. `backend/src/main/resources/application.yml`의 `remake.rate-limit`), 넘으면 `429 RATE_LIMITED`와 `Retry-After`(초)를 돌려줍니다. 다른 에러처럼 `getErrorMessage`로 보여 주고("잠시 후 다시 시도해 주세요"), 자동으로 다시 보내지 않습니다.
 - **로그인 풀림·인증 실패 처리** (상태 코드가 아니라 `code`로 판단합니다. [`errors.md`](../agent/spec/errors.md), 영문):
     - `TOKEN_EXPIRED`(30분이 지나 액세스 쿠키 만료): `POST /api/v1/public/auth/refresh`(API 2)를 한 번 부르고, 원래 요청을 한 번 다시 보냅니다. 사용자에게는 아무것도 보여 주지 않습니다. 여러 요청이 함께 만료되면 재발급은 한 번만 하고 나머지는 그 결과를 기다립니다.
@@ -402,9 +408,12 @@ TypeScript는 `strict` 모드이고 `any`는 쓰지 않습니다(ESLint로 막�
 ## 12. 성능
 
 - 이미지: `next/image`를 씁니다(sharp는 Next가 설치). `sizes`를 꼭 지정하고, `priority`는 첫 화면의 큰 이미지에만 붙입니다. 외부 이미지 주소는 `images.remotePatterns`에 등록합니다. 사용자가 올리는 사진(영수증·조리 사진)은 업로드 전에 줄입니다.
-- 무거운 컴포넌트(차트, 바텀시트 내부)는 `next/dynamic`으로 나눠 불러옵니다.
-- 라우트마다 `loading.tsx`(스켈레톤)와 `error.tsx`를 두고, 전역 `not-found.tsx`를 하나 둡니다. 최상위 `app/error.tsx`는 처음 불러오기 시간 초과에는 타임아웃 화면을, 그 밖의 그리기 오류에는 다시 시도 안내를 보입니다(§5 에러). 큰 영역은 `Suspense`로 나눠 스트리밍합니다.
-- 긴 목록(랭킹 TOP 100 등)은 무한 스크롤로 하고 가상화를 검토합니다.
+- 첫 화면에 보이지 않는 코드(모달, 바텀시트 내용, 코치 마크, 버튼으로 시작하는 흐름, 차트)는 `next/dynamic`(또는 `import()`)으로 불러옵니다. 배포로 사라진 조각 때문에 오류 화면이 뜨지 않고 페이지를 한 번 새로고침하도록, `next/dynamic`의 불러오기 함수는 `reloadOnImportError`(`lib/lazy-import.ts`)로 감쌉니다.
+- 데이터는 브라우저에서 받으므로 화면이 쿼리 대기 중에 직접 `Skeleton`을 그립니다. 라우트 `loading.tsx`와 `error.tsx`는 그 구간에 따로 필요할 때만 둡니다(지금 관리자 라우트 두 곳). 최상위 `app/error.tsx`는 처음 불러오기 시간 초과에는 타임아웃 화면을, 그 밖의 그리기 오류에는 다시 시도 안내를 보입니다(§5 에러). 전역 `not-found.tsx`는 하나 둡니다. 요청 시점 값(`usePathname`, `useSearchParams`)을 읽는 컴포넌트는 `Suspense`로 감쌉니다.
+- `<Link>` 미리 받기는 기본값으로 둡니다. `prefetch={false}`는 잘 쓰지 않고 평소 흐름 밖에 있는 링크(예: `/test`)에만 쓰고, 미리 받기를 바꾸기 전에 잽니다.
+- 긴 목록: 서버 페이지(`useInfiniteQuery` + `LoadMore`)를 쓰거나, 서버가 한 번에 주는 목록은 50줄씩 나눠 그립니다(#561). 가상화는 새 의존성이 필요하니 먼저 물어봅니다.
+- 입력한 검색어는 `useDebounce`를 거칩니다(§5). 시간 기반 스로틀 대신 `IntersectionObserver` / `ResizeObserver`와 `requestAnimationFrame`을 씁니다.
+- 전체 규칙, 예시, 리뷰 체크리스트: [frontend-performance](./frontend-performance.md).
 - 번들 크기: `pnpm next analyze`(Turbopack 번들 분석기, Next 16.1 이상). `@next/bundle-analyzer`는 webpack 빌드에서만 동작합니다.
 
 ## 숨김 공유 글 접근 연동 (#465, API #464 / PR #476)

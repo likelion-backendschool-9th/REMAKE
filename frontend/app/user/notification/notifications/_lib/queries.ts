@@ -1,5 +1,6 @@
 import {
   type InfiniteData,
+  type QueryClient,
   useInfiniteQuery,
   useMutation,
   useQueryClient,
@@ -9,6 +10,7 @@ import { api, unwrap } from "@/lib/api/client";
 import { FIRST_PAGE, flattenPages, getNextPageParam, PAGE_SIZE } from "@/lib/api/paging";
 import { type components } from "@/lib/api/schema";
 import { track } from "@/lib/events";
+import { STALE_TIME } from "@/lib/queries/cache-policy";
 import { notificationKeys, notificationSummaryOptions } from "@/lib/queries/notifications";
 
 import { type NotificationItem, toNotificationItem } from "./notifications";
@@ -31,7 +33,7 @@ export function useNotificationListQuery() {
   return useInfiniteQuery({
     queryKey: notificationKeys.list(),
     initialPageParam,
-    staleTime: 0,
+    staleTime: STALE_TIME.realtime,
     gcTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -41,7 +43,7 @@ export function useNotificationListQuery() {
       // 요약을 못 받아도 목록은 보여 준다. 그때는 열람 이벤트를 보내지 않는다
       const unreadBefore = isFirstPage
         ? await queryClient
-            .fetchQuery({ ...notificationSummaryOptions, staleTime: 0 })
+            .fetchQuery({ ...notificationSummaryOptions, staleTime: STALE_TIME.realtime })
             .then((summary) => summary.unreadCount)
             .catch(() => null)
         : null;
@@ -77,6 +79,31 @@ type NotificationListData = InfiniteData<
   NotificationPageParam
 >;
 
+/** 목록 캐시(모든 페이지)에서 알림 하나의 읽음 값만 바꾼다. 목록이 없으면 undefined */
+function setNotificationRead(
+  queryClient: QueryClient,
+  notificationId: number,
+  read: boolean,
+): NotificationListData | undefined {
+  return queryClient.setQueryData<NotificationListData>(
+    notificationKeys.list(),
+    (list) =>
+      list && {
+        ...list,
+        pages: list.pages.map((page) => ({
+          ...page,
+          content: page.content.map((item) =>
+            item.id === notificationId ? { ...item, read } : item,
+          ),
+        })),
+      },
+  );
+}
+
+/**
+ * 알림 읽음 처리(API PATCH /user/notifications/{id}/read). 읽지 않은 알림을 열 때만 부른다.
+ * 누르자마자 읽음으로 바꾸고(낙관적 업데이트), 실패하면 그 알림만 다시 안 읽음으로 되돌린다.
+ */
 export function useMarkNotificationReadMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -86,22 +113,17 @@ export function useMarkNotificationReadMutation() {
           params: { path: { notificationId } },
         }),
       ),
+    onMutate: async (notificationId) => {
+      await queryClient.cancelQueries({ queryKey: notificationKeys.list() });
+      setNotificationRead(queryClient, notificationId, true);
+    },
+    onError: (_error, notificationId) => {
+      setNotificationRead(queryClient, notificationId, false);
+    },
     onSuccess: async (_data, notificationId) => {
       const listKey = notificationKeys.list();
       await queryClient.cancelQueries({ queryKey: listKey });
-      const updated = queryClient.setQueryData<NotificationListData>(
-        listKey,
-        (list) =>
-          list && {
-            ...list,
-            pages: list.pages.map((page) => ({
-              ...page,
-              content: page.content.map((item) =>
-                item.id === notificationId ? { ...item, read: true } : item,
-              ),
-            })),
-          },
-      );
+      const updated = setNotificationRead(queryClient, notificationId, true);
       // 식단표로 이동했다 돌아온 사이 첫 페이지 요청이 시작됐다면 서버의 읽음 상태로 다시 받는다.
       if (!updated) void queryClient.refetchQueries({ queryKey: listKey, type: "active" });
       void queryClient.invalidateQueries({ queryKey: notificationKeys.summary() });

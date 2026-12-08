@@ -7,6 +7,8 @@ import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
+import { STALE_TIME } from "./cache-policy";
+
 export type ExpensePatternData = components["schemas"]["MonthlyPattern"];
 export type ExpenseDailyItemsData = components["schemas"]["DailyItems"];
 export type DiscardedItemsData = components["schemas"]["DiscardedItems"];
@@ -57,7 +59,7 @@ export function useDiscardedItemsQuery(options: { month?: string; enabled?: bool
           params: { query: options.month ? { month: options.month } : {} },
         }),
       ),
-    staleTime: 0,
+    staleTime: STALE_TIME.realtime,
     enabled: options.enabled ?? true,
   });
 }
