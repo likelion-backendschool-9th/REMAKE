@@ -120,7 +120,7 @@ Same shape as [`../backend-convention.md`](../backend-convention.md) §Responses
 | 56 | sharing/cart (최유리) | `SHARED_RECIPE_NOT_FOUND` | 404 | 52, 53, 54, 55 | Missing or hidden (HIDDEN) shared recipe | 삭제되었거나 볼 수 없는 레시피예요 | Back to the weekly popular list (p4.1.4) | - |
 | 57 | sharing/cart (최유리) | `REPORT_ALREADY_EXISTS` | 409 | 55 | Already reported (UK reporter_id + shared_recipe_id) | 이미 신고한 레시피예요 | Common toast | Not saved |
 | 58 | events (이준호) | `EVENT_BATCH_TOO_LARGE` | 413 | 56 | More than 50 events in one batch | (not shown) | Split and resend. Never affects the screen | - |
-| 59 | meal plan (한윤수) | `MEAL_PLAN_IN_PROGRESS` | 409 | 38 | A new generate request while one of my plans is `GENERATING` (11/22; numbered last so other codes keep their numbers) | 식단표를 만들고 있어요. 완성되면 알림을 보내드려요 (proposal) | Error toast | Not saved or charged |
+| 59 | meal plan (한윤수) | `MEAL_PLAN_IN_PROGRESS` | 409 | 38 | A new generate request while one of my plans is `GENERATING` (11/22; numbered last so other codes keep their numbers) | 식단표를 만들고 있어요. 완성되면 알림을 보내 드려요 (proposal) | Error toast | Not saved or charged |
 | 60 | admin operations (이상호) | `FORBIDDEN` | 403 | 61-71 | A non-ADMIN account calls `/api/v1/admin/**` | 운영자만 들어올 수 있어요 | a0 no-permission screen "ADMIN 권한이 있는 계정으로 로그인해 주세요" + "서비스로 돌아가기" | - |
 | 61 | admin operations (이상호) | `ADMIN_REASON_REQUIRED` | 400 | 70 | Generation count adjustment without a reason | 조정 사유를 입력해 주세요 | Red text under the reason field "사유를 입력해야 조정할 수 있어요" | Not saved |
 | 62 | admin operations (이상호) | `REPORT_ALREADY_HANDLED` | 409 | 67 | Another operator handled it first; the post has no pending report | 다른 운영자가 이미 처리한 신고예요 | Toast "다른 운영자가 이미 처리한 신고예요. 목록을 새로 불러올게요", then reload the list | Not handled |
