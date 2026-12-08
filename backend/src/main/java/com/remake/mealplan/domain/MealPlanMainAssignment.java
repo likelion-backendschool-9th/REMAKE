@@ -29,7 +29,7 @@ import com.remake.recipe.domain.UnitConversion;
  * 아침만 고른 식단표 0일 → 7일, 아침 달걀 95% → 41%.
  * <ul>
  * <li>후보: 주재료가 될 수 있는 냉장고 재료({@link MealPlanMainPortion#isMainKind}). 끼니 수는 {@link MealPlanMainPortion#mealsPossible}.
- * 양을 판단할 수 없는 단위(고기 1팩, 닭다리 4개)는 그 칸에 같은 날 겹치지 않는 판단 가능한 주재료가 없을 때 쓰고, 끼니 수는
+ * 양을 판단할 수 없는 단위(고기 1팩, 닭다리 4개)는 급하지 않으면 그 칸에 같은 날 겹치지 않는 판단 가능한 주재료가 없을 때 쓰고, 끼니 수는
  * 단위 종류별로 어림하며({@link #estimatedMeals}) 양은 AI가 정한다(넘치면 장부가 잡는다). 같은 날 겹침은 그 둘 다 없을 때만 한다.</li>
  * <li>날짜·끼니 순으로 하나씩 고른다: 식단 기간 안에 소비기한이 끝나 매일 써야 다 쓰는 재료 → 어제 같은 끼니와 다른 재료 → 아침이면
  * 계란·두부·햄·소시지 → 이번 식단에서 덜 쓴 재료 → 소비기한이 빠른 재료 → 남은 끼니가 많은 재료. 같은 날에는 되도록 겹치지 않게 한다.
@@ -191,13 +191,18 @@ public final class MealPlanMainAssignment {
 	 * 판단할 수 있는 주재료로 같은 날 겹침 허용 → 판단할 수 없는 주재료로 겹침 허용. 같은 날 겹침은 다른 주재료가 정말 없을 때만 한다.
 	 * 12-07 로컬 확인: 겹침 허용을 판단 불가 주재료보다 먼저 두니, 햄이 떨어진 날 스팸이 있는데도 국수를 하루 세 번, 그다음 날은
 	 * 스팸만 세 번 배정했다.
+	 * <p>
+	 * 급한 재료(urgent)는 양을 판단할 수 없어도 첫 단계에서 같이 고른다. PR #665 리뷰(A3): 단계를 먼저 나누니 소비기한
+	 * 정렬이 단계 안에서만 적용되어, 닭가슴살 1000g이 떨어질 때까지 내일까지인 삼겹살 1팩이 배정되지 못했다.
 	 */
 	private static Candidate pick(List<Candidate> candidates, LocalDate date, LocalDate lastDate, MealType mealType,
 			Set<String> usedToday, String sameMealYesterday, Map<String, Integer> usedCount) {
 		for (boolean distinctToday : List.of(true, false)) {
 			for (boolean judged : List.of(true, false)) {
 				Optional<Candidate> pick = candidates.stream()
-						.filter(candidate -> (candidate.perMeal != null) == judged)
+						.filter(candidate -> judged
+								? candidate.perMeal != null || candidate.urgent(date, lastDate)
+								: candidate.perMeal == null)
 						.filter(candidate -> candidate.capacity > 0)
 						.filter(candidate -> !candidate.stock.expirationDate().isBefore(date))
 						.filter(candidate -> !distinctToday || !usedToday.contains(candidate.name()))

@@ -227,4 +227,19 @@ class MealPlanMainAssignmentTest {
 		assertThat(less.get(0).amount()).isEqualByComparingTo("0.5");
 		assertThat(MealPlanMainAssignment.Result.empty().limitMain(first, limited, fridge)).isEqualTo(limited);
 	}
+
+	@Test
+	void 양을_판단할_수_없는_주재료도_기한이_급하면_판단할_수_있는_주재료보다_먼저_쓴다() {
+		FridgeStock porkBelly = stock(4L, "삼겹살", "1", IngredientUnit.PACK, IngredientCategoryCode.MEAT,
+				START.plusDays(1));
+		FridgeStock chicken = stock(5L, "닭가슴살", "1000", IngredientUnit.G, IngredientCategoryCode.MEAT, FAR);
+
+		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(schedule(3, Set.of(MealType.DINNER)),
+				List.of(porkBelly, chicken), 1);
+
+		// 1일째는 하루 여유가 있어 급하지 않고, 기한 날인 2일째에 삼겹살을 쓴다
+		assertThat(mainOn(result, 1, MealType.DINNER)).isEqualTo(5L);
+		assertThat(mainOn(result, 2, MealType.DINNER)).isEqualTo(4L);
+		assertThat(mainOn(result, 3, MealType.DINNER)).isEqualTo(5L);
+	}
 }
