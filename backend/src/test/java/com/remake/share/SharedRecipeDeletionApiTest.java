@@ -101,6 +101,26 @@ class SharedRecipeDeletionApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 목록은_원본_레시피_id와_저장한_원본의_즐겨찾기를_준다() throws Exception {
+		Long user = createUser();
+		Long favoriteRecipe = recipe(user); Long favoritePost = post(user, favoriteRecipe);
+		Long plainRecipe = recipe(user); Long plainPost = post(user, plainRecipe);
+		Long unsavedRecipe = recipe(user); Long unsavedPost = post(user, unsavedRecipe);
+		jdbcTemplate.update("INSERT INTO saved_recipes (user_id, recipe_id, is_favorite, saved_at) VALUES (?, ?, true, ?)",
+				user, favoriteRecipe, LocalDateTime.of(2026, 12, 1, 10, 0));
+		jdbcTemplate.update("INSERT INTO saved_recipes (user_id, recipe_id, is_favorite, saved_at) VALUES (?, ?, false, ?)",
+				user, plainRecipe, LocalDateTime.of(2026, 12, 1, 10, 0));
+		// 즐겨찾기는 저장한 레시피에만 걸 수 있어, 원본을 저장 목록에 두지 않은 글은 favorite이 null이다
+		mockMvc.perform(get(ROOT + "/mine").requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[?(@.id == " + favoritePost + ")].recipeId").value(favoriteRecipe.intValue()))
+				.andExpect(jsonPath("$.content[?(@.id == " + favoritePost + ")].favorite").value(true))
+				.andExpect(jsonPath("$.content[?(@.id == " + plainPost + ")].favorite").value(false))
+				.andExpect(jsonPath("$.content[?(@.id == " + unsavedPost + ")].recipeId").value(unsavedRecipe.intValue()))
+				.andExpect(jsonPath("$.content[?(@.id == " + unsavedPost + ")].favorite").value((Object) null));
+	}
+
+	@Test
 	void 빈목록과_로그인_페이지입력_계약을_검증한다() throws Exception {
 		Long user = createUser();
 		mockMvc.perform(get(ROOT + "/mine")).andExpect(status().isUnauthorized());
