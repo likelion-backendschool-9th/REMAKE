@@ -407,7 +407,7 @@ Contract: [`docs/agent/spec/events.md`](../docs/agent/spec/events.md). Backend s
 ## 12. Performance
 
 - Images: use `next/image` (Next installs sharp). Always set `sizes`; use `priority` only for the large first-screen image. Register external image hosts in `images.remotePatterns`. Downscale user photos (receipts, cooking photos) before upload.
-- Load with `next/dynamic` (or `import()`) code that is not visible on first paint: modals, bottom-sheet contents, coach marks, flows started by a button, charts.
+- Load with `next/dynamic` (or `import()`) code that is not visible on first paint: modals, bottom-sheet contents, coach marks, flows started by a button, charts. Wrap the `next/dynamic` loader in `reloadOnImportError` (`lib/lazy-import.ts`) so a chunk removed by a deploy reloads the page once instead of showing the error screen.
 - Screens draw their own `Skeleton` while the query is pending, because data is fetched in the browser. Add a route `loading.tsx` and `error.tsx` only where the segment needs its own (now two admin routes). The root `app/error.tsx` shows the timeout screen for a first-load query timeout and a retry notice for any other render error (§5 Errors); there is one global `not-found.tsx`. Wrap components that read request-time values (`usePathname`, `useSearchParams`) in `Suspense`.
 - Keep `<Link>` prefetch at its default. Use `prefetch={false}` only for rarely used links outside the normal flow (e.g. `/test`), and measure before changing prefetch.
 - Long lists: page from the server (`useInfiniteQuery` + `LoadMore`), or draw a list the server returns whole 50 rows at a time (#561). Virtualization needs a new dependency: ask first.

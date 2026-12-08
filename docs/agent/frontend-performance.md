@@ -18,6 +18,7 @@ Measure before and after every performance change (§7).
 
 - **Server and Client Components**: keep `page.tsx` and layouts as Server Components. `page.tsx` exports `metadata` and renders one client container. Put `"use client"` on that container or lower.
 - **`next/dynamic`**: load with `next/dynamic` (`ssr: false`) or `import()` any code that is not visible on first paint and runs only after a user action or a rare condition. Examples: modals, bottom-sheet contents, coach marks, flows started by a button (`QuickRecipeFlow`, `CoachMark`), and libraries used after an action (`heic-to`).
+- **Deploy safety**: wrap every `next/dynamic` loader in `reloadOnImportError` (`lib/lazy-import.ts`). After a Blue/Green deploy the old slot is gone, so a screen left open requests old chunk URLs that now return 404. Next recovers page navigation with a reload but not lazy loads, and "다시 시도하기" on `app/error.tsx` requests the same URL again. The wrapper reloads the page once; if it fails again within 10 s, or the device is offline, it throws to the error boundary.
 - **`<Suspense>`**: wrap components that read `usePathname`, `useSearchParams`, or other request-time values in `<Suspense>`. `cacheComponents` requires it. See `app/user/layout.tsx`.
 - **Loading UI**: data is fetched in the browser, so the screen draws its own `Skeleton` (`components/Skeleton`) while `query.isPending`. Add a route `loading.tsx` only when the segment itself waits on the server. Today only two admin routes have one.
 
@@ -28,11 +29,18 @@ Load code that opens after a tap:
 ```tsx
 import dynamic from "next/dynamic";
 
+import { reloadOnImportError } from "@/lib/lazy-import";
+
 // The confirm modal and generation flow are used only after "레시피" is tapped
-const QuickRecipeFlow = dynamic(
-  () => import("../QuickRecipeFlow/QuickRecipeFlow").then((mod) => mod.QuickRecipeFlow),
-  { ssr: false },
-);
+const loadQuickRecipeFlow = () =>
+  import("../QuickRecipeFlow/QuickRecipeFlow").then((mod) => mod.QuickRecipeFlow);
+const QuickRecipeFlow = dynamic(reloadOnImportError(loadQuickRecipeFlow), { ssr: false });
+
+// Optional: start the download when the user is about to tap (hover, pointer down, focus).
+// Ignore a failed preload; the tap loads it again through the wrapper.
+const arm = () => {
+  loadQuickRecipeFlow().catch(() => {});
+};
 ```
 
 Mount on first open and keep it mounted, so the close logic (`useDialogLayer`) runs as before (`CoachMarkHost`):
@@ -68,6 +76,7 @@ if (query.isPending) {
 
 - [ ] `page.tsx` and layouts have no `"use client"`.
 - [ ] A new modal, sheet, or flow that is not visible on first paint is loaded with `next/dynamic` or `import()`.
+- [ ] Every `next/dynamic` loader is wrapped in `reloadOnImportError`.
 - [ ] Shared layouts (`app/layout.tsx`, `app/user/layout.tsx`, `providers/`) gain no new top-level work or imports. They load on every screen.
 - [ ] When a shared layout or a large dependency changes, first-load JS was checked with `pnpm next analyze`.
 

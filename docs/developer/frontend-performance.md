@@ -18,6 +18,7 @@
 
 - **Server Component와 Client Component**: `page.tsx`와 레이아웃은 Server Component로 둡니다. `page.tsx`는 `metadata`를 내보내고 클라이언트 컨테이너 하나를 그립니다. `"use client"`는 그 컨테이너나 그 아래에 붙입니다.
 - **`next/dynamic`**: 첫 화면에 보이지 않고 사용자가 누른 뒤나 드문 조건에서만 쓰는 코드는 `next/dynamic`(`ssr: false`)이나 `import()`로 불러옵니다. 예: 모달, 바텀시트 내용, 코치 마크, 버튼으로 시작하는 흐름(`QuickRecipeFlow`, `CoachMark`), 누른 뒤에 쓰는 라이브러리(`heic-to`).
+- **배포 안전**: `next/dynamic`의 불러오기 함수는 모두 `reloadOnImportError`(`lib/lazy-import.ts`)로 감쌉니다. Blue/Green 배포 뒤에는 이전 슬롯이 꺼져, 열어 둔 화면이 요청하는 옛 조각 주소가 404가 됩니다. Next는 화면 이동은 새로고침으로 복구하지만 지연 로딩은 복구하지 않고, `app/error.tsx`의 "다시 시도하기"도 같은 주소를 다시 요청합니다. 이 함수는 페이지를 한 번 새로고침하고, 10초 안에 다시 실패하거나 오프라인이면 오류 경계로 던집니다.
 - **`<Suspense>`**: `usePathname`, `useSearchParams` 같은 요청 시점 값을 읽는 컴포넌트는 `<Suspense>`로 감쌉니다. `cacheComponents`가 요구합니다. `app/user/layout.tsx`를 참고하세요.
 - **로딩 화면**: 데이터는 브라우저에서 받으므로 화면이 `query.isPending` 동안 직접 `Skeleton`(`components/Skeleton`)을 그립니다. 라우트 `loading.tsx`는 그 구간이 서버를 기다릴 때만 둡니다. 지금은 관리자 라우트 두 곳에만 있습니다.
 
@@ -28,11 +29,18 @@
 ```tsx
 import dynamic from "next/dynamic";
 
+import { reloadOnImportError } from "@/lib/lazy-import";
+
 // "레시피"를 눌렀을 때만 쓰는 확인 모달·생성 흐름
-const QuickRecipeFlow = dynamic(
-  () => import("../QuickRecipeFlow/QuickRecipeFlow").then((mod) => mod.QuickRecipeFlow),
-  { ssr: false },
-);
+const loadQuickRecipeFlow = () =>
+  import("../QuickRecipeFlow/QuickRecipeFlow").then((mod) => mod.QuickRecipeFlow);
+const QuickRecipeFlow = dynamic(reloadOnImportError(loadQuickRecipeFlow), { ssr: false });
+
+// 선택: 누르기 직전(마우스 올리기, 누르기 시작, 초점)에 미리 받기 시작한다.
+// 미리 받기 실패는 무시한다. 누를 때 감싼 함수로 다시 받는다
+const arm = () => {
+  loadQuickRecipeFlow().catch(() => {});
+};
 ```
 
 처음 열 때 붙이고, 그 뒤에는 붙여 둡니다. 닫기 정리(`useDialogLayer`)가 전과 같이 돕니다(`CoachMarkHost`).
@@ -68,6 +76,7 @@ if (query.isPending) {
 
 - [ ] `page.tsx`와 레이아웃에 `"use client"`가 없다.
 - [ ] 첫 화면에 보이지 않는 새 모달·시트·흐름은 `next/dynamic`이나 `import()`로 불러온다.
+- [ ] `next/dynamic`의 불러오기 함수는 모두 `reloadOnImportError`로 감쌌다.
 - [ ] 공용 레이아웃(`app/layout.tsx`, `app/user/layout.tsx`, `providers/`)에 새 모듈 맨 위 작업이나 import가 없다. 모든 화면에서 불러온다.
 - [ ] 공용 레이아웃이나 큰 의존성이 바뀌면 `pnpm next analyze`로 첫 로딩 JS를 확인했다.
 

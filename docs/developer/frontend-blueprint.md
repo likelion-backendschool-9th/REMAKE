@@ -407,7 +407,7 @@ TypeScript는 `strict` 모드이고 `any`는 쓰지 않습니다(ESLint로 막�
 ## 12. 성능
 
 - 이미지: `next/image`를 씁니다(sharp는 Next가 설치). `sizes`를 꼭 지정하고, `priority`는 첫 화면의 큰 이미지에만 붙입니다. 외부 이미지 주소는 `images.remotePatterns`에 등록합니다. 사용자가 올리는 사진(영수증·조리 사진)은 업로드 전에 줄입니다.
-- 첫 화면에 보이지 않는 코드(모달, 바텀시트 내용, 코치 마크, 버튼으로 시작하는 흐름, 차트)는 `next/dynamic`(또는 `import()`)으로 불러옵니다.
+- 첫 화면에 보이지 않는 코드(모달, 바텀시트 내용, 코치 마크, 버튼으로 시작하는 흐름, 차트)는 `next/dynamic`(또는 `import()`)으로 불러옵니다. 배포로 사라진 조각 때문에 오류 화면이 뜨지 않고 페이지를 한 번 새로고침하도록, `next/dynamic`의 불러오기 함수는 `reloadOnImportError`(`lib/lazy-import.ts`)로 감쌉니다.
 - 데이터는 브라우저에서 받으므로 화면이 쿼리 대기 중에 직접 `Skeleton`을 그립니다. 라우트 `loading.tsx`와 `error.tsx`는 그 구간에 따로 필요할 때만 둡니다(지금 관리자 라우트 두 곳). 최상위 `app/error.tsx`는 처음 불러오기 시간 초과에는 타임아웃 화면을, 그 밖의 그리기 오류에는 다시 시도 안내를 보입니다(§5 에러). 전역 `not-found.tsx`는 하나 둡니다. 요청 시점 값(`usePathname`, `useSearchParams`)을 읽는 컴포넌트는 `Suspense`로 감쌉니다.
 - `<Link>` 미리 받기는 기본값으로 둡니다. `prefetch={false}`는 잘 쓰지 않고 평소 흐름 밖에 있는 링크(예: `/test`)에만 쓰고, 미리 받기를 바꾸기 전에 잽니다.
 - 긴 목록: 서버 페이지(`useInfiniteQuery` + `LoadMore`)를 쓰거나, 서버가 한 번에 주는 목록은 50줄씩 나눠 그립니다(#561). 가상화는 새 의존성이 필요하니 먼저 물어봅니다.
