@@ -86,6 +86,42 @@
   pointer-events: auto;
 }
 
+/* 피그마 스탭 바(6532:6635): 맨 위, 높이 4, 칸 사이 2. 피그마는 4칸이지만 시작 화면을 빼고 3칸으로 폭을 나눠 가진다.
+   지금 화면과 지나온 화면 칸은 흰색, 남은 칸은 흰색 30%(피그마 값 그대로, 공통 색 토큰에 없음) */
+.steps {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  gap: 2px;
+}
+
+.step {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* 채움. 칸이 채워지면 왼쪽에서 오른쪽으로 차오르고, 앞 화면으로 돌아가면 오른쪽에서 왼쪽으로 빠진다.
+   천천히 시작해 천천히 멈추는 곡선(ease-in-out cubic)으로 스윽 찬다.
+   will-change: 칸마다 미리 따로 그려 두어 차오르기 시작할 때 한 박자 멈칫하지 않게 한다(칸이 작아 부담이 적다) */
+.step::before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: #fff;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.6s cubic-bezier(0.65, 0, 0.35, 1);
+  will-change: transform;
+}
+
+.step[data-filled]::before {
+  transform: scaleX(1);
+}
+
 @keyframes coach-fade-in {
   from {
     opacity: 0;
@@ -98,6 +134,10 @@
   }
 
   .track {
+    transition: none;
+  }
+
+  .step::before {
     transition: none;
   }
 }

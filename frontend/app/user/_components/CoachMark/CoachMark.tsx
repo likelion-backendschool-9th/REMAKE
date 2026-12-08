@@ -40,6 +40,8 @@ const FLICK_MS = 250;
 const DRAG_START_PX = 8;
 
 const LAST_INDEX = COACH_MARK_SLIDES.length - 1;
+/** 스텝 바 칸. 시작 화면은 안내라 빼고 냉장고·영수증·레시피 3칸이다. 칸 i는 화면 i + 1이라 시작 화면에서는 모두 비어 있다 */
+const STEP_SLIDES = COACH_MARK_SLIDES.slice(1);
 
 type CoachMarkProps = {
   isOpen: boolean;
@@ -50,6 +52,7 @@ type CoachMarkProps = {
  * 온보딩을 마친 직후 냉장고 위에 한 번 뜨는 사용 가이드(피그마 추가 화면 > 코치 마크: 시작 6472:8995 → 냉장고 6472:8908 →
  * 영수증 6472:9043 → 레시피 6472:9148). 좌우로 밀어 넘기고(마우스로 끌어도 됨, 키보드는 ← →), 시작 화면은 4초 뒤 냉장고로
  * 저절로 넘어간다. 오른쪽 위 X·뒤로 가기·Esc로 닫는다. 화면마다 번호 순서대로 안내가 아래에서 올라온다(CoachMarkSlides).
+ * 맨 위 스텝 바는 시작을 뺀 화면 3장을 3칸으로 보여 주고, 넘길 때마다 칸이 왼쪽에서 오른쪽으로 차오른다.
  */
 export function CoachMark({ isOpen, onClose }: CoachMarkProps) {
   const layerRef = useRef<HTMLDivElement>(null);
@@ -237,8 +240,18 @@ function CoachMarkCarousel({ onClose }: { onClose: () => void }) {
         </div>
       </div>
 
-      {/* 닫기는 화면을 넘겨도 제자리에 있도록 트랙 밖, 같은 판 위 오른쪽에 둔다(피그마 코치 마크/닫기: 설정 아이콘 자리) */}
+      {/* 스텝 바와 닫기는 화면을 넘겨도 제자리에 있도록 트랙 밖, 같은 판 위에 둔다(피그마 코치 마크/닫기: 설정 아이콘 자리) */}
       <div className={styles.controls}>
+        {/* 피그마 스탭 바(6532:6635): 지금 화면까지의 칸을 채운다. 순서는 슬라이드 이름("2 / 4 냉장고")이 읽어 주어 그림으로만 둔다 */}
+        <div className={styles.steps} aria-hidden="true">
+          {STEP_SLIDES.map((slide, stepIndex) => (
+            <span
+              key={slide.id}
+              className={styles.step}
+              data-filled={stepIndex < index ? "" : undefined}
+            />
+          ))}
+        </div>
         <IconButton
           icon={<CloseIcon strokeWidth={2.25} />}
           iconSize={16}

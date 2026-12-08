@@ -368,7 +368,7 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 				""", userId, planId)).isEqualTo(1);
 		// 5일을 다 채워도 장바구니에 담았으면 담은 개수를 알린다(#91)
 		// 칸마다 간장 + 사야 할 곁재료 2개(#556 재료 3가지) = 3줄 × 5칸
-		assertThat(completedMessage(planId)).endsWith("부터 5일치 식단표가 완성됐어요. 부족한 재료 15개를 장바구니에 담았어요");
+		assertThat(completedMessage(planId)).endsWith("부터 5일 치 식단표가 완성됐어요. 부족한 재료 15개를 장바구니에 담았어요");
 		assertThat(eventProperty("meal_plan_generated", "generated_days")).isEqualTo("5");
 		assertThat(eventProperty("meal_plan_generated", "shortage_count")).isEqualTo("15");
 		assertThat(eventProperty("meal_plan_generated", "remaining_quota")).isEqualTo("0");
@@ -394,7 +394,7 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 		assertThat(mealPlan(planId)).containsEntry("status", "COMPLETED").containsEntry("generated_days", 2);
 		assertThat(slotDates(planId)).containsExactly(TODAY, TODAY.plusDays(1));
 		assertThat(completedMessage(planId)).endsWith(
-				"부터 2일치 식단표가 완성됐어요. 재료가 부족해 2일치만 만들었어요. 부족한 재료 6개를 장바구니에 담았어요");
+				"부터 2일 치 식단표가 완성됐어요. 재료가 부족해 2일 치만 만들었어요. 부족한 재료 6개를 장바구니에 담았어요");
 	}
 
 	@Test
@@ -421,7 +421,43 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 		Long planId = newestPlanId(userId);
 		assertThat(mealPlan(planId)).containsEntry("status", "COMPLETED").containsEntry("generated_days", 1);
 		assertThat(slotDates(planId)).containsExactly(TODAY);
-		assertThat(completedMessage(planId)).contains("재료가 부족해 1일치만 만들었어요");
+		assertThat(completedMessage(planId)).contains("재료가 부족해 1일 치만 만들었어요");
+	}
+
+	@Test
+	void 서버가_칸마다_주재료를_정해_보내고_배정량보다_많이_쓴_주재료는_배정량으로_줄여_저장한다() throws Exception {
+		// D4: 2인분 저녁, 돼지고기 1000g = 5끼(칸마다 200g). AI가 칸마다 300g을 쓰면 지금은 4일째에 1000g을 넘어 잘렸지만,
+		// 서버가 배정량 200g으로 줄여 5일 모두 만든다
+		Long userId = createUser();
+		Long porkId = fridgeItem(userId, "돼지고기", "MEAT", 1000, "G");
+		given(mealPlanAiAdapter.generate(any())).willAnswer(invocation -> {
+			MealPlanAiRequest request = invocation.getArgument(0);
+			List<GeneratedMealSlot> slots = new ArrayList<>();
+			for (LocalDate date : request.schedule().dates()) {
+				slots.add(new GeneratedMealSlot(date, MealType.DINNER, "돼지고기 볶음 " + date, 15, null, CoreSides.with(
+						new SlotIngredient(porkId, "돼지고기", BigDecimal.valueOf(300), RecipeUnit.G),
+						new SlotIngredient(null, "양파", BigDecimal.ONE, RecipeUnit.EA)),
+						List.of("돼지고기와 양파를 썬다", "볶는다")));
+			}
+			return slots;
+		});
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		ArgumentCaptor<MealPlanAiRequest> request = ArgumentCaptor.forClass(MealPlanAiRequest.class);
+		verify(mealPlanAiAdapter).generate(request.capture());
+		assertThat(request.getValue().mainAssignment().slots()).hasSize(5).allSatisfy((key, assigned) -> {
+			assertThat(assigned.ingredientId()).isEqualTo(porkId);
+			assertThat(assigned.amount()).isEqualByComparingTo("200");
+		});
+		Long planId = newestPlanId(userId);
+		assertThat(mealPlan(planId)).containsEntry("status", "COMPLETED").containsEntry("generated_days", 5);
+		assertThat(jdbcTemplate.queryForList("""
+				SELECT ri.amount FROM meal_plan_slots s JOIN recipe_ingredients ri ON ri.recipe_id = s.recipe_id
+				WHERE s.meal_plan_id = ? AND ri.name = '돼지고기'
+				""", BigDecimal.class, planId)).hasSize(5)
+				.allSatisfy(amount -> assertThat(amount).isEqualByComparingTo("200"));
 	}
 
 	@Test
@@ -593,6 +629,24 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "FAILED");
 		assertThat(count("SELECT COUNT(*) FROM usage_logs WHERE user_id = ?", userId)).isZero();
 		assertThat(eventProperty("meal_plan_generate_failed", "error_code")).isEqualTo("AI_INVALID_RESPONSE");
+	}
+
+	@Test
+	void 첫날부터_주재료를_못_채우면_AI를_부르지_않고_재료_부족으로_실패한다() throws Exception {
+		// 2인분이라 계란 1개로는 한 끼도 못 채운다(1인분 1개). 채소는 넉넉해도 주재료 없는 칸은 끼니 검사에 걸린다
+		Long userId = createUser();
+		fridgeItem(userId, "계란", "DAIRY_EGG", 1, "EA");
+		fridgeItem(userId, "양파", "VEGETABLE", 5, "EA");
+		fridgeItem(userId, "애호박", "VEGETABLE", 3, "EA");
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "FAILED");
+		verify(mealPlanAiAdapter, never()).generate(any());
+		verify(mealPlanAiAdapter, never()).generateOnce(any());
+		assertThat(count("SELECT COUNT(*) FROM usage_logs WHERE user_id = ?", userId)).isZero();
+		assertThat(eventProperty("meal_plan_generate_failed", "error_code")).isEqualTo("MEAL_PLAN_NO_INGREDIENTS");
 	}
 
 	@Test
@@ -1339,7 +1393,7 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 		// 냉장고 재료가 모자란 것은 장바구니가 아니라 일수 줄이기로 처리한다(#78)
 		assertThat(count("SELECT COUNT(*) FROM cart_items WHERE user_id = ? AND name LIKE '%우리집 대파%'", userId)).isZero();
 		// 뒤에 사야 할 곁재료(#556 재료 3가지)를 담은 문장이 붙는다
-		assertThat(completedMessage(planId)).contains("재료가 부족해 1일치만 만들었어요");
+		assertThat(completedMessage(planId)).contains("재료가 부족해 1일 치만 만들었어요");
 	}
 
 	@Test

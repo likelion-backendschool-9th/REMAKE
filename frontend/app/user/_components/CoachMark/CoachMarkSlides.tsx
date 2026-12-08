@@ -28,8 +28,10 @@ import styles from "./CoachMarkSlides.module.css";
 
 /** 번호별 안내가 모두 올라오는 데 걸리는 시간(냉장고·영수증·레시피 공통) */
 const RISE_TOTAL_S = 1.8;
+/** 첫 안내가 올라오기 시작하는 때. 화면이 밀려오는(0.35초) 중간쯤부터 올라와 두 움직임이 한꺼번에 겹치지 않게 한다 */
+const RISE_START_S = 0.15;
 /** 안내 하나가 올라오는 시간. 다음 번호는 전체 1.8초 안에 끝나도록 간격을 두고 이어서 올라온다 */
-const RISE_DURATION_S = 0.6;
+const RISE_DURATION_S = 0.7;
 /** 피그마 코치 마크 프레임 폭. 좌표는 이 폭 기준이고, 오른쪽·가운데에 붙는 것은 화면 폭에 맞춰 옮긴다 */
 const FRAME_WIDTH = 360;
 
@@ -77,9 +79,9 @@ function RiseGroup({
   targetY: number;
   children: ReactNode;
 }) {
-  const step = total > 1 ? (RISE_TOTAL_S - RISE_DURATION_S) / (total - 1) : 0;
+  const step = total > 1 ? (RISE_TOTAL_S - RISE_START_S - RISE_DURATION_S) / (total - 1) : 0;
   const timing = {
-    "--rise-delay": `${order * step}s`,
+    "--rise-delay": `${RISE_START_S + order * step}s`,
     "--rise-duration": `${RISE_DURATION_S}s`,
   } as CSSProperties;
   return (
