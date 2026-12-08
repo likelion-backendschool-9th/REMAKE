@@ -63,7 +63,7 @@ export interface paths {
         get?: never;
         /**
          * 즐겨찾기 켜기
-         * @description 저장한 레시피만 됩니다. 아니면 SAVED_RECIPE_NOT_FOUND(404)입니다.
+         * @description 내가 만든 미저장 레시피면 저장(부족 재료 장바구니 담기 포함)한 뒤 즐겨찾기를 켭니다(#671). 남의 미저장 레시피나 없는 레시피는 RECIPE_NOT_FOUND(404)입니다.
          */
         put: operations["favorite"];
         post?: never;
@@ -882,7 +882,7 @@ export interface paths {
         };
         /**
          * 내 공유 글 목록
-         * @description 본인의 공개·숨김 글을 최신 공유 시각·ID 내림차순으로 반환합니다. 삭제 글은 제외합니다. 숨김 정책 시행 후 HIDDEN은 title/imageUrl=null, canDelete/canEdit=false입니다.
+         * @description 본인의 공개·숨김 글을 공유 시각 기준(기본 SHARED_DESC, 오래된 순 SHARED_ASC)으로 반환합니다. 삭제 글은 제외합니다. 숨김 정책 시행 후 HIDDEN은 title/imageUrl=null, canDelete/canEdit=false입니다.
          */
         get: operations["mine"];
         put?: never;
@@ -922,8 +922,9 @@ export interface paths {
         };
         /**
          * 저장 목록
-         * @description totalCount는 필터와 상관없는 전체 저장 수입니다. 바로 가능(AVAILABLE)은 물을 뺀 모든 재료가 내 냉장고에 같은 이름으로 있는 레시피입니다
-         *     (소비기한 지난 재료는 없는 것으로 봄, 양은 아직 비교하지 않음). 재료 요약은 앞 3개를 " · "로 잇고 나머지는 extraIngredientCount입니다.
+         * @description totalCount는 필터와 상관없는 전체 보기 개수(저장한 레시피 + 만든 뒤 3일 이내 미저장 빠른·커스텀 레시피)입니다.
+         *     filter=ALL은 저장한 레시피와 3일 이내 미저장 레시피를 함께, filter=UNSAVED는 미저장 레시피만 돌려줍니다(식단표 레시피는 저장 전 제외).
+         *     바로 가능(AVAILABLE)은 물을 뺀 모든 재료가 내 냉장고에 같은 이름으로 있는 저장 레시피입니다. 재료 요약은 앞 3개를 " · "로 잇고 나머지는 extraIngredientCount입니다.
          */
         get: operations["list_2"];
         put?: never;
@@ -2139,6 +2140,9 @@ export interface components {
             /** Format: int32 */
             extraIngredientCount: number;
             favorite: boolean;
+            saved: boolean;
+            /** Format: date-time */
+            expiresAt?: string | null;
         };
         SavedRecipesResponse: {
             /** Format: int64 */
@@ -4945,6 +4949,7 @@ export interface operations {
     mine: {
         parameters: {
             query?: {
+                sort?: "SHARED_DESC" | "SHARED_ASC";
                 page?: number;
                 size?: number;
             };
@@ -5024,7 +5029,7 @@ export interface operations {
     list_2: {
         parameters: {
             query?: {
-                filter?: "ALL" | "FAVORITE" | "AVAILABLE";
+                filter?: "ALL" | "FAVORITE" | "AVAILABLE" | "UNSAVED";
                 sort?: "SAVED_DESC" | "SAVED_ASC";
                 page?: number;
                 size?: number;

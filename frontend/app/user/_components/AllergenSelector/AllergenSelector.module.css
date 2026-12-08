@@ -30,3 +30,9 @@
   gap: var(--space-8) var(--space-10);
   margin-top: 2.3125rem;
 }
+
+/* 설정에 등록된 기본 알레르기 칩은 선택 상태를 유지하며 해제할 수 없음을 구분한다 */
+.lockedChip {
+  cursor: default;
+  opacity: 0.78;
+}

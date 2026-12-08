@@ -176,12 +176,14 @@ export function isPickableIngredient(item: PickableIngredient): boolean {
   return true;
 }
 
-/** 화면 처음 값: 가구원 수(API 5, 식사 인원 기본값·제안), 내 냉장고 재료(API 12) */
+/** 화면 처음 값: 가구원 수(API 5, 식사 인원 기본값·제안), 내 냉장고 재료(API 12), 내 설정 알레르기(API 7) */
 export type CustomRecipeDefaults = {
   householdSize: number;
   ingredients: PickableIngredient[];
   /** 프로필(API 5)의 재료 보충 설정. 없으면 켜짐으로 본다(미리보기 호환) */
   recipeSupplementEnabled?: boolean;
+  /** 설정에 등록한 내 알레르기(API 7). 커스텀에서 기본 선택되며 해제할 수 없다 */
+  myAllergens?: AllergenCode[];
 };
 
 /** 식사 인원 범위: 가구원 수와 같은 1~50 */

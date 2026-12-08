@@ -17,6 +17,7 @@ import com.remake.global.error.ErrorCode;
 import com.remake.share.application.port.in.CheckUserSanctionUseCase;
 import com.remake.share.application.port.in.StoreSharedRecipePhotoUseCase;
 import com.remake.share.application.port.out.LoadSharedRecipePort;
+import com.remake.share.domain.MySharedRecipeSort;
 import com.remake.share.domain.SharedRecipe;
 import com.remake.recipe.domain.Recipe;
 import com.remake.recipe.application.port.in.GetRecipeForSharingUseCase;
@@ -72,7 +73,7 @@ class HiddenSharedRecipePolicyTest {
 		var posts = mock(ManageSharedRecipePort.class);
 		var hidden = new SharedRecipe(10L, 20L, "비공개 제목", "photo", SharedRecipe.Status.HIDDEN,
 				LocalDateTime.of(2026, 12, 1, 10, 0), null);
-		when(posts.loadMine(1L, 0, 20)).thenReturn(new PageImpl<>(List.of(hidden)));
+		when(posts.loadMine(1L, MySharedRecipeSort.SHARED_DESC, 0, 20)).thenReturn(new PageImpl<>(List.of(hidden)));
 		var pending = mock(SharedRecipePhotoDeletionPort.class);
 		var cleanup = mock(SharedRecipePhotoDeletionService.class);
 		var sanctions = mock(CheckUserSanctionUseCase.class);

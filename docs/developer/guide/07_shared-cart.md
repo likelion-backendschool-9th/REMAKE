@@ -168,7 +168,7 @@
 
 | 구현 경로/변경 | 계약 |
 | --- | --- |
-| GET `/api/v1/user/shared-recipes/mine` | 본인의 VISIBLE/HIDDEN만, DELETED 제외. `page=0&size=20`, page 0 이상·size 1~100. 공유 시각 내림차순·ID 내림차순. `200 { content: [{ id, title, imageUrl, status, sharedAt, canDelete, canEdit, editedAt }], page, size, totalElements, hasNext }`. 정책 활성화 또는 정리된 HIDDEN은 title/imageUrl=null·두 권한 false예요. 정책 비활성·미정리 HIDDEN만 제목과 canDelete=true를 유지하며 imageUrl=null·canEdit=false예요 |
+| GET `/api/v1/user/shared-recipes/mine` | 본인의 VISIBLE/HIDDEN만, DELETED 제외. `sort=SHARED_DESC\|SHARED_ASC`(기본 `SHARED_DESC`, #681)·`page=0&size=20`, page 0 이상·size 1~100. 공유 시각·ID 내림차순(`SHARED_DESC`) 또는 오름차순(`SHARED_ASC`). `200 { content: [{ id, recipeId, title, imageUrl, status, sharedAt, canDelete, canEdit, editedAt, favorite }], page, size, totalElements, hasNext }`. 정책 활성화 또는 정리된 HIDDEN은 title/imageUrl=null·두 권한 false예요. 정책 비활성·미정리 HIDDEN만 제목과 canDelete=true를 유지하며 imageUrl=null·canEdit=false예요 |
 | DELETE `/api/v1/user/shared-recipes/{id}` | 원본 `recipes.user_id`로 서버 작성자 검사. 공개 글 삭제 성공·본인 DELETED 재호출은 204·본문 없음. 본인 HIDDEN은 정책 활성화 또는 정리 후 안내용 403이며 비활성·미정리 상태에서만 기존 204예요. 미존재·타인(삭제 글 포함)은 SHARED_RECIPE_NOT_FOUND(404), 0/음수/잘못된 숫자 ID는 INVALID_INPUT(400), 비로그인은 401 |
 | GET `/api/v1/user/shared-recipes/{id}` | boolean canDelete 추가. 공개 글은 작성자 여부에 따라 true/false. 본인 HIDDEN은 정책 활성화 또는 정리 후 내용 없는 안내용 403이며 비활성·미정리일 때만 기존 상세와 imageUrl=null을 반환해요. sharedAt·editedAt·canEdit도 제공해요. 타인의 HIDDEN·모든 DELETED 상세는 404. 작성자 식별정보를 반환하지 않으며 사진 API는 작성자라도 VISIBLE만 허용 |
 

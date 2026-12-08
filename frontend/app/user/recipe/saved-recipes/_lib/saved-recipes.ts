@@ -18,7 +18,7 @@ export type WeeklyTopItem = {
 };
 
 /** API 33 filter. 화면은 "바로 가능"(AVAILABLE)을 쓰지 않는다(12/3 피그마에서 칩 삭제) */
-export type SavedRecipeFilter = "ALL" | "FAVORITE" | "AVAILABLE";
+export type SavedRecipeFilter = "ALL" | "FAVORITE" | "AVAILABLE" | "UNSAVED";
 /** API 33 sort */
 export type SavedRecipeSort = "SAVED_DESC" | "SAVED_ASC";
 
@@ -101,8 +101,7 @@ export function toSavedRecipeList(pages: readonly SavedRecipesPageData[]): Saved
         ingredientSummary: item.ingredientSummary,
         extraIngredientCount: item.extraIngredientCount,
         favorite: item.favorite,
-        // 저장하지 않은 레시피를 함께 내려 주기 전(#681)의 응답에는 saved가 없고, 모두 저장한 레시피다
-        saved: !("saved" in item) || item.saved !== false,
+        saved: item.saved,
       });
     }
   }
@@ -112,9 +111,9 @@ export function toSavedRecipeList(pages: readonly SavedRecipesPageData[]): Saved
   };
 }
 
-/** E46 list_filter 값(소문자 계약) */
+/** E46 list_filter 값(소문자 계약). 저장하지 않은 글(UNSAVED) 보기에서는 E46을 보내지 않는다 */
 export function toSavedListFilterEventValue(
-  filter: SavedRecipeFilter,
+  filter: Exclude<SavedRecipeFilter, "UNSAVED">,
 ): ClientEventProperties["recipe_saved_list_viewed"]["list_filter"] {
   if (filter === "FAVORITE") return "favorite";
   if (filter === "AVAILABLE") return "available";

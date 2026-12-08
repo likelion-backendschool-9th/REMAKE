@@ -31,7 +31,7 @@ export function clearRecipeQuotaNotice(recipeId: number) {
 
 /** 남은 횟수 토스트 문구. 0회는 토스트 대신 횟수 소진 스낵바를 띄운다 */
 export function recipeQuotaLeftMessage(remaining: number) {
-  return `레시피 ${remaining}회 남았어요`;
+  return `레시피 생성 ${remaining}회 남았어요`;
 }
 
 /** 피그마 p4.1-레시피-생성 횟수 소진(6316:5339) 스낵바 문구. 홈 카드와 결과 화면이 같이 쓴다 */

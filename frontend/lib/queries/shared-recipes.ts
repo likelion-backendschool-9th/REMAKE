@@ -23,6 +23,7 @@ export type SharedReportReason = components["schemas"]["ReportSharedRecipeReques
 type SharedRankingData = components["schemas"]["Ranking"];
 type MySharedRecipesPage = components["schemas"]["PageResponseMySharedRecipeItem"];
 export type MySharedRecipeItem = components["schemas"]["MySharedRecipeItem"];
+export type MySharedRecipeSort = "SHARED_DESC" | "SHARED_ASC";
 export type SharedRankingSort = "popular" | "latest";
 /** 랭킹은 정렬에 관계없이 10개씩 더 불러온다. */
 const RANKING_PAGE_SIZE = 10;
@@ -43,6 +44,7 @@ export const sharedRecipeKeys = {
     [...sharedRecipeKeys.lists(), "ranking", { sort, q }] as const,
   /** 내 공유 글. 목록 아래에 둬서 공유·수정·삭제 뒤 목록을 다시 받을 때 함께 다시 받는다 */
   mine: () => [...sharedRecipeKeys.lists(), "mine"] as const,
+  mineList: (sort: MySharedRecipeSort) => [...sharedRecipeKeys.mine(), { sort }] as const,
   details: () => ["shared-recipes", "detail"] as const,
   detail: (id: number) => ["shared-recipes", "detail", id] as const,
 };
@@ -160,35 +162,41 @@ export function setMySharedRecipeFavorite(
   recipeId: number,
   favorite: boolean | null,
 ) {
-  queryClient.setQueryData<InfiniteData<MySharedRecipesPage>>(sharedRecipeKeys.mine(), (prev) =>
-    prev
-      ? {
-          ...prev,
-          pages: prev.pages.map((page) => ({
-            ...page,
-            content: page.content.map((item) =>
-              item.recipeId === recipeId ? { ...item, favorite } : item,
-            ),
-          })),
-        }
-      : prev,
+  queryClient.setQueriesData<InfiniteData<MySharedRecipesPage>>(
+    { queryKey: sharedRecipeKeys.mine() },
+    (prev) =>
+      prev
+        ? {
+            ...prev,
+            pages: prev.pages.map((page) => ({
+              ...page,
+              content: page.content.map((item) =>
+                item.recipeId === recipeId ? { ...item, favorite } : item,
+              ),
+            })),
+          }
+        : prev,
   );
 }
 
 /**
  * 내가 공유한 글(GET /user/shared-recipes/mine). 레시피 탭 저장 목록의 "공유한 글" 보기에서 쓴다.
- * 최신 공유순이고 삭제한 글은 빠진다. 운영자가 숨긴 글은 status=HIDDEN이고 제목이 없을 수 있다.
+ * 기본은 최신 공유순(SHARED_DESC), 오래된 순은 SHARED_ASC(#681). 삭제한 글은 빠지고, 운영자가 숨긴 글은 status=HIDDEN이고 제목이 없을 수 있다.
  */
-export function useMySharedRecipesQuery(options?: { enabled?: boolean }) {
+export function useMySharedRecipesQuery(options?: {
+  sort?: MySharedRecipeSort;
+  enabled?: boolean;
+}) {
+  const sort = options?.sort ?? "SHARED_DESC";
   return useInfiniteQuery({
-    queryKey: sharedRecipeKeys.mine(),
+    queryKey: sharedRecipeKeys.mineList(sort),
     initialPageParam: FIRST_PAGE,
     getNextPageParam,
     enabled: options?.enabled ?? true,
     queryFn: async ({ pageParam, signal }): Promise<MySharedRecipesPage> =>
       unwrap(
         await api.GET("/api/v1/user/shared-recipes/mine", {
-          params: { query: { page: pageParam, size: PAGE_SIZE } },
+          params: { query: { sort, page: pageParam, size: PAGE_SIZE } },
           signal,
         }),
       ),

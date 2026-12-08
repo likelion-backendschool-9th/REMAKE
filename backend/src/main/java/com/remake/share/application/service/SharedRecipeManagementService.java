@@ -16,6 +16,7 @@ import com.remake.share.application.port.in.DeleteSharedRecipeUseCase;
 import com.remake.share.application.port.in.GetMySharedRecipesUseCase;
 import com.remake.share.application.port.out.ManageSharedRecipePort;
 import com.remake.share.application.port.out.SharedRecipePhotoDeletionPort;
+import com.remake.share.domain.MySharedRecipeSort;
 import com.remake.share.domain.SharedRecipe;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,12 +35,12 @@ class SharedRecipeManagementService implements DeleteSharedRecipeUseCase, GetMyS
 
 	@Override
 	@Transactional(readOnly = true)
-	public PageResponse<Item> getMine(Long userId, int page, int size) {
-		if (userId == null || userId <= 0 || page < 0 || size < 1 || size > 100) {
+	public PageResponse<Item> getMine(Long userId, MySharedRecipeSort sort, int page, int size) {
+		if (userId == null || userId <= 0 || sort == null || page < 0 || size < 1 || size > 100) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
 		boolean editable = !sanctions.isAccountSuspended(userId) && !sanctions.isShareSuspended(userId);
-		var mine = posts.loadMine(userId, page, size);
+		var mine = posts.loadMine(userId, sort, page, size);
 		// 공유 글 줄에도 원본 레시피의 즐겨찾기 별을 보인다. 원본을 저장 목록에 두지 않았으면 결과에 없어 null이다
 		Map<Long, Boolean> favorites = savedRecipes.getFavorites(userId,
 				mine.getContent().stream().map(SharedRecipe::recipeId).distinct().toList());

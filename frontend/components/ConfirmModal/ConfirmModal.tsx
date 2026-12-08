@@ -14,6 +14,8 @@ import styles from "./ConfirmModal.module.css";
 type ConfirmModalProps = {
   isOpen: boolean;
   onClose: () => void;
+  /** 왼쪽 보조 버튼 클릭 시 동작. 없으면 onClose와 같이 닫기만 한다(X·딤·Esc·뒤로 가기는 항상 onClose) */
+  onCancel?: () => void;
   onConfirm: () => void;
   title: string;
   message: string;
@@ -28,13 +30,15 @@ type ConfirmModalProps = {
 };
 
 /**
- * 피그마 디자인 시스템 > 6. 겹쳐 뜨는 것 > 확인 모달. 가운데 뜨는 확인창. 취소·닫기·뒤로 가기·Esc는 onClose.
+ * 피그마 디자인 시스템 > 6. 겹쳐 뜨는 것 > 확인 모달. 가운데 뜨는 확인창. 닫기(X)·바깥 누르기·뒤로 가기·Esc는 onClose.
+ * 왼쪽 보조 버튼은 onCancel(없으면 onClose).
  * onClose에는 닫힌 상태만 반영한다(취소 기록 같은 동작을 넣지 않음). 화면이 숨겨질 때도 불리기 때문이다.
  * onConfirm에서 다른 화면으로 이동하면 먼저 닫고 이동한다.
  */
 export function ConfirmModal({
   isOpen,
   onClose,
+  onCancel,
   onConfirm,
   title,
   message,
@@ -80,7 +84,13 @@ export function ConfirmModal({
           {message}
         </p>
         <div className={styles.actions}>
-          <button type="button" className={styles.action} onClick={onClose} data-autofocus>
+          <button
+            type="button"
+            className={styles.action}
+            onClick={onCancel ?? onClose}
+            disabled={isPending}
+            data-autofocus
+          >
             {cancelLabel}
           </button>
           <button

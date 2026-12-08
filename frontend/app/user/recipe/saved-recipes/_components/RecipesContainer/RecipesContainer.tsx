@@ -14,7 +14,7 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import type { GlassEffect } from "@/lib/liquid-glass";
 import { useSavedRecipesInfiniteQuery, useToggleFavoriteMutation } from "@/lib/queries/recipes";
-import { useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
+import { type MySharedRecipeSort, useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
 import { QuickRecipeConfirmModal } from "../../../../_components/QuickRecipeConfirmModal/QuickRecipeConfirmModal";
@@ -26,6 +26,7 @@ import { CUSTOM_RECIPE_PATH, RECIPE_HOME_PATH } from "../../../_lib/recipe";
 import {
   type FavoriteTarget,
   type MySharedRecipeList,
+  SAVED_LIST_FILTER_VALUES,
   SAVED_LIST_SORT_VALUES,
   type SavedListFilter,
   type SavedListSort,
@@ -231,21 +232,24 @@ function ToastArea({
 /**
  * 실제 라우트용 저장 목록(API 33·36·37, 공유한 글은 내 공유 글 목록, URL 상태 ?filter=·?sort= nuqs, E46·E77).
  * /dev/p4 미리보기(live=false)에서는 마운트되지 않아 URL 상태나 API 호출에 영향을 주지 않는다.
- * "저장하지 않은 글" 필터는 API 33에 filter=UNSAVED가 생기면(#681) LIVE_FILTER_VALUES에 더한다.
- * 그 전에도 API가 saved=false 줄을 내려 주면 전체 보기에서 "저장되지 않은 레시피" 태그로 보인다.
+ * 전체 보기와 저장하지 않은 글(filter=UNSAVED)은 생성 뒤 3일 이내 미저장 레시피를 함께 보여 주고(#681),
+ * 공유한 글은 정렬 값을 SHARED_DESC·SHARED_ASC로 매핑해 요청한다.
  */
 function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: string) => void }) {
   const [listFilter, setListFilter] = useQueryState(
     "filter",
-    parseAsStringLiteral(LIVE_FILTER_VALUES).withDefault("ALL"),
+    parseAsStringLiteral(SAVED_LIST_FILTER_VALUES).withDefault("ALL"),
   );
   const [listSort, setListSort] = useQueryState(
     "sort",
     parseAsStringLiteral(SAVED_LIST_SORT_VALUES).withDefault("SAVED_DESC"),
   );
   const isShared = listFilter === "SHARED";
-  const filter = listFilter === "FAVORITE" ? "FAVORITE" : "ALL";
+  const isUnsaved = listFilter === "UNSAVED";
+  const filter =
+    listFilter === "FAVORITE" ? "FAVORITE" : listFilter === "UNSAVED" ? "UNSAVED" : "ALL";
   const sort = listSort;
+  const sharedSort: MySharedRecipeSort = listSort === "SAVED_ASC" ? "SHARED_ASC" : "SHARED_DESC";
   const [pendingFavoriteIds, setPendingFavoriteIds] = useState<ReadonlySet<number>>(
     () => new Set(),
   );
@@ -258,7 +262,7 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
   const savedQuery = useSavedRecipesInfiniteQuery(
     isShared ? { filter: "ALL", sort: "SAVED_DESC" } : { filter, sort },
   );
-  const sharedQuery = useMySharedRecipesQuery({ enabled: isShared });
+  const sharedQuery = useMySharedRecipesQuery({ sort: sharedSort, enabled: isShared });
   const activeQuery = isShared ? sharedQuery : savedQuery;
   const toggleFavoriteMutation = useToggleFavoriteMutation();
 
@@ -268,18 +272,19 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
   );
 
   // E46 recipe_saved_list_viewed: 처음 목록을 보거나 보기가 바뀌어 서버 결과가 도착했을 때 1회 기록.
-  // 공유한 글은 저장 목록이 아니라 보내지 않는다
+  // 공유한 글·저장하지 않은 글 보기는 events.md list_filter(all|favorite|available) 범위 밖이라 보내지 않는다(#681)
   useEffect(() => {
-    if (isShared || !savedQuery.isSuccess || !list) return;
-    const key = `${filter}:${sort}`;
+    if (isShared || isUnsaved || !savedQuery.isSuccess || !list) return;
+    const trackedFilter = filter === "FAVORITE" ? "FAVORITE" : "ALL";
+    const key = `${trackedFilter}:${sort}`;
     if (lastTrackedListKeyRef.current === key) return;
     lastTrackedListKeyRef.current = key;
     track("recipe_saved_list_viewed", {
       saved_count: list.totalCount,
-      list_filter: toSavedListFilterEventValue(filter),
+      list_filter: toSavedListFilterEventValue(trackedFilter),
       list_sort: toSavedListSortEventValue(sort),
     });
-  }, [isShared, savedQuery.isSuccess, list, filter, sort]);
+  }, [isShared, isUnsaved, savedQuery.isSuccess, list, filter, sort]);
 
   // E03 error_shown: 목록 조회 오류 화면을 보였을 때 1회 기록
   const hasActiveData = activeQuery.data !== undefined;
@@ -332,11 +337,8 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
       sharedList={sharedQuery.data}
       filter={listFilter}
       sort={listSort}
-      filterOptions={LIVE_FILTER_VALUES}
-      onFilterChange={(next) => {
-        // 저장하지 않은 글은 아직 시트에 없다(LIVE_FILTER_VALUES)
-        if (next !== "UNSAVED") void setListFilter(next === "ALL" ? null : next);
-      }}
+      filterOptions={SAVED_LIST_FILTER_VALUES}
+      onFilterChange={(next) => void setListFilter(next === "ALL" ? null : next)}
       onSortChange={(next) => void setListSort(next === "SAVED_DESC" ? null : next)}
       onToggleFavorite={handleToggleFavorite}
       pendingFavoriteIds={pendingFavoriteIds}
@@ -348,13 +350,6 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
     />
   );
 }
-
-/** 실제 화면 필터 항목. 저장하지 않은 글은 #681 백엔드 반영 뒤 더한다 */
-const LIVE_FILTER_VALUES = [
-  "ALL",
-  "FAVORITE",
-  "SHARED",
-] as const satisfies readonly SavedListFilter[];
 
 /** 피그마 p4.1-레시피 이동 버튼(5782:3870)의 GLASS: 굴절 0.8, 깊이 20, 빛 -45° 0.8, 분산 0.5, 흐림 4 */
 const GENERATOR_ARROW_GLASS: GlassEffect = {

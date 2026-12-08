@@ -39,7 +39,7 @@ export type SavedRecipeItemData = components["schemas"]["SavedRecipeItemResponse
 export type SavedRecipesPageData = components["schemas"]["SavedRecipesResponse"];
 export type SaveRecipeResponseData = components["schemas"]["SaveRecipeResponse"];
 export type FavoriteResponseData = components["schemas"]["FavoriteResponse"];
-export type SavedRecipeFilterParam = "ALL" | "FAVORITE" | "AVAILABLE";
+export type SavedRecipeFilterParam = "ALL" | "FAVORITE" | "AVAILABLE" | "UNSAVED";
 export type SavedRecipeSortParam = "SAVED_DESC" | "SAVED_ASC";
 /** E39·E42 `recipe_mode` 계약(소문자) */
 export type RecipeGenerationMode = ClientEventProperties["recipe_generate_started"]["recipe_mode"];
@@ -190,6 +190,8 @@ export function useGenerateRecipeMutation() {
       queryClient.setQueryData(recipeKeys.detail(data.id), data);
       setRecipeMode(data.id, variables.body.mode === "CUSTOM" ? "custom" : "quick");
       void queryClient.invalidateQueries({ queryKey: usageQuotaKeys.all });
+      // 미저장 레시피도 만든 뒤 3일 동안 저장 목록(사용자 레시피)에 보이므로 목록 캐시를 무효화한다(#681)
+      void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
     },
     onError: (error) => invalidateQuotaIfUsedUp(queryClient, error),
   });
@@ -221,6 +223,7 @@ export function useRegenerateRecipeMutation() {
       const prevMode = getRecipeMode(variables.recipeId);
       if (prevMode) setRecipeMode(data.id, prevMode);
       void queryClient.invalidateQueries({ queryKey: usageQuotaKeys.all });
+      void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
     },
     onError: (error) => invalidateQuotaIfUsedUp(queryClient, error),
   });
@@ -405,10 +408,32 @@ export function useToggleFavoriteMutation() {
           : await api.DELETE("/api/v1/user/saved-recipes/{recipeId}/favorite", { params }),
       );
     },
-    // 캐시는 요청마다 여기서 고친다. mutate에 넘긴 개별 콜백은 연달아 누르면 마지막 요청 것만 실행된다
+    // 캐시는 요청마다 여기서 고친다. mutate에 넘긴 개별 콜백은 연달아 누르면 마지막 요청 것만 실행된다.
+    // 미저장 내 레시피를 즐겨찾기하면 서버가 자동 저장(부족 재료 장바구니 담기 포함)하므로(#671)
+    // saved·expiresAt도 함께 갱신하고, 이미 저장된 줄이 아니면 장바구니 캐시도 다시 받는다
     onSuccess: (data, variables) => {
+      const prevDetail = queryClient.getQueryData<RecipeDetailData>(
+        recipeKeys.detail(variables.recipeId),
+      );
+      const savedQueries = queryClient.getQueriesData<InfiniteData<SavedRecipesPageData>>({
+        queryKey: recipeKeys.savedAll(),
+      });
+      const wasKnownSaved =
+        prevDetail?.saved === true ||
+        savedQueries.some(([, cached]) =>
+          cached?.pages.some((page) =>
+            page.content.some((item) => item.recipeId === variables.recipeId && item.saved),
+          ),
+        );
+
       queryClient.setQueryData<RecipeDetailData>(recipeKeys.detail(variables.recipeId), (prev) =>
-        prev ? { ...prev, favorite: data.favorite } : prev,
+        prev
+          ? {
+              ...prev,
+              favorite: data.favorite,
+              ...(data.favorite ? { saved: true } : {}),
+            }
+          : prev,
       );
       // 공유한 글 목록의 같은 원본 줄 별도 맞춘다
       setMySharedRecipeFavorite(queryClient, variables.recipeId, data.favorite);
@@ -422,7 +447,11 @@ export function useToggleFavoriteMutation() {
                   ...page,
                   content: page.content.map((item) =>
                     item.recipeId === variables.recipeId
-                      ? { ...item, favorite: data.favorite }
+                      ? {
+                          ...item,
+                          favorite: data.favorite,
+                          ...(data.favorite ? { saved: true, expiresAt: null } : {}),
+                        }
                       : item,
                   ),
                 })),
@@ -430,6 +459,9 @@ export function useToggleFavoriteMutation() {
             : prev,
       );
       void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
+      if (data.favorite && !wasKnownSaved) {
+        void queryClient.invalidateQueries({ queryKey: cartKeys.all });
+      }
     },
     onError: (error, variables) => {
       if (
