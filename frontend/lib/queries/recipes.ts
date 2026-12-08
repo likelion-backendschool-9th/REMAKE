@@ -24,6 +24,8 @@ import { markTestTaskAuto } from "@/lib/test-session";
 import { cartKeys } from "./cart";
 import { ingredientKeys } from "./ingredients";
 import { mealPlanKeys } from "./meal-plans";
+// shared-recipes.ts도 이 파일의 recipeKeys를 쓰지만, 둘 다 함수 안에서만 써서 서로 불러와도 문제없다
+import { setMySharedRecipeFavorite } from "./shared-recipes";
 import { usageQuotaKeys } from "./usage-quotas";
 
 export type RecipeDetailData = components["schemas"]["RecipeDetailResponse"];
@@ -384,6 +386,8 @@ export function useUnsaveRecipeMutation() {
       queryClient.setQueryData<RecipeDetailData>(recipeKeys.detail(variables.recipeId), (prev) =>
         prev ? { ...prev, saved: false, favorite: false } : prev,
       );
+      // 공유한 글 목록의 같은 원본 줄도 꺼진 별(저장 안 됨)로 되돌린다. 안 그러면 다시 받기 전까지 켜진 별이 남는다
+      setMySharedRecipeFavorite(queryClient, variables.recipeId, null);
       void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
       void queryClient.invalidateQueries({ queryKey: recipeKeys.recent() });
       void queryClient.invalidateQueries({ queryKey: cartKeys.all });
@@ -394,6 +398,7 @@ export function useUnsaveRecipeMutation() {
         queryClient.setQueryData<RecipeDetailData>(recipeKeys.detail(variables.recipeId), (prev) =>
           prev ? { ...prev, saved: false, favorite: false } : prev,
         );
+        setMySharedRecipeFavorite(queryClient, variables.recipeId, null);
         void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
       } else if (error.code === "RECIPE_NOT_FOUND") {
         void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
@@ -417,10 +422,13 @@ export function useToggleFavoriteMutation() {
           : await api.DELETE("/api/v1/user/saved-recipes/{recipeId}/favorite", { params }),
       );
     },
+    // 캐시는 요청마다 여기서 고친다. mutate에 넘긴 개별 콜백은 연달아 누르면 마지막 요청 것만 실행된다
     onSuccess: (data, variables) => {
       queryClient.setQueryData<RecipeDetailData>(recipeKeys.detail(variables.recipeId), (prev) =>
         prev ? { ...prev, favorite: data.favorite } : prev,
       );
+      // 공유한 글 목록의 같은 원본 줄 별도 맞춘다
+      setMySharedRecipeFavorite(queryClient, variables.recipeId, data.favorite);
       queryClient.setQueriesData<InfiniteData<SavedRecipesPageData>>(
         { queryKey: recipeKeys.savedAll() },
         (prev) =>

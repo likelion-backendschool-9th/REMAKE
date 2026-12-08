@@ -2,6 +2,7 @@ package com.remake.recipe.application.service;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -110,6 +111,15 @@ class RecipeSaveService implements SaveRecipeUseCase, GetSavedRecipesUseCase {
 		Page<RecipeListItem> items = saved
 				.map(s -> RecipeQueryService.toListItem(headers.get(s.recipeId()), s.favorite()));
 		return new SavedRecipes(savedRecipePort.countByUserId(userId), items);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Map<Long, Boolean> getFavorites(Long userId, Collection<Long> recipeIds) {
+		if (recipeIds == null || recipeIds.isEmpty()) {
+			return Map.of();
+		}
+		return savedRecipePort.findFavorites(userId, recipeIds);
 	}
 
 	/** 볼 수 있는 레시피인데 저장하지 않았으면 SAVED_RECIPE_NOT_FOUND, 볼 수 없으면 RECIPE_NOT_FOUND. */

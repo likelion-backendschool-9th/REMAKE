@@ -2121,6 +2121,8 @@ export interface components {
         MySharedRecipeItem: {
             /** Format: int64 */
             id: number;
+            /** Format: int64 */
+            recipeId: number;
             title?: string | null;
             imageUrl?: string | null;
             /** @enum {string} */
@@ -2131,6 +2133,7 @@ export interface components {
             canEdit: boolean;
             /** Format: date-time */
             editedAt?: string | null;
+            favorite?: boolean | null;
         };
         PageResponseMySharedRecipeItem: {
             content: components["schemas"]["MySharedRecipeItem"][];
