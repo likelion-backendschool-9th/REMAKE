@@ -47,6 +47,11 @@ public final class Notification {
 		return new Notification(null, userId, NotificationType.MEAL_PLAN_FAILED, null, mealPlanId, message, null, null);
 	}
 
+	/** 저장하지 않은 레시피 만료 전날 묶음 알림(#683). ingredient·mealPlan 없음. */
+	public static Notification createRecipeExpiring(Long userId, String message) {
+		return new Notification(null, userId, NotificationType.RECIPE_EXPIRING, null, null, message, null, null);
+	}
+
 	public static Notification restore(Long id, Long userId, NotificationType type, Long ingredientId, Long mealPlanId,
 			String message, LocalDateTime readAt, LocalDateTime createdAt) {
 		return new Notification(id, userId, type, ingredientId, mealPlanId, message, readAt, createdAt);

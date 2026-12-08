@@ -39,6 +39,8 @@ import com.remake.notification.domain.Notification;
 import com.remake.notification.domain.NotificationMessages;
 import com.remake.notification.domain.NotificationSummary;
 import com.remake.notification.domain.NotificationType;
+import com.remake.recipe.application.port.in.GetUnsavedRecipesExpiringOnUseCase;
+import com.remake.recipe.domain.UnsavedRecipeExpiryCount;
 import com.remake.user.application.port.in.GetUserUseCase;
 import com.remake.user.domain.User;
 
@@ -60,6 +62,7 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 	private final SaveNotificationPort saveNotificationPort;
 	private final DeleteNotificationPort deleteNotificationPort;
 	private final GetExpiryAlertIngredientsUseCase getExpiryAlertIngredientsUseCase;
+	private final GetUnsavedRecipesExpiringOnUseCase getUnsavedRecipesExpiringOnUseCase;
 	private final GetUserUseCase getUserUseCase;
 	private final EventTracker eventTracker;
 	private final ExpirySoonNotificationWriter expirySoonNotificationWriter;
@@ -146,6 +149,23 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 				continue;
 			}
 			trackIngredientExpired(item);
+		}
+
+		// 저장하지 않은 레시피 만료 전날 묶음 알림(#683). 알림 끔·하루 1건·MEAL_PLAN 제외(#682 확정).
+		LocalDate tomorrow = today.plusDays(1);
+		List<UnsavedRecipeExpiryCount> recipeExpiring =
+				getUnsavedRecipesExpiringOnUseCase.getCountsExpiringOn(tomorrow);
+		for (UnsavedRecipeExpiryCount row : recipeExpiring) {
+			if (!isNotificationEnabled(row.userId(), notificationEnabledCache)) {
+				continue;
+			}
+			if (loadNotificationPort.existsRecipeExpiringOnDate(row.userId(), today)) {
+				continue;
+			}
+			Notification created = Notification.createRecipeExpiring(
+					row.userId(),
+					NotificationMessages.recipeExpiring(row.count()));
+			saveAndTrack(created, NotificationType.RECIPE_EXPIRING, row.count());
 		}
 	}
 

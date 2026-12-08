@@ -40,7 +40,7 @@ final class EventPropertyValues {
 			Map.entry("date_relation", Set.of("past", "today", "future")),
 			Map.entry("cart_source", Set.of("meal_plan", "own_recipe", "shared_recipe")),
 			Map.entry("notification_type", Set.of(
-					"expiry_soon", "expired", "meal_plan_completed", "meal_plan_failed")),
+					"expiry_soon", "expired", "meal_plan_completed", "meal_plan_failed", "recipe_expiring")),
 			Map.entry("ranking_view", Set.of("top3", "full")),
 			Map.entry("view_from", Set.of("top3", "ranking", "search")),
 			Map.entry("rank_bucket", Set.of("1-3", "4-10", "11-100", "none")),

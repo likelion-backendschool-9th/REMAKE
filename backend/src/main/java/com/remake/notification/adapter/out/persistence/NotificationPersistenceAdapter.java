@@ -73,6 +73,15 @@ class NotificationPersistenceAdapter implements LoadNotificationPort, SaveNotifi
 	}
 
 	@Override
+	public boolean existsRecipeExpiringOnDate(Long userId, LocalDate date) {
+		return notificationJpaRepository.existsTypeOnDay(
+				userId,
+				NotificationType.RECIPE_EXPIRING,
+				date.atStartOfDay(),
+				date.plusDays(1).atStartOfDay());
+	}
+
+	@Override
 	public Notification save(Notification notification) {
 		NotificationJpaEntity saved = notificationJpaRepository.save(NotificationJpaEntity.from(notification));
 		return saved.toDomain();

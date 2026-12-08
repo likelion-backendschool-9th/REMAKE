@@ -24,4 +24,7 @@ public interface LoadNotificationPort {
 	boolean existsExpirySoonOnDate(Long userId, Long ingredientId, LocalDate date);
 
 	boolean existsExpiredOnDate(Long userId, LocalDate date);
+
+	/** 저장하지 않은 레시피 만료 전날 알림이 그날 이미 있는지(#683). */
+	boolean existsRecipeExpiringOnDate(Long userId, LocalDate date);
 }
