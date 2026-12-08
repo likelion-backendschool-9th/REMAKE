@@ -65,10 +65,7 @@ class GeminiMealPlanAdapterMealStepsTest {
 		planServer = MockRestServiceServer.bindTo(planBuilder).build();
 		RestClient.Builder replaceBuilder = RestClient.builder();
 		replaceServer = MockRestServiceServer.bindTo(replaceBuilder).build();
-		RestClient.Builder shortRetryBuilder = RestClient.builder();
-		MockRestServiceServer.bindTo(shortRetryBuilder).build();
 		return new GeminiMealPlanAdapter(planBuilder.baseUrl(BASE_URL).build(), replaceBuilder.baseUrl(BASE_URL).build(),
-				shortRetryBuilder.baseUrl(BASE_URL).build(),
 				new GeminiProperties(apiKey, "test-model", BASE_URL, Duration.ofSeconds(25)), JSON);
 	}
 

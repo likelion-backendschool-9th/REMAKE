@@ -19,8 +19,7 @@ class MealPlanSeasoningsTest {
 
 	private static final LocalDate TODAY = LocalDate.of(2026, 3, 4);
 	private static final MealPlanSeasonings SEASONINGS = new MealPlanSeasonings(new MealPlanIngredientNames(
-			new MealPlanCombinationRules(Map.of(), Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), List.of(), Set.of(),
-					Set.of(), Set.of(), Map.of())));
+			new MealPlanCombinationRules(Map.of(), Map.of(), Map.of(), Map.of(), Set.of())));
 
 	private static FridgeStock stock(long id, String name, String amount, IngredientUnit unit, int expiresInDays,
 			BigDecimal gramsPerMl) {

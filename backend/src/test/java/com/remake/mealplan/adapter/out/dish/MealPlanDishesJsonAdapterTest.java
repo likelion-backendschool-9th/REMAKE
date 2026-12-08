@@ -36,8 +36,7 @@ class MealPlanDishesJsonAdapterTest {
 		}
 		Map<String, IngredientCategoryCode> catalog = new LinkedHashMap<>();
 		json.catalog().forEach((name, code) -> catalog.put(name, IngredientCategoryCode.valueOf(code)));
-		return new MealPlanCombinationRules(catalog, json.synonyms(), Map.of(), Map.of(), Set.of(), Set.of(), List.of(),
-				Set.of(), Set.of(), Set.of(), Map.of());
+		return new MealPlanCombinationRules(catalog, json.synonyms(), Map.of(), Map.of(), Set.of());
 	}
 
 	@Test

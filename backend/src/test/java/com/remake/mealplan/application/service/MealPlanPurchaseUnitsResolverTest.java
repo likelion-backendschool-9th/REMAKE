@@ -36,8 +36,7 @@ class MealPlanPurchaseUnitsResolverTest {
 		Map<String, IngredientCategoryCode> catalog = new LinkedHashMap<>();
 		catalog.put("대파", IngredientCategoryCode.VEGETABLE);
 		catalog.put("돼지고기", IngredientCategoryCode.MEAT);
-		return new MealPlanCombinationRules(catalog, Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), List.of(),
-				Set.of(), Set.of(), Set.of(), Map.of());
+		return new MealPlanCombinationRules(catalog, Map.of(), Map.of(), Map.of(), Set.of());
 	}
 
 	@Test

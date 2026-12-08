@@ -4,7 +4,6 @@ import java.util.List;
 
 import com.remake.cart.application.port.in.CartAdditionCommand;
 import com.remake.mealplan.application.port.out.GeneratedMealSlot;
-import com.remake.mealplan.domain.FridgeStock;
 import com.remake.mealplan.domain.SlotIngredient;
 
 import lombok.extern.slf4j.Slf4j;
@@ -29,11 +28,7 @@ final class MealPlanCartItems {
 	private MealPlanCartItems() {
 	}
 
-	/**
-	 * @param fridge 쓰지 않는다(#707 E1로 이름 비교를 지움). 생성·교체 흐름을 구조2로 바꿀 때 호출부와 함께 지운다
-	 */
-	static List<CartAdditionCommand> shortages(GeneratedMealSlot slot, Long recipeId, Long slotId,
-			List<FridgeStock> fridge) {
+	static List<CartAdditionCommand> shortages(GeneratedMealSlot slot, Long recipeId, Long slotId) {
 		List<SlotIngredient> shortages = slot.ingredients().stream()
 				.filter(SlotIngredient::isShortage)
 				.toList();

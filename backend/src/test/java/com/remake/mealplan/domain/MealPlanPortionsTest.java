@@ -53,8 +53,7 @@ class MealPlanPortionsTest {
 		catalog.put("그릭요거트", IngredientCategoryCode.DAIRY_EGG);
 		catalog.put("오트밀", IngredientCategoryCode.GRAIN);
 		catalog.put("치즈", IngredientCategoryCode.DAIRY_EGG);
-		return new MealPlanCombinationRules(catalog, Map.of("돈육", "돼지고기"), Map.of(), Map.of(), Set.of(), Set.of(),
-				List.of(), Set.of(), Set.of(), Set.of(), Map.of());
+		return new MealPlanCombinationRules(catalog, Map.of("돈육", "돼지고기"), Map.of(), Map.of(), Set.of());
 	}
 
 	/** 사전 카테고리로 본 양 */

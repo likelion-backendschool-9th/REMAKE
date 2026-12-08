@@ -40,8 +40,7 @@ class SharedDishEstimatorTest {
 		catalog.put("마요네즈", IngredientCategoryCode.SEASONING);
 		catalog.put("물", IngredientCategoryCode.BEVERAGE);
 		return new MealPlanCombinationRules(catalog, Map.of("계란", "달걀", "소고기", "쇠고기"), Map.of(),
-				Map.of("삼겹살", "돼지고기", "돼지고기", "돼지고기", "쌀", "쌀"), Set.of("물"), Set.of(), List.of(),
-				Set.of(), Set.of(), Set.of(), Map.of());
+				Map.of("삼겹살", "돼지고기", "돼지고기", "돼지고기", "쌀", "쌀"), Set.of("물"));
 	}
 
 	private Optional<MealPlanDish> estimate(String title, int minutes, String... ingredients) {

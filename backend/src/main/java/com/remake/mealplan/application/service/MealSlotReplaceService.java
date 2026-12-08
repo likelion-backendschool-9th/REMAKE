@@ -175,7 +175,7 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 
 		Saved saved;
 		try {
-			saved = transactionTemplate.execute(status -> save(userId, slotId, plan.servings(), generated, fridge));
+			saved = transactionTemplate.execute(status -> save(userId, slotId, plan.servings(), generated));
 		} catch (BusinessException e) {
 			// 저장은 롤백됐다. 확인과 저장 사이에 다른 요청이 마지막 횟수를 썼으면 레시피 생성(E41)과 같이 quota_exceeded만 남긴다.
 			// AI를 기다리는 동안 칸이 지워졌거나(SLOT_NOT_FOUND) 자정이 지났으면(PAST_DATE_NOT_ALLOWED) AI는 불렀지만 결과를
@@ -325,8 +325,7 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 	 * 바꾸기 전 레시피로 담은 장바구니 행을 정리하고, 새 레시피의 부족 재료를 이 칸 출처로 담는다.
 	 * 새로 넣은 행 수는 응답 cartAddedCount가 된다(화면은 1 이상일 때 토스트).
 	 */
-	private Saved save(Long userId, Long slotId, int servings, GeneratedMealSlot generated,
-			List<FridgeStock> fridge) {
+	private Saved save(Long userId, Long slotId, int servings, GeneratedMealSlot generated) {
 		MealPlanSlot current = mealPlanSlotPort.findByIdAndUserIdForUpdate(slotId, userId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_FOUND));
 		if (current.isPast(LocalDate.now(clock))) {
@@ -338,7 +337,7 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 		cleanUpMealPlanSlotCartItemsUseCase.cleanUp(userId, Map.of(slotId, previousRecipeId));
 		current.replaceRecipe(recipeId);
 		mealPlanSlotPort.update(current);
-		List<CartAdditionCommand> shortages = MealPlanCartItems.shortages(generated, recipeId, slotId, fridge);
+		List<CartAdditionCommand> shortages = MealPlanCartItems.shortages(generated, recipeId, slotId);
 		int cartAddedCount = shortages.isEmpty() ? 0 : addCartItemsUseCase.add(userId, CartSource.MEAL_PLAN, shortages);
 		return new Saved(recipeId, consumeRecipeQuotaUseCase.consumeRecipeQuota(userId), cartAddedCount);
 	}

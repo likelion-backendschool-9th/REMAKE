@@ -10,9 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import com.remake.cart.application.port.in.CartAdditionCommand;
 import com.remake.ingredient.domain.IngredientCategoryCode;
-import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.mealplan.application.port.out.GeneratedMealSlot;
-import com.remake.mealplan.domain.FridgeStock;
 import com.remake.mealplan.domain.MealType;
 import com.remake.mealplan.domain.SlotIngredient;
 import com.remake.recipe.domain.RecipeUnit;
@@ -33,12 +31,9 @@ class MealPlanCartItemsTest {
 
 	@Test
 	void 냉장고와_연결되지_않은_재료는_같은_이름의_냉장고_재료가_있어도_담는다() {
-		// 냉장고 대파는 g, 살 재료 대파는 단(그 냉장고 단위로 양을 계산할 수 없어 연결하지 않은 줄, #707 E1)
-		List<FridgeStock> fridge = List.of(new FridgeStock(1L, "대파", new BigDecimal("1000"), IngredientUnit.G,
-				DAY.plusDays(5), IngredientCategoryCode.VEGETABLE));
-
+		// 냉장고에 같은 이름(대파 g)이 있어도, 그 냉장고 단위로 양을 계산할 수 없어 연결하지 않은 줄(단)은 담는다(#707 E1)
 		List<CartAdditionCommand> commands = MealPlanCartItems.shortages(
-				slot(bought("대파", "1", RecipeUnit.BUNCH, IngredientCategoryCode.VEGETABLE)), 7L, 8L, fridge);
+				slot(bought("대파", "1", RecipeUnit.BUNCH, IngredientCategoryCode.VEGETABLE)), 7L, 8L);
 
 		assertThat(commands).containsExactly(new CartAdditionCommand(7L, 8L, "대파", BigDecimal.ONE, RecipeUnit.BUNCH,
 				IngredientCategoryCode.VEGETABLE));
@@ -55,7 +50,7 @@ class MealPlanCartItemsTest {
 				bought("물", "200", RecipeUnit.ML, IngredientCategoryCode.BEVERAGE),
 				bought("이름모를재료", "1", RecipeUnit.EA, null),
 				bought(longName, "1", RecipeUnit.EA, IngredientCategoryCode.ETC),
-				bought("두부", "0.5", RecipeUnit.EA, IngredientCategoryCode.BEAN_TOFU)), 7L, 8L, List.of());
+				bought("두부", "0.5", RecipeUnit.EA, IngredientCategoryCode.BEAN_TOFU)), 7L, 8L);
 
 		assertThat(commands).extracting(CartAdditionCommand::ingredientName).containsExactly("두부");
 	}

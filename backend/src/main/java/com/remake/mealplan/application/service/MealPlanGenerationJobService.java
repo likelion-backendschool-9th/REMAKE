@@ -194,7 +194,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 			throw new BusinessException(ErrorCode.AI_TIMEOUT);
 		}
 		resultWriter.complete(job, assembled.slots(), picked.days(), MealPlanComposer.shortageCount(assembled.slots()),
-				replacedSlotIds, fridge);
+				replacedSlotIds);
 	}
 
 	/** 반복 비교에 넣을 칸: 시작일 전 이틀(다른 식단표)과 기간 안에 남기는 요리 완료 칸(Q1). */

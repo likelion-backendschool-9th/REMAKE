@@ -47,8 +47,7 @@ class MealPlanDishSelectorTest {
 		catalog.put("계란", IngredientCategoryCode.DAIRY_EGG);
 		catalog.put("간장", IngredientCategoryCode.SEASONING);
 		catalog.put("굴소스", IngredientCategoryCode.SEASONING);
-		return new MealPlanCombinationRules(catalog, Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), List.of(),
-				Set.of(), Set.of(), Set.of(), Map.of());
+		return new MealPlanCombinationRules(catalog, Map.of(), Map.of(), Map.of(), Set.of());
 	}
 
 	private static MealPlanDish dish(String key, String name, String code, int minutes, Set<MealType> meals,

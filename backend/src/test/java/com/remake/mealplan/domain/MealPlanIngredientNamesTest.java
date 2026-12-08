@@ -30,7 +30,7 @@ class MealPlanIngredientNamesTest {
 		catalog.put("쇠고기", IngredientCategoryCode.MEAT);
 		return new MealPlanCombinationRules(catalog, Map.of("계란", "달걀", "돈육", "돼지고기", "소고기", "쇠고기"), Map.of(),
 				Map.of(),
-				Set.of(), Set.of(), List.of(), Set.of(), Set.of(), Set.of(), Map.of());
+				Set.of());
 	}
 
 	@Test

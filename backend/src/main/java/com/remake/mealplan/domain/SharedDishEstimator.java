@@ -18,7 +18,7 @@ import com.remake.ingredient.domain.IngredientCategoryCode;
  * 공유 레시피에는 요리 목록의 유형 코드·끼니·필수 재료 구분이 없어 제목과 재료 이름으로 짐작한다. 결과는 저장하지 않는다(매번 메모리).
  * <ul>
  * <li>제목에 재료 원문(사전 이름·별칭과 정확히 같지 않은 재료 이름, 사용자가 냉장고에 직접 적은 이름)이 들어 있으면 후보가 아니다(P2).
- * 칸 레시피 제목이 되어 화면과 AI 요청에 그대로 나가기 때문이다. 판정은 ReferenceRecipe의 제목 거르기와 같다(띄어쓰기·괄호 안 글 무시)</li>
+ * 칸 레시피 제목이 되어 화면과 AI 요청에 그대로 나가기 때문이다. 판정은 #576 공유 레시피 제목 거르기 규칙(띄어쓰기·괄호 안 글 무시)</li>
  * <li>재료 이름은 사전 이름으로 바꾼다. 사전 이름과 같으면 그 이름, 아니면 이름에 든 사전 이름({@link MealPlanCombinationRules#keyOf}).
  * 쌀로 읽히는 이름(밥·현미 등)은 쌀이다. 사전에 없는 재료·물·기본 양념 11가지는 버린다. 같은 이름은 한 번만 쓴다</li>
  * <li>필수 재료 = 제목에 든 재료(두 글자 이상, "무"가 "무침"에 걸리지 않게) + 단백질 재료. 둘 다 없으면 첫 재료.
@@ -176,7 +176,7 @@ public final class SharedDishEstimator {
 		return name.filter(n -> !names.isBasicSeasoning(n) && !rules.skippedNames().contains(n));
 	}
 
-	/** 제목에 재료 원문(사전 이름·별칭과 정확히 같지 않은 재료 이름)이 들어 있는지(ReferenceRecipe와 같은 규칙). */
+	/** 제목에 재료 원문(사전 이름·별칭과 정확히 같지 않은 재료 이름)이 들어 있는지(#576 규칙). */
 	private boolean typedNameInTitle(String compactTitle, List<String> rawNames) {
 		return rawNames.stream()
 				.filter(name -> !names.isDictionaryName(name))

@@ -54,8 +54,7 @@ class MealPlanDishCandidatesTest {
 		catalog.put("양파", IngredientCategoryCode.VEGETABLE);
 		catalog.put("두부", IngredientCategoryCode.BEAN_TOFU);
 		catalog.put("간장", IngredientCategoryCode.SEASONING);
-		return new MealPlanCombinationRules(catalog, Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), List.of(),
-				Set.of(), Set.of(), Set.of(), Map.of());
+		return new MealPlanCombinationRules(catalog, Map.of(), Map.of(), Map.of(), Set.of());
 	}
 
 	private MealPlanDishCandidates candidates(boolean sharedEnabled) {

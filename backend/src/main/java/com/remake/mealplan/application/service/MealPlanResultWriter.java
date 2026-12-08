@@ -30,7 +30,6 @@ import com.remake.mealplan.application.port.out.LoadMealPlanPort;
 import com.remake.mealplan.application.port.out.LoadMealPlanSlotPort;
 import com.remake.mealplan.application.port.out.SaveMealPlanPort;
 import com.remake.mealplan.application.port.out.SaveMealPlanSlotPort;
-import com.remake.mealplan.domain.FridgeStock;
 import com.remake.mealplan.domain.MealPlan;
 import com.remake.mealplan.domain.MealPlanSlot;
 import com.remake.mealplan.domain.MealPlanStatus;
@@ -83,11 +82,10 @@ class MealPlanResultWriter {
 	 *
 	 * @param slots          새로 채울 칸(날짜·끼니 순)
 	 * @param replacedSlotIds 지울 기존 칸(AI 호출 전 기준, 요청 기간 안의 요리 안 한 칸 전부. 못 만든 뒤쪽 날도 지워 빈 날이 된다)
-	 * @param fridge          AI에 보낼 때 읽은 냉장고 재료. 이름이 같은 냉장고 재료가 있는 줄은 장바구니에 담지 않는다
 	 */
 	@Transactional
 	public void complete(MealPlanGenerationJob job, List<GeneratedMealSlot> slots, int generatedDays,
-			int shortageCount, Collection<Long> replacedSlotIds, List<FridgeStock> fridge) {
+			int shortageCount, Collection<Long> replacedSlotIds) {
 		Optional<MealPlan> generating = loadGenerating(job.mealPlanId());
 		if (generating.isEmpty()) {
 			// 작업 제한 타이머(#347)나 끊긴 작업 정리가 먼저 실패로 끝냈다. 늦게 온 결과는 버린다
@@ -126,7 +124,7 @@ class MealPlanResultWriter {
 			newSlots.add(MealPlanSlot.create(plan.id(), slot.date(), slot.mealType(), recipeIds.get(i)));
 		}
 		List<MealPlanSlot> savedSlots = saveMealPlanSlotPort.saveAll(newSlots);
-		int cartAddedCount = addShortagesToCart(plan.userId(), slotsToSave, recipeIds, savedSlots, fridge);
+		int cartAddedCount = addShortagesToCart(plan.userId(), slotsToSave, recipeIds, savedSlots);
 		saveMealPlanPort.update(plan);
 		int remaining = consumeMealPlanQuotaUseCase.consumeMealPlanQuota(plan.userId()).remaining();
 		createMealPlanNotificationUseCase.notifyMealPlanCompleted(plan.userId(), plan.id(), plan.startDate(),
@@ -197,10 +195,10 @@ class MealPlanResultWriter {
 
 	/** 새로 저장한 칸들의 부족 재료를 담고 실제로 새로 넣은 행 수를 돌려준다. 담을 것이 없으면 담기를 부르지 않는다. */
 	private int addShortagesToCart(Long userId, List<GeneratedMealSlot> slots, List<Long> recipeIds,
-			List<MealPlanSlot> savedSlots, List<FridgeStock> fridge) {
+			List<MealPlanSlot> savedSlots) {
 		List<CartAdditionCommand> items = new ArrayList<>();
 		for (int i = 0; i < slots.size(); i++) {
-			items.addAll(MealPlanCartItems.shortages(slots.get(i), recipeIds.get(i), savedSlots.get(i).id(), fridge));
+			items.addAll(MealPlanCartItems.shortages(slots.get(i), recipeIds.get(i), savedSlots.get(i).id()));
 		}
 		return items.isEmpty() ? 0 : addCartItemsUseCase.add(userId, CartSource.MEAL_PLAN, items);
 	}
