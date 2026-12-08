@@ -14,7 +14,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * #681의 expiresAt(만든 KST 날짜 + 3일)과 같은 기준으로 집계한다.
- * 저장한 레시피·식단표 레시피(MEAL_PLAN, #682 전까지)는 제외한다.
+ * 저장한 레시피·식단표 레시피(MEAL_PLAN, #682 확정)는 제외한다.
  */
 @Component
 @RequiredArgsConstructor

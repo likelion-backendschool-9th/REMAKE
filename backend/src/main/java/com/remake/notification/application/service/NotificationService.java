@@ -148,7 +148,7 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 			trackIngredientExpired(item);
 		}
 
-		// 저장하지 않은 레시피 만료 전날 묶음 알림(#683). 알림 끔·하루 1건·MEAL_PLAN 제외(#682 전까지).
+		// 저장하지 않은 레시피 만료 전날 묶음 알림(#683). 알림 끔·하루 1건·MEAL_PLAN 제외(#682 확정).
 		LocalDate tomorrow = today.plusDays(1);
 		List<UnsavedRecipeExpiryCount> recipeExpiring =
 				getUnsavedRecipesExpiringOnUseCase.getCountsExpiringOn(tomorrow);
