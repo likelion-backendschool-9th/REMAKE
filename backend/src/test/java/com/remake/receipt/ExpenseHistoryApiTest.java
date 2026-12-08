@@ -557,11 +557,15 @@ class ExpenseHistoryApiTest extends IntegrationTestSupport {
 				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
 	}
 
+	// 같은 이름·같은 소비기한이면 냉장고에서 한 묶음으로 다뤄져(#614) 하나씩 고치거나 지울 수 없으므로, 넣을 때마다 소비기한을 하루씩 달리한다.
+	private int registeredCount;
+
 	private long registerIngredient(Long userId, String price) throws Exception {
+		String expirationDate = java.time.LocalDate.of(2026, 3, 31).plusDays(registeredCount++).toString();
 		var response = mockMvc.perform(post(INGREDIENTS).cookie(cookie(userId)).contentType(MediaType.APPLICATION_JSON)
 						.content("""
-								{"name":"양파","categoryCode":"VEGETABLE","storage":"PANTRY","expirationDate":"2026-03-31","amount":1,"price":%s,"confirmedUnit":"EA"}
-								""".formatted(price)))
+								{"name":"양파","categoryCode":"VEGETABLE","storage":"PANTRY","expirationDate":"%s","amount":1,"price":%s,"confirmedUnit":"EA"}
+								""".formatted(expirationDate, price)))
 				.andExpect(status().isCreated()).andReturn().getResponse();
 		return json.readTree(response.getContentAsByteArray()).get("id").asLong();
 	}

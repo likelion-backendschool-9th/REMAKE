@@ -5,7 +5,7 @@ import { UserManagementScreen } from "./_components/UserManagementScreen/UserMan
 
 export const metadata: Metadata = {
   title: "사용자 관리",
-  description: "회원 번호로 사용자를 찾고 제재 이력과 생성 횟수를 확인합니다.",
+  description: "회원 번호로 사용자를 찾고 제재 이력과 생성 횟수를 확인해요.",
   robots: { index: false },
 };
 

@@ -222,6 +222,62 @@ class RecipeCookApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 소비기한이_같은_묶음은_냉장고_목록처럼_한_줄로_보고_합계까지_먼저_넣은_것부터_뺀다() throws Exception {
+		// 냉장고 목록 한 줄 = 참기름 20ml(15 + 5, #614). 미리보기 남은 양도 20이고, 대표 id(먼저 넣은 행)로 온다
+		Long recipeId = recipe(userId, line("참기름", "1", RecipeUnit.TBSP));
+		Long first = ingredient(userId, "참기름", "15", "ML", TODAY.plusDays(30));
+		Long second = ingredient(userId, "참기름", "5", "ML", TODAY.plusDays(30));
+
+		preview(recipeId).andExpect(status().isOk())
+				.andExpect(jsonPath("$.items.length()").value(1))
+				.andExpect(jsonPath("$.items[0].ingredientId").value(first))
+				.andExpect(jsonPath("$.items[0].amount").value(15))
+				.andExpect(jsonPath("$.items[0].remainingAmount").value(20));
+
+		// 묶음 합계를 넘으면 묶음 남은 양으로 거절한다
+		cook(recipeId, "{\"items\":[{\"ingredientId\":%d,\"amount\":21}]}".formatted(first))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INSUFFICIENT_QUANTITY"))
+				.andExpect(jsonPath("$.details.remaining").value(20));
+		// 같은 묶음을 원본 id 두 개로 보내면 한 재료를 두 번 보낸 것과 같다
+		cook(recipeId, "{\"items\":[{\"ingredientId\":%d,\"amount\":1},{\"ingredientId\":%d,\"amount\":1}]}"
+				.formatted(first, second))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("COOK_ITEM_INVALID"));
+
+		cook(recipeId, "{\"items\":[{\"ingredientId\":%d,\"amount\":18}]}".formatted(first))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.deductedCount").value(1));
+
+		// 먼저 넣은 15ml를 다 쓰고 나중 것에서 3ml를 뺀다. 기록은 원본마다, 사용 이벤트는 재료 한 줄에 한 번
+		assertThat(amountOf(first)).isNull();
+		assertThat(amountOf(second)).isEqualByComparingTo("2");
+		assertThat(jdbcTemplate.queryForList(
+				"SELECT amount FROM ingredient_logs WHERE user_id = ? AND type = 'USED' ORDER BY id", BigDecimal.class,
+				userId)).usingElementComparator(BigDecimal::compareTo)
+				.containsExactly(new BigDecimal("15"), new BigDecimal("3"));
+		assertThat(cookCompletedProperties()).contains("\"deducted_count\": 1", "\"adjusted_count\": 1");
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT count(*) FROM events WHERE event_name = 'ingredient_used' AND user_id = ?", Integer.class,
+				userId)).isEqualTo(1);
+	}
+
+	@Test
+	void 묶음의_나중_원본_id로_보내도_묶음에서_뺀다() throws Exception {
+		Long recipeId = recipe(userId, line("참기름", "1", RecipeUnit.TBSP));
+		Long first = ingredient(userId, "참기름", "15", "ML", TODAY.plusDays(30));
+		Long second = ingredient(userId, "참기름", "5", "ML", TODAY.plusDays(30));
+
+		// 미리보기 양(15)과 같아 조정한 재료로 세지 않는다
+		cook(recipeId, "{\"items\":[{\"ingredientId\":%d,\"amount\":15}]}".formatted(second))
+				.andExpect(status().isOk());
+
+		assertThat(amountOf(first)).isNull();
+		assertThat(amountOf(second)).isEqualByComparingTo("5");
+		assertThat(cookCompletedProperties()).contains("\"adjusted_count\": 0");
+	}
+
+	@Test
 	void 환산표에_있는_재료의_부피와_무게는_근사_환산하고_없으면_양을_비운다() throws Exception {
 		// V48 기준: 고춧가루 0.5 g/ml(1큰술=7.5g), 다진마늘 0.8 g/ml(1큰술=12g, 1작은술=4g)
 		Long recipeId = recipe(userId,
@@ -380,7 +436,8 @@ class RecipeCookApiTest extends IntegrationTestSupport {
 		// 경합이라 한 번에 안 걸릴 수 있어 여러 번 돌린다.
 		Long recipeId = recipe(userId, line("양파", "3", RecipeUnit.EA));
 		for (int round = 0; round < 8; round++) {
-			Long onion = ingredient(userId, "양파", "10", "EA", TODAY.plusDays(5));
+			// 라운드마다 소비기한을 달리해 앞 라운드에 남은 양파와 한 묶음(#614)이 되지 않게 한다
+			Long onion = ingredient(userId, "양파", "10", "EA", TODAY.plusDays(5 + round));
 			String body = "{\"items\":[{\"ingredientId\":" + onion + ",\"amount\":3}]}";
 			CountDownLatch start = new CountDownLatch(1);
 			Callable<Integer> action = () -> {

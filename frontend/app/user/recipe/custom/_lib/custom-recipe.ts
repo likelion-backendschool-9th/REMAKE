@@ -88,6 +88,11 @@ export type PickableIngredient = {
   dDay: string;
   /** 소비기한이 지난 재료(API 12 dDay < 0). true면 고를 수 없다. 없으면 만료 아님(미리보기 호환) */
   isExpired?: boolean;
+  /**
+   * 냉장고 목록에서 같은 재료·같은 소비기한으로 묶인 원본 id(API 12, 첫 번째가 id, #614). 담아 둔 id가 대표가 아닐 때 그 줄을 찾는 데 쓴다.
+   * 생성 요청에는 대표 id(id)만 보내고, 서버가 묶음의 원본 전부(예: 15ml + 5ml)로 펼친다. 없으면 원본 하나다(미리보기)
+   */
+  ingredientIds?: number[];
 };
 
 /**
@@ -244,7 +249,7 @@ export const SAMPLE_CUSTOM_DEFAULTS: CustomRecipeDefaults = {
     },
     {
       id: 6,
-      name: "마르까네 치즈",
+      name: "마스카르포네 치즈",
       categoryCode: "DAIRY_EGG",
       storage: "FRIDGE",
       amount: 200,

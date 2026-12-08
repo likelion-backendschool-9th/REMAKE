@@ -36,7 +36,7 @@ export function SitemapDrawer({ isOpen, onClose }: SitemapDrawerProps) {
   };
 
   return (
-    <Drawer isOpen={isOpen} onClose={onClose} title="사이트 맵" contentClassName={styles.content}>
+    <Drawer isOpen={isOpen} onClose={onClose} title="사이트맵" contentClassName={styles.content}>
       <ul className={styles.list}>
         {SITEMAP.map((entry, index) => {
           if (entry.kind === "link") {

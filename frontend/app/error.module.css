@@ -1,0 +1,8 @@
+/* 예상하지 못한 오류: 헤더 아래 가운데 결과 안내(영수증 결과 화면의 안내 자리와 같은 여백) */
+.main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  padding: var(--space-24) var(--layout-gutter);
+  background: var(--color-bg-surface);
+}

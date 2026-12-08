@@ -273,7 +273,7 @@ export function CartContainer({
             <Skeleton width="100%" height="4.375rem" />
           </div>
         ) : isEmpty ? (
-          <EmptyState className={styles.empty}>장바구니가 비어있습니다</EmptyState>
+          <EmptyState className={styles.empty}>장바구니가 비어 있어요</EmptyState>
         ) : (
           <ul className={styles.list}>
             {groups.map((group) => (

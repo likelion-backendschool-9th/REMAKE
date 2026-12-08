@@ -190,6 +190,36 @@ class RecipeGenerateApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 커스텀에서_묶음의_대표_id만_보내도_원본을_모두_AI에_보내고_다시_받기용으로_저장한다() throws Exception {
+		// 원본 101개인 계란 묶음(#614)도 화면 한 줄이라 요청 id는 1개다(상한 100은 고른 줄 수)
+		List<Long> eggs = java.util.stream.IntStream.range(0, 101).mapToObj(i -> fridge("DAIRY_EGG", "계란", 5)).toList();
+		Long onion = fridge("VEGETABLE", "양파", 5);
+		fridge("DAIRY_EGG", "계란", 7); // 소비기한이 달라 다른 줄이라 고르지 않은 것
+		when(geminiRecipeAdapter.generate(any())).thenReturn(aiRecipe(eggs.getFirst(), onion));
+
+		generate("{\"mode\":\"CUSTOM\",\"servings\":2,\"ingredientIds\":[%d,%d]}".formatted(eggs.getFirst(), onion))
+				.andExpect(status().isCreated());
+
+		List<Long> expected = new java.util.ArrayList<>(eggs);
+		expected.add(onion);
+		assertThat(sentRequest(1).fridgeIngredients()).extracting(RecipeAiRequest.FridgeItem::ingredientId)
+				.containsExactlyElementsOf(expected);
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT jsonb_array_length(custom_options->'ingredientIds') FROM recipes WHERE user_id = ?",
+				Integer.class, userId)).isEqualTo(102);
+	}
+
+	@Test
+	void 커스텀에서_고른_줄이_100개를_넘으면_INVALID_INPUT이다() throws Exception {
+		List<Long> ids = java.util.stream.LongStream.rangeClosed(1, 101).boxed().toList();
+
+		generate("{\"mode\":\"CUSTOM\",\"servings\":2,\"ingredientIds\":%s}".formatted(ids))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+		verify(geminiRecipeAdapter, never()).generate(any());
+	}
+
+	@Test
 	void 커스텀은_인원이_필요하고_내_재료가_아니면_404이고_모르는_알레르기_코드는_400이다() throws Exception {
 		Long othersEgg = createIngredient(createUser(), "DAIRY_EGG", "남의 계란", TODAY.plusDays(5));
 

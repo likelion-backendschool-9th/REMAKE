@@ -385,7 +385,7 @@ export const P4_STATES: PreviewState[] = [
   },
   {
     slug: "result-quota-left",
-    label: 'p4.1.3-레시피 생성 직후 (남은 횟수 토스트 "레시피 생성 1회 남았습니다")',
+    label: 'p4.1.3-레시피 생성 직후 (남은 횟수 토스트 "레시피 생성 1회 남았어요")',
     route: RESULT_ROUTE,
     render: () => (
       <RecipeResultContainer recipe={SAMPLE_RECIPE_RESULT} remainingCount={1} initialQuotaNotice />

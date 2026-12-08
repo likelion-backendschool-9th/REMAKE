@@ -144,8 +144,8 @@ export function AccountDeletionContainer({
   return (
     <>
       <QuestionLayout
-        title="계정 삭제를 위해 인증 번호를 전송했습니다"
-        description="인증 번호 6자리를 이메일로 전송했습니다"
+        title="계정 삭제를 위해 인증번호를 전송했어요"
+        description="인증번호 6자리를 이메일로 전송했어요"
         footer={
           <Button
             tone="danger"

@@ -167,7 +167,7 @@ export function UserManagementContainer({
             <OverlayScroll axis="x" className={styles.tableScroll}>
               <table className={styles.table}>
                 <caption className={styles.srOnly}>
-                  회원 목록. 회원 번호를 선택하면 상세 정보를 확인합니다.
+                  회원 목록. 회원 번호를 선택하면 상세 정보를 확인해요.
                 </caption>
                 <colgroup>
                   <col />

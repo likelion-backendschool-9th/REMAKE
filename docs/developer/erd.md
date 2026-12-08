@@ -1135,6 +1135,7 @@ V48. 사전 재료마다 "1ml에 몇 g"(g/ml) 값 하나를 두는 내부 기준
 | 화면 | 값 | 계산 원본 |
 |---|---|---|
 | p2 냉장고 | 재료 N개, 위험·임박·여유 개수, D-day 배지 | ingredients.expiration_date로 계산 |
+| p2 냉장고 | 같은 재료·같은 소비기한의 목록 한 줄과 합친 양(#614) | ingredients 행을 user_id·name·category_id·storage·unit·expiration_date로 묶어 계산. 행 자체는 합치지 않음 |
 | p3 영수증 | 월 합계, 주차 합계, 영수증별 금액·"식재료 N개" | receipt_items.price 합계·개수(receipts.purchased_on 기준) |
 | p3 영수증 | "내 평균보다 N원 더 썼어요" | 최근 6개월 월 합계 평균과 비교 |
 | p3.4 소비 패턴 | 이번 달 지출, 평균 대비, 카테고리 비율, 날짜별 금액·품목 | receipt_items + 영수증 없이 추가한 재료(ingredients.receipt_item_id가 비고 price가 있는 것, 등록일 기준). 가격이 비면 냉장고에만 들어간 것으로 봄(ERD 답 3) |
@@ -1161,7 +1162,7 @@ V48. 사전 재료마다 "1ml에 몇 g"(g/ml) 값 하나를 두는 내부 기준
 | 재료 수량 0 | "사용 했어요/버렸어요"나 요리 완료로 0이 되면 ingredients 행 삭제. 기록은 ingredient_logs에 이름과 함께 남음 |
 | 수량 수정 | `ingredient_logs`에 기록이 없으면 입력 실수를 고치는 용도라 `amount`와 `initial_amount`를 같이 바꿈(#128). 기록이 있으면 `amount`만 줄이고 `initial_amount`는 그대로, 지금 `amount`보다 크면 `INVALID_INPUT` + `fieldErrors.amount`(#609) |
 | 재료 삭제 | 재료 수정 화면의 삭제 아이콘(추가 예정)은 행 삭제. 기록·레시피 재료·알림의 연결만 비움 |
-| 영수증 등록 | OCR 결과는 등록 전에는 저장하지 않음. "식재료 N개 등록 하기" 때 receipts·receipt_items·ingredients를 한 번에 만듦. 영수증 번호가 있으면 최초 냉장고·장바구니 반영 뒤 `receipt_first_applications`에도 남김 |
+| 영수증 등록 | OCR 결과는 등록 전에는 저장하지 않음. "식재료 N개 등록하기" 때 receipts·receipt_items·ingredients를 한 번에 만듦. 영수증 번호가 있으면 최초 냉장고·장바구니 반영 뒤 `receipt_first_applications`에도 남김 |
 | 중복 영수증 | 내 영수증 중 판매처(지점명)·영수증 번호·구매 시각이 모두 같은 영수증(번호를 못 읽었으면 판매처·구매일·식재료 이름 목록, 시각을 못 읽었으면 구매일로 비교)이 있으면 등록을 막음. 스캔 때 확인하고 등록 때 한 번 더 확인 |
 | 삭제 후 재등록(#266) | `receipt_first_applications`에 사용자·매장·구매일·번호가 이미 있으면 영수증·품목만 다시 저장하고 냉장고·장바구니는 건너뜀(`ingredientCount`·`cartRemovedCount` 0). 번호 없으면 일반 등록. 재등록으로 보관 기간을 늘리지 않음 |
 | 장바구니 → 냉장고 | 카테고리의 default_storage·default_shelf_life_days로 보관 위치·소비기한을 채우고 가격은 비움. 카테고리는 장바구니에 담을 때 이미 정해짐. 이름·카테고리·환산한 단위가 같은 행은 더해서 냉장고에 한 줄로 넣음. 냉장고로 넘긴 항목은 cart_items에서 지움. `addedCount`는 냉장고 줄 수, `cart_moved_to_fridge.moved_count` 이벤트 속성은 지금처럼 옮긴 장바구니 행 수(M12) |

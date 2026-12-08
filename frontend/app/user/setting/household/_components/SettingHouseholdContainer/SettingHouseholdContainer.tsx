@@ -65,7 +65,7 @@ export function SettingHouseholdContainer({
 
   return (
     <QuestionLayout
-      title="가구원 설정을 해주세요!"
+      title="가구원 설정을 해 주세요!"
       footer={
         <Button
           type="submit"
@@ -83,7 +83,7 @@ export function SettingHouseholdContainer({
         <HouseholdSizeField
           field={register("householdSize")}
           value={value}
-          placeholder="숫자만 작성 가능합니다."
+          placeholder="숫자만 작성할 수 있어요"
         />
       </form>
     </QuestionLayout>
