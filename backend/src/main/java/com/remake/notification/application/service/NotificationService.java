@@ -129,11 +129,14 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 			if (loadNotificationPort.existsExpiredOnDate(row.userId(), today)) {
 				continue;
 			}
+			// 배포 중 다른 서버 배치가 같은 회원 알림을 먼저 넣어도(#696) 그 회원만 건너뛰고 나머지를 이어 간다
 			Notification created = Notification.createExpired(
 					row.userId(),
 					NotificationMessages.expired(row.count()));
-			saveAndTrack(created, NotificationType.EXPIRED, row.count());
-			usersWithNewExpired.add(row.userId());
+			if (saveNotificationPort.saveExpiredIfAbsent(created)) {
+				trackNotificationSent(created.userId(), NotificationType.EXPIRED, row.count());
+				usersWithNewExpired.add(row.userId());
+			}
 		}
 
 		// 어제 만료 재료 이벤트는, 오늘 EXPIRED 알림을 새로 만든 회원에 대해서만 보낸다(재실행 중복 방지).

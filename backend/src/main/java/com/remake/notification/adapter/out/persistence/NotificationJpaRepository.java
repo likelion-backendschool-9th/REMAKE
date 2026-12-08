@@ -68,6 +68,20 @@ interface NotificationJpaRepository extends JpaRepository<NotificationJpaEntity,
 			@Param("message") String message,
 			@Param("createdAt") LocalDateTime createdAt);
 
+	// 하루 1건 고유 인덱스(uk_notifications_expired_daily)에 걸릴 때만 건너뛴다(#696)
+	@Modifying
+	@Query(value = """
+			insert into notifications (user_id, type, message, created_at)
+			values (:userId, 'EXPIRED', :message, :createdAt)
+			on conflict (user_id, ((created_at)::date))
+			    where type = 'EXPIRED'
+			do nothing
+			""", nativeQuery = true)
+	int insertExpiredIfAbsent(
+			@Param("userId") Long userId,
+			@Param("message") String message,
+			@Param("createdAt") LocalDateTime createdAt);
+
 	@Modifying(clearAutomatically = true)
 	@Query("""
 			update NotificationJpaEntity n
