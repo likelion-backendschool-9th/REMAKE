@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 
 import { AddIcon, AltArrowDownIcon } from "@solar-icons/react/linear";
@@ -278,6 +279,50 @@ function LiveMealPlan({
   );
 }
 
+/**
+ * 식단표를 한 번도 만들지 않았을 때(피그마 p5-빈 리스트 5782-4702): 문구, 그 아래 식단표 그림, 아래 "식단표 만들기".
+ * 화면에 들어오면 그림이 아래에서 위로 스르륵 올라온다. 그림을 다 받은 뒤에 움직여서 느린 네트워크에서도 올라오는 모습이 보인다.
+ * 남은 횟수(API 27)를 받기 전에는 0회로 보이고 버튼을 꺼 둔다(MealPlanBody와 같음)
+ */
+function MealPlanEmpty({ remaining, onCreate }: { remaining: number; onCreate: () => void }) {
+  const [isImageLoaded, setIsImageLoaded] = useState(false);
+  return (
+    <>
+      <main className={styles.emptyMain}>
+        <div className={styles.empty}>
+          <div className={styles.emptyText}>
+            <p className={styles.emptyLabel}>이번 주 식단표가 아직 없어요</p>
+            <p className={styles.emptyTitle}>
+              냉장고 재료를 활용해서
+              <br />
+              식단을 만들어 드려요
+            </p>
+          </div>
+          {/* 피그마 image 59(6583:6345): 채소·고기와 달력 꾸밈 그림. 뜻은 위 문구가 전한다 */}
+          <Image
+            src="/images/meal-plan/empty-calendar.webp"
+            alt=""
+            width={235}
+            height={235}
+            loading="eager"
+            className={styles.emptyImage}
+            data-loaded={isImageLoaded || undefined}
+            onLoad={() => setIsImageLoaded(true)}
+          />
+        </div>
+      </main>
+      <BottomBar
+        topNotice={<MealPlanQuotaNotice remaining={remaining} />}
+        bottomNotice={MEAL_PLAN_FAIL_NOTICE}
+      >
+        <Button disabled={remaining === 0} onClick={onCreate}>
+          식단표 만들기
+        </Button>
+      </BottomBar>
+    </>
+  );
+}
+
 /** 값이 온 뒤의 화면. 오늘 날짜는 이때 읽는다(미리 그리는 빈 화면에서는 시각을 읽지 않음, cacheComponents) */
 function MealPlanBody({
   calendar,
@@ -477,25 +522,7 @@ function MealPlanBody({
   const quotaNotice = <MealPlanQuotaNotice remaining={remaining} />;
 
   if (isEmpty) {
-    return (
-      <>
-        <main className={styles.emptyMain}>
-          <div className={styles.empty}>
-            <p className={styles.emptyLabel}>이번 주 식단표가 아직 없어요</p>
-            <p className={styles.emptyTitle}>
-              냉장고 재료를 활용해서
-              <br />
-              식단을 만들어 드려요
-            </p>
-          </div>
-        </main>
-        <BottomBar topNotice={quotaNotice} bottomNotice={MEAL_PLAN_FAIL_NOTICE}>
-          <Button disabled={remaining === 0} onClick={goSetup}>
-            식단표 만들기
-          </Button>
-        </BottomBar>
-      </>
-    );
+    return <MealPlanEmpty remaining={remaining} onCreate={goSetup} />;
   }
 
   return (
