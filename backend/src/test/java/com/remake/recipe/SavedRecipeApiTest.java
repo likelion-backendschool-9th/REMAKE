@@ -332,13 +332,15 @@ class SavedRecipeApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.content[0].recipeId").value(savedOld));
 
 		// 미저장 레시피를 저장하면 UNSAVED에서 빠지고 ALL에서 saved=true, expiresAt=null로 바뀜
+		// 1분이 지나 boundaryUnsaved는 72시간 1분 전이 되어 목록에서 빠짐: 저장 4건 + 미저장 1건(unsavedCustom)
 		clock.advance(Duration.ofMinutes(1));
 		save(unsavedQuick).andExpect(status().isOk());
 		list("?filter=UNSAVED").andExpect(status().isOk())
-				.andExpect(jsonPath("$.totalCount").value(6))
-				.andExpect(jsonPath("$.totalElements").value(2));
+				.andExpect(jsonPath("$.totalCount").value(5))
+				.andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.content[0].recipeId").value(unsavedCustom));
 		list("").andExpect(status().isOk())
-				.andExpect(jsonPath("$.totalCount").value(6))
+				.andExpect(jsonPath("$.totalCount").value(5))
 				.andExpect(jsonPath("$.content[0].recipeId").value(unsavedQuick))
 				.andExpect(jsonPath("$.content[0].saved").value(true))
 				.andExpect(jsonPath("$.content[0].expiresAt").doesNotExist());
