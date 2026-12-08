@@ -63,17 +63,18 @@ export const FRIDGE_UNITS = {
 export type FridgeUnit = keyof typeof FRIDGE_UNITS;
 
 /** g·ml을 보일 때 바꿀 큰 단위(1000g = 1kg, 1000ml = 1L) */
-const LARGER_UNITS: Partial<Record<FridgeUnit, FridgeUnit>> = { G: "KG", ML: "L" };
+const LARGER_UNITS: Partial<Record<RecipeUnit, "KG" | "L">> = { G: "KG", ML: "L" };
 
 /**
- * 보일 수량과 단위. 1000 이상인 정수 g·ml은 kg·L로 바꾼다(1500g → 1.5kg, 사용자 결정 12/7).
- * 보이는 것만 바꾸고 저장 단위는 그대로다(서버가 재료명으로 정함). 소수가 있는 g·ml(1234.5g)은
+ * 보일 수량과 단위. 1000 이상인 정수 g·ml은 kg·L로 바꾼다(1500g → 1.5kg).
+ * 냉장고는 사용자 결정 12/7(#675), 레시피 재료·장바구니는 #689에서 같은 규칙으로 정했다.
+ * 보이는 것만 바꾸고 저장 단위·수량은 서버가 내려준 그대로다. 소수가 있는 g·ml(1234.5g)은
  * kg으로 바꾸면 소수점 아래 3자리를 넘어 값이 잘리므로 그대로 둔다
  */
-export function toShownAmount(
+export function toShownAmount<U extends RecipeUnit>(
   amount: number,
-  unit: FridgeUnit,
-): { amount: number; unit: FridgeUnit } {
+  unit: U,
+): { amount: number; unit: U | "KG" | "L" } {
   const larger = LARGER_UNITS[unit];
   if (!larger || amount < 1000 || !Number.isInteger(amount)) return { amount, unit };
   return { amount: amount / 1000, unit: larger };
@@ -83,6 +84,16 @@ export function toShownAmount(
 export function formatAmount(amount: number, unit: FridgeUnit): string {
   const shown = toShownAmount(amount, unit);
   return `${shown.amount}${FRIDGE_UNITS[shown.unit].label}`;
+}
+
+/**
+ * 수량 입력칸 아래에 보일 환산(입력칸은 저장 단위로 받는다). "1500", "G" → "= 1.5kg".
+ * 비었거나 숫자가 아니거나 바뀌지 않는 수량(999g, 1234.5g, 3개)이면 없음
+ */
+export function formatAmountConversion(typed: string, unit: FridgeUnit): string | undefined {
+  const amount = Number(typed);
+  if (!typed.trim() || !Number.isFinite(amount)) return undefined;
+  return toShownAmount(amount, unit).unit === unit ? undefined : `= ${formatAmount(amount, unit)}`;
 }
 
 /** 레시피·장바구니 단위 14개 이름(domain-rules "Units"). 냉장고 단위 9개 + 계량 단위 5개 */
@@ -97,8 +108,12 @@ export const UNIT_LABELS = {
 
 export type RecipeUnit = keyof typeof UNIT_LABELS;
 
-/** 2, "TBSP" → "2큰술" / 양이 없거나 TO_TASTE면 "약간"(domain-rules 표기) */
+/**
+ * 레시피 재료·장바구니 수량. 2, "TBSP" → "2큰술" / 1500, "G" → "1.5kg"(냉장고와 같은 규칙, #689) /
+ * 양이 없거나 TO_TASTE면 "약간"(domain-rules 표기)
+ */
 export function formatUnitAmount(amount: number | null, unit: RecipeUnit): string {
   if (amount === null || unit === "TO_TASTE") return UNIT_LABELS.TO_TASTE;
-  return `${amount}${UNIT_LABELS[unit]}`;
+  const shown = toShownAmount(amount, unit);
+  return `${shown.amount}${UNIT_LABELS[shown.unit]}`;
 }

@@ -9,7 +9,7 @@ import { BottomSheet } from "@/components/BottomSheet/BottomSheet";
 import { Button } from "@/components/Button/Button";
 import { Chip } from "@/components/Chip/Chip";
 import { TextField } from "@/components/TextField/TextField";
-import { formatAmount, FRIDGE_UNITS, type FridgeUnit, toShownAmount } from "@/lib/ingredients";
+import { formatAmountConversion, FRIDGE_UNITS, type FridgeUnit } from "@/lib/ingredients";
 
 import { type AmountForm, amountSchemaWithMax, toAmountInput } from "./amount-input";
 
@@ -93,11 +93,7 @@ export function IngredientAmountSheet({
   };
   const notes = purchaseTotalNote ? [purchaseTotalNote, AMOUNT_NOTE] : [AMOUNT_NOTE];
   // 1000 이상인 g·ml은 다른 화면에서 kg·L로 보이므로 입력칸 아래에 미리 바꿔 보인다(1500g → "= 1.5kg", 사용자 결정 12/7)
-  const typedAmount = Number(value);
-  const shownAmount =
-    !shownError && value.trim() && toShownAmount(typedAmount, selectedUnit).unit !== selectedUnit
-      ? `= ${formatAmount(typedAmount, selectedUnit)}`
-      : undefined;
+  const shownAmount = shownError ? undefined : formatAmountConversion(value, selectedUnit);
   const describedBy = [shownAmount && shownAmountId, notesId].filter(Boolean).join(" ");
 
   return (
