@@ -30,6 +30,7 @@ import com.remake.mealplan.application.port.out.GenerateMealPlanAiPort;
 import com.remake.mealplan.application.port.out.GeneratedMealSlot;
 import com.remake.mealplan.application.port.out.MealPlanAiBusyException;
 import com.remake.mealplan.application.port.out.MealPlanAiRequest;
+import com.remake.mealplan.application.port.out.MealStepsAiPort;
 import com.remake.mealplan.application.port.out.ReplaceMealSlotAiPort;
 import com.remake.mealplan.domain.AllergenIngredients;
 import com.remake.mealplan.domain.FridgeStock;
@@ -62,10 +63,16 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>
  * 식단 칸 교체(API 42)도 같은 지시문·스키마로 칸 하나를 만든다. 사용자가 기다리므로 25초 클라이언트를 쓰고
  * 지시문 끝에 교체 규칙(MealPlanPrompt.replaceInstruction)을 붙인다.
+ * <p>
+ * 조리법 AI(MealStepsAiPort, #707): 서버가 고른 칸들의 조리 순서·팁·양념 양만 쓰게 한다. 지시문·데이터·스키마·응답 읽기는
+ * MealStepsPrompt에 있다. 생성(writePlan)은 90초 클라이언트, 칸 교체(writeSlot)는 25초 클라이언트를 쓴다.
  */
 @Slf4j
 @Component
-public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMealSlotAiPort {
+public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMealSlotAiPort, MealStepsAiPort {
+
+	/** 조리법은 요리 이름과 재료가 정해져 있어 식단표 생성(0.8)보다 낮게 둔다. */
+	private static final double STEPS_TEMPERATURE = 0.6;
 
 	private static final int AMOUNT_SCALE = 3;
 	private static final int SERVICE_UNAVAILABLE = 503;
@@ -112,6 +119,61 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 		JsonNode response = call(replaceRestClient, requestBody(request, true), false,
 				GeminiMealPlanClientConfig.SLOT_REPLACE_READ_TIMEOUT);
 		return parse(extractText(response), request.schedule().startDate());
+	}
+
+	/** 식단표 생성의 조리법. 90초 클라이언트로 부르고, 과부하(503)·분당 한도 초과(429)는 서버 작업이 쉬며 다시 부르게 던진다. */
+	@Override
+	public List<MealSteps> writePlan(MealStepsRequest request) {
+		requireApiKey();
+		JsonNode response = call(restClient, stepsRequestBody(request), true, GeminiMealPlanClientConfig.READ_TIMEOUT);
+		return MealStepsPrompt.parse(readStepsJson(extractText(response)), request.startDate());
+	}
+
+	/**
+	 * 칸 교체의 조리법(칸 하나). 25초 클라이언트로 부르고, 과부하·분당 한도 초과도 쉬지 않고 AI_UPSTREAM_ERROR로 던진다.
+	 * 응답에 그 칸(날짜·끼니)이 없으면 AI_INVALID_RESPONSE다.
+	 */
+	@Override
+	public MealSteps writeSlot(MealStepsRequest request) {
+		if (request.slots().size() != 1) {
+			throw new IllegalArgumentException("칸 교체 조리법은 칸 하나만 요청합니다.");
+		}
+		Slot slot = request.slots().getFirst();
+		requireApiKey();
+		JsonNode response = call(replaceRestClient, stepsRequestBody(request), false,
+				GeminiMealPlanClientConfig.SLOT_REPLACE_READ_TIMEOUT);
+		return MealStepsPrompt.parse(readStepsJson(extractText(response)), request.startDate()).stream()
+				.filter(steps -> steps.date().equals(slot.date()) && steps.mealType() == slot.mealType())
+				.findFirst()
+				.orElseThrow(() -> MealStepsPrompt.invalid("교체할 칸이 응답에 없음"));
+	}
+
+	Map<String, Object> stepsRequestBody(MealStepsRequest request) {
+		String userData;
+		try {
+			userData = jsonMapper.writeValueAsString(MealStepsPrompt.data(request));
+		} catch (JacksonException e) {
+			throw new IllegalStateException("조리법 프롬프트 데이터를 만들 수 없습니다.", e);
+		}
+		Map<String, Object> generationConfig = new LinkedHashMap<>();
+		generationConfig.put("responseMimeType", "application/json");
+		generationConfig.put("responseSchema", MealStepsPrompt.RESPONSE_SCHEMA);
+		generationConfig.put("temperature", STEPS_TEMPERATURE);
+
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("systemInstruction",
+				Map.of("parts", List.of(Map.of("text", MealStepsPrompt.instruction(request.purpose())))));
+		body.put("contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", userData)))));
+		body.put("generationConfig", generationConfig);
+		return body;
+	}
+
+	private JsonNode readStepsJson(String json) {
+		try {
+			return jsonMapper.readTree(json);
+		} catch (JacksonException e) {
+			throw MealStepsPrompt.invalid("JSON이 아님");
+		}
 	}
 
 	private void requireApiKey() {
