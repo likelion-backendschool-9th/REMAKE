@@ -123,8 +123,7 @@ export function SavedRecipeSection({
       ? target.favorite
       : (favoriteOverrides.get(target.recipeId) ?? target.favorite);
 
-  // live 모드에서는 서버가 필터·정렬대로 내려준 목록을 그대로 쓴다. 미리보기는 샘플을 여기서 거르고 뒤집는다.
-  // live 공유한 글은 내 공유 글 목록에 정렬 값이 생기기 전(#681)까지 최신 공유순 그대로다
+  // live 모드에서는 서버가 필터·정렬대로 내려준 목록(공유한 글은 SHARED_DESC·SHARED_ASC, #681)을 그대로 쓴다. 미리보기는 샘플을 여기서 거르고 뒤집는다
   const savedRows = isLiveControlled
     ? (list?.content ?? [])
     : previewRows(list?.content ?? [], activeFilter, activeSort, isFavorite);

@@ -26,6 +26,7 @@ import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.recipe.application.port.in.GetRecipeListItemsUseCase;
 import com.remake.recipe.application.port.in.RecipeListItem;
 import com.remake.recipe.application.port.out.SaveRecipePort;
+import com.remake.recipe.domain.CustomOptions;
 import com.remake.recipe.domain.Recipe;
 import com.remake.recipe.domain.RecipeIngredient;
 import com.remake.recipe.domain.RecipeSource;
@@ -57,12 +58,25 @@ class SavedRecipeApiTest extends IntegrationTestSupport {
 
 	/** 재료는 이름만 다르고 양은 1개. "물"은 ML, 나머지는 EA */
 	private Long recipe(Long owner, String title, String... ingredientNames) {
+		return recipeWithSource(owner, RecipeSource.QUICK, title, ingredientNames);
+	}
+
+	private Long recipeWithSource(Long owner, RecipeSource source, String title, String... ingredientNames) {
 		List<RecipeIngredient> ingredients = Arrays.stream(ingredientNames)
 				.map(name -> new RecipeIngredient(null, name, BigDecimal.ONE, "물".equals(name) ? RecipeUnit.ML
 						: RecipeUnit.EA))
 				.toList();
-		return transactionTemplate.execute(status -> saveRecipePort.save(Recipe.create(owner, RecipeSource.QUICK,
-				title, 1, 10, null, null, ingredients, List.of("만든다.")))).id();
+		CustomOptions options = source == RecipeSource.CUSTOM
+				? new CustomOptions(2, List.of(), null, null, null, null, null, List.of())
+				: null;
+		Long id = transactionTemplate.execute(status -> saveRecipePort.save(Recipe.create(owner, source,
+				title, 1, 10, null, options, ingredients, List.of("만든다.")))).id();
+		jdbcTemplate.update("UPDATE recipes SET created_at = ? WHERE id = ?", LocalDateTime.now(clock), id);
+		return id;
+	}
+
+	private void setRecipeCreatedAt(Long recipeId, LocalDateTime createdAt) {
+		jdbcTemplate.update("UPDATE recipes SET created_at = ? WHERE id = ?", createdAt, recipeId);
 	}
 
 	private ResultActions save(Long recipeId) throws Exception {
@@ -115,17 +129,22 @@ class SavedRecipeApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 즐겨찾기와_저장_취소는_저장한_레시피만_되고_상세에_반영된다() throws Exception {
+	void 즐겨찾기와_저장_취소는_저장_상태에_따라_동작하고_상세에_반영된다() throws Exception {
 		Long recipeId = recipe(userId, "계란말이", "계란");
 		Long others = recipe(createUser(), "남의 레시피", "계란");
 
-		mockMvc.perform(as(userId, put(SAVED_URL + "/" + recipeId + "/favorite")))
+		// 저장하지 않은 내 레시피는 즐겨찾기 끄기·저장 취소가 SAVED_RECIPE_NOT_FOUND
+		mockMvc.perform(as(userId, delete(SAVED_URL + "/" + recipeId + "/favorite")))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("SAVED_RECIPE_NOT_FOUND"));
 		mockMvc.perform(as(userId, delete(SAVED_URL + "/" + recipeId)))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("SAVED_RECIPE_NOT_FOUND"));
+		// 남의 미저장 레시피와 없는 레시피는 즐겨찾기 켜기도 RECIPE_NOT_FOUND
 		mockMvc.perform(as(userId, put(SAVED_URL + "/" + others + "/favorite")))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("RECIPE_NOT_FOUND"));
+		mockMvc.perform(as(userId, put(SAVED_URL + "/999999/favorite")))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("RECIPE_NOT_FOUND"));
 
@@ -154,11 +173,46 @@ class SavedRecipeApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 저장하지_않은_내_레시피를_즐겨찾기하면_자동_저장되고_장바구니와_이벤트가_반영된다() throws Exception {
+		Long recipeId = recipeWith(userId,
+				new RecipeIngredient(null, "양파", BigDecimal.ONE, RecipeUnit.EA, IngredientCategoryCode.VEGETABLE));
+
+		mockMvc.perform(as(userId, put(SAVED_URL + "/" + recipeId + "/favorite")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.favorite").value(true));
+
+		assertThat(savedRows()).isEqualTo(1);
+		assertThat(cartRows()).containsExactly("양파:1:EA:VEGETABLE");
+		mockMvc.perform(as(userId, get(RECIPE_URL + recipeId)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.saved").value(true))
+				.andExpect(jsonPath("$.favorite").value(true));
+		list("").andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].recipeId").value(recipeId))
+				.andExpect(jsonPath("$.content[0].saved").value(true))
+				.andExpect(jsonPath("$.content[0].favorite").value(true))
+				.andExpect(jsonPath("$.content[0].expiresAt").doesNotExist());
+
+		// 이미 저장된 상태에서 다시 즐겨찾기 켜도 중복 저장·장바구니·이벤트 없음
+		mockMvc.perform(as(userId, put(SAVED_URL + "/" + recipeId + "/favorite")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.favorite").value(true));
+		assertThat(savedRows()).isEqualTo(1);
+		assertThat(cartRows()).hasSize(1);
+		awaitEventWrites();
+		assertThat(jdbcTemplate.queryForList(
+				"SELECT properties::text FROM events WHERE event_name = 'recipe_saved' AND user_id = ?", String.class,
+				userId)).singleElement().asString()
+				.contains("\"recipe_id\": " + recipeId, "\"save_source\": \"own\"", "\"cart_added_count\": 1");
+	}
+
+	@Test
 	void 저장_목록은_재료_요약과_정렬과_즐겨찾기_필터와_페이지를_준다() throws Exception {
 		Long first = recipe(userId, "떡만두 미역국", "미역", "냉동 만두", "계란", "떡");
 		Long second = recipe(userId, "계란말이", "계란");
 		Long third = recipe(userId, "양파볶음", "양파", "간장");
-		recipe(userId, "저장 안 한 레시피", "계란");
+		Long expiredUnsaved = recipe(userId, "3일 지난 미저장 레시피", "계란");
+		setRecipeCreatedAt(expiredUnsaved, LocalDateTime.now(clock).minusDays(4));
 		save(first);
 		clock.advance(Duration.ofMinutes(1));
 		save(second);
@@ -173,10 +227,13 @@ class SavedRecipeApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.content[0].recipeId").value(third))
 				.andExpect(jsonPath("$.content[0].ingredientSummary").value("양파 · 간장"))
 				.andExpect(jsonPath("$.content[0].extraIngredientCount").value(0))
+				.andExpect(jsonPath("$.content[0].saved").value(true))
+				.andExpect(jsonPath("$.content[0].expiresAt").doesNotExist())
 				.andExpect(jsonPath("$.content[2].title").value("떡만두 미역국"))
 				.andExpect(jsonPath("$.content[2].ingredientSummary").value("미역 · 냉동 만두 · 계란"))
 				.andExpect(jsonPath("$.content[2].extraIngredientCount").value(1))
 				.andExpect(jsonPath("$.content[2].favorite").value(true))
+				.andExpect(jsonPath("$.content[2].saved").value(true))
 				.andExpect(jsonPath("$.hasNext").value(false));
 
 		list("?sort=SAVED_ASC&size=2")
@@ -189,6 +246,103 @@ class SavedRecipeApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.totalCount").value(3))
 				.andExpect(jsonPath("$.totalElements").value(1))
 				.andExpect(jsonPath("$.content[0].recipeId").value(first));
+	}
+
+	@Test
+	void 저장하지_않은_레시피는_3일간_전체와_미저장_목록에_섞여_보이고_식단표와_3일_지난_레시피는_제외된다() throws Exception {
+		LocalDateTime base = LocalDateTime.now(clock);
+		Long savedOld = recipe(userId, "오래된 저장", "양파");
+		save(savedOld);
+		mockMvc.perform(as(userId, put(SAVED_URL + "/" + savedOld + "/favorite")));
+
+		clock.advance(Duration.ofMinutes(1));
+		Long unsavedQuick = recipeWithSource(userId, RecipeSource.QUICK, "빠른 미저장", "두부", "김치");
+
+		clock.advance(Duration.ofMinutes(1));
+		Long unsavedCustom = recipeWithSource(userId, RecipeSource.CUSTOM, "커스텀 미저장", "돼지고기");
+		// 식단표 미저장 레시피는 #682 확정대로 목록에서 제외
+		recipeWithSource(userId, RecipeSource.MEAL_PLAN, "식단표 미저장", "계란");
+		// 남의 미저장 레시피는 제외
+		recipeWithSource(createUser(), RecipeSource.QUICK, "남의 미저장", "계란");
+
+		clock.advance(Duration.ofMinutes(1));
+		Long savedNew = recipe(userId, "최신 저장", "감자");
+		save(savedNew);
+
+		clock.advance(Duration.ofMinutes(1));
+		// 저장한 식단표 레시피는 보통 저장 줄로 포함
+		Long savedMealPlan = recipeWithSource(userId, RecipeSource.MEAL_PLAN, "저장한 식단표", "당근");
+		save(savedMealPlan);
+
+		LocalDateTime now = LocalDateTime.now(clock);
+		// 정확히 72시간 전은 포함, 72시간 1초 전은 만료로 제외
+		Long boundaryUnsaved = recipeWithSource(userId, RecipeSource.QUICK, "경계 미저장", "마늘");
+		setRecipeCreatedAt(boundaryUnsaved, now.minusDays(3));
+		Long expiredUnsaved = recipeWithSource(userId, RecipeSource.QUICK, "만료 미저장", "버섯");
+		setRecipeCreatedAt(expiredUnsaved, now.minusDays(3).minusSeconds(1));
+
+		// 전체 최신순: savedMealPlan > savedNew > unsavedCustom > unsavedQuick > savedOld > boundaryUnsaved (총 6건)
+		list("").andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalCount").value(6))
+				.andExpect(jsonPath("$.totalElements").value(6))
+				.andExpect(jsonPath("$.content[0].recipeId").value(savedMealPlan))
+				.andExpect(jsonPath("$.content[0].saved").value(true))
+				.andExpect(jsonPath("$.content[0].expiresAt").doesNotExist())
+				.andExpect(jsonPath("$.content[1].recipeId").value(savedNew))
+				.andExpect(jsonPath("$.content[1].saved").value(true))
+				.andExpect(jsonPath("$.content[2].recipeId").value(unsavedCustom))
+				.andExpect(jsonPath("$.content[2].saved").value(false))
+				.andExpect(jsonPath("$.content[2].favorite").value(false))
+				.andExpect(jsonPath("$.content[2].expiresAt").isNotEmpty())
+				.andExpect(jsonPath("$.content[3].recipeId").value(unsavedQuick))
+				.andExpect(jsonPath("$.content[3].saved").value(false))
+				.andExpect(jsonPath("$.content[4].recipeId").value(savedOld))
+				.andExpect(jsonPath("$.content[4].saved").value(true))
+				.andExpect(jsonPath("$.content[5].recipeId").value(boundaryUnsaved))
+				.andExpect(jsonPath("$.content[5].saved").value(false));
+
+		// 전체 오래된 순 페이징(3개씩)
+		list("?sort=SAVED_ASC&size=3&page=0").andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalCount").value(6))
+				.andExpect(jsonPath("$.hasNext").value(true))
+				.andExpect(jsonPath("$.content[0].recipeId").value(boundaryUnsaved))
+				.andExpect(jsonPath("$.content[1].recipeId").value(savedOld))
+				.andExpect(jsonPath("$.content[2].recipeId").value(unsavedQuick));
+		list("?sort=SAVED_ASC&size=3&page=1").andExpect(status().isOk())
+				.andExpect(jsonPath("$.hasNext").value(false))
+				.andExpect(jsonPath("$.content[0].recipeId").value(unsavedCustom))
+				.andExpect(jsonPath("$.content[1].recipeId").value(savedNew))
+				.andExpect(jsonPath("$.content[2].recipeId").value(savedMealPlan));
+
+		// 미저장 필터: unsavedCustom, unsavedQuick, boundaryUnsaved 3건만 (totalCount는 전체 6건)
+		list("?filter=UNSAVED").andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalCount").value(6))
+				.andExpect(jsonPath("$.totalElements").value(3))
+				.andExpect(jsonPath("$.content[0].recipeId").value(unsavedCustom))
+				.andExpect(jsonPath("$.content[1].recipeId").value(unsavedQuick))
+				.andExpect(jsonPath("$.content[2].recipeId").value(boundaryUnsaved));
+		list("?filter=UNSAVED&sort=SAVED_ASC").andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].recipeId").value(boundaryUnsaved))
+				.andExpect(jsonPath("$.content[2].recipeId").value(unsavedCustom));
+
+		// 즐겨찾기 필터: 저장한 즐겨찾기만 (미저장 레시피 미포함, totalCount는 전체 6건)
+		list("?filter=FAVORITE").andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalCount").value(6))
+				.andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.content[0].recipeId").value(savedOld));
+
+		// 미저장 레시피를 저장하면 UNSAVED에서 빠지고 ALL에서 saved=true, expiresAt=null로 바뀜
+		clock.advance(Duration.ofMinutes(1));
+		save(unsavedQuick).andExpect(status().isOk());
+		list("?filter=UNSAVED").andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalCount").value(6))
+				.andExpect(jsonPath("$.totalElements").value(2));
+		list("").andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalCount").value(6))
+				.andExpect(jsonPath("$.content[0].recipeId").value(unsavedQuick))
+				.andExpect(jsonPath("$.content[0].saved").value(true))
+				.andExpect(jsonPath("$.content[0].expiresAt").doesNotExist());
+		assertThat(base).isNotNull();
 	}
 
 	@Test

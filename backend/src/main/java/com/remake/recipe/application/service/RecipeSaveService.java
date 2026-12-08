@@ -26,15 +26,17 @@ import com.remake.global.error.ErrorCode;
 import com.remake.ingredient.application.port.in.GetFridgeUseCase;
 import com.remake.ingredient.application.port.in.GetIngredientCatalogUseCase;
 import com.remake.recipe.application.port.in.GetSavedRecipesUseCase;
-import com.remake.recipe.application.port.in.RecipeListItem;
 import com.remake.recipe.application.port.in.SaveRecipeUseCase;
 import com.remake.recipe.application.port.out.LoadRecipePort;
 import com.remake.recipe.application.port.out.RecipeHeader;
+import com.remake.recipe.application.port.out.SavedRecipeEntry;
 import com.remake.recipe.application.port.out.SavedRecipePort;
+import com.remake.recipe.domain.IngredientSummary;
 import com.remake.recipe.domain.Recipe;
 import com.remake.recipe.domain.SavedRecipe;
 import com.remake.recipe.domain.SavedRecipeFilter;
 import com.remake.recipe.domain.SavedRecipeSort;
+import com.remake.recipe.domain.UnsavedRecipeRetention;
 
 import lombok.RequiredArgsConstructor;
 
@@ -65,6 +67,10 @@ class RecipeSaveService implements SaveRecipeUseCase, GetSavedRecipesUseCase {
 	@Transactional
 	public SaveResult save(Long userId, Long recipeId) {
 		savedRecipePort.lock(userId, recipeId);
+		return saveLocked(userId, recipeId);
+	}
+
+	private SaveResult saveLocked(Long userId, Long recipeId) {
 		Recipe recipe = loadRecipePort.loadByIdAndUserId(recipeId, userId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.RECIPE_NOT_FOUND));
 		boolean inserted = savedRecipePort.insertIfAbsent(userId, recipeId, LocalDateTime.now(clock));
@@ -92,8 +98,19 @@ class RecipeSaveService implements SaveRecipeUseCase, GetSavedRecipesUseCase {
 	@Override
 	@Transactional
 	public boolean setFavorite(Long userId, Long recipeId, boolean favorite) {
-		SavedRecipe saved = requireSaved(userId, recipeId);
-		if (saved.favorite() != favorite) {
+		savedRecipePort.lock(userId, recipeId);
+		SavedRecipe existing = savedRecipePort.find(userId, recipeId).orElse(null);
+		if (existing == null) {
+			if (!favorite) {
+				throw new BusinessException(loadRecipePort.existsByIdAndUserId(recipeId, userId)
+						? ErrorCode.SAVED_RECIPE_NOT_FOUND : ErrorCode.RECIPE_NOT_FOUND);
+			}
+			// #671: 내가 만든 미저장 레시피를 즐겨찾기하면 같은 트랜잭션에서 저장(장바구니·E44 포함)한 뒤 즐겨찾기를 켠다.
+			saveLocked(userId, recipeId);
+			savedRecipePort.updateFavorite(userId, recipeId, true);
+			return true;
+		}
+		if (existing.favorite() != favorite) {
 			savedRecipePort.updateFavorite(userId, recipeId, favorite);
 		}
 		return favorite;
@@ -103,14 +120,25 @@ class RecipeSaveService implements SaveRecipeUseCase, GetSavedRecipesUseCase {
 	@Transactional(readOnly = true)
 	public SavedRecipes getSavedRecipes(Long userId, SavedRecipeFilter filter, SavedRecipeSort sort, int page,
 			int size) {
-		Set<String> availableNames = filter == SavedRecipeFilter.AVAILABLE ? usableFridgeNames(userId) : null;
-		Page<SavedRecipe> saved = savedRecipePort.findPage(userId, filter == SavedRecipeFilter.FAVORITE,
-				availableNames, sort, page, size);
+		LocalDateTime unsavedSince = UnsavedRecipeRetention.cutoff(LocalDateTime.now(clock));
+		long totalCount = savedRecipePort.countAllVisible(userId, unsavedSince);
+		Page<SavedRecipeEntry> entries = switch (filter) {
+			case ALL -> savedRecipePort.findAllVisiblePage(userId, unsavedSince, sort, page, size, totalCount);
+			case UNSAVED -> savedRecipePort.findUnsavedPage(userId, unsavedSince, sort, page, size);
+			case FAVORITE -> savedRecipePort.findPage(userId, true, null, sort, page, size)
+					.map(s -> new SavedRecipeEntry(s.recipeId(), s.favorite(), true, null));
+			case AVAILABLE -> savedRecipePort.findPage(userId, false, usableFridgeNames(userId), sort, page, size)
+					.map(s -> new SavedRecipeEntry(s.recipeId(), s.favorite(), true, null));
+		};
 		Map<Long, RecipeHeader> headers = loadRecipePort
-				.loadHeaders(saved.getContent().stream().map(SavedRecipe::recipeId).toList());
-		Page<RecipeListItem> items = saved
-				.map(s -> RecipeQueryService.toListItem(headers.get(s.recipeId()), s.favorite()));
-		return new SavedRecipes(savedRecipePort.countByUserId(userId), items);
+				.loadHeaders(entries.getContent().stream().map(SavedRecipeEntry::recipeId).toList());
+		Page<SavedRecipeItem> items = entries.map(entry -> {
+			RecipeHeader header = headers.get(entry.recipeId());
+			IngredientSummary summary = IngredientSummary.of(header.ingredientNames());
+			return new SavedRecipeItem(header.recipeId(), header.title(), summary.summary(), summary.extraCount(),
+					entry.favorite(), entry.saved(), entry.expiresAt());
+		});
+		return new SavedRecipes(totalCount, items);
 	}
 
 	@Override

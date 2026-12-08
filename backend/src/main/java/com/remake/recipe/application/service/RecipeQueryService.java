@@ -1,10 +1,7 @@
 package com.remake.recipe.application.service;
 
-import java.time.Clock;
-import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 import org.springframework.stereotype.Service;
@@ -12,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
-import com.remake.recipe.application.port.in.GetRecentRecipesUseCase;
 import com.remake.recipe.application.port.in.GetRecipeIngredientSummariesUseCase;
 import com.remake.recipe.application.port.in.GetRecipeListItemsUseCase;
 import com.remake.recipe.application.port.in.GetRecipeUseCase;
@@ -22,25 +18,20 @@ import com.remake.recipe.application.port.out.RecipeHeader;
 import com.remake.recipe.application.port.out.SavedRecipePort;
 import com.remake.recipe.domain.IngredientSummary;
 import com.remake.recipe.domain.Recipe;
-import com.remake.recipe.domain.RecipeSource;
 import com.remake.recipe.domain.SavedRecipe;
 import com.remake.share.application.port.in.CheckRecipeSharedThisWeekUseCase;
 
 import lombok.RequiredArgsConstructor;
 
-/** 레시피 상세(API 30), 최근 미저장 레시피 조회, 다른 영역용 목록 한 줄 읽기·재료 요약 일괄 읽기. */
+/** 레시피 상세(API 30)와 다른 영역용 목록 한 줄 읽기·재료 요약 일괄 읽기. */
 @Service
 @RequiredArgsConstructor
-class RecipeQueryService implements GetRecipeUseCase, GetRecentRecipesUseCase, GetRecipeListItemsUseCase,
+class RecipeQueryService implements GetRecipeUseCase, GetRecipeListItemsUseCase,
 		GetRecipeIngredientSummariesUseCase {
-
-	private static final List<RecipeSource> RECENT_SOURCES = List.of(RecipeSource.QUICK, RecipeSource.CUSTOM);
-	private static final int RECENT_LIMIT = 30;
 
 	private final LoadRecipePort loadRecipePort;
 	private final SavedRecipePort savedRecipePort;
 	private final CheckRecipeSharedThisWeekUseCase checkRecipeSharedThisWeekUseCase;
-	private final Clock clock;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -53,21 +44,6 @@ class RecipeQueryService implements GetRecipeUseCase, GetRecentRecipesUseCase, G
 		boolean shareable = recipe.userId().equals(userId)
 				&& !checkRecipeSharedThisWeekUseCase.isSharedThisWeek(recipeId);
 		return new RecipeDetail(recipe, saved != null, saved != null && saved.favorite(), shareable);
-	}
-
-	@Override
-	@Transactional(readOnly = true)
-	public RecentRecipes getRecentRecipes(Long userId) {
-		LocalDateTime since = LocalDateTime.now(clock).minusDays(RETENTION_DAYS);
-		List<RecentRecipeItem> items = loadRecipePort.loadRecentUnsaved(userId, RECENT_SOURCES, since, RECENT_LIMIT)
-				.stream()
-				.map(record -> {
-					IngredientSummary summary = IngredientSummary.of(record.ingredientNames());
-					return new RecentRecipeItem(record.recipeId(), record.title(), summary.summary(),
-							summary.extraCount(), record.createdAt(), record.createdAt().plusDays(RETENTION_DAYS));
-				})
-				.toList();
-		return new RecentRecipes(RETENTION_DAYS, items);
 	}
 
 	@Override

@@ -127,10 +127,34 @@ class SharedRecipeDeletionApiTest extends IntegrationTestSupport {
 		mockMvc.perform(get(ROOT + "/mine").requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.content").isEmpty())
 				.andExpect(jsonPath("$.size").value(20)).andExpect(jsonPath("$.totalElements").value(0));
-		for (String query : List.of("?page=-1", "?size=0", "?size=101", "?page=x")) {
+		for (String query : List.of("?page=-1", "?size=0", "?size=101", "?page=x", "?sort=NOPE")) {
 			mockMvc.perform(get(ROOT + "/mine" + query).requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user))
 					.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
 		}
+	}
+
+	@Test
+	void 본인목록은_정렬_기준에_따라_최신순과_오래된순을_돌려준다() throws Exception {
+		Long user = createUser();
+		Long first = post(user, recipe(user));
+		clock.advance(Duration.ofMinutes(1));
+		Long second = post(user, recipe(user));
+		clock.advance(Duration.ofMinutes(1));
+		Long third = post(user, recipe(user));
+
+		mockMvc.perform(get(ROOT + "/mine").param("sort", "SHARED_DESC")
+				.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].id").value(third))
+				.andExpect(jsonPath("$.content[1].id").value(second))
+				.andExpect(jsonPath("$.content[2].id").value(first));
+
+		mockMvc.perform(get(ROOT + "/mine").param("sort", "SHARED_ASC")
+				.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].id").value(first))
+				.andExpect(jsonPath("$.content[1].id").value(second))
+				.andExpect(jsonPath("$.content[2].id").value(third));
 	}
 
 	@Test
