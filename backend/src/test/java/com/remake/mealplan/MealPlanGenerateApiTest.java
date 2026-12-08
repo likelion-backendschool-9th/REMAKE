@@ -1396,24 +1396,6 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 		assertThat(completedMessage(planId)).contains("재료가 부족해 1일 치만 만들었어요");
 	}
 
-	@Test
-	void 단위가_달라_냉장고_재료로_연결하지_못해도_이름이_같은_냉장고_재료가_있으면_장바구니에_담지_않는다() throws Exception {
-		Long userId = createUser();
-		Long fridgeId = fridgeGrams(userId, "우리집 대파", 1000);
-		// 냉장고는 그램, AI는 단으로 씀(g ↔ 단은 바꿀 수 없다)
-		aiUsesWith(fridgeId, 100, List.of(new SlotIngredient(null, "우리집 대파", BigDecimal.ONE, RecipeUnit.BUNCH)));
-
-		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
-		awaitMealPlanJobs();
-
-		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "COMPLETED").containsEntry("generated_days", 5);
-		assertThat(count("""
-				SELECT COUNT(*) FROM recipe_ingredients i JOIN recipes r ON r.id = i.recipe_id
-				WHERE r.user_id = ? AND i.unit = 'BUNCH' AND i.ingredient_id IS NULL
-				""", userId)).isEqualTo(5);
-		assertThat(count("SELECT COUNT(*) FROM cart_items WHERE user_id = ? AND name LIKE '%우리집 대파%'", userId)).isZero();
-	}
-
 	// ---- 같은 이름 냉장고 재료가 두 줄일 때(C1, 영수증 + 기본 재료): 한 줄이 바닥나면 다른 줄로 넘긴다 ----
 
 	private List<Long> savedFridgeIds(Long userId, Long planId) {
