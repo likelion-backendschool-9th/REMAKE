@@ -142,11 +142,12 @@ function UseIngredientForm({
         value={kind}
         onChange={setKind}
       />
-      {/* 열면 입력칸에 바로 포커스(요리 뺄 양 시트와 같음). 재료 추가로 열면 입력칸이 없어 시트에 포커스 */}
+      {/* 열면 입력칸에 바로 포커스하고 채운 남은 양을 전체 선택(요리 뺄 양 시트와 같음).
+          재료 추가로 열면 입력칸이 없어 시트에 포커스 */}
       {!isAdd && (
         <TextField
           {...register("value")}
-          data-autofocus
+          data-autofocus="select"
           aria-label={`${AMOUNT_LABELS[kind]}, ${unitLabel}`}
           placeholder={AMOUNT_PLACEHOLDER}
           inputMode="decimal"

@@ -91,7 +91,8 @@ function CookAmountForm({
           clearable={false}
           unit={unitLabel}
           errorMessage={shownError}
-          data-autofocus
+          // 채워 연 뺄 양을 전체 선택해 바로 덮어쓰게 한다
+          data-autofocus="select"
         />
       </div>
       <Button type="submit" size="md" disabled={Boolean(error)}>
