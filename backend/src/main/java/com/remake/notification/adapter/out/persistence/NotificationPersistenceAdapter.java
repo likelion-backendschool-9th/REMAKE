@@ -92,6 +92,17 @@ class NotificationPersistenceAdapter implements LoadNotificationPort, SaveNotifi
 	}
 
 	@Override
+	public boolean saveExpiredIfAbsent(Notification notification) {
+		if (notification.type() != NotificationType.EXPIRED) {
+			throw new IllegalArgumentException("EXPIRED 알림만 저장한다: " + notification.type());
+		}
+		return notificationJpaRepository.insertExpiredIfAbsent(
+				notification.userId(),
+				notification.message(),
+				LocalDateTime.now(clock)) == 1;
+	}
+
+	@Override
 	public void markRead(Long userId, Long notificationId, LocalDateTime readAt) {
 		notificationJpaRepository.markRead(userId, notificationId, readAt);
 	}

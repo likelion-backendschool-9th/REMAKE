@@ -14,6 +14,12 @@ public interface SaveNotificationPort {
 	 */
 	boolean saveExpirySoonIfAbsent(Notification notification);
 
+	/**
+	 * 기한 지남 알림을 저장한다. 같은 회원·날짜의 기한 지남 알림이 이미 있으면(하루 1건 고유 인덱스) 저장하지 않고 false.
+	 * 배포 중 배치가 두 번 겹쳐도 충돌한 회원만 건너뛰고 나머지 회원 알림은 이어 간다(#696).
+	 */
+	boolean saveExpiredIfAbsent(Notification notification);
+
 	/** 회원 소유의 미읽음 알림 한 건만 읽음 처리한다. */
 	void markRead(Long userId, Long notificationId, LocalDateTime readAt);
 }
