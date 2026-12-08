@@ -1,10 +1,11 @@
-// 구독 관리(p1.3.4) 화면 값과 문구.
-// TODO: API 57(GET /user/subscription)을 붙이면 SAMPLE_SUBSCRIPTION 대신 서버 값을 쓴다.
+// 구독 관리(p1.3.4) 화면 값과 문구. 서버 값은 ./queries.ts(API 57~60), 토스 카드 등록 창은 ./toss-billing.ts(#169).
 
 import { getErrorMessageByCode } from "@/lib/error-messages";
 import { showFlashToast } from "@/lib/flash-toast";
 
 export const SUBSCRIPTION_PATH = "/user/setting/subscription";
+/** 토스 카드 등록이 끝나면 돌아오는 주소(blueprint §4). requestBillingAuth의 successUrl. 여기서 API 59로 구독을 시작한다(#169) */
+export const BILLING_SUCCESS_PATH = "/user/setting/subscription/billing-success";
 /** 토스 카드 등록 창이 실패·취소하면 돌아오는 주소(blueprint §4). 토스 SDK requestBillingAuth의 failUrl로 쓴다(#169) */
 export const BILLING_FAIL_PATH = "/user/setting/subscription/billing-fail";
 
@@ -23,8 +24,8 @@ export type Subscription = {
   status: SubscriptionStatus;
   /** 원 단위 정수 */
   price: number;
-  /** "2026-12-22". 구독 전이면 "오늘 구독하면 다음 결제일"(오늘 + 1달) */
-  nextBillingDate: string;
+  /** "2026-12-22". 구독 전이면 "오늘 구독하면 다음 결제일"(오늘 + 1달). 서버 스키마가 nullable이라 null이면 "-" */
+  nextBillingDate: string | null;
 };
 
 /** 마크업 확인용 값(피그마 p1.3.4와 같음). 미리보기(app/dev)에서만 쓴다 */

@@ -20,6 +20,9 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.107.1
         version: 5.107.1(@types/react@19.3.0)(react@19.3.0)
+      '@tosspayments/tosspayments-sdk':
+        specifier: 2.10.0
+        version: 2.10.0
       dayjs:
         specifier: ^1.11.23
         version: 1.11.23
@@ -1046,6 +1049,9 @@ packages:
 
   '@tanstack/virtual-core@3.19.11':
     resolution: {integrity: sha512-/5iHb0RHBvj8Di59FDs4ESNm45jls33aZAi4zccVXZjc/6ZvwQP6nzEYeT6weXjTf9E6/vrp2JhYWRyO+ZP13A==}
+
+  '@tosspayments/tosspayments-sdk@2.10.0':
+    resolution: {integrity: sha512-nwpLRKPBwFvajv6MG2bCqB9dAyeHeIAhBaTeAEm9T0NHvjGrv11pGtWEF+GEXXwNGlof4LROZEKQEJMe808U7w==}
 
   '@types/debug@4.1.13':
     resolution: {integrity: sha512-KSVgmQmzMwPlmtljOomayoR89W4FynCAi3E8PPs7vmDVPe84hT+vGPKkJfThkmXs0x0jAaa9U8uW8bbfyS2fWw==}
@@ -3637,6 +3643,8 @@ snapshots:
       solid-js: 1.9.19
 
   '@tanstack/virtual-core@3.19.11': {}
+
+  '@tosspayments/tosspayments-sdk@2.10.0': {}
 
   '@types/debug@4.1.13':
     dependencies:

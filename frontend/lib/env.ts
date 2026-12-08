@@ -18,4 +18,10 @@ export const env = {
     naver: process.env.NEXT_PUBLIC_NAVER_CLIENT_ID ?? "",
     google: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "",
   },
+  /**
+   * 토스페이먼츠 클라이언트 키(#169). 카드 등록 창을 여는 값이라 브라우저에 보여도 되는 키다.
+   * 자동결제(빌링)는 "API 개별 연동 키"(test_ck_…)를 쓴다. 결제위젯 키(test_gck_…)로는 카드 등록 창이 열리지 않는다.
+   * 시크릿 키와 billingKey는 백엔드에만 둔다. 비어 있으면 개발 모드에서만 토스 창 없이 가짜 authKey로 진행한다
+   */
+  tossClientKey: process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ?? "",
 } as const;
