@@ -19,7 +19,7 @@ const RESULT_PATH_PREFIX = "/user/recipe/results/";
  * 끝난 뒤의 저장 여부(저장 실패·취소 성공이면 미저장)는 UnsavedRecipeSnackbar가 확인한다(PR #687 리뷰).
  *
  * @param recipeId 결과 화면의 레시피 id. 불러오기 전·미리보기는 undefined
- * @param saved 저장된 레시피인지(서버 응답 기준)
+ * @param saved 저장된 레시피인지. 저장·저장 취소 요청 중에는 낙관적 업데이트(#694)로 먼저 바뀐 값이라 isSavePending과 함께 본다
  * @param isSavePending 저장·저장 취소 요청 중인지
  */
 export function useUnsavedLeaveNotice(
