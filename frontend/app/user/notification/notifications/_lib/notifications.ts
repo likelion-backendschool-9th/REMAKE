@@ -77,7 +77,7 @@ export function createSampleNotifications(now: Date): NotificationItem[] {
       id: 8,
       type: "MEAL_PLAN_COMPLETED",
       message:
-        "11월 24일부터 3일치 식단표가 완성됐어요. 재료가 부족해 3일치만 만들었어요. 부족한 재료 4개를 장바구니에 담았어요",
+        "11월 24일부터 3일 치 식단표가 완성됐어요. 재료가 부족해 3일 치만 만들었어요. 부족한 재료 4개를 장바구니에 담았어요",
       mealPlanId: 13,
       read: false,
       createdAt: at(0, 10),
@@ -85,7 +85,7 @@ export function createSampleNotifications(now: Date): NotificationItem[] {
     {
       id: 7,
       type: "MEAL_PLAN_COMPLETED",
-      message: "11월 24일부터 5일치 식단표가 완성됐어요",
+      message: "11월 24일부터 5일 치 식단표가 완성됐어요",
       mealPlanId: 12,
       read: false,
       createdAt: at(0, 9),

@@ -159,7 +159,7 @@ export const P2_STATES: PreviewState[] = [
       <FridgeContainer
         ingredients={SAMPLE_INGREDIENTS}
         notice={{
-          message: "11월 24일부터 5일치 식단표가 완성됐어요",
+          message: "11월 24일부터 5일 치 식단표가 완성됐어요",
           unreadCount: 1,
         }}
         initialToast={{ variant: "success", message: "식단표가 완성됐어요" }}
