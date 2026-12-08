@@ -34,7 +34,18 @@ class MealPlanDishCandidatesTest {
 			Set.of(MealType.DINNER), List.of("두부"), List.of("대파"), false, 1, "E20");
 
 	private final GetReferenceSharedRecipesUseCase useCase = mock(GetReferenceSharedRecipesUseCase.class);
-	private final LoadMealPlanDishesPort dishesPort = () -> List.of(CATALOG_DISH);
+	private final LoadMealPlanDishesPort dishesPort = new LoadMealPlanDishesPort() {
+
+		@Override
+		public List<MealPlanDish> load() {
+			return List.of(CATALOG_DISH);
+		}
+
+		@Override
+		public Map<String, IngredientCategoryCode> ingredientCategories() {
+			return Map.of();
+		}
+	};
 	private final LoadMealPlanCombinationRulesPort rulesPort = MealPlanDishCandidatesTest::rules;
 
 	private static MealPlanCombinationRules rules() {

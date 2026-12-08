@@ -1,5 +1,22 @@
 {
  "source": "식단표 요리 목록(#707)",
+ "ingredientCategories": {
+  "그래놀라": "GRAIN",
+  "냉면": "GRAIN",
+  "냉면육수": "PROCESSED",
+  "도토리묵": "PROCESSED",
+  "또띠아": "GRAIN",
+  "새싹채소": "VEGETABLE",
+  "쌀국수면": "GRAIN",
+  "우렁이": "SEAFOOD",
+  "중화면": "GRAIN",
+  "짜장라면": "GRAIN",
+  "쫄면": "GRAIN",
+  "춘장": "SEASONING",
+  "콩물": "BEAN_TOFU",
+  "하이라이스가루": "SEASONING",
+  "햄버거빵": "GRAIN"
+ },
  "dishes": [
   {
    "no": "B1-1",

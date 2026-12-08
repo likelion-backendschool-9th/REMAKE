@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.remake.ingredient.domain.IngredientCategoryCode;
 
@@ -30,9 +31,19 @@ public final class MealPlanIngredientNames {
 			"조기", "명태", "북어", "장어", "전복", "골뱅이통조림", "꼬막", "우렁이");
 
 	private final MealPlanCombinationRules rules;
+	/** 재료 사전에 없는 요리 재료의 카테고리(dishes.json ingredientCategories, #707 12-09). 사전에 없을 때만 본다. */
+	private final Map<String, IngredientCategoryCode> extraCategories;
+	/** PROTEIN_NAMES를 기준 이름으로 바꾼 것(사전 동의어 소고기 → 쇠고기도 맞게). */
+	private final Set<String> proteinKeys;
 
 	public MealPlanIngredientNames(MealPlanCombinationRules rules) {
+		this(rules, Map.of());
+	}
+
+	public MealPlanIngredientNames(MealPlanCombinationRules rules, Map<String, IngredientCategoryCode> extraCategories) {
 		this.rules = rules;
+		this.extraCategories = Map.copyOf(extraCategories);
+		this.proteinKeys = PROTEIN_NAMES.stream().map(this::canonical).collect(Collectors.toUnmodifiableSet());
 	}
 
 	/** 기준 이름: 앞뒤 공백을 지우고, 계란·달걀은 계란, 기본 양념 다른 표기는 기준 양념, 그 밖은 사전 동의어. */
@@ -71,12 +82,17 @@ public final class MealPlanIngredientNames {
 	}
 
 	public boolean isProtein(String name) {
-		return PROTEIN_NAMES.contains(canonical(name));
+		return proteinKeys.contains(canonical(name));
 	}
 
-	/** 사전 카테고리. 사전에 없으면 비어 있다. */
+	/** 사전 카테고리. 사전에 없으면 요리 목록의 카테고리 표, 거기에도 없으면 비어 있다. */
 	public Optional<IngredientCategoryCode> categoryOf(String name) {
-		return Optional.ofNullable(rules.catalog().get(canonical(name)));
+		String key = canonical(name);
+		IngredientCategoryCode code = rules.catalog().get(key);
+		if (code == null) {
+			code = extraCategories.getOrDefault(key, extraCategories.get(name.strip()));
+		}
+		return Optional.ofNullable(code);
 	}
 
 	/** 사전 이름(또는 고침표에 든 이름)인지. 사용자가 입력한 이름이 든 공유 레시피 제목을 거를 때 쓴다(#576 규칙). */

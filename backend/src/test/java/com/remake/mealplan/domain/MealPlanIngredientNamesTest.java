@@ -27,7 +27,9 @@ class MealPlanIngredientNamesTest {
 		catalog.put("버섯", IngredientCategoryCode.VEGETABLE);
 		catalog.put("느타리버섯", IngredientCategoryCode.VEGETABLE);
 		catalog.put("간장", IngredientCategoryCode.SEASONING);
-		return new MealPlanCombinationRules(catalog, Map.of("계란", "달걀", "돈육", "돼지고기"), Map.of(), Map.of(),
+		catalog.put("쇠고기", IngredientCategoryCode.MEAT);
+		return new MealPlanCombinationRules(catalog, Map.of("계란", "달걀", "돈육", "돼지고기", "소고기", "쇠고기"), Map.of(),
+				Map.of(),
 				Set.of(), Set.of(), List.of(), Set.of(), Set.of(), Set.of(), Map.of());
 	}
 
@@ -77,12 +79,31 @@ class MealPlanIngredientNamesTest {
 	}
 
 	@Test
+	void 단백질_재료_목록도_기준_이름으로_비교해_사전_동의어가_바꾼_이름도_맞는다() {
+		// 사전 동의어가 소고기 → 쇠고기라 목록의 "소고기"를 그대로 비교하면 둘 다 false였다
+		assertThat(names.canonical("소고기")).isEqualTo("쇠고기");
+		assertThat(names.isProtein("소고기")).isTrue();
+		assertThat(names.isProtein("쇠고기")).isTrue();
+	}
+
+	@Test
 	void 사전_카테고리는_기준_이름으로_찾고_사전에_없으면_비어_있다() {
 		assertThat(names.categoryOf("양파")).contains(IngredientCategoryCode.VEGETABLE);
 		assertThat(names.categoryOf("돈육")).contains(IngredientCategoryCode.MEAT);
 		assertThat(names.categoryOf("달걀")).contains(IngredientCategoryCode.DAIRY_EGG);
 		assertThat(names.categoryOf("진간장")).contains(IngredientCategoryCode.SEASONING);
 		assertThat(names.categoryOf("우리집 소스")).isEmpty();
+	}
+
+	@Test
+	void 사전에_없으면_요리_목록의_카테고리_표를_보고_사전에_있으면_사전이_먼저다() {
+		MealPlanIngredientNames withTable = new MealPlanIngredientNames(rules(),
+				Map.of("냉면", IngredientCategoryCode.GRAIN, "양파", IngredientCategoryCode.ETC));
+
+		assertThat(withTable.categoryOf(" 냉면 ")).contains(IngredientCategoryCode.GRAIN);
+		assertThat(withTable.categoryOf("양파")).contains(IngredientCategoryCode.VEGETABLE);
+		assertThat(withTable.categoryOf("우리집 소스")).isEmpty();
+		assertThat(names.categoryOf("냉면")).isEmpty();
 	}
 
 	@Test
