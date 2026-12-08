@@ -1,4 +1,4 @@
-// OCR 실패 화면(피그마 p3.3-요청 실패 6324:6249)의 code별 두 줄 문구.
+// OCR 실패 화면(피그마 p3.3-요청 실패 6543:8890)의 code별 두 줄 문구.
 // 미리보기(/dev/p3, 서버 컴포넌트)도 code 목록을 읽으므로 "use client" 파일이 아닌 여기에 둔다.
 
 import { isApiError } from "@/lib/api/errors";
