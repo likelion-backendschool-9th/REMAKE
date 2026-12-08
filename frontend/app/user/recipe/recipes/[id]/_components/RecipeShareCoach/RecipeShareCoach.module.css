@@ -1,0 +1,119 @@
+/* Figma 6574:8026. 전체 화면 좌표 대신 실제 메뉴와 시트 위치를 사용한다. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.overlay[data-ready] {
+  visibility: visible;
+}
+
+.menuHighlight {
+  position: absolute;
+  top: var(--menu-top);
+  left: var(--menu-left);
+  display: grid;
+  width: var(--menu-size);
+  height: var(--menu-size);
+  place-items: center;
+  border: 2px solid transparent;
+  border-radius: 100%;
+  background:
+    linear-gradient(var(--color-bg-surface), var(--color-bg-surface)) padding-box,
+    linear-gradient(90deg, var(--color-brand-primary), #ff73ff) border-box;
+  color: var(--color-icon-default);
+}
+
+.callout {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: calc(100% - 54px);
+}
+
+.callout p {
+  margin: 0;
+  color: var(--color-text-on-color);
+  font: var(--font-content-strong);
+  text-shadow: 0 1px 5.1px rgb(25 31 40 / 90%);
+}
+
+.label {
+  padding: 4px 10px;
+  border: 1.5px solid var(--color-text-primary);
+  border-radius: var(--radius-xs);
+  background: var(--color-bg-primary-subtle);
+  color: var(--color-text-primary);
+  font: var(--font-assist-strong);
+}
+
+.menuCallout {
+  top: calc(var(--menu-bottom) + 18px);
+  right: 22px;
+}
+
+.shareCallout {
+  top: calc(var(--sheet-top) - 140px);
+  left: 27px;
+}
+
+.menuLine,
+.shareLine {
+  position: absolute;
+  overflow: visible;
+  fill: none;
+  stroke: var(--color-text-on-color);
+  stroke-width: 1.5;
+}
+
+.menuLine circle,
+.shareLine circle {
+  fill: var(--color-text-on-color);
+  stroke: none;
+}
+.menuLine {
+  top: var(--menu-bottom);
+  left: calc(var(--menu-left) - 14px);
+  width: 42px;
+  height: 39px;
+}
+.shareLine {
+  top: var(--share-line-top);
+  left: 35px;
+  width: 1.5px;
+  height: var(--share-line-height);
+  background: var(--color-text-on-color);
+}
+.shareLine::after {
+  position: absolute;
+  bottom: -3px;
+  left: -2.75px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-text-on-color);
+  content: "";
+}
+
+@media (max-height: 520px) {
+  .menuCallout {
+    top: calc(var(--menu-bottom) + 12px);
+    right: 16px;
+  }
+  .shareCallout {
+    top: calc(var(--menu-bottom) + 12px);
+    left: 16px;
+  }
+  .callout p {
+    font: var(--font-assist-strong);
+  }
+  .menuLine,
+  .shareLine {
+    display: none;
+  }
+}

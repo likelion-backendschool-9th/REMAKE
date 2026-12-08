@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 
 import { MenuDotsVerticalIcon } from "@solar-icons/react/bold";
@@ -19,16 +20,29 @@ import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { type ClientEventProperties, track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
+import { reloadOnImportError } from "@/lib/lazy-import";
 import { CART_REMOVED_TOAST } from "@/lib/queries/cart";
+import { useProfileQuery } from "@/lib/queries/profile";
 import { recipeKeys, useRecipeDetailQuery, useUnsaveRecipeMutation } from "@/lib/queries/recipes";
+import { isRecipeShareCoachEligible } from "@/lib/recipe-share-coach-mark";
 
 import { ReadingIndicator } from "../../../../_components/ReadingIndicator/ReadingIndicator";
 import { RecipeBody } from "../../../../_components/RecipeBody/RecipeBody";
 import { SPEECH_ERROR_MESSAGE, useStepReader } from "../../../../_hooks/useStepReader";
 import { RECIPE_HOME_PATH, recipePath, SHARED_RECIPES_PATH } from "../../../../_lib/recipe";
+import { useRecipeShareCoach } from "../../_hooks/useRecipeShareCoach";
 import { type RecipeDetail, toRecipeDetail } from "../../_lib/recipe-detail";
 
 import styles from "./RecipeDetailContainer.module.css";
+
+const RecipeShareCoachSheet = dynamic(
+  reloadOnImportError(() =>
+    import("../RecipeShareCoachSheet/RecipeShareCoachSheet").then(
+      (mod) => mod.RecipeShareCoachSheet,
+    ),
+  ),
+  { ssr: false },
+);
 
 type MenuAction = "DELETE" | "SHARE";
 type RecipeDetailOrigin = ClientEventProperties["recipe_detail_viewed"]["detail_origin"];
@@ -44,6 +58,8 @@ type RecipeDetailContainerProps = {
   mealPlanSlotId?: number | null;
   /** ⋮ 시트를 처음부터 연다. 미리보기용 */
   initialMenuOpen?: boolean;
+  /** 공유 안내 미리보기. 실제 계정 이력을 쓰지 않는다. */
+  initialShareCoachOpen?: boolean;
   /** ⋮ 시트에서 미리 골라 둘 항목. 미리보기용(피그마 케밥 클릭-액티브) */
   initialMenuAction?: MenuAction;
   /** 읽는 중인 단계로 그린다(소리는 내지 않음). 미리보기용 */
@@ -63,6 +79,7 @@ export function RecipeDetailContainer({
   detailOrigin = "saved",
   mealPlanSlotId = null,
   initialMenuOpen = false,
+  initialShareCoachOpen = false,
   initialMenuAction,
   initialPlayingStepNo,
   live = false,
@@ -71,6 +88,9 @@ export function RecipeDetailContainer({
   const queryClient = useQueryClient();
   const toast = useTimedToast<string>();
   const [isMenuOpen, setIsMenuOpen] = useState(initialMenuOpen);
+  const menuRef = useRef<HTMLSpanElement>(null);
+  const [previewCoachOpen, setPreviewCoachOpen] = useState(!live && initialShareCoachOpen);
+  const [hasOpenedCoach, setHasOpenedCoach] = useState(initialShareCoachOpen);
   const mountedRef = useRef(false);
   const lastTrackedViewRef = useRef<number | null>(null);
   const lastTrackedErrorRef = useRef<unknown>(null);
@@ -83,6 +103,7 @@ export function RecipeDetailContainer({
     };
   }, []);
 
+  const { data: profile } = useProfileQuery({ enabled: live });
   const detailQuery = useRecipeDetailQuery(recipeId, { enabled: live && !recipe });
   const unsaveMutation = useUnsaveRecipeMutation();
 
@@ -103,6 +124,31 @@ export function RecipeDetailContainer({
     },
   });
   const isPlaying = reader.playingStepNo !== null;
+  const coach = useRecipeShareCoach({
+    viewer: profile,
+    recipeId: effectiveRecipe?.id,
+    ready:
+      live &&
+      isRecipeShareCoachEligible(profile) &&
+      detailOrigin === "saved" &&
+      mealPlanSlotId === null &&
+      !!effectiveRecipe?.saved &&
+      effectiveRecipe.shareable &&
+      !detailQuery.isFetching &&
+      !unsaveMutation.isPending &&
+      !isMenuOpen &&
+      !isPlaying,
+  });
+  const coaching = coach.isOpen || previewCoachOpen;
+  if (coaching && !hasOpenedCoach) setHasOpenedCoach(true);
+  const closeCoach = () => {
+    coach.close();
+    setPreviewCoachOpen(false);
+    requestAnimationFrame(() => {
+      const button = menuRef.current?.querySelector("button");
+      if (button?.checkVisibility()) button.focus();
+    });
+  };
 
   // E43 recipe_detail_viewed: 실제 상세 데이터가 열렸을 때 레시피당 1회 기록
   useEffect(() => {
@@ -243,14 +289,16 @@ export function RecipeDetailContainer({
         title={effectiveRecipe?.title}
         isTitleLoading={!effectiveRecipe}
         right={
-          <IconButton
-            icon={<MenuDotsVerticalIcon />}
-            iconSize={16}
-            label="더 보기"
-            aria-haspopup="dialog"
-            disabled={!effectiveRecipe || unsaveMutation.isPending}
-            onClick={() => setIsMenuOpen(true)}
-          />
+          <span ref={menuRef} className={styles.menuAnchor}>
+            <IconButton
+              icon={<MenuDotsVerticalIcon />}
+              iconSize={16}
+              label="더 보기"
+              aria-haspopup="dialog"
+              disabled={!effectiveRecipe || unsaveMutation.isPending}
+              onClick={() => setIsMenuOpen(true)}
+            />
+          </span>
         }
       />
 
@@ -299,6 +347,16 @@ export function RecipeDetailContainer({
               ? "직접 만든 레시피만 공유할 수 있어요. 이번 주 공유 글이 남아 있으면 다시 공유할 수 없어요."
               : undefined
           }
+        />
+      )}
+
+      {hasOpenedCoach && effectiveRecipe && (
+        <RecipeShareCoachSheet
+          isOpen={coaching}
+          onClose={closeCoach}
+          title={effectiveRecipe.title}
+          menuRef={menuRef}
+          onDisplayed={coach.displayed}
         />
       )}
 

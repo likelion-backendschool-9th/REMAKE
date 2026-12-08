@@ -69,7 +69,7 @@ export interface paths {
         post?: never;
         /**
          * 즐겨찾기 끄기
-         * @description 저장은 그대로 둡니다.
+         * @description 저장은 그대로 둡니다. 저장하지 않은 레시피면 SAVED_RECIPE_NOT_FOUND(404)입니다.
          */
         delete: operations["unfavorite"];
         options?: never;
@@ -1941,6 +1941,11 @@ export interface components {
             notificationEnabled?: boolean;
         };
         ProfileResponse: {
+            /**
+             * Format: int64
+             * @description 로그인한 회원의 내부 식별자
+             */
+            userId: number;
             /** @enum {string} */
             provider: "KAKAO" | "NAVER" | "GOOGLE" | "TEST";
             /** @enum {string} */

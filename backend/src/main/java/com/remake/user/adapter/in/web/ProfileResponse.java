@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ProfileResponse(
+		@Schema(description = "로그인한 회원의 내부 식별자", requiredMode = Schema.RequiredMode.REQUIRED) Long userId,
 		AuthProvider provider,
 		UserRole role,
 		UserPlan plan,
@@ -23,6 +24,7 @@ public record ProfileResponse(
 
 	static ProfileResponse from(GetProfileUseCase.Profile profile) {
 		return new ProfileResponse(
+				profile.userId(),
 				profile.provider(),
 				profile.role(),
 				profile.plan(),

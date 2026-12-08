@@ -7,6 +7,7 @@ import com.remake.user.domain.UserRole;
 public interface GetProfileUseCase {
 
 	record Profile(
+			Long userId,
 			AuthProvider provider,
 			UserRole role,
 			UserPlan plan,
