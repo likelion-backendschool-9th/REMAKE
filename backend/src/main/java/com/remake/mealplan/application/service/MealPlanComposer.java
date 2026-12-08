@@ -1,0 +1,214 @@
+package com.remake.mealplan.application.service;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Stream;
+
+import org.springframework.stereotype.Component;
+
+import com.remake.mealplan.application.port.out.GeneratedMealSlot;
+import com.remake.mealplan.application.port.out.LoadMealPlanCombinationRulesPort;
+import com.remake.mealplan.application.port.out.LoadMealPlanDishesPort;
+import com.remake.mealplan.application.port.out.MealStepsAiPort.MealSteps;
+import com.remake.mealplan.application.port.out.MealStepsAiPort.MealStepsRequest;
+import com.remake.mealplan.application.port.out.MealStepsAiPort.Slot;
+import com.remake.mealplan.domain.AllergenIngredients;
+import com.remake.mealplan.domain.FridgeStock;
+import com.remake.mealplan.domain.MealPlanDish;
+import com.remake.mealplan.domain.MealPlanDishSelector;
+import com.remake.mealplan.domain.MealPlanDishSelector.KnownMeal;
+import com.remake.mealplan.domain.MealPlanDishSelector.Selected;
+import com.remake.mealplan.domain.MealPlanIngredientNames;
+import com.remake.mealplan.domain.MealPlanPortions;
+import com.remake.mealplan.domain.MealPlanSeasonings;
+import com.remake.mealplan.domain.MealPlanSlot;
+import com.remake.mealplan.domain.MealPurpose;
+import com.remake.mealplan.domain.MealSlotKey;
+import com.remake.mealplan.domain.SlotIngredient;
+import com.remake.mealplan.domain.StockLedger;
+import com.remake.recipe.application.port.in.GetRecipeIngredientsUseCase;
+import com.remake.recipe.application.port.in.GetRecipeListItemsUseCase;
+import com.remake.recipe.application.port.in.RecipeIngredientLine;
+import com.remake.recipe.application.port.in.RecipeListItem;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * 식단표 생성(MealPlanGenerationJobService)과 칸 교체(MealSlotReplaceService)가 같이 쓰는 구조2 단계(#707).
+ * <ol>
+ * <li>고르기 준비({@link #prepare}): 후보(요리 목록 + 공유 레시피), 이름 규칙(사전 + 요리 목록의 사전 밖 재료 카테고리 표),
+ * 1인분 양, 살 재료 단위를 모아 고르기를 만든다</li>
+ * <li>이미 정해진 칸({@link #knownMeals}): 저장된 칸의 레시피 제목·재료 이름을 반복 비교용으로 읽는다</li>
+ * <li>조리법 AI 요청({@link #stepsRequest}, {@link #only}): 고른 칸을 AI에 보낼 모양으로. 다시 부를 때는 빠진 칸만</li>
+ * <li>응답 받기({@link #usableSteps}): 요청한 칸이고 단계가 있고 알레르기 양념을 쓰지 않은 것만. 나머지는 빠진 칸으로 본다</li>
+ * <li>칸 조립({@link #assemble}): AI 양념을 장부에 붙이고 저장할 칸 모양(GeneratedMealSlot)으로. 조리 시간은 요리 값(Q4)</li>
+ * </ol>
+ * AI를 부르는 것과 다시 부르는 규칙(과부하 쉬기, 작업 제한 시각)은 부르는 서비스가 한다.
+ * 재료 카테고리는 고르기·양념 넣기가 넣은 값을 그대로 쓴다(K3). 로그에는 재료 이름을 남기지 않는다.
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+class MealPlanComposer {
+
+	private final LoadMealPlanDishesPort dishesPort;
+	private final LoadMealPlanCombinationRulesPort combinationRulesPort;
+	private final MealPlanDishCandidates dishCandidates;
+	private final MealPlanPurchaseUnitsResolver purchaseUnitsResolver;
+	private final GetRecipeListItemsUseCase getRecipeListItemsUseCase;
+	private final GetRecipeIngredientsUseCase getRecipeIngredientsUseCase;
+
+	/** 한 번의 생성·교체에 쓰는 고르기 도구. */
+	record Kit(MealPlanDishSelector selector, MealPlanIngredientNames names, MealPlanSeasonings seasonings,
+			int candidates) {
+	}
+
+	/** 저장할 칸들과 양념까지 배정한 장부. */
+	record Assembled(List<GeneratedMealSlot> slots, StockLedger ledger) {
+
+		Assembled {
+			slots = List.copyOf(slots);
+		}
+	}
+
+	/**
+	 * @param usable 이번에 쓸 수 있는 냉장고 재료(공유 후보를 냉장고와 겹치는 것으로 거를 때 쓴다)
+	 */
+	Kit prepare(List<FridgeStock> usable) {
+		MealPlanIngredientNames names = new MealPlanIngredientNames(combinationRulesPort.load(),
+				dishesPort.ingredientCategories());
+		List<MealPlanDish> candidates = dishCandidates.load(usable);
+		Set<String> ingredientNames = new LinkedHashSet<>();
+		candidates.forEach(dish -> {
+			ingredientNames.addAll(dish.required());
+			ingredientNames.addAll(dish.side());
+		});
+		MealPlanDishSelector selector = new MealPlanDishSelector(candidates, names, new MealPlanPortions(names),
+				purchaseUnitsResolver.resolve(ingredientNames, names));
+		return new Kit(selector, names, new MealPlanSeasonings(names), candidates.size());
+	}
+
+	/** 저장된 칸들을 반복 비교용으로 읽는다(제목과 재료 이름). 레시피를 못 찾은 칸은 뺀다. */
+	List<KnownMeal> knownMeals(Long userId, List<MealPlanSlot> slots) {
+		if (slots.isEmpty()) {
+			return List.of();
+		}
+		List<Long> recipeIds = slots.stream().map(MealPlanSlot::recipeId).filter(Objects::nonNull).distinct().toList();
+		Map<Long, RecipeListItem> titles = getRecipeListItemsUseCase.getListItems(userId, recipeIds);
+		Map<Long, List<RecipeIngredientLine>> ingredients = getRecipeIngredientsUseCase.getIngredients(userId,
+				recipeIds);
+		List<KnownMeal> known = new ArrayList<>();
+		for (MealPlanSlot slot : slots) {
+			RecipeListItem item = titles.get(slot.recipeId());
+			if (item == null || item.title() == null || item.title().isBlank()) {
+				continue;
+			}
+			known.add(new KnownMeal(slot.slotDate(), slot.mealType(), item.title(),
+					ingredients.getOrDefault(slot.recipeId(), List.of()).stream()
+							.map(RecipeIngredientLine::name)
+							.filter(name -> name != null && !name.isBlank())
+							.toList()));
+		}
+		return known;
+	}
+
+	/**
+	 * 고른 칸들의 조리법 AI 요청.
+	 *
+	 * @param startDate 1일째(생성은 식단표 시작일, 교체는 그 칸 날짜)
+	 * @param fridge    pantry(냉장고에 있는 기본 양념)를 정할 냉장고 재료
+	 */
+	static MealStepsRequest stepsRequest(Kit kit, MealPurpose purpose, int servings, LocalDate startDate,
+			List<Selected> selected, AllergenIngredients allergens, List<FridgeStock> fridge) {
+		List<Slot> slots = selected.stream()
+				.map(s -> new Slot(s.date(), s.mealType(), s.dish().name().strip(), s.dish().minutes(),
+						s.ingredients()))
+				.toList();
+		return new MealStepsRequest(purpose, servings, startDate, slots, allergens.names(),
+				kit.seasonings().pantry(fridge));
+	}
+
+	/** 같은 요청에서 keys의 칸만 남긴 요청(빠진 칸 다시 부르기, Q3). */
+	static MealStepsRequest only(MealStepsRequest request, Set<MealSlotKey> keys) {
+		return new MealStepsRequest(request.purpose(), request.servings(), request.startDate(),
+				request.slots().stream().filter(slot -> keys.contains(new MealSlotKey(slot.date(), slot.mealType())))
+						.toList(),
+				request.avoid(), request.pantry());
+	}
+
+	/**
+	 * AI 응답 중 쓸 수 있는 칸(요청한 칸, 같은 칸이 두 번이면 앞의 것). 아래면 쓰지 않고 빠진 칸으로 본다.
+	 * <ul>
+	 * <li>단계가 하나도 없음</li>
+	 * <li>알레르기에 걸리는 기본 양념(예: 대두 → 간장·된장·고추장)을 양념 줄이나 단계에 씀. 재료는 서버가 골라 알레르기를 이미 거름</li>
+	 * </ul>
+	 */
+	static Map<MealSlotKey, MealSteps> usableSteps(MealStepsRequest request, List<MealSteps> responses,
+			AllergenIngredients allergens) {
+		Set<MealSlotKey> requested = new LinkedHashSet<>();
+		request.slots().forEach(slot -> requested.add(new MealSlotKey(slot.date(), slot.mealType())));
+		List<String> blockedSeasonings = MealPlanIngredientNames.BASIC_SEASONINGS.stream()
+				.filter(allergens::matches)
+				.toList();
+		Map<MealSlotKey, MealSteps> usable = new HashMap<>();
+		int rejected = 0;
+		for (MealSteps steps : responses) {
+			MealSlotKey key = new MealSlotKey(steps.date(), steps.mealType());
+			if (!requested.contains(key) || usable.containsKey(key)) {
+				continue;
+			}
+			if (steps.steps().isEmpty() || usesBlocked(steps, blockedSeasonings, allergens)) {
+				rejected++;
+				continue;
+			}
+			usable.put(key, steps);
+		}
+		if (rejected > 0) {
+			log.info("조리법 응답에서 쓰지 않은 칸 {}개(단계 없음·알레르기 양념)", rejected);
+		}
+		return usable;
+	}
+
+	private static boolean usesBlocked(MealSteps steps, List<String> blockedSeasonings, AllergenIngredients allergens) {
+		if (steps.seasonings().stream().map(SlotIngredient::name).anyMatch(allergens::matches)) {
+			return true;
+		}
+		return Stream.concat(steps.steps().stream(), Stream.ofNullable(steps.tips()))
+				.anyMatch(text -> blockedSeasonings.stream().anyMatch(text::contains));
+	}
+
+	/**
+	 * 고른 칸에 조리법을 합쳐 저장할 칸으로 만든다(고른 순서 그대로). 양념은 칸 순서대로 장부에 배정한다.
+	 *
+	 * @param steps 모든 고른 칸의 조리법(usableSteps 결과). 빠진 칸이 있으면 IllegalArgumentException(부르는 쪽이 먼저 확인)
+	 */
+	static Assembled assemble(Kit kit, List<Selected> selected, Map<MealSlotKey, MealSteps> steps, StockLedger ledger) {
+		StockLedger current = ledger;
+		List<GeneratedMealSlot> slots = new ArrayList<>(selected.size());
+		for (Selected s : selected) {
+			MealSteps written = steps.get(new MealSlotKey(s.date(), s.mealType()));
+			if (written == null) {
+				throw new IllegalArgumentException("조리법이 없는 칸이 있습니다: " + s.date() + " " + s.mealType());
+			}
+			MealPlanSeasonings.Applied applied = kit.seasonings().apply(s.date(), s.ingredients(),
+					written.seasonings(), current);
+			current = applied.ledger();
+			slots.add(new GeneratedMealSlot(s.date(), s.mealType(), s.dish().name().strip(), s.dish().minutes(),
+					written.tips(), applied.ingredients(), written.steps()));
+		}
+		return new Assembled(slots, current);
+	}
+
+	/** 이벤트 shortage_count(K6): 저장하는 칸들에서 장바구니로 갈 줄(냉장고와 이어지지 않고 양이 있고 물이 아님) 수. */
+	static int shortageCount(List<GeneratedMealSlot> slots) {
+		return (int) slots.stream().flatMap(slot -> slot.ingredients().stream()).filter(SlotIngredient::isShortage)
+				.count();
+	}
+}

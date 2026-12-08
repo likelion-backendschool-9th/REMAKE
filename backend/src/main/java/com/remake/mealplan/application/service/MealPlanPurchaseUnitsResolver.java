@@ -32,9 +32,16 @@ class MealPlanPurchaseUnitsResolver {
 	private final ResolveIngredientUnitUseCase resolveIngredientUnitUseCase;
 	private final LoadMealPlanCombinationRulesPort combinationRulesPort;
 
-	/** 이름 목록(빈 이름은 건너뜀, 같은 이름은 한 번)의 단위를 한 번에 정한다. */
+	/** 이름 목록(빈 이름은 건너뜀, 같은 이름은 한 번)의 단위를 한 번에 정한다. 카테고리는 식단표 재료 사전만 본다. */
 	MealPlanPurchaseUnits resolve(Collection<String> names) {
-		MealPlanIngredientNames ingredientNames = new MealPlanIngredientNames(combinationRulesPort.load());
+		return resolve(names, new MealPlanIngredientNames(combinationRulesPort.load()));
+	}
+
+	/**
+	 * 이름 목록의 단위를 한 번에 정한다. 카테고리는 넘겨받은 이름 규칙으로 정한다(요리 목록의 사전 밖 재료 카테고리 표를 함께 쓰려고,
+	 * MealPlanComposer).
+	 */
+	MealPlanPurchaseUnits resolve(Collection<String> names, MealPlanIngredientNames ingredientNames) {
 		List<UnitLookup> lookups = names.stream()
 				.filter(name -> name != null && !name.isBlank())
 				.map(String::strip)

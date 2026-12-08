@@ -1,0 +1,227 @@
+package com.remake.mealplan.application.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase;
+import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase.UnitLookup;
+import com.remake.ingredient.domain.IngredientCategoryCode;
+import com.remake.ingredient.domain.IngredientUnit;
+import com.remake.ingredient.domain.ResolvedIngredientUnit;
+import com.remake.mealplan.application.port.out.GeneratedMealSlot;
+import com.remake.mealplan.application.port.out.LoadMealPlanCombinationRulesPort;
+import com.remake.mealplan.application.port.out.LoadMealPlanDishesPort;
+import com.remake.mealplan.application.port.out.MealStepsAiPort.MealSteps;
+import com.remake.mealplan.application.port.out.MealStepsAiPort.MealStepsRequest;
+import com.remake.mealplan.application.service.MealPlanComposer.Assembled;
+import com.remake.mealplan.application.service.MealPlanComposer.Kit;
+import com.remake.mealplan.domain.AllergenIngredients;
+import com.remake.mealplan.domain.FridgeStock;
+import com.remake.mealplan.domain.MealPlanCombinationRules;
+import com.remake.mealplan.domain.MealPlanDish;
+import com.remake.mealplan.domain.MealPlanDishSelector.KnownMeal;
+import com.remake.mealplan.domain.MealPlanDishSelector.Request;
+import com.remake.mealplan.domain.MealPlanDishSelector.Selected;
+import com.remake.mealplan.domain.MealPlanSlot;
+import com.remake.mealplan.domain.MealPurpose;
+import com.remake.mealplan.domain.MealSchedule;
+import com.remake.mealplan.domain.MealSlotKey;
+import com.remake.mealplan.domain.MealType;
+import com.remake.mealplan.domain.SlotIngredient;
+import com.remake.mealplan.domain.StockLedger;
+import com.remake.recipe.application.port.in.GetRecipeIngredientsUseCase;
+import com.remake.recipe.application.port.in.GetRecipeListItemsUseCase;
+import com.remake.recipe.application.port.in.RecipeIngredientLine;
+import com.remake.recipe.application.port.in.RecipeListItem;
+import com.remake.recipe.domain.RecipeUnit;
+import com.remake.share.application.port.in.GetReferenceSharedRecipesUseCase;
+import com.remake.user.domain.AllergenCode;
+
+class MealPlanComposerTest {
+
+	private static final LocalDate TODAY = LocalDate.of(2026, 12, 9);
+
+	private static final MealPlanDish JEYUK = MealPlanDish.catalog("E1-1", "제육볶음", "M01", 20,
+			Set.of(MealType.LUNCH, MealType.DINNER), List.of("돼지고기", "간장"), List.of("양파"), true, 1, "E1");
+	private static final MealPlanDish NAENGMYEON = MealPlanDish.catalog("E9-1", "물냉면", "N05", 15,
+			Set.of(MealType.LUNCH), List.of("냉면"), List.of("오이"), false, 1, "E9");
+
+	private final ResolveIngredientUnitUseCase unitUseCase = mock(ResolveIngredientUnitUseCase.class);
+	private final GetRecipeListItemsUseCase listItemsUseCase = mock(GetRecipeListItemsUseCase.class);
+	private final GetRecipeIngredientsUseCase ingredientsUseCase = mock(GetRecipeIngredientsUseCase.class);
+	private final LoadMealPlanCombinationRulesPort rulesPort = MealPlanComposerTest::rules;
+	private final LoadMealPlanDishesPort dishesPort = new LoadMealPlanDishesPort() {
+
+		@Override
+		public List<MealPlanDish> load() {
+			return List.of(JEYUK, NAENGMYEON);
+		}
+
+		@Override
+		public Map<String, IngredientCategoryCode> ingredientCategories() {
+			return Map.of("냉면", IngredientCategoryCode.GRAIN);
+		}
+	};
+	private final MealPlanComposer composer = new MealPlanComposer(dishesPort, rulesPort,
+			new MealPlanDishCandidates(dishesPort, mock(GetReferenceSharedRecipesUseCase.class), rulesPort, false),
+			new MealPlanPurchaseUnitsResolver(unitUseCase, rulesPort), listItemsUseCase, ingredientsUseCase);
+
+	private static MealPlanCombinationRules rules() {
+		Map<String, IngredientCategoryCode> catalog = new LinkedHashMap<>();
+		catalog.put("돼지고기", IngredientCategoryCode.MEAT);
+		catalog.put("양파", IngredientCategoryCode.VEGETABLE);
+		catalog.put("오이", IngredientCategoryCode.VEGETABLE);
+		catalog.put("간장", IngredientCategoryCode.SEASONING);
+		return new MealPlanCombinationRules(catalog, Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), List.of(),
+				Set.of(), Set.of(), Set.of(), Map.of());
+	}
+
+	private static FridgeStock stock(long id, String name, String amount, IngredientUnit unit,
+			IngredientCategoryCode category) {
+		return new FridgeStock(id, name, new BigDecimal(amount), unit, TODAY.plusDays(10), category);
+	}
+
+	private static final List<FridgeStock> FRIDGE = List.of(
+			stock(1L, "돼지고기", "1000", IngredientUnit.G, IngredientCategoryCode.MEAT),
+			stock(2L, "진간장", "500", IngredientUnit.ML, IngredientCategoryCode.SEASONING),
+			stock(3L, "참기름", "300", IngredientUnit.ML, IngredientCategoryCode.SEASONING));
+
+	private Kit kitWithUnits() {
+		given(unitUseCase.resolveUnits(anyList())).willAnswer(invocation -> {
+			List<UnitLookup> lookups = invocation.getArgument(0);
+			return lookups.stream().map(lookup -> ResolvedIngredientUnit.fromCatalog(
+					lookup.name().equals("양파") || lookup.name().equals("냉면") ? IngredientUnit.EA : IngredientUnit.G))
+					.toList();
+		});
+		return composer.prepare(FRIDGE);
+	}
+
+	private static Request request(AllergenCode... allergens) {
+		return new Request(MealPurpose.BALANCED, 2, AllergenIngredients.of(List.of(allergens)), List.of(), Set.of(),
+				1L);
+	}
+
+	private static List<Selected> selectLunch(Kit kit) {
+		StockLedger ledger = StockLedger.of(FRIDGE, List.of(), TODAY);
+		return kit.selector().selectPlan(new MealSchedule(TODAY, 1, Set.of(MealType.LUNCH), Set.of()), ledger,
+				request()).selected();
+	}
+
+	private static MealSteps steps(LocalDate date, MealType mealType, List<String> steps, SlotIngredient... seasonings) {
+		return new MealSteps(date, mealType, "밥과 곁들인다.", steps, List.of(seasonings));
+	}
+
+	@Test
+	void 고르기_준비는_사전_밖_재료도_요리_목록_카테고리_표로_살_재료_단위를_한_번에_정한다() {
+		Kit kit = kitWithUnits();
+
+		@SuppressWarnings("unchecked")
+		ArgumentCaptor<List<UnitLookup>> lookups = ArgumentCaptor.forClass(List.class);
+		verify(unitUseCase).resolveUnits(lookups.capture());
+		assertThat(lookups.getValue()).contains(new UnitLookup("냉면", IngredientCategoryCode.GRAIN),
+				new UnitLookup("양파", IngredientCategoryCode.VEGETABLE));
+		assertThat(kit.candidates()).isEqualTo(2);
+		assertThat(kit.names().categoryOf("냉면")).contains(IngredientCategoryCode.GRAIN);
+	}
+
+	@Test
+	void 이미_정해진_칸은_레시피_제목과_재료_이름으로_읽고_레시피가_없으면_뺀다() {
+		MealPlanSlot cooked = MealPlanSlot.restore(10L, 1L, TODAY, MealType.BREAKFAST, 100L, null);
+		MealPlanSlot missing = MealPlanSlot.restore(11L, 1L, TODAY, MealType.LUNCH, 101L, null);
+		given(listItemsUseCase.getListItems(eq(7L), any()))
+				.willReturn(Map.of(100L, new RecipeListItem(100L, "계란말이", "계란 외 1", 1, false)));
+		given(ingredientsUseCase.getIngredients(eq(7L), any())).willReturn(Map.of(100L, List.of(
+				new RecipeIngredientLine(5L, "계란", new BigDecimal("2"), RecipeUnit.EA),
+				new RecipeIngredientLine(null, "대파", null, RecipeUnit.TO_TASTE))));
+
+		List<KnownMeal> known = composer.knownMeals(7L, List.of(cooked, missing));
+
+		assertThat(known).containsExactly(new KnownMeal(TODAY, MealType.BREAKFAST, "계란말이", List.of("계란", "대파")));
+	}
+
+	@Test
+	void 조리법_요청은_요리_이름_조리_시간_재료와_알레르기_말_냉장고_기본_양념을_보낸다() {
+		Kit kit = kitWithUnits();
+		List<Selected> selected = selectLunch(kit);
+
+		MealStepsRequest request = MealPlanComposer.stepsRequest(kit, MealPurpose.BALANCED, 2, TODAY, selected,
+				AllergenIngredients.of(List.of(AllergenCode.SHRIMP)), FRIDGE);
+
+		assertThat(request.slots()).singleElement().satisfies(slot -> {
+			assertThat(slot.title()).isEqualTo("제육볶음");
+			assertThat(slot.minutes()).isEqualTo(20);
+			assertThat(slot.ingredients()).extracting(SlotIngredient::name).containsExactly("돼지고기", "간장", "양파");
+		});
+		assertThat(request.avoid()).contains("새우");
+		assertThat(request.pantry()).containsExactly("간장", "참기름");
+		assertThat(MealPlanComposer.only(request, Set.of(new MealSlotKey(TODAY, MealType.DINNER))).slots()).isEmpty();
+	}
+
+	@Test
+	void 응답은_요청한_칸만_앞의_것을_쓰고_단계가_없거나_알레르기_양념을_쓰면_빠진_칸으로_본다() {
+		Kit kit = kitWithUnits();
+		MealStepsRequest request = MealPlanComposer.stepsRequest(kit, MealPurpose.BALANCED, 2, TODAY,
+				selectLunch(kit), AllergenIngredients.of(List.of()), FRIDGE);
+		MealSteps good = steps(TODAY, MealType.LUNCH, List.of("고기를 볶는다."));
+		MealSteps duplicate = steps(TODAY, MealType.LUNCH, List.of("다른 답"));
+		MealSteps other = steps(TODAY, MealType.DINNER, List.of("요청 안 한 칸"));
+
+		assertThat(MealPlanComposer.usableSteps(request, List.of(good, duplicate, other),
+				AllergenIngredients.of(List.of()))).containsOnly(Map.entry(new MealSlotKey(TODAY, MealType.LUNCH), good));
+		assertThat(MealPlanComposer.usableSteps(request, List.of(steps(TODAY, MealType.LUNCH, List.of())),
+				AllergenIngredients.of(List.of()))).isEmpty();
+		// 대두 알레르기: 양념 줄의 간장, 단계 글의 된장 모두 쓰지 않는다
+		AllergenIngredients soy = AllergenIngredients.of(List.of(AllergenCode.SOYBEAN));
+		assertThat(MealPlanComposer.usableSteps(request, List.of(steps(TODAY, MealType.LUNCH, List.of("볶는다."),
+				new SlotIngredient(null, "간장", BigDecimal.ONE, RecipeUnit.TBSP))), soy)).isEmpty();
+		assertThat(MealPlanComposer.usableSteps(request,
+				List.of(steps(TODAY, MealType.LUNCH, List.of("된장을 풀어 끓인다."))), soy)).isEmpty();
+		assertThat(MealPlanComposer.usableSteps(request,
+				List.of(steps(TODAY, MealType.LUNCH, List.of("소금으로 간한다."))), soy)).hasSize(1);
+	}
+
+	@Test
+	void 칸_조립은_요리_이름과_조리_시간을_쓰고_AI_양념을_장부에_붙인다() {
+		Kit kit = kitWithUnits();
+		List<Selected> selected = selectLunch(kit);
+		StockLedger afterSelect = kit.selector().selectPlan(new MealSchedule(TODAY, 1, Set.of(MealType.LUNCH), Set.of()),
+				StockLedger.of(FRIDGE, List.of(), TODAY), request()).ledger();
+		MealSteps written = steps(TODAY, MealType.LUNCH, List.of("고기를 볶는다.", "간장으로 간한다."),
+				new SlotIngredient(null, "간장", new BigDecimal("2"), RecipeUnit.TBSP));
+
+		Assembled assembled = MealPlanComposer.assemble(kit, selected,
+				Map.of(new MealSlotKey(TODAY, MealType.LUNCH), written), afterSelect);
+
+		GeneratedMealSlot slot = assembled.slots().getFirst();
+		assertThat(slot.title()).isEqualTo("제육볶음");
+		assertThat(slot.cookMinutes()).isEqualTo(20);
+		assertThat(slot.tips()).isEqualTo("밥과 곁들인다.");
+		assertThat(slot.steps()).containsExactly("고기를 볶는다.", "간장으로 간한다.");
+		assertThat(slot.ingredients()).filteredOn(i -> i.name().equals("간장")).singleElement().satisfies(i -> {
+			assertThat(i.fridgeIngredientId()).isEqualTo(2L);
+			assertThat(i.amount()).isEqualByComparingTo("2");
+		});
+		// 양파는 냉장고에 없어 살 재료(2인분 0.6개) 한 줄
+		assertThat(MealPlanComposer.shortageCount(assembled.slots())).isEqualTo(1);
+		assertThat(assembled.ledger().available()).filteredOn(s -> s.ingredientId() == 2L).singleElement()
+				.satisfies(s -> assertThat(s.amount()).isEqualByComparingTo("470"));
+		assertThatThrownBy(() -> MealPlanComposer.assemble(kit, selected, Map.of(), afterSelect))
+				.isInstanceOf(IllegalArgumentException.class);
+	}
+}
