@@ -16,7 +16,6 @@ import java.util.Optional;
 import java.util.Set;
 
 import com.remake.ingredient.domain.IngredientUnit;
-import com.remake.recipe.domain.RecipeUnit;
 import com.remake.recipe.domain.UnitConversion;
 
 /**
@@ -48,7 +47,6 @@ public final class MealPlanMainAssignment {
 	static final BigDecimal MAX_WEIGHT_PER_SERVING_G = BigDecimal.valueOf(150);
 	/** 남는 무게를 더 나누는 단위(g). */
 	private static final BigDecimal WEIGHT_STEP_G = BigDecimal.TEN;
-	private static final BigDecimal G_PER_KG = BigDecimal.valueOf(1000);
 	/** 양을 판단할 수 없는 무게·부피 주재료의 끼니 수 어림용 1인분(g). 고기·생선 1인분 최소량과 같다. */
 	static final BigDecimal UNJUDGED_G_PER_SERVING = MealPlanMainPortion.MEAT_FISH_G;
 	/** 메추리알 1인분 개수(1개 약 10g, 5개 ≈ 달걀 1개 50g). 끼니 수 어림에만 쓴다. */
@@ -193,9 +191,8 @@ public final class MealPlanMainAssignment {
 	 */
 	static int estimatedMeals(FridgeStock stock, int servings) {
 		BigDecimal n = BigDecimal.valueOf(servings);
-		RecipeUnit unit = UnitConversion.asRecipeUnit(stock.unit());
 		BigDecimal meals = switch (stock.unit()) {
-			case G, KG, ML, L -> stock.amount().multiply(UnitConversion.factorOf(unit))
+			case G, KG, ML, L -> StockUnits.toBase(stock.amount(), stock.unit()).amount()
 					.divide(UNJUDGED_G_PER_SERVING.multiply(n), 0, RoundingMode.DOWN);
 			case EA, PIECE -> stock.amount().divide(
 					(stock.name().contains("메추리알") ? QUAIL_EGG_EA_PER_SERVING : BigDecimal.ONE).multiply(n), 0,
@@ -277,15 +274,14 @@ public final class MealPlanMainAssignment {
 		if (unit != IngredientUnit.G && unit != IngredientUnit.KG) {
 			return BigDecimal.ZERO;
 		}
-		BigDecimal toGrams = unit == IngredientUnit.KG ? G_PER_KG : BigDecimal.ONE;
-		BigDecimal perMealG = candidate.perMeal.multiply(toGrams);
-		BigDecimal leftoverG = candidate.stock.amount().multiply(toGrams)
+		BigDecimal perMealG = StockUnits.toBase(candidate.perMeal, unit).amount();
+		BigDecimal leftoverG = StockUnits.toBase(candidate.stock.amount(), unit).amount()
 				.subtract(perMealG.multiply(BigDecimal.valueOf(count)));
 		BigDecimal capG = MAX_WEIGHT_PER_SERVING_G.multiply(BigDecimal.valueOf(servings)).subtract(perMealG).max(BigDecimal.ZERO);
 		BigDecimal extraG = leftoverG.divide(BigDecimal.valueOf(count), 0, RoundingMode.DOWN)
 				.divide(WEIGHT_STEP_G, 0, RoundingMode.DOWN).multiply(WEIGHT_STEP_G)
 				.min(capG).max(BigDecimal.ZERO);
-		return extraG.divide(toGrams);
+		return StockUnits.fromBase(extraG, unit);
 	}
 
 	/** 끝의 0을 지우되 300이 3E+2가 되지 않게 정수는 소수 자리 0으로 둔다(AI에 보내는 JSON 숫자). */

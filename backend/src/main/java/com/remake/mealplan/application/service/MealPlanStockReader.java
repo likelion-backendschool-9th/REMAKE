@@ -163,8 +163,7 @@ class MealPlanStockReader {
 	 * 고친 양이 남은 양보다 많으면 통째로 쓸 때와 달리 그 칸에서 잘린다(한 끼 양 2배 이하라 드물다).
 	 */
 	static GeneratedMealSlot matchCountUnits(GeneratedMealSlot slot, List<FridgeStock> fridge, int servings) {
-		Map<Long, FridgeStock> fridgeById = fridge.stream()
-				.collect(Collectors.toMap(FridgeStock::ingredientId, stock -> stock, (first, second) -> first));
+		Map<Long, FridgeStock> fridgeById = FridgeStock.byId(fridge);
 		return slot.withIngredients(slot.ingredients().stream()
 				.map(ingredient -> ingredient.usesFridge()
 						? matchCountUnit(ingredient, fridgeById.get(ingredient.fridgeIngredientId()), servings)

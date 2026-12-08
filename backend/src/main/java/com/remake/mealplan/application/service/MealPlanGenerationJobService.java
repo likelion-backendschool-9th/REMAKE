@@ -241,8 +241,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 	 */
 	private static TrimmedPlan trim(MealSchedule schedule, List<GeneratedMealSlot> checked, List<FridgeStock> fridge,
 			StockLedger ledger, int servings, Long mealPlanId, MealPlanMainAssignment.Result mainAssignment) {
-		Map<Long, FridgeStock> fridgeById = fridge.stream()
-				.collect(Collectors.toMap(FridgeStock::ingredientId, Function.identity(), (first, second) -> first));
+		Map<Long, FridgeStock> fridgeById = FridgeStock.byId(fridge);
 		List<GeneratedMealSlot> normalized = checked.stream()
 				.map(slot -> MealPlanStockReader.normalizeFridgeLinks(slot, fridge, servings))
 				.map(slot -> slot.withIngredients(mainAssignment.limitMain(slot.key(), slot.ingredients(), fridgeById)))
@@ -351,8 +350,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 	 */
 	static List<GeneratedMealSlot> skipIncompleteSlots(List<GeneratedMealSlot> slots, List<FridgeStock> fridge,
 			int servings, Long mealPlanId) {
-		Map<Long, FridgeStock> fridgeById = fridge.stream()
-				.collect(Collectors.toMap(FridgeStock::ingredientId, Function.identity(), (first, second) -> first));
+		Map<Long, FridgeStock> fridgeById = FridgeStock.byId(fridge);
 		List<String> thin = new ArrayList<>();
 		List<String> few = new ArrayList<>();
 		List<GeneratedMealSlot> result = new ArrayList<>(slots.size());
