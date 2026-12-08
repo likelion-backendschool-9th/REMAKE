@@ -13,7 +13,7 @@ import { UnsavedRecipeSnackbar } from "./_components/UnsavedRecipeSnackbar/Unsav
 /**
  * /user 화면 공통.
  * - FlashToastHost: showFlashToast로 남긴 토스트를 띄운다(화면 이동·식단표 결과 등, lib/flash-toast.ts)
- * - UnsavedRecipeSnackbar: 저장하지 않은 생성 결과 화면을 떠나면 "미저장 레시피는 3일 후 삭제돼요 / 저장" 스낵바
+ * - UnsavedRecipeSnackbar: 저장하지 않은 생성 결과 화면을 떠나면 "미저장 레시피는 3일 후 사라져요 / 저장" 스낵바
  * - MealPlanWatchHost: 식단표 생성 감시·결과 토스트·식단표/횟수 갱신(#480)
  * - QuickActionFab: 상단 탭 화면 오른쪽 아래 "빠른 사용"(레시피·커스텀·식단표·영수증 바로 가기, 1차 테스트 후기)
  * - TestFloatingTools: 1·2차 테스트 중에만 왼쪽 아래에 보이는 "버그 신고"·"과제 리스트" 버튼(테스트가 끝나면 지운다, #379)
