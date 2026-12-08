@@ -26,7 +26,6 @@ import com.remake.ingredient.application.port.out.LoadIngredientCategoryPort;
 import com.remake.ingredient.application.port.out.LoadIngredientLogPort;
 import com.remake.ingredient.application.port.out.LoadIngredientPort;
 import com.remake.ingredient.application.port.out.SaveIngredientPort;
-import com.remake.ingredient.domain.ExpiringIngredient;
 import com.remake.ingredient.domain.ExpiryPolicy;
 import com.remake.ingredient.domain.FridgeIngredient;
 import com.remake.ingredient.domain.Ingredient;
@@ -66,6 +65,7 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 	private final ResolveIngredientUnitUseCase resolveIngredientUnitUseCase;
 	private final UpdateManualIngredientExpenseUseCase manualExpenses;
 	private final CreateExpirySoonNotificationUseCase expirySoonNotifications;
+	private final ExpirySoonTargets expirySoonTargets;
 	private final Clock clock;
 
 	@Override
@@ -219,11 +219,11 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 		if (expenseChange.hasChanges()) {
 			manualExpenses.update(expenseChange);
 		}
-		// 소비기한을 바꿔 임박(D-3~D-DAY)이 되면 커밋 뒤 오늘 임박 알림을 바로 만든다(#621). 이름 등 다른 수정만으로는 만들지 않는다
+		// 소비기한을 바꿔 임박(D-3~D-DAY)이 되면 커밋 뒤 오늘 임박 알림을 바로 만든다(#621). 이름 등 다른 수정만으로는 만들지 않는다.
+		// 재료 id는 묶음(#614) 대표 id라, 묶음 전체를 고쳐 원본마다 여기를 지나도 알림은 하나만 생긴다
 		if (!saved.expirationDate().equals(expirationBefore)
 				&& ExpiryPolicy.isExpiringSoon(saved.expirationDate(), LocalDate.now(clock))) {
-			expirySoonNotifications.notifyExpirySoonAfterCommit(List.of(new ExpiringIngredient(
-					saved.userId(), saved.id(), saved.name(), saved.expirationDate())), false);
+			expirySoonNotifications.notifyExpirySoonAfterCommit(expirySoonTargets.of(List.of(saved)), false);
 		}
 		return saved;
 	}

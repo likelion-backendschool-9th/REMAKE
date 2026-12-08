@@ -77,11 +77,16 @@ interface IngredientJpaRepository extends JpaRepository<IngredientJpaEntity, Lon
 			@Param("categoryId") Long categoryId, @Param("storage") StorageLocation storage,
 			@Param("unit") IngredientUnit unit, @Param("expirationDate") LocalDate expirationDate);
 
+	/**
+	 * 임박 알림 대상. 냉장고 목록처럼 묶음 기준(#614: 이름·카테고리·보관 위치·단위·소비기한)이 같은 원본은 한 건으로 묶고,
+	 * 재료 id는 묶음 대표(가장 먼저 등록된 원본)를 쓴다. 같은 이름의 알림이 원본 수만큼 나가지 않게 한다.
+	 */
 	@Query("""
-			select new com.remake.ingredient.domain.ExpiringIngredient(i.userId, i.id, i.name, i.expirationDate)
+			select new com.remake.ingredient.domain.ExpiringIngredient(i.userId, min(i.id), i.name, i.expirationDate)
 			from IngredientJpaEntity i
 			where i.expirationDate between :from and :to
-			order by i.userId, i.expirationDate, i.id
+			group by i.userId, i.name, i.categoryId, i.storage, i.unit, i.expirationDate
+			order by i.userId, i.expirationDate, min(i.id)
 			""")
 	List<ExpiringIngredient> findExpiringBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
