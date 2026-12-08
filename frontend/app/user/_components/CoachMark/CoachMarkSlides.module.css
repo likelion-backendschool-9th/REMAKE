@@ -22,8 +22,9 @@
   pointer-events: none;
 }
 
+/* 부드럽게 감속하는 곡선(ease-out cubic). 처음에 거리 대부분을 한 번에 움직이지 않아 툭 튀어 보이지 않는다 */
 [data-phase="enter"] .group {
-  animation: rise var(--rise-duration) cubic-bezier(0.22, 1, 0.36, 1) var(--rise-delay) both;
+  animation: rise var(--rise-duration) cubic-bezier(0.33, 1, 0.68, 1) var(--rise-delay) both;
 }
 
 [data-phase="hold"] .group {

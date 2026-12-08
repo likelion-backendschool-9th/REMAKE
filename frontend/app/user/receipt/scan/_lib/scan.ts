@@ -21,6 +21,11 @@ export type ScanItem = {
   sourceName?: string | null;
   name: string;
   categoryCode: CategoryCode;
+  /**
+   * 품목 그림(API 20, 직접 추가·이름 변경은 API 14). 사전 재료 이미지이고 등록하면 냉장고에도 이 그림이 보인다.
+   * 없거나 카테고리 그림 주소면 지금 카테고리 그림을 쓴다(getIngredientImage)
+   */
+  imageUrl?: string;
   storage: StorageCode;
   /** OCR이 양을 못 정하면 null("수량 측정 불가", 사용자가 수정 화면에서 넣는다. api-summary #173) */
   amount: number | null;

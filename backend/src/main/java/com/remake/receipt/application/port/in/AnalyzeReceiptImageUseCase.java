@@ -17,7 +17,9 @@ public interface AnalyzeReceiptImageUseCase {
 
 	record Result(OcrReceiptHeader header, List<ScannedItem> items) {
 	}
-	record ScannedItem(Item source, String name, IngredientCategoryCode categoryCode, StorageLocation storage,
-			LocalDate expirationDate, BigDecimal amount, IngredientUnit unit, IngredientUnitSource unitSource) {
+	/** imageUrl은 맞춘 사전 재료의 이미지, 없으면 카테고리 이미지다(등록 후 냉장고에 보일 그림과 같다). */
+	record ScannedItem(Item source, String name, IngredientCategoryCode categoryCode, String imageUrl,
+			StorageLocation storage, LocalDate expirationDate, BigDecimal amount, IngredientUnit unit,
+			IngredientUnitSource unitSource) {
 	}
 }

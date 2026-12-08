@@ -60,7 +60,7 @@ class MealPlanNotificationTest extends IntegrationTestSupport {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.content.length()").value(1))
 				.andExpect(jsonPath("$.content[0].type").value("MEAL_PLAN_COMPLETED"))
-				.andExpect(jsonPath("$.content[0].message").value("11월 24일부터 5일치 식단표가 완성됐어요"))
+				.andExpect(jsonPath("$.content[0].message").value("11월 24일부터 5일 치 식단표가 완성됐어요"))
 				.andExpect(jsonPath("$.content[0].mealPlanId").value(mealPlanId.intValue()));
 
 		Integer sent = jdbcTemplate.queryForObject(

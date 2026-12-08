@@ -16,7 +16,7 @@ import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { useHasTestSession } from "@/hooks/useHasTestSession";
 import { todayInKst } from "@/lib/dayjs";
 import { formatWon } from "@/lib/format";
-import { formatAmount, getCategoryImage, getStorage } from "@/lib/ingredients";
+import { formatAmount, getIngredientImage, getStorage } from "@/lib/ingredients";
 
 import { StoreBadge } from "../../../../_components/StoreBadge/StoreBadge";
 import {
@@ -314,7 +314,7 @@ function ResultItems({
             <li key={index}>
               <IngredientRow
                 name={item.name}
-                imageSrc={getCategoryImage(item.categoryCode)}
+                imageSrc={getIngredientImage(item.categoryCode, item.imageUrl)}
                 imageFrame="square"
                 description={
                   <>

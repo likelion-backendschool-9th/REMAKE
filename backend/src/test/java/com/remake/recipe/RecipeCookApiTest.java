@@ -159,6 +159,21 @@ class RecipeCookApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 미리보기_그림은_냉장고_재료에_저장한_이미지이고_없으면_카테고리_이미지다() throws Exception {
+		Long recipeId = recipe(userId, line("양파", "1", RecipeUnit.EA), line("대파", "1", RecipeUnit.BUNCH));
+		Long onion = ingredient(userId, "양파", "3", "EA", TODAY.plusDays(2));
+		Long greenOnion = ingredient(userId, "대파", "2", "BUNCH", TODAY.plusDays(5));
+		// 등록 때 저장한 스냅샷(#542)을 그대로 쓴다. 대파는 스냅샷이 없어 카테고리 이미지다
+		jdbcTemplate.update("UPDATE ingredients SET image_url = '/images/ingredients/onion.webp' WHERE id = ?", onion);
+
+		preview(recipeId).andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[?(@.ingredientId == " + onion + ")].imageUrl")
+						.value("/images/ingredients/onion.webp"))
+				.andExpect(jsonPath("$.items[?(@.ingredientId == " + greenOnion + ")].imageUrl")
+						.value("/images/categories/vegetable.png"));
+	}
+
+	@Test
 	void 같은_냉장고_재료에_두_줄이_걸리면_양을_더한다() throws Exception {
 		Long recipeId = recipe(userId, line("양파", "1", RecipeUnit.EA), line("양파", "2", RecipeUnit.EA),
 				line("버터", "1", RecipeUnit.TBSP), line("버터", "1", RecipeUnit.EA));

@@ -94,26 +94,51 @@ export function useIngredientQuery(id: number, options?: QueryOptions) {
 
 type IngredientUnitCategory = FridgeIngredientItem["categoryCode"] | null | undefined;
 
+type IngredientUnitData = components["schemas"]["IngredientUnitResponse"];
+
+/** API 14 응답 전체를 이름·카테고리별로 캐시한다. 같은 이름·카테고리는 한동안 다시 묻지 않는다(사전은 거의 바뀌지 않음) */
+function fetchIngredientUnit(
+  queryClient: QueryClient,
+  name: string,
+  categoryCode: IngredientUnitCategory,
+): Promise<IngredientUnitData> {
+  return queryClient.fetchQuery({
+    queryKey: ingredientKeys.unit(name, categoryCode),
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/v1/user/ingredient-units", {
+          params: { query: { name, ...(categoryCode ? { categoryCode } : {}) } },
+        }),
+      ),
+    staleTime: 10 * 60 * 1000,
+  });
+}
+
 /**
  * 재료명(과 카테고리)에 맞는 단위와 출처(API 14). 단위는 서버가 정하고, 출처가 DEFAULT(사전에 없어 기본값 개)일 때만
  * 처음 넣는 화면이 수량 시트에서 다른 단위를 고르게 한다(#642).
- * 같은 이름·카테고리는 한동안 다시 묻지 않는다(사전은 거의 바뀌지 않음). 화면이 입력할 때마다 부르므로 캐시에서 먼저 찾는다.
+ * 화면이 입력할 때마다 부르므로 캐시에서 먼저 찾는다.
  */
 export function useIngredientUnitResolver() {
   const queryClient = useQueryClient();
-  return (name: string, categoryCode: IngredientUnitCategory) =>
-    queryClient.fetchQuery({
-      queryKey: ingredientKeys.unit(name, categoryCode),
-      queryFn: async (): Promise<ResolvedUnit> => {
-        const { unit, unitSource } = unwrap(
-          await api.GET("/api/v1/user/ingredient-units", {
-            params: { query: { name, ...(categoryCode ? { categoryCode } : {}) } },
-          }),
-        );
-        return { unit, unitSource };
-      },
-      staleTime: 10 * 60 * 1000,
-    });
+  return (name: string, categoryCode: IngredientUnitCategory): Promise<ResolvedUnit> =>
+    fetchIngredientUnit(queryClient, name, categoryCode).then(({ unit, unitSource }) => ({
+      unit,
+      unitSource,
+    }));
+}
+
+/**
+ * 재료명이 사전과 정확히 같을 때의 재료 이미지(API 14 imageUrl, 등록하면 저장될 그림). 단위와 같은 캐시를 쓴다.
+ * 사전에 없거나 묻기에 실패하면 undefined라 화면이 카테고리 이미지를 쓴다(getIngredientImage)
+ */
+export function useIngredientImageResolver() {
+  const queryClient = useQueryClient();
+  return (name: string, categoryCode: IngredientUnitCategory): Promise<string | undefined> =>
+    fetchIngredientUnit(queryClient, name, categoryCode).then(
+      ({ imageUrl }) => imageUrl ?? undefined,
+      () => undefined,
+    );
 }
 
 /**
