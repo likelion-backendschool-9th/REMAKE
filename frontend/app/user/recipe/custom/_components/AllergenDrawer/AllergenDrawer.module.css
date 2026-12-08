@@ -10,3 +10,10 @@
   color: var(--color-text-strong);
   font: var(--font-header);
 }
+
+.hint {
+  margin-top: var(--space-8);
+  color: var(--color-text-assist);
+  font: var(--font-content-regular);
+  line-height: 1.5;
+}

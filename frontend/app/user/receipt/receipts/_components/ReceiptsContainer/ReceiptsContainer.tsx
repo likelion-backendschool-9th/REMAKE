@@ -97,7 +97,7 @@ export function ReceiptsContainer({
             {scanCardLayers}
             <span className={styles.scanLabel}>쉽고 빠르게 재료 담기</span>
             <span className={styles.scanTitle}>
-              {preparingPhoto === "camera" ? "사진 준비 중" : "영수증으로 재료 등록 하기"}
+              {preparingPhoto === "camera" ? "사진 준비 중" : "영수증으로 재료 등록하기"}
             </span>
             <Image
               src="/images/receipt/scan-camera.webp"

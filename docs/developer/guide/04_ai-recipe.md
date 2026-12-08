@@ -28,7 +28,7 @@
 | 항목 | 규칙 | 상태 |
 | --- | --- | --- |
 | 두 가지 방식 | 빠른 레시피(냉장고 재료·가구원 수 기준, 소비기한 임박 재료 우선)와 커스텀 레시피(취향 기준) | 확정 |
-| 빠른 생성 모달 | "가구원 수와 냉장고의 재료에 맞게 레시피를 생성 합니다. 레시피를 생성하면 하루 생성 횟수를 차감 합니다" → 생성 하기 | 확정(피그마) |
+| 빠른 생성 모달 | "가구원 수와 냉장고의 재료에 맞게 레시피를 생성해요. 레시피를 생성하면 하루 생성 횟수를 차감해요" → 생성 하기 | 확정(피그마) |
 | 커스텀 입력 | 식사 인원(필수) + 재료 선택(내 냉장고 재료)·원하는 맛·조리 시간·조리 도구·조리 방식·요리 유형·알레르기 재료. 시트마다 하나만 고름(선택 전 확인 비활성). 자유 입력 없음 | 확정 |
 | 커스텀 식사 인원 기본값 | 설정의 가구원 수(피그마 예시는 1인) | 제안 |
 | 응답 방식 | 스트리밍 없이 한 번에. 생성 중 로딩 화면(최대 60초) "레시피를 만들고 있어요" / "냉장고 재료에 맞춰 만들고 있어요. 최대 1분 정도 걸릴 수 있어요."(#322) | 확정(피그마) |
@@ -39,11 +39,11 @@
 | AI 표기 | "AI가 생성한 레시피" 문구는 넣지 않음(피그마 레시피 상세·공유 상세대로). AI 결과 면책은 이용 약관 제5조에만 둠(11/24 약관 결정) | 확정 |
 | 생성 결과 | 레시피명, 북마크(저장 전 빈 / 저장 후 채움), 재료 준비·인분·시간, 재료, 만드는 방법·재생하기, 단계, Tips!, 레시피 다시 받기 N회, 요리 완료 | 확정(피그마) |
 | 다시 받기 | 언제든 누를 수 있음(색만 흐림). 누르면 하루 횟수 차감 | 확정 |
-| 횟수 소진 | 오늘 남은 횟수가 0이면 레시피 홈의 빠른·커스텀 카드 화살표를 꺼진 색으로 두고, 카드를 누르면 모달·커스텀 화면 대신 스낵바 "레시피 생성 횟수를 모두 소진 했습니다"가 5초 보임. 버튼은 기본 회원 "구독 하기"(구독 화면), 프리미엄 회원 "확인"(닫기)(#322, 피그마 p4.1-레시피-생성 횟수 소진). 그래도 서버가 429로 막으면(커스텀 생성·다시 받기·다른 기기에서 다 쓴 경우) 횟수 소진 화면 "오늘 레시피 생성 횟수를 다 썼어요" / "내일 0시에 다시 생겨요. 프리미엄을 구독하면 하루 4회까지 만들 수 있어요.", 버튼 돌아가기 + 프리미엄 알아보기. 프리미엄 회원은 구독 문장과 버튼 없이 돌아가기만 | 확정(피그마) |
-| 남은 횟수 알림 | 빠른·커스텀 생성, 다시 받기가 성공해 횟수를 1회 쓰면 결과 화면에서 남은 횟수(API 27 `recipe.remaining`)를 다시 받아 토스트 "레시피 N회 남았습니다". 0회가 되면 토스트 대신 위 횟수 소진 스낵바. 프론트에서 횟수를 직접 빼지 않음(#322, 12/03 결정) | 확정 |
-| 저장하지 않은 레시피 | 생성하면 서버에 남지만 저장 전에는 목록에 보이지 않음 | 확정 |
+| 횟수 소진 | 오늘 남은 횟수가 0이면 레시피 홈의 빠른·커스텀 카드 화살표를 꺼진 색으로 두고, 카드를 누르면 모달·커스텀 화면 대신 스낵바 "레시피 생성 횟수를 모두 소진했어요"가 5초 보임. 버튼은 기본 회원 "구독하기"(구독 화면), 프리미엄 회원 "확인"(닫기)(#322, 피그마 p4.1-레시피-생성 횟수 소진). 그래도 서버가 429로 막으면(커스텀 생성·다시 받기·다른 기기에서 다 쓴 경우) 횟수 소진 화면 "오늘 레시피 생성 횟수를 다 썼어요" / "내일 0시에 다시 생겨요. 프리미엄을 구독하면 하루 4회까지 만들 수 있어요.", 버튼 돌아가기 + 프리미엄 알아보기. 프리미엄 회원은 구독 문장과 버튼 없이 돌아가기만 | 확정(피그마) |
+| 남은 횟수 알림 | 빠른·커스텀 생성, 다시 받기가 성공해 횟수를 1회 쓰면 결과 화면에서 남은 횟수(API 27 `recipe.remaining`)를 다시 받아 토스트 "레시피 생성 N회 남았어요". 0회가 되면 토스트 대신 위 횟수 소진 스낵바. 프론트에서 횟수를 직접 빼지 않음(#322, 12/03 결정, PR #679·#680 문구 보완) | 확정 |
+| 저장하지 않은 레시피 | 생성하면 서버에 남아요. 2차 사용성 테스트에서 저장하지 않고 나가면 레시피를 다시 찾을 수 없다는 지적이 나와서, 빠른·커스텀 생성 레시피(`QUICK`·`CUSTOM`)는 저장하지 않아도 만든 뒤 3일(72시간, KST) 동안 저장 목록에 이름 옆 빨간 "저장되지 않은 레시피" 태그와 함께 보여 줘요(필터 "저장하지 않은 글", #681). 3일이 지나면 목록에서만 빠지고 레시피 행은 지우지 않아요(식단 슬롯·공유 글·장바구니가 가리킬 수 있음). 식단표 레시피(`MEAL_PLAN`)는 저장 전에는 목록에 넣지 않고 달력에서 보고 저장해요(#682 확정). 사라지기 전날 알림은 #683에서 붙여요 | 확정(#681·#682) / 알림 #683 대기 |
 | 저장 | 생성 결과 북마크로 저장. 재료 보충으로 부족 재료가 들어간 레시피는 저장할 때 그 재료를 장바구니에 담고 개수 토스트 | 확정 / 토스트는 화면 대기 |
-| 저장한 레시피 목록 | "저장한 레시피 N"과 오른쪽 정렬(칩 줄 없음, 피그마 6229-4548). 정렬을 누르면 "레시피 정렬" 시트(6229-4773)에서 최신 저장순(기본)·오래된 순·즐겨찾기·공유한 글 중 하나를 골라요. 공유한 글은 같은 자리에 내 공유 글(mine API)을 최신 공유순으로 보여 주고 누르면 공유 상세로 가요. 화면에서 "바로 가능"은 뺐어요(API의 `AVAILABLE`은 유지). 고른 값은 주소 `?view=`에 남아요 | 확정(12/3 피그마, #323) |
+| 저장한 레시피 목록 | "사용자 레시피 N"(제목은 "저장한 레시피"에서 바꿨고 N은 주조색 파랑 text/primary, 12/8 결정)과 오른쪽 "레시피 필터 \| 레시피 정렬" 텍스트 버튼(피그마 p4.1-레시피 6535-7513). 2차 사용성 테스트 지적으로 정렬 하나에 섞여 있던 거르기와 정렬을 나눴어요(예전 6229-4548·#323의 정렬 시트를 대신해요). 레시피 필터 시트(6536-7679)는 전체(기본)·즐겨찾기·공유한 글·저장하지 않은 글, 레시피 정렬 시트(6536-7819)는 최신 저장순(기본)·오래된 순이에요(피그마의 "전체" 항목은 뺐어요, 12/8 결정). 필터가 전체가 아니거나 정렬이 최신 저장순이 아니면 제목 아래에 칩 줄이 생겨요(6536-8414). 지금 정렬 칩이 먼저 오고, 필터가 전체가 아니면 필터 칩이 뒤에 붙어요. 칩을 누르면 그 시트가 다시 열려요. N은 필터와 상관없이 전체 개수(저장 + 3일 이내 미저장)예요. 공유한 글은 같은 자리에 내 공유 글(mine API, `sort=SHARED_DESC`·`SHARED_ASC`, #681)을 보여 주고 누르면 공유 상세로 가요. 저장하지 않은 글은 API 33 `filter=UNSAVED`로 3일 이내 미저장 레시피만 보여 줘요(#681). 전체·저장하지 않은 글에서 저장하지 않은 줄(`saved: false`)은 이름 옆 빨간 "저장되지 않은 레시피" 태그(6548-7125)이고, 누르면 저장 북마크가 있는 생성 결과(p4.1.3)로 가요. 미저장 줄이나 원본이 미저장인 공유 글 줄의 별을 눌러 즐겨찾기를 켜면 내 레시피를 자동으로 저장(부족 재료 장바구니 담기 포함)한 뒤 즐겨찾기를 켜요(#671). 화면에서 "바로 가능"은 뺐어요(API의 `AVAILABLE`은 유지). 고른 값은 주소 `?filter=`·`?sort=`에 남아요(기본값은 생략) | 확정(12/8 피그마, #674·#681·#671) |
 | 즐겨찾기 | 저장 목록 행의 별, 레시피 상세 ☆, 식단 끼니 행 ★로 켜고 끔. 저장을 취소하면 같이 사라짐 | 확정 |
 | 저장 개수 한도 | 없음 | 제안 |
 | 레시피 상세 | 레시피명, ☆, ⋮, "재료 준비 · N인분 · N분 이내", 재료(이름+양), 만드는 방법(단계 번호), Tips!, 요리 완료 | 확정(피그마) |
@@ -70,10 +70,10 @@
 | 31 | GET | `/user/recipes/{id}/cook-preview` | 차감할 내 냉장고 재료와 레시피 양(환산 가능 행 우선, 계량 환산표 근사 환산 시 `approximate: true`) | `?mealPlanSlotId=(식단 칸에서 열었으면)` | `200 { items: [{ ingredientId, name, imageUrl, amount, unit, remainingAmount, approximate }] }` | recipe_ingredients, ingredients |
 | - | GET | `/user/recipes/{id}/steps/{stepNo}/speech` | 조리 단계 하나를 MP3 음성으로 읽어 줌(Typecast TTS). `stepNo`는 1부터이고 범위를 벗어나면 `INVALID_INPUT`(400). 내가 만들었거나 저장한 레시피만 가능, 그 밖은 `RECIPE_NOT_FOUND`(404). 보내는 글은 DB에 저장된 단계뿐이고 사용자 입력은 넣지 않음. 음성 서버 오류는 `AI_UPSTREAM_ERROR`(502), 시간 초과는 `AI_TIMEOUT`(504). 하루 생성 횟수는 쓰지 않음. 서버가 메모리에 64개까지 캐시 | `-` | `200 audio/mpeg 바이너리`, `Cache-Control: private, max-age=3600` | recipes, recipe_steps |
 | 32 | POST | `/user/recipes/{id}/cook` | 체크한 재료를 USED로 차감. 오늘 식단 칸에서 열었으면 그 칸에 요리 완료 표시(ERD 답 8). 차감 뒤 냉장고(p2)로 이동해 추천 여부 바텀 시트를 띄움(답은 E50 이벤트로만) | `{ items: [{ ingredientId, amount }], mealPlanSlotId? }` | `200 { deductedCount }` | ingredient_logs, ingredients, meal_plan_slots |
-| 33 | GET | `/user/saved-recipes` | 저장 목록. 바로 가능 = 지금 냉장고 재료로 만들 수 있는 것(11/21 답 15) | `?filter=ALL\|FAVORITE\|AVAILABLE &sort=SAVED_DESC\|SAVED_ASC(최신 저장순·오래된 순, 선택 화면은 추가될 페이지 9번) &page=0&size=20` | `200 { totalCount, content: [{ recipeId, title, ingredientSummary, extraIngredientCount, favorite }], page, size, totalElements, hasNext }` | saved_recipes, recipes, recipe_ingredients, ingredients |
+| 33 | GET | `/user/saved-recipes` | 저장 목록(#681·#682). `ALL`은 저장한 레시피 + 만든 뒤 3일(72시간) 이내 미저장 `QUICK`·`CUSTOM` 레시피(식단표 `MEAL_PLAN` 제외), `UNSAVED`는 미저장만, `FAVORITE`·`AVAILABLE`(지금 냉장고 재료로 만들 수 있는 것)은 저장된 레시피만. `totalCount`는 필터와 무관한 `ALL` 전체 개수 | `?filter=ALL\|FAVORITE\|AVAILABLE\|UNSAVED &sort=SAVED_DESC\|SAVED_ASC(최신 저장순·오래된 순) &page=0&size=20` | `200 { totalCount, content: [{ recipeId, title, ingredientSummary, extraIngredientCount, favorite, saved, expiresAt }], page, size, totalElements, hasNext }` | saved_recipes, recipes, recipe_ingredients, ingredients |
 | 34 | PUT | `/user/saved-recipes/{recipeId}` | 내 레시피 저장(이미 저장돼 있어도 같은 결과). 재료 보충으로 들어간 부족 재료는 장바구니에 자동으로 담김(API 답 2) | `본문 없음` | `200 { saved: true, cartAddedCount }` | saved_recipes, cart_items |
 | 35 | DELETE | `/user/saved-recipes/{recipeId}` | 저장 연결과 해당 원본의 본인 장바구니 삭제(#558). 원본·공유 글·식단 칸 유지 | `-` | `200 { saved:false, cartRemovedCount }` | saved_recipes, cart_items |
-| 36 | PUT | `/user/saved-recipes/{recipeId}/favorite` | 즐겨찾기 켜기 | `본문 없음` | `200 { favorite: true }` | saved_recipes |
+| 36 | PUT | `/user/saved-recipes/{recipeId}/favorite` | 즐겨찾기 켜기. 미저장 내 레시피면 같은 트랜잭션에서 자동 저장(부족 재료 장바구니 담기·E44 포함)한 뒤 켬(#671) | `본문 없음` | `200 { favorite: true }` | saved_recipes, cart_items |
 | 37 | DELETE | `/user/saved-recipes/{recipeId}/favorite` | 즐겨찾기 끄기(저장은 유지) | `-` | `200 { favorite: false }` | saved_recipes |
 
 커스텀 선택값 코드: taste MILD/SPICY/SWEET/SALTY/SOUR/NUTTY, cookTime ANY/WITHIN_15/WITHIN_30/WITHIN_60, tool FRYING_PAN/POT/MICROWAVE/AIR_FRYER/OVEN/RICE_COOKER, method STIR_FRY/GRILL/STEAM/BRAISE/SOUP_STEW/SEASONED/DEEP_FRY, cuisine KOREAN/WESTERN/CHINESE/JAPANESE/BUNSIK/SIMPLE.
@@ -91,7 +91,7 @@
 - 실패(AI 오류·시간 초과·형식 실패·`NO_INGREDIENTS`)는 차감하지 않고 `usage_logs`에도 남기지 않아요. 실패 기록은 이벤트가 유일해요.
 - 재료 보충 OFF면 내 냉장고 재료로만 만들고, 너무 적으면 `NO_INGREDIENTS`. ON이면 냉장고에 없는 재료도 넣고, 저장할 때 그 재료를 장바구니에 담아요(07의 `AddCartItemsUseCase`).
 - AI 응답 단위는 14개 코드만 허용하고 나머지는 서버가 걸러요. "AI가 생성한 레시피" 문구는 넣지 않아요.
-- 생성한 레시피는 저장 전에도 서버에 남지만 목록에는 안 보여요. 레시피는 만든 뒤 고치지 않아요.
+- 생성한 레시피는 저장 전에도 서버에 남고, 빠른·커스텀 레시피(`QUICK`·`CUSTOM`)는 만든 뒤 3일(72시간) 동안 저장 목록(`ALL`·`UNSAVED`)에 `saved: false`로 보여요(#681, 식단표 `MEAL_PLAN` 제외 #682). 레시피는 만든 뒤 고치지 않아요.
 - 저장 목록 필터 `AVAILABLE`(바로 가능)은 지금 냉장고 재료로 만들 수 있는 레시피예요. 물을 뺀 모든 재료가 내 냉장고에 같은 이름으로 있어야 하고(소비기한 지난 재료는 없는 것으로 봄), 양은 단위 환산(#63) 전이라 아직 비교하지 않아요(레시피 영역 담당 결정).
 - 목록 한 줄의 재료 요약은 레시피 재료 순서대로 앞 3개를 `" · "`로 이은 `ingredientSummary`와 나머지 개수 `extraIngredientCount`(화면은 "+N", 0이면 생략)예요. 물·꼬집·약간도 재료 줄이면 그대로 세요. 저장 목록(33)·식단표(40·42)·공유(49·50)가 같은 규칙을 쓰고, 코드는 `IngredientSummary`예요(피그마 p4.1·p4.1.4 기준, 레시피 영역 담당 결정).
 - 요리 완료: `cook-preview`로 차감할 내 재료를 보여 주고 `cook`에서 체크한 재료를 USED로 빼요. 같은 종류 단위끼리만 환산하고, 꼬집·약간은 빼지 않아요. 오늘 식단 칸에서 열었으면 그 칸 `cooked_at`을 기록해요. 요리 기록 테이블은 없고 `cook_completed` 이벤트가 기록이에요.
@@ -109,7 +109,7 @@
 - 보상 횟수(`generation_quota_grants`)는 #92에서 연결했어요. 만료 전 잔여 횟수를 조회하고 기본 횟수 소진 후 만료 시각·ID 순으로 차감해요. 알레르기는 설정의 제외 재료를 빠른 생성·커스텀·다시 받기 모두에 항상 넣고, 커스텀은 고른 칩을 더해요. 칩 코드는 `AllergenCode`(ERD 부록 B)만 받고 모르는 코드는 `400 INVALID_INPUT`이에요.
 - 다시 받기: 커스텀은 저장해 둔 선택값을 다시 쓰고 그 사이 없어진 재료는 빼요. 빠른 생성은 지금의 냉장고·가구원 수, 재료 보충은 지금 설정을 써요. 식단표 레시피는 다시 받기 대신 식단 칸 교체(05)라서 400이에요.
 - 상세(30)는 내가 만들었거나 저장한 레시피(저장한 공유 레시피 포함)만 열려요. `shareable`은 내가 만든 레시피이고 이번 주(월요일 시작)에 아직 공유하지 않았을 때만 true예요. 저장한 남의 레시피는 false예요. 공유 쪽 `CheckRecipeSharedThisWeekUseCase`를 쓰고, 게시(51)의 `ALREADY_SHARED`와 같은 주 기준(`SharedRecipe.weekStart`)이에요.
-- 저장(34)은 내가 만든 레시피만 돼요(공유 레시피 저장은 07의 API 53). 처음 저장할 때(저장 취소 뒤 다시 저장 포함) 부족 재료를 07의 `AddCartItemsUseCase`로 장바구니에 담아요. 부족 재료는 재료 보충으로 들어간 줄(냉장고 재료 id 없음) 중 지금 내 냉장고에 소비기한 안의 같은 이름 재료가 없는 것이에요("바로 가능"과 같은 기준). 장바구니에 이미 있는 재료는 담지 않고(#57), 물·꼬집·약간·양 없는 재료는 담기 쪽이 빼요. 카테고리를 정할 수 없는 줄(이 기능 전에 만든 레시피이고 사전에도 없는 이름)과 50자를 넘는 이름은 담지 않고 저장은 계속해요. `cartAddedCount`와 E44 `cart_added_count`는 실제로 담은 수예요. 저장 취소·즐겨찾기는 저장 목록에 있는 레시피면 되고, 볼 수 있지만 저장하지 않았으면 `SAVED_RECIPE_NOT_FOUND`예요.
+- 저장(34)은 내가 만든 레시피만 돼요(공유 레시피 저장은 07의 API 53). 처음 저장할 때(저장 취소 뒤 다시 저장 포함) 부족 재료를 07의 `AddCartItemsUseCase`로 장바구니에 담아요. 부족 재료는 재료 보충으로 들어간 줄(냉장고 재료 id 없음) 중 지금 내 냉장고에 소비기한 안의 같은 이름 재료가 없는 것이에요("바로 가능"과 같은 기준). 장바구니에 이미 있는 재료는 담지 않고(#57), 물·꼬집·약간·양 없는 재료는 담기 쪽이 빼요. 카테고리를 정할 수 없는 줄(이 기능 전에 만든 레시피이고 사전에도 없는 이름)과 50자를 넘는 이름은 담지 않고 저장은 계속해요. `cartAddedCount`와 E44 `cart_added_count`는 실제로 담은 수예요. 즐겨찾기 켜기(36)는 미저장 내 레시피를 누르면 같은 저장 흐름을 실행한 뒤 즐겨찾기를 켜요(#671). 저장 취소(35)·즐겨찾기 끄기(37)는 저장 목록에 있는 레시피면 되고, 볼 수 있지만 저장하지 않았으면 `SAVED_RECIPE_NOT_FOUND`예요.
 - #301 결정·#535에서 공유 저장도 카테고리 미확정 재료만 담기에서 제외하고 저장을 성공시키도록 통일해요. 원본 재료 목록은 유지하며 기존 내 저장의 이름 길이 제외 등 다른 정책은 바꾸지 않아요. 이번에는 양쪽 모두 기존 응답·화면을 유지하고 제외 재료 안내 추가 여부와 기존 NULL 데이터 정비는 #301에 남겨요.
 - 식단표 하루 조회·칸 교체(05)는 `GetRecipeListItemsUseCase`로 제목·재료 요약·즐겨찾기를 레시피 id 목록으로 한 번에 읽어요.
 - 로컬은 `application-local.yml`의 `remake.quota.enforced=false`라 횟수 한도에 막히지 않아요(기록은 남음). 한도를 확인하려면 `backend/.env`에 `QUOTA_ENFORCED=true`를 넣어요. Gemini 키는 각자 자기 무료 키를 `backend/.env`에 넣어요.
@@ -133,8 +133,8 @@
 | E41 | `recipe_generate_failed` | 레시피 생성·다시 받기에 실패했을 때(차감 안 함) | recipe_mode, is_regenerated, error_code, duration_ms | BE | P0 | 28 레시피 생성, 29 다시 받기 |
 | E42 | `recipe_regenerated` | 결과 화면에서 "레시피 다시 받기"를 눌렀을 때 | recipe_mode | FE | P1 | 56 POST /user/events(프론트 전송) |
 | E43 | `recipe_detail_viewed` | 내 레시피 상세가 열릴 때 | recipe_id, detail_origin | FE | P0 | 56 POST /user/events(프론트 전송) |
-| E44 | `recipe_saved` | 레시피를 저장했을 때(내 레시피 북마크·공유 레시피 하트) | recipe_id, save_source, cart_added_count, shared_recipe_id(공유 저장일 때만) | BE | P0 | 34 내 레시피 저장, 53 공유 레시피 저장 |
-| E45 | `recipe_unsaved` | 저장을 취소했을 때(상세 ⋮ "삭제 하기", 북마크 끄기, 하트 다시 누름) | save_source | FE | P1 | 56 POST /user/events(프론트 전송) |
+| E44 | `recipe_saved` | 레시피를 저장했을 때(내 레시피 북마크·공유 레시피 "레시피 저장") | recipe_id, save_source, cart_added_count, shared_recipe_id(공유 저장일 때만) | BE | P0 | 34 내 레시피 저장, 53 공유 레시피 저장 |
+| E45 | `recipe_unsaved` | 저장을 취소했을 때(상세 ⋮ "삭제 하기", 북마크 끄기, 공유 상세 "저장 해제") | save_source | FE | P1 | 56 POST /user/events(프론트 전송) |
 | E46 | `recipe_saved_list_viewed` | 레시피 화면의 저장한 레시피 목록을 보거나 필터·정렬을 바꿨을 때 | saved_count, list_filter, list_sort | FE | P1 | 56 POST /user/events(프론트 전송) |
 | E47 | `step_play_started` | "만드는 방법 재생하기"를 눌렀을 때(기기 음성 읽기) | recipe_id | FE | P2 | 56 POST /user/events(프론트 전송) |
 | E48 | `cook_deduct_viewed` | 요리 완료 재료 차감 화면이 열릴 때 | recipe_id, deduct_item_count | FE | P1 | 56 POST /user/events(프론트 전송) |

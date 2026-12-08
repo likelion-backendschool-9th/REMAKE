@@ -166,7 +166,7 @@ export function SubscriptionContainer({
         onClose={() => setIsCancelOpen(false)}
         onConfirm={handleCancel}
         title="구독 해지"
-        message="구독을 해지하면 다음 결제일에 자동 결제가 이루어지지 않습니다. 다시 구독을 원하실 경우 재결제 과정이 필요합니다. 해지하시겠습니까?"
+        message="구독을 해지하면 다음 결제일에 자동 결제가 이루어지지 않아요. 다시 구독하려면 재결제 과정이 필요해요. 해지할까요?"
         confirmLabel="구독 해지"
         tone="danger"
       />

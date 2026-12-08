@@ -23,10 +23,11 @@ import com.remake.share.application.port.in.CheckRecipeSharedThisWeekUseCase;
 
 import lombok.RequiredArgsConstructor;
 
-/** 레시피 상세(API 30)와 다른 영역용 목록 한 줄 읽기·재료 요약 일괄 읽기. 상세·목록 한 줄은 내가 만들었거나 내 저장 목록에 있는 레시피만 읽는다. */
+/** 레시피 상세(API 30)와 다른 영역용 목록 한 줄 읽기·재료 요약 일괄 읽기. */
 @Service
 @RequiredArgsConstructor
-class RecipeQueryService implements GetRecipeUseCase, GetRecipeListItemsUseCase, GetRecipeIngredientSummariesUseCase {
+class RecipeQueryService implements GetRecipeUseCase, GetRecipeListItemsUseCase,
+		GetRecipeIngredientSummariesUseCase {
 
 	private final LoadRecipePort loadRecipePort;
 	private final SavedRecipePort savedRecipePort;

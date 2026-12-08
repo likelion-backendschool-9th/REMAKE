@@ -63,7 +63,7 @@ export interface paths {
         get?: never;
         /**
          * 즐겨찾기 켜기
-         * @description 저장한 레시피만 됩니다. 아니면 SAVED_RECIPE_NOT_FOUND(404)입니다.
+         * @description 내가 만든 미저장 레시피면 저장(부족 재료 장바구니 담기 포함)한 뒤 즐겨찾기를 켭니다(#671). 남의 미저장 레시피나 없는 레시피는 RECIPE_NOT_FOUND(404)입니다.
          */
         put: operations["favorite"];
         post?: never;
@@ -426,7 +426,7 @@ export interface paths {
         };
         /**
          * 냉장고 목록
-         * @description 소비기한이 빠른 순입니다. status·storage·categoryCode는 모두 선택이고 없으면 전체입니다. 페이징은 없습니다.
+         * @description 소비기한이 빠른 순입니다. status·storage·categoryCode는 모두 선택이고 없으면 전체입니다. 페이징은 없습니다. 이름·카테고리·보관 위치·단위·소비기한 날짜가 같은 재료는 한 줄로 묶어 amount는 합, id는 가장 먼저 등록된 재료, ingredientIds는 원본 id(등록 순)입니다(#614).
          */
         get: operations["list_1"];
         put?: never;
@@ -452,7 +452,7 @@ export interface paths {
         put?: never;
         /**
          * 재료 사용·폐기
-         * @description USED(사용했어요)·DISCARDED(버렸어요)와 뺄 양. 남은 양이 0이 되면 재료가 지워지고(deleted=true) 기록은 이름·단위와 함께 남습니다. 버린 재료는 가격에 비례한 금액(costAmount)을 기록에 남깁니다.
+         * @description USED(사용했어요)·DISCARDED(버렸어요)와 뺄 양. 남은 양이 0이 되면 재료가 지워지고(deleted=true) 기록은 이름·단위와 함께 남습니다. 버린 재료는 가격에 비례한 금액(costAmount)을 기록에 남깁니다. 목록에서 묶인 재료면 같은 묶음의 원본을 먼저 등록된 것부터 빼고, remainingAmount는 묶음에 남은 양의 합입니다(#614).
          */
         post: operations["consume"];
         delete?: never;
@@ -748,17 +748,23 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 재료 상세 */
+        /**
+         * 재료 상세
+         * @description 같은 재료·같은 소비기한으로 묶인 원본이 있으면 묶음 전체를 한 건으로 줍니다(id는 가장 먼저 등록된 원본, amount는 합, ingredientIds는 원본 id, price는 원본마다 달라 null, #614).
+         */
         get: operations["get_2"];
         put?: never;
         post?: never;
-        /** 재료 삭제 */
+        /**
+         * 재료 삭제
+         * @description 묶인 재료(#614)는 묶음의 원본을 모두 지웁니다.
+         */
         delete: operations["delete_3"];
         options?: never;
         head?: never;
         /**
          * 재료 수정
-         * @description 이름·카테고리·보관 위치·소비기한·가격. 가격은 null을 보내면 지웁니다.
+         * @description 이름·카테고리·보관 위치·소비기한·가격. 가격은 null을 보내면 지웁니다. 묶인 재료(#614)는 묶음 전체를 고칩니다: 이름·카테고리·보관 위치·소비기한은 모든 원본에 적용하고, amount는 묶음 합계로 받아 줄이면 나중에 등록된 원본부터 줄이고(0이 되면 지움) 늘리면 기록 없는 가장 나중 원본에 더합니다. 묶인 재료의 가격은 고칠 수 없습니다(fieldErrors.price).
          */
         patch: operations["update_1"];
         trace?: never;
@@ -876,7 +882,7 @@ export interface paths {
         };
         /**
          * 내 공유 글 목록
-         * @description 본인의 공개·숨김 글을 최신 공유 시각·ID 내림차순으로 반환합니다. 삭제 글은 제외합니다. 숨김 정책 시행 후 HIDDEN은 title/imageUrl=null, canDelete/canEdit=false입니다.
+         * @description 본인의 공개·숨김 글을 공유 시각 기준(기본 SHARED_DESC, 오래된 순 SHARED_ASC)으로 반환합니다. 삭제 글은 제외합니다. 숨김 정책 시행 후 HIDDEN은 title/imageUrl=null, canDelete/canEdit=false입니다.
          */
         get: operations["mine"];
         put?: never;
@@ -916,8 +922,9 @@ export interface paths {
         };
         /**
          * 저장 목록
-         * @description totalCount는 필터와 상관없는 전체 저장 수입니다. 바로 가능(AVAILABLE)은 물을 뺀 모든 재료가 내 냉장고에 같은 이름으로 있는 레시피입니다
-         *     (소비기한 지난 재료는 없는 것으로 봄, 양은 아직 비교하지 않음). 재료 요약은 앞 3개를 " · "로 잇고 나머지는 extraIngredientCount입니다.
+         * @description totalCount는 필터와 상관없는 전체 보기 개수(저장한 레시피 + 만든 뒤 3일 이내 미저장 빠른·커스텀 레시피)입니다.
+         *     filter=ALL은 저장한 레시피와 3일 이내 미저장 레시피를 함께, filter=UNSAVED는 미저장 레시피만 돌려줍니다(식단표 레시피는 저장 전 제외).
+         *     바로 가능(AVAILABLE)은 물을 뺀 모든 재료가 내 냉장고에 같은 이름으로 있는 저장 레시피입니다. 재료 요약은 앞 3개를 " · "로 잇고 나머지는 extraIngredientCount입니다.
          */
         get: operations["list_2"];
         put?: never;
@@ -1119,7 +1126,7 @@ export interface paths {
         };
         /**
          * 냉장고 요약
-         * @description 재료 전체의 total·danger·soon·ok.
+         * @description 재료 전체의 total·danger·soon·ok. 목록과 같이 묶음 하나를 한 개로 셉니다(#614).
          */
         get: operations["summary_1"];
         put?: never;
@@ -1641,7 +1648,7 @@ export interface components {
              * @description 커스텀 식사 인원(1~50). 빠른 생성은 가구원 수를 쓴다
              */
             servings?: number;
-            /** @description 커스텀에서 고른 내 냉장고 재료 id. 비우면 냉장고 전체 */
+            /** @description 커스텀에서 고른 내 냉장고 재료 id(냉장고 목록 한 줄의 id, 최대 100줄). 같은 소비기한 묶음(#614)은 서버가 원본 전부로 펼친다. 비우면 냉장고 전체 */
             ingredientIds?: number[];
             /** @enum {string} */
             taste?: "MILD" | "SPICY" | "SWEET" | "SALTY" | "SOUR" | "NUTTY";
@@ -1838,6 +1845,7 @@ export interface components {
             price?: number | null;
             unitFollowsName: boolean;
             amountEditable: boolean;
+            ingredientIds: number[];
         };
         IngredientConsumeRequest: {
             /** @enum {string} */
@@ -2100,6 +2108,8 @@ export interface components {
         MySharedRecipeItem: {
             /** Format: int64 */
             id: number;
+            /** Format: int64 */
+            recipeId: number;
             title?: string | null;
             imageUrl?: string | null;
             /** @enum {string} */
@@ -2110,6 +2120,7 @@ export interface components {
             canEdit: boolean;
             /** Format: date-time */
             editedAt?: string | null;
+            favorite?: boolean | null;
         };
         PageResponseMySharedRecipeItem: {
             content: components["schemas"]["MySharedRecipeItem"][];
@@ -2129,6 +2140,9 @@ export interface components {
             /** Format: int32 */
             extraIngredientCount: number;
             favorite: boolean;
+            saved: boolean;
+            /** Format: date-time */
+            expiresAt?: string | null;
         };
         SavedRecipesResponse: {
             /** Format: int64 */
@@ -2332,6 +2346,7 @@ export interface components {
             dDay: number;
             /** @enum {string} */
             status: "DANGER" | "SOON" | "OK";
+            ingredientIds: number[];
         };
         FridgeSummaryResponse: {
             /** Format: int32 */
@@ -4934,6 +4949,7 @@ export interface operations {
     mine: {
         parameters: {
             query?: {
+                sort?: "SHARED_DESC" | "SHARED_ASC";
                 page?: number;
                 size?: number;
             };
@@ -5013,7 +5029,7 @@ export interface operations {
     list_2: {
         parameters: {
             query?: {
-                filter?: "ALL" | "FAVORITE" | "AVAILABLE";
+                filter?: "ALL" | "FAVORITE" | "AVAILABLE" | "UNSAVED";
                 sort?: "SAVED_DESC" | "SAVED_ASC";
                 page?: number;
                 size?: number;

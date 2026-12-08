@@ -34,7 +34,7 @@ user → host Nginx (80/443, domain·TLS) → 127.0.0.1:APP_PORT → proxy conta
 1. Install Docker Engine, the Docker Compose plugin, rsync, and curl on an Ubuntu server. Add the deploy account to the `docker` group so it can run Docker without sudo (`sudo usermod -aG docker <account>`, then log in again).
 2. Choose a directory used only by REMAKE and create `.env` inside it. Fill in the DB password using [`deploy/prod.env.example`](../../deploy/prod.env.example) as a reference and restrict the file permission to `600`. The `backend/`, `frontend/`, and `deploy/` folders in this directory are overwritten by source sync on every deploy, so do not put other files there.
 3. Enter the assigned host port as `APP_PORT` in `.env`. Without it, compose does not run and the deploy workflow stops at the server check step.
-4. Prepare an SSH key dedicated to GitHub Actions and add its public key to the deploy account's `authorized_keys`. Verify the server host key fingerprint separately, then save the `known_hosts` entry.
+4. Prepare an SSH key dedicated to GitHub Actions and add its public key to the deploy account's `authorized_keys`. Verify the server host key fingerprint separately, then save the `known_hosts` entry: get it with `ssh-keyscan -p <DEPLOY_PORT> -t ed25519 <DEPLOY_HOST>`, and check that `ssh-keygen -lf` on that output shows the same fingerprint as `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` run on the server. If the server's SSH port changes, update both `DEPLOY_PORT` and `SSH_KNOWN_HOSTS`. The host key itself stays the same, but the entry includes the port.
 5. Under repository **Settings → Environments**, create the `production` environment and restrict its **Deployment branches** to the `dev` branch only.
 6. Set the following. Both CD workflows use the same values. Store the deploy secrets as secrets of the `production` environment, not as repository secrets. Only the deploy jobs of the two CD workflows use this environment, so other branches and other workflows cannot read the server access key. `REMAKE_DEPLOY_ENABLED` is read in the deploy job's `if` condition, which is evaluated before environment values are available, so keep it as a repository variable (**Settings → Secrets and variables → Actions**).
 
@@ -42,9 +42,10 @@ user → host Nginx (80/443, domain·TLS) → 127.0.0.1:APP_PORT → proxy conta
 | --- | --- | --- | --- |
 | Secret | `production` environment | `DEPLOY_HOST` | Server domain or IPv4 address |
 | Secret | `production` environment | `DEPLOY_USER` | SSH deploy account |
+| Secret | `production` environment | `DEPLOY_PORT` | Server SSH port, digits only. Every `ssh` and `rsync` call in the CD workflows connects with this port |
 | Secret | `production` environment | `DEPLOY_PATH` | Absolute path of the deploy directory on the server, no spaces |
 | Secret | `production` environment | `SSH_PRIVATE_KEY` | Full contents of the Actions-only private key |
-| Secret | `production` environment | `SSH_KNOWN_HOSTS` | `known_hosts` entry of the verified server host key |
+| Secret | `production` environment | `SSH_KNOWN_HOSTS` | `known_hosts` entry of the verified server host key. For a port other than 22 the entry starts with `[<DEPLOY_HOST>]:<DEPLOY_PORT>`; without it, the connection fails with `Host key verification failed` |
 | Variable | Repository | `REMAKE_DEPLOY_ENABLED` | `true` once setup is complete |
 
 The deploy workflows never transfer or overwrite the server's `.env` or `proxy/`. DB data is kept in the Docker named volume `remake_postgres-data`. `compose.prod.yml` pins the project name to `remake`, so the same volume is used regardless of the deploy directory's name or location. Do not change this name: a new, empty volume would be created. Uploaded files (shared recipe photos, etc.) are kept the same way in the named volume `remake_uploads`, mounted at `/data/uploads` in both backend slots; the backend receives that path as `REMAKE_UPLOAD_ROOT_DIRECTORY`, a fixed value in `compose.prod.yml` (not in `.env`).

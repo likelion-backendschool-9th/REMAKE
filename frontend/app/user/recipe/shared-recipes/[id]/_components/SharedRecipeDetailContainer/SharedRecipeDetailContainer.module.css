@@ -31,8 +31,8 @@
   padding-top: 0.3125rem;
 }
 
-/* 하트 + 저장 수: Tips 아래 21, 80 동그라미(bg/subtle), 여백 11/20, 숫자 Remake/content·text/body, 하트 40.
-   저장 전 text/disabled, 저장 후 text/danger(빨강) */
+/* 하트 + 저장 수(표시만, 누를 수 없음): Tips 아래 21, 80 동그라미(bg/subtle), 여백 11/20, 숫자 Remake/content·text/body, 하트 40.
+   저장 전 text/disabled 회색, 저장 후 피그마 버스트 하트와 같은 그라데이션(분홍 → 빨강) */
 .heart {
   display: flex;
   flex-direction: column;
@@ -42,19 +42,9 @@
   height: 5rem;
   margin-top: 1.3125rem;
   padding: 0.6875rem 1.25rem;
-  border: 0;
   border-radius: var(--radius-full);
   background: var(--color-bg-subtle);
   color: var(--color-text-disabled);
-}
-
-.heart[aria-pressed="true"] {
-  color: var(--color-text-danger);
-}
-
-.heart:focus-visible {
-  outline: 2px solid var(--color-brand-primary);
-  outline-offset: 2px;
 }
 
 .saveCount {
@@ -63,10 +53,39 @@
 }
 
 .heartIcon {
+  position: relative;
   flex: none;
   width: 2.5rem;
   height: 2.5rem;
   margin-top: -0.25rem;
+}
+
+.heartEmpty,
+.heartFilled {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 저장하면 그라데이션 하트가 작게 시작해 살짝 커졌다가 제자리로 튀어 오른다. 저장 취소하면 다시 작아지며 사라진다 */
+.heartFilled {
+  opacity: 0;
+  transform: scale(0.3);
+  transition:
+    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 0.2s ease-out;
+}
+
+.heart[data-saved] .heartFilled {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heartFilled {
+    transition: opacity 0.2s ease-out;
+  }
 }
 
 .srOnly {

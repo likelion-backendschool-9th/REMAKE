@@ -20,6 +20,7 @@ import java.net.SocketTimeoutException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,6 +42,7 @@ import com.remake.mealplan.application.port.out.GeneratedMealSlot;
 import com.remake.mealplan.application.port.out.MealPlanAiBusyException;
 import com.remake.mealplan.application.port.out.MealPlanAiRequest;
 import com.remake.mealplan.domain.FridgeStock;
+import com.remake.mealplan.domain.MealPlanMainAssignment;
 import com.remake.mealplan.domain.MealPurpose;
 import com.remake.mealplan.domain.MealSchedule;
 import com.remake.mealplan.domain.MealSlotKey;
@@ -80,10 +82,17 @@ class GeminiMealPlanAdapterTest {
 	private static MealPlanAiRequest request() {
 		MealSchedule schedule = new MealSchedule(START, 2, Set.of(MealType.BREAKFAST, MealType.DINNER),
 				Set.of(new MealSlotKey(START, MealType.BREAKFAST)));
-		return new MealPlanAiRequest(MealPurpose.SAVING, 2, schedule, List.of(
+		return withoutAssignment(MealPurpose.SAVING, 2, schedule, List.of(
 				new FridgeStock(31L, "버섯", new BigDecimal("200"), IngredientUnit.G, START),
 				new FridgeStock(33L, "돼지고기", new BigDecimal("300"), IngredientUnit.G, START.plusDays(7))),
 				List.of(AllergenCode.SHRIMP));
+	}
+
+	/** 주재료 배정 없는 생성 요청(배정과 상관없는 지시문·데이터를 볼 때). */
+	private static MealPlanAiRequest withoutAssignment(MealPurpose purpose, int servings, MealSchedule schedule,
+			List<FridgeStock> ingredients, List<AllergenCode> excludedAllergenCodes) {
+		return new MealPlanAiRequest(purpose, servings, schedule, ingredients, excludedAllergenCodes, List.of(),
+				List.of(), List.of(), MealPlanMainAssignment.Result.none());
 	}
 
 	/** Gemini 응답 모양: candidates[0].content.parts[0].text 에 식단표 JSON 문자열 */
@@ -189,7 +198,7 @@ class GeminiMealPlanAdapterTest {
 				.contains("categoryCode를 다음 코드 중 하나로 고른다", "DAIRY_EGG", "애매하면 ETC");
 		assertThat(GeminiMealPlanAdapter.RESPONSE_SCHEMA.toString()).contains("categoryCode");
 		MealSchedule schedule = new MealSchedule(START, 1, Set.of(MealType.DINNER), Set.of());
-		MealPlanAiRequest withCategory = new MealPlanAiRequest(MealPurpose.BALANCED, 1, schedule, List.of(
+		MealPlanAiRequest withCategory = withoutAssignment(MealPurpose.BALANCED, 1, schedule, List.of(
 				new FridgeStock(31L, "버섯", new BigDecimal("200"), IngredientUnit.G, START,
 						IngredientCategoryCode.VEGETABLE)), List.of());
 
@@ -219,12 +228,65 @@ class GeminiMealPlanAdapterTest {
 	}
 
 	@Test
+	void 주재료_배정이_있으면_칸마다_주재료와_양을_붙이고_못_채우는_칸은_noMainLeft_주재료에는_남은_양을_붙인다() {
+		// D4: 2인분 저녁 3일, 돼지고기 500g → 2끼(칸마다 200g + 남는 100g을 50g씩 = 250g, 여분 0), 3일째는 주재료가 없다
+		MealSchedule schedule = new MealSchedule(LocalDate.of(2026, 3, 4), 3, Set.of(MealType.DINNER), Set.of());
+		FridgeStock pork = new FridgeStock(51L, "돼지고기", new BigDecimal("500"), IngredientUnit.G,
+				LocalDate.of(2026, 3, 20), IngredientCategoryCode.MEAT);
+		FridgeStock onion = new FridgeStock(52L, "양파", new BigDecimal("3"), IngredientUnit.EA,
+				LocalDate.of(2026, 3, 20), IngredientCategoryCode.VEGETABLE);
+		MealPlanMainAssignment.Result assignment = MealPlanMainAssignment.assign(schedule, List.of(pork, onion), 2, MealPurpose.BALANCED);
+		MealPlanAiRequest request = new MealPlanAiRequest(MealPurpose.BALANCED, 2, schedule, List.of(pork, onion),
+				List.of(), List.of(), List.of(), List.of(), assignment);
+
+		Map<String, Object> data = GeminiMealPlanAdapter.promptData(request, false);
+		Map<String, Object> withoutAssignment = GeminiMealPlanAdapter.promptData(withoutAssignment(
+				MealPurpose.BALANCED, 2, schedule, List.of(pork, onion), List.of()), false);
+
+		assertThat(data.get("slots")).isEqualTo(List.of(
+				Map.of("day", 1L, "date", "2026-03-04", "mealType", "DINNER", "mainIngredientId", 51L, "mainAmount",
+						new BigDecimal("250")),
+				Map.of("day", 2L, "date", "2026-03-05", "mealType", "DINNER", "mainIngredientId", 51L, "mainAmount",
+						new BigDecimal("250")),
+				Map.of("day", 3L, "date", "2026-03-06", "mealType", "DINNER", "noMainLeft", true)));
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> fridgeItems = (List<Map<String, Object>>) data.get("fridgeIngredients");
+		assertThat(fridgeItems.get(0)).containsEntry("spareAmount", new BigDecimal("0"));
+		assertThat(fridgeItems.get(1)).doesNotContainKey("spareAmount");
+		assertThat(withoutAssignment.get("slots").toString()).doesNotContain("mainIngredientId", "noMainLeft");
+		assertThat(MealPlanPrompt.systemInstruction(MealPurpose.BALANCED)).contains(
+				"slots의 칸에 mainIngredientId가 있으면", "spareAmount가 있으면", "noMainLeft가 true인 칸은");
+	}
+
+	@Test
+	void 첫날부터_주재료가_모자라면_양을_판단할_수_없는_주재료뿐이어도_모든_칸에_noMainLeft를_붙인다() {
+		// PR #665 리뷰(A9): 돼지고기 1팩(1끼로 봄)만 있고 세 끼를 고르면 첫날을 못 채운다. 달걀 2개(2인분 1끼)만 있을 때와 같게 한다
+		MealSchedule schedule = new MealSchedule(LocalDate.of(2026, 3, 4), 2, EnumSet.allOf(MealType.class), Set.of());
+		FridgeStock porkPack = new FridgeStock(61L, "돼지고기", new BigDecimal("1"), IngredientUnit.PACK,
+				LocalDate.of(2026, 3, 20), IngredientCategoryCode.MEAT);
+		FridgeStock eggs = new FridgeStock(62L, "달걀", new BigDecimal("2"), IngredientUnit.EA,
+				LocalDate.of(2026, 3, 20), IngredientCategoryCode.DAIRY_EGG);
+
+		for (FridgeStock only : List.of(porkPack, eggs)) {
+			MealPlanMainAssignment.Result assignment = MealPlanMainAssignment.assign(schedule, List.of(only), 2,
+					MealPurpose.BALANCED);
+			Map<String, Object> data = GeminiMealPlanAdapter.promptData(new MealPlanAiRequest(MealPurpose.BALANCED, 2,
+					schedule, List.of(only), List.of(), List.of(), List.of(), List.of(), assignment), false);
+
+			assertThat(assignment.slots()).isEmpty();
+			@SuppressWarnings("unchecked")
+			List<Map<String, Object>> slots = (List<Map<String, Object>>) data.get("slots");
+			assertThat(slots).hasSize(6).allSatisfy(slot -> assertThat(slot).containsEntry("noMainLeft", true));
+		}
+	}
+
+	@Test
 	void 채소에는_인분만큼의_한_끼_곁재료_양과_그_양으로_쓸_수_있는_끼니_수가_붙는다() {
 		// 12-04 E3: 3인분에 대파 1단씩 써서 곁재료가 먼저 떨어지던 것. 대파 1인분 0.1단 × 3 = 0.3단, 3단 ÷ 0.3 = 10끼
 		MealSchedule schedule = new MealSchedule(LocalDate.of(2026, 3, 4), 1, Set.of(MealType.DINNER), Set.of());
 		FridgeStock greenOnion = new FridgeStock(41L, "대파", new BigDecimal("3"), IngredientUnit.BUNCH,
 				LocalDate.of(2026, 3, 20), IngredientCategoryCode.VEGETABLE);
-		MealPlanAiRequest request = new MealPlanAiRequest(MealPurpose.BALANCED, 3, schedule, List.of(greenOnion),
+		MealPlanAiRequest request = withoutAssignment(MealPurpose.BALANCED, 3, schedule, List.of(greenOnion),
 				List.of());
 
 		Map<String, Object> data = GeminiMealPlanAdapter.promptData(request, false);
@@ -268,6 +330,17 @@ class GeminiMealPlanAdapterTest {
 	}
 
 	@Test
+	void 가벼운_식단은_밥_양을_간편은_공통_기준보다_좁은_시간_단계_재료_수를_쓴다() {
+		// D7: 간편 20분·5단계·6가지는 모든 목적이 이미 지켜 차이가 없었다. 쌀 양은 2번 규칙보다 목적이 먼저다
+		assertThat(MealPlanPrompt.purposeBlock(MealPurpose.DIET)).contains("밥은 1인분 쌀 50G");
+		assertThat(MealPlanPrompt.purposeBlock(MealPurpose.SIMPLE)).contains("조리 15분 안, 단계 4개 안, 재료 4가지 안");
+		// 쌀은 냉장고 KG와 같은 무게 단위로(한 공기 = 생쌀 80g). 컵으로 쓰면 장바구니에 "쌀 200ml"로 담겼다
+		assertThat(MealPlanPrompt.systemInstruction(MealPurpose.DIET)).contains(
+				"1인분 쌀 80G = 밥 한 공기, 4번 목적에서 따로 정하면 그 양", "CUP·ML로 쓰지 않는다", "\"쌀 160G\"")
+				.doesNotContain("0.5CUP", "쌀 1CUP");
+	}
+
+	@Test
 	void 지시문에는_조리_단계를_불_세기와_시간과_양까지_구체적으로_쓰라는_규칙이_들어간다() {
 		for (MealPurpose purpose : MealPurpose.values()) {
 			assertThat(MealPlanPrompt.systemInstruction(purpose)).contains("모양이나 크기를", "불 세기(약불·중불·센불)와 시간, 익은 정도",
@@ -288,6 +361,33 @@ class GeminiMealPlanAdapterTest {
 		for (MealPurpose purpose : MealPurpose.values()) {
 			assertThat(MealPlanPrompt.systemInstruction(purpose)).doesNotContain("%d", "%s");
 		}
+	}
+
+	@Test
+	void 메뉴_목록에는_간_맞추는_양념을_1개_이상_먼저_적고_지시문은_단계에_간하는_과정을_쓰게_한다() {
+		// 12-07 로컬 확인: 식용유 하나로 끝나고 간을 하지 않는 칸이 무작위 냉장고에서 44%
+		String schema = JSON.writeValueAsString(GeminiMealPlanAdapter.RESPONSE_SCHEMA);
+
+		assertThat(schema).contains("\"staple\",\"coreIngredients\",\"seasonings\",\"fridgeIngredientIds\"",
+				"\"seasonings\":{");
+		assertThat(schema.substring(schema.indexOf("\"seasonings\":{"))).startsWith("\"seasonings\":{")
+				.contains("\"minItems\":1");
+		assertThat(MealPlanPrompt.systemInstruction(MealPurpose.BALANCED)).contains(
+				"간을 맞추는 양념(소금·간장·된장·고추장·굴소스·고춧가루 등)을 1가지 이상 menuPlan의 seasonings에 먼저 적고",
+				"steps에 간하는 과정", "기름은 간이 아니라");
+	}
+
+	@Test
+	void 메뉴_목록에는_쌀_면_빵을_적는_칸이_재료_목록보다_먼저_있고_지시문은_쌀을_재료_목록에_넣지_않게_한다() {
+		// 12-07 정밀 분석: coreIngredients에 쌀을 넣어 3개를 채우면 서버가 세지 않아 그 칸이 못 만든 칸이 됐다
+		String schema = JSON.writeValueAsString(GeminiMealPlanAdapter.RESPONSE_SCHEMA);
+
+		assertThat(schema).contains(
+				"\"propertyOrdering\":[\"day\",\"mealType\",\"title\",\"mainIngredient\",\"staple\",\"coreIngredients\"",
+				"\"enum\":[\"쌀\",\"면\",\"빵\",\"없음\"]");
+		assertThat(MealPlanPrompt.systemInstruction(MealPurpose.BALANCED)).contains(
+				"쌀·밥·면·빵은 menuPlan의 staple에 적고 coreIngredients에는 넣지 않는다",
+				"돼지고기덮밥 = staple 쌀, coreIngredients 돼지고기 + 양파 + 대파");
 	}
 
 	@Test
@@ -455,9 +555,10 @@ class GeminiMealPlanAdapterTest {
 	void 참고_레시피가_있으면_제목과_재료_이름만_데이터에_넣고_제목이_빠진_것은_재료만_넣고_없으면_키를_넣지_않는다() {
 		MealPlanAiRequest base = request();
 		MealPlanAiRequest withReferences = new MealPlanAiRequest(base.purpose(), base.servings(), base.schedule(),
-				base.ingredients(), base.excludedAllergenCodes(),
+				base.ingredients(), base.excludedAllergenCodes(), List.of(), List.of(),
 				List.of(new ReferenceRecipe("버섯 돼지고기 덮밥", List.of("돼지고기", "버섯", "간장")),
-						new ReferenceRecipe(null, List.of("김치", "돼지고기"))));
+						new ReferenceRecipe(null, List.of("김치", "돼지고기"))),
+				MealPlanMainAssignment.Result.none());
 
 		assertThat(GeminiMealPlanAdapter.promptData(withReferences, false).get("referenceRecipes")).isEqualTo(List.of(
 				Map.of("title", "버섯 돼지고기 덮밥", "ingredients", List.of("돼지고기", "버섯", "간장")),

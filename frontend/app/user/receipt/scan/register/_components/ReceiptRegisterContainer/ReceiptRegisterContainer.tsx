@@ -55,7 +55,7 @@ export function ReceiptRegisterContainer() {
           </button>
         )}
         <p className={styles.notice}>
-          이번 테스트에서는 저희 측에서 영수증 이미지를 제공하고 있습니다. 해당 이미지를 사용해서
+          이번 테스트에서는 저희 측에서 영수증 이미지를 제공하고 있어요. 해당 이미지를 사용해서
           테스트를 진행해 주세요.
         </p>
       </main>

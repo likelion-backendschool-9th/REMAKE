@@ -8,14 +8,17 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import com.remake.recipe.application.port.out.SavedRecipeEntry;
 import com.remake.recipe.application.port.out.SavedRecipePort;
 import com.remake.recipe.domain.SavedRecipe;
 import com.remake.recipe.domain.SavedRecipeSort;
+import com.remake.recipe.domain.UnsavedRecipeRetention;
 
 import lombok.RequiredArgsConstructor;
 
@@ -68,6 +71,102 @@ class SavedRecipePersistenceAdapter implements SavedRecipePort {
 	@Override
 	public long countByUserId(Long userId) {
 		return repository.countByUserId(userId);
+	}
+
+	@Override
+	public long countAllVisible(Long userId, LocalDateTime unsavedSince) {
+		// UnsavedRecipeRetention.ELIGIBLE_SOURCES (QUICK, CUSTOM; 식단표 MEAL_PLAN 제외, #682 확정)
+		Long total = jdbc.queryForObject("""
+				SELECT (
+				    (SELECT count(*) FROM saved_recipes s WHERE s.user_id = ?)
+				    +
+				    (SELECT count(*) FROM recipes r
+				     WHERE r.user_id = ?
+				       AND r.source IN ('QUICK', 'CUSTOM')
+				       AND r.created_at >= ?
+				       AND NOT EXISTS (
+				           SELECT 1 FROM saved_recipes s
+				           WHERE s.user_id = ? AND s.recipe_id = r.id
+				       ))
+				)
+				""", Long.class, userId, userId, unsavedSince, userId);
+		return total == null ? 0L : total;
+	}
+
+	@Override
+	public Page<SavedRecipeEntry> findAllVisiblePage(Long userId, LocalDateTime unsavedSince, SavedRecipeSort sort,
+			int page, int size, long totalCount) {
+		PageRequest pageable = PageRequest.of(page, size);
+		if (totalCount == 0L) {
+			return Page.empty(pageable);
+		}
+		String order = sort == SavedRecipeSort.SAVED_ASC
+				? " ORDER BY sort_at ASC, recipe_id ASC"
+				: " ORDER BY sort_at DESC, recipe_id DESC";
+		List<SavedRecipeEntry> rows = jdbc.query("""
+				WITH combined AS (
+				    SELECT s.recipe_id AS recipe_id,
+				           s.is_favorite AS favorite,
+				           true AS saved,
+				           s.saved_at AS sort_at,
+				           CAST(NULL AS timestamp) AS created_at
+				    FROM saved_recipes s
+				    WHERE s.user_id = ?
+				    UNION ALL
+				    SELECT r.id AS recipe_id,
+				           false AS favorite,
+				           false AS saved,
+				           r.created_at AS sort_at,
+				           r.created_at AS created_at
+				    FROM recipes r
+				    WHERE r.user_id = ?
+				      AND r.source IN ('QUICK', 'CUSTOM')
+				      AND r.created_at >= ?
+				      AND NOT EXISTS (
+				          SELECT 1 FROM saved_recipes s
+				          WHERE s.user_id = ? AND s.recipe_id = r.id
+				      )
+				)
+				SELECT recipe_id, favorite, saved, created_at
+				FROM combined""" + order + " LIMIT ? OFFSET ?",
+				(rs, n) -> {
+					boolean saved = rs.getBoolean("saved");
+					LocalDateTime createdAt = rs.getObject("created_at", LocalDateTime.class);
+					return new SavedRecipeEntry(rs.getLong("recipe_id"), rs.getBoolean("favorite"), saved,
+							saved || createdAt == null ? null : UnsavedRecipeRetention.expiresAt(createdAt));
+				}, userId, userId, unsavedSince, userId, size, (long) page * size);
+		return new PageImpl<>(rows, pageable, totalCount);
+	}
+
+	@Override
+	public Page<SavedRecipeEntry> findUnsavedPage(Long userId, LocalDateTime unsavedSince, SavedRecipeSort sort,
+			int page, int size) {
+		PageRequest pageable = PageRequest.of(page, size);
+		String where = """
+				 FROM recipes r
+				 WHERE r.user_id = ?
+				   AND r.source IN ('QUICK', 'CUSTOM')
+				   AND r.created_at >= ?
+				   AND NOT EXISTS (
+				       SELECT 1 FROM saved_recipes s
+				       WHERE s.user_id = ? AND s.recipe_id = r.id
+				   )""";
+		Long count = jdbc.queryForObject("SELECT count(*) " + where, Long.class, userId, unsavedSince, userId);
+		long total = count == null ? 0L : count;
+		if (total == 0L) {
+			return Page.empty(pageable);
+		}
+		String order = sort == SavedRecipeSort.SAVED_ASC
+				? " ORDER BY r.created_at ASC, r.id ASC"
+				: " ORDER BY r.created_at DESC, r.id DESC";
+		List<SavedRecipeEntry> rows = jdbc.query(
+				"SELECT r.id AS recipe_id, r.created_at AS created_at " + where + order + " LIMIT ? OFFSET ?",
+				(rs, n) -> {
+					LocalDateTime createdAt = rs.getTimestamp("created_at").toLocalDateTime();
+					return new SavedRecipeEntry(rs.getLong("recipe_id"), false, false,
+							UnsavedRecipeRetention.expiresAt(createdAt));
+				}, userId, unsavedSince, userId, size, (long) page * size);
+		return new PageImpl<>(rows, pageable, total);
 	}
 
 	@Override

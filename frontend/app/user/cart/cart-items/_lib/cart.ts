@@ -83,7 +83,7 @@ function roundAmount(value: number): number {
  */
 export const SAMPLE_CART_ITEMS: CartItem[] = [
   { id: 1, recipeTitle: "목살 필라프", name: "목살", categoryCode: "MEAT", amount: 200, unit: "G" },
-  { id: 2, recipeTitle: "제육 볶음", name: "목살", categoryCode: "MEAT", amount: 200, unit: "G" },
+  { id: 2, recipeTitle: "제육볶음", name: "목살", categoryCode: "MEAT", amount: 200, unit: "G" },
   {
     id: 3,
     recipeTitle: "목살 가지 볶음밥",
@@ -94,7 +94,7 @@ export const SAMPLE_CART_ITEMS: CartItem[] = [
   },
   {
     id: 4,
-    recipeTitle: "명란마요 오꼬노미야끼",
+    recipeTitle: "명란마요 오코노미야키",
     name: "양상추",
     categoryCode: "VEGETABLE",
     imageUrl: "/images/ingredients/iceberg_lettuce.webp",
@@ -103,7 +103,7 @@ export const SAMPLE_CART_ITEMS: CartItem[] = [
   },
   {
     id: 5,
-    recipeTitle: "명란마요 오꼬노미야끼",
+    recipeTitle: "명란마요 오코노미야키",
     name: "마요네즈",
     categoryCode: "SEASONING",
     imageUrl: "/images/ingredients/mayonnaise.webp",

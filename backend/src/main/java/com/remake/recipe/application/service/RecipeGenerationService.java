@@ -117,11 +117,14 @@ class RecipeGenerationService implements GenerateRecipeUseCase, RegenerateRecipe
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "생성 방식은 QUICK 또는 CUSTOM입니다.");
 		}
 		int servings = servingsOf(user, command);
-		List<FridgeIngredient> selected = GenerationIngredients.select(
-				getFridgeUseCase.getFridgeIngredients(userId, null, null, null),
-				mode == RecipeSource.CUSTOM ? command.ingredientIds() : List.of());
+		List<FridgeIngredient> fridge = getFridgeUseCase.getFridgeIngredients(userId, null, null, null);
+		// 고른 줄(대표 id)을 묶음(#614)의 원본 id 전부로 펼친다. 다시 받기도 같은 원본으로 만들도록 펼친 id를 저장한다
+		List<Long> chosenIds = mode == RecipeSource.CUSTOM
+				? GenerationIngredients.expandGroups(fridge, command.ingredientIds())
+				: List.of();
+		List<FridgeIngredient> selected = GenerationIngredients.select(fridge, chosenIds);
 		CustomOptions options = mode == RecipeSource.CUSTOM
-				? new CustomOptions(servings, command.ingredientIds(), command.taste(), command.cookTime(),
+				? new CustomOptions(servings, chosenIds, command.taste(), command.cookTime(),
 						command.tool(), command.method(), command.cuisine(), command.allergenCodes())
 				: null;
 		List<AllergenCode> allergens = excludedAllergens(userId,

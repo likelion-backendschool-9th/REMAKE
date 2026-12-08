@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
+import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { IconButton } from "@/components/IconButton/IconButton";
 import { ResultState } from "@/components/ResultState/ResultState";
 import { SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
@@ -15,6 +16,7 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
+import { showFlashToast } from "@/lib/flash-toast";
 import { CART_REMOVED_TOAST } from "@/lib/queries/cart";
 import { useProfileQuery } from "@/lib/queries/profile";
 import {
@@ -45,6 +47,12 @@ import { BookmarkIcon } from "../BookmarkIcon/BookmarkIcon";
 import styles from "./RecipeResultContainer.module.css";
 
 type ResultToast = { variant: "default" | "success" | "error"; message: string };
+type UnsavedAction = "cook" | "regenerate";
+
+const UNSAVED_MODAL_MESSAGE: Record<UnsavedAction, string> = {
+  cook: "저장하지 않은 레시피예요. 저장하고 요리 완료로 넘어갈까요?",
+  regenerate: "저장하지 않은 레시피예요. 저장하고 새 레시피를 받을까요?",
+};
 
 type RecipeResultContainerProps = {
   /** 생성 결과(API 28·29 응답, 상세와 같은 모양). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
@@ -55,9 +63,11 @@ type RecipeResultContainerProps = {
   recipeId?: number | null;
   /**
    * 생성·다시 받기 직후처럼 남은 횟수 알림을 처음부터 띄운다. 미리보기용.
-   * remainingCount가 1 이상이면 "레시피 N회 남았습니다" 토스트, 0이면 횟수 소진 스낵바
+   * remainingCount가 1 이상이면 "레시피 생성 N회 남았습니다" 토스트, 0이면 횟수 소진 스낵바
    */
   initialQuotaNotice?: boolean;
+  /** 미저장 상태로 요리 완료·다시 받기를 눌렀을 때의 저장 확인 모달을 처음부터 연다. 미리보기용 */
+  initialUnsavedModal?: UnsavedAction | null;
   /** true면 상세(API 30)·남은 횟수(API 27)·다시 받기(API 29)·저장/취소(API 34·35)를 실제로 부른다. 미리보기(app/dev)는 false라 요청을 보내지 않는다 */
   live?: boolean;
 };
@@ -66,6 +76,7 @@ type RecipeResultContainerProps = {
  * p4.1.3 레시피 생성 결과. 서브 헤더(← 제목 + 저장 북마크), 재료 준비, 만드는 방법, Tips!,
  * 아래 "요리 완료"와 그 밑 "레시피 다시 받기 N회"(같은 조건으로 새로, 하루 횟수 차감, 늘 누를 수 있고 흐린 글자로만 보임).
  * 만든 레시피는 저장하기 전까지 목록에 안 보인다. 북마크로 저장하면 보충 재료가 장바구니로 간다(domain-rules 4).
+ * 저장하지 않은 상태로 요리 완료·다시 받기를 누르면 저장 확인 모달을 띄워 실수로 레시피가 휘발되는 일을 막는다.
  * 상태: 레시피 생성(저장 전) / 레시피 저장(저장 후) / 다시 받는 중·실패·횟수 소진(RecipeGenerationStatus) /
  * 잘못된 주소·불러오기 실패. 북마크는 lucide 모양(피그마 5780-3817), 저장 후 선과 속 모두 brand/primary.
  * 횟수가 0이어도 다시 받기를 누를 수 있다. 서버가 429 GENERATION_LIMIT_EXCEEDED로 막으면 소진 화면을 보인다.
@@ -75,6 +86,7 @@ export function RecipeResultContainer({
   remainingCount,
   recipeId = null,
   initialQuotaNotice = false,
+  initialUnsavedModal = null,
   live = false,
 }: RecipeResultContainerProps) {
   const router = useRouter();
@@ -96,6 +108,10 @@ export function RecipeResultContainer({
   const [isRegenerating, setIsRegenerating] = useState(false);
   /** 미리보기(live=false)에서만 쓰는 로컬 북마크 토글 상태 */
   const [previewSavedOverride, setPreviewSavedOverride] = useState<boolean | null>(null);
+  /** 저장하지 않은 상태로 요리 완료·다시 받기를 눌렀을 때 확인 모달이 기다리는 동작 */
+  const [unsavedAction, setUnsavedAction] = useState<UnsavedAction | null>(
+    !live ? initialUnsavedModal : null,
+  );
 
   useEffect(() => {
     mountedRef.current = true;
@@ -127,7 +143,7 @@ export function RecipeResultContainer({
   const isPremium = profile?.plan === "PREMIUM";
 
   // 생성·다시 받기로 횟수를 쓰고 이 화면에 왔으면, 성공 뒤 다시 받은 남은 횟수(API 27)를 한 번 알린다(#322).
-  // 1회 이상이면 "레시피 N회 남았습니다" 토스트, 0회면 횟수 소진 스낵바. 성공 전에 받아 둔 옛 값으로는 알리지 않는다
+  // 1회 이상이면 "레시피 생성 N회 남았습니다" 토스트, 0회면 횟수 소진 스낵바. 성공 전에 받아 둔 옛 값으로는 알리지 않는다
   const quotaData = quotaQuery.data;
   const quotaUpdatedAt = quotaQuery.dataUpdatedAt;
   const isQuotaFetching = quotaQuery.isFetching;
@@ -317,6 +333,77 @@ export function RecipeResultContainer({
     setRegenerateError(null);
   };
 
+  const goToCook = () => {
+    if (!effectiveRecipe) return;
+    reader.stop();
+    router.push(`${recipePath(effectiveRecipe.id)}/cook`);
+  };
+
+  const handleCookClick = () => {
+    if (!effectiveRecipe) return;
+    if (!saved) {
+      setUnsavedAction("cook");
+      return;
+    }
+    goToCook();
+  };
+
+  const handleRegenerateClick = () => {
+    if (!effectiveRecipe || isRegeneratingActive) return;
+    if (isQuotaExhausted) {
+      toast.dismiss();
+      showQuotaSnackbar(true);
+      return;
+    }
+    if (!saved) {
+      setUnsavedAction("regenerate");
+      return;
+    }
+    startRegenerate();
+  };
+
+  const handleProceedWithoutSaving = () => {
+    const action = unsavedAction;
+    setUnsavedAction(null);
+    if (action === "cook") goToCook();
+    else if (action === "regenerate") startRegenerate();
+  };
+
+  const handleSaveAndProceed = () => {
+    if (!effectiveRecipe || !unsavedAction) return;
+    const action = unsavedAction;
+    if (!live) {
+      setPreviewSavedOverride(true);
+      setUnsavedAction(null);
+      if (action === "cook") goToCook();
+      return;
+    }
+    if (isSavePending) return;
+    const cookHref = `${recipePath(effectiveRecipe.id)}/cook`;
+    saveMutation.mutate(
+      { recipeId: effectiveRecipe.id },
+      {
+        onSuccess: (data) => {
+          if (!mountedRef.current) return;
+          setUnsavedAction(null);
+          if (data.cartAddedCount > 0) {
+            const message = `부족한 재료 ${data.cartAddedCount}개를 장바구니에 담았어요`;
+            if (action === "cook") showFlashToast(message, "success", cookHref);
+            else toast.show({ variant: "success", message });
+          }
+          if (action === "cook") goToCook();
+          else startRegenerate();
+        },
+        onError: (error) => {
+          if (!mountedRef.current) return;
+          setUnsavedAction(null);
+          trackErrorShown(error);
+          toast.show({ variant: "error", message: getErrorMessage(error) });
+        },
+      },
+    );
+  };
+
   const isRegeneratingActive = live && isRegenerating;
   const hasRegenerateError = live && regenerateError !== null;
 
@@ -404,14 +491,7 @@ export function RecipeResultContainer({
       ) : (
         <BottomBar>
           <div className={styles.actions}>
-            <Button
-              disabled={!effectiveRecipe}
-              onClick={() => {
-                if (!effectiveRecipe) return;
-                reader.stop();
-                router.push(`${recipePath(effectiveRecipe.id)}/cook`);
-              }}
-            >
+            <Button disabled={!effectiveRecipe} onClick={handleCookClick}>
               요리 완료
             </Button>
             {/* 다시 받기: "요리 완료" 아래 흐린 글자 버튼(피그마 11/27). 횟수가 0이어도 누를 수 있고(domain-rules 4),
@@ -420,13 +500,27 @@ export function RecipeResultContainer({
               type="button"
               className={styles.regenerate}
               disabled={!effectiveRecipe || isRegeneratingActive}
-              onClick={startRegenerate}
+              onClick={handleRegenerateClick}
             >
               {regenerateLabel}
             </button>
           </div>
         </BottomBar>
       )}
+
+      <ConfirmModal
+        isOpen={unsavedAction !== null}
+        onClose={() => {
+          if (!isSavePending) setUnsavedAction(null);
+        }}
+        onCancel={handleProceedWithoutSaving}
+        onConfirm={handleSaveAndProceed}
+        title="레시피를 저장할까요?"
+        message={unsavedAction ? UNSAVED_MODAL_MESSAGE[unsavedAction] : ""}
+        cancelLabel="저장 안 하고 계속"
+        confirmLabel="저장하고 계속"
+        isPending={isSavePending}
+      />
 
       <ToastArea toast={toast.value} isLeaving={toast.isLeaving} onLeft={toast.remove} />
       {/* 마지막 횟수를 썼을 때 스낵바: 토스트와 같은 자리(아래 버튼 위) */}

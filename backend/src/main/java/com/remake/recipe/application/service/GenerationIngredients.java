@@ -10,6 +10,7 @@ import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.ingredient.domain.ExpiryStatus;
 import com.remake.ingredient.domain.FridgeIngredient;
+import com.remake.ingredient.domain.IngredientGroupKey;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.recipe.application.port.out.RecipeAiRequest.FridgeItem;
 import com.remake.recipe.domain.Recipe;
@@ -21,7 +22,8 @@ import com.remake.recipe.domain.RecipeIngredient;
  * <li>소비기한이 지난 재료는 생성에 쓰지 않는다</li>
  * <li>식단표 F1(#288) 기준에 맞춰 비조리 음료·간식과 사전에 없는 음료(BEVERAGE)는 생성에 쓰지 않는다.
  * 와인·맥주·소주·막걸리·탄산수·주스·커피 등 요리에 쓰이는 사전 음료는 허용한다(#597)</li>
- * <li>커스텀에서 재료를 골랐으면 고른 재료만, 아니면 냉장고 전체를 쓴다. 내 진행 중 재료가 아니면 INGREDIENT_NOT_FOUND</li>
+ * <li>커스텀에서 재료를 골랐으면 고른 재료만, 아니면 냉장고 전체를 쓴다. 고른 id는 냉장고 목록 한 줄(묶음, #614)로 보고 같은 묶음의 원본을
+ * 모두 쓴다. 내 진행 중 재료가 아니면 INGREDIENT_NOT_FOUND</li>
  * <li>재료 보충 OFF: 양념(SEASONING)을 뺀 재료가 {@link #MIN_MAIN_INGREDIENTS}개 미만이면 NO_INGREDIENTS(AI를 부르지 않음, 차감 없음)</li>
  * <li>재료 보충 OFF: AI 결과가 양념 밖 냉장고 재료를 {@link #MIN_MAIN_INGREDIENTS}개 미만 쓰면 NO_INGREDIENTS(저장·차감 없음)</li>
  * </ul>
@@ -57,15 +59,33 @@ final class GenerationIngredients {
 		if (chosenIds.isEmpty()) {
 			return fridge.stream().filter(GenerationIngredients::usable).toList();
 		}
-		Map<Long, FridgeIngredient> byId = fridge.stream()
-				.collect(Collectors.toMap(f -> f.ingredient().id(), Function.identity()));
-		Set<Long> chosen = Set.copyOf(chosenIds);
-		if (!byId.keySet().containsAll(chosen)) {
-			throw new BusinessException(ErrorCode.INGREDIENT_NOT_FOUND);
-		}
+		Set<Long> chosen = Set.copyOf(expandGroups(fridge, chosenIds));
 		return fridge.stream()
 				.filter(f -> chosen.contains(f.ingredient().id()))
 				.filter(GenerationIngredients::usable)
+				.toList();
+	}
+
+	/**
+	 * 커스텀에서 고른 id를 냉장고 목록 한 줄(묶음, #614)의 원본 id 전부로 펼친다(소비기한 빠른 순). 화면은 고른 줄의 대표 id만 보내므로
+	 * 요청의 id 수는 고른 줄 수와 같고(요청 상한 100), 묶음의 양 전체가 AI에 간다. 같은 묶음의 원본 id를 여럿 보내도 결과는 같다.
+	 * 내 진행 중 재료가 아닌 id가 있으면 INGREDIENT_NOT_FOUND. 고른 것이 없으면 빈 목록이다.
+	 */
+	static List<Long> expandGroups(List<FridgeIngredient> fridge, List<Long> chosenIds) {
+		if (chosenIds.isEmpty()) {
+			return List.of();
+		}
+		Map<Long, FridgeIngredient> byId = fridge.stream()
+				.collect(Collectors.toMap(f -> f.ingredient().id(), Function.identity()));
+		if (!byId.keySet().containsAll(chosenIds)) {
+			throw new BusinessException(ErrorCode.INGREDIENT_NOT_FOUND);
+		}
+		Set<IngredientGroupKey> groups = chosenIds.stream()
+				.map(id -> IngredientGroupKey.of(byId.get(id).ingredient()))
+				.collect(Collectors.toSet());
+		return fridge.stream()
+				.filter(f -> groups.contains(IngredientGroupKey.of(f.ingredient())))
+				.map(f -> f.ingredient().id())
 				.toList();
 	}
 
@@ -86,8 +106,11 @@ final class GenerationIngredients {
 
 	/** 재료 보충 OFF일 때 재료가 충분한지. 양념은 세지 않는다. */
 	static boolean enoughWithoutSupplement(List<FridgeIngredient> selected) {
+		// 같은 재료가 냉장고에 여러 행(소비기한·등록이 다름, 목록에서 묶인 줄 #614)으로 있어도 재료 하나로 센다. 화면도 이름으로 센다
 		long main = selected.stream()
 				.filter(f -> f.category().code() != IngredientCategoryCode.SEASONING)
+				.map(f -> f.ingredient().name())
+				.distinct()
 				.count();
 		return main >= MIN_MAIN_INGREDIENTS;
 	}
@@ -96,16 +119,16 @@ final class GenerationIngredients {
 	 * 재료 보충 OFF일 때 AI가 만든 레시피가 양념 밖 냉장고 재료를 {@link #MIN_MAIN_INGREDIENTS}개 이상 썼는지.
 	 * 미리 하는 검사({@link #enoughWithoutSupplement})는 고른 재료 수만 센다. 알레르기(설정·커스텀 칩)는 AI에 지시로만 가므로
 	 * AI가 고른 재료 일부를 빼면 실제로 쓴 재료가 모자랄 수 있다(예: 돼지고기·감자 + PORK → 감자만). 그래서 결과로 다시 센다.
-	 * 줄은 냉장고 재료 id로 센다(같은 재료를 두 줄로 써도 1개). 물·보충 재료(id 없음)와 양념은 세지 않는다.
+	 * 줄은 냉장고 재료 이름으로 센다(같은 재료를 두 줄로 쓰거나, 같은 재료의 냉장고 행 두 개(#614)를 써도 1개). 물·보충 재료(id 없음)와 양념은 세지 않는다.
 	 */
 	static boolean usesEnoughWithoutSupplement(Recipe draft, List<FridgeItem> fridgeItems) {
-		Set<Long> mainIds = fridgeItems.stream()
+		Map<Long, String> mainNames = fridgeItems.stream()
 				.filter(f -> f.categoryCode() != IngredientCategoryCode.SEASONING)
-				.map(FridgeItem::ingredientId)
-				.collect(Collectors.toSet());
+				.collect(Collectors.toMap(FridgeItem::ingredientId, FridgeItem::name, (a, b) -> a));
 		long used = draft.ingredients().stream()
 				.map(RecipeIngredient::ingredientId)
-				.filter(mainIds::contains)
+				.filter(mainNames::containsKey)
+				.map(mainNames::get)
 				.distinct()
 				.count();
 		return used >= MIN_MAIN_INGREDIENTS;

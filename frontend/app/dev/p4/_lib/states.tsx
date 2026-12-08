@@ -77,8 +77,8 @@ export const P4_STATES: PreviewState[] = [
     ),
   },
   {
-    slug: "recipes-sort",
-    label: "p4.1-레시피-레시피 정렬 시트",
+    slug: "recipes-filter",
+    label: "p4.1-레시피-레시피 필터 (전체·즐겨찾기·공유한 글·저장하지 않은 글)",
     route: HOME_ROUTE,
     render: () => (
       <RecipesContainer
@@ -86,7 +86,49 @@ export const P4_STATES: PreviewState[] = [
         savedRecipes={SAMPLE_SAVED_RECIPES}
         mySharedRecipes={SAMPLE_MY_SHARED_RECIPES}
         notice={NOTICE}
-        initialSortOpen
+        initialListSheet="filter"
+      />
+    ),
+  },
+  {
+    slug: "recipes-sort",
+    label: "p4.1-레시피-레시피 정렬 (최신 저장순 기본·오래된 순)",
+    route: HOME_ROUTE,
+    render: () => (
+      <RecipesContainer
+        weeklyTop={SAMPLE_WEEKLY_TOP}
+        savedRecipes={SAMPLE_SAVED_RECIPES}
+        mySharedRecipes={SAMPLE_MY_SHARED_RECIPES}
+        notice={NOTICE}
+        initialListSheet="sort"
+      />
+    ),
+  },
+  {
+    slug: "recipes-chips",
+    label: "p4.1-레시피-레시피 정렬-칩 ui (최신 저장순 + 즐겨찾기)",
+    route: `${HOME_ROUTE}?filter=FAVORITE`,
+    render: () => (
+      <RecipesContainer
+        weeklyTop={SAMPLE_WEEKLY_TOP}
+        savedRecipes={SAMPLE_SAVED_RECIPES}
+        mySharedRecipes={SAMPLE_MY_SHARED_RECIPES}
+        notice={NOTICE}
+        initialSavedFilter="FAVORITE"
+      />
+    ),
+  },
+  {
+    slug: "recipes-unsaved",
+    label: "p4.1-레시피-저장하지 않은 글 (만든 뒤 3일, 빨간 태그)",
+    route: `${HOME_ROUTE}?filter=UNSAVED`,
+    render: () => (
+      <RecipesContainer
+        weeklyTop={SAMPLE_WEEKLY_TOP}
+        savedRecipes={SAMPLE_SAVED_RECIPES}
+        mySharedRecipes={SAMPLE_MY_SHARED_RECIPES}
+        notice={NOTICE}
+        initialSavedFilter="UNSAVED"
       />
     ),
   },
@@ -107,28 +149,28 @@ export const P4_STATES: PreviewState[] = [
   {
     slug: "recipes-shared",
     label: "p4.1-레시피-공유한 글 (숨긴 글 포함)",
-    route: `${HOME_ROUTE}?view=SHARED`,
+    route: `${HOME_ROUTE}?filter=SHARED`,
     render: () => (
       <RecipesContainer
         weeklyTop={SAMPLE_WEEKLY_TOP}
         savedRecipes={SAMPLE_SAVED_RECIPES}
         mySharedRecipes={SAMPLE_MY_SHARED_RECIPES}
         notice={NOTICE}
-        initialSavedView="SHARED"
+        initialSavedFilter="SHARED"
       />
     ),
   },
   {
     slug: "recipes-shared-empty",
     label: "p4.1-레시피-공유한 글-빈 리스트",
-    route: `${HOME_ROUTE}?view=SHARED`,
+    route: `${HOME_ROUTE}?filter=SHARED`,
     render: () => (
       <RecipesContainer
         weeklyTop={SAMPLE_WEEKLY_TOP}
         savedRecipes={SAMPLE_SAVED_RECIPES}
         mySharedRecipes={{ totalCount: 0, content: [] }}
         notice={NOTICE}
-        initialSavedView="SHARED"
+        initialSavedFilter="SHARED"
       />
     ),
   },
@@ -319,11 +361,11 @@ export const P4_STATES: PreviewState[] = [
   })),
   {
     slug: "custom-allergens",
-    label: "p4.1.2-커스텀 레시피 생성-알레르기 재료",
+    label: "p4.1.2-커스텀 레시피 생성-알레르기 재료 (내 알레르기 기본 선택·잠금)",
     route: CUSTOM_ROUTE,
     render: () => (
       <CustomRecipeContainer
-        defaults={SAMPLE_CUSTOM_DEFAULTS}
+        defaults={{ ...SAMPLE_CUSTOM_DEFAULTS, myAllergens: ["PEANUT", "SHRIMP"] }}
         initialPanel="allergens"
         initialAllergens={["BEEF"]}
       />
@@ -343,10 +385,22 @@ export const P4_STATES: PreviewState[] = [
   },
   {
     slug: "result-quota-left",
-    label: 'p4.1.3-레시피 생성 직후 (남은 횟수 토스트 "레시피 1회 남았습니다")',
+    label: 'p4.1.3-레시피 생성 직후 (남은 횟수 토스트 "레시피 생성 1회 남았어요")',
     route: RESULT_ROUTE,
     render: () => (
       <RecipeResultContainer recipe={SAMPLE_RECIPE_RESULT} remainingCount={1} initialQuotaNotice />
+    ),
+  },
+  {
+    slug: "result-unsaved-cook",
+    label: "p4.1.3-레시피 생성 (미저장 상태로 요리 완료 클릭 시 저장 확인 모달)",
+    route: RESULT_ROUTE,
+    render: () => (
+      <RecipeResultContainer
+        recipe={SAMPLE_RECIPE_RESULT}
+        remainingCount={1}
+        initialUnsavedModal="cook"
+      />
     ),
   },
   {

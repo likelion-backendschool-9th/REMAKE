@@ -301,7 +301,7 @@ export function SettingContainer({
         onClose={closeModal}
         onConfirm={() => void handleLogout()}
         title="로그아웃"
-        message="로그아웃을 하시면 서비스를 이어서 사용하실 수 없습니다. 로그아웃하시겠습니까?"
+        message="로그아웃하면 서비스를 이어서 사용할 수 없어요. 로그아웃할까요?"
         confirmLabel="로그아웃"
         tone="danger"
       />
@@ -310,7 +310,7 @@ export function SettingContainer({
         onClose={closeModal}
         onConfirm={() => void handleDelete()}
         title="계정 삭제"
-        message="계정이 삭제되면 기존에 있던 데이터가 삭제될 수 있습니다. 계정을 삭제하시겠습니까?"
+        message="계정이 삭제되면 기존에 있던 데이터가 삭제될 수 있어요. 계정을 삭제할까요?"
         confirmLabel="계정 삭제"
         tone="danger"
         // 인증번호를 보내는 동안(메일 발송) 다시 누르지 못하게 한다
