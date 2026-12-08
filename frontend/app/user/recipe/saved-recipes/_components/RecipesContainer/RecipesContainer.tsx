@@ -13,7 +13,7 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import type { GlassEffect } from "@/lib/liquid-glass";
-import { useSavedRecipesInfiniteQuery, useToggleFavoriteMutation } from "@/lib/queries/recipes";
+import { useSavedRecipesInfiniteQuery } from "@/lib/queries/recipes";
 import { type MySharedRecipeSort, useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
@@ -22,9 +22,9 @@ import { RecipeGenerationStatus } from "../../../../_components/RecipeGeneration
 import { TabScreenHeader } from "../../../../_components/TabScreenHeader/TabScreenHeader";
 import { useQuickRecipeGeneration } from "../../../../_hooks/useQuickRecipeGeneration";
 import { RecipeQuotaSnackbar } from "../../../_components/RecipeQuotaSnackbar/RecipeQuotaSnackbar";
+import { useFavoriteToggle } from "../../../_hooks/useFavoriteToggle";
 import { CUSTOM_RECIPE_PATH, RECIPE_HOME_PATH } from "../../../_lib/recipe";
 import {
-  type FavoriteTarget,
   type MySharedRecipeList,
   SAVED_LIST_FILTER_VALUES,
   SAVED_LIST_SORT_VALUES,
@@ -250,9 +250,8 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
     listFilter === "FAVORITE" ? "FAVORITE" : listFilter === "UNSAVED" ? "UNSAVED" : "ALL";
   const sort = listSort;
   const sharedSort: MySharedRecipeSort = listSort === "SAVED_ASC" ? "SHARED_ASC" : "SHARED_DESC";
-  const [pendingFavoriteIds, setPendingFavoriteIds] = useState<ReadonlySet<number>>(
-    () => new Set(),
-  );
+  // 저장 목록 줄과 공유한 글 줄(원본 레시피) 모두 같은 즐겨찾기 API를 쓴다
+  const { pendingFavoriteIds, toggleFavorite } = useFavoriteToggle(onErrorToast);
   const lastTrackedListKeyRef = useRef<string | null>(null);
   const lastTrackedErrorRef = useRef<unknown>(null);
 
@@ -264,7 +263,6 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
   );
   const sharedQuery = useMySharedRecipesQuery({ sort: sharedSort, enabled: isShared });
   const activeQuery = isShared ? sharedQuery : savedQuery;
-  const toggleFavoriteMutation = useToggleFavoriteMutation();
 
   const list = useMemo<SavedRecipeList | undefined>(
     () => (savedQuery.data ? toSavedRecipeList(savedQuery.data.pages) : undefined),
@@ -295,32 +293,6 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
     trackErrorShown(activeQuery.error);
   }, [activeQuery.isError, activeQuery.error, hasActiveData]);
 
-  // 저장 목록 줄과 공유한 글 줄(원본 레시피) 모두 같은 즐겨찾기 API를 쓴다
-  const handleToggleFavorite = (row: FavoriteTarget) => {
-    if (pendingFavoriteIds.has(row.recipeId)) return;
-    const nextFavorite = !row.favorite;
-    setPendingFavoriteIds((prev) => new Set(prev).add(row.recipeId));
-
-    // 저장 목록·공유한 글 목록 캐시는 훅이 요청마다 고친다. 다른 별을 연달아 눌러도 요청마다 이벤트·오류 토스트·처리 중 표시를
-    // 정리하도록 mutate의 개별 콜백(마지막 요청 것만 실행) 대신 요청마다 돌아오는 mutateAsync를 쓴다
-    void toggleFavoriteMutation
-      .mutateAsync({ recipeId: row.recipeId, favorite: nextFavorite })
-      .then((data) => {
-        track("recipe_favorited", { is_favorite: data.favorite });
-      })
-      .catch((error: unknown) => {
-        trackErrorShown(error);
-        onErrorToast(getErrorMessage(error));
-      })
-      .finally(() => {
-        setPendingFavoriteIds((prev) => {
-          const next = new Set(prev);
-          next.delete(row.recipeId);
-          return next;
-        });
-      });
-  };
-
   const handleLoadMore = () => {
     if (!activeQuery.hasNextPage || activeQuery.isFetchingNextPage) return;
     void activeQuery.fetchNextPage().then((result) => {
@@ -340,7 +312,7 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
       filterOptions={SAVED_LIST_FILTER_VALUES}
       onFilterChange={(next) => void setListFilter(next === "ALL" ? null : next)}
       onSortChange={(next) => void setListSort(next === "SAVED_DESC" ? null : next)}
-      onToggleFavorite={handleToggleFavorite}
+      onToggleFavorite={toggleFavorite}
       pendingFavoriteIds={pendingFavoriteIds}
       errorMessage={activeQuery.isError ? getErrorMessage(activeQuery.error) : null}
       onRetry={() => void activeQuery.refetch()}

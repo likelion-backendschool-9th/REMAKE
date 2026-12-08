@@ -1,0 +1,138 @@
+/* 레시피 목록 한 줄(피그마 p4.1 6535-7513, p1.3.6 6570-6568). 레시피 홈 저장 목록과 나의 레시피가 같이 쓴다 */
+
+/* 줄: 위아래 12, 제목·재료 사이 8, 오른쪽 별 24(터치 영역 44) */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.rowLink {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+  padding: var(--space-12) 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.rowLink:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
+/* 메뉴명 줄: 이름 + 저장하지 않은 레시피 태그(간격 6) */
+.nameLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+/* 메뉴명: Remake/content·text/title */
+.name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-title);
+  font: var(--font-content);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 저장하지 않은 레시피 태그(피그마 6548-7125): 여백 2/4, Medium 12(줄 높이 normal), 글자 text/danger(#DC2626).
+   바탕 빨강 20%·모서리 2는 피그마 값이다(공용 배지 bg/badge-danger 15%·radius/xs 4·Bold와 달라 Badge를 쓰지 않음).
+   이름이 길면 이름만 말줄임되고 태그는 그대로 보인다 */
+.unsavedTag {
+  flex: none;
+  padding: var(--space-2) var(--space-4);
+  border-radius: 0.125rem;
+  background: rgb(220 38 38 / 20%);
+  color: var(--color-text-danger);
+  font: 500 0.75rem / normal var(--font-family-base);
+  white-space: nowrap;
+}
+
+/* 둘째 줄(재료 요약, 공유한 글은 공유 날짜): Remake/assist·text/sub.
+   재료는 "+N"으로 끝나고, 공유 날짜만 한 줄 말줄임한다 */
+.sub {
+  min-width: 0;
+  color: var(--color-text-sub);
+  font: var(--font-assist);
+}
+
+.subClamp {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 별 24: 켜짐 icon/favorite, 꺼짐 #EAEAEA(피그마 값). 터치 영역이 줄 오른쪽 끝에 맞도록 안쪽으로 10 당긴다.
+   공용 아이콘 버튼 색보다 먼저 적용되도록 부모 클래스를 붙인다 */
+.row .star {
+  margin-right: -0.625rem;
+  color: #eaeaea;
+}
+
+.row .star[aria-pressed="true"] {
+  color: var(--color-icon-favorite);
+}
+
+/* 켤 때 버스트: 별이 1.35배로 커졌다 살짝 작아진 뒤 제자리(0.45초), 뒤로 icon/favorite 고리가 퍼지며 사라진다 */
+.starIcon {
+  position: relative;
+  display: flex;
+}
+
+.starIcon[data-pop] {
+  animation: star-pop 0.45s ease-out;
+}
+
+.starIcon[data-pop]::before {
+  content: "";
+  position: absolute;
+  inset: -0.25rem;
+  border: 2px solid var(--color-icon-favorite);
+  border-radius: var(--radius-full);
+  opacity: 0;
+  pointer-events: none;
+  animation: star-ring 0.45s ease-out;
+}
+
+@keyframes star-pop {
+  0% {
+    transform: scale(1);
+  }
+
+  35% {
+    transform: scale(1.35);
+  }
+
+  65% {
+    transform: scale(0.9);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes star-ring {
+  0% {
+    opacity: 0.6;
+    transform: scale(0.4);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .starIcon[data-pop],
+  .starIcon[data-pop]::before {
+    animation: none;
+  }
+}
