@@ -459,7 +459,7 @@ erDiagram
 | `household_size` | int |  |  | 예 |  | 가구원 수 1~50. 온보딩 전에는 비어 있음 |
 | `onboarding_completed` | boolean |  |  | 아니오 | false | 온보딩을 마쳤는지 |
 | `recipe_supplement_enabled` | boolean |  |  | 아니오 | false | 레시피 재료 보충. 켜면 냉장고에 재료가 없어도 레시피 생성 |
-| `notification_enabled` | boolean |  |  | 아니오 | true | 알림 받기(앱 안 알림만). 끄면 소비기한 알림을 만들지 않음. 식단표 알림은 항상 만듦 |
+| `notification_enabled` | boolean |  |  | 아니오 | true | 알림 받기(앱 안 알림만). 끄면 소비기한·RECIPE_EXPIRING 알림을 만들지 않음. 식단표 알림은 항상 만듦 |
 | `last_meal_purpose` | varchar |  |  | 예 |  | 마지막으로 고른 식단 목적(다음 생성 때 기본값) |
 | `created_at` | timestamp |  |  | 아니오 |  | 가입 시각 |
 | `updated_at` | timestamp |  |  | 아니오 |  | 수정 시각 |
@@ -861,7 +861,7 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | 아니오 |  | 고유 번호 |
 | `user_id` | bigint | FK | users | 아니오 |  | 회원 |
-| `type` | varchar |  |  | 아니오 |  | EXPIRY_SOON/EXPIRED/MEAL_PLAN_COMPLETED/MEAL_PLAN_FAILED |
+| `type` | varchar |  |  | 아니오 |  | EXPIRY_SOON/EXPIRED/MEAL_PLAN_COMPLETED/MEAL_PLAN_FAILED/RECIPE_EXPIRING |
 | `ingredient_id` | bigint | FK | ingredients | 예 |  | 임박 알림의 재료. 재료가 지워지면 비움 |
 | `meal_plan_id` | bigint | FK | meal_plans | 예 |  | 식단표 완성 알림(`MEAL_PLAN_COMPLETED`)의 식단표. 누르면 p5에서 그 식단표 시작일을 엶. 식단표가 지워지면 비움 |
 | `message` | varchar |  |  | 아니오 |  | 보여줄 문구 |
@@ -1308,7 +1308,7 @@ p1.2 칩 순서 그대로예요.
 | shared_recipe_reports.result | VIOLATION 위반·숨김 / NO_ISSUE 문제 없음 / DELETED 글 삭제 |
 | user_sanctions.type | SHARE_BAN 레시피 공유 정지 / ACCOUNT_BAN 계정 정지 |
 | generation_quota_grants.grant_type | WEEKLY_REWARD 금주의 레시피 보상 / ADMIN_ADJUST 운영자 조정 |
-| notifications.type | EXPIRY_SOON 소비기한 임박 / EXPIRED 기한 지남 / MEAL_PLAN_COMPLETED 식단표 완성 / MEAL_PLAN_FAILED 식단표 생성 실패 |
+| notifications.type | EXPIRY_SOON 소비기한 임박 / EXPIRED 기한 지남 / MEAL_PLAN_COMPLETED 식단표 완성 / MEAL_PLAN_FAILED 식단표 생성 실패 / RECIPE_EXPIRING 저장하지 않은 레시피 내일 만료 |
 | receipts.store_code | CU / GS25 / SEVEN_ELEVEN / EMART24 / EMART / HOMEPLUS / LOTTE_MART / COSTCO / TRADERS / HANARO / GS_FRESH / LOTTE_SUPER / EMART_EVERYDAY / HOMEPLUS_EXPRESS(못 맞추면 비움) |
 | unit | PRD 부록 A: 냉장고 9개(G·KG·ML·L·EA·PACK·BUNCH·PIECE·SHEET), 레시피는 TBSP·TSP·CUP·PINCH·TO_TASTE 추가. 값은 백엔드가 재료에 맞춰 정함 |
 

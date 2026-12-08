@@ -59,4 +59,12 @@ public final class NotificationMessages {
 			case GENERIC -> "식단표를 만들지 못했어요. 잠시 후 다시 만들어 주세요. 생성 횟수는 차감되지 않았어요";
 		};
 	}
+
+	/** 저장하지 않은 레시피 만료 전날 묶음 알림(#683). */
+	public static String recipeExpiring(long count) {
+		if (count < 1) {
+			throw new IllegalArgumentException("count must be >= 1");
+		}
+		return "저장하지 않은 레시피 " + count + "개가 내일 사라져요. 필요한 레시피는 저장해 주세요";
+	}
 }

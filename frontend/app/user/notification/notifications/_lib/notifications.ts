@@ -6,7 +6,7 @@ import { dayjs } from "@/lib/dayjs";
 import { formatDaysAgo } from "@/lib/format";
 
 export type NotificationType =
-  "EXPIRY_SOON" | "EXPIRED" | "MEAL_PLAN_COMPLETED" | "MEAL_PLAN_FAILED";
+  "EXPIRY_SOON" | "EXPIRED" | "MEAL_PLAN_COMPLETED" | "MEAL_PLAN_FAILED" | "RECIPE_EXPIRING";
 
 export type NotificationItem = {
   id: number;
@@ -53,12 +53,14 @@ export function groupByDay(items: readonly NotificationItem[], now: Date): Notif
  * 누르면 갈 곳(domain-rules 6). 소비기한 알림은 읽음 처리만 한다.
  * 식단표 완성은 p5에서 그 식단표 시작일, 실패는 식단표 생성 설정.
  * p5는 ?mealPlanId=로 지난달~다다음달 달력에서 그 식단표를 찾아 시작일을 연다(못 찾으면 오늘).
+ * 저장하지 않은 레시피 만료 전날(#683)은 저장 목록의 「저장하지 않은 글」 필터로 간다.
  */
 export function getNotificationHref(item: NotificationItem): string | null {
   if (item.type === "MEAL_PLAN_COMPLETED" && item.mealPlanId !== null) {
     return `/user/meal-plan/calendar?mealPlanId=${item.mealPlanId}`;
   }
   if (item.type === "MEAL_PLAN_FAILED") return "/user/meal-plan/meal-plans/new";
+  if (item.type === "RECIPE_EXPIRING") return "/user/recipe/saved-recipes?filter=UNSAVED";
   return null;
 }
 
@@ -85,6 +87,14 @@ export function createSampleNotifications(now: Date): NotificationItem[] {
       type: "MEAL_PLAN_COMPLETED",
       message: "11월 24일부터 5일치 식단표가 완성됐어요",
       mealPlanId: 12,
+      read: false,
+      createdAt: at(0, 9),
+    },
+    {
+      id: 9,
+      type: "RECIPE_EXPIRING",
+      message: "저장하지 않은 레시피 2개가 내일 사라져요. 필요한 레시피는 저장해 주세요",
+      mealPlanId: null,
       read: false,
       createdAt: at(0, 9),
     },

@@ -458,7 +458,7 @@ Social login members and settings screen values. Owner 이준호 (1 login/settin
 | `household_size` | int |  |  | yes |  | Household size 1-50. Empty before onboarding |
 | `onboarding_completed` | boolean |  |  | no | false | Whether onboarding is done |
 | `recipe_supplement_enabled` | boolean |  |  | no | false | Recipe supplement. When on, recipes can be generated with ingredients not in the fridge |
-| `notification_enabled` | boolean |  |  | no | true | Receive notifications (in-app only). When off, no expiry notifications are created. Meal-plan notifications are always created |
+| `notification_enabled` | boolean |  |  | no | true | Receive notifications (in-app only). When off, no expiry or RECIPE_EXPIRING notifications are created. Meal-plan notifications are always created |
 | `last_meal_purpose` | varchar |  |  | yes |  | Last chosen meal-plan purpose (default for the next generation) |
 | `created_at` | timestamp |  |  | no |  | Signup time |
 | `updated_at` | timestamp |  |  | no |  | Update time |
@@ -860,7 +860,7 @@ One notification created for a member. Owner 이상호 (6 notifications).
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | no |  | ID |
 | `user_id` | bigint | FK | users | no |  | Member |
-| `type` | varchar |  |  | no |  | EXPIRY_SOON/EXPIRED/MEAL_PLAN_COMPLETED/MEAL_PLAN_FAILED |
+| `type` | varchar |  |  | no |  | EXPIRY_SOON/EXPIRED/MEAL_PLAN_COMPLETED/MEAL_PLAN_FAILED/RECIPE_EXPIRING |
 | `ingredient_id` | bigint | FK | ingredients | yes |  | Ingredient of an expiring-soon notification. Cleared when the ingredient is deleted |
 | `meal_plan_id` | bigint | FK | meal_plans | yes |  | Plan of a `MEAL_PLAN_COMPLETED` notification; tapping opens p5 at its start date. Cleared when the plan is deleted |
 | `message` | varchar |  |  | no |  | Text to show |
@@ -1308,7 +1308,7 @@ In the p1.2 chip order.
 | shared_recipe_reports.result | VIOLATION violation, hidden / NO_ISSUE no issue / DELETED post deleted |
 | user_sanctions.type | SHARE_BAN recipe sharing ban / ACCOUNT_BAN account ban |
 | generation_quota_grants.grant_type | WEEKLY_REWARD weekly recipe reward / ADMIN_ADJUST operator adjustment |
-| notifications.type | EXPIRY_SOON / EXPIRED / MEAL_PLAN_COMPLETED meal plan done / MEAL_PLAN_FAILED meal plan failed |
+| notifications.type | EXPIRY_SOON / EXPIRED / MEAL_PLAN_COMPLETED meal plan done / MEAL_PLAN_FAILED meal plan failed / RECIPE_EXPIRING unsaved recipes expire tomorrow |
 | receipts.store_code | CU / GS25 / SEVEN_ELEVEN / EMART24 / EMART / HOMEPLUS / LOTTE_MART / COSTCO / TRADERS / HANARO / GS_FRESH / LOTTE_SUPER / EMART_EVERYDAY / HOMEPLUS_EXPRESS (empty when not matched) |
 | unit | PRD appendix A: 9 fridge units (G, KG, ML, L, EA, PACK, BUNCH, PIECE, SHEET); recipes add TBSP, TSP, CUP, PINCH, TO_TASTE. The backend picks the value per ingredient |
 

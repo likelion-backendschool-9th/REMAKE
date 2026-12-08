@@ -59,4 +59,10 @@ class NotificationMessagesTest {
 		assertThatThrownBy(() -> NotificationMessages.expired(0))
 				.isInstanceOf(IllegalArgumentException.class);
 	}
+
+	@Test
+	void 저장하지_않은_레시피_만료_문구에_개수가_들어간다() {
+		assertThat(NotificationMessages.recipeExpiring(2))
+				.isEqualTo("저장하지 않은 레시피 2개가 내일 사라져요. 필요한 레시피는 저장해 주세요");
+	}
 }

@@ -169,7 +169,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 
 | ID | Name | Source | Priority | Properties | Metrics | Publisher (API no.) | Owner |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| E66 | `notification_sent` | SERVER | P0 | notification_type, batch_count | M06 | job: expiry notifications; expiry-soon created right after an ingredient save (#621, `batch_count` 1; `is_seed` true for the test-account fridge seed); meal-plan generation job end | 이상호 |
+| E66 | `notification_sent` | SERVER | P0 | notification_type, batch_count | M06 | job: expiry notifications (including `recipe_expiring` #683); expiry-soon created right after an ingredient save (#621, `batch_count` 1; `is_seed` true for the test-account fridge seed); meal-plan generation job end | 이상호 |
 | E67 | `notification_banner_clicked` | CLIENT | P0 | unread_count | M06, M15 | 56 (frontend) | frontend (assigned by 이준호) |
 | E68 | `notification_list_viewed` | CLIENT | P1 | unread_count | M06 | 56 (frontend) | frontend (assigned by 이준호) |
 
@@ -274,7 +274,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | `deleted_count` | number | >= 1; cart rows deleted, not grouped lines on the cart screen | E65 |
 | `was_select_all` | boolean | true / false | E65, E82 |
 | `moved_count` | number | >= 1 | E82 |
-| `notification_type` | string | expiry_soon / expired / meal_plan_completed / meal_plan_failed | E66 |
+| `notification_type` | string | expiry_soon / expired / meal_plan_completed / meal_plan_failed / recipe_expiring | E66 |
 | `batch_count` | number | >= 1 | E66 |
 | `unread_count` | number | >= 0 | E67, E68 |
 | `ranking_view` | string | top3 / full | E69 |

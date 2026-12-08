@@ -8,7 +8,7 @@ import com.remake.notification.application.port.in.RunExpiryNotificationBatchUse
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-/** 매일 오전 9시(한국 시간) 소비기한 알림 배치. */
+/** 매일 오전 9시(한국 시간) 소비기한·저장하지 않은 레시피 만료 전날 알림 배치. */
 @Slf4j
 @Component
 @RequiredArgsConstructor

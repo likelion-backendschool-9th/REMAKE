@@ -2234,7 +2234,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             /** @enum {string} */
-            type: "EXPIRY_SOON" | "EXPIRED" | "MEAL_PLAN_COMPLETED" | "MEAL_PLAN_FAILED";
+            type: "EXPIRY_SOON" | "EXPIRED" | "MEAL_PLAN_COMPLETED" | "MEAL_PLAN_FAILED" | "RECIPE_EXPIRING";
             message: string;
             /**
              * Format: int64
@@ -2251,7 +2251,7 @@ export interface components {
             latestId?: number | null;
             latestMessage?: string | null;
             /** @enum {string|null} */
-            latestType?: "EXPIRY_SOON" | "EXPIRED" | "MEAL_PLAN_COMPLETED" | "MEAL_PLAN_FAILED" | null;
+            latestType?: "EXPIRY_SOON" | "EXPIRED" | "MEAL_PLAN_COMPLETED" | "MEAL_PLAN_FAILED" | "RECIPE_EXPIRING" | null;
             /**
              * Format: int64
              * @description MEAL_PLAN_COMPLETED·MEAL_PLAN_FAILED일 때만. 그 외 null

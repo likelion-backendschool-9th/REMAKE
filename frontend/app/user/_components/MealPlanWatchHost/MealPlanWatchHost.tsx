@@ -20,7 +20,13 @@ import { usageQuotaKeys } from "@/lib/queries/usage-quotas";
 
 type Summary = {
   latestId?: number | null;
-  latestType?: "EXPIRY_SOON" | "EXPIRED" | "MEAL_PLAN_COMPLETED" | "MEAL_PLAN_FAILED" | null;
+  latestType?:
+    | "EXPIRY_SOON"
+    | "EXPIRED"
+    | "MEAL_PLAN_COMPLETED"
+    | "MEAL_PLAN_FAILED"
+    | "RECIPE_EXPIRING"
+    | null;
   latestMealPlanId?: number | null;
 };
 
