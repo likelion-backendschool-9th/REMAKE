@@ -9,10 +9,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -20,11 +18,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.remake.global.web.LoginUserIdArgumentResolver;
-import com.remake.mealplan.application.port.out.GeneratedMealSlot;
-import com.remake.mealplan.application.port.out.MealPlanAiRequest;
-import com.remake.mealplan.domain.MealType;
-import com.remake.mealplan.domain.SlotIngredient;
-import com.remake.recipe.domain.RecipeUnit;
+import com.remake.mealplan.application.port.out.MealStepsAiPort.MealSteps;
+import com.remake.mealplan.application.port.out.MealStepsAiPort.MealStepsRequest;
 import com.remake.support.IntegrationTestSupport;
 
 // API 40 날짜별 끼니. 기본 시각 2026-03-04 10:00(서울).
@@ -156,19 +151,14 @@ class MealPlanDayApiTest extends IntegrationTestSupport {
 	@Test
 	void 생성한_식단표를_하루_조회로_열고_그_칸에서_요리하면_요리_완료로_보인다() throws Exception {
 		Long userId = createUser();
-		Long fridgeId = fridgeGrams(userId, "대파", 1000);
-		given(mealPlanAiAdapter.generate(any())).willAnswer(invocation -> {
-			MealPlanAiRequest request = invocation.getArgument(0);
-			List<GeneratedMealSlot> slots = new ArrayList<>();
-			for (LocalDate date : request.schedule().dates()) {
-				for (MealType mealType : request.schedule().mealTypesOn(date)) {
-					slots.add(new GeneratedMealSlot(date, mealType, "대파 볶음 " + date, 15, null, CoreSides.with(
-							new SlotIngredient(fridgeId, "대파", BigDecimal.valueOf(100), RecipeUnit.G),
-							new SlotIngredient(null, "간장", BigDecimal.ONE, RecipeUnit.TBSP)),
-							List.of("대파를 썬다", "볶는다")));
-				}
-			}
-			return slots;
+		// 요리는 실제 요리 목록에서 서버가 고르고 조리법만 가짜다(#707). 돼지고기 하나면 저녁 후보가 있다
+		fridgeItem(userId, "돼지고기", "MEAT", 5000);
+		given(mealPlanAiAdapter.writePlan(any())).willAnswer(invocation -> {
+			MealStepsRequest request = invocation.getArgument(0);
+			return request.slots().stream()
+					.map(slot -> new MealSteps(slot.date(), slot.mealType(), "밥과 곁들인다.",
+							List.of("재료를 손질한다.", "익힌다."), List.of()))
+					.toList();
 		});
 
 		mockMvc.perform(post("/api/v1/user/meal-plans/generate")
@@ -180,23 +170,24 @@ class MealPlanDayApiTest extends IntegrationTestSupport {
 				.andExpect(status().isAccepted());
 		awaitMealPlanJobs();
 
-		day(userId, TODAY.toString())
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.slots[0].mealType").value("DINNER"))
-				.andExpect(jsonPath("$.slots[0].title").value("대파 볶음 " + TODAY))
-				.andExpect(jsonPath("$.slots[0].ingredientSummary").value("대파 · 간장 · 표고버섯"))
-				.andExpect(jsonPath("$.slots[0].cooked").value(false));
 		Long slotId = jdbcTemplate.queryForObject("""
 				SELECT s.id FROM meal_plan_slots s JOIN meal_plans p ON p.id = s.meal_plan_id
 				WHERE p.user_id = ? AND s.slot_date = ?
 				""", Long.class, userId, TODAY);
 		Long recipeId = jdbcTemplate.queryForObject("SELECT recipe_id FROM meal_plan_slots WHERE id = ?", Long.class,
 				slotId);
+		String title = jdbcTemplate.queryForObject("SELECT title FROM recipes WHERE id = ?", String.class, recipeId);
+		day(userId, TODAY.toString())
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.slots[0].mealType").value("DINNER"))
+				.andExpect(jsonPath("$.slots[0].title").value(title))
+				.andExpect(jsonPath("$.slots[0].ingredientSummary").isNotEmpty())
+				.andExpect(jsonPath("$.slots[0].cooked").value(false));
 
 		mockMvc.perform(get("/api/v1/user/recipes/" + recipeId)
 						.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, userId))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.title").value("대파 볶음 " + TODAY));
+				.andExpect(jsonPath("$.title").value(title));
 		mockMvc.perform(post("/api/v1/user/recipes/" + recipeId + "/cook")
 						.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, userId)
 						.contentType(MediaType.APPLICATION_JSON)
@@ -208,13 +199,13 @@ class MealPlanDayApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.slots[0].cooked").value(true));
 	}
 
-	private Long fridgeGrams(Long userId, String name, int grams) {
+	private Long fridgeItem(Long userId, String name, String categoryCode, int grams) {
 		LocalDateTime now = LocalDateTime.now(clock);
 		return jdbcTemplate.queryForObject("""
 				INSERT INTO ingredients (user_id, category_id, name, storage, expiration_date, amount, initial_amount,
 				                         unit, price, created_at, updated_at)
 				VALUES (?, ?, ?, 'FRIDGE', ?, ?, ?, 'G', NULL, ?, ?)
 				RETURNING id
-				""", Long.class, userId, categoryId(CoreSides.MAIN_CATEGORY), name, TODAY.plusDays(30), grams, grams, now, now);
+				""", Long.class, userId, categoryId(categoryCode), name, TODAY.plusDays(30), grams, grams, now, now);
 	}
 }

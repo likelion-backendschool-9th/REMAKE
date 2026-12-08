@@ -160,7 +160,8 @@ public abstract class IntegrationTestSupport {
 	@MockitoBean
 	protected GeminiRecipeAdapter geminiRecipeAdapter;
 
-	// 식단표 AI. 실제 Gemini를 부르지 않는다. 테스트마다 만들 칸·예외를 stub한다. stub하지 않으면 빈 목록(칸 빠짐 = AI_INVALID_RESPONSE)이다.
+	// 식단표 조리법 AI(#707). 실제 Gemini를 부르지 않는다. 테스트마다 writePlan·writeSlot의 조리법·예외를 stub한다.
+	// stub하지 않으면 빈 목록(모든 칸이 빠짐 → 다시 물어도 빠져 AI_INVALID_RESPONSE)이다. 요리는 실제 요리 목록에서 서버가 고른다.
 	@MockitoBean
 	protected GeminiMealPlanAdapter mealPlanAiAdapter;
 
