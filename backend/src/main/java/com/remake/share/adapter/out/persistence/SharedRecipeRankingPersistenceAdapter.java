@@ -41,10 +41,10 @@ class SharedRecipeRankingPersistenceAdapter implements LoadSharedRecipeRankingPo
 				WHERE weekly_save_count > 0
 			)
 			""".formatted(POPULAR_ORDER);
-	// 제목·검색어 양쪽의 POSIX 공백(스페이스·탭·줄바꿈 등)과 전각 공백을 무시한다.
+	// 제목·검색어 양쪽의 POSIX 공백(스페이스·탭·줄바꿈 등)과 전각 공백·NBSP를 무시한다.
 	// 모든 목록/count가 같은 조건을 쓰며 %, _ 등은 strpos로 문자 그대로 비교한다.
-	private static final String SEARCH = "strpos(regexp_replace(lower(title), '[[:space:]\u3000]', '', 'g'), "
-			+ "regexp_replace(lower(:query), '[[:space:]\u3000]', '', 'g')) > 0";
+	private static final String SEARCH = "strpos(regexp_replace(lower(title), '[[:space:]\u3000\u00a0]', '', 'g'), "
+			+ "regexp_replace(lower(:query), '[[:space:]\u3000\u00a0]', '', 'g')) > 0";
 	private final NamedParameterJdbcTemplate jdbc;
 
 	@Override

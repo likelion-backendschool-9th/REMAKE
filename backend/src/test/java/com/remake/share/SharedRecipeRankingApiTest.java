@@ -202,11 +202,11 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 띄어쓰기와_탭_줄바꿈_전각공백을_무시하고_offset_검색과_건수를_일치시킨다() throws Exception {
+	void 띄어쓰기와_탭_줄바꿈_전각공백_NBSP를_무시하고_offset_검색과_건수를_일치시킨다() throws Exception {
 		Long other = post("다른 요리", monday);
 		Long spaced = post("두부 찌개", monday.plusMinutes(1));
 		Long compact = post("두부찌개", monday.plusMinutes(2));
-		Long unranked = post("두부\t\u3000찌개", monday.plusMinutes(3));
+		Long unranked = post("두부\t\u3000\u00a0찌개", monday.plusMinutes(3));
 		for (Long id : List.of(other, spaced, compact)) { save(id, reader, now); }
 		Long hidden = post("두부 찌개 숨김", monday);
 		jdbcTemplate.update("UPDATE shared_recipes SET status='HIDDEN', hidden_at=? WHERE id=?", now, hidden);
@@ -215,7 +215,7 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 
 		for (String sort : List.of("popular", "latest")) {
 			var expected = "popular".equals(sort) ? List.of(spaced, compact, unranked) : List.of(unranked, compact, spaced);
-			for (String query : List.of("두부찌개", "두부 찌개", "  두부  찌개  ", "두부\t찌개", "두부\n찌개", "두부\u3000찌개")) {
+			for (String query : List.of("두부찌개", "두부 찌개", "  두부  찌개  ", "두부\t찌개", "두부\n찌개", "두부\u3000찌개", "두부\u00a0찌개", "\u00a0두부찌개\u00a0")) {
 				for (int page = 0; page < expected.size(); page++) {
 					var result = request(get(ROOT + "/ranking").param("sort", sort).param("q", query)
 							.param("size", "1").param("page", Integer.toString(page)))
@@ -243,11 +243,11 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 		Long second = post("두부찌개", monday.plusMinutes(1));
 		save(first, reader, now);
 		save(second, reader, now);
-		Long older = post("두부\t찌개", monday.plusMinutes(2));
+		Long older = post("두부\t\u00a0찌개", monday.plusMinutes(2));
 		Long newer = post("두부\u3000찌개", monday.plusMinutes(3));
 		post("검색 밖", monday.plusMinutes(4));
 		for (String sort : List.of("popular", "latest")) {
-			for (String query : List.of("두부찌개", "두부 찌개")) {
+			for (String query : List.of("두부찌개", "두부 찌개", "두부\u00a0찌개")) {
 				var expected = "popular".equals(sort) ? List.of(first, second, newer, older) : List.of(newer, older, second, first);
 				String cursor = "";
 				for (int page = 0; page < expected.size(); page++) {
@@ -282,7 +282,7 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 		post("다른 요리", monday.plusMinutes(1));
 		for (String sort : List.of("popular", "latest")) {
 			for (String cursor : List.of("offset", "")) {
-				for (String query : List.of("", " \t\n\r\f\u000b\u3000 ")) {
+				for (String query : List.of("", "\u00a0", " \t\n\r\f\u000b\u3000\u00a0 ")) {
 					var builder = get(ROOT + "/ranking").param("sort", sort).param("q", query);
 					if (cursor.isEmpty()) { builder.param("cursor", ""); }
 					request(builder).andExpect(jsonPath("$.content.length()").value(2))
