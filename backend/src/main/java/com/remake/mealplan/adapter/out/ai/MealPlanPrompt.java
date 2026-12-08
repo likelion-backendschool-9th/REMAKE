@@ -41,7 +41,7 @@ final class MealPlanPrompt {
 	/** 다이어트: 1인분 설탕·물엿(작은술 안팎) */
 	static final int DIET_SUGAR_TSP_PER_SERVING = 1;
 	/**
-	 * 다이어트: 밥 1인분 쌀(g). 쌀 0.3컵(60ml × 0.8g/ml ≈ 48g)을 반올림한 값. 지시만 한다.
+	 * 다이어트: 밥 1인분 쌀(g). 생쌀 0.3컵(약 48g)을 반올림한 값. 지시만 한다.
 	 * PR #665 리뷰(A5): 서버가 쌀 줄만 줄이면 AI가 쌀 양에 맞춰 정한 물(재료 줄과 조리 단계 모두)과 비율이 깨져서 줄이지 않는다.
 	 */
 	static final int DIET_RICE_G_PER_SERVING = 50;

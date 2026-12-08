@@ -1064,7 +1064,6 @@ V48. Internal reference data: one "grams per ml" value per catalog ingredient, d
 
 - Values are inserted and changed only by new Flyway migrations. No version column, no time columns (reference data). Cart amounts that were already saved do not change when a value changes.
 - First values (V48): 고춧가루 0.5, 다진마늘 0.8. Sources: the #588 comment table (average of public measuring tables, 15 ml tablespoon).
-- V51 (meal-plan owner's proposal, 12/7): 쌀, 현미, 찹쌀, 흑미, 잡곡 0.8 (one 200 ml cup of raw rice is about 160 g; the same value for all five grains). The catalog stores these grains in KG while recipes write rice in CUP, so without a value the meal-plan ledger counted the whole fridge rice as used by the first rice dish and stopped the plan at the second one; cook deduction could not subtract a cup from KG either.
 - Lookup: `GetIngredientVolumeWeightUseCase` (ingredient feature) finds the value by a name equal to a catalog name (stripped; no partial or similar match). No row means no conversion. Conversion rules: `UnitConversion.convertWithGramsPerMl` ([`backend-convention.md`](backend-convention.md)).
 
 ## Relationships

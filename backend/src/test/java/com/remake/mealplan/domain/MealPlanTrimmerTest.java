@@ -146,28 +146,6 @@ class MealPlanTrimmerTest {
 	}
 
 	@Test
-	void 냉장고_쌀이_KG이고_레시피가_컵이면_g_ml로_바꿔_한_끼분만_뺀다() {
-		// V51(12-07): 사전의 쌀은 KG, 레시피는 "쌀 1컵". g/ml 0.8이면 1컵 = 200ml × 0.8 = 160g이라 쌀 10KG로 3일 모두 된다.
-		// g/ml이 없으면 첫 밥요리가 쌀 전체를 쓴 것으로 봐서 두 번째 밥요리에서 잘렸다(12-07 로컬 실측).
-		Set<MealType> meals = EnumSet.of(MealType.LUNCH);
-		FridgeStock rice = new FridgeStock(ONION, "쌀", BigDecimal.TEN, IngredientUnit.KG, FAR,
-				IngredientCategoryCode.GRAIN);
-		List<PlannedSlot> slots = new ArrayList<>();
-		for (int day = 1; day <= 3; day++) {
-			slots.add(slot(day, MealType.LUNCH, fridge(PORK, "100", RecipeUnit.G), fridge(ONION, "1", RecipeUnit.CUP)));
-		}
-
-		TrimResult withGramsPerMl = MealPlanTrimmer.trim(schedule(3, meals), slots,
-				ledger(List.of(stock(PORK, "1000", IngredientUnit.G), rice.withGramsPerMl(new BigDecimal("0.8")))));
-		TrimResult without = MealPlanTrimmer.trim(schedule(3, meals), slots,
-				ledger(List.of(stock(PORK, "1000", IngredientUnit.G), rice)));
-
-		assertThat(withGramsPerMl.generatedDays()).isEqualTo(3);
-		assertThat(withGramsPerMl.stop()).isEqualTo(TrimResult.Stop.COMPLETE);
-		assertThat(without.generatedDays()).isEqualTo(1);
-	}
-
-	@Test
 	void g_ml이_있는_양념은_큰술을_g으로_바꿔_남은_양으로_자른다() {
 		// #610: 냉장고 고춧가루 40g(양념, g/ml 0.5), 끼니마다 2큰술 = 30ml × 0.5 = 15g → 2일까지.
 		// g/ml이 없으면 바꿀 수 없는 양념이라 양을 세지 않고 3일 모두 만든다(12-04 E4).
