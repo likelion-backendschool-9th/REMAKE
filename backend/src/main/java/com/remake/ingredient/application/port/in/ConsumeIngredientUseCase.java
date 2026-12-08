@@ -1,8 +1,8 @@
 package com.remake.ingredient.application.port.in;
 
 /**
- * 재료 사용·폐기. 냉장고의 "사용했어요/버렸어요"와 요리 후 재료 차감(#77)이 같이 쓴다.
- * 호출한 쪽의 트랜잭션에 합류하므로 요리 후 차감과 함께 성공하거나 함께 롤백된다.
+ * 원본 재료 행 하나의 사용·폐기. 냉장고 화면과 요리 후 차감은 목록 묶음 단위인 ConsumeIngredientGroupUseCase를 쓰고(#614),
+ * 묶음 소비가 원본마다 이 규칙(차감·삭제·기록·금액)을 따른다. 호출한 쪽의 트랜잭션에 합류한다.
  * ingredient_used·ingredient_discarded 이벤트는 이 경계에서만 발행한다(호출한 쪽은 다시 발행하지 않는다).
  */
 public interface ConsumeIngredientUseCase {
