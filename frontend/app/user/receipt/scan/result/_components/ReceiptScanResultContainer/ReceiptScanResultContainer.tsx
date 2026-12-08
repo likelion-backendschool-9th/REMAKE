@@ -8,14 +8,16 @@ import { ResultState } from "@/components/ResultState/ResultState";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { useHasTestSession } from "@/hooks/useHasTestSession";
 import { useScreen } from "@/hooks/useScreen";
-import { getErrorMessage } from "@/lib/error-messages";
 
 import { useScanCapture } from "../../../_lib/capture";
 import { SCAN_PATH } from "../../../_lib/scan";
 import { useReceiptScan } from "../../../_lib/scan-state";
 import { ReceiptResultContainer } from "../ReceiptResultContainer/ReceiptResultContainer";
+import { ReceiptScanFailure } from "../ReceiptScanFailure/ReceiptScanFailure";
 
 import styles from "./ReceiptScanResultContainer.module.css";
+
+const RECEIPTS_PATH = "/user/receipt/receipts";
 
 /** 실제 경로의 OCR 요청·로딩·실패 연결. 마크업 미리보기는 기존 ReceiptResultContainer를 쓴다. */
 export function ReceiptScanResultContainer() {
@@ -50,17 +52,20 @@ export function ReceiptScanResultContainer() {
       />
     );
 
-  const retake = isTesting ? (
-    <Button onClick={() => router.replace("/user/receipt/receipts")}>영수증 목록으로</Button>
-  ) : (
-    <Button onClick={() => router.replace(SCAN_PATH)}>영수증 다시 찍기</Button>
-  );
+  const backToList = () => router.replace(RECEIPTS_PATH);
+  const retakeAction = isTesting
+    ? { label: "영수증 목록으로", onClick: backToList }
+    : { label: "영수증 다시 찍기", onClick: () => router.replace(SCAN_PATH) };
+
+  // 피그마 p3.3-요청 실패: 실패 이유(code)마다 문구가 다르다
+  if (capture && scan.status === "error")
+    return <ReceiptScanFailure error={scan.error} action={retakeAction} onBack={backToList} />;
 
   return (
     <>
-      <SubHeader title="영수증" onBack={() => router.replace("/user/receipt/receipts")} />
+      <SubHeader title="영수증" onBack={backToList} />
       <main className={styles.main}>
-        {!capture ? (
+        {!capture && (
           <ResultState
             variant="info"
             title="영수증 사진을 선택해 주세요"
@@ -69,11 +74,9 @@ export function ReceiptScanResultContainer() {
                 ? "영수증 목록에서 영수증을 다시 첨부해 주세요."
                 : "사진을 찍거나 앨범에서 골라 주세요."
             }
-            action={retake}
+            action={<Button onClick={retakeAction.onClick}>{retakeAction.label}</Button>}
           />
-        ) : scan.status === "error" ? (
-          <ResultState variant="error" title={getErrorMessage(scan.error)} action={retake} />
-        ) : null}
+        )}
       </main>
     </>
   );
