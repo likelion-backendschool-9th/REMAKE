@@ -1135,6 +1135,7 @@ V48. 사전 재료마다 "1ml에 몇 g"(g/ml) 값 하나를 두는 내부 기준
 | 화면 | 값 | 계산 원본 |
 |---|---|---|
 | p2 냉장고 | 재료 N개, 위험·임박·여유 개수, D-day 배지 | ingredients.expiration_date로 계산 |
+| p2 냉장고 | 같은 재료·같은 소비기한의 목록 한 줄과 합친 양(#614) | ingredients 행을 user_id·name·category_id·storage·unit·expiration_date로 묶어 계산. 행 자체는 합치지 않음 |
 | p3 영수증 | 월 합계, 주차 합계, 영수증별 금액·"식재료 N개" | receipt_items.price 합계·개수(receipts.purchased_on 기준) |
 | p3 영수증 | "내 평균보다 N원 더 썼어요" | 최근 6개월 월 합계 평균과 비교 |
 | p3.4 소비 패턴 | 이번 달 지출, 평균 대비, 카테고리 비율, 날짜별 금액·품목 | receipt_items + 영수증 없이 추가한 재료(ingredients.receipt_item_id가 비고 price가 있는 것, 등록일 기준). 가격이 비면 냉장고에만 들어간 것으로 봄(ERD 답 3) |

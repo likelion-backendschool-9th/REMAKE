@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -18,6 +19,7 @@ import com.remake.event.domain.Screen;
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.ingredient.application.port.in.ConsumeIngredientCommand;
+import com.remake.ingredient.application.port.in.ConsumeIngredientGroupUseCase;
 import com.remake.ingredient.application.port.in.ConsumeIngredientResult;
 import com.remake.ingredient.application.port.in.ConsumeIngredientUseCase;
 import com.remake.ingredient.application.port.out.DeleteIngredientPort;
@@ -29,6 +31,7 @@ import com.remake.ingredient.domain.ConsumeVia;
 import com.remake.ingredient.domain.ExpiryPolicy;
 import com.remake.ingredient.domain.Ingredient;
 import com.remake.ingredient.domain.IngredientCategory;
+import com.remake.ingredient.domain.IngredientGroupKey;
 import com.remake.ingredient.domain.IngredientLog;
 import com.remake.ingredient.domain.IngredientLogType;
 import com.remake.ingredient.domain.InsufficientAmountException;
@@ -43,7 +46,7 @@ import lombok.RequiredArgsConstructor;
  */
 @Service
 @RequiredArgsConstructor
-public class IngredientConsumeService implements ConsumeIngredientUseCase {
+public class IngredientConsumeService implements ConsumeIngredientUseCase, ConsumeIngredientGroupUseCase {
 
 	private final LoadIngredientPort loadIngredientPort;
 	private final LoadIngredientCategoryPort loadIngredientCategoryPort;
@@ -80,7 +83,8 @@ public class IngredientConsumeService implements ConsumeIngredientUseCase {
 			}
 			saveIngredientLogPort.save(new IngredientLog(null, ingredient.userId(), deleted ? null : ingredient.id(),
 					ingredient.categoryId(), command.type(), ingredient.name(), amount, ingredient.unit(), costAmount));
-			trackEvent(command, ingredient, dDay, costAmount);
+			trackEvent(command, ingredient.userId(), ingredient.categoryId(), dDay,
+					usedRatio(amount, ingredient.initialAmount()), costAmount);
 			return new ConsumeIngredientResult(ingredient.amount(), deleted, costAmount);
 		// 아래 예외는 IllegalArgumentException의 하위 클래스라 반드시 IllegalArgumentException보다 먼저 잡는다(순서가 바뀌면 INVALID_INPUT이 된다).
 		} catch (InsufficientAmountException e) {
@@ -91,31 +95,99 @@ public class IngredientConsumeService implements ConsumeIngredientUseCase {
 		}
 	}
 
+	@Override
+	@Transactional
+	public ConsumeIngredientResult consumeIngredientGroup(ConsumeIngredientCommand command) {
+		if (command == null || command.type() == null || command.via() == null) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT, "사용 또는 폐기를 선택해야 합니다.");
+		}
+		if (command.via() == ConsumeVia.COOK && command.type() != IngredientLogType.USED) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT, "요리 후 차감은 사용 기록만 남길 수 있습니다.");
+		}
+		// 묶음 기준을 알려고 먼저 잠그지 않고 읽는다. 잠금은 아래에서 묶음 전체를 id 순으로 한 번에 건다.
+		Ingredient target = loadIngredientPort.loadByIdAndUserId(command.ingredientId(), command.userId())
+				.orElseThrow(() -> new BusinessException(ErrorCode.INGREDIENT_NOT_FOUND));
+		List<Ingredient> group = loadIngredientPort.loadGroupForUpdate(IngredientGroupKey.of(target));
+		// 원본이 하나뿐이거나, 읽은 사이에 이 재료가 고쳐지거나 지워져 묶음에서 빠졌으면 이 재료 하나로 처리한다(지워졌으면 404).
+		if (group.size() <= 1 || group.stream().noneMatch(i -> i.id().equals(target.id()))) {
+			return consumeIngredient(command);
+		}
+		BigDecimal amount = command.amount();
+		BigDecimal total = group.stream().map(Ingredient::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+		try {
+			Ingredient.requireValidAmount(amount);
+		} catch (IllegalArgumentException e) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT, e.getMessage());
+		}
+		if (amount.compareTo(total) > 0) {
+			throw new BusinessException(ErrorCode.INSUFFICIENT_QUANTITY, ErrorCode.INSUFFICIENT_QUANTITY.getMessage(),
+					Map.of("remaining", total));
+		}
+		long dDay = ExpiryPolicy.dDay(target.expirationDate(), LocalDate.now(clock));
+		BigDecimal initialTotal = group.stream().map(Ingredient::initialAmount)
+				.reduce(BigDecimal.ZERO, BigDecimal::add);
+		BigDecimal left = amount;
+		BigDecimal remaining = BigDecimal.ZERO;
+		Long costTotal = null;
+		boolean allDeleted = true;
+		// 먼저 등록된 행부터 뺀다. 기록과 버린 금액은 행마다 그 행의 가격·처음 양으로 남긴다.
+		for (Ingredient ingredient : group) {
+			BigDecimal take = left.min(ingredient.amount());
+			if (take.signum() > 0) {
+				ingredient.consume(take);
+				left = left.subtract(take);
+				Long cost = command.type() == IngredientLogType.DISCARDED ? ingredient.proportionalCost(take) : null;
+				if (cost != null) {
+					costTotal = costTotal == null ? cost : costTotal + cost;
+				}
+				boolean deleted = ingredient.isEmpty();
+				if (deleted) {
+					deleteIngredientPort.deleteById(ingredient.id());
+				} else {
+					saveIngredientPort.save(ingredient);
+				}
+				saveIngredientLogPort.save(new IngredientLog(null, ingredient.userId(),
+						deleted ? null : ingredient.id(), ingredient.categoryId(), command.type(), ingredient.name(),
+						take, ingredient.unit(), cost));
+			}
+			remaining = remaining.add(ingredient.amount());
+			allDeleted &= ingredient.isEmpty();
+		}
+		trackEvent(command, target.userId(), target.categoryId(), dDay, usedRatio(amount, initialTotal), costTotal);
+		return new ConsumeIngredientResult(remaining, allDeleted, costTotal);
+	}
+
+	/** 이번에 뺀 양이 처음 양에서 차지하는 비율(0~1, 소수 둘째 자리). 묶음이면 원본 처음 양의 합을 기준으로 한다 */
+	private static double usedRatio(BigDecimal amount, BigDecimal initialAmount) {
+		return amount.divide(initialAmount, 2, RoundingMode.HALF_UP).doubleValue();
+	}
+
 	/**
 	 * 개인정보·자유 입력 없이 코드 값과 숫자만 넣는다(이름은 넣지 않는다).
 	 * used_ratio는 이번에 뺀 양이 처음 양에서 차지하는 비율(0~1, 소수 둘째 자리)이다.
 	 * use_via는 요리 후 차감이면 cook, 냉장고에서 직접 기록하면 manual이다(이벤트 정의서 값, 사용 이벤트에만 있다).
 	 * expiry_status는 정의서대로 danger/soon/ok 소문자이다(냉장고 목록 응답의 status는 대문자 그대로).
 	 */
-	private void trackEvent(ConsumeIngredientCommand command, Ingredient saved, long dDay, Long costAmount) {
-		IngredientCategory category = loadIngredientCategoryPort.loadById(saved.categoryId())
+	private void trackEvent(ConsumeIngredientCommand command, Long userId, Long categoryId, long dDay,
+			double usedRatio, Long costAmount) {
+		IngredientCategory category = loadIngredientCategoryPort.loadById(categoryId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.INGREDIENT_CATEGORY_NOT_FOUND));
 		Map<String, Object> properties = new HashMap<>();
 		properties.put("category_code", category.code().name());
 		properties.put("expiry_status", ExpiryPolicy.statusOf(dDay).name().toLowerCase(Locale.ROOT));
-		properties.put("used_ratio", command.amount().divide(saved.initialAmount(), 2, RoundingMode.HALF_UP).doubleValue());
+		properties.put("used_ratio", usedRatio);
 		if (command.type() == IngredientLogType.USED) {
 			properties.put("use_via", command.via() == ConsumeVia.COOK ? "cook" : "manual");
 			eventTracker.track(EventName.INGREDIENT_USED,
 					command.via() == ConsumeVia.COOK ? Screen.COOK_DEDUCT : Screen.FRIDGE_LIST, properties,
-					EventTrackCommand.ofUser(saved.userId()));
+					EventTrackCommand.ofUser(userId));
 		} else {
 			properties.put("has_price", costAmount != null);
 			if (costAmount != null) {
 				properties.put("cost_amount", costAmount);
 			}
 			eventTracker.track(EventName.INGREDIENT_DISCARDED, Screen.FRIDGE_LIST, properties,
-					EventTrackCommand.ofUser(saved.userId()));
+					EventTrackCommand.ofUser(userId));
 		}
 	}
 }

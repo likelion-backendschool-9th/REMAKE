@@ -30,6 +30,7 @@ import com.remake.mealplan.domain.AllergenIngredients;
 import com.remake.mealplan.domain.FridgeStock;
 import com.remake.mealplan.domain.MealPlan;
 import com.remake.mealplan.domain.MealPlanCoreIngredients;
+import com.remake.mealplan.domain.MealPlanMainAssignment;
 import com.remake.mealplan.domain.MealPlanMainPortion;
 import com.remake.mealplan.domain.MealPlanSlot;
 import com.remake.mealplan.domain.MealPlanStatus;
@@ -198,12 +199,23 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 			throw new NoIngredientsException();
 		}
 
+		// 칸마다 주재료를 서버가 정한다(D4). 다시 부를 때도 같은 배정을 쓴다. 로그에는 칸·날 수만 남긴다(재료 이름 없음)
+		MealPlanMainAssignment.Result mainAssignment = MealPlanMainAssignment.assign(schedule, available,
+				plan.servings(), plan.purpose());
+		log.info("식단표 주재료 배정 mealPlanId={} slots={} days={}/{}", plan.id(), mainAssignment.slots().size(),
+				mainAssignment.days(), job.maxDays());
+		// 첫날부터 주재료를 못 채우면 모든 칸이 noMainLeft라 AI는 칸을 건너뛰고, 채워 보내도 끼니 검사(주재료 없는 칸)에 걸려
+		// 0일이 된다. 결과가 정해져 있으므로 AI를 부르지 않고 바로 재료 부족으로 끝낸다(PR #665 리뷰: 16~27초 기다린 뒤 실패를 봄)
+		if (mainAssignment.applied() && mainAssignment.days() == 0) {
+			throw new NoIngredientsException();
+		}
 		// 참고 레시피(#576): 공개 공유 레시피 가운데 냉장고 재료와 겹치는 것. 다시 부를 때도 같은 목록을 쓴다
 		MealPlanAiRequest aiRequest = new MealPlanAiRequest(plan.purpose(), plan.servings(), schedule, available,
-				excludedAllergens,
-				referenceRecipeFinder.find(available, AllergenIngredients.of(excludedAllergens), plan.id()));
-		TrimmedPlan chosen = trim(schedule, generateWithRetry(job, schedule, aiRequest), fridge, ledger,
-				plan.servings(), job.mealPlanId());
+				excludedAllergens, List.of(), List.of(),
+				referenceRecipeFinder.find(available, AllergenIngredients.of(excludedAllergens), plan.id()),
+				mainAssignment);
+		TrimmedPlan chosen = trim(schedule, generateWithRetry(job, schedule, aiRequest), fridge, ledger, aiRequest,
+				job.mealPlanId());
 		if (shouldRetryShort(job, chosen)) {
 			chosen = longerAfterShortRetry(job, schedule, aiRequest, fridge, ledger, chosen);
 		}
@@ -228,11 +240,19 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 	 * 냉장고 연결을 고치고 끼니 기준(주재료 n인분·재료 3가지)을 못 지킨 칸을 "못 만듦"으로 바꾼 뒤(skipIncompleteSlots), 재고로
 	 * 만들 수 있는 날까지 자른다. 장부는 바뀌지 않는다. 처음 결과와 다시 만든 결과에 똑같이 써서, 양을 줄이거나 재료 하나로 길게
 	 * 만든 결과가 더 긴 쪽으로 뽑히지 않게 한다.
+	 * <p>
+	 * 냉장고 연결을 고친 뒤 서버가 정한 주재료 줄이 배정량보다 많으면 배정량으로 줄인다(D4, MealPlanMainAssignment.Result.limitMain).
+	 * 시제품에서 AI가 배정량보다 조금 더 써서(두부 0.6 → 0.7모) 같은 주재료를 받은 다음 칸이 모자랐다.
 	 */
 	private static TrimmedPlan trim(MealSchedule schedule, List<GeneratedMealSlot> checked, List<FridgeStock> fridge,
-			StockLedger ledger, int servings, Long mealPlanId) {
+			StockLedger ledger, MealPlanAiRequest aiRequest, Long mealPlanId) {
+		// 인분·주재료 배정은 aiRequest 한 곳에서 읽는다(PR #665 리뷰 B4: 처음 생성과 다시 만들기가 따로 넘기던 것)
+		int servings = aiRequest.servings();
+		MealPlanMainAssignment.Result mainAssignment = aiRequest.mainAssignment();
+		Map<Long, FridgeStock> fridgeById = FridgeStock.byId(fridge);
 		List<GeneratedMealSlot> normalized = checked.stream()
-				.map(slot -> MealPlanStockReader.normalizeFridgeLinks(slot, fridge))
+				.map(slot -> MealPlanStockReader.normalizeFridgeLinks(slot, fridge, servings))
+				.map(slot -> slot.withIngredients(mainAssignment.limitMain(slot.key(), slot.ingredients(), fridgeById)))
 				.toList();
 		List<GeneratedMealSlot> generated = skipIncompleteSlots(normalized, fridge, servings, mealPlanId);
 		TrimResult trim = MealPlanTrimmer.trim(schedule,
@@ -310,7 +330,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 		try {
 			TrimmedPlan second = trim(schedule,
 					check(schedule, aiRequest, generateMealPlanAiPort.generateOnce(aiRequest), job.mealPlanId()), fridge,
-					ledger, aiRequest.servings(), job.mealPlanId());
+					ledger, aiRequest, job.mealPlanId());
 			int secondDays = second.trim().generatedDays();
 			log.info("식단표 다시 만들기 결과 mealPlanId={} days={}→{}", job.mealPlanId(), firstDays, secondDays);
 			return secondDays > firstDays ? second : first;
@@ -338,8 +358,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 	 */
 	static List<GeneratedMealSlot> skipIncompleteSlots(List<GeneratedMealSlot> slots, List<FridgeStock> fridge,
 			int servings, Long mealPlanId) {
-		Map<Long, FridgeStock> fridgeById = fridge.stream()
-				.collect(Collectors.toMap(FridgeStock::ingredientId, Function.identity(), (first, second) -> first));
+		Map<Long, FridgeStock> fridgeById = FridgeStock.byId(fridge);
 		List<String> thin = new ArrayList<>();
 		List<String> few = new ArrayList<>();
 		List<GeneratedMealSlot> result = new ArrayList<>(slots.size());
