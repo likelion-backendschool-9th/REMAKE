@@ -120,6 +120,7 @@ export function CustomRecipeContainer({
             expiryStatus: item.status,
             dDay: formatDDay(item.dDay),
             isExpired: item.dDay < 0,
+            ingredientIds: item.ingredientIds,
           })),
           recipeSupplementEnabled: profile.recipeSupplementEnabled,
         }
@@ -219,11 +220,21 @@ function CustomRecipeForm({
   // 레시피에 쓸 수 없는 재료(만료·비조리, 선택창과 같은 기준)는 빼고 알린다. 미리보기는 넘긴 값
   const [initialSelection] = useState(() => {
     if (!live) return { ids: initialIngredientIds, droppedCount: 0 };
-    const byId = new Map(defaults.ingredients.map((item) => [item.id, item]));
-    const inFridge = readCustomBasket().flatMap((id) => {
-      const item = byId.get(id);
-      return item ? [item] : [];
-    });
+    // 담을 때와 지금 사이에 묶음(#614)이 바뀌었으면 담아 둔 id가 대표 id가 아닐 수 있어, 원본 id로도 그 줄을 찾는다
+    const byId = new Map(
+      defaults.ingredients.flatMap((item) =>
+        (item.ingredientIds ?? [item.id]).map((id) => [id, item] as const),
+      ),
+    );
+    // 같은 묶음의 원본 id가 여럿 담겨 있어도 한 줄로 센다
+    const inFridge = [
+      ...new Set(
+        readCustomBasket().flatMap((id) => {
+          const item = byId.get(id);
+          return item ? [item] : [];
+        }),
+      ),
+    ];
     const ids = inFridge.filter(isPickableIngredient).map((item) => item.id);
     return { ids, droppedCount: inFridge.length - ids.length };
   });
@@ -300,7 +311,10 @@ function CustomRecipeForm({
 
     // 안 고른 옵션(null)과 빈 배열은 보내지 않는다. id·코드·인원수만 보낸다(자유 입력 없음)
     const body: GenerateRecipeVariables["body"] = { mode: "CUSTOM", servings };
-    if (selectedIngredientIds.length > 0) body.ingredientIds = selectedIngredientIds;
+    // 고른 줄의 대표 id만 보낸다(요청 상한 100 = 고른 줄 수). 묶인 줄(#614)은 서버가 원본 전부로 펼쳐 양 전체를 AI에 넘긴다
+    if (selectedIngredientIds.length > 0) {
+      body.ingredientIds = selectedIngredientIds;
+    }
     if (options.taste) body.taste = options.taste;
     if (options.cookTime) body.cookTime = options.cookTime;
     if (options.tool) body.tool = options.tool;
@@ -352,12 +366,13 @@ function CustomRecipeForm({
   };
 
   // 재료 보충이 꺼져 있으면 양념 제외 주재료가 2개 이상 있어야 한다(서버 NO_INGREDIENTS 기준).
-  // 생성 요청과 같게, 고른 재료가 없으면 고를 수 있는 냉장고 재료 전체를 센다
+  // 생성 요청과 같게, 고른 재료가 없으면 고를 수 있는 냉장고 재료 전체를 센다.
+  // 서버처럼 이름으로 센다: 같은 재료가 소비기한이 달라 두 줄이어도 재료 하나다(#614)
   const sourceIngredients =
     selectedIngredients.length > 0 ? selectedIngredients : pickableIngredients;
-  const mainIngredientCount = sourceIngredients.filter(
-    (item) => item.categoryCode !== "SEASONING",
-  ).length;
+  const mainIngredientCount = new Set(
+    sourceIngredients.filter((item) => item.categoryCode !== "SEASONING").map((item) => item.name),
+  ).size;
   const showSupplementNotice =
     defaults.recipeSupplementEnabled === false && mainIngredientCount < 2;
 
