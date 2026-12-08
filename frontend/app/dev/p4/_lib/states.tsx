@@ -421,6 +421,12 @@ export const P4_STATES: PreviewState[] = [
     ),
   },
   {
+    slug: "detail-share-coach",
+    label: "p4.1.1-저장한 레시피 상세 공유하기 코치 마크",
+    route: DETAIL_ROUTE,
+    render: () => <RecipeDetailContainer recipe={SAMPLE_RECIPE_DETAIL} initialShareCoachOpen />,
+  },
+  {
     slug: "result-exhausted",
     label: "p4.1.3-레시피 생성 (남은 횟수 0회, 다시 받기를 누르면 소진 스낵바)",
     route: RESULT_ROUTE,

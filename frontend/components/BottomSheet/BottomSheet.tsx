@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { SheetHeader } from "@/components/SheetHeader/SheetHeader";
 import { useDialogLayer } from "@/hooks/useDialogLayer";
 import { useIsClient } from "@/hooks/useIsClient";
+import { cx } from "@/lib/cx";
 
 import styles from "./BottomSheet.module.css";
 
@@ -21,6 +22,11 @@ type BottomSheetProps = {
   isHeaderHidden?: boolean;
   /** 위쪽 모서리를 둥글게 하지 않는다(피그마 p5-식단표-식단표 추가 시트) */
   isSquare?: boolean;
+  /** 같은 모달 레이어에 배치할 안내. 별도 포털을 만들어 inert·포커스가 충돌하지 않게 한다. */
+  decoration?: ReactNode;
+  sheetClassName?: string;
+  dimClassName?: string;
+  describedBy?: string;
 };
 
 /**
@@ -37,6 +43,10 @@ export function BottomSheet({
   footer,
   isHeaderHidden = false,
   isSquare = false,
+  decoration,
+  sheetClassName,
+  dimClassName,
+  describedBy,
 }: BottomSheetProps) {
   const layerRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -47,14 +57,15 @@ export function BottomSheet({
   if (!isOpen || !isClient) return null;
 
   return createPortal(
-    <div ref={layerRef} className={styles.layer}>
-      <div className={styles.dim} onClick={onClose} aria-hidden="true" />
+    <div ref={layerRef} className={styles.layer} data-bottom-sheet-layer="">
+      <div className={cx(styles.dim, dimClassName)} onClick={onClose} aria-hidden="true" />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={describedBy}
         tabIndex={-1}
-        className={styles.sheet}
+        className={cx(styles.sheet, sheetClassName)}
         data-square={isSquare || undefined}
       >
         <div className={styles.content}>
@@ -74,6 +85,7 @@ export function BottomSheet({
         </div>
         {footer && <div className={styles.footer}>{footer}</div>}
       </div>
+      {decoration}
     </div>,
     document.body,
   );

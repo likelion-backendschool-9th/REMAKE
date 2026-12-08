@@ -1,3 +1,7 @@
+.menuAnchor {
+  display: inline-flex;
+}
+
 /* 피그마 p4.1.1-레시피 상세: 서브 헤더 아래 17, 아래 고정 버튼(요리 완료) 자리만큼 여백 */
 .main {
   display: flex;
