@@ -100,6 +100,48 @@ public final class StockLedger {
 		return Optional.of(new DayReservation(next, reserved));
 	}
 
+	/**
+	 * 칸 재료를 적힌 냉장고 줄 그대로 배정한 새 장부(#707 구조2). 한 줄이라도 배정할 수 없으면 비어 있다(장부는 그대로).
+	 * 고르기(MealPlanDishSelector)와 양념 넣기(MealPlanSeasonings)가 재료 줄마다 어느 냉장고 줄에 붙일지 물을 때 쓴다.
+	 * reserveDay와 다른 점:
+	 * <ul>
+	 * <li>칸마다 냉장고 재료를 1개 이상 써야 한다는 규칙(#78)은 보지 않는다. 고르기가 후보를 거를 때 본다.</li>
+	 * <li>같은 이름 다른 줄로 넘기지 않는다. 어느 줄을 쓸지는 부르는 쪽이 정한다.</li>
+	 * <li>양을 그 냉장고 단위로 바꿀 수 없으면 배정할 수 없다(통째로 쓰거나, 양념이면 양을 보지 않는 처리는 하지 않음).
+	 * 부르는 쪽이 연결하지 않고 살 재료로 둔다(#707 Q2·U1).</li>
+	 * </ul>
+	 * 양이 없거나 꼬집·약간인 줄은 기한만 본다. 냉장고와 이어지지 않은 줄은 보지 않는다.
+	 */
+	public Optional<StockLedger> reserveSlot(LocalDate slotDate, List<SlotIngredient> ingredients) {
+		StockLedger next = copy();
+		for (SlotIngredient ingredient : ingredients) {
+			if (!ingredient.usesFridge()) {
+				continue;
+			}
+			Stock stock = next.stocks.get(ingredient.fridgeIngredientId());
+			if (stock == null || stock.expiresBefore(slotDate)) {
+				return Optional.empty();
+			}
+			if (!ingredient.isMeasured()) {
+				continue;
+			}
+			Optional<BigDecimal> need = stock.neededBase(ingredient);
+			if (need.isEmpty() || stock.remaining().compareTo(need.get()) < 0) {
+				return Optional.empty();
+			}
+			stock.claim(ingredient);
+		}
+		return Optional.of(next);
+	}
+
+	/** 그 칸 날짜까지 쓸 수 있고 남은 양이 있는 냉장고 재료(냉장고 단위, 소비기한이 빠른 순, 같으면 id 순). */
+	public List<FridgeStock> usableOn(LocalDate slotDate) {
+		return available().stream()
+				.filter(stock -> !stock.expirationDate().isBefore(slotDate))
+				.sorted(Comparator.comparing(FridgeStock::expirationDate).thenComparing(FridgeStock::ingredientId))
+				.toList();
+	}
+
 	/** 하루를 배정한 장부와 그날 칸들(재료 id는 실제로 배정한 줄). */
 	record DayReservation(StockLedger ledger, List<PlannedSlot> slots) {
 	}
