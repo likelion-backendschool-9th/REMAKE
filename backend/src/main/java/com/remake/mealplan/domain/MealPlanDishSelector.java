@@ -307,11 +307,25 @@ public final class MealPlanDishSelector {
 	private record Link(SlotIngredient line, StockLedger ledger, LocalDate expirationDate, boolean measured) {
 	}
 
-	/** 이름이 맞는 냉장고 줄(기한이 빠른 순) 중 1인분 × 인원 양을 배정할 수 있는 첫 줄. 기본이 아닌 양념은 기한만 본다. */
+	/**
+	 * 이름이 맞는 냉장고 줄 중 1인분 × 인원 양을 배정할 수 있는 첫 줄. 기본이 아닌 양념은 기한만 본다.
+	 * <ul>
+	 * <li>이름이 같은 줄을 기한이 빠른 순으로 먼저 다 보고, 없을 때만 포함으로 맞는 줄(같은 카테고리·막는 짝 아님)을 본다(#707 A2)</li>
+	 * <li>양념(SEASONING) 줄은 요리 재료 자체가 양념일 때만 붙인다. 소고기에 쇠고기다시다, 토마토에 토마토소스가 "약간"으로 붙지 않게(#707 A1)</li>
+	 * </ul>
+	 */
 	private Optional<Link> link(String name, Role role, LocalDate date, StockLedger ledger, List<FridgeStock> usable,
 			Serving serving, AllergenIngredients allergens) {
-		for (FridgeStock stock : usable) {
-			if (!names.matches(name, stock.name()) || allergens.matches(stock.name())) {
+		boolean seasoningIngredient = names.categoryOf(name).filter(code -> code == IngredientCategoryCode.SEASONING)
+				.isPresent();
+		List<FridgeStock> ordered = new ArrayList<>();
+		usable.stream().filter(stock -> names.sameName(name, stock.name())).forEach(ordered::add);
+		usable.stream().filter(stock -> names.contains(name, stock.name(), stock.categoryCode())).forEach(ordered::add);
+		for (FridgeStock stock : ordered) {
+			if (allergens.matches(stock.name())) {
+				continue;
+			}
+			if (stock.categoryCode() == IngredientCategoryCode.SEASONING && !seasoningIngredient) {
 				continue;
 			}
 			IngredientCategoryCode category = stock.categoryCode() != null ? stock.categoryCode()

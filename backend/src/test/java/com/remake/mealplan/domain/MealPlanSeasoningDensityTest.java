@@ -17,8 +17,10 @@ import com.remake.recipe.domain.RecipeUnit;
 class MealPlanSeasoningDensityTest {
 
 	private static final LocalDate DAY = LocalDate.of(2026, 12, 9);
-	private static final MealPlanIngredientNames NAMES = new MealPlanIngredientNames(
-			new MealPlanCombinationRules(Map.of(), Map.of(), Map.of(), Map.of(), Set.of()));
+	private static final MealPlanIngredientNames NAMES = new MealPlanIngredientNames(new MealPlanCombinationRules(
+			Map.of("소금", IngredientCategoryCode.SEASONING, "설탕", IngredientCategoryCode.SEASONING, "후추",
+					IngredientCategoryCode.SEASONING, "깨", IngredientCategoryCode.SEASONING),
+			Map.of(), Map.of(), Map.of(), Set.of()));
 	private static final MealPlanSeasoningDensity DENSITY = new MealPlanSeasoningDensity(NAMES);
 
 	private static FridgeStock seasoning(String name, String grams) {

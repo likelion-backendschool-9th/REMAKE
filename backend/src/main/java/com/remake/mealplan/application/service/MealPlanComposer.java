@@ -171,7 +171,7 @@ class MealPlanComposer {
 	 * 고른 칸들의 조리법 AI 요청.
 	 *
 	 * @param startDate 1일째(생성은 식단표 시작일, 교체는 그 칸 날짜)
-	 * @param fridge    pantry(냉장고에 있는 기본 양념)를 정할 냉장고 재료
+	 * @param fridge    pantry(냉장고에 있는 기본 양념, 알레르기에 걸리는 것은 뺌)를 정할 냉장고 재료
 	 */
 	static MealStepsRequest stepsRequest(Kit kit, MealPurpose purpose, int servings, LocalDate startDate,
 			List<Selected> selected, AllergenIngredients allergens, List<FridgeStock> fridge) {
@@ -179,8 +179,10 @@ class MealPlanComposer {
 				.map(s -> new Slot(s.date(), s.mealType(), s.dish().name().strip(), s.dish().minutes(),
 						s.ingredients()))
 				.toList();
-		return new MealStepsRequest(purpose, servings, startDate, slots, allergens.names(),
-				kit.seasonings().pantry(fridge));
+		// 알레르기에 걸리는 양념은 pantry에서 뺀다. avoid와 pantry에 같이 들어가면 지시문 3번(pantry 먼저)과 9번(avoid 안 씀)이
+		// 부딪혀 그 칸이 빠진 칸이 된다(#707 A3)
+		List<String> pantry = kit.seasonings().pantry(fridge).stream().filter(name -> !allergens.matches(name)).toList();
+		return new MealStepsRequest(purpose, servings, startDate, slots, allergens.names(), pantry);
 	}
 
 	/** 같은 요청에서 keys의 칸만 남긴 요청(빠진 칸 다시 부르기, Q3). */

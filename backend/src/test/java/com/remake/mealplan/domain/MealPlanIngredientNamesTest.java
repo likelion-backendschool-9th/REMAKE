@@ -28,6 +28,9 @@ class MealPlanIngredientNamesTest {
 		catalog.put("느타리버섯", IngredientCategoryCode.VEGETABLE);
 		catalog.put("간장", IngredientCategoryCode.SEASONING);
 		catalog.put("쇠고기", IngredientCategoryCode.MEAT);
+		catalog.put("계란장조림", IngredientCategoryCode.SIDE_DISH);
+		catalog.put("배추", IngredientCategoryCode.VEGETABLE);
+		catalog.put("상추", IngredientCategoryCode.VEGETABLE);
 		return new MealPlanCombinationRules(catalog, Map.of("계란", "달걀", "돈육", "돼지고기", "소고기", "쇠고기"), Map.of(),
 				Map.of(),
 				Set.of());
@@ -111,5 +114,22 @@ class MealPlanIngredientNamesTest {
 		assertThat(names.isDictionaryName("양파")).isTrue();
 		assertThat(names.isDictionaryName("돈육")).isTrue();
 		assertThat(names.isDictionaryName("우리집 소스")).isFalse();
+	}
+
+	@Test
+	void 냉장고_줄에_붙일_때는_같은_이름이거나_같은_카테고리에서_포함으로_맞고_막는_짝은_아니다() {
+		assertThat(names.sameName("달걀", " 계란 ")).isTrue();
+		assertThat(names.contains("버섯", "느타리버섯", IngredientCategoryCode.VEGETABLE)).isTrue();
+		// 카테고리가 다르면 포함이어도 다른 재료(계란 ↔ 계란장조림), 카테고리를 모르면 맞추지 않음
+		assertThat(names.contains("계란", "계란장조림", IngredientCategoryCode.SIDE_DISH)).isFalse();
+		assertThat(names.contains("버섯", "느타리버섯", null)).isFalse();
+		// 같은 카테고리여도 막는 짝(배추 ↔ 양배추·방울양배추, 상추 ↔ 양상추). 사용자 입력 이름도 낱말로 막음
+		assertThat(names.contains("배추", "양배추", IngredientCategoryCode.VEGETABLE)).isFalse();
+		assertThat(names.contains("배추", "방울양배추", IngredientCategoryCode.VEGETABLE)).isFalse();
+		assertThat(names.contains("배추", "양배추 반통", IngredientCategoryCode.VEGETABLE)).isFalse();
+		assertThat(names.contains("배추", "알배추", IngredientCategoryCode.VEGETABLE)).isTrue();
+		assertThat(names.contains("상추", "양상추", IngredientCategoryCode.VEGETABLE)).isFalse();
+		// 같은 이름이면 카테고리와 상관없이 맞음
+		assertThat(names.matches("계란", "달걀", IngredientCategoryCode.SIDE_DISH)).isTrue();
 	}
 }

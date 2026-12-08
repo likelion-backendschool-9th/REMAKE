@@ -257,4 +257,16 @@ class MealPlanComposerTest {
 		assertThat(List.of(onion, linked, pinch, oysterSauce)).allSatisfy(line -> assertThat(toCart.apply(line))
 				.isEqualTo(line));
 	}
+
+	@Test
+	void 알레르기에_걸리는_양념은_pantry에서_뺀다() {
+		Kit kit = kitWithUnits();
+
+		MealStepsRequest request = MealPlanComposer.stepsRequest(kit, MealPurpose.BALANCED, 2, TODAY, selectLunch(kit),
+				AllergenIngredients.of(List.of(AllergenCode.SOYBEAN)), FRIDGE);
+
+		// 냉장고 진간장(→ 간장)은 대두에 걸려 pantry에서 빠지고 avoid에만 들어간다(#707 A3)
+		assertThat(request.pantry()).containsExactly("참기름");
+		assertThat(request.avoid()).contains("간장");
+	}
 }

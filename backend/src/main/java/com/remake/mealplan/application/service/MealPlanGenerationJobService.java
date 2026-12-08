@@ -216,6 +216,12 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 		if (missing.isEmpty()) {
 			return steps;
 		}
+		// 작업 제한 시각이 이미 지났으면 다시 묻지 않는다. 늦게 온 답은 저장하지 않고 무료 한도만 쓴다(#707 B3)
+		if (!clock.instant().isBefore(job.deadline())) {
+			log.info("작업 제한 시각이 지나 빠진 칸을 다시 묻지 않음 mealPlanId={} missing={}/{}", job.mealPlanId(),
+					missing.size(), request.slots().size());
+			throw new BusinessException(ErrorCode.AI_TIMEOUT);
+		}
 		log.info("조리법 응답에 빠진 칸을 다시 물음 mealPlanId={} missing={}/{}", job.mealPlanId(), missing.size(),
 				request.slots().size());
 		MealStepsRequest retry = MealPlanComposer.only(request, missing);

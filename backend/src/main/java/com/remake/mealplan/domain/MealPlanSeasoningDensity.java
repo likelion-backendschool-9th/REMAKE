@@ -52,13 +52,14 @@ public final class MealPlanSeasoningDensity {
 	}
 
 	/**
-	 * 냉장고 이름의 근사 g/ml. 기준 이름이 같거나(참깨 → 깨) 두 글자 이상 기본 양념 이름이 들어 있으면(꽃소금 → 소금) 맞춘다.
+	 * 양념 이름(냉장고 양념 줄, 장바구니로 갈 양념 줄)의 근사 g/ml. 기준 이름이 같거나(참깨 → 깨) 두 글자 이상 기본 양념 이름이 들어 있으면
+	 * (꽃소금 → 소금) 맞춘다. 막는 짝(초고추장은 고추장 아님)은 맞추지 않는다(MealPlanIngredientNames.contains).
 	 * 여럿이 맞으면 긴 이름이 먼저다.
 	 */
 	public Optional<BigDecimal> gramsPerMl(String fridgeName) {
 		String name = ALIASES.getOrDefault(fridgeName.strip(), fridgeName.strip());
 		return GRAMS_PER_ML.entrySet().stream()
-				.filter(entry -> names.matches(entry.getKey(), name))
+				.filter(entry -> names.matches(entry.getKey(), name, IngredientCategoryCode.SEASONING))
 				.max((a, b) -> Integer.compare(a.getKey().length(), b.getKey().length()))
 				.map(Map.Entry::getValue);
 	}

@@ -47,7 +47,14 @@ class MealPlanDishSelectorTest {
 		catalog.put("계란", IngredientCategoryCode.DAIRY_EGG);
 		catalog.put("간장", IngredientCategoryCode.SEASONING);
 		catalog.put("굴소스", IngredientCategoryCode.SEASONING);
-		return new MealPlanCombinationRules(catalog, Map.of(), Map.of(), Map.of(), Set.of());
+		catalog.put("쇠고기", IngredientCategoryCode.MEAT);
+		catalog.put("쇠고기다시다", IngredientCategoryCode.SEASONING);
+		catalog.put("두부", IngredientCategoryCode.BEAN_TOFU);
+		catalog.put("두부조림", IngredientCategoryCode.SIDE_DISH);
+		catalog.put("계란장조림", IngredientCategoryCode.SIDE_DISH);
+		catalog.put("배추", IngredientCategoryCode.VEGETABLE);
+		catalog.put("양배추", IngredientCategoryCode.VEGETABLE);
+		return new MealPlanCombinationRules(catalog, Map.of("소고기", "쇠고기"), Map.of(), Map.of(), Set.of());
 	}
 
 	private static MealPlanDish dish(String key, String name, String code, int minutes, Set<MealType> meals,
@@ -248,9 +255,9 @@ class MealPlanDishSelectorTest {
 	}
 
 	@Test
-	void 이름이_맞는_냉장고_줄은_기한이_빠른_것부터_쓰고_모자라면_다음_줄을_쓴다() {
+	void 이름이_같은_냉장고_줄은_기한이_빠른_것부터_쓰고_모자라면_다음_줄을_쓴다() {
 		PlanResult result = selector(JEYUK).selectPlan(schedule(2, LUNCH),
-				ledger(stock(1L, "돼지고기 앞다리", "150", IngredientUnit.G, 2, IngredientCategoryCode.MEAT),
+				ledger(stock(1L, "돼지고기", "150", IngredientUnit.G, 2, IngredientCategoryCode.MEAT),
 						stock(2L, "돼지고기", "1000", IngredientUnit.G, 9, IngredientCategoryCode.MEAT)),
 				request(MealPurpose.BALANCED, 1));
 
@@ -301,5 +308,51 @@ class MealPlanDishSelectorTest {
 		assertThat(a.days()).isEqualTo(3);
 		assertThat(a.selected()).extracting(s -> s.dish().key())
 				.containsExactlyElementsOf(b.selected().stream().map(s -> s.dish().key()).toList());
+	}
+
+	@Test
+	void 양념_냉장고_줄은_양념이_아닌_재료에_붙지_않는다() {
+		// 쇠고기다시다(양념)에 "쇠고기"가 들어 있어도 소고기 대신 붙지 않는다(#707 A1)
+		MealPlanDish beefSoup = dish("E6-1", "소고기무국", "S02", 20, Set.of(MealType.LUNCH), List.of("소고기"),
+				List.of("대파"));
+		FridgeStock dashida = stock(1L, "쇠고기다시다", "100", IngredientUnit.G, 2, IngredientCategoryCode.SEASONING);
+		FridgeStock greenOnion = stock(2L, "대파", "1", IngredientUnit.BUNCH, 9, IngredientCategoryCode.VEGETABLE);
+
+		assertThat(selector(beefSoup).selectPlan(schedule(1, LUNCH), ledger(dashida, greenOnion),
+				request(MealPurpose.BALANCED, 1)).days()).isZero();
+		Selected withBeef = selector(beefSoup).selectPlan(schedule(1, LUNCH), ledger(dashida, greenOnion,
+				stock(3L, "소고기", "1000", IngredientUnit.G, 9, IngredientCategoryCode.MEAT)),
+				request(MealPurpose.BALANCED, 1)).selected().getFirst();
+		assertThat(withBeef.ingredients()).extracting(SlotIngredient::fridgeIngredientId).contains(3L).doesNotContain(1L);
+	}
+
+	@Test
+	void 이름이_같은_냉장고_줄을_기한이_더_빠른_포함_줄보다_먼저_쓴다() {
+		// 계란장조림(반찬, 기한 빠름)보다 이름이 같은 계란을 먼저 쓴다. 카테고리도 달라 포함으로도 맞지 않는다(#707 A2)
+		MealPlanDish scrambled = dish("B6-1", "스크램블에그", "L01", 10, Set.of(MealType.BREAKFAST), List.of("계란"),
+				List.of("양파"));
+		Selected breakfast = selector(scrambled).selectPlan(schedule(1, Set.of(MealType.BREAKFAST)),
+				ledger(stock(1L, "계란장조림", "300", IngredientUnit.G, 1, IngredientCategoryCode.SIDE_DISH),
+						stock(2L, "계란", "10", IngredientUnit.EA, 9, IngredientCategoryCode.DAIRY_EGG)),
+				request(MealPurpose.BALANCED, 1)).selected().getFirst();
+
+		assertThat(line(breakfast, "계란").fridgeIngredientId()).isEqualTo(2L);
+	}
+
+	@Test
+	void 포함으로는_같은_카테고리만_맞추고_막는_짝은_맞추지_않는다() {
+		MealPlanDish tofu = dish("E7-1", "두부부침", "M06", 15, Set.of(MealType.LUNCH), List.of("두부"), List.of("대파"));
+		MealPlanDish napaCabbage = dish("E7-2", "배추전", "M06", 15, Set.of(MealType.LUNCH), List.of("배추"),
+				List.of("대파"));
+		FridgeStock greenOnion = stock(9L, "대파", "1", IngredientUnit.BUNCH, 9, IngredientCategoryCode.VEGETABLE);
+
+		// 두부조림은 반찬이라 두부로 맞추지 않는다
+		assertThat(selector(tofu).selectPlan(schedule(1, LUNCH), ledger(greenOnion,
+				stock(1L, "두부조림", "300", IngredientUnit.G, 5, IngredientCategoryCode.SIDE_DISH)),
+				request(MealPurpose.BALANCED, 1)).days()).isZero();
+		// 양배추는 같은 채소지만 배추와 다른 재료(막는 짝)
+		assertThat(selector(napaCabbage).selectPlan(schedule(1, LUNCH), ledger(greenOnion,
+				stock(2L, "양배추", "1", IngredientUnit.EA, 5, IngredientCategoryCode.VEGETABLE)),
+				request(MealPurpose.BALANCED, 1)).days()).isZero();
 	}
 }

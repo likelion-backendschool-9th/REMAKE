@@ -18,8 +18,13 @@ import com.remake.recipe.domain.RecipeUnit;
 class MealPlanSeasoningsTest {
 
 	private static final LocalDate TODAY = LocalDate.of(2026, 3, 4);
+	/** 기본 양념은 사전에서 양념(SEASONING)이다(포함으로 맞출 때 카테고리를 본다, #707 A2). */
+	private static final Map<String, IngredientCategoryCode> SEASONING_CATALOG = Map.of("소금",
+			IngredientCategoryCode.SEASONING, "설탕", IngredientCategoryCode.SEASONING, "간장",
+			IngredientCategoryCode.SEASONING, "고추장", IngredientCategoryCode.SEASONING, "참기름",
+			IngredientCategoryCode.SEASONING);
 	private static final MealPlanSeasonings SEASONINGS = new MealPlanSeasonings(new MealPlanIngredientNames(
-			new MealPlanCombinationRules(Map.of(), Map.of(), Map.of(), Map.of(), Set.of())));
+			new MealPlanCombinationRules(SEASONING_CATALOG, Map.of(), Map.of(), Map.of(), Set.of())));
 
 	private static FridgeStock stock(long id, String name, String amount, IngredientUnit unit, int expiresInDays,
 			BigDecimal gramsPerMl) {
@@ -98,5 +103,17 @@ class MealPlanSeasoningsTest {
 				stock(3L, "굴소스", "100", IngredientUnit.G, 90, null));
 
 		assertThat(SEASONINGS.pantry(stocks)).containsExactly("간장", "참기름");
+	}
+
+	@Test
+	void 고추장은_냉장고_초고추장에_붙지_않고_pantry에도_들지_않는다() {
+		// 같은 양념 카테고리여도 막는 짝(#707 A2)
+		StockLedger ledger = StockLedger.of(List.of(stock(1L, "초고추장", "300", IngredientUnit.G, 90,
+				new BigDecimal("1.25"))), List.of(), TODAY);
+
+		Applied applied = SEASONINGS.apply(TODAY, List.of(PORK), List.of(ai("고추장", "1", RecipeUnit.TBSP)), ledger);
+
+		assertThat(line(applied, "고추장").usesFridge()).isFalse();
+		assertThat(SEASONINGS.pantry(List.of(stock(1L, "초고추장", "300", IngredientUnit.G, 90, null)))).isEmpty();
 	}
 }

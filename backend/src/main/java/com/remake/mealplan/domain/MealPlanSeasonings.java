@@ -16,8 +16,9 @@ import com.remake.ingredient.domain.IngredientCategoryCode;
  * <ul>
  * <li>기본 양념 11가지만 받는다. 같은 양념이 두 번 오면 앞의 것을 쓴다.</li>
  * <li>칸 재료의 같은 양념 "약간" 줄(고르기가 넣은 것, 냉장고와 이어지지 않음)은 AI 줄로 바꾼다. AI가 쓰지 않은 양념 줄은 둔다.</li>
- * <li>AI 줄마다 이름이 맞는 냉장고 줄(기한이 빠른 순)에 장부로 배정해 본다. 양을 그 냉장고 단위로 바꿀 수 없거나 모자라면
- * 연결하지 않는다(양이 있으면 장바구니에 담긴다). 꼬집·약간은 기한만 본다.</li>
+ * <li>AI 줄마다 이름이 맞는 냉장고 줄(이름이 같은 줄 먼저, 없으면 같은 카테고리에서 포함으로 맞는 줄, 각각 기한이 빠른 순,
+ * #707 A2)에 장부로 배정해 본다. 양을 그 냉장고 단위로 바꿀 수 없거나 모자라면 연결하지 않는다(양이 있으면 장바구니에 담긴다).
+ * 꼬집·약간은 기한만 본다.</li>
  * <li>날은 자르지 않는다.</li>
  * </ul>
  */
@@ -59,10 +60,12 @@ public final class MealPlanSeasonings {
 			SlotIngredient ai = entry.getValue();
 			SlotIngredient line = new SlotIngredient(null, entry.getKey(), ai.amount(), ai.unit(),
 					IngredientCategoryCode.SEASONING);
-			for (FridgeStock stock : usable) {
-				if (!names.matches(entry.getKey(), stock.name())) {
-					continue;
-				}
+			String name = entry.getKey();
+			List<FridgeStock> ordered = new ArrayList<>();
+			usable.stream().filter(stock -> names.sameName(name, stock.name())).forEach(ordered::add);
+			usable.stream().filter(stock -> names.contains(name, stock.name(), stock.categoryCode()))
+					.forEach(ordered::add);
+			for (FridgeStock stock : ordered) {
 				SlotIngredient linked = line.withFridge(stock.ingredientId());
 				Optional<StockLedger> next = current.reserveSlot(slotDate, List.of(linked));
 				if (next.isPresent()) {
@@ -80,7 +83,7 @@ public final class MealPlanSeasonings {
 	public List<String> pantry(List<FridgeStock> stocks) {
 		Set<String> pantry = new LinkedHashSet<>();
 		for (String seasoning : MealPlanIngredientNames.BASIC_SEASONINGS) {
-			if (stocks.stream().anyMatch(stock -> names.matches(seasoning, stock.name()))) {
+			if (stocks.stream().anyMatch(stock -> names.matches(seasoning, stock.name(), stock.categoryCode()))) {
 				pantry.add(seasoning);
 			}
 		}

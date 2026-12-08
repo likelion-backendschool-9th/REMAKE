@@ -105,4 +105,18 @@ class MealPlanDishScoreTest {
 		assertThat(MealPlanDishScore.sameDish(new Profile("된장찌개", "S01", Set.of()),
 				new Profile("고추장찌개", "S01", Set.of()))).isFalse();
 	}
+
+	@Test
+	void 유형을_모르는_공유_레시피끼리는_묶음_유형_부분을_가운데_값으로_본다() {
+		Profile salmon = new Profile("연어 포케", "X99", Set.of("연어"));
+		Profile chicken = new Profile("닭가슴살 부리또", "X99", Set.of("닭가슴살"));
+
+		assertThat(MealPlanDishScore.similarity(salmon, chicken)).isCloseTo(0.3, within(1e-9));
+		assertThat(MealPlanDishScore.similarity(salmon, new Profile("연어덮밥", "X99", Set.of("연어"))))
+				.isCloseTo(0.7, within(1e-9));
+		// 요리 목록 요리와는 묶음 글자가 달라 그 부분이 0
+		assertThat(MealPlanDishScore.similarity(salmon, new Profile("제육덮밥", "R01", Set.of("돼지고기")))).isZero();
+		// 주된 재료까지 같은 X99 두 개는 같은 요리로 거름
+		assertThat(MealPlanDishScore.sameDish(salmon, new Profile("연어 샐러드볼", "X99", Set.of("연어")))).isTrue();
+	}
 }

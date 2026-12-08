@@ -23,6 +23,10 @@ public final class MealPlanDishScore {
 	/** 공유 레시피 가점의 최댓값과, 가점이 다 차는 저장 수(가정 G3). */
 	static final double SHARED_BONUS_MAX = 0.5;
 	static final int SHARED_SAVE_FULL = 10;
+	/** 유형을 모르는 공유 레시피의 유형 코드(SharedDishEstimator.OTHER_CODE와 같음). */
+	static final String UNKNOWN_CODE = SharedDishEstimator.OTHER_CODE;
+	/** X99끼리의 묶음·유형 부분 비슷함. */
+	static final double UNKNOWN_TYPE_SIMILARITY = 0.3;
 	/** 시간 순서로 몇 칸 떨어졌나(앞뒤 같음)별 끼니 사이 가중(5-5 표). 7칸 이상은 0. */
 	private static final double[] GAP_WEIGHT = { 0, 1, 0.5, 1, 0.25, 0.25, 0.5 };
 
@@ -104,10 +108,16 @@ public final class MealPlanDishScore {
 		}
 	}
 
-	/** 비슷함(5-5): 같은 묶음 0.2 + 같은 유형 0.4 + 주된 재료 하나라도 겹침 0.4. */
+	/**
+	 * 비슷함(5-5): 같은 묶음 0.2 + 같은 유형 0.4 + 주된 재료 하나라도 겹침 0.4.
+	 * 유형을 모르는 공유 레시피(X99)끼리는 묶음·유형 부분을 같음(0.6)과 다름(0)의 가운데인 0.3으로 둔다(#707 B1).
+	 * X99와 요리 목록 요리는 묶음 글자가 달라 그 부분이 0이다.
+	 */
 	public static double similarity(Profile a, Profile b) {
 		double s = 0;
-		if (a.code() != null && b.code() != null) {
+		if (UNKNOWN_CODE.equals(a.code()) && UNKNOWN_CODE.equals(b.code())) {
+			s += UNKNOWN_TYPE_SIMILARITY;
+		} else if (a.code() != null && b.code() != null) {
 			if (a.code().charAt(0) == b.code().charAt(0)) {
 				s += 0.2;
 			}

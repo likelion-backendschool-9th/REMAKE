@@ -895,4 +895,23 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 					assertThat((BigDecimal) row.get("amount")).isEqualByComparingTo("17.25");
 				});
 	}
+
+	@Test
+	void 첫_조리법_답이_작업_제한_시각_뒤에_오면_빠진_칸을_다시_묻지_않고_AI_TIMEOUT으로_실패한다() throws Exception {
+		// 첫 답이 접수 + 120초 뒤에 오고 칸이 빠져 있으면, 다시 물어도 저장하지 못하므로 부르지 않는다(#707 B3)
+		Long userId = createUser();
+		pork(userId, 5000);
+		Answer<List<MealSteps>> all = stepsFor(BigDecimal.ONE);
+		given(mealPlanAiAdapter.writePlan(any())).willAnswer(invocation -> {
+			clock.advance(Duration.ofSeconds(121));
+			return all.answer(invocation).subList(0, 1);
+		});
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		verify(mealPlanAiAdapter, times(1)).writePlan(any());
+		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "FAILED");
+		assertThat(eventProperty("meal_plan_generate_failed", "error_code")).isEqualTo("AI_TIMEOUT");
+	}
 }
