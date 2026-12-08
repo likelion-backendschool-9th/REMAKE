@@ -368,7 +368,7 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 				""", userId, planId)).isEqualTo(1);
 		// 5일을 다 채워도 장바구니에 담았으면 담은 개수를 알린다(#91)
 		// 칸마다 간장 + 사야 할 곁재료 2개(#556 재료 3가지) = 3줄 × 5칸
-		assertThat(completedMessage(planId)).endsWith("부터 5일치 식단표가 완성됐어요. 부족한 재료 15개를 장바구니에 담았어요");
+		assertThat(completedMessage(planId)).endsWith("부터 5일 치 식단표가 완성됐어요. 부족한 재료 15개를 장바구니에 담았어요");
 		assertThat(eventProperty("meal_plan_generated", "generated_days")).isEqualTo("5");
 		assertThat(eventProperty("meal_plan_generated", "shortage_count")).isEqualTo("15");
 		assertThat(eventProperty("meal_plan_generated", "remaining_quota")).isEqualTo("0");
@@ -394,7 +394,7 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 		assertThat(mealPlan(planId)).containsEntry("status", "COMPLETED").containsEntry("generated_days", 2);
 		assertThat(slotDates(planId)).containsExactly(TODAY, TODAY.plusDays(1));
 		assertThat(completedMessage(planId)).endsWith(
-				"부터 2일치 식단표가 완성됐어요. 재료가 부족해 2일치만 만들었어요. 부족한 재료 6개를 장바구니에 담았어요");
+				"부터 2일 치 식단표가 완성됐어요. 재료가 부족해 2일 치만 만들었어요. 부족한 재료 6개를 장바구니에 담았어요");
 	}
 
 	@Test
@@ -421,7 +421,7 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 		Long planId = newestPlanId(userId);
 		assertThat(mealPlan(planId)).containsEntry("status", "COMPLETED").containsEntry("generated_days", 1);
 		assertThat(slotDates(planId)).containsExactly(TODAY);
-		assertThat(completedMessage(planId)).contains("재료가 부족해 1일치만 만들었어요");
+		assertThat(completedMessage(planId)).contains("재료가 부족해 1일 치만 만들었어요");
 	}
 
 	@Test
@@ -1339,7 +1339,7 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 		// 냉장고 재료가 모자란 것은 장바구니가 아니라 일수 줄이기로 처리한다(#78)
 		assertThat(count("SELECT COUNT(*) FROM cart_items WHERE user_id = ? AND name LIKE '%우리집 대파%'", userId)).isZero();
 		// 뒤에 사야 할 곁재료(#556 재료 3가지)를 담은 문장이 붙는다
-		assertThat(completedMessage(planId)).contains("재료가 부족해 1일치만 만들었어요");
+		assertThat(completedMessage(planId)).contains("재료가 부족해 1일 치만 만들었어요");
 	}
 
 	@Test
