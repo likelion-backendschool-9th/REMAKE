@@ -52,7 +52,7 @@ const OPTION_SHEETS = [
 ] as const;
 
 /** 냉장고에서 담아 둔 재료 중 레시피에 쓸 수 없는 재료(만료·비조리)를 처음 선택에서 뺐을 때 */
-const UNPICKABLE_DROPPED_MESSAGE = "해당 재료는 레시피 재료로 추가할 수 없습니다";
+const UNPICKABLE_DROPPED_MESSAGE = "해당 재료는 레시피 재료로 추가할 수 없어요";
 
 type OptionKey = (typeof OPTION_SHEETS)[number]["key"];
 type Panel = OptionKey | "ingredients" | "allergens";
@@ -438,7 +438,7 @@ function CustomRecipeForm({
           </div>
           <InfoBox className={styles.info}>
             정보가 구체적일수록 AI가 남은 용량에 딱 맞는 계량법과 재료 상태에 가장 어울리는 맞춤형
-            조리법을 만들어 드립니다
+            조리법을 만들어 드려요
           </InfoBox>
           {showSupplementNotice && (
             <InfoBox className={styles.info}>

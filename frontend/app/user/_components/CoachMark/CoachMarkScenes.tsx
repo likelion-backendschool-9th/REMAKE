@@ -259,7 +259,7 @@ function ReceiptScene() {
       <div className={styles.receiptTop}>
         <div className={styles.receiptScan} {...anchor("receipt-scan")}>
           <span className={styles.receiptScanLabel}>쉽고 빠르게 재료 담기</span>
-          <span className={styles.receiptScanTitle}>영수증으로 재료 등록 하기</span>
+          <span className={styles.receiptScanTitle}>영수증으로 재료 등록하기</span>
           <Image
             loading="eager"
             src="/images/receipt/scan-camera.webp"

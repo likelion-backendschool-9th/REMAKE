@@ -53,7 +53,7 @@ export function ExpiryDateSheet({ defaultValue, onClose, onConfirm }: ExpiryDate
     <InputSheet
       isOpen
       onClose={onClose}
-      title="소비 기한"
+      title="소비기한"
       footer={
         <Button size="md" onClick={handleConfirm}>
           확인

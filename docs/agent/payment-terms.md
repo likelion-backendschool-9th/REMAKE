@@ -19,7 +19,7 @@ These terms set the payment, cancellation, and refunds of the Remake premium sub
 
 ## 3. Cancellation
 
-1. Users can cancel at any time in Settings > Subscription > "구독 해지 하기".
+1. Users can cancel at any time in Settings > Subscription > "구독 해지하기".
 2. After cancelling, benefits stay through the paid period (the day before the next billing date); no further charge is made from the next billing date, and the member becomes a basic member.
 3. A user cannot subscribe again while a cancellation is scheduled; a new subscription is possible after it ends.
 4. When the subscription ends, basic limits apply; meal-plan generations already used that month still count.

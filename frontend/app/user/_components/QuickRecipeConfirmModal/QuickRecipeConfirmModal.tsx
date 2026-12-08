@@ -27,7 +27,7 @@ export function QuickRecipeConfirmModal({
       onClose={onClose}
       onConfirm={onConfirm}
       title="빠른 레시피 생성"
-      message="가구원 수와 냉장고의 재료에 맞게 레시피를 생성합니다. 레시피를 생성하면 하루 생성 횟수를 차감합니다. 생성하시겠습니까?"
+      message="가구원 수와 냉장고의 재료에 맞게 레시피를 생성해요. 레시피를 생성하면 하루 생성 횟수를 차감해요. 생성할까요?"
       confirmLabel="생성하기"
     />
   );

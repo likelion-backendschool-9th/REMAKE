@@ -353,8 +353,8 @@ function EditIngredientBody({
         title="재료 삭제"
         message={
           grouped
-            ? `삭제한 재료는 되돌릴 수 없습니다. 같은 소비기한으로 넣은 ${ingredient.name} ${groupSize}개를 모두 냉장고에서 삭제하시겠습니까?`
-            : `삭제한 재료는 되돌릴 수 없습니다. ${ingredient.name}을(를) 냉장고에서 삭제하시겠습니까?`
+            ? `삭제한 재료는 되돌릴 수 없어요. 같은 소비기한으로 넣은 ${ingredient.name} ${groupSize}개를 모두 냉장고에서 삭제할까요?`
+            : `삭제한 재료는 되돌릴 수 없어요. ${ingredient.name}을(를) 냉장고에서 삭제할까요?`
         }
         confirmLabel="삭제"
         tone="danger"

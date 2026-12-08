@@ -57,7 +57,7 @@ const CONFIG = {
   price: {
     title: "재료 가격",
     schema: priceSchema,
-    placeholder: "숫자만 작성 가능합니다.",
+    placeholder: "숫자만 작성할 수 있어요",
     helperText: "가격을 정확히 작성할수록 소비 패턴 분석률이 올라가요",
     inputMode: "numeric",
     // 숫자 외 글자를 쳤을 때 오류를 보여 주려고 한 칸 여유를 둔다(자릿수는 스키마가 막음)

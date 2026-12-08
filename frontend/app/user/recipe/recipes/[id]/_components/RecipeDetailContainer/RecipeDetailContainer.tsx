@@ -246,7 +246,7 @@ export function RecipeDetailContainer({
           <IconButton
             icon={<MenuDotsVerticalIcon />}
             iconSize={16}
-            label="더보기"
+            label="더 보기"
             aria-haspopup="dialog"
             disabled={!effectiveRecipe || unsaveMutation.isPending}
             onClick={() => setIsMenuOpen(true)}
