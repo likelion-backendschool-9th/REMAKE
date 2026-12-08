@@ -70,6 +70,10 @@ Source: PRD v4 and policy doc v4 (Figma-based, 2026-11-22; Korean, kept in Notio
 - Packaging words (봉지, 캔, 병, 통) map to PACK; counting words (마리, 알, 모, 포기) map to EA.
 - Deduction converts automatically only within the same kind (weight↔weight, volume↔volume with measures in ml). Different kinds need the user to confirm the amount. PINCH and TO_TASTE are never deducted.
 - Fridge amounts are plain numbers, no fractions, up to 3 decimals. Stepper step (proposal): g/ml 50, kg/L 0.5, count units 1.
+- Amount display (user decision 12/7, #675; recipes and cart #689): a whole amount of 1000 or more in g or ml is shown in kg or L (1500 g → 1.5 kg, 1050 ml → 1.05 L). Amounts with decimals stay in g/ml (1234.5 g), because kg would need more than 3 decimals. Only the display changes: the stored unit and amount stay as the server returned them (G/ML or KG/L), and server calculations (cart merging, cook deduction, #558 measure-to-ml) do not change. The amount sheet still takes the stored unit and shows the conversion under the field (`= 1.5kg`).
+  - Where: fridge screens (frontend `formatAmount`) and recipe ingredients and cart amounts (frontend `formatUnitAmount`: recipe detail, generation result, shared detail and share write/edit, cart group totals and per-recipe amounts, admin report detail). Fractions (`1/2큰술`), `약간`, `꼬집`, and amounts that arrive as KG/L show as before.
+  - Cart: the total and each per-recipe amount convert on their own (750 g + 750 g, total 1.5 kg), and the `약` prefix stays (`약 1.5kg`, `총 약 1.5kg`). A 1000 g row and a 1 kg row of the same name stay separate groups even when they look the same.
+  - Not converted: units written inside AI step and tip text ("물 500ml를 붓고") and the step read-aloud, which keep the original text.
 - The AI may use only these unit codes; the server filters out others.
 - Display: `name + amount + label` (양파 1개, 돼지고기 300g, 간장 2큰술), `name + 약간` for no amount, `N인분`, cooking time `N분` or `N시간 N분` from 60 min, expiry `D-N` / `D-DAY` / `폐기-N`, status 위험 · 임박 · 여유.
 
@@ -145,6 +149,7 @@ Used by the fridge filter, spending-pattern ratios, expiry estimation (receipts 
 - Discarded cost = price × discarded amount ÷ original amount. No price, no cost. This month's discarded cost shows on "나의 소비" as "N월 버린 식비", which opens p3.4.1 "버린 식재료" (decided 11/25; API 25 `discardedAmount` and API 72 `/user/expenses/discarded-items`, #248).
 - Delete: delete icon on the edit screen (screen pending). Allowed even with logs; logs keep the name.
 - Price is optional on manual add too ("가격을 정확히 작성할수록 소비 패턴 분석률이 올라가요"). Priced ingredients count in spending patterns. Editing the price later also updates that spending (the date stays the registration date); once an ingredient is used up and its row deleted, it can no longer be edited, so the last price stays (#278). Editing the name, category, storage, amount or unit also updates the spending record (the date stays the registration date; receipt ingredients have no such record, so spending keeps the receipt values) (#358).
+- The price sheet shows thousands separators while the user types (14,500, user decision 12/7). The value sent to the server stays digits only.
 - Default expiry: ingredients from receipts and the cart get the category default shelf life. No "estimated" flag (only a notice on the OCR result screen). Estimation base date, frozen/room values, and recalculation are up to the developer.
 - Expired ingredients are not deleted automatically; they stay as `폐기-N` for the user (proposal).
 - No repurchase marker (release 2).
