@@ -61,20 +61,20 @@ public final class MealPlanMainAssignment {
 	/**
 	 * @param slots 칸마다 배정. 없는 칸은 주재료가 남지 않은 칸(그날부터 비운다)
 	 * @param spare 양을 판단할 수 있는 주재료마다 배정하고 남은 양(냉장고 재료 단위). 그 안에서는 곁재료로 써도 된다
+	 * @param applied 배정을 했는지. false면 배정하지 않은 요청(칸 교체)이다. true인데 slots가 비었으면 첫날부터 주재료가 모자란
+	 *                것이라 모든 칸이 주재료가 남지 않은 칸이다. PR #665 리뷰(A9): 전에는 slots·spare가 모두 비었는지로 보아,
+	 *                양을 판단할 수 없는 주재료(고기 1팩 = 1끼)만 있어 첫날을 못 채우면 배정하지 않은 요청처럼 AI가 마음대로 만들었다
 	 */
-	public record Result(Map<MealSlotKey, Assigned> slots, Map<Long, BigDecimal> spare) {
+	public record Result(Map<MealSlotKey, Assigned> slots, Map<Long, BigDecimal> spare, boolean applied) {
 
 		public Result {
 			slots = slots == null ? Map.of() : Map.copyOf(slots);
 			spare = spare == null ? Map.of() : Map.copyOf(spare);
 		}
 
-		public static Result empty() {
-			return new Result(Map.of(), Map.of());
-		}
-
-		public boolean isEmpty() {
-			return slots.isEmpty() && spare.isEmpty();
+		/** 배정하지 않은 요청(칸 교체). */
+		public static Result none() {
+			return new Result(Map.of(), Map.of(), false);
 		}
 
 		/** 배정한 날 수(앞에서부터 이어진 날). */
@@ -268,7 +268,7 @@ public final class MealPlanMainAssignment {
 		Map<MealSlotKey, Assigned> slots = new LinkedHashMap<>();
 		picked.forEach((key, candidate) -> slots.put(key,
 				new Assigned(candidate.stock.ingredientId(), perSlot.get(candidate.stock.ingredientId()))));
-		return new Result(slots, spare);
+		return new Result(slots, spare, true);
 	}
 
 	/** 무게 단위 주재료만: 남는 양을 칸 수로 나눠 10g 단위로 내리고, 1인분 상한까지만 더한다. 계란·두부(개)는 더하지 않는다. */

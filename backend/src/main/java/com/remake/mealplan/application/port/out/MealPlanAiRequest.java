@@ -30,7 +30,7 @@ public record MealPlanAiRequest(MealPurpose purpose, int servings, MealSchedule 
 		MealPlanMainAssignment.Result mainAssignment) {
 
 	public MealPlanAiRequest {
-		mainAssignment = mainAssignment == null ? MealPlanMainAssignment.Result.empty() : mainAssignment;
+		mainAssignment = mainAssignment == null ? MealPlanMainAssignment.Result.none() : mainAssignment;
 		ingredients = List.copyOf(ingredients);
 		excludedAllergenCodes = excludedAllergenCodes == null ? List.of() : List.copyOf(excludedAllergenCodes);
 		avoidTitles = avoidTitles == null ? List.of() : List.copyOf(avoidTitles);
@@ -43,7 +43,7 @@ public record MealPlanAiRequest(MealPurpose purpose, int servings, MealSchedule 
 			List<AllergenCode> excludedAllergenCodes, List<String> avoidTitles, List<Long> avoidMainIngredientIds,
 			List<ReferenceRecipe> referenceRecipes) {
 		this(purpose, servings, schedule, ingredients, excludedAllergenCodes, avoidTitles, avoidMainIngredientIds,
-				referenceRecipes, MealPlanMainAssignment.Result.empty());
+				referenceRecipes, MealPlanMainAssignment.Result.none());
 	}
 
 	/** 칸 교체(참고 레시피 없음). */

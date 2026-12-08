@@ -378,10 +378,13 @@ public class GeminiMealPlanAdapter implements GenerateMealPlanAiPort, ReplaceMea
 		return data;
 	}
 
-	/** 서버가 정한 칸의 주재료(D4). 배정이 비었으면(칸 교체) 아무것도 넣지 않는다. 양을 판단할 수 없는 주재료는 mainAmount 없이. */
+	/**
+	 * 서버가 정한 칸의 주재료(D4). 배정하지 않은 요청(칸 교체)이면 아무것도 넣지 않는다. 배정했는데 그 칸이 없으면(첫날부터 모자란
+	 * 경우 포함) noMainLeft. 양을 판단할 수 없는 주재료는 mainAmount 없이.
+	 */
 	private static void putMainAssignment(Map<String, Object> slot, MealPlanMainAssignment.Result assignment,
 			MealSlotKey key) {
-		if (assignment.isEmpty()) {
+		if (!assignment.applied()) {
 			return;
 		}
 		MealPlanMainAssignment.Assigned assigned = assignment.slots().get(key);

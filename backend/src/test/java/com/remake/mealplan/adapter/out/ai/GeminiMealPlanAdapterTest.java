@@ -20,6 +20,7 @@ import java.net.SocketTimeoutException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -248,6 +249,28 @@ class GeminiMealPlanAdapterTest {
 		assertThat(withoutAssignment.get("slots").toString()).doesNotContain("mainIngredientId", "noMainLeft");
 		assertThat(MealPlanPrompt.systemInstruction(MealPurpose.BALANCED)).contains(
 				"slots의 칸에 mainIngredientId가 있으면", "spareAmount가 있으면", "noMainLeft가 true인 칸은");
+	}
+
+	@Test
+	void 첫날부터_주재료가_모자라면_양을_판단할_수_없는_주재료뿐이어도_모든_칸에_noMainLeft를_붙인다() {
+		// PR #665 리뷰(A9): 돼지고기 1팩(1끼로 봄)만 있고 세 끼를 고르면 첫날을 못 채운다. 달걀 2개(2인분 1끼)만 있을 때와 같게 한다
+		MealSchedule schedule = new MealSchedule(LocalDate.of(2026, 3, 4), 2, EnumSet.allOf(MealType.class), Set.of());
+		FridgeStock porkPack = new FridgeStock(61L, "돼지고기", new BigDecimal("1"), IngredientUnit.PACK,
+				LocalDate.of(2026, 3, 20), IngredientCategoryCode.MEAT);
+		FridgeStock eggs = new FridgeStock(62L, "달걀", new BigDecimal("2"), IngredientUnit.EA,
+				LocalDate.of(2026, 3, 20), IngredientCategoryCode.DAIRY_EGG);
+
+		for (FridgeStock only : List.of(porkPack, eggs)) {
+			MealPlanMainAssignment.Result assignment = MealPlanMainAssignment.assign(schedule, List.of(only), 2,
+					MealPurpose.BALANCED);
+			Map<String, Object> data = GeminiMealPlanAdapter.promptData(new MealPlanAiRequest(MealPurpose.BALANCED, 2,
+					schedule, List.of(only), List.of(), List.of(), List.of(), List.of(), assignment), false);
+
+			assertThat(assignment.slots()).isEmpty();
+			@SuppressWarnings("unchecked")
+			List<Map<String, Object>> slots = (List<Map<String, Object>>) data.get("slots");
+			assertThat(slots).hasSize(6).allSatisfy(slot -> assertThat(slot).containsEntry("noMainLeft", true));
+		}
 	}
 
 	@Test

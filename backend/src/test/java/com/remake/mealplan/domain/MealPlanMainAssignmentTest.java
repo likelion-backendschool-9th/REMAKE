@@ -225,7 +225,7 @@ class MealPlanMainAssignmentTest {
 		assertThat(limited.get(0).amount()).isEqualByComparingTo("0.6");
 		assertThat(limited.get(1).amount()).isEqualByComparingTo("0.6");
 		assertThat(less.get(0).amount()).isEqualByComparingTo("0.5");
-		assertThat(MealPlanMainAssignment.Result.empty().limitMain(first, limited, fridge)).isEqualTo(limited);
+		assertThat(MealPlanMainAssignment.Result.none().limitMain(first, limited, fridge)).isEqualTo(limited);
 	}
 
 	@Test
@@ -252,7 +252,7 @@ class MealPlanMainAssignmentTest {
 		Map<Long, FridgeStock> fridge = Map.of(2L, eggA, 6L, eggB, 9L, ONION);
 		MealSlotKey key = new MealSlotKey(START, MealType.BREAKFAST);
 		MealPlanMainAssignment.Result result = new MealPlanMainAssignment.Result(
-				Map.of(key, new MealPlanMainAssignment.Assigned(2L, new BigDecimal("2"))), Map.of());
+				Map.of(key, new MealPlanMainAssignment.Assigned(2L, new BigDecimal("2"))), Map.of(), true);
 
 		List<SlotIngredient> over = result.limitMain(key, List.of(
 				new SlotIngredient(6L, "달걀", new BigDecimal("4"), RecipeUnit.EA),
