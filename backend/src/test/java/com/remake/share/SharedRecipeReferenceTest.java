@@ -31,6 +31,7 @@ class SharedRecipeReferenceTest extends IntegrationTestSupport {
 	@Test
 	void 공개_글만_누적_저장_수_순으로_돌려주고_같으면_최근_공유_순이며_저장_0번도_맨_뒤에_넣는다() {
 		Long few = recipe("감자조림", "감자", "간장");
+		jdbcTemplate.update("UPDATE recipes SET cook_minutes = 25 WHERE id = ?", few);
 		Long many = recipe("돼지고기 김치찌개", "돼지고기", "김치");
 		Long older = recipe("계란말이", "계란");
 		Long none = recipe("두부부침", "두부");
@@ -53,6 +54,9 @@ class SharedRecipeReferenceTest extends IntegrationTestSupport {
 
 		assertThat(found).extracting(ReferenceSharedRecipe::recipeId).containsExactly(many, few, older, none);
 		assertThat(found.getFirst().ingredientNames()).containsExactly("돼지고기", "김치");
+		// 저장 수는 순위에 쓴 값 그대로(작성자 본인 저장 뺌), 조리 시간은 원본 레시피 값이다(식단표 요리 후보, #707)
+		assertThat(found).extracting(ReferenceSharedRecipe::saveCount).containsExactly(2, 1, 1, 0);
+		assertThat(found).extracting(ReferenceSharedRecipe::cookMinutes).containsExactly(10, 25, 10, 10);
 		assertThat(useCase.getReferenceRecipes(2)).extracting(ReferenceSharedRecipe::recipeId)
 				.containsExactly(many, few);
 	}
@@ -67,6 +71,8 @@ class SharedRecipeReferenceTest extends IntegrationTestSupport {
 
 		assertThat(found).hasSize(1);
 		assertThat(found.getFirst().title()).isEqualTo("버섯볶음").doesNotContain("공유 글 제목");
+		// 여러 주 공유의 저장 수는 더한다
+		assertThat(found.getFirst().saveCount()).isEqualTo(2);
 	}
 
 	@Test
