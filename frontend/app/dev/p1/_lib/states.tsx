@@ -4,7 +4,9 @@
 import { PRIVACY_POLICY } from "@/lib/legal/privacy-policy";
 import { TERMS_OF_SERVICE } from "@/lib/legal/terms-of-service";
 
+import { NotFoundContainer } from "../../../_components/NotFoundContainer/NotFoundContainer";
 import { SplashContainer } from "../../../_components/SplashContainer/SplashContainer";
+import { TimeoutContainer } from "../../../_components/TimeoutContainer/TimeoutContainer";
 import { OAuthCallbackContainer } from "../../../public/auth/callback/[provider]/_components/OAuthCallbackContainer/OAuthCallbackContainer";
 import { LoginContainer } from "../../../public/auth/login/_components/LoginContainer/LoginContainer";
 import { LegalPageContainer } from "../../../public/legal/_components/LegalPageContainer/LegalPageContainer";
@@ -117,6 +119,19 @@ export const P1_STATES: PreviewState[] = [
         <CoachMarkHost initialOpen />
       </>
     ),
+  },
+  // 공통 실패 화면(피그마 추가 화면). 주소가 따로 없어 실제로는 아무 주소에서나 보인다
+  {
+    slug: "not-found",
+    label: "404: 없는 주소·notFound() (app/not-found.tsx)",
+    route: "(없는 주소 어디서나)",
+    render: () => <NotFoundContainer />,
+  },
+  {
+    slug: "timeout",
+    label: "타임 아웃: 처음 불러오기 시간 초과 (app/error.tsx)",
+    route: "(시간 초과가 난 화면 주소 그대로)",
+    render: () => <TimeoutContainer />,
   },
   {
     slug: "setting",

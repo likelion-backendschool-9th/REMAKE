@@ -19,7 +19,7 @@ function notify() {
 
 /**
  * FlashToastHost에 토스트를 한 번 띄운다.
- * 예: showFlashToast("식단을 완성하면 알림을 보내드려요")
+ * 예: showFlashToast("식단을 완성하면 알림을 보내 드려요")
  * destination이 있으면 그 pathname에 도착했을 때만 꺼낸다.
  */
 export function showFlashToast(

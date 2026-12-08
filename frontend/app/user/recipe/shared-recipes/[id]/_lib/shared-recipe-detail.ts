@@ -37,7 +37,7 @@ export type OwnerMenuAction = (typeof OWNER_MENU_ACTIONS)[number]["value"];
 /** 삭제 확인(domain-rules 7, #230). 저장 목록의 "삭제하기"와 문구를 구분한다 */
 export const DELETE_SHARED_RECIPE_TITLE = "공유 글을 삭제할까요?";
 export const DELETE_SHARED_RECIPE_MESSAGE =
-  "공유 사진과 글은 삭제되며, 다른 사람이 저장한 레시피는 유지됩니다.";
+  "공유 사진과 글은 삭제되며, 다른 사람이 저장한 레시피는 유지돼요.";
 
 /** 미리보기용(피그마 p4.1.4.1 문구). 양상추·토마토는 내 냉장고에 없는 재료(빨간 테두리) */
 export const SAMPLE_SHARED_RECIPE: SharedRecipeDetail = {

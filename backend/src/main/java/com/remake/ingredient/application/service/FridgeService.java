@@ -17,9 +17,11 @@ import com.remake.ingredient.application.port.out.LoadIngredientCategoryPort;
 import com.remake.ingredient.application.port.out.LoadIngredientPort;
 import com.remake.ingredient.domain.ExpiryStatus;
 import com.remake.ingredient.domain.FridgeIngredient;
+import com.remake.ingredient.domain.FridgeIngredientGroup;
 import com.remake.ingredient.domain.FridgeSummary;
 import com.remake.ingredient.domain.IngredientCategory;
 import com.remake.ingredient.domain.IngredientCategoryCode;
+import com.remake.ingredient.domain.IngredientGroupKey;
 import com.remake.ingredient.domain.StorageLocation;
 
 import lombok.RequiredArgsConstructor;
@@ -60,7 +62,21 @@ public class FridgeService implements GetFridgeUseCase {
 
 	@Override
 	@Transactional(readOnly = true)
+	public List<FridgeIngredientGroup> getFridgeIngredientGroups(Long userId, ExpiryStatus status,
+			StorageLocation storage, IngredientCategoryCode categoryCode) {
+		// 묶음 안의 원본은 소비기한이 같아 상태도 같으므로, 상태로 거른 뒤 묶어도 묶음이 쪼개지지 않는다.
+		return FridgeIngredientGroup.groupAll(getFridgeIngredients(userId, status, storage, categoryCode));
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public FridgeSummary getFridgeSummary(Long userId) {
-		return FridgeSummary.of(loadIngredientPort.loadExpirationDates(userId), LocalDate.now(clock));
+		// 목록과 같은 묶음 기준으로 세야 "임박 N개"와 목록 줄 수가 맞는다(#614).
+		List<LocalDate> expirationDates = loadIngredientPort.loadByUserId(userId, null, null).stream()
+				.map(IngredientGroupKey::of)
+				.distinct()
+				.map(IngredientGroupKey::expirationDate)
+				.toList();
+		return FridgeSummary.of(expirationDates, LocalDate.now(clock));
 	}
 }

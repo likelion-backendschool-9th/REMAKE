@@ -98,6 +98,9 @@ class WebConfigTest extends IntegrationTestSupport {
 		assertThat(requiredNames(schemas.path("CookPreviewItem")))
 				.contains("ingredientId", "name", "unit", "approximate")
 				.doesNotContain("amount");
+		assertThat(requiredNames(schemas.path("SavedRecipeItemResponse")))
+				.contains("recipeId", "title", "ingredientSummary", "extraIngredientCount", "favorite", "saved")
+				.doesNotContain("expiresAt");
 
 		// 6) 공통 헤더는 operation마다 한 번씩만, 선택 항목으로 선언된다.
 		List<String> headers = List.of("X-Client-Platform", "X-App-Version", "X-Screen");

@@ -146,6 +146,43 @@ class ExpirySoonNotificationOnSaveTest extends IntegrationTestSupport {
 		assertThat(expirySoon(me)).containsExactlyInAnyOrder(receipt.getFirst(), cart.getFirst());
 	}
 
+	// #614: 냉장고 목록 한 줄(이름·카테고리·보관 위치·단위·소비기한이 같은 원본 묶음)에 임박 알림 하나, 재료 id는 묶음 대표(먼저 넣은 원본)
+	@Test
+	void 같은_묶음에_원본을_더_넣어도_임박_알림은_묶음_대표_한_건이다() throws Exception {
+		Long first = add("두부", "BEAN_TOFU", TODAY.plusDays(1));
+		add("두부", "BEAN_TOFU", TODAY.plusDays(1));
+		List<Long> both = registerIngredientUseCase.registerIngredients(List.of(
+				command("우유", IngredientCategoryCode.DAIRY_EGG, TODAY.plusDays(2), null),
+				command("우유", IngredientCategoryCode.DAIRY_EGG, TODAY.plusDays(2), null)));
+		awaitEventWrites();
+
+		assertThat(expirySoon(me)).containsExactlyInAnyOrder(first, both.getFirst());
+		assertThat(sentEvents(me)).hasSize(2);
+	}
+
+	@Test
+	void 묶음의_소비기한을_임박으로_바꾸면_알림은_묶음_대표_한_건이다() throws Exception {
+		Long first = createIngredient(me, "FRUIT", "사과", TODAY.plusDays(10));
+		createIngredient(me, "FRUIT", "사과", TODAY.plusDays(10));
+		createIngredient(me, "FRUIT", "사과", TODAY.plusDays(10));
+
+		patchBody(first, "{ \"expirationDate\": \"%s\" }".formatted(TODAY.plusDays(1))).andExpect(status().isOk());
+
+		assertThat(expirySoon(me)).containsExactly(first);
+	}
+
+	@Test
+	void 배치도_묶음마다_대표_재료로_한_건만_만든다() {
+		Long apple = createIngredient(me, "FRUIT", "사과", TODAY.plusDays(2));
+		createIngredient(me, "FRUIT", "사과", TODAY.plusDays(2));
+		// 소비기한이 다르면 목록에서도 다른 줄이라 따로 만든다
+		Long laterApple = createIngredient(me, "FRUIT", "사과", TODAY.plusDays(3));
+
+		batch.runExpiryNotificationBatch();
+
+		assertThat(expirySoon(me)).containsExactlyInAnyOrder(apple, laterApple);
+	}
+
 	@Test
 	void 재료_저장이_롤백되면_알림을_만들지_않는다() {
 		assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(status -> {

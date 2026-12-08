@@ -118,7 +118,7 @@ export function ReceiptResultContainer({
         <section aria-labelledby={titleId}>
           <div className={styles.sectionHead}>
             <h2 id={titleId} className={styles.sectionTitle}>
-              냉장고에 추가 할 식재료
+              냉장고에 추가할 식재료
               {shownResult && <span className={styles.count}>{itemCount}</span>}
             </h2>
             <IconButton
@@ -167,7 +167,7 @@ export function ReceiptResultContainer({
           isLoading={isSubmitting}
           onClick={onRegister}
         >
-          식재료 {itemCount}개 등록 하기
+          식재료 {itemCount}개 등록하기
         </Button>
       </div>
 
@@ -214,13 +214,13 @@ function ScanSummary({
     <>
       {hasStore && <StoreBadge storeCode={result.storeCode} decorative />}
       <span className={styles.storeName}>
-        {hasStore ? result.storeName : "매장 정보를 읽을 수 없습니다"}
+        {hasStore ? result.storeName : "매장 정보를 읽을 수 없어요"}
       </span>
     </>
   );
   const purchaseText = result.purchasedOn
     ? formatScanPurchase(result.purchasedOn, result.purchasedTime)
-    : "현재 구매일을 읽을 수 없습니다";
+    : "현재 구매일을 읽을 수 없어요";
 
   return (
     <div className={styles.summary}>

@@ -71,8 +71,8 @@ type MealPlanSheet = "month" | "add";
 type ToastMessage = { variant: "success" | "error"; message: string };
 
 /** 레시피 교체(API 42)가 실패했을 때. 기존 칸은 그대로 남고 횟수도 차감하지 않는다 */
-const REPLACE_FAIL_MESSAGE = "레시피 교체에 실패했습니다";
-const REPLACE_NO_INGREDIENTS_MESSAGE = "재료가 부족해 레시피를 변경에 실패했어요";
+const REPLACE_FAIL_MESSAGE = "레시피 교체에 실패했어요";
+const REPLACE_NO_INGREDIENTS_MESSAGE = "재료가 부족해 레시피 변경에 실패했어요";
 
 function replaceFailureMessage(error: unknown): string {
   if (!isApiError(error)) return REPLACE_FAIL_MESSAGE;
@@ -81,8 +81,8 @@ function replaceFailureMessage(error: unknown): string {
   return REPLACE_FAIL_MESSAGE;
 }
 /** 피그마 p5-식단표-식단표 횟수 모두 소진(6313:4528): 시트 제목 아래 안내와 + 를 눌렀을 때 스낵바 */
-const QUOTA_EXHAUSTED_NOTICE = "이번 달 식단표 생성 횟수를 전부 사용 했습니다";
-const QUOTA_EXHAUSTED_SNACKBAR = "식단표 생성 횟수를 모두 소진 했습니다";
+const QUOTA_EXHAUSTED_NOTICE = "이번 달 식단표 생성 횟수를 전부 사용했어요";
+const QUOTA_EXHAUSTED_SNACKBAR = "식단표 생성 횟수를 모두 소진했어요";
 
 /**
  * 하루 식단 시트 높이(피그마 p5-식단표 5782-4795, p5-식단표-바텀 시트 높이).
@@ -111,7 +111,7 @@ type MealPlanContainerProps = {
    * +를 누르면 추가 시트 대신 스낵바를 띄운다. 받기 전(없음)에는 소진으로 보지 않는다
    */
   remainingPlans?: number;
-  /** 프리미엄 구독 중이면(API 5 plan) 횟수 소진 스낵바의 버튼이 "구독 하기" 대신 "확인"(닫기) */
+  /** 프리미엄 구독 중이면(API 5 plan) 횟수 소진 스낵바의 버튼이 "구독하기" 대신 "확인"(닫기) */
   isPremium?: boolean;
   /** 가장 급한 알림 한 줄(API 43). 없으면 알림 띠를 그리지 않는다 */
   notice?: { message: string; unreadCount: number };
@@ -649,7 +649,7 @@ function MealPlanBody({
         title={menuSlot?.title ?? ""}
         options={SLOT_ACTIONS}
         defaultValues={[]}
-        notice="레시피를 교체하게 될 경우 레시피 사용 횟수를 1회 차감 합니다"
+        notice="레시피를 교체하면 레시피 사용 횟수를 1회 차감해요"
         onConfirm={([action]) => handleSlotAction(action)}
       />
 
@@ -674,12 +674,12 @@ function MealPlanBody({
           <Snackbar
             isLeaving={quotaSnackbar.isLeaving}
             onLeft={quotaSnackbar.remove}
-            // 프리미엄은 더 올릴 구독이 없어 "확인"(닫기), 기본 회원은 "구독 하기"(구독 화면)
+            // 프리미엄은 더 올릴 구독이 없어 "확인"(닫기), 기본 회원은 "구독하기"(구독 화면)
             action={
               isPremium
                 ? { label: "확인", onClick: quotaSnackbar.dismiss }
                 : {
-                    label: "구독 하기",
+                    label: "구독하기",
                     onClick: () => {
                       quotaSnackbar.dismiss();
                       router.push(SUBSCRIPTION_HREF);

@@ -19,7 +19,7 @@ type DeletionCodeInputProps = {
 };
 
 /**
- * "인증 번호" 라벨 + 6칸. 숫자를 넣으면 다음 칸으로, 빈칸에서 지우면 앞 칸으로 간다.
+ * "인증번호" 라벨 + 6칸. 숫자를 넣으면 다음 칸으로, 빈칸에서 지우면 앞 칸으로 간다.
  * 6자리를 한 번에 붙여 넣거나 자동 완성(one-time-code)으로 받으면 앞에서부터 채운다.
  * 칸은 정사각형이고, 6칸이 줄 폭을 나눠 가져 화면이 넓어지면 함께 커진다(360 폭에서 46×46).
  */
@@ -74,7 +74,7 @@ export function DeletionCodeInput({
   return (
     <div className={styles.field}>
       <p id={labelId} className={styles.label}>
-        인증 번호
+        인증번호
       </p>
       <div className={styles.cells} role="group" aria-labelledby={labelId}>
         {digits.map((digit, index) => (
@@ -87,7 +87,7 @@ export function DeletionCodeInput({
             value={digit}
             isError={isError}
             className={styles.cell}
-            aria-label={`인증 번호 ${index + 1}번째 자리`}
+            aria-label={`인증번호 ${index + 1}번째 자리`}
             // 자동 완성은 첫 칸에서 6자리를 한 번에 넣는다. 나머지 칸은 2자:
             // 이미 숫자가 있는 칸에 커서가 있어도(터치 기기는 선택이 풀리기 쉬움) 새 숫자를 받을 수 있게 한다
             maxLength={index === 0 ? CODE_LENGTH : 2}

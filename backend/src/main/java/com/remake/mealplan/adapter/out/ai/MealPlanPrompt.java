@@ -40,12 +40,20 @@ final class MealPlanPrompt {
 	static final int DIET_OIL_TBSP_PER_SERVING = 1;
 	/** 다이어트: 1인분 설탕·물엿(작은술 안팎) */
 	static final int DIET_SUGAR_TSP_PER_SERVING = 1;
-	/** 간편: 조리 시간(분, 되도록) */
-	static final int SIMPLE_COOK_MINUTES = 20;
-	/** 간편: 단계 수(되도록) */
-	static final int SIMPLE_MAX_STEPS = 5;
-	/** 간편: 재료 가짓수(양념 빼고, 되도록) */
-	static final int SIMPLE_MAX_INGREDIENTS = 6;
+	/**
+	 * 다이어트: 밥 1인분 쌀(g). 생쌀 0.3컵(약 48g)을 반올림한 값. 지시만 한다.
+	 * PR #665 리뷰(A5): 서버가 쌀 줄만 줄이면 AI가 쌀 양에 맞춰 정한 물(재료 줄과 조리 단계 모두)과 비율이 깨져서 줄이지 않는다.
+	 */
+	static final int DIET_RICE_G_PER_SERVING = 50;
+	/**
+	 * 간편: 조리 시간(분, 되도록). 12-07 정밀 분석 D7: 20분·5단계·6가지는 모든 목적이 이미 90% 넘게 지켜(아침 15분, 끼니당 냉장고 재료
+	 * 2~3가지 같은 공통 규칙 때문) 간편을 골라도 결과가 같았다. 공통 기준보다 좁게 둔다.
+	 */
+	static final int SIMPLE_COOK_MINUTES = 15;
+	/** 간편: 단계 수(되도록). 공통 3~6단계보다 좁게 */
+	static final int SIMPLE_MAX_STEPS = 4;
+	/** 간편: 재료 가짓수(양념 빼고, 되도록). 끼니 재료 3가지 규칙(쌀·면·빵 빼고)에 밥 하나를 더한 정도 */
+	static final int SIMPLE_MAX_INGREDIENTS = 4;
 	/** 재료 절약: 끼니당 냉장고에 없는 재료 수(양념·쌀·물 빼고, 되도록) */
 	static final int SAVING_PURCHASE_PER_MEAL = 1;
 	/** 재료 절약: 식단표 전체에서 냉장고에 없는 재료 종류 수(양념·쌀·물 빼고, 되도록) */
@@ -68,6 +76,13 @@ final class MealPlanPrompt {
 			  예: 목록에 "간장"이 있으면 진간장·국간장도 쓰지 않는다. 냉장고에 없는 재료를 더할 때도 같다.
 
 			2. 재료 규칙
+			- slots의 칸에 mainIngredientId가 있으면 서버가 재고·소비기한·다양성을 계산해 그 칸의 주재료를 정한 것이다.
+			  그 칸의 주재료(가장 많이 쓰는 재료)는 그 냉장고 재료로 하고, mainAmount가 있으면 그 양을 그대로 쓴다.
+			  menuPlan의 mainIngredient도 그 재료다. 그 재료를 중심으로 끼니에 맞는 요리를 정한다.
+			  다른 칸에 주재료로 정해진 냉장고 재료(고기·생선·계란·두부·김치 등)는 그 칸에 곁재료로 쓰지 않는다.
+			  단 그 재료의 spareAmount가 있으면 식단표 전체에서 그 양 안에서는 곁재료로 써도 된다(예: 김치볶음밥에 달걀).
+			  noMainLeft가 true인 칸은 주재료가 남지 않은 칸이므로 skipped=true로 보낸다.
+			  아래의 mainMealsPossible 계산보다 이 배정을 먼저 따른다.
 			- fridgeIngredients의 재료를 쓸 때는 그 재료의 ingredientId를 fridgeIngredientId에 그대로 넣는다.
 			  냉장고에 없는 재료는 fridgeIngredientId를 null로 둔다(사용자가 따로 산다).
 			- 냉장고에 없는 재료(물 제외)는 categoryCode를 다음 코드 중 하나로 고른다: %s.
@@ -89,6 +104,8 @@ final class MealPlanPrompt {
 			  예: 냉장고에 달걀·대파만 있으면 달걀스크램블 = 달걀(FRIDGE) + 대파(FRIDGE) + 시금치(BUY).
 			  냉장고에 두부·감자만 남았으면 두부감자국 = 두부(FRIDGE) + 감자(FRIDGE) + 부추(BUY).
 			  slots의 ingredients에는 coreIngredients의 재료를 모두 양을 정해 넣는다(BUY 재료는 fridgeIngredientId를 null로).
+			  쌀·밥·면·빵은 menuPlan의 staple에 적고 coreIngredients에는 넣지 않는다(coreIngredients에 쌀을 넣으면 서버가 세지 않아
+			  그 칸이 못 만든 칸이 된다). 예: 돼지고기덮밥 = staple 쌀, coreIngredients 돼지고기 + 양파 + 대파.
 			  쌀은 세지 않으므로 볶음밥·덮밥·죽은 주재료 외에 곁재료 2가지가 더 있어야 한다.
 			  면도 세지 않으므로 면이 주재료인 국수·파스타·라면은 면 말고 재료가 %d가지 더 있어야 한다
 			  (예: 칼국수 = 칼국수면 + 애호박 + 양파 + 달걀).
@@ -125,7 +142,8 @@ final class MealPlanPrompt {
 			  서버는 같은 이름의 재료를 냉장고 재료로 다시 계산하므로, 이렇게 쓰면 양이 넘쳐 그날부터 식단이 잘린다.
 			- 재료가 바닥난 칸에 양을 0으로 적지 않는다. 다른 냉장고 재료로 바꾸거나, 쓸 냉장고 재료가 없으면 skipped=true로 보낸다.
 			- 물(이름은 "물")은 냉장고에 없어도 쓸 수 있다.
-			- 밥이 필요하면 재료 이름은 "쌀"로, 양은 쌀 기준으로 쓴다(1인분 쌀 0.5CUP 안팎). 냉장고에 쌀이 있으면 그 재료를 쓰고,
+			- 밥이 필요하면 재료 이름은 "쌀"로, 양은 생쌀 무게 G로 쓴다(1인분 쌀 80G = 밥 한 공기, 4번 목적에서 따로 정하면 그 양).
+			  CUP·ML로 쓰지 않는다. 냉장고에 쌀이 있으면 그 재료를 쓰고(냉장고 단위가 KG여도 G로 쓴다),
 			  밥 짓는 과정은 steps의 한 단계로 쓴다. 재료 이름에 "밥"·"공기밥"·"즉석밥"을 쓰지 않는다.
 
 			3. 끼니별 규칙
@@ -145,7 +163,8 @@ final class MealPlanPrompt {
 			- 아침도 날마다 주재료와 조리법을 바꾼다(예: 매일 계란 요리나 매일 죽이 되지 않게).
 			- referenceRecipes가 있으면 다른 사용자들이 많이 저장한 레시피다. menuPlan을 정할 때 메뉴 아이디어로만 참고한다.
 			  그대로 따라 하지 않아도 되고, 1번 안전·2번 재료 규칙과 부딪히는 재료는 쓰지 않는다.
-			- 답의 맨 앞 menuPlan에 칸마다 요리 이름(title)·주재료(mainIngredient)·재료 목록(coreIngredients)·조리법(method)·
+			- 답의 맨 앞 menuPlan에 칸마다 요리 이름(title)·주재료(mainIngredient)·밥·면·빵(staple)·재료 목록(coreIngredients)·
+			  간 맞추는 양념(seasonings)·조리법(method)·
 			  그 칸에 쓸 냉장고 재료 id(fridgeIngredientIds)만 먼저 적는다. 냉장고 재료가 남아 있는 동안 fridgeIngredientIds는 비우지 않는다.
 			  다 적은 뒤 위 기준(같은 title, 같은 날 같은 mainIngredient, 이틀 연속 같은 끼니의 같은 method)을 확인해 고치고,
 			  slots의 title은 menuPlan과 같게 쓰되, 6번 규칙대로 쓰지 않게 된 재료는 이름에서 뺀다(그때는 menuPlan과 달라도 된다).
@@ -163,7 +182,7 @@ final class MealPlanPrompt {
 			  조림·볶음·구이: 주재료 외에 곁재료 1가지 이상. 계란 요리: 채소 1가지 이상. 샐러드: 채소 2가지 이상이 중심.
 			  죽: 주재료 외에 채소 1가지 이상. 곁재료는 냉장고 재료를 먼저 쓰고, 없으면 2번 규칙의 냉장고에 없는 재료로 넣는다.
 			- 재료 양은 1인분 기준량에 servings를 곱한 정도로 쓴다. 주재료는 2번 규칙의 1인분 최소량 × servings보다 줄이지 않는다.
-			  1인분 기준량: 고기·생선 100~150G, 계란 1~2EA, 두부 0.3~0.5EA, 쌀 0.5CUP, 면 100G, 김치 100~150G,
+			  1인분 기준량: 고기·생선 100~150G, 계란 1~2EA, 두부 0.3~0.5EA, 쌀 80G(한 공기), 면 100G, 김치 100~150G,
 			  양파 0.25~0.5EA, 감자 0.5~1EA, 당근·애호박 0.25~0.5EA, 대파 1/3~1대(BUNCH 재료면 0.05~0.1BUNCH), 국·찌개 물 300~400ML.
 			  목록에 없는 재료도 집에서 실제로 쓰는 양으로 정한다.
 			  고기·생선은 1인분 150G를 넘기지 않는다(servings인분이면 150G × servings까지).
@@ -181,12 +200,15 @@ final class MealPlanPrompt {
 			  단계에 쓴 시간의 합은 cookMinutes를 넘지 않게 한다(밥 짓는 시간은 빼고 센다).
 			  예: "양파를 볶는다."가 아니라 "중불로 달군 팬에 식용유 1큰술을 두르고 채 썬 양파를 2~3분, 투명해질 때까지 볶는다."
 			- ingredients에는 steps에서 실제로 쓰는 재료만, 실제로 쓰는 양만큼 넣는다. ingredients의 모든 재료는 steps 어딘가에 나와야 한다.
-			- 맛을 내는 데 필요한 양념(간장·소금·식용유 등)은 넣는다. 물은 실제로 쓰는 만큼만 넣는다.
+			- 칸마다 간을 맞추는 양념(소금·간장·된장·고추장·굴소스·고춧가루 등)을 1가지 이상 menuPlan의 seasonings에 먼저 적고,
+			  slots의 ingredients에 넣고, steps에 간하는 과정(예: "간장 1큰술로 간한다")을 쓴다. 식용유·참기름 같은 기름은 간이 아니라
+			  세지 않는다. 냉장고에 있는 양념을 먼저 쓰고, 없으면 냉장고에 없는 재료로 넣는다(장바구니에 담긴다).
+			  맛을 내는 데 필요한 다른 양념(식용유·설탕 등)도 넣는다. 물은 실제로 쓰는 만큼만 넣는다.
 			  소금의 unit은 PINCH나 TSP만 쓰고 TBSP는 쓰지 않는다. TSP로 쓸 때는 1인분에 0.25TSP 안팎으로 한다(2인분이면 0.5TSP, 단계에는 "소금 0.5작은술").
 			- 요리 이름은 실제로 들어가는 주재료로 짧게 짓는다. ingredients를 다 쓴 뒤 이름을 다시 보고,
 			  ingredients에 없는 재료(냉장고 재료가 떨어져 뺀 재료 포함)는 이름에서 뺀다(예: 계란만 쓴 "양파계란국" → "계란국").
 			- 밥이 들어가는 요리(볶음밥·덮밥·비빔밥·죽 등)는 재료에 쌀을 넣는다.
-			  예: 2인분 김치볶음밥 → 재료 "쌀 1CUP", 첫 단계 "쌀을 씻어 밥을 짓는다."
+			  예: 2인분 김치볶음밥 → 재료 "쌀 160G", 첫 단계 "쌀을 씻어 밥을 짓는다."
 			- 국·찌개·조림·구이처럼 밥과 곁들여 먹는 요리는 재료에 쌀을 넣지 않고, tips에 밥과 곁들여 먹으라고 쓴다.
 			- tips는 한두 문장, 없으면 null.
 			- 칼로리·영양소 수치나 건강·체중 효과를 단정하는 문장은 어디에도 쓰지 않는다.
@@ -205,7 +227,8 @@ final class MealPlanPrompt {
 			- 되도록 끼니마다 단백질 재료(고기·생선·계란·두부·콩) 한 가지를 곁들인다. 주재료일 필요는 없다.
 			  냉장고에 없으면 냉장고에 없는 재료로 넣어도 되고, 그래도 어려우면 빼도 된다.
 			- 굽기·찌기·데치기·무침을 권하고 튀김·전은 피한다. 튀김에 어울리는 재료뿐이면 굽기로 바꾼다.
-			- 기름은 1인분에 %d큰술 안팎, 설탕·물엿은 1인분에 %d작은술 안팎으로 적게 쓴다.""";
+			- 기름은 1인분에 %d큰술 안팎, 설탕·물엿은 1인분에 %d작은술 안팎으로 적게 쓴다.
+			- 밥은 1인분 쌀 %dG로 한다(servings인분이면 그 곱). 밥·죽의 물 양도 이 쌀 양에 맞춘다.""";
 
 	private static final String HIGH_PROTEIN = """
 			단백질 재료 중심 식단.
@@ -271,7 +294,8 @@ final class MealPlanPrompt {
 	static String purposeBlock(MealPurpose purpose) {
 		return switch (purpose) {
 			case BALANCED -> BALANCED;
-			case DIET -> DIET.formatted(DIET_OIL_TBSP_PER_SERVING, DIET_SUGAR_TSP_PER_SERVING);
+			case DIET -> DIET.formatted(DIET_OIL_TBSP_PER_SERVING, DIET_SUGAR_TSP_PER_SERVING,
+					DIET_RICE_G_PER_SERVING);
 			case HIGH_PROTEIN -> HIGH_PROTEIN;
 			case SIMPLE -> SIMPLE.formatted(SIMPLE_COOK_MINUTES, SIMPLE_MAX_STEPS, SIMPLE_MAX_INGREDIENTS);
 			case SAVING -> SAVING.formatted(SAVING_PURCHASE_PER_MEAL, SAVING_PURCHASE_KINDS);

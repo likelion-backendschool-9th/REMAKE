@@ -49,10 +49,10 @@ export const SAMPLE_NOW = "2026-11-25T12:00:00+09:00";
 const SAMPLE_ROWS = [
   ["핫 치킨 치즈 포케", "sample-rank-poke", "닭가슴살 · 청상추 · 계란", 3],
   ["비건 유니 짜장", "sample-rank-jjajang", "콩 · 오이 · 춘장", 5],
-  ["치즈 오믈렛", "sample-rank-omelet", "계란 · 모짜렐라 치즈 · 당근", 2],
+  ["치즈 오믈렛", "sample-rank-omelet", "계란 · 모차렐라 치즈 · 당근", 2],
   ["오픈! 전 남친 토스트", "sample-rank-toast", "토스트 식빵 · 블루베리 잼", 3],
-  ["다이어트 직빵 마녀 스프", "sample-rank-soup", "감자 · 매운 카레 가루 · 당근", 5],
-  ["5분 컷 마라 수혈", "sample-rank-mala", "계란 · 모짜렐라 치즈 · 당근", 3],
+  ["다이어트 직빵 마녀 수프", "sample-rank-soup", "감자 · 매운 카레 가루 · 당근", 5],
+  ["5분 컷 마라 수혈", "sample-rank-mala", "계란 · 모차렐라 치즈 · 당근", 3],
 ] as const;
 
 /** 피그마 p4.1.4 순위 변동: 10 상승, 1 하락, 3 상승, 4 상승, 1 하락, 2 하락 */

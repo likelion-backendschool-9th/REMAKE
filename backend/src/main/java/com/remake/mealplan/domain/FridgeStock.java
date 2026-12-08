@@ -2,6 +2,10 @@ package com.remake.mealplan.domain;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
@@ -36,6 +40,12 @@ public record FridgeStock(Long ingredientId, String name, BigDecimal amount, Ing
 		if (amount.signum() < 0) {
 			throw new IllegalArgumentException("냉장고 재료 양은 0 이상이어야 합니다.");
 		}
+	}
+
+	/** 냉장고 재료를 id로 찾는 표. 같은 id가 두 번 오면 앞의 것을 쓴다(PR #665 리뷰 B3: 네 곳에 복사돼 있던 것). */
+	public static Map<Long, FridgeStock> byId(Collection<FridgeStock> stocks) {
+		return stocks.stream()
+				.collect(Collectors.toMap(FridgeStock::ingredientId, Function.identity(), (first, second) -> first));
 	}
 
 	/** 같은 줄에 g/ml만 붙인다. */

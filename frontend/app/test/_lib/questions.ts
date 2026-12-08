@@ -21,7 +21,7 @@ export const SATISFACTION_GROUPS: readonly SatisfactionGroup[] = [
   },
   {
     id: "receipt",
-    title: "영수증 스캔 하기",
+    title: "영수증 스캔하기",
     questions: [
       { code: "receipt_read", text: "영수증에서 재료 이름을 잘 읽어 냈어요" },
       { code: "receipt_amount", text: "수량과 단위가 실제 구매와 비슷했어요" },
