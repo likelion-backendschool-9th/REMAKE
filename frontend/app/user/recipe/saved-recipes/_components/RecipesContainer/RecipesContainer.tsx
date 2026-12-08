@@ -252,7 +252,12 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
   const lastTrackedListKeyRef = useRef<string | null>(null);
   const lastTrackedErrorRef = useRef<unknown>(null);
 
-  const savedQuery = useSavedRecipesInfiniteQuery({ filter, sort }, { enabled: !isShared });
+  // 제목 옆 "사용자 레시피 N"은 저장 목록(API 33)의 totalCount(필터와 상관없는 전체 개수)라 공유한 글 보기에서도 저장 목록을 받는다.
+  // 공유한 글은 저장 목록의 정렬과 상관없으므로 기본 보기(전체·최신 저장순, 대개 이미 받은 캐시)로 받아,
+  // ?filter=SHARED로 바로 들어오거나 공유한 글에서 정렬을 바꿔도 숫자가 사라지지 않게 한다
+  const savedQuery = useSavedRecipesInfiniteQuery(
+    isShared ? { filter: "ALL", sort: "SAVED_DESC" } : { filter, sort },
+  );
   const sharedQuery = useMySharedRecipesQuery({ enabled: isShared });
   const activeQuery = isShared ? sharedQuery : savedQuery;
   const toggleFavoriteMutation = useToggleFavoriteMutation();
