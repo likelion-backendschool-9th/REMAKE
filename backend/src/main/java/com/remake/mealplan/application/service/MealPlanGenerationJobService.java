@@ -201,7 +201,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 
 		// 칸마다 주재료를 서버가 정한다(D4). 다시 부를 때도 같은 배정을 쓴다. 로그에는 칸·날 수만 남긴다(재료 이름 없음)
 		MealPlanMainAssignment.Result mainAssignment = MealPlanMainAssignment.assign(schedule, available,
-				plan.servings());
+				plan.servings(), plan.purpose());
 		log.info("식단표 주재료 배정 mealPlanId={} slots={} days={}/{}", plan.id(), mainAssignment.slots().size(),
 				mainAssignment.days(), job.maxDays());
 		// 참고 레시피(#576): 공개 공유 레시피 가운데 냉장고 재료와 겹치는 것. 다시 부를 때도 같은 목록을 쓴다

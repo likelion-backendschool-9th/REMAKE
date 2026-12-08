@@ -56,7 +56,7 @@ class MealPlanMainAssignmentTest {
 	void 주재료_끼니_수만큼만_배정하고_하루를_다_채울_수_없는_날부터는_배정하지_않는다() {
 		// 2인분: 돼지고기 1000g = 5끼, 달걀 6개 = 3끼, 두부 1.3모 = 2끼 → 10끼 = 3일(9칸), 4일째는 1칸만 남아 비운다. 채소는 후보가 아니다
 		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(schedule(7, THREE_MEALS),
-				List.of(pork("1000"), egg("6"), tofu("1.3"), ONION), 2);
+				List.of(pork("1000"), egg("6"), tofu("1.3"), ONION), 2, MealPurpose.BALANCED);
 
 		assertThat(result.slots()).hasSize(9);
 		assertThat(result.days()).isEqualTo(3);
@@ -71,7 +71,7 @@ class MealPlanMainAssignmentTest {
 	@Test
 	void 같은_날은_주재료가_겹치지_않고_아침은_계란_두부를_먼저_쓰고_어제_같은_끼니와_다르게_고른다() {
 		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(schedule(3, THREE_MEALS),
-				List.of(pork("1000"), egg("10"), tofu("2")), 2);
+				List.of(pork("1000"), egg("10"), tofu("2")), 2, MealPurpose.BALANCED);
 
 		for (int day = 1; day <= 3; day++) {
 			Set<Long> mains = Set.of(mainOn(result, day, MealType.BREAKFAST), mainOn(result, day, MealType.LUNCH),
@@ -88,7 +88,7 @@ class MealPlanMainAssignmentTest {
 		FridgeStock chicken = stock(4L, "닭가슴살", "400", IngredientUnit.G, IngredientCategoryCode.MEAT,
 				START.plusDays(1));
 		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(
-				schedule(4, EnumSet.of(MealType.DINNER)), List.of(pork("1000"), chicken), 2);
+				schedule(4, EnumSet.of(MealType.DINNER)), List.of(pork("1000"), chicken), 2, MealPurpose.BALANCED);
 
 		assertThat(mainOn(result, 1, MealType.DINNER)).isEqualTo(4L);
 		assertThat(mainOn(result, 2, MealType.DINNER)).isEqualTo(4L);
@@ -103,7 +103,7 @@ class MealPlanMainAssignmentTest {
 				stock(11L, "햄", "200", IngredientUnit.G, IngredientCategoryCode.MEAT, FAR),
 				stock(12L, "국수", "500", IngredientUnit.G, IngredientCategoryCode.GRAIN, FAR),
 				stock(13L, "스팸", "6", IngredientUnit.EA, IngredientCategoryCode.MEAT, FAR));
-		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(schedule(4, THREE_MEALS), fridge, 1);
+		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(schedule(4, THREE_MEALS), fridge, 1, MealPurpose.BALANCED);
 
 		assertThat(result.days()).isEqualTo(4);
 		for (int day = 1; day <= 4; day++) {
@@ -124,7 +124,7 @@ class MealPlanMainAssignmentTest {
 				stock(4L, "닭가슴살", "400", IngredientUnit.G, IngredientCategoryCode.MEAT, FAR),
 				stock(7L, "고등어", "400", IngredientUnit.G, IngredientCategoryCode.SEAFOOD, FAR));
 		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(
-				schedule(7, EnumSet.of(MealType.LUNCH, MealType.DINNER)), fridge, 1);
+				schedule(7, EnumSet.of(MealType.LUNCH, MealType.DINNER)), fridge, 1, MealPurpose.BALANCED);
 
 		Map<Long, String> names = fridge.stream()
 				.collect(Collectors.toMap(FridgeStock::ingredientId, FridgeStock::name));
@@ -161,7 +161,7 @@ class MealPlanMainAssignmentTest {
 
 		// 냉동만두 500g뿐이면 1인분 저녁 7일 중 5일만 배정하고 6일째부터는 비운다(전에는 7일 모두 만두)
 		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(
-				schedule(7, EnumSet.of(MealType.DINNER)), List.of(dumplings), 1);
+				schedule(7, EnumSet.of(MealType.DINNER)), List.of(dumplings), 1, MealPurpose.BALANCED);
 		assertThat(result.days()).isEqualTo(5);
 		assertThat(mainOn(result, 6, MealType.DINNER)).isNull();
 	}
@@ -170,7 +170,7 @@ class MealPlanMainAssignmentTest {
 	void 무게_주재료는_남는_양을_칸마다_고르게_더_주고_1인분_150g까지만_준다() {
 		// 2인분 저녁 3일: 돼지고기 800g → 최소 200g × 3 = 600g, 남는 200g을 3칸에 60g씩(10g 단위 내림) → 260g, 여분 20g
 		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(
-				schedule(3, EnumSet.of(MealType.DINNER)), List.of(pork("800")), 2);
+				schedule(3, EnumSet.of(MealType.DINNER)), List.of(pork("800")), 2, MealPurpose.BALANCED);
 
 		assertThat(result.slots().values()).allSatisfy(
 				assigned -> assertThat(assigned.amount()).isEqualByComparingTo("260"));
@@ -178,7 +178,7 @@ class MealPlanMainAssignmentTest {
 
 		// 돼지고기가 넉넉해도 1인분 150g(2인분 300g)까지만
 		MealPlanMainAssignment.Result plenty = MealPlanMainAssignment.assign(
-				schedule(2, EnumSet.of(MealType.DINNER)), List.of(pork("3000")), 2);
+				schedule(2, EnumSet.of(MealType.DINNER)), List.of(pork("3000")), 2, MealPurpose.BALANCED);
 		assertThat(plenty.slots().values()).allSatisfy(
 				assigned -> assertThat(assigned.amount()).isEqualByComparingTo("300"));
 		assertThat(plenty.spare().get(1L)).isEqualByComparingTo("2400");
@@ -188,7 +188,7 @@ class MealPlanMainAssignmentTest {
 	void 계란_두부는_최소량만_주고_남은_양은_곁재료_여분이다() {
 		// 2인분 저녁 2일: 달걀 7개 → 칸마다 2개, 여분 3개(김치볶음밥에 달걀처럼 곁재료로 쓸 수 있음)
 		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(
-				schedule(2, EnumSet.of(MealType.DINNER)), List.of(egg("7")), 2);
+				schedule(2, EnumSet.of(MealType.DINNER)), List.of(egg("7")), 2, MealPurpose.BALANCED);
 
 		assertThat(result.slots().values()).allSatisfy(
 				assigned -> assertThat(assigned.amount()).isEqualByComparingTo("2"));
@@ -200,7 +200,7 @@ class MealPlanMainAssignmentTest {
 		// 닭다리 4개(개수라 고기 양을 판단할 수 없음): 끼니 수는 개수 ÷ 인분으로 어림(2인분 2끼). 돼지고기 400g(2인분 2끼)을 먼저 쓴다
 		FridgeStock drumsticks = stock(5L, "닭다리", "4", IngredientUnit.EA, IngredientCategoryCode.MEAT, FAR);
 		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(
-				schedule(4, EnumSet.of(MealType.DINNER)), List.of(drumsticks, pork("400")), 2);
+				schedule(4, EnumSet.of(MealType.DINNER)), List.of(drumsticks, pork("400")), 2, MealPurpose.BALANCED);
 
 		assertThat(mainOn(result, 1, MealType.DINNER)).isEqualTo(1L);
 		assertThat(mainOn(result, 2, MealType.DINNER)).isEqualTo(1L);
@@ -212,7 +212,7 @@ class MealPlanMainAssignmentTest {
 	@Test
 	void 배정량보다_많이_쓴_주재료_줄은_배정량으로_줄이고_적게_쓴_줄과_다른_재료는_그대로_둔다() {
 		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(
-				schedule(2, EnumSet.of(MealType.DINNER)), List.of(tofu("1.2")), 2);
+				schedule(2, EnumSet.of(MealType.DINNER)), List.of(tofu("1.2")), 2, MealPurpose.BALANCED);
 		Map<Long, FridgeStock> fridge = Map.of(3L, tofu("1.2"), 9L, ONION);
 		MealSlotKey first = new MealSlotKey(START, MealType.DINNER);
 
@@ -235,7 +235,7 @@ class MealPlanMainAssignmentTest {
 		FridgeStock chicken = stock(5L, "닭가슴살", "1000", IngredientUnit.G, IngredientCategoryCode.MEAT, FAR);
 
 		MealPlanMainAssignment.Result result = MealPlanMainAssignment.assign(schedule(3, Set.of(MealType.DINNER)),
-				List.of(porkBelly, chicken), 1);
+				List.of(porkBelly, chicken), 1, MealPurpose.BALANCED);
 
 		// 1일째는 하루 여유가 있어 급하지 않고, 기한 날인 2일째에 삼겹살을 쓴다
 		assertThat(mainOn(result, 1, MealType.DINNER)).isEqualTo(5L);
@@ -265,5 +265,26 @@ class MealPlanMainAssignmentTest {
 		assertThat(over.get(1)).isEqualTo(new SlotIngredient(9L, "양파", new BigDecimal("0.6"), RecipeUnit.EA));
 		assertThat(within.get(0).fridgeIngredientId()).isEqualTo(2L);
 		assertThat(within.get(0).amount()).isEqualByComparingTo("1");
+	}
+
+	@Test
+	void 다이어트와_절약은_남는_고기를_더_나누지_않고_곁재료_여분으로_둔다() {
+		// 2인분 저녁 3일, 돼지고기 900g: 최소량 200g × 3칸 = 600g, 남는 300g
+		MealSchedule dinners = schedule(3, Set.of(MealType.DINNER));
+
+		MealPlanMainAssignment.Result balanced = MealPlanMainAssignment.assign(dinners, List.of(pork("900")), 2,
+				MealPurpose.BALANCED);
+		MealPlanMainAssignment.Result diet = MealPlanMainAssignment.assign(dinners, List.of(pork("900")), 2,
+				MealPurpose.DIET);
+		MealPlanMainAssignment.Result saving = MealPlanMainAssignment.assign(dinners, List.of(pork("900")), 2,
+				MealPurpose.SAVING);
+
+		assertThat(balanced.slots().values()).allSatisfy(a -> assertThat(a.amount()).isEqualByComparingTo("300"));
+		assertThat(balanced.spare().get(1L)).isEqualByComparingTo("0");
+		for (MealPlanMainAssignment.Result result : List.of(diet, saving)) {
+			assertThat(result.slots()).hasSize(3);
+			assertThat(result.slots().values()).allSatisfy(a -> assertThat(a.amount()).isEqualByComparingTo("200"));
+			assertThat(result.spare().get(1L)).isEqualByComparingTo("300");
+		}
 	}
 }

@@ -38,7 +38,7 @@ import com.remake.recipe.domain.UnitConversion;
  * 1인분 7일 점심·저녁 14칸 중 9칸이 달걀이고 같은 날 점심·저녁이 모두 달걀인 날이 생겼다.</li>
  * <li>하루의 끼니를 다 채울 수 없으면 그날부터는 배정하지 않는다(하루 단위 자르기 #78과 같다).</li>
  * <li>양: 칸마다 최소량(1인분 최소량 × 인분)을 주고, 무게 단위 주재료는 남는 양을 배정된 칸에 고르게 더 나눈다(10g 단위 내림,
- * 1인분 {@link #MAX_WEIGHT_PER_SERVING_G}g까지). 계란·두부는 최소량만 주고 남은 양은 곁재료 여분({@link Result#spare})이다.
+ * 1인분 {@link #MAX_WEIGHT_PER_SERVING_G}g까지). 다이어트·절약은 더 나누지 않고 남는 양을 곁재료 여분으로 둔다. 계란·두부는 최소량만 주고 남은 양은 곁재료 여분({@link Result#spare})이다.
  * 시제품에서 최소량만 주니 AI가 더 쓰고(두부 0.6 → 0.7모) 다음 칸이 모자랐다.</li>
  * </ul>
  */
@@ -133,7 +133,7 @@ public final class MealPlanMainAssignment {
 	private MealPlanMainAssignment() {
 	}
 
-	public static Result assign(MealSchedule schedule, List<FridgeStock> stocks, int servings) {
+	public static Result assign(MealSchedule schedule, List<FridgeStock> stocks, int servings, MealPurpose purpose) {
 		List<Candidate> candidates = new ArrayList<>();
 		for (FridgeStock stock : stocks) {
 			if (!MealPlanMainPortion.isMainKind(stock) || stock.amount().signum() <= 0) {
@@ -178,7 +178,7 @@ public final class MealPlanMainAssignment {
 				yesterday.put(key.mealType(), candidate.name());
 			});
 		}
-		return amounts(picked, candidates, servings);
+		return amounts(picked, candidates, servings, purpose);
 	}
 
 	/**
@@ -241,8 +241,15 @@ public final class MealPlanMainAssignment {
 		return null;
 	}
 
-	/** 칸마다 양을 정하고(무게 주재료는 남는 양을 고르게 더 나눔) 재료마다 남은 양을 계산한다. */
-	private static Result amounts(Map<MealSlotKey, Candidate> picked, List<Candidate> candidates, int servings) {
+	/**
+	 * 칸마다 양을 정하고(무게 주재료는 남는 양을 고르게 더 나눔, 다이어트·절약은 빼고) 재료마다 남은 양을 계산한다.
+	 * PR #665 리뷰(A8): 목적과 상관없이 1인분 150g까지 나눠 다이어트에서 고기가 가장 많아지고, 남는 양이 없어 절약에서도
+	 * 다른 칸 곁재료로 쓸 수 없었다. 처음 나눠 준 이유(최소량만 주면 AI가 더 써서 다음 칸이 모자람)는 배정량보다 많이 쓴 줄을
+	 * 줄이는 {@link Result#limitMain}이 맡는다.
+	 */
+	private static Result amounts(Map<MealSlotKey, Candidate> picked, List<Candidate> candidates, int servings,
+			MealPurpose purpose) {
+		boolean addExtra = purpose != MealPurpose.DIET && purpose != MealPurpose.SAVING;
 		Map<Long, Integer> slotCount = new HashMap<>();
 		picked.values().forEach(candidate -> slotCount.merge(candidate.stock.ingredientId(), 1, Integer::sum));
 		Map<Long, BigDecimal> perSlot = new HashMap<>();
@@ -252,7 +259,8 @@ public final class MealPlanMainAssignment {
 				continue;
 			}
 			int count = slotCount.getOrDefault(candidate.stock.ingredientId(), 0);
-			BigDecimal amount = candidate.perMeal.add(count == 0 ? BigDecimal.ZERO : extraPerSlot(candidate, count, servings));
+			BigDecimal amount = candidate.perMeal
+					.add(count == 0 || !addExtra ? BigDecimal.ZERO : extraPerSlot(candidate, count, servings));
 			perSlot.put(candidate.stock.ingredientId(), plain(amount));
 			spare.put(candidate.stock.ingredientId(),
 					plain(candidate.stock.amount().subtract(amount.multiply(BigDecimal.valueOf(count)))));

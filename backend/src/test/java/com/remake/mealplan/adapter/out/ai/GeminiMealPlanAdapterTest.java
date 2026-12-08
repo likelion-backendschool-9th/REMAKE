@@ -227,7 +227,7 @@ class GeminiMealPlanAdapterTest {
 				LocalDate.of(2026, 3, 20), IngredientCategoryCode.MEAT);
 		FridgeStock onion = new FridgeStock(52L, "양파", new BigDecimal("3"), IngredientUnit.EA,
 				LocalDate.of(2026, 3, 20), IngredientCategoryCode.VEGETABLE);
-		MealPlanMainAssignment.Result assignment = MealPlanMainAssignment.assign(schedule, List.of(pork, onion), 2);
+		MealPlanMainAssignment.Result assignment = MealPlanMainAssignment.assign(schedule, List.of(pork, onion), 2, MealPurpose.BALANCED);
 		MealPlanAiRequest request = new MealPlanAiRequest(MealPurpose.BALANCED, 2, schedule, List.of(pork, onion),
 				List.of(), List.of(), List.of(), List.of(), assignment);
 
