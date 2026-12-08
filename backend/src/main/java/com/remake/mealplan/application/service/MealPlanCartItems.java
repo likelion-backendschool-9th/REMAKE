@@ -1,6 +1,7 @@
 package com.remake.mealplan.application.service;
 
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 import com.remake.cart.application.port.in.CartAdditionCommand;
 import com.remake.mealplan.application.port.out.GeneratedMealSlot;
@@ -28,9 +29,14 @@ final class MealPlanCartItems {
 	private MealPlanCartItems() {
 	}
 
-	static List<CartAdditionCommand> shortages(GeneratedMealSlot slot, Long recipeId, Long slotId) {
+	/**
+	 * @param toCart 담기 전에 줄을 바꾸는 것(부피 단위 양념을 사전 단위 g으로, MealPlanComposer.Kit.cartLine). 레시피 줄은 바꾸지 않는다
+	 */
+	static List<CartAdditionCommand> shortages(GeneratedMealSlot slot, Long recipeId, Long slotId,
+			UnaryOperator<SlotIngredient> toCart) {
 		List<SlotIngredient> shortages = slot.ingredients().stream()
 				.filter(SlotIngredient::isShortage)
+				.map(toCart)
 				.toList();
 		List<CartAdditionCommand> commands = shortages.stream()
 				.filter(ingredient -> ingredient.categoryCode() != null)

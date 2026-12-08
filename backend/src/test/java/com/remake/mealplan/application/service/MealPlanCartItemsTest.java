@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.Test;
 
@@ -33,7 +34,7 @@ class MealPlanCartItemsTest {
 	void 냉장고와_연결되지_않은_재료는_같은_이름의_냉장고_재료가_있어도_담는다() {
 		// 냉장고에 같은 이름(대파 g)이 있어도, 그 냉장고 단위로 양을 계산할 수 없어 연결하지 않은 줄(단)은 담는다(#707 E1)
 		List<CartAdditionCommand> commands = MealPlanCartItems.shortages(
-				slot(bought("대파", "1", RecipeUnit.BUNCH, IngredientCategoryCode.VEGETABLE)), 7L, 8L);
+				slot(bought("대파", "1", RecipeUnit.BUNCH, IngredientCategoryCode.VEGETABLE)), 7L, 8L, UnaryOperator.identity());
 
 		assertThat(commands).containsExactly(new CartAdditionCommand(7L, 8L, "대파", BigDecimal.ONE, RecipeUnit.BUNCH,
 				IngredientCategoryCode.VEGETABLE));
@@ -50,8 +51,18 @@ class MealPlanCartItemsTest {
 				bought("물", "200", RecipeUnit.ML, IngredientCategoryCode.BEVERAGE),
 				bought("이름모를재료", "1", RecipeUnit.EA, null),
 				bought(longName, "1", RecipeUnit.EA, IngredientCategoryCode.ETC),
-				bought("두부", "0.5", RecipeUnit.EA, IngredientCategoryCode.BEAN_TOFU)), 7L, 8L);
+				bought("두부", "0.5", RecipeUnit.EA, IngredientCategoryCode.BEAN_TOFU)), 7L, 8L, UnaryOperator.identity());
 
 		assertThat(commands).extracting(CartAdditionCommand::ingredientName).containsExactly("두부");
+	}
+
+	@Test
+	void 담기_전에_넘겨받은_변환을_줄마다_적용한다() {
+		List<CartAdditionCommand> commands = MealPlanCartItems.shortages(
+				slot(bought("된장", "1", RecipeUnit.TBSP, IngredientCategoryCode.SEASONING)), 7L, 8L,
+				line -> new SlotIngredient(null, line.name(), new BigDecimal("17.25"), RecipeUnit.G, line.categoryCode()));
+
+		assertThat(commands).containsExactly(new CartAdditionCommand(7L, 8L, "된장", new BigDecimal("17.25"), RecipeUnit.G,
+				IngredientCategoryCode.SEASONING));
 	}
 }

@@ -3,6 +3,7 @@ package com.remake.mealplan.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -15,10 +16,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import com.remake.ingredient.application.port.in.GetIngredientVolumeWeightUseCase;
 import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase;
 import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase.UnitLookup;
 import com.remake.ingredient.domain.IngredientCategoryCode;
@@ -65,6 +68,7 @@ class MealPlanComposerTest {
 	private final ResolveIngredientUnitUseCase unitUseCase = mock(ResolveIngredientUnitUseCase.class);
 	private final GetRecipeListItemsUseCase listItemsUseCase = mock(GetRecipeListItemsUseCase.class);
 	private final GetRecipeIngredientsUseCase ingredientsUseCase = mock(GetRecipeIngredientsUseCase.class);
+	private final GetIngredientVolumeWeightUseCase volumeWeightUseCase = mock(GetIngredientVolumeWeightUseCase.class);
 	private final LoadMealPlanCombinationRulesPort rulesPort = MealPlanComposerTest::rules;
 	private final LoadMealPlanDishesPort dishesPort = new LoadMealPlanDishesPort() {
 
@@ -80,7 +84,8 @@ class MealPlanComposerTest {
 	};
 	private final MealPlanComposer composer = new MealPlanComposer(dishesPort, rulesPort,
 			new MealPlanDishCandidates(dishesPort, mock(GetReferenceSharedRecipesUseCase.class), rulesPort, false),
-			new MealPlanPurchaseUnitsResolver(unitUseCase, rulesPort), listItemsUseCase, ingredientsUseCase);
+			new MealPlanPurchaseUnitsResolver(unitUseCase, rulesPort), listItemsUseCase, ingredientsUseCase,
+			volumeWeightUseCase);
 
 	private static MealPlanCombinationRules rules() {
 		Map<String, IngredientCategoryCode> catalog = new LinkedHashMap<>();
@@ -222,5 +227,34 @@ class MealPlanComposerTest {
 				.satisfies(s -> assertThat(s.amount()).isEqualByComparingTo("470"));
 		assertThatThrownBy(() -> MealPlanComposer.assemble(kit, selected, Map.of(), afterSelect))
 				.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
+	void 장바구니로_갈_부피_단위_줄은_사전_단위가_g이면_장부와_같은_환산값으로_g으로_바꾼다() {
+		given(volumeWeightUseCase.findGramsPerMl(anyCollection())).willReturn(Map.of("고춧가루", new BigDecimal("0.5")));
+		// 이 테스트 사전에 없는 양념은 재료 영역에 하나씩 다시 묻는다(실제 사전에서 된장·고춧가루는 g)
+		given(unitUseCase.resolveUnit(any(), any())).willAnswer(invocation ->
+				"양파".equals(invocation.getArgument(0)) ? IngredientUnit.EA : IngredientUnit.G);
+		Kit kit = kitWithUnits();
+		UnaryOperator<SlotIngredient> toCart = kit.cartLine();
+
+		// 된장(사전 g, 환산표 값 없음) 1큰술 → 근사값 1.15 → 17.25g
+		SlotIngredient soybeanPaste = toCart.apply(new SlotIngredient(null, "된장", BigDecimal.ONE, RecipeUnit.TBSP,
+				IngredientCategoryCode.SEASONING));
+		assertThat(soybeanPaste.amount()).isEqualByComparingTo("17.25");
+		assertThat(soybeanPaste.unit()).isEqualTo(RecipeUnit.G);
+		// 고춧가루는 환산표 값(0.5)이 먼저: 2작은술 = 10ml → 5g
+		assertThat(toCart.apply(new SlotIngredient(null, "고춧가루", new BigDecimal("2"), RecipeUnit.TSP,
+				IngredientCategoryCode.SEASONING)).amount()).isEqualByComparingTo("5");
+		// 바꾸지 않음: 사전 단위가 g이 아닌 것(양파 EA), 냉장고에 붙은 줄, 꼬집, g/ml을 모르는 것
+		SlotIngredient onion = new SlotIngredient(null, "양파", new BigDecimal("15"), RecipeUnit.ML,
+				IngredientCategoryCode.VEGETABLE);
+		SlotIngredient linked = new SlotIngredient(3L, "된장", BigDecimal.ONE, RecipeUnit.TBSP,
+				IngredientCategoryCode.SEASONING);
+		SlotIngredient pinch = new SlotIngredient(null, "된장", null, RecipeUnit.PINCH, IngredientCategoryCode.SEASONING);
+		SlotIngredient oysterSauce = new SlotIngredient(null, "굴소스", BigDecimal.ONE, RecipeUnit.TBSP,
+				IngredientCategoryCode.SEASONING);
+		assertThat(List.of(onion, linked, pinch, oysterSauce)).allSatisfy(line -> assertThat(toCart.apply(line))
+				.isEqualTo(line));
 	}
 }

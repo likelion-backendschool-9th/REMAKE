@@ -12,7 +12,8 @@ import com.remake.ingredient.domain.IngredientCategoryCode;
  * <p>
  * 조리법 AI는 양념을 작은술·큰술로 쓰는데 재료 사전의 소금·설탕·고추장·된장·후추·깨는 g라, 환산값이 없으면 냉장고에 있어도 붙지 않고
  * 장바구니에 담겼다(12-09 실측: 기본 양념 490줄 중 379줄). 장부는 남은 양을 가늠하는 데만 쓰고 실제 차감은 요리 완료 때 따로 하므로
- * (StockLedger) 근사값을 쓴다. 장바구니 담기·요리 완료 차감·화면 표시는 이 값을 쓰지 않는다.
+ * (StockLedger) 근사값을 쓴다. 식단표가 장바구니에 담을 양념 줄을 사전 단위(g)로 바꿀 때도 같은 값을 쓴다(MealPlanComposer).
+ * 장바구니 기능 자체·요리 완료 차감·화면 표시는 이 값을 쓰지 않는다.
  * <p>
  * 값은 계량스푼에 담아 윗면을 평평하게 깎은 양(큰술 15ml) 기준의 어림값이다. 입자·종류에 따라 10~20% 차이가 난다.
  * 계량 환산표에 정식 값이 들어오면 그 값이 우선이고, 이 표에서 지운다.
@@ -54,7 +55,7 @@ public final class MealPlanSeasoningDensity {
 	 * 냉장고 이름의 근사 g/ml. 기준 이름이 같거나(참깨 → 깨) 두 글자 이상 기본 양념 이름이 들어 있으면(꽃소금 → 소금) 맞춘다.
 	 * 여럿이 맞으면 긴 이름이 먼저다.
 	 */
-	Optional<BigDecimal> gramsPerMl(String fridgeName) {
+	public Optional<BigDecimal> gramsPerMl(String fridgeName) {
 		String name = ALIASES.getOrDefault(fridgeName.strip(), fridgeName.strip());
 		return GRAMS_PER_ML.entrySet().stream()
 				.filter(entry -> names.matches(entry.getKey(), name))

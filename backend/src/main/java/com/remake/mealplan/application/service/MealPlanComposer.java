@@ -1,5 +1,6 @@
 package com.remake.mealplan.application.service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -7,11 +8,16 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
+import com.remake.ingredient.application.port.in.GetIngredientVolumeWeightUseCase;
+import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.mealplan.application.port.out.GeneratedMealSlot;
 import com.remake.mealplan.application.port.out.LoadMealPlanCombinationRulesPort;
 import com.remake.mealplan.application.port.out.LoadMealPlanDishesPort;
@@ -26,6 +32,8 @@ import com.remake.mealplan.domain.MealPlanDishSelector.KnownMeal;
 import com.remake.mealplan.domain.MealPlanDishSelector.Selected;
 import com.remake.mealplan.domain.MealPlanIngredientNames;
 import com.remake.mealplan.domain.MealPlanPortions;
+import com.remake.mealplan.domain.MealPlanPurchaseUnits;
+import com.remake.mealplan.domain.MealPlanSeasoningDensity;
 import com.remake.mealplan.domain.MealPlanSeasonings;
 import com.remake.mealplan.domain.MealPlanSlot;
 import com.remake.mealplan.domain.MealPurpose;
@@ -36,6 +44,8 @@ import com.remake.recipe.application.port.in.GetRecipeIngredientsUseCase;
 import com.remake.recipe.application.port.in.GetRecipeListItemsUseCase;
 import com.remake.recipe.application.port.in.RecipeIngredientLine;
 import com.remake.recipe.application.port.in.RecipeListItem;
+import com.remake.recipe.domain.RecipeUnit;
+import com.remake.recipe.domain.UnitConversion;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,6 +59,7 @@ import lombok.extern.slf4j.Slf4j;
  * <li>조리법 AI 요청({@link #stepsRequest}, {@link #only}): 고른 칸을 AI에 보낼 모양으로. 다시 부를 때는 빠진 칸만</li>
  * <li>응답 받기({@link #usableSteps}): 요청한 칸이고 단계가 있고 알레르기 양념을 쓰지 않은 것만. 나머지는 빠진 칸으로 본다</li>
  * <li>칸 조립({@link #assemble}): AI 양념을 장부에 붙이고 저장할 칸 모양(GeneratedMealSlot)으로. 조리 시간은 요리 값(Q4)</li>
+ * <li>장바구니 줄({@link Kit#cartLine}): 장바구니에 담을 줄이 부피 단위인데 사전 단위가 g·kg이면 장부와 같은 환산값으로 바꾼다</li>
  * </ol>
  * AI를 부르는 것과 다시 부르는 규칙(과부하 쉬기, 작업 제한 시각)은 부르는 서비스가 한다.
  * 재료 카테고리는 고르기·양념 넣기가 넣은 값을 그대로 쓴다(K3). 로그에는 재료 이름을 남기지 않는다.
@@ -64,10 +75,19 @@ class MealPlanComposer {
 	private final MealPlanPurchaseUnitsResolver purchaseUnitsResolver;
 	private final GetRecipeListItemsUseCase getRecipeListItemsUseCase;
 	private final GetRecipeIngredientsUseCase getRecipeIngredientsUseCase;
+	private final GetIngredientVolumeWeightUseCase getIngredientVolumeWeightUseCase;
 
-	/** 한 번의 생성·교체에 쓰는 고르기 도구. */
+	/** 부피 단위(장바구니로 갈 때 사전 단위가 g·kg이면 바꾸는 단위). */
+	private static final Set<RecipeUnit> VOLUME_UNITS = Set.of(RecipeUnit.TBSP, RecipeUnit.TSP, RecipeUnit.CUP,
+			RecipeUnit.ML, RecipeUnit.L);
+
+	/**
+	 * 한 번의 생성·교체에 쓰는 고르기 도구.
+	 *
+	 * @param cartLine 장바구니에 담을 줄을 담기 전에 바꾸는 것({@link #toCartUnit}). 레시피에 저장하는 줄은 바꾸지 않는다
+	 */
 	record Kit(MealPlanDishSelector selector, MealPlanIngredientNames names, MealPlanSeasonings seasonings,
-			int candidates) {
+			int candidates, UnaryOperator<SlotIngredient> cartLine) {
 	}
 
 	/** 저장할 칸들과 양념까지 배정한 장부. */
@@ -85,14 +105,42 @@ class MealPlanComposer {
 		MealPlanIngredientNames names = new MealPlanIngredientNames(combinationRulesPort.load(),
 				dishesPort.ingredientCategories());
 		List<MealPlanDish> candidates = dishCandidates.load(usable);
-		Set<String> ingredientNames = new LinkedHashSet<>();
+		Set<String> ingredientNames = new LinkedHashSet<>(MealPlanIngredientNames.BASIC_SEASONINGS);
 		candidates.forEach(dish -> {
 			ingredientNames.addAll(dish.required());
 			ingredientNames.addAll(dish.side());
 		});
+		MealPlanPurchaseUnits purchaseUnits = purchaseUnitsResolver.resolve(ingredientNames, names);
 		MealPlanDishSelector selector = new MealPlanDishSelector(candidates, names, new MealPlanPortions(names),
-				purchaseUnitsResolver.resolve(ingredientNames, names));
-		return new Kit(selector, names, new MealPlanSeasonings(names), candidates.size());
+				purchaseUnits);
+		Map<String, BigDecimal> seasoningTable = getIngredientVolumeWeightUseCase.findGramsPerMl(
+				MealPlanIngredientNames.BASIC_SEASONINGS);
+		MealPlanSeasoningDensity density = new MealPlanSeasoningDensity(names);
+		UnaryOperator<SlotIngredient> cartLine = line -> toCartUnit(line, purchaseUnits,
+				name -> Optional.ofNullable(seasoningTable.get(names.canonical(name))).or(() -> density.gramsPerMl(name)));
+		return new Kit(selector, names, new MealPlanSeasonings(names), candidates.size(), cartLine);
+	}
+
+	/**
+	 * 장바구니에 담을 줄(냉장고와 이어지지 않고 양이 있는 줄)이 부피 단위(큰술·작은술·컵·ml·L)인데 그 재료의 사전 단위가 g·kg이면
+	 * g/ml로 사전 단위로 바꾼다(#707 12-09). 조리법 AI의 양념 줄(된장 1큰술)이 장바구니에 ml로 담겨 냉장고(g)와 단위가 달라지는 것을 막는다.
+	 * g/ml은 장부와 같은 값(계량 환산표, 없으면 MealPlanSeasoningDensity 근사값)이다. 장바구니에는 근사 표시 없이 담긴다
+	 * (담기 명령에 그 칸이 없음, 12-09 사용자 결정). 바꿀 수 없거나 g/ml이 없으면 그대로 둔다.
+	 */
+	static SlotIngredient toCartUnit(SlotIngredient line, MealPlanPurchaseUnits purchaseUnits,
+			Function<String, Optional<BigDecimal>> gramsPerMl) {
+		if (!line.isShortage() || !VOLUME_UNITS.contains(line.unit())) {
+			return line;
+		}
+		IngredientUnit target = purchaseUnits.unitOf(line.name(), line.categoryCode());
+		if (target != IngredientUnit.G && target != IngredientUnit.KG) {
+			return line;
+		}
+		return gramsPerMl.apply(line.name())
+				.flatMap(value -> UnitConversion.convertWithGramsPerMl(line.amount(), line.unit(), target, value))
+				.map(converted -> new SlotIngredient(null, line.name(), converted.amount(),
+						UnitConversion.asRecipeUnit(target), line.categoryCode()))
+				.orElse(line);
 	}
 
 	/** 저장된 칸들을 반복 비교용으로 읽는다(제목과 재료 이름). 레시피를 못 찾은 칸은 뺀다. */

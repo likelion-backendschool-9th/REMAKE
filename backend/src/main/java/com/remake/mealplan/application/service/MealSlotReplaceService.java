@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -165,9 +166,9 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 		AllergenIngredients allergens = AllergenIngredients.of(
 				getUserGenerationPreferencesUseCase.getPreferences(userId).excludedAllergenCodes());
 
-		GeneratedMealSlot generated;
+		Composed composed;
 		try {
-			generated = compose(userId, slot, plan, usable, ledger, allergens);
+			composed = compose(userId, slot, plan, usable, ledger, allergens);
 		} catch (BusinessException e) {
 			trackFailure(userId, e.getErrorCode(), start);
 			throw e;
@@ -175,7 +176,7 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 
 		Saved saved;
 		try {
-			saved = transactionTemplate.execute(status -> save(userId, slotId, plan.servings(), generated));
+			saved = transactionTemplate.execute(status -> save(userId, slotId, plan.servings(), composed));
 		} catch (BusinessException e) {
 			// 저장은 롤백됐다. 확인과 저장 사이에 다른 요청이 마지막 횟수를 썼으면 레시피 생성(E41)과 같이 quota_exceeded만 남긴다.
 			// AI를 기다리는 동안 칸이 지워졌거나(SLOT_NOT_FOUND) 자정이 지났으면(PAST_DATE_NOT_ALLOWED) AI는 불렀지만 결과를
@@ -195,8 +196,8 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 				"remaining_quota", saved.quota().remaining()), EventTrackCommand.ofUser(userId));
 
 		IngredientSummary summary = IngredientSummary.of(
-				generated.ingredients().stream().map(SlotIngredient::name).toList());
-		return new ReplacedMealSlot(slotId, saved.recipeId(), generated.title(), summary.summary(),
+				composed.slot().ingredients().stream().map(SlotIngredient::name).toList());
+		return new ReplacedMealSlot(slotId, saved.recipeId(), composed.slot().title(), summary.summary(),
 				summary.extraCount(), saved.cartAddedCount());
 	}
 
@@ -205,7 +206,11 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 	 *
 	 * @param usable 칸 날짜까지 쓸 수 있는 냉장고 재료(이 칸을 뺀 다른 칸 배정량을 뺀 장부 기준). 조리법 AI의 pantry도 여기서 정한다(생성과 같음)
 	 */
-	private GeneratedMealSlot compose(Long userId, MealPlanSlot slot, MealPlan plan, List<FridgeStock> usable,
+	/** 저장할 칸과 그 칸의 장바구니 줄 변환(MealPlanComposer.Kit.cartLine). */
+	private record Composed(GeneratedMealSlot slot, UnaryOperator<SlotIngredient> toCart) {
+	}
+
+	private Composed compose(Long userId, MealPlanSlot slot, MealPlan plan, List<FridgeStock> usable,
 			StockLedger ledger, AllergenIngredients allergens) {
 		Kit kit = composer.prepare(usable);
 		List<MealPlanSlot> nearby = nearbySlots(userId, slot, plan);
@@ -227,7 +232,9 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 		MealStepsRequest stepsRequest = MealPlanComposer.stepsRequest(kit, plan.purpose(), plan.servings(),
 				slot.slotDate(), List.of(result.selected()), allergens, usable);
 		Map<MealSlotKey, MealSteps> steps = writeSteps(slot.id(), stepsRequest, allergens);
-		return MealPlanComposer.assemble(kit, List.of(result.selected()), steps, result.ledger()).slots().getFirst();
+		return new Composed(
+				MealPlanComposer.assemble(kit, List.of(result.selected()), steps, result.ledger()).slots().getFirst(),
+				kit.cartLine());
 	}
 
 	/**
@@ -325,7 +332,8 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 	 * 바꾸기 전 레시피로 담은 장바구니 행을 정리하고, 새 레시피의 부족 재료를 이 칸 출처로 담는다.
 	 * 새로 넣은 행 수는 응답 cartAddedCount가 된다(화면은 1 이상일 때 토스트).
 	 */
-	private Saved save(Long userId, Long slotId, int servings, GeneratedMealSlot generated) {
+	private Saved save(Long userId, Long slotId, int servings, Composed composed) {
+		GeneratedMealSlot generated = composed.slot();
 		MealPlanSlot current = mealPlanSlotPort.findByIdAndUserIdForUpdate(slotId, userId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_FOUND));
 		if (current.isPast(LocalDate.now(clock))) {
@@ -337,7 +345,7 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 		cleanUpMealPlanSlotCartItemsUseCase.cleanUp(userId, Map.of(slotId, previousRecipeId));
 		current.replaceRecipe(recipeId);
 		mealPlanSlotPort.update(current);
-		List<CartAdditionCommand> shortages = MealPlanCartItems.shortages(generated, recipeId, slotId);
+		List<CartAdditionCommand> shortages = MealPlanCartItems.shortages(generated, recipeId, slotId, composed.toCart());
 		int cartAddedCount = shortages.isEmpty() ? 0 : addCartItemsUseCase.add(userId, CartSource.MEAL_PLAN, shortages);
 		return new Saved(recipeId, consumeRecipeQuotaUseCase.consumeRecipeQuota(userId), cartAddedCount);
 	}

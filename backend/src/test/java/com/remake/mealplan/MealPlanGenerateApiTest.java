@@ -866,4 +866,33 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 				""", planId, saltId)).isEqualTo(5);
 		assertThat(count("SELECT COUNT(*) FROM cart_items WHERE user_id = ? AND name = '소금'", userId)).isZero();
 	}
+
+	@Test
+	void AI_양념이_냉장고에_없으면_레시피는_큰술_그대로_두고_장바구니에는_사전_단위_g으로_담는다() throws Exception {
+		// 된장은 사전 단위가 g이고 계량 환산표 값이 없어 식단표 근사값(1.15)으로 1큰술 = 17.25g(근사 표시 없음, #707 12-09)
+		Long userId = createUser();
+		pork(userId, 5000);
+		given(mealPlanAiAdapter.writePlan(any())).willAnswer(invocation -> {
+			MealStepsRequest request = invocation.getArgument(0);
+			return request.slots().stream()
+					.map(slot -> new MealSteps(slot.date(), slot.mealType(), "밥과 곁들인다.",
+							List.of("재료를 손질한다.", "된장을 풀어 익힌다."),
+							List.of(new SlotIngredient(null, "된장", BigDecimal.ONE, RecipeUnit.TBSP))))
+					.toList();
+		});
+
+		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
+		awaitMealPlanJobs();
+
+		Long planId = newestPlanId(userId);
+		assertThat(jdbcTemplate.queryForList("""
+				SELECT i.unit FROM meal_plan_slots s JOIN recipe_ingredients i ON i.recipe_id = s.recipe_id
+				WHERE s.meal_plan_id = ? AND i.name = '된장'
+				""", String.class, planId)).hasSize(5).containsOnly("TBSP");
+		assertThat(jdbcTemplate.queryForList("SELECT unit, amount, approximate FROM cart_items WHERE user_id = ? AND name = '된장'",
+				userId)).hasSize(5).allSatisfy(row -> {
+					assertThat(row).containsEntry("unit", "G").containsEntry("approximate", false);
+					assertThat((BigDecimal) row.get("amount")).isEqualByComparingTo("17.25");
+				});
+	}
 }
