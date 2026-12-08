@@ -325,6 +325,43 @@ export function useSavedRecipesInfiniteQuery(
   });
 }
 
+type RecipeSaveState = Pick<RecipeDetailData, "saved" | "favorite">;
+
+/**
+ * 상세 캐시의 저장·즐겨찾기 값만 바꾸고, 바꾸기 전 값을 돌려준다(낙관적 업데이트 되돌리기용).
+ * 상세를 아직 받지 않았으면 아무것도 바꾸지 않고 undefined를 돌려준다.
+ */
+function patchRecipeSaveState(
+  queryClient: QueryClient,
+  recipeId: number,
+  patch: Partial<RecipeSaveState>,
+): RecipeSaveState | undefined {
+  const key = recipeKeys.detail(recipeId);
+  const prev = queryClient.getQueryData<RecipeDetailData>(key);
+  if (!prev) return undefined;
+  queryClient.setQueryData<RecipeDetailData>(key, { ...prev, ...patch });
+  return { saved: prev.saved, favorite: prev.favorite };
+}
+
+/** 저장 목록(무한 스크롤 페이지 전체)에서 한 레시피의 즐겨찾기 값만 바꾼다(낙관적 업데이트와 되돌리기) */
+function patchSavedListFavorite(queryClient: QueryClient, recipeId: number, favorite: boolean) {
+  queryClient.setQueriesData<InfiniteData<SavedRecipesPageData>>(
+    { queryKey: recipeKeys.savedAll() },
+    (prev) =>
+      prev
+        ? {
+            ...prev,
+            pages: prev.pages.map((page) => ({
+              ...page,
+              content: page.content.map((item) =>
+                item.recipeId === recipeId ? { ...item, favorite } : item,
+              ),
+            })),
+          }
+        : prev,
+  );
+}
+
 /**
  * 내 레시피 저장(API 34 PUT /user/saved-recipes/{recipeId}).
  * E44 recipe_saved·E62 cart_item_added는 SERVER 이벤트라 프론트에서 중복 전송하지 않는다(X-Screen은 공통 fetch가 첨부).
@@ -338,16 +375,21 @@ export function useSaveRecipeMutation() {
           params: { path: { recipeId: variables.recipeId } },
         }),
       ),
+    // 누르자마자 북마크를 채운다(낙관적 업데이트). 실패하면 누르기 전 값으로 되돌린다
+    onMutate: async (variables) => {
+      await queryClient.cancelQueries({ queryKey: recipeKeys.detail(variables.recipeId) });
+      return { previous: patchRecipeSaveState(queryClient, variables.recipeId, { saved: true }) };
+    },
     onSuccess: (data, variables) => {
-      queryClient.setQueryData<RecipeDetailData>(recipeKeys.detail(variables.recipeId), (prev) =>
-        prev ? { ...prev, saved: data.saved } : prev,
-      );
+      patchRecipeSaveState(queryClient, variables.recipeId, { saved: data.saved });
       void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
       if (data.cartAddedCount > 0) {
         void queryClient.invalidateQueries({ queryKey: cartKeys.all });
       }
     },
-    onError: (error) => {
+    onError: (error, variables, context) => {
+      if (context?.previous)
+        patchRecipeSaveState(queryClient, variables.recipeId, context.previous);
       if (isApiError(error) && error.code === "RECIPE_NOT_FOUND") {
         void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
       }
@@ -369,21 +411,32 @@ export function useUnsaveRecipeMutation() {
           params: { path: { recipeId: variables.recipeId } },
         }),
       ),
+    // 누르자마자 상세의 저장·즐겨찾기를 끈다(낙관적 업데이트). 이미 취소된 상태(SAVED_RECIPE_NOT_FOUND)가 아닌 실패면 되돌린다.
+    // 공유한 글 목록의 별은 저장 안 됨(null) 상태가 있어 성공한 뒤에만 맞춘다
+    onMutate: async (variables) => {
+      await queryClient.cancelQueries({ queryKey: recipeKeys.detail(variables.recipeId) });
+      return {
+        previous: patchRecipeSaveState(queryClient, variables.recipeId, {
+          saved: false,
+          favorite: false,
+        }),
+      };
+    },
     onSuccess: (_data, variables) => {
-      queryClient.setQueryData<RecipeDetailData>(recipeKeys.detail(variables.recipeId), (prev) =>
-        prev ? { ...prev, saved: false, favorite: false } : prev,
-      );
+      patchRecipeSaveState(queryClient, variables.recipeId, { saved: false, favorite: false });
       // 공유한 글 목록의 같은 원본 줄도 꺼진 별(저장 안 됨)로 되돌린다. 안 그러면 다시 받기 전까지 켜진 별이 남는다
       setMySharedRecipeFavorite(queryClient, variables.recipeId, null);
       void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
       void queryClient.invalidateQueries({ queryKey: cartKeys.all });
     },
-    onError: (error, variables) => {
+    onError: (error, variables, context) => {
+      const alreadyUnsaved = isApiError(error) && error.code === "SAVED_RECIPE_NOT_FOUND";
+      if (!alreadyUnsaved && context?.previous) {
+        patchRecipeSaveState(queryClient, variables.recipeId, context.previous);
+      }
       if (!isApiError(error)) return;
-      if (error.code === "SAVED_RECIPE_NOT_FOUND") {
-        queryClient.setQueryData<RecipeDetailData>(recipeKeys.detail(variables.recipeId), (prev) =>
-          prev ? { ...prev, saved: false, favorite: false } : prev,
-        );
+      if (alreadyUnsaved) {
+        patchRecipeSaveState(queryClient, variables.recipeId, { saved: false, favorite: false });
         setMySharedRecipeFavorite(queryClient, variables.recipeId, null);
         void queryClient.invalidateQueries({ queryKey: recipeKeys.savedAll() });
       } else if (error.code === "RECIPE_NOT_FOUND") {
@@ -395,6 +448,7 @@ export function useUnsaveRecipeMutation() {
 
 /**
  * 저장 레시피 즐겨찾기 켜기·끄기(API 36 PUT / 37 DELETE /user/saved-recipes/{recipeId}/favorite).
+ * 누르자마자 상세·저장 목록의 별만 바꾸고(낙관적 업데이트), 실패하면 그 레시피의 별만 누르기 전 값으로 되돌린다.
  * 성공한 서버 응답대로 상세·저장 목록 캐시를 갱신하고 목록을 재조회한다.
  */
 export function useToggleFavoriteMutation() {
@@ -407,6 +461,15 @@ export function useToggleFavoriteMutation() {
           ? await api.PUT("/api/v1/user/saved-recipes/{recipeId}/favorite", { params })
           : await api.DELETE("/api/v1/user/saved-recipes/{recipeId}/favorite", { params }),
       );
+    },
+    // 별만 먼저 바꾼다. 자동 저장(saved·expiresAt)과 공유한 글 목록의 별은 서버 응답을 받은 뒤 onSuccess에서 맞춘다
+    onMutate: async (variables) => {
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: recipeKeys.detail(variables.recipeId) }),
+        queryClient.cancelQueries({ queryKey: recipeKeys.savedAll() }),
+      ]);
+      patchRecipeSaveState(queryClient, variables.recipeId, { favorite: variables.favorite });
+      patchSavedListFavorite(queryClient, variables.recipeId, variables.favorite);
     },
     // 캐시는 요청마다 여기서 고친다. mutate에 넘긴 개별 콜백은 연달아 누르면 마지막 요청 것만 실행된다.
     // 미저장 내 레시피를 즐겨찾기하면 서버가 자동 저장(부족 재료 장바구니 담기 포함)하므로(#671)
@@ -464,6 +527,9 @@ export function useToggleFavoriteMutation() {
       }
     },
     onError: (error, variables) => {
+      // 누르기 전 값은 바꾼 값의 반대다(별 하나를 켜거나 끄는 요청)
+      patchRecipeSaveState(queryClient, variables.recipeId, { favorite: !variables.favorite });
+      patchSavedListFavorite(queryClient, variables.recipeId, !variables.favorite);
       if (
         isApiError(error) &&
         (error.code === "SAVED_RECIPE_NOT_FOUND" || error.code === "RECIPE_NOT_FOUND")

@@ -1,12 +1,19 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 
 import { HOME_PATH } from "@/lib/auth/login-redirect";
 import { dismissCoachMark, isCoachMarkRequested, subscribeCoachMark } from "@/lib/coach-mark";
+import { reloadOnImportError } from "@/lib/lazy-import";
 
-import { CoachMark } from "../CoachMark/CoachMark";
+// 온보딩 직후 한 번만 뜨는 가이드라 모든 /user 화면의 첫 로딩에 싣지 않고, 처음 열 때 받는다(#537).
+// 배포로 옛 조각 주소가 사라져 받지 못하면 한 번 새로고침해 새 버전을 받는다(lib/lazy-import)
+const CoachMark = dynamic(
+  reloadOnImportError(() => import("../CoachMark/CoachMark").then((mod) => mod.CoachMark)),
+  { ssr: false },
+);
 
 type CoachMarkHostProps = {
   /** 처음부터 연다. 미리보기(/dev)용 */
@@ -21,16 +28,16 @@ export function CoachMarkHost({ initialOpen = false }: CoachMarkHostProps) {
   const pathname = usePathname();
   const isRequested = useSyncExternalStore(subscribeCoachMark, isCoachMarkRequested, () => false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(initialOpen);
+  const isOpen = isPreviewOpen || (isRequested && pathname === HOME_PATH);
+  // 한 번 연 뒤에는 닫혀도 그대로 둔다(닫힐 때 CoachMark가 스스로 정리하도록)
+  const [hasOpened, setHasOpened] = useState(isOpen);
+  if (isOpen && !hasOpened) setHasOpened(true);
 
   const handleClose = () => {
     setIsPreviewOpen(false);
     dismissCoachMark();
   };
 
-  return (
-    <CoachMark
-      isOpen={isPreviewOpen || (isRequested && pathname === HOME_PATH)}
-      onClose={handleClose}
-    />
-  );
+  if (!hasOpened) return null;
+  return <CoachMark isOpen={isOpen} onClose={handleClose} />;
 }
