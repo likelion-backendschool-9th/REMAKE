@@ -150,7 +150,7 @@ export const P5_STATES: PreviewState[] = [
     slug: "calendar-loading",
     label: "p5-식단표-불러오는 중 (실제 라우트 처음 상태, 피그마 없음)",
     route: ROUTE,
-    render: () => <MealPlanContainer notice={NOTICE} />,
+    render: () => <MealPlanContainer notice={NOTICE} calendarSkeleton />,
   },
   {
     slug: "setup",
