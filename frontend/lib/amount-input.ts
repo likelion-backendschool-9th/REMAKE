@@ -37,7 +37,11 @@ export function amountSchemaWithMax(max: number | undefined, maxLabel: string) {
   });
 }
 
-/** 0보다 큰 수량을 입력칸 글자로. 정수는 소수점을 붙이지 않는다 */
+/**
+ * 0보다 큰 수량을 입력칸 글자로. 소수 계산 오차(0.30000000000000004)를 없애 소수점 아래 3자리로 맞추고,
+ * 정수는 소수점을 붙이지 않는다. 남은 양처럼 계산된 값을 그대로 넣어도 검사를 통과한다
+ */
 export function toAmountInput(amount: number): string {
-  return amount > 0 ? String(amount) : "";
+  const rounded = Math.round(amount * 1000) / 1000;
+  return rounded > 0 ? String(rounded) : "";
 }

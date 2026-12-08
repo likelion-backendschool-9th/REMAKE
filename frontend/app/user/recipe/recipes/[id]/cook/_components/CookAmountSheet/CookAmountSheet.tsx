@@ -62,12 +62,9 @@ function CookAmountForm({
   const [schema] = useState(() => amountSchemaWithMax(item.remainingAmount, remaining));
   const { register, handleSubmit, control } = useForm<AmountForm>({
     resolver: zodResolver(schema),
-    // 남은 양을 넘지 않게 하고, 소수 계산 오차를 없애 소수점 아래 3자리로 연다
+    // 남은 양을 넘지 않게 연다(소수점 아래 3자리 맞춤은 toAmountInput)
     defaultValues: {
-      value:
-        amount === null
-          ? ""
-          : toAmountInput(Math.round(Math.min(amount, item.remainingAmount) * 1000) / 1000),
+      value: amount === null ? "" : toAmountInput(Math.min(amount, item.remainingAmount)),
     },
   });
   const value = useWatch({ control, name: "value" }) ?? "";

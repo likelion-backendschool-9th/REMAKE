@@ -11,7 +11,12 @@ import { ExpiryLabel } from "@/components/ExpiryLabel/ExpiryLabel";
 import { SegmentedControl } from "@/components/SegmentedControl/SegmentedControl";
 import { TextField } from "@/components/TextField/TextField";
 import { useScreen } from "@/hooks/useScreen";
-import { AMOUNT_PLACEHOLDER, type AmountForm, amountSchemaWithMax } from "@/lib/amount-input";
+import {
+  AMOUNT_PLACEHOLDER,
+  type AmountForm,
+  amountSchemaWithMax,
+  toAmountInput,
+} from "@/lib/amount-input";
 import { formatAmount, FRIDGE_UNITS } from "@/lib/ingredients";
 
 import type { FridgeIngredient } from "../../_lib/fridge";
@@ -52,8 +57,8 @@ type UseIngredientSheetProps = {
 
 /**
  * 피그마 바텀시트/재료 사용(6553:7918). 냉장고에서 재료 행을 누르면 뜬다.
- * 재료 추가 / 사용했어요 / 버렸어요. 사용·폐기는 뺄 양을 입력칸에 쓰고(소수점 아래 3자리, 남은 양까지, domain-rules 2)
- * 확인한다. 재료 추가는 커스텀 레시피 재료 바구니에 담는다(lib/custom-recipe-basket).
+ * 재료 추가 / 사용했어요 / 버렸어요. 사용·폐기는 남은 양 전부를 채운 입력칸에서 뺄 양을 고쳐 쓰고
+ * (소수점 아래 3자리, 남은 양까지, domain-rules 2) 확인한다. 재료 추가는 커스텀 레시피 재료 바구니에 담는다(lib/custom-recipe-basket).
  */
 export function UseIngredientSheet({
   ingredient,
@@ -97,10 +102,10 @@ function UseIngredientForm({
   const [schema] = useState(() =>
     amountSchemaWithMax(ingredient.amount, formatAmount(ingredient.amount, ingredient.unit)),
   );
-  // 뺄 양은 빈 칸으로 시작한다(피그마 입력 필드 기본 상태)
+  // 뺄 양은 남은 양 전부로 채워 연다. 남은 양보다 많이 쓰면 확인 버튼이 꺼진다
   const { register, handleSubmit, control } = useForm<AmountForm>({
     resolver: zodResolver(schema),
-    defaultValues: { value: "" },
+    defaultValues: { value: toAmountInput(ingredient.amount) },
   });
   const value = useWatch({ control, name: "value" }) ?? "";
   const error = schema.safeParse({ value }).error?.issues[0]?.message;
