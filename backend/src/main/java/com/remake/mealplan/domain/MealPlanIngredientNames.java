@@ -1,0 +1,86 @@
+package com.remake.mealplan.domain;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import com.remake.ingredient.domain.IngredientCategoryCode;
+
+/**
+ * 식단표 요리 고르기의 재료 이름 규칙(#707). 요리 재료 ↔ 냉장고 재료 이름 맞추기, 쌀·계란·기본 양념·단백질 재료 판정.
+ * 동의어와 사전 이름은 식약처 사전(MealPlanCombinationRules)의 값을 쓴다.
+ */
+public final class MealPlanIngredientNames {
+
+	/** 기본 양념 11가지(냉장고에 없어도 요리를 고를 수 있음, AI가 더 쓸 수 있는 유일한 재료). 순서는 지시문에 그대로 쓴다. */
+	public static final List<String> BASIC_SEASONINGS = List.of("소금", "설탕", "간장", "식용유", "참기름", "후추", "고춧가루",
+			"고추장", "된장", "식초", "깨");
+
+	public static final String RICE = "쌀";
+	public static final String EGG = "계란";
+
+	private static final Set<String> EGG_NAMES = Set.of("계란", "달걀");
+	/** 기본 양념의 다른 표기 → 기준 이름. */
+	private static final Map<String, String> SEASONING_ALIASES = Map.of("진간장", "간장", "국간장", "간장", "참깨", "깨",
+			"통깨", "깨");
+	/** 100g당 단백질 10g 이상 재료(설계 4절). 두부·어묵·맛살·조개·굴·만두·우유·요거트·치즈·명란·날치알·김은 넣지 않는다. */
+	private static final Set<String> PROTEIN_NAMES = Set.of("돼지고기", "소고기", "닭고기", "닭가슴살", "오리고기", "베이컨", "햄",
+			"스팸", "소시지", "참치캔", "계란", "유부", "낫토", "오징어", "낙지", "주꾸미", "새우", "연어", "고등어", "갈치", "꽁치", "삼치",
+			"조기", "명태", "북어", "장어", "전복", "골뱅이통조림", "꼬막", "우렁이");
+
+	private final MealPlanCombinationRules rules;
+
+	public MealPlanIngredientNames(MealPlanCombinationRules rules) {
+		this.rules = rules;
+	}
+
+	/** 기준 이름: 앞뒤 공백을 지우고, 계란·달걀은 계란, 기본 양념 다른 표기는 기준 양념, 그 밖은 사전 동의어. */
+	public String canonical(String name) {
+		String n = name.strip();
+		if (EGG_NAMES.contains(n)) {
+			return EGG;
+		}
+		String seasoning = SEASONING_ALIASES.get(n);
+		if (seasoning != null) {
+			return seasoning;
+		}
+		return rules.synonyms().getOrDefault(n, n);
+	}
+
+	/**
+	 * 요리 재료 이름과 냉장고 재료 이름이 같은 재료인지. 기준 이름이 같거나, 요리 재료 이름(2글자 이상)이 냉장고 이름에 들어 있으면
+	 * 같다고 본다("버섯" ↔ "느타리버섯").
+	 */
+	public boolean matches(String dishIngredient, String fridgeName) {
+		String a = canonical(dishIngredient);
+		String b = canonical(fridgeName);
+		return a.equals(b) || (a.length() >= 2 && b.contains(a));
+	}
+
+	public boolean isRice(String name) {
+		return RICE.equals(canonical(name));
+	}
+
+	public boolean isEgg(String name) {
+		return EGG.equals(canonical(name));
+	}
+
+	public boolean isBasicSeasoning(String name) {
+		return BASIC_SEASONINGS.contains(canonical(name));
+	}
+
+	public boolean isProtein(String name) {
+		return PROTEIN_NAMES.contains(canonical(name));
+	}
+
+	/** 사전 카테고리. 사전에 없으면 비어 있다. */
+	public Optional<IngredientCategoryCode> categoryOf(String name) {
+		return Optional.ofNullable(rules.catalog().get(canonical(name)));
+	}
+
+	/** 사전 이름(또는 고침표에 든 이름)인지. 사용자가 입력한 이름이 든 공유 레시피 제목을 거를 때 쓴다(#576 규칙). */
+	public boolean isDictionaryName(String name) {
+		return rules.isDictionaryName(name);
+	}
+}

@@ -1,0 +1,5467 @@
+{
+ "source": "식단표 요리 목록(#707)",
+ "dishes": [
+  {
+   "no": "B1-1",
+   "name": "스크램블",
+   "code": "L01",
+   "minutes": 5,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "계란"
+   ],
+   "side": [
+    "양파",
+    "시금치",
+    "토마토",
+    "햄"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "B1"
+  },
+  {
+   "no": "B1-2",
+   "name": "계란말이",
+   "code": "L01",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "계란"
+   ],
+   "side": [
+    "대파",
+    "당근",
+    "양파",
+    "햄"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "B1"
+  },
+  {
+   "no": "B1-3",
+   "name": "오믈렛",
+   "code": "L01",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "계란"
+   ],
+   "side": [
+    "양파",
+    "버섯",
+    "피망",
+    "치즈"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "B1"
+  },
+  {
+   "no": "B2-1",
+   "name": "참치죽",
+   "code": "R04",
+   "minutes": 20,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "참치캔"
+   ],
+   "side": [
+    "당근",
+    "양파",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "B2"
+  },
+  {
+   "no": "B2-2",
+   "name": "계란죽",
+   "code": "R04",
+   "minutes": 20,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "계란"
+   ],
+   "side": [
+    "대파",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "B2"
+  },
+  {
+   "no": "B2-3",
+   "name": "김치죽",
+   "code": "R04",
+   "minutes": 20,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "김치"
+   ],
+   "side": [
+    "콩나물",
+    "대파"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "B2"
+  },
+  {
+   "no": "B3-1",
+   "name": "계란토스트",
+   "code": "P01",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "식빵",
+    "계란"
+   ],
+   "side": [
+    "양배추",
+    "당근",
+    "햄",
+    "버터"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "B3"
+  },
+  {
+   "no": "B3-2",
+   "name": "햄치즈토스트",
+   "code": "P01",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "식빵",
+    "햄",
+    "치즈"
+   ],
+   "side": [
+    "양파",
+    "버터"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "B3"
+  },
+  {
+   "no": "B3-3",
+   "name": "참치마요토스트",
+   "code": "P01",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "식빵",
+    "참치캔",
+    "마요네즈"
+   ],
+   "side": [
+    "양파",
+    "옥수수"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "B3"
+  },
+  {
+   "no": "B3-4",
+   "name": "에그마요토스트",
+   "code": "P01",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "식빵",
+    "계란",
+    "마요네즈"
+   ],
+   "side": [
+    "양파",
+    "오이"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "B3"
+  },
+  {
+   "no": "B3-5",
+   "name": "피자토스트",
+   "code": "P01",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "식빵",
+    "치즈",
+    "케첩"
+   ],
+   "side": [
+    "햄",
+    "양파",
+    "피망"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "B3"
+  },
+  {
+   "no": "B3-6",
+   "name": "프렌치토스트",
+   "code": "P01",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "식빵",
+    "계란",
+    "우유"
+   ],
+   "side": [
+    "버터"
+   ],
+   "protein": true,
+   "vegetables": 0,
+   "group": "B3"
+  },
+  {
+   "no": "B4-1",
+   "name": "에그샌드위치",
+   "code": "P02",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "식빵",
+    "계란",
+    "마요네즈"
+   ],
+   "side": [
+    "오이",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "B4"
+  },
+  {
+   "no": "B4-2",
+   "name": "햄치즈샌드위치",
+   "code": "P02",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "식빵",
+    "햄",
+    "치즈"
+   ],
+   "side": [
+    "양상추",
+    "토마토"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "B4"
+  },
+  {
+   "no": "B4-3",
+   "name": "참치샌드위치",
+   "code": "P02",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "식빵",
+    "참치캔",
+    "마요네즈"
+   ],
+   "side": [
+    "양파",
+    "오이",
+    "양상추"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "B4"
+  },
+  {
+   "no": "B4-4",
+   "name": "BLT 샌드위치",
+   "code": "P02",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "식빵",
+    "베이컨",
+    "양상추",
+    "토마토"
+   ],
+   "side": [],
+   "protein": true,
+   "vegetables": 2,
+   "group": "B4"
+  },
+  {
+   "no": "B4-5",
+   "name": "닭가슴살샌드위치",
+   "code": "P02",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "식빵",
+    "닭가슴살"
+   ],
+   "side": [
+    "양상추",
+    "토마토"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "B4"
+  },
+  {
+   "no": "B4-6",
+   "name": "채소샌드위치",
+   "code": "P02",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "식빵",
+    "양상추",
+    "토마토"
+   ],
+   "side": [
+    "오이",
+    "치즈"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "B4"
+  },
+  {
+   "no": "B5-1",
+   "name": "참치마요주먹밥",
+   "code": "R05",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "참치캔",
+    "마요네즈"
+   ],
+   "side": [
+    "김",
+    "옥수수"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "B5"
+  },
+  {
+   "no": "B5-2",
+   "name": "스팸주먹밥",
+   "code": "R05",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "스팸",
+    "김"
+   ],
+   "side": [
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 0,
+   "group": "B5"
+  },
+  {
+   "no": "B5-3",
+   "name": "계란주먹밥",
+   "code": "R05",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "계란"
+   ],
+   "side": [
+    "김",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "B5"
+  },
+  {
+   "no": "B5-4",
+   "name": "날치알주먹밥",
+   "code": "R05",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "날치알"
+   ],
+   "side": [
+    "김",
+    "단무지"
+   ],
+   "protein": false,
+   "vegetables": 0,
+   "group": "B5"
+  },
+  {
+   "no": "B5-5",
+   "name": "명란주먹밥",
+   "code": "R05",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "명란젓"
+   ],
+   "side": [
+    "김",
+    "대파"
+   ],
+   "protein": false,
+   "vegetables": 1,
+   "group": "B5"
+  },
+  {
+   "no": "B5-6",
+   "name": "유부초밥",
+   "code": "R05",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "유부"
+   ],
+   "side": [
+    "당근",
+    "단무지"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "B5"
+  },
+  {
+   "no": "B5-7",
+   "name": "김치주먹밥",
+   "code": "R05",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "김치"
+   ],
+   "side": [
+    "김",
+    "햄"
+   ],
+   "protein": true,
+   "vegetables": 0,
+   "group": "B5"
+  },
+  {
+   "no": "B5-8",
+   "name": "채소주먹밥",
+   "code": "R05",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "당근"
+   ],
+   "side": [
+    "애호박",
+    "김"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "B5"
+  },
+  {
+   "no": "B6-1",
+   "name": "꼬마김밥",
+   "code": "R06",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "김",
+    "단무지"
+   ],
+   "side": [
+    "당근",
+    "시금치"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "B6"
+  },
+  {
+   "no": "B6-2",
+   "name": "오이김밥",
+   "code": "R06",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "김",
+    "오이"
+   ],
+   "side": [
+    "단무지"
+   ],
+   "protein": false,
+   "vegetables": 1,
+   "group": "B6"
+  },
+  {
+   "no": "B7-1",
+   "name": "간장계란밥",
+   "code": "R01",
+   "minutes": 5,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "계란",
+    "간장"
+   ],
+   "side": [
+    "대파",
+    "김"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "B7"
+  },
+  {
+   "no": "B7-2",
+   "name": "낫토덮밥",
+   "code": "R01",
+   "minutes": 5,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "낫토"
+   ],
+   "side": [
+    "계란",
+    "김"
+   ],
+   "protein": true,
+   "vegetables": 0,
+   "group": "B7"
+  },
+  {
+   "no": "B7-3",
+   "name": "참치마요덮밥",
+   "code": "R01",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "참치캔",
+    "마요네즈"
+   ],
+   "side": [
+    "양파",
+    "김"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "B7"
+  },
+  {
+   "no": "B7-4",
+   "name": "스팸마요덮밥",
+   "code": "R01",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "스팸",
+    "마요네즈"
+   ],
+   "side": [
+    "계란",
+    "양파",
+    "김"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "B7"
+  },
+  {
+   "no": "B7-5",
+   "name": "계란덮밥",
+   "code": "R01",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "계란"
+   ],
+   "side": [
+    "양파",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "B7"
+  },
+  {
+   "no": "B7-6",
+   "name": "두부덮밥",
+   "code": "R01",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "두부"
+   ],
+   "side": [
+    "양파",
+    "대파",
+    "당근"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "B7"
+  },
+  {
+   "no": "B7-7",
+   "name": "김치덮밥",
+   "code": "R01",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "김치"
+   ],
+   "side": [
+    "햄",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "B7"
+  },
+  {
+   "no": "B7-8",
+   "name": "버섯덮밥",
+   "code": "R01",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "버섯"
+   ],
+   "side": [
+    "양파",
+    "대파"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "B7"
+  },
+  {
+   "no": "B8-1",
+   "name": "계란비빔밥",
+   "code": "R02",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "계란",
+    "고추장"
+   ],
+   "side": [
+    "김",
+    "상추"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "B8"
+  },
+  {
+   "no": "B8-2",
+   "name": "참치비빔밥",
+   "code": "R02",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "참치캔",
+    "고추장"
+   ],
+   "side": [
+    "상추",
+    "김"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "B8"
+  },
+  {
+   "no": "B8-3",
+   "name": "김치비빔밥",
+   "code": "R02",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "김치"
+   ],
+   "side": [
+    "계란",
+    "김"
+   ],
+   "protein": true,
+   "vegetables": 0,
+   "group": "B8"
+  },
+  {
+   "no": "B8-4",
+   "name": "열무비빔밥",
+   "code": "R02",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "열무김치"
+   ],
+   "side": [
+    "계란",
+    "김"
+   ],
+   "protein": true,
+   "vegetables": 0,
+   "group": "B8"
+  },
+  {
+   "no": "B8-5",
+   "name": "새싹비빔밥",
+   "code": "R02",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "새싹채소",
+    "고추장"
+   ],
+   "side": [
+    "계란",
+    "김"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "B8"
+  },
+  {
+   "no": "B8-6",
+   "name": "채소비빔밥",
+   "code": "R02",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "상추",
+    "고추장"
+   ],
+   "side": [
+    "오이",
+    "당근"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "B8"
+  },
+  {
+   "no": "B9-1",
+   "name": "닭가슴살샐러드",
+   "code": "L02",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "닭가슴살",
+    "양상추"
+   ],
+   "side": [
+    "방울토마토",
+    "오이"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "B9"
+  },
+  {
+   "no": "B9-2",
+   "name": "참치샐러드",
+   "code": "L02",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "참치캔",
+    "양상추"
+   ],
+   "side": [
+    "양파",
+    "옥수수"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "B9"
+  },
+  {
+   "no": "B9-3",
+   "name": "두부샐러드",
+   "code": "L02",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "두부",
+    "양상추"
+   ],
+   "side": [
+    "방울토마토"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "B9"
+  },
+  {
+   "no": "B9-4",
+   "name": "연어샐러드",
+   "code": "L02",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "연어",
+    "양상추"
+   ],
+   "side": [
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "B9"
+  },
+  {
+   "no": "B9-5",
+   "name": "맛살샐러드",
+   "code": "L02",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "맛살",
+    "양배추"
+   ],
+   "side": [
+    "오이",
+    "옥수수"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "B9"
+  },
+  {
+   "no": "B9-6",
+   "name": "계란샐러드",
+   "code": "L02",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "계란",
+    "양상추"
+   ],
+   "side": [
+    "방울토마토"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "B9"
+  },
+  {
+   "no": "B9-7",
+   "name": "시저샐러드",
+   "code": "L02",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "양상추",
+    "베이컨",
+    "치즈"
+   ],
+   "side": [],
+   "protein": true,
+   "vegetables": 1,
+   "group": "B9"
+  },
+  {
+   "no": "B9-8",
+   "name": "치즈샐러드",
+   "code": "L02",
+   "minutes": 5,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "치즈",
+    "양상추"
+   ],
+   "side": [
+    "방울토마토"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "B9"
+  },
+  {
+   "no": "B9-9",
+   "name": "채소샐러드",
+   "code": "L02",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "오이",
+    "방울토마토"
+   ],
+   "side": [
+    "양파",
+    "치즈"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "B9"
+  },
+  {
+   "no": "B10-1",
+   "name": "바나나요거트볼",
+   "code": "L03",
+   "minutes": 5,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "요거트",
+    "바나나"
+   ],
+   "side": [
+    "견과류"
+   ],
+   "protein": false,
+   "vegetables": 0,
+   "group": "B10"
+  },
+  {
+   "no": "B10-2",
+   "name": "베리요거트",
+   "code": "L03",
+   "minutes": 5,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "요거트",
+    "딸기"
+   ],
+   "side": [
+    "블루베리"
+   ],
+   "protein": false,
+   "vegetables": 0,
+   "group": "B10"
+  },
+  {
+   "no": "B10-3",
+   "name": "그릭요거트볼",
+   "code": "L03",
+   "minutes": 5,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "그릭요거트",
+    "블루베리"
+   ],
+   "side": [
+    "바나나",
+    "견과류"
+   ],
+   "protein": false,
+   "vegetables": 0,
+   "group": "B10"
+  },
+  {
+   "no": "B10-4",
+   "name": "사과호두요거트",
+   "code": "L03",
+   "minutes": 5,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "요거트",
+    "사과"
+   ],
+   "side": [
+    "호두"
+   ],
+   "protein": false,
+   "vegetables": 0,
+   "group": "B10"
+  },
+  {
+   "no": "B10-5",
+   "name": "망고키위요거트",
+   "code": "L03",
+   "minutes": 5,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "요거트",
+    "망고"
+   ],
+   "side": [
+    "키위"
+   ],
+   "protein": false,
+   "vegetables": 0,
+   "group": "B10"
+  },
+  {
+   "no": "B10-6",
+   "name": "요거트그래놀라",
+   "code": "L03",
+   "minutes": 5,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "요거트",
+    "그래놀라"
+   ],
+   "side": [
+    "바나나"
+   ],
+   "protein": false,
+   "vegetables": 0,
+   "group": "B10"
+  },
+  {
+   "no": "B10-7",
+   "name": "요거트파르페",
+   "code": "L03",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "요거트",
+    "그래놀라",
+    "딸기"
+   ],
+   "side": [
+    "블루베리"
+   ],
+   "protein": false,
+   "vegetables": 0,
+   "group": "B10"
+  },
+  {
+   "no": "B11-1",
+   "name": "바나나시리얼",
+   "code": "L04",
+   "minutes": 3,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "시리얼",
+    "우유",
+    "바나나"
+   ],
+   "side": [
+    "견과류"
+   ],
+   "protein": false,
+   "vegetables": 0,
+   "group": "B11"
+  },
+  {
+   "no": "B11-2",
+   "name": "베리시리얼",
+   "code": "L04",
+   "minutes": 3,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "시리얼",
+    "우유",
+    "딸기"
+   ],
+   "side": [
+    "블루베리"
+   ],
+   "protein": false,
+   "vegetables": 0,
+   "group": "B11"
+  },
+  {
+   "no": "B11-3",
+   "name": "시리얼요거트볼",
+   "code": "L04",
+   "minutes": 5,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "시리얼",
+    "우유",
+    "요거트"
+   ],
+   "side": [
+    "딸기"
+   ],
+   "protein": false,
+   "vegetables": 0,
+   "group": "B11"
+  },
+  {
+   "no": "B11-4",
+   "name": "오트밀포리지",
+   "code": "L04",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "오트밀",
+    "우유"
+   ],
+   "side": [
+    "바나나",
+    "견과류"
+   ],
+   "protein": false,
+   "vegetables": 0,
+   "group": "B11"
+  },
+  {
+   "no": "B11-5",
+   "name": "그래놀라우유",
+   "code": "L04",
+   "minutes": 3,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "그래놀라",
+    "우유"
+   ],
+   "side": [
+    "바나나"
+   ],
+   "protein": false,
+   "vegetables": 0,
+   "group": "B11"
+  },
+  {
+   "no": "B12-1",
+   "name": "시금치된장국",
+   "code": "S02",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "시금치",
+    "된장"
+   ],
+   "side": [
+    "두부",
+    "대파"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "B12"
+  },
+  {
+   "no": "B12-2",
+   "name": "계란국",
+   "code": "S02",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "계란"
+   ],
+   "side": [
+    "대파",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "B12"
+  },
+  {
+   "no": "B12-3",
+   "name": "콩나물국",
+   "code": "S02",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "콩나물"
+   ],
+   "side": [
+    "대파",
+    "마늘"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "B12"
+  },
+  {
+   "no": "B13-1",
+   "name": "김치볶음밥",
+   "code": "R03",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "김치"
+   ],
+   "side": [
+    "햄",
+    "양파",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "B13"
+  },
+  {
+   "no": "B13-2",
+   "name": "새우볶음밥",
+   "code": "R03",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "새우"
+   ],
+   "side": [
+    "계란",
+    "양파",
+    "당근",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "B13"
+  },
+  {
+   "no": "B13-3",
+   "name": "소고기볶음밥",
+   "code": "R03",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "소고기"
+   ],
+   "side": [
+    "양파",
+    "당근",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "B13"
+  },
+  {
+   "no": "B13-4",
+   "name": "계란볶음밥",
+   "code": "R03",
+   "minutes": 10,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "계란"
+   ],
+   "side": [
+    "대파",
+    "당근",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "B13"
+  },
+  {
+   "no": "B13-5",
+   "name": "햄야채볶음밥",
+   "code": "R03",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "햄"
+   ],
+   "side": [
+    "양파",
+    "당근",
+    "피망"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "B13"
+  },
+  {
+   "no": "B13-6",
+   "name": "참치볶음밥",
+   "code": "R03",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "참치캔"
+   ],
+   "side": [
+    "양파",
+    "당근",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "B13"
+  },
+  {
+   "no": "B13-7",
+   "name": "스팸볶음밥",
+   "code": "R03",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "스팸"
+   ],
+   "side": [
+    "계란",
+    "양파",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "B13"
+  },
+  {
+   "no": "B13-8",
+   "name": "닭가슴살볶음밥",
+   "code": "R03",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "닭가슴살"
+   ],
+   "side": [
+    "양파",
+    "당근",
+    "브로콜리"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "B13"
+  },
+  {
+   "no": "B13-9",
+   "name": "버섯볶음밥",
+   "code": "R03",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "쌀",
+    "버섯"
+   ],
+   "side": [
+    "양파",
+    "당근",
+    "대파"
+   ],
+   "protein": false,
+   "vegetables": 4,
+   "group": "B13"
+  },
+  {
+   "no": "B14-1",
+   "name": "소시지야채볶음",
+   "code": "M01",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "소시지"
+   ],
+   "side": [
+    "양파",
+    "피망",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "B14"
+  },
+  {
+   "no": "B15-1",
+   "name": "두부구이",
+   "code": "M02",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "두부"
+   ],
+   "side": [
+    "대파",
+    "양파"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "B15"
+  },
+  {
+   "no": "B16-1",
+   "name": "계란찜",
+   "code": "M04",
+   "minutes": 15,
+   "meals": [
+    "BREAKFAST"
+   ],
+   "required": [
+    "계란"
+   ],
+   "side": [
+    "대파",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "B16"
+  },
+  {
+   "no": "E1-1",
+   "name": "제육덮밥",
+   "code": "R01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "돼지고기",
+    "고추장"
+   ],
+   "side": [
+    "양파",
+    "대파",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E1"
+  },
+  {
+   "no": "E1-2",
+   "name": "소고기덮밥",
+   "code": "R01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "소고기",
+    "양파"
+   ],
+   "side": [
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E1"
+  },
+  {
+   "no": "E1-3",
+   "name": "닭고기덮밥",
+   "code": "R01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "닭고기",
+    "계란"
+   ],
+   "side": [
+    "양파",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E1"
+  },
+  {
+   "no": "E1-4",
+   "name": "불고기덮밥",
+   "code": "R01",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "소고기"
+   ],
+   "side": [
+    "양파",
+    "당근",
+    "버섯"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E1"
+  },
+  {
+   "no": "E1-5",
+   "name": "마파두부덮밥",
+   "code": "R01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "두부",
+    "돼지고기"
+   ],
+   "side": [
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E1"
+  },
+  {
+   "no": "E1-6",
+   "name": "오징어덮밥",
+   "code": "R01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "오징어",
+    "고추장"
+   ],
+   "side": [
+    "양파",
+    "양배추",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E1"
+  },
+  {
+   "no": "E1-7",
+   "name": "낙지덮밥",
+   "code": "R01",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "낙지"
+   ],
+   "side": [
+    "양파",
+    "대파",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E1"
+  },
+  {
+   "no": "E1-8",
+   "name": "새우덮밥",
+   "code": "R01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "새우"
+   ],
+   "side": [
+    "계란",
+    "양파",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E1"
+  },
+  {
+   "no": "E1-9",
+   "name": "가지덮밥",
+   "code": "R01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "가지"
+   ],
+   "side": [
+    "돼지고기",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E1"
+  },
+  {
+   "no": "E1-10",
+   "name": "중화덮밥",
+   "code": "R01",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "돼지고기"
+   ],
+   "side": [
+    "배추",
+    "당근",
+    "버섯"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E1"
+  },
+  {
+   "no": "E1-11",
+   "name": "김치참치덮밥",
+   "code": "R01",
+   "minutes": 15,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "김치",
+    "참치캔"
+   ],
+   "side": [
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E1"
+  },
+  {
+   "no": "E1-12",
+   "name": "연어덮밥",
+   "code": "R01",
+   "minutes": 10,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "연어"
+   ],
+   "side": [
+    "양파",
+    "무순"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E1"
+  },
+  {
+   "no": "E1-13",
+   "name": "참치마요덮밥",
+   "code": "R01",
+   "minutes": 10,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "참치캔",
+    "마요네즈"
+   ],
+   "side": [
+    "양파",
+    "김"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E1"
+  },
+  {
+   "no": "E1-14",
+   "name": "스팸마요덮밥",
+   "code": "R01",
+   "minutes": 10,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "스팸",
+    "마요네즈"
+   ],
+   "side": [
+    "계란",
+    "양파",
+    "김"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E1"
+  },
+  {
+   "no": "E1-15",
+   "name": "두부덮밥",
+   "code": "R01",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "두부"
+   ],
+   "side": [
+    "양파",
+    "대파",
+    "당근"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "E1"
+  },
+  {
+   "no": "E1-16",
+   "name": "버섯덮밥",
+   "code": "R01",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "버섯"
+   ],
+   "side": [
+    "양파",
+    "대파"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "E1"
+  },
+  {
+   "no": "E1-18",
+   "name": "장어덮밥",
+   "code": "R01",
+   "minutes": 30,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "장어"
+   ],
+   "side": [
+    "양파",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E1"
+  },
+  {
+   "no": "E2-1",
+   "name": "김치볶음밥",
+   "code": "R03",
+   "minutes": 15,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "김치"
+   ],
+   "side": [
+    "햄",
+    "양파",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E2"
+  },
+  {
+   "no": "E2-2",
+   "name": "새우볶음밥",
+   "code": "R03",
+   "minutes": 15,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "새우"
+   ],
+   "side": [
+    "계란",
+    "양파",
+    "당근",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E2"
+  },
+  {
+   "no": "E2-3",
+   "name": "소고기볶음밥",
+   "code": "R03",
+   "minutes": 15,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "소고기"
+   ],
+   "side": [
+    "양파",
+    "당근",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E2"
+  },
+  {
+   "no": "E2-4",
+   "name": "카레볶음밥",
+   "code": "R03",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "카레가루"
+   ],
+   "side": [
+    "돼지고기",
+    "감자",
+    "당근",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E2"
+  },
+  {
+   "no": "E2-5",
+   "name": "낙지볶음밥",
+   "code": "R03",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "낙지"
+   ],
+   "side": [
+    "양파",
+    "대파",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E2"
+  },
+  {
+   "no": "E2-6",
+   "name": "계란볶음밥",
+   "code": "R03",
+   "minutes": 10,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "계란"
+   ],
+   "side": [
+    "대파",
+    "당근",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E2"
+  },
+  {
+   "no": "E2-7",
+   "name": "햄야채볶음밥",
+   "code": "R03",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "햄"
+   ],
+   "side": [
+    "양파",
+    "당근",
+    "피망"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E2"
+  },
+  {
+   "no": "E2-8",
+   "name": "참치볶음밥",
+   "code": "R03",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "참치캔"
+   ],
+   "side": [
+    "양파",
+    "당근",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E2"
+  },
+  {
+   "no": "E2-9",
+   "name": "스팸볶음밥",
+   "code": "R03",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "스팸"
+   ],
+   "side": [
+    "계란",
+    "양파",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E2"
+  },
+  {
+   "no": "E2-10",
+   "name": "닭가슴살볶음밥",
+   "code": "R03",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "닭가슴살"
+   ],
+   "side": [
+    "양파",
+    "당근",
+    "브로콜리"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E2"
+  },
+  {
+   "no": "E2-11",
+   "name": "버섯볶음밥",
+   "code": "R03",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "버섯"
+   ],
+   "side": [
+    "양파",
+    "당근",
+    "대파"
+   ],
+   "protein": false,
+   "vegetables": 4,
+   "group": "E2"
+  },
+  {
+   "no": "E3-1",
+   "name": "나물비빔밥",
+   "code": "R02",
+   "minutes": 30,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "시금치",
+    "콩나물",
+    "고추장"
+   ],
+   "side": [
+    "고사리",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E3"
+  },
+  {
+   "no": "E3-2",
+   "name": "소고기비빔밥",
+   "code": "R02",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "소고기",
+    "고추장"
+   ],
+   "side": [
+    "시금치",
+    "콩나물",
+    "당근",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E3"
+  },
+  {
+   "no": "E3-3",
+   "name": "돌솥비빔밥",
+   "code": "R02",
+   "minutes": 35,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "소고기",
+    "고추장"
+   ],
+   "side": [
+    "시금치",
+    "콩나물",
+    "당근",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E3"
+  },
+  {
+   "no": "E3-4",
+   "name": "꼬막비빔밥",
+   "code": "R02",
+   "minutes": 30,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "꼬막"
+   ],
+   "side": [
+    "부추",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E3"
+  },
+  {
+   "no": "E3-5",
+   "name": "강된장비빔밥",
+   "code": "R02",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "된장"
+   ],
+   "side": [
+    "애호박",
+    "두부",
+    "양파",
+    "버섯"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "E3"
+  },
+  {
+   "no": "E3-6",
+   "name": "참치비빔밥",
+   "code": "R02",
+   "minutes": 10,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "참치캔",
+    "고추장"
+   ],
+   "side": [
+    "상추",
+    "오이",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E3"
+  },
+  {
+   "no": "E3-7",
+   "name": "열무비빔밥",
+   "code": "R02",
+   "minutes": 10,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "열무김치"
+   ],
+   "side": [
+    "계란",
+    "오이"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E3"
+  },
+  {
+   "no": "E4-1",
+   "name": "카레라이스",
+   "code": "R07",
+   "minutes": 30,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "카레가루"
+   ],
+   "side": [
+    "돼지고기",
+    "감자",
+    "당근",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E4"
+  },
+  {
+   "no": "E4-2",
+   "name": "치킨카레",
+   "code": "R07",
+   "minutes": 30,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "카레가루",
+    "닭고기"
+   ],
+   "side": [
+    "감자",
+    "당근",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E4"
+  },
+  {
+   "no": "E4-3",
+   "name": "새우카레",
+   "code": "R07",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "카레가루",
+    "새우"
+   ],
+   "side": [
+    "감자",
+    "당근",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E4"
+  },
+  {
+   "no": "E4-4",
+   "name": "채소카레",
+   "code": "R07",
+   "minutes": 25,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "카레가루"
+   ],
+   "side": [
+    "감자",
+    "당근",
+    "양파",
+    "브로콜리"
+   ],
+   "protein": false,
+   "vegetables": 4,
+   "group": "E4"
+  },
+  {
+   "no": "E4-5",
+   "name": "짜장밥",
+   "code": "R07",
+   "minutes": 30,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "춘장"
+   ],
+   "side": [
+    "돼지고기",
+    "감자",
+    "양파",
+    "양배추"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E4"
+  },
+  {
+   "no": "E4-6",
+   "name": "하이라이스",
+   "code": "R07",
+   "minutes": 30,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "하이라이스가루"
+   ],
+   "side": [
+    "소고기",
+    "양파",
+    "버섯",
+    "토마토"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E4"
+  },
+  {
+   "no": "E5-1",
+   "name": "오므라이스",
+   "code": "R08",
+   "minutes": 20,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "계란",
+    "케첩"
+   ],
+   "side": [
+    "햄",
+    "양파",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E5"
+  },
+  {
+   "no": "E5-2",
+   "name": "김치오므라이스",
+   "code": "R08",
+   "minutes": 20,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "계란",
+    "김치"
+   ],
+   "side": [
+    "햄",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E5"
+  },
+  {
+   "no": "E5-3",
+   "name": "새우오므라이스",
+   "code": "R08",
+   "minutes": 25,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "계란",
+    "새우"
+   ],
+   "side": [
+    "양파",
+    "피망"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E5"
+  },
+  {
+   "no": "E5-4",
+   "name": "베이컨크림리조또",
+   "code": "R08",
+   "minutes": 30,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "베이컨",
+    "우유"
+   ],
+   "side": [
+    "양파",
+    "치즈"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E5"
+  },
+  {
+   "no": "E5-5",
+   "name": "토마토새우리조또",
+   "code": "R08",
+   "minutes": 30,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "토마토소스",
+    "새우"
+   ],
+   "side": [
+    "토마토",
+    "양파",
+    "치즈"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E5"
+  },
+  {
+   "no": "E5-6",
+   "name": "버섯리조또",
+   "code": "R08",
+   "minutes": 30,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "버섯",
+    "우유"
+   ],
+   "side": [
+    "양파",
+    "치즈"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E5"
+  },
+  {
+   "no": "E6-1",
+   "name": "콩나물밥",
+   "code": "R09",
+   "minutes": 30,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "콩나물"
+   ],
+   "side": [
+    "돼지고기",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E6"
+  },
+  {
+   "no": "E6-2",
+   "name": "무밥",
+   "code": "R09",
+   "minutes": 35,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "무"
+   ],
+   "side": [
+    "돼지고기",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E6"
+  },
+  {
+   "no": "E6-3",
+   "name": "가지솥밥",
+   "code": "R09",
+   "minutes": 30,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "가지"
+   ],
+   "side": [
+    "돼지고기",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E6"
+  },
+  {
+   "no": "E6-4",
+   "name": "연어솥밥",
+   "code": "R09",
+   "minutes": 30,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "연어"
+   ],
+   "side": [
+    "양파",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E6"
+  },
+  {
+   "no": "E6-5",
+   "name": "굴밥",
+   "code": "R09",
+   "minutes": 35,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "굴"
+   ],
+   "side": [
+    "무",
+    "대파"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E6"
+  },
+  {
+   "no": "E6-6",
+   "name": "버섯솥밥",
+   "code": "R09",
+   "minutes": 35,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "표고버섯"
+   ],
+   "side": [
+    "느타리버섯",
+    "당근"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "E6"
+  },
+  {
+   "no": "E6-7",
+   "name": "전복솥밥",
+   "code": "R09",
+   "minutes": 40,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "전복"
+   ],
+   "side": [
+    "당근",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E6"
+  },
+  {
+   "no": "E7-1",
+   "name": "제육쌈밥",
+   "code": "R10",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "돼지고기",
+    "상추",
+    "쌈장"
+   ],
+   "side": [
+    "양파",
+    "깻잎"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E7"
+  },
+  {
+   "no": "E7-2",
+   "name": "불고기쌈밥",
+   "code": "R10",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "소고기",
+    "상추",
+    "쌈장"
+   ],
+   "side": [
+    "양파",
+    "깻잎"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E7"
+  },
+  {
+   "no": "E7-3",
+   "name": "고등어쌈밥",
+   "code": "R10",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "고등어",
+    "상추"
+   ],
+   "side": [
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E7"
+  },
+  {
+   "no": "E7-4",
+   "name": "우렁쌈밥",
+   "code": "R10",
+   "minutes": 30,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀",
+    "우렁이",
+    "된장"
+   ],
+   "side": [
+    "애호박",
+    "두부",
+    "상추"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E7"
+  },
+  {
+   "no": "E7-5",
+   "name": "양배추쌈밥",
+   "code": "R10",
+   "minutes": 20,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "양배추",
+    "쌈장"
+   ],
+   "side": [
+    "두부",
+    "양파"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E7"
+  },
+  {
+   "no": "E7-6",
+   "name": "참치쌈밥",
+   "code": "R10",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쌀",
+    "참치캔",
+    "양배추"
+   ],
+   "side": [
+    "깻잎",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E7"
+  },
+  {
+   "no": "E8-1",
+   "name": "잔치국수",
+   "code": "N01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "소면"
+   ],
+   "side": [
+    "애호박",
+    "계란",
+    "김",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E8"
+  },
+  {
+   "no": "E8-2",
+   "name": "비빔국수",
+   "code": "N01",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "소면",
+    "고추장"
+   ],
+   "side": [
+    "오이",
+    "김치",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E8"
+  },
+  {
+   "no": "E8-3",
+   "name": "김치말이국수",
+   "code": "N01",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "소면",
+    "김치"
+   ],
+   "side": [
+    "오이",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E8"
+  },
+  {
+   "no": "E8-4",
+   "name": "칼국수",
+   "code": "N01",
+   "minutes": 30,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "칼국수면",
+    "바지락"
+   ],
+   "side": [
+    "애호박",
+    "감자",
+    "대파"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "E8"
+  },
+  {
+   "no": "E8-5",
+   "name": "닭칼국수",
+   "code": "N01",
+   "minutes": 40,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "칼국수면",
+    "닭고기"
+   ],
+   "side": [
+    "애호박",
+    "감자",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E8"
+  },
+  {
+   "no": "E8-6",
+   "name": "고기국수",
+   "code": "N01",
+   "minutes": 30,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "소면",
+    "돼지고기"
+   ],
+   "side": [
+    "대파",
+    "김"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E8"
+  },
+  {
+   "no": "E8-7",
+   "name": "콩국수",
+   "code": "N01",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "소면",
+    "콩물"
+   ],
+   "side": [
+    "두부",
+    "오이",
+    "토마토"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E8"
+  },
+  {
+   "no": "E8-8",
+   "name": "메밀국수",
+   "code": "N01",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "메밀국수"
+   ],
+   "side": [
+    "무",
+    "김",
+    "쪽파"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E8"
+  },
+  {
+   "no": "E9-1",
+   "name": "김치라면",
+   "code": "N02",
+   "minutes": 10,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "라면",
+    "김치"
+   ],
+   "side": [
+    "계란",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E9"
+  },
+  {
+   "no": "E9-2",
+   "name": "해물라면",
+   "code": "N02",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "라면",
+    "새우"
+   ],
+   "side": [
+    "오징어",
+    "대파",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E9"
+  },
+  {
+   "no": "E9-3",
+   "name": "떡라면",
+   "code": "N02",
+   "minutes": 10,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "라면",
+    "떡"
+   ],
+   "side": [
+    "계란",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E9"
+  },
+  {
+   "no": "E9-4",
+   "name": "짜장라면",
+   "code": "N02",
+   "minutes": 10,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "짜장라면"
+   ],
+   "side": [
+    "양파",
+    "양배추",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E9"
+  },
+  {
+   "no": "E9-5",
+   "name": "어묵우동",
+   "code": "N02",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "우동면",
+    "어묵"
+   ],
+   "side": [
+    "대파",
+    "양파"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E9"
+  },
+  {
+   "no": "E9-6",
+   "name": "김치우동",
+   "code": "N02",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "우동면",
+    "김치"
+   ],
+   "side": [
+    "어묵",
+    "대파"
+   ],
+   "protein": false,
+   "vegetables": 1,
+   "group": "E9"
+  },
+  {
+   "no": "E9-7",
+   "name": "유부우동",
+   "code": "N02",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "우동면",
+    "유부"
+   ],
+   "side": [
+    "대파",
+    "김"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E9"
+  },
+  {
+   "no": "E10-1",
+   "name": "볼로네제",
+   "code": "N03",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "파스타면",
+    "소고기",
+    "토마토소스"
+   ],
+   "side": [
+    "토마토",
+    "양파",
+    "마늘"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E10"
+  },
+  {
+   "no": "E10-2",
+   "name": "토마토해물파스타",
+   "code": "N03",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "파스타면",
+    "토마토소스",
+    "새우"
+   ],
+   "side": [
+    "오징어",
+    "토마토",
+    "마늘"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E10"
+  },
+  {
+   "no": "E10-3",
+   "name": "까르보나라",
+   "code": "N03",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "파스타면",
+    "베이컨",
+    "계란"
+   ],
+   "side": [
+    "치즈"
+   ],
+   "protein": true,
+   "vegetables": 0,
+   "group": "E10"
+  },
+  {
+   "no": "E10-4",
+   "name": "크림파스타",
+   "code": "N03",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "파스타면",
+    "생크림"
+   ],
+   "side": [
+    "베이컨",
+    "우유",
+    "양파",
+    "버섯"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E10"
+  },
+  {
+   "no": "E10-5",
+   "name": "로제파스타",
+   "code": "N03",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "파스타면",
+    "토마토소스",
+    "생크림"
+   ],
+   "side": [
+    "새우",
+    "토마토",
+    "우유",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E10"
+  },
+  {
+   "no": "E10-6",
+   "name": "알리오올리오",
+   "code": "N03",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "파스타면",
+    "마늘",
+    "올리브유"
+   ],
+   "side": [
+    "새우",
+    "청양고추"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E10"
+  },
+  {
+   "no": "E10-7",
+   "name": "버섯크림파스타",
+   "code": "N03",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "파스타면",
+    "버섯",
+    "생크림"
+   ],
+   "side": [
+    "우유",
+    "양파",
+    "치즈"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E10"
+  },
+  {
+   "no": "E10-8",
+   "name": "명란파스타",
+   "code": "N03",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "파스타면",
+    "명란젓"
+   ],
+   "side": [
+    "마늘",
+    "김"
+   ],
+   "protein": false,
+   "vegetables": 1,
+   "group": "E10"
+  },
+  {
+   "no": "E11-1",
+   "name": "잡채",
+   "code": "N04",
+   "minutes": 30,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "당면"
+   ],
+   "side": [
+    "돼지고기",
+    "시금치",
+    "당근",
+    "양파",
+    "버섯"
+   ],
+   "protein": true,
+   "vegetables": 4,
+   "group": "E11"
+  },
+  {
+   "no": "E11-2",
+   "name": "볶음우동",
+   "code": "N04",
+   "minutes": 15,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "우동면"
+   ],
+   "side": [
+    "돼지고기",
+    "양배추",
+    "양파",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E11"
+  },
+  {
+   "no": "E11-3",
+   "name": "해물볶음우동",
+   "code": "N04",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "우동면",
+    "새우"
+   ],
+   "side": [
+    "오징어",
+    "양배추",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E11"
+  },
+  {
+   "no": "E11-4",
+   "name": "야끼소바",
+   "code": "N04",
+   "minutes": 15,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "중화면"
+   ],
+   "side": [
+    "돼지고기",
+    "양배추",
+    "숙주",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E11"
+  },
+  {
+   "no": "E11-5",
+   "name": "굴소스볶음면",
+   "code": "N04",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "중화면",
+    "굴소스"
+   ],
+   "side": [
+    "돼지고기",
+    "청경채",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E11"
+  },
+  {
+   "no": "E12-1",
+   "name": "비빔냉면",
+   "code": "N05",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "냉면",
+    "고추장"
+   ],
+   "side": [
+    "오이",
+    "배",
+    "계란",
+    "무"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E12"
+  },
+  {
+   "no": "E12-2",
+   "name": "물냉면",
+   "code": "N05",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "냉면",
+    "냉면육수"
+   ],
+   "side": [
+    "오이",
+    "무",
+    "계란",
+    "배"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E12"
+  },
+  {
+   "no": "E12-3",
+   "name": "막국수",
+   "code": "N05",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "메밀국수"
+   ],
+   "side": [
+    "오이",
+    "무",
+    "김",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E12"
+  },
+  {
+   "no": "E12-4",
+   "name": "쫄면",
+   "code": "N05",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "쫄면",
+    "고추장"
+   ],
+   "side": [
+    "양배추",
+    "오이",
+    "당근",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E12"
+  },
+  {
+   "no": "E12-5",
+   "name": "쌀국수",
+   "code": "N05",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "쌀국수면",
+    "소고기"
+   ],
+   "side": [
+    "숙주",
+    "양파",
+    "쪽파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E12"
+  },
+  {
+   "no": "E13-1",
+   "name": "김치찌개",
+   "code": "S01",
+   "minutes": 25,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "김치"
+   ],
+   "side": [
+    "돼지고기",
+    "두부",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E13"
+  },
+  {
+   "no": "E13-2",
+   "name": "참치김치찌개",
+   "code": "S01",
+   "minutes": 15,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "김치",
+    "참치캔"
+   ],
+   "side": [
+    "두부",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E13"
+  },
+  {
+   "no": "E13-3",
+   "name": "스팸찌개",
+   "code": "S01",
+   "minutes": 15,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "스팸",
+    "김치"
+   ],
+   "side": [
+    "두부",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E13"
+  },
+  {
+   "no": "E13-4",
+   "name": "된장찌개",
+   "code": "S01",
+   "minutes": 20,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "된장"
+   ],
+   "side": [
+    "두부",
+    "애호박",
+    "감자",
+    "양파"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "E13"
+  },
+  {
+   "no": "E13-5",
+   "name": "차돌된장찌개",
+   "code": "S01",
+   "minutes": 25,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "된장",
+    "소고기"
+   ],
+   "side": [
+    "두부",
+    "애호박",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E13"
+  },
+  {
+   "no": "E13-6",
+   "name": "순두부찌개",
+   "code": "S01",
+   "minutes": 20,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "순두부"
+   ],
+   "side": [
+    "바지락",
+    "계란",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E13"
+  },
+  {
+   "no": "E13-7",
+   "name": "부대찌개",
+   "code": "S01",
+   "minutes": 25,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "햄",
+    "소시지",
+    "김치"
+   ],
+   "side": [
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E13"
+  },
+  {
+   "no": "E13-8",
+   "name": "고추장찌개",
+   "code": "S01",
+   "minutes": 25,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "고추장"
+   ],
+   "side": [
+    "돼지고기",
+    "감자",
+    "애호박",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E13"
+  },
+  {
+   "no": "E13-9",
+   "name": "청국장찌개",
+   "code": "S01",
+   "minutes": 25,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "청국장"
+   ],
+   "side": [
+    "두부",
+    "김치",
+    "애호박",
+    "양파"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E13"
+  },
+  {
+   "no": "E13-10",
+   "name": "동태찌개",
+   "code": "S01",
+   "minutes": 30,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "명태"
+   ],
+   "side": [
+    "무",
+    "두부",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E13"
+  },
+  {
+   "no": "E14-1",
+   "name": "미역국",
+   "code": "S02",
+   "minutes": 30,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "미역"
+   ],
+   "side": [
+    "소고기"
+   ],
+   "protein": true,
+   "vegetables": 0,
+   "group": "E14"
+  },
+  {
+   "no": "E14-2",
+   "name": "소고기무국",
+   "code": "S02",
+   "minutes": 30,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "소고기",
+    "무"
+   ],
+   "side": [
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E14"
+  },
+  {
+   "no": "E14-3",
+   "name": "북엇국",
+   "code": "S02",
+   "minutes": 20,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "북어"
+   ],
+   "side": [
+    "계란",
+    "무",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E14"
+  },
+  {
+   "no": "E14-4",
+   "name": "어묵국",
+   "code": "S02",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "어묵"
+   ],
+   "side": [
+    "무",
+    "대파"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E14"
+  },
+  {
+   "no": "E14-5",
+   "name": "시금치된장국",
+   "code": "S02",
+   "minutes": 15,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "시금치",
+    "된장"
+   ],
+   "side": [
+    "두부",
+    "대파"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E14"
+  },
+  {
+   "no": "E14-6",
+   "name": "계란국",
+   "code": "S02",
+   "minutes": 10,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "계란"
+   ],
+   "side": [
+    "대파",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E14"
+  },
+  {
+   "no": "E14-7",
+   "name": "감자국",
+   "code": "S02",
+   "minutes": 20,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "감자"
+   ],
+   "side": [
+    "양파",
+    "대파",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E14"
+  },
+  {
+   "no": "E14-8",
+   "name": "콩나물국",
+   "code": "S02",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "콩나물"
+   ],
+   "side": [
+    "대파",
+    "마늘"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "E14"
+  },
+  {
+   "no": "E15-1",
+   "name": "어묵탕",
+   "code": "S03",
+   "minutes": 25,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "어묵"
+   ],
+   "side": [
+    "무",
+    "대파",
+    "유부"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E15"
+  },
+  {
+   "no": "E15-2",
+   "name": "해물탕",
+   "code": "S03",
+   "minutes": 40,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "새우",
+    "오징어"
+   ],
+   "side": [
+    "바지락",
+    "무",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E15"
+  },
+  {
+   "no": "E15-3",
+   "name": "동태탕",
+   "code": "S03",
+   "minutes": 40,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "명태"
+   ],
+   "side": [
+    "무",
+    "두부",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E15"
+  },
+  {
+   "no": "E15-4",
+   "name": "닭볶음탕",
+   "code": "S03",
+   "minutes": 45,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "닭고기",
+    "감자"
+   ],
+   "side": [
+    "당근",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E15"
+  },
+  {
+   "no": "E15-5",
+   "name": "육개장",
+   "code": "S03",
+   "minutes": 50,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "소고기",
+    "고사리"
+   ],
+   "side": [
+    "숙주",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E15"
+  },
+  {
+   "no": "E15-6",
+   "name": "닭곰탕",
+   "code": "S03",
+   "minutes": 50,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "닭고기"
+   ],
+   "side": [
+    "대파",
+    "마늘"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E15"
+  },
+  {
+   "no": "E16-1",
+   "name": "어묵전골",
+   "code": "S04",
+   "minutes": 25,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "어묵"
+   ],
+   "side": [
+    "무",
+    "배추",
+    "대파"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "E16"
+  },
+  {
+   "no": "E16-2",
+   "name": "버섯전골",
+   "code": "S04",
+   "minutes": 30,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "버섯"
+   ],
+   "side": [
+    "소고기",
+    "배추",
+    "두부"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E16"
+  },
+  {
+   "no": "E16-3",
+   "name": "소고기샤브샤브",
+   "code": "S04",
+   "minutes": 30,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "소고기",
+    "배추"
+   ],
+   "side": [
+    "청경채",
+    "버섯"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E16"
+  },
+  {
+   "no": "E16-4",
+   "name": "만두전골",
+   "code": "S04",
+   "minutes": 30,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "냉동만두"
+   ],
+   "side": [
+    "배추",
+    "두부",
+    "버섯"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E16"
+  },
+  {
+   "no": "E16-5",
+   "name": "밀푀유나베",
+   "code": "S04",
+   "minutes": 30,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "돼지고기",
+    "배추",
+    "깻잎"
+   ],
+   "side": [
+    "버섯"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E16"
+  },
+  {
+   "no": "E17-4",
+   "name": "미네스트로네",
+   "code": "S05",
+   "minutes": 30,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "토마토",
+    "양배추"
+   ],
+   "side": [
+    "당근",
+    "베이컨"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E17"
+  },
+  {
+   "no": "E17-5",
+   "name": "토마토치킨스튜",
+   "code": "S05",
+   "minutes": 40,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "닭고기",
+    "토마토"
+   ],
+   "side": [
+    "양파",
+    "감자"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E17"
+  },
+  {
+   "no": "E17-6",
+   "name": "비프스튜",
+   "code": "S05",
+   "minutes": 50,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "소고기"
+   ],
+   "side": [
+    "감자",
+    "당근",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E17"
+  },
+  {
+   "no": "E18-1",
+   "name": "제육볶음",
+   "code": "M01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "돼지고기",
+    "고추장"
+   ],
+   "side": [
+    "양파",
+    "대파",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E18"
+  },
+  {
+   "no": "E18-2",
+   "name": "오징어볶음",
+   "code": "M01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "오징어"
+   ],
+   "side": [
+    "양파",
+    "양배추",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E18"
+  },
+  {
+   "no": "E18-3",
+   "name": "낙지볶음",
+   "code": "M01",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "낙지"
+   ],
+   "side": [
+    "양파",
+    "대파",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E18"
+  },
+  {
+   "no": "E18-4",
+   "name": "주꾸미볶음",
+   "code": "M01",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "주꾸미"
+   ],
+   "side": [
+    "양파",
+    "양배추",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E18"
+  },
+  {
+   "no": "E18-5",
+   "name": "닭갈비",
+   "code": "M01",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "닭고기",
+    "고추장"
+   ],
+   "side": [
+    "양배추",
+    "고구마",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E18"
+  },
+  {
+   "no": "E18-6",
+   "name": "소불고기",
+   "code": "M01",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "소고기"
+   ],
+   "side": [
+    "양파",
+    "당근",
+    "버섯"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E18"
+  },
+  {
+   "no": "E18-7",
+   "name": "두부김치",
+   "code": "M01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "두부",
+    "김치"
+   ],
+   "side": [
+    "돼지고기",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E18"
+  },
+  {
+   "no": "E18-8",
+   "name": "마파두부",
+   "code": "M01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "두부",
+    "돼지고기"
+   ],
+   "side": [
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E18"
+  },
+  {
+   "no": "E18-9",
+   "name": "고추잡채",
+   "code": "M01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "돼지고기",
+    "피망"
+   ],
+   "side": [
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E18"
+  },
+  {
+   "no": "E18-10",
+   "name": "소시지야채볶음",
+   "code": "M01",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "소시지"
+   ],
+   "side": [
+    "양파",
+    "피망",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E18"
+  },
+  {
+   "no": "E19-1",
+   "name": "삼겹살구이",
+   "code": "M02",
+   "minutes": 15,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "돼지고기"
+   ],
+   "side": [
+    "상추",
+    "깻잎",
+    "마늘"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E19"
+  },
+  {
+   "no": "E19-2",
+   "name": "소고기구이",
+   "code": "M02",
+   "minutes": 15,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "소고기"
+   ],
+   "side": [
+    "양파",
+    "버섯",
+    "마늘"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E19"
+  },
+  {
+   "no": "E19-3",
+   "name": "스테이크",
+   "code": "M02",
+   "minutes": 20,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "소고기"
+   ],
+   "side": [
+    "감자",
+    "브로콜리",
+    "버섯"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E19"
+  },
+  {
+   "no": "E19-4",
+   "name": "닭가슴살구이",
+   "code": "M02",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "닭가슴살"
+   ],
+   "side": [
+    "브로콜리",
+    "방울토마토"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E19"
+  },
+  {
+   "no": "E19-5",
+   "name": "연어스테이크",
+   "code": "M02",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "연어"
+   ],
+   "side": [
+    "아스파라거스",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E19"
+  },
+  {
+   "no": "E19-6",
+   "name": "오리구이",
+   "code": "M02",
+   "minutes": 20,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "오리고기"
+   ],
+   "side": [
+    "양파",
+    "부추"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E19"
+  },
+  {
+   "no": "E19-7",
+   "name": "고등어구이",
+   "code": "M02",
+   "minutes": 15,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "고등어"
+   ],
+   "side": [
+    "무"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E19"
+  },
+  {
+   "no": "E19-8",
+   "name": "삼치구이",
+   "code": "M02",
+   "minutes": 15,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "삼치"
+   ],
+   "side": [
+    "무",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E19"
+  },
+  {
+   "no": "E19-9",
+   "name": "두부구이",
+   "code": "M02",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "두부"
+   ],
+   "side": [
+    "대파",
+    "양파"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E19"
+  },
+  {
+   "no": "E19-10",
+   "name": "떡갈비",
+   "code": "M02",
+   "minutes": 30,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "소고기"
+   ],
+   "side": [
+    "돼지고기",
+    "양파",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E19"
+  },
+  {
+   "no": "E20-1",
+   "name": "두부조림",
+   "code": "M03",
+   "minutes": 20,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "두부"
+   ],
+   "side": [
+    "대파",
+    "양파"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E20"
+  },
+  {
+   "no": "E20-2",
+   "name": "고등어조림",
+   "code": "M03",
+   "minutes": 30,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "고등어"
+   ],
+   "side": [
+    "무",
+    "대파",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E20"
+  },
+  {
+   "no": "E20-3",
+   "name": "갈치조림",
+   "code": "M03",
+   "minutes": 30,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "갈치"
+   ],
+   "side": [
+    "무",
+    "양파",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E20"
+  },
+  {
+   "no": "E20-4",
+   "name": "꽁치김치조림",
+   "code": "M03",
+   "minutes": 25,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "꽁치",
+    "김치"
+   ],
+   "side": [
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E20"
+  },
+  {
+   "no": "E20-5",
+   "name": "코다리조림",
+   "code": "M03",
+   "minutes": 35,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "명태"
+   ],
+   "side": [
+    "무",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E20"
+  },
+  {
+   "no": "E20-6",
+   "name": "닭조림",
+   "code": "M03",
+   "minutes": 40,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "닭고기"
+   ],
+   "side": [
+    "감자",
+    "당근",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E20"
+  },
+  {
+   "no": "E21-1",
+   "name": "계란찜",
+   "code": "M04",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "계란"
+   ],
+   "side": [
+    "대파",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E21"
+  },
+  {
+   "no": "E21-2",
+   "name": "콩나물불고기",
+   "code": "M04",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "돼지고기",
+    "콩나물"
+   ],
+   "side": [
+    "대파",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E21"
+  },
+  {
+   "no": "E21-3",
+   "name": "조기찜",
+   "code": "M04",
+   "minutes": 25,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "조기"
+   ],
+   "side": [
+    "대파",
+    "무"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E21"
+  },
+  {
+   "no": "E21-4",
+   "name": "찜닭",
+   "code": "M04",
+   "minutes": 40,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "닭고기"
+   ],
+   "side": [
+    "감자",
+    "당근",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E21"
+  },
+  {
+   "no": "E21-5",
+   "name": "김치찜",
+   "code": "M04",
+   "minutes": 50,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "김치",
+    "돼지고기"
+   ],
+   "side": [
+    "대파",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E21"
+  },
+  {
+   "no": "E22-1",
+   "name": "닭가슴살샐러드",
+   "code": "L02",
+   "minutes": 10,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "닭가슴살",
+    "양상추"
+   ],
+   "side": [
+    "방울토마토",
+    "오이"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E22"
+  },
+  {
+   "no": "E22-2",
+   "name": "연어샐러드",
+   "code": "L02",
+   "minutes": 10,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "연어",
+    "양상추"
+   ],
+   "side": [
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E22"
+  },
+  {
+   "no": "E22-3",
+   "name": "두부샐러드",
+   "code": "L02",
+   "minutes": 10,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "두부",
+    "양상추"
+   ],
+   "side": [
+    "방울토마토"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E22"
+  },
+  {
+   "no": "E22-4",
+   "name": "콥샐러드",
+   "code": "L02",
+   "minutes": 20,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "닭가슴살",
+    "양상추"
+   ],
+   "side": [
+    "계란",
+    "베이컨",
+    "방울토마토",
+    "옥수수"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E22"
+  },
+  {
+   "no": "E23-1",
+   "name": "오징어무침",
+   "code": "M05",
+   "minutes": 20,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "오징어"
+   ],
+   "side": [
+    "오이",
+    "양파",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E23"
+  },
+  {
+   "no": "E23-2",
+   "name": "골뱅이무침",
+   "code": "M05",
+   "minutes": 15,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "골뱅이통조림"
+   ],
+   "side": [
+    "오이",
+    "양파",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E23"
+  },
+  {
+   "no": "E23-3",
+   "name": "도토리묵무침",
+   "code": "M05",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "도토리묵"
+   ],
+   "side": [
+    "상추",
+    "오이",
+    "당근"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "E23"
+  },
+  {
+   "no": "E24-1",
+   "name": "해물파전",
+   "code": "M06",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "부침가루",
+    "쪽파",
+    "오징어"
+   ],
+   "side": [
+    "새우",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E24"
+  },
+  {
+   "no": "E24-2",
+   "name": "김치전",
+   "code": "M06",
+   "minutes": 20,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "부침가루",
+    "김치"
+   ],
+   "side": [
+    "양파",
+    "부추"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E24"
+  },
+  {
+   "no": "E24-3",
+   "name": "부추전",
+   "code": "M06",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "부침가루",
+    "부추"
+   ],
+   "side": [
+    "양파",
+    "애호박"
+   ],
+   "protein": false,
+   "vegetables": 3,
+   "group": "E24"
+  },
+  {
+   "no": "E24-4",
+   "name": "참치전",
+   "code": "M06",
+   "minutes": 20,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "참치캔",
+    "계란"
+   ],
+   "side": [
+    "양파",
+    "당근"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E24"
+  },
+  {
+   "no": "E24-5",
+   "name": "동그랑땡",
+   "code": "M06",
+   "minutes": 30,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "돼지고기",
+    "두부"
+   ],
+   "side": [
+    "양파",
+    "당근",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E24"
+  },
+  {
+   "no": "E24-7",
+   "name": "감자전",
+   "code": "M06",
+   "minutes": 25,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "감자"
+   ],
+   "side": [
+    "양파"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E24"
+  },
+  {
+   "no": "E25-3",
+   "name": "닭튀김",
+   "code": "M07",
+   "minutes": 40,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "닭고기",
+    "튀김가루"
+   ],
+   "side": [
+    "계란",
+    "양배추"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E25"
+  },
+  {
+   "no": "E25-4",
+   "name": "탕수육",
+   "code": "M07",
+   "minutes": 40,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "돼지고기",
+    "전분"
+   ],
+   "side": [
+    "양파",
+    "당근",
+    "오이"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E25"
+  },
+  {
+   "no": "E25-5",
+   "name": "깐풍기",
+   "code": "M07",
+   "minutes": 40,
+   "meals": [
+    "DINNER"
+   ],
+   "required": [
+    "닭고기",
+    "전분"
+   ],
+   "side": [
+    "피망",
+    "양파",
+    "마늘"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E25"
+  },
+  {
+   "no": "E26-1",
+   "name": "떡볶이",
+   "code": "K01",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "떡",
+    "고추장"
+   ],
+   "side": [
+    "어묵",
+    "양배추",
+    "대파",
+    "계란"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E26"
+  },
+  {
+   "no": "E26-2",
+   "name": "라볶이",
+   "code": "K01",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "떡",
+    "라면",
+    "고추장"
+   ],
+   "side": [
+    "어묵",
+    "양배추",
+    "대파"
+   ],
+   "protein": false,
+   "vegetables": 2,
+   "group": "E26"
+  },
+  {
+   "no": "E26-3",
+   "name": "로제떡볶이",
+   "code": "K01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "떡",
+    "고추장",
+    "우유"
+   ],
+   "side": [
+    "어묵",
+    "소시지",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E26"
+  },
+  {
+   "no": "E26-4",
+   "name": "궁중떡볶이",
+   "code": "K01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "떡",
+    "소고기"
+   ],
+   "side": [
+    "양파",
+    "당근",
+    "버섯"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E26"
+  },
+  {
+   "no": "E26-5",
+   "name": "떡만둣국",
+   "code": "K01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "떡",
+    "냉동만두"
+   ],
+   "side": [
+    "소고기",
+    "계란",
+    "대파"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E26"
+  },
+  {
+   "no": "E26-6",
+   "name": "만둣국",
+   "code": "K01",
+   "minutes": 20,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "냉동만두"
+   ],
+   "side": [
+    "계란",
+    "대파",
+    "김"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E26"
+  },
+  {
+   "no": "E26-7",
+   "name": "군만두",
+   "code": "K01",
+   "minutes": 10,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "냉동만두"
+   ],
+   "side": [],
+   "protein": false,
+   "vegetables": 0,
+   "group": "E26"
+  },
+  {
+   "no": "E26-8",
+   "name": "찐만두",
+   "code": "K01",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "냉동만두"
+   ],
+   "side": [],
+   "protein": false,
+   "vegetables": 0,
+   "group": "E26"
+  },
+  {
+   "no": "E27-1",
+   "name": "감자그라탕",
+   "code": "P03",
+   "minutes": 30,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "감자",
+    "치즈"
+   ],
+   "side": [
+    "베이컨",
+    "양파",
+    "우유"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E27"
+  },
+  {
+   "no": "E27-2",
+   "name": "마카로니그라탕",
+   "code": "P03",
+   "minutes": 30,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "파스타면",
+    "치즈"
+   ],
+   "side": [
+    "햄",
+    "양파",
+    "우유"
+   ],
+   "protein": true,
+   "vegetables": 1,
+   "group": "E27"
+  },
+  {
+   "no": "E27-3",
+   "name": "또띠아피자",
+   "code": "P03",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "또띠아",
+    "치즈"
+   ],
+   "side": [
+    "햄",
+    "피망",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E27"
+  },
+  {
+   "no": "E27-4",
+   "name": "수제버거",
+   "code": "P03",
+   "minutes": 25,
+   "meals": [
+    "LUNCH",
+    "DINNER"
+   ],
+   "required": [
+    "햄버거빵",
+    "소고기"
+   ],
+   "side": [
+    "양상추",
+    "토마토",
+    "양파",
+    "치즈"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E27"
+  },
+  {
+   "no": "E27-5",
+   "name": "타코",
+   "code": "P03",
+   "minutes": 20,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "또띠아",
+    "소고기"
+   ],
+   "side": [
+    "양상추",
+    "토마토",
+    "양파"
+   ],
+   "protein": true,
+   "vegetables": 3,
+   "group": "E27"
+  },
+  {
+   "no": "E27-6",
+   "name": "퀘사디아",
+   "code": "P03",
+   "minutes": 15,
+   "meals": [
+    "LUNCH"
+   ],
+   "required": [
+    "또띠아",
+    "치즈"
+   ],
+   "side": [
+    "닭고기",
+    "양파",
+    "피망"
+   ],
+   "protein": true,
+   "vegetables": 2,
+   "group": "E27"
+  }
+ ]
+}
