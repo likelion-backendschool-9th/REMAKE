@@ -127,6 +127,24 @@ class GenerationIngredientsTest {
 		assertThat(GenerationIngredients.usesEnoughWithoutSupplement(draft(1L, 3L), fridge)).isTrue();
 	}
 
+	@Test
+	void 커스텀에서_고른_id는_같은_소비기한_묶음의_원본_전부로_펼친다() {
+		// 계란 1·2·4는 한 묶음(#614), 3은 소비기한이 달라 다른 줄
+		List<FridgeIngredient> fridge = List.of(
+				fridgeItem(1L, "계란", IngredientCategoryCode.DAIRY_EGG, 3),
+				fridgeItem(2L, "계란", IngredientCategoryCode.DAIRY_EGG, 3),
+				fridgeItem(4L, "계란", IngredientCategoryCode.DAIRY_EGG, 3),
+				fridgeItem(3L, "계란", IngredientCategoryCode.DAIRY_EGG, 5),
+				fridgeItem(5L, "양파", IngredientCategoryCode.VEGETABLE, 5));
+
+		// 화면은 대표 id만 보내고, 예전 앱처럼 원본 id를 모두 보내도 결과가 같다
+		assertThat(GenerationIngredients.expandGroups(fridge, List.of(1L, 5L))).containsExactly(1L, 2L, 4L, 5L);
+		assertThat(GenerationIngredients.expandGroups(fridge, List.of(4L, 1L, 2L, 5L))).containsExactly(1L, 2L, 4L, 5L);
+		assertThat(GenerationIngredients.select(fridge, List.of(2L)))
+				.extracting(f -> f.ingredient().id()).containsExactly(1L, 2L, 4L);
+		assertThat(GenerationIngredients.expandGroups(fridge, List.of())).isEmpty();
+	}
+
 	private static Recipe draft(Long... ingredientIds) {
 		List<RecipeIngredient> lines = java.util.Arrays.stream(ingredientIds)
 				.map(id -> new RecipeIngredient(id, "재료" + id, BigDecimal.ONE, RecipeUnit.EA))

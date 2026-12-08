@@ -22,7 +22,7 @@ import jakarta.validation.constraints.Size;
 public record GenerateRecipeRequest(
 		@Schema(description = "QUICK 또는 CUSTOM", requiredMode = Schema.RequiredMode.REQUIRED) @NotNull RecipeSource mode,
 		@Schema(description = "커스텀 식사 인원(1~50). 빠른 생성은 가구원 수를 쓴다") Integer servings,
-		@Schema(description = "커스텀에서 고른 내 냉장고 재료 id. 비우면 냉장고 전체") @Size(max = 100) List<@NotNull Long> ingredientIds,
+		@Schema(description = "커스텀에서 고른 내 냉장고 재료 id(냉장고 목록 한 줄의 id, 최대 100줄). 같은 소비기한 묶음(#614)은 서버가 원본 전부로 펼친다. 비우면 냉장고 전체") @Size(max = 100) List<@NotNull Long> ingredientIds,
 		Taste taste,
 		CookTime cookTime,
 		CookingTool tool,

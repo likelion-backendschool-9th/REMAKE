@@ -311,9 +311,9 @@ function CustomRecipeForm({
 
     // 안 고른 옵션(null)과 빈 배열은 보내지 않는다. id·코드·인원수만 보낸다(자유 입력 없음)
     const body: GenerateRecipeVariables["body"] = { mode: "CUSTOM", servings };
-    // 묶인 줄(#614)은 원본 id를 모두 펼쳐 보낸다. 대표 id만 보내면 첫 원본의 양만 AI에 간다
+    // 고른 줄의 대표 id만 보낸다(요청 상한 100 = 고른 줄 수). 묶인 줄(#614)은 서버가 원본 전부로 펼쳐 양 전체를 AI에 넘긴다
     if (selectedIngredientIds.length > 0) {
-      body.ingredientIds = selectedIngredients.flatMap((item) => item.ingredientIds ?? [item.id]);
+      body.ingredientIds = selectedIngredientIds;
     }
     if (options.taste) body.taste = options.taste;
     if (options.cookTime) body.cookTime = options.cookTime;
