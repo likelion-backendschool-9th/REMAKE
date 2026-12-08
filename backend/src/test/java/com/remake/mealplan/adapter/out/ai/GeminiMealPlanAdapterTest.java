@@ -82,10 +82,17 @@ class GeminiMealPlanAdapterTest {
 	private static MealPlanAiRequest request() {
 		MealSchedule schedule = new MealSchedule(START, 2, Set.of(MealType.BREAKFAST, MealType.DINNER),
 				Set.of(new MealSlotKey(START, MealType.BREAKFAST)));
-		return new MealPlanAiRequest(MealPurpose.SAVING, 2, schedule, List.of(
+		return withoutAssignment(MealPurpose.SAVING, 2, schedule, List.of(
 				new FridgeStock(31L, "버섯", new BigDecimal("200"), IngredientUnit.G, START),
 				new FridgeStock(33L, "돼지고기", new BigDecimal("300"), IngredientUnit.G, START.plusDays(7))),
 				List.of(AllergenCode.SHRIMP));
+	}
+
+	/** 주재료 배정 없는 생성 요청(배정과 상관없는 지시문·데이터를 볼 때). */
+	private static MealPlanAiRequest withoutAssignment(MealPurpose purpose, int servings, MealSchedule schedule,
+			List<FridgeStock> ingredients, List<AllergenCode> excludedAllergenCodes) {
+		return new MealPlanAiRequest(purpose, servings, schedule, ingredients, excludedAllergenCodes, List.of(),
+				List.of(), List.of(), MealPlanMainAssignment.Result.none());
 	}
 
 	/** Gemini 응답 모양: candidates[0].content.parts[0].text 에 식단표 JSON 문자열 */
@@ -191,7 +198,7 @@ class GeminiMealPlanAdapterTest {
 				.contains("categoryCode를 다음 코드 중 하나로 고른다", "DAIRY_EGG", "애매하면 ETC");
 		assertThat(GeminiMealPlanAdapter.RESPONSE_SCHEMA.toString()).contains("categoryCode");
 		MealSchedule schedule = new MealSchedule(START, 1, Set.of(MealType.DINNER), Set.of());
-		MealPlanAiRequest withCategory = new MealPlanAiRequest(MealPurpose.BALANCED, 1, schedule, List.of(
+		MealPlanAiRequest withCategory = withoutAssignment(MealPurpose.BALANCED, 1, schedule, List.of(
 				new FridgeStock(31L, "버섯", new BigDecimal("200"), IngredientUnit.G, START,
 						IngredientCategoryCode.VEGETABLE)), List.of());
 
@@ -233,7 +240,7 @@ class GeminiMealPlanAdapterTest {
 				List.of(), List.of(), List.of(), List.of(), assignment);
 
 		Map<String, Object> data = GeminiMealPlanAdapter.promptData(request, false);
-		Map<String, Object> withoutAssignment = GeminiMealPlanAdapter.promptData(new MealPlanAiRequest(
+		Map<String, Object> withoutAssignment = GeminiMealPlanAdapter.promptData(withoutAssignment(
 				MealPurpose.BALANCED, 2, schedule, List.of(pork, onion), List.of()), false);
 
 		assertThat(data.get("slots")).isEqualTo(List.of(
@@ -279,7 +286,7 @@ class GeminiMealPlanAdapterTest {
 		MealSchedule schedule = new MealSchedule(LocalDate.of(2026, 3, 4), 1, Set.of(MealType.DINNER), Set.of());
 		FridgeStock greenOnion = new FridgeStock(41L, "대파", new BigDecimal("3"), IngredientUnit.BUNCH,
 				LocalDate.of(2026, 3, 20), IngredientCategoryCode.VEGETABLE);
-		MealPlanAiRequest request = new MealPlanAiRequest(MealPurpose.BALANCED, 3, schedule, List.of(greenOnion),
+		MealPlanAiRequest request = withoutAssignment(MealPurpose.BALANCED, 3, schedule, List.of(greenOnion),
 				List.of());
 
 		Map<String, Object> data = GeminiMealPlanAdapter.promptData(request, false);
@@ -548,9 +555,10 @@ class GeminiMealPlanAdapterTest {
 	void 참고_레시피가_있으면_제목과_재료_이름만_데이터에_넣고_제목이_빠진_것은_재료만_넣고_없으면_키를_넣지_않는다() {
 		MealPlanAiRequest base = request();
 		MealPlanAiRequest withReferences = new MealPlanAiRequest(base.purpose(), base.servings(), base.schedule(),
-				base.ingredients(), base.excludedAllergenCodes(),
+				base.ingredients(), base.excludedAllergenCodes(), List.of(), List.of(),
 				List.of(new ReferenceRecipe("버섯 돼지고기 덮밥", List.of("돼지고기", "버섯", "간장")),
-						new ReferenceRecipe(null, List.of("김치", "돼지고기"))));
+						new ReferenceRecipe(null, List.of("김치", "돼지고기"))),
+				MealPlanMainAssignment.Result.none());
 
 		assertThat(GeminiMealPlanAdapter.promptData(withReferences, false).get("referenceRecipes")).isEqualTo(List.of(
 				Map.of("title", "버섯 돼지고기 덮밥", "ingredients", List.of("돼지고기", "버섯", "간장")),

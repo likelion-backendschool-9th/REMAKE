@@ -209,8 +209,8 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 				excludedAllergens, List.of(), List.of(),
 				referenceRecipeFinder.find(available, AllergenIngredients.of(excludedAllergens), plan.id()),
 				mainAssignment);
-		TrimmedPlan chosen = trim(schedule, generateWithRetry(job, schedule, aiRequest), fridge, ledger,
-				plan.servings(), job.mealPlanId(), mainAssignment);
+		TrimmedPlan chosen = trim(schedule, generateWithRetry(job, schedule, aiRequest), fridge, ledger, aiRequest,
+				job.mealPlanId());
 		if (shouldRetryShort(job, chosen)) {
 			chosen = longerAfterShortRetry(job, schedule, aiRequest, fridge, ledger, chosen);
 		}
@@ -240,7 +240,10 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 	 * 시제품에서 AI가 배정량보다 조금 더 써서(두부 0.6 → 0.7모) 같은 주재료를 받은 다음 칸이 모자랐다.
 	 */
 	private static TrimmedPlan trim(MealSchedule schedule, List<GeneratedMealSlot> checked, List<FridgeStock> fridge,
-			StockLedger ledger, int servings, Long mealPlanId, MealPlanMainAssignment.Result mainAssignment) {
+			StockLedger ledger, MealPlanAiRequest aiRequest, Long mealPlanId) {
+		// 인분·주재료 배정은 aiRequest 한 곳에서 읽는다(PR #665 리뷰 B4: 처음 생성과 다시 만들기가 따로 넘기던 것)
+		int servings = aiRequest.servings();
+		MealPlanMainAssignment.Result mainAssignment = aiRequest.mainAssignment();
 		Map<Long, FridgeStock> fridgeById = FridgeStock.byId(fridge);
 		List<GeneratedMealSlot> normalized = checked.stream()
 				.map(slot -> MealPlanStockReader.normalizeFridgeLinks(slot, fridge, servings))
@@ -322,7 +325,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 		try {
 			TrimmedPlan second = trim(schedule,
 					check(schedule, aiRequest, generateMealPlanAiPort.generateOnce(aiRequest), job.mealPlanId()), fridge,
-					ledger, aiRequest.servings(), job.mealPlanId(), aiRequest.mainAssignment());
+					ledger, aiRequest, job.mealPlanId());
 			int secondDays = second.trim().generatedDays();
 			log.info("식단표 다시 만들기 결과 mealPlanId={} days={}→{}", job.mealPlanId(), firstDays, secondDays);
 			return secondDays > firstDays ? second : first;
