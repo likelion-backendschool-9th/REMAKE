@@ -2,6 +2,7 @@ package com.remake.share.application.service;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,7 +11,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import com.remake.global.common.PageResponse;
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
+import com.remake.recipe.application.port.in.GetRecipeIngredientSummariesUseCase;
 import com.remake.recipe.application.port.in.GetSavedRecipesUseCase;
+import com.remake.recipe.domain.IngredientSummary;
 import com.remake.share.application.port.in.CheckUserSanctionUseCase;
 import com.remake.share.application.port.in.DeleteSharedRecipeUseCase;
 import com.remake.share.application.port.in.GetMySharedRecipesUseCase;
@@ -32,6 +35,7 @@ class SharedRecipeManagementService implements DeleteSharedRecipeUseCase, GetMyS
 	private final HiddenSharedRecipePolicy hiddenPolicy;
 	private final CheckUserSanctionUseCase sanctions;
 	private final GetSavedRecipesUseCase savedRecipes;
+	private final GetRecipeIngredientSummariesUseCase ingredientSummaries;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -44,14 +48,27 @@ class SharedRecipeManagementService implements DeleteSharedRecipeUseCase, GetMyS
 		// 공유 글 줄에도 원본 레시피의 즐겨찾기 별을 보인다. 원본을 저장 목록에 두지 않았으면 결과에 없어 null이다
 		Map<Long, Boolean> favorites = savedRecipes.getFavorites(userId,
 				mine.getContent().stream().map(SharedRecipe::recipeId).distinct().toList());
+		Map<Long, IngredientSummary> summaries = summaries(mine.getContent());
 		return PageResponse.from(mine, post -> {
 			boolean visible = post.status() == SharedRecipe.Status.VISIBLE;
 			boolean restricted = hiddenPolicy.restricts(post);
+			IngredientSummary summary = restricted ? null : summaries.get(post.recipeId());
 			return new Item(post.id(), post.recipeId(), restricted ? null : post.title(),
 					visible ? SharedRecipe.imageUrl(post.id(), post.imageKey(), post.editedAt()) : null,
+					summary == null ? null : summary.summary(), summary == null ? null : summary.extraCount(),
 					post.status(), post.createdAt(), !restricted, visible && editable, post.editedAt(),
 					favorites.get(post.recipeId()));
 		});
+	}
+
+	/**
+	 * 카드의 재료 요약을 페이지 단위로 한 번에 읽는다(글마다 따로 읽지 않음). 숨김 정책이 제목을 가린 글은 요약도 가리므로
+	 * 그 원본 id는 넘기지 않는다. 나머지는 모두 본인이 만든 원본이라 HIDDEN이어도 본인에게 보여도 된다.
+	 */
+	private Map<Long, IngredientSummary> summaries(List<SharedRecipe> posts) {
+		List<Long> recipeIds = posts.stream().filter(post -> !hiddenPolicy.restricts(post))
+				.map(SharedRecipe::recipeId).distinct().toList();
+		return recipeIds.isEmpty() ? Map.of() : ingredientSummaries.getIngredientSummaries(recipeIds);
 	}
 
 	@Override

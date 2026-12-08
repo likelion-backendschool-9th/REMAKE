@@ -2,7 +2,10 @@ package com.remake.share.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
 import java.time.Clock;
@@ -10,6 +13,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.data.domain.PageImpl;
 import com.remake.global.error.BusinessException;
@@ -21,6 +25,8 @@ import com.remake.share.domain.MySharedRecipeSort;
 import com.remake.share.domain.SharedRecipe;
 import com.remake.recipe.domain.Recipe;
 import com.remake.recipe.application.port.in.GetRecipeForSharingUseCase;
+import com.remake.recipe.application.port.in.GetRecipeIngredientSummariesUseCase;
+import com.remake.recipe.domain.IngredientSummary;
 import com.remake.recipe.application.port.in.GetRecipeSaveStateUseCase;
 import com.remake.recipe.application.port.in.GetSavedRecipesUseCase;
 import com.remake.ingredient.application.port.in.GetFridgeUseCase;
@@ -78,16 +84,27 @@ class HiddenSharedRecipePolicyTest {
 		var cleanup = mock(SharedRecipePhotoDeletionService.class);
 		var sanctions = mock(CheckUserSanctionUseCase.class);
 		var savedRecipes = mock(GetSavedRecipesUseCase.class);
+		var summaries = mock(GetRecipeIngredientSummariesUseCase.class);
+		when(summaries.getIngredientSummaries(List.of(20L)))
+				.thenReturn(Map.of(20L, new IngredientSummary("양파 · 당근 · 감자", 2)));
 		var clockBefore = Clock.fixed(LocalDate.of(2026, 12, 2).atStartOfDay(KST).toInstant(), KST);
 		var before = new SharedRecipeManagementService(posts, pending, cleanup, clockBefore,
-				policy(true, RESTRICTIONS_ON, clockBefore), sanctions, savedRecipes).getMine(1L, 0, 20).content().getFirst();
+				policy(true, RESTRICTIONS_ON, clockBefore), sanctions, savedRecipes, summaries)
+				.getMine(1L, 0, 20).content().getFirst();
 		assertThat(before.title()).isEqualTo("비공개 제목"); assertThat(before.canDelete()).isTrue();
 		assertThat(before.canEdit()).isFalse();
+		// 재료 요약은 제목과 같은 조건으로 가린다(#701). 시행 전에는 제목처럼 보인다
+		assertThat(before.ingredientSummary()).isEqualTo("양파 · 당근 · 감자");
+		assertThat(before.extraIngredientCount()).isEqualTo(2);
 		var clockAfter = Clock.fixed(LocalDate.of(2027, 6, 1).atStartOfDay(KST).toInstant(), KST);
 		var after = new SharedRecipeManagementService(posts, pending, cleanup, clockAfter,
-				policy(true, RESTRICTIONS_ON, clockAfter), sanctions, savedRecipes).getMine(1L, 0, 20).content().getFirst();
+				policy(true, RESTRICTIONS_ON, clockAfter), sanctions, savedRecipes, summaries)
+				.getMine(1L, 0, 20).content().getFirst();
 		assertThat(after.title()).isNull(); assertThat(after.imageUrl()).isNull();
 		assertThat(after.canDelete()).isFalse(); assertThat(after.canEdit()).isFalse();
+		assertThat(after.ingredientSummary()).isNull(); assertThat(after.extraIngredientCount()).isNull();
+		// 가린 글의 원본 id는 요약 조회에 넘기지 않는다(시행 전 한 번만 불림)
+		verify(summaries, times(1)).getIngredientSummaries(any());
 	}
 
 	@Test
