@@ -10,7 +10,7 @@ AI 코딩 에이전트(Claude Code, Codex 등)가 이 저장소에서 작업할 
 | 경로 | 내용 | 세부 규칙 |
 | --- | --- | --- |
 | `backend/` | Spring Boot API 서버 | [`backend-convention.md`](backend-convention.md) (컨벤션), [`erd.md`](erd.md) (ERD), [`backend-testing.md`](backend-testing.md) (테스트) |
-| `frontend/` | Next.js PWA | `frontend/AGENTS.md` (있는 경우) |
+| `frontend/` | Next.js PWA | `frontend/AGENTS.md` (있는 경우), [`docs/developer/frontend-performance.md`](frontend-performance.md) (성능·캐싱) |
 | `deploy/`, `compose.prod.yml` | 배포 설정 | [`deployment.md`](deployment.md) |
 | `design/tokens/` | 디자인 토큰 생성기(`build_tokens.py`)와 결과물 | [`design-tokens.md`](design-tokens.md) |
 | `docs/agent/` | AI 에이전트용 문서 (영문) | 5장 참고 |
@@ -189,5 +189,6 @@ PR에서 CI가 무엇을 검사하고 결과를 어떻게 보는지는 [`docs/de
 | `docs/agent/metrics-sql.md` | `docs/developer/metrics-sql.md` |
 | `docs/agent/demo-seed.md` | `docs/developer/demo-seed.md` |
 | `docs/agent/backend-performance-test.md` | `docs/developer/backend-performance-test.md` |
+| `docs/agent/frontend-performance.md` | `docs/developer/frontend-performance.md` |
 
 새 짝을 추가하면 이 표와 `AGENTS.md`의 표에 모두 한 줄씩 추가합니다.
