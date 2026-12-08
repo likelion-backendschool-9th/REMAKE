@@ -117,6 +117,7 @@ public class UserProfileService implements CompleteOnboardingUseCase, GetProfile
 
 	private Profile toProfile(User user) {
 		return new Profile(
+				user.id(),
 				user.provider(),
 				user.role(),
 				user.plan(),

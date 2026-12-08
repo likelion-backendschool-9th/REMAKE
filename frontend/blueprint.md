@@ -433,3 +433,15 @@ Contract: [`docs/agent/spec/events.md`](../docs/agent/spec/events.md). Backend s
 ### Zero-save popular discovery (#567)
 
 Popular shows ranked TOP 100 followed by zero-save visible posts with rank/rankChange null (“—”), ordered newest first. Preserve server order and follow nextCursor across ranked/unranked groups; do not infer an end at rank 100 or assign ranks locally. TOP 3 and rewards remain eligible-only. Empty list says “표시할 공유 레시피가 없어요”; empty TOP 3 says “이번 주 순위에 오른 레시피가 아직 없어요”. Existing LoadMore and detail links apply to both groups.
+
+## Recipe sharing coach mark (#703)
+
+User decision (2026-12-09): keep the generation result's bookmark and direct save/unsave actions for every account. Do not request the guide from generation/save callbacks or add a snackbar. Show it once when an eligible user opens a saved, own, shareable recipe in the existing detail route (`detailOrigin: saved`, no meal-plan slot). Previously saved recipes qualify; a new generation is not required. The backend's `shareable` flag establishes ownership and current sharing eligibility. Shared detail and meal-plan entry paths are excluded. Do not change normal detail menu actions or the sharing policy.
+
+`GET/PATCH /api/v1/user/profile` includes the authenticated internal `userId` for user-scoped client state; do not expose provider IDs or credentials. `lib/recipe-share-coach-mark.ts` separates the audience (`TEST` provider and user ID 10), a pending detail request, a single display owner, and the independent localStorage record `remake:recipe-share-coach:v1:user:<userId>`. The detail hook waits for fresh saved/shareable data, pending mutations, playback, and other modal/coach layers to clear. Record exposure only after the real menu and sheet have been measured and painted in a visible document. Leaving the detail discards an unshown request. No new analytics events.
+
+The lazily loaded `RecipeShareCoachSheet` reuses `BottomSheet`, `SheetHeader`, `OptionItem`, `Button`, and the existing modal lifecycle. The normal `SelectSheet` remains unchanged. `RecipeShareCoach` measures the real menu anchor, sheet, and callout on resize/scroll/font readiness. The sharing connector starts below the measured description, with a gap, so it cannot cross the text. Callouts share the sheet portal to avoid competing modal layers. During coaching, actions are disabled; confirmation, close, Esc/back, and dim dismissal close both guide and sheet and return focus to the menu. Preview: `/dev/p4/detail-share-coach` (no exposure writes). Figma: `6574:8026` (코치 마크 ui).
+
+Approved copy: “메뉴 열기” / “더보기 버튼을 눌러 메뉴를 열 수 있어요”; “공유하기” / “요리 사진과 함께\n레시피를 공유할 수 있어요”.
+
+Browser storage survives logout/relogin but not clearing browser data or moving devices. Server persistence requires a future agreed API; this rollout does not guarantee account-wide exposure. To expand the audience, change `RECIPE_SHARE_COACH_AUDIENCE` to `all` and keep the storage key version. See [manual QA and tester10-only reset](../docs/developer/qa/recipe-share-coach-mark.md).
