@@ -124,7 +124,7 @@
   outline-offset: 2px;
 }
 
-/* 메뉴명 줄: 이름 + 저장하지 않은 레시피 점(간격 6) */
+/* 메뉴명 줄: 이름 + 저장하지 않은 레시피 태그(간격 6) */
 .nameLine {
   display: flex;
   align-items: center;
@@ -142,21 +142,16 @@
   white-space: nowrap;
 }
 
-/* 저장하지 않은 레시피 점: 6, text/warning(피그마 #FF7119) */
-.unsavedDot {
+/* 저장하지 않은 레시피 태그(피그마 6548-7125): 여백 2/4, Medium 12(줄 높이 normal), 글자 text/danger(#DC2626).
+   바탕 빨강 20%·모서리 2는 피그마 값이다(공용 배지 bg/badge-danger 15%·radius/xs 4·Bold와 달라 Badge를 쓰지 않음).
+   이름이 길면 이름만 말줄임되고 태그는 그대로 보인다 */
+.unsavedTag {
   flex: none;
-  width: 0.375rem;
-  height: 0.375rem;
-  border-radius: var(--radius-full);
-  background: var(--color-text-warning);
-}
-
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+  padding: var(--space-2) var(--space-4);
+  border-radius: 0.125rem;
+  background: rgb(220 38 38 / 20%);
+  color: var(--color-text-danger);
+  font: 500 0.75rem / normal var(--font-family-base);
   white-space: nowrap;
 }
 

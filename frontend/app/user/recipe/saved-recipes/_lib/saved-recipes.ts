@@ -58,7 +58,7 @@ export type SavedRecipeRow = {
   ingredientSummary: string;
   extraIngredientCount: number;
   favorite: boolean;
-  /** false면 생성 뒤 3일 동안만 목록에 남는 저장하지 않은 레시피(이름 옆 주황 점, #681) */
+  /** false면 생성 뒤 3일 동안만 목록에 남는 저장하지 않은 레시피(이름 옆 "저장되지 않은 레시피" 태그, #681) */
   saved: boolean;
 };
 
@@ -158,7 +158,7 @@ export const SAMPLE_WEEKLY_TOP: WeeklyTopItem[] = [
 
 /**
  * 미리보기용(피그마 p4.1 6535-7513). 재료 요약은 서버 규칙대로 앞 3개 + 나머지 개수.
- * 둘째 줄은 저장하지 않은 레시피(주황 점)다
+ * 둘째 줄은 저장하지 않은 레시피("저장되지 않은 레시피" 태그)다
  */
 export const SAMPLE_SAVED_RECIPES: SavedRecipeList = {
   totalCount: 3,

@@ -120,7 +120,7 @@ export const P4_STATES: PreviewState[] = [
   },
   {
     slug: "recipes-unsaved",
-    label: "p4.1-레시피-저장하지 않은 글 (만든 뒤 3일, 주황 점)",
+    label: "p4.1-레시피-저장하지 않은 글 (만든 뒤 3일, 빨간 태그)",
     route: `${HOME_ROUTE}?filter=UNSAVED`,
     render: () => (
       <RecipesContainer

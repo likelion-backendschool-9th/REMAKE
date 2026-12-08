@@ -233,7 +233,7 @@ function ToastArea({
  * 실제 라우트용 저장 목록(API 33·36·37, 공유한 글은 내 공유 글 목록, URL 상태 ?filter=·?sort= nuqs, E46·E77).
  * /dev/p4 미리보기(live=false)에서는 마운트되지 않아 URL 상태나 API 호출에 영향을 주지 않는다.
  * "저장하지 않은 글" 필터는 API 33에 filter=UNSAVED가 생기면(#681) LIVE_FILTER_VALUES에 더한다.
- * 그 전에도 API가 saved=false 줄을 내려 주면 전체 보기에서 주황 점으로 보인다.
+ * 그 전에도 API가 saved=false 줄을 내려 주면 전체 보기에서 "저장되지 않은 레시피" 태그로 보인다.
  */
 function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: string) => void }) {
   const [listFilter, setListFilter] = useQueryState(

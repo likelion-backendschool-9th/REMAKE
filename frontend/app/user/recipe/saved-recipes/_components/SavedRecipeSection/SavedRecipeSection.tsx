@@ -76,7 +76,7 @@ type SavedRecipeSectionProps = {
  * 기본값(전체·최신 저장순)이 아닌 값을 고르면 제목 줄 아래에 칩 줄이 생긴다(6536-8414). 칩 줄에는 정렬 칩이 늘 먼저 있고,
  * 필터가 전체가 아니면 필터 칩이 뒤에 붙는다. 칩을 누르면 그 시트가 다시 열린다(12/7 2차 테스트 반영).
  * 저장 목록 줄을 누르면 레시피 상세(p4.1.1), 별은 즐겨찾기 켜고 끄기(API 36·37).
- * 저장하지 않은 레시피(만든 뒤 3일 동안 남음, #681)는 이름 옆 주황 점이고, 누르면 저장 북마크가 있는 생성 결과(p4.1.3)로 간다.
+ * 저장하지 않은 레시피(만든 뒤 3일 동안 남음, #681)는 이름 옆 빨간 "저장되지 않은 레시피" 태그이고, 누르면 저장 북마크가 있는 생성 결과(p4.1.3)로 간다.
  * 공유한 글은 같은 자리에 내 공유 글을 보이고(제목·공유 날짜), 누르면 공유 상세(p4.1.4.2)로 간다.
  * 공유한 글 줄의 별은 원본 레시피의 즐겨찾기다. 원본을 저장 목록에 두지 않은 글은 회색 별이고, 누르면 저장과 함께 즐겨찾기된다(#671).
  */
@@ -370,7 +370,7 @@ function FavoriteStar({
 }
 
 /**
- * 저장 목록 한 줄. 저장하지 않은 레시피는 이름 옆 주황 점(피그마 6px, text/warning)이고,
+ * 저장 목록 한 줄. 저장하지 않은 레시피는 이름 옆 빨간 "저장되지 않은 레시피" 태그(피그마 6548-7125)이고,
  * 저장할 수 있게 북마크가 있는 생성 결과 화면(p4.1.3)으로 간다
  */
 function SavedRow({ row, star }: { row: SavedRecipeRow; star: ReactNode }) {
@@ -382,12 +382,7 @@ function SavedRow({ row, star }: { row: SavedRecipeRow; star: ReactNode }) {
       >
         <span className={styles.nameLine}>
           <span className={styles.name}>{row.title}</span>
-          {!row.saved && (
-            <>
-              <span className={styles.unsavedDot} aria-hidden="true" />
-              <span className={styles.srOnly}>저장하지 않은 레시피</span>
-            </>
-          )}
+          {!row.saved && <span className={styles.unsavedTag}>저장되지 않은 레시피</span>}
         </span>
         <IngredientSummary
           className={styles.sub}
