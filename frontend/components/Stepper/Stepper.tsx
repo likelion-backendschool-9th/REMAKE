@@ -10,7 +10,7 @@ import styles from "./Stepper.module.css";
 type StepperProps = {
   value: number;
   onChange: (value: number) => void;
-  /** 한 번 누를 때 바뀌는 양. 단위별 값은 정책(blueprint §10 수량 입력)을 따른다. */
+  /** 한 번 누를 때 바뀌는 양 */
   step?: number;
   min?: number;
   max?: number;
@@ -18,7 +18,7 @@ type StepperProps = {
   formatValue?: (value: number) => ReactNode;
   /** 스크린 리더용 이름. 예: "수량" */
   label: string;
-  /** 두 버튼을 모두 막는다. 재료 추가에서 재료명을 쓰기 전(단위를 아직 모름) */
+  /** 두 버튼을 모두 막는다 */
   disabled?: boolean;
   className?: string;
 };

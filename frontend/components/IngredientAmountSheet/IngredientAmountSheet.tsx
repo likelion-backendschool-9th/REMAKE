@@ -9,9 +9,13 @@ import { BottomSheet } from "@/components/BottomSheet/BottomSheet";
 import { Button } from "@/components/Button/Button";
 import { Chip } from "@/components/Chip/Chip";
 import { TextField } from "@/components/TextField/TextField";
+import {
+  AMOUNT_PLACEHOLDER,
+  type AmountForm,
+  amountSchemaWithMax,
+  toAmountInput,
+} from "@/lib/amount-input";
 import { formatAmount, FRIDGE_UNITS, type FridgeUnit } from "@/lib/ingredients";
-
-import { type AmountForm, amountSchemaWithMax, toAmountInput } from "./amount-input";
 
 import styles from "./IngredientAmountSheet.module.css";
 
@@ -50,7 +54,7 @@ const PURCHASE_TOTAL_NOTES: Partial<Record<FridgeUnit, string>> = {
 
 /**
  * 재료 수량 시트. 냉장고 재료 추가·수정(p2.1·p2.2, 피그마 6450:8988·6515:11426)과 영수증 재료 수정·추가
- * (p3.3.1·p3.3.2, 피그마 6338:5248·6515:11538)가 같이 쓴다. 소수점 아래 3자리까지 받는다(amount-input.ts).
+ * (p3.3.1·p3.3.2, 피그마 6338:5248·6515:11538)가 같이 쓴다. 소수점 아래 3자리까지 받는다(lib/amount-input.ts).
  * 단위는 서버가 재료명·카테고리로 정한 사전 단위를 그대로 쓴다(#588): 같은 재료가 여러 단위로 쌓이지 않게 하고,
  * 서버도 사전 단위와 다른 confirmedUnit을 거절한다. 사전에 없어 기본값 개로 정한 재료만 처음 넣을 때 칩으로 고른다(unitChoice, #642).
  * 칩으로 단위를 바꾸면 입력칸을 비운다. 앞 단위로 쓴 숫자(3개)가 새 단위(3ml)로 저장되지 않게 하고, 서버도 구매 개수를
@@ -122,7 +126,7 @@ export function IngredientAmountSheet({
         <TextField
           {...register("value")}
           aria-label={`재료 수량, ${unitLabel}`}
-          placeholder="숫자와 소수점 아래 3자리 작성"
+          placeholder={AMOUNT_PLACEHOLDER}
           inputMode="decimal"
           autoComplete="off"
           clearable={false}

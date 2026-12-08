@@ -1,34 +1,20 @@
-/* 피그마 바텀시트/재료 사용(차감 화면, 5992-7325): 내용 간격 space/10, 내용-버튼 간격 space/20.
-   남는 수량 줄 여백 0/4(Remake/content-strong·text/assist),
-   뺄 수량 상자 bg/surface·border/default·radius/md·여백 10/14/10/12(냉장고 재료 사용 시트와 같은 모양) */
-.body {
+/* 피그마 p4.1.1.2 사용 재료 수량 수정(입력 시트, 6553:8023): 시트 제목 → 남은 수량 → 입력칸 사이 5,
+   입력칸 → 버튼(높이 44) 12. 입력 시트 기본 간격(space/16)보다 좁아 위 여백을 당긴다 */
+.form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-10);
+  gap: var(--space-12);
+  margin-top: calc(0.3125rem - var(--space-16));
 }
 
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+}
+
+/* Remake/content-strong·text/assist */
 .remaining {
-  padding: 0 var(--space-4);
   color: var(--color-text-assist);
   font: var(--font-content-strong);
-}
-
-.amount {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-10) var(--space-14) var(--space-10) var(--space-12);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-surface);
-}
-
-.amountLabel {
-  color: var(--color-text-body);
-  font: var(--font-content);
-}
-
-/* 내용과 버튼 사이는 20(내용 간격 10 + 10) */
-.confirm {
-  margin-top: var(--space-10);
 }
