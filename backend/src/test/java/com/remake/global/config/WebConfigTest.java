@@ -96,7 +96,7 @@ class WebConfigTest extends IntegrationTestSupport {
 				.doesNotContain("amount", "have");
 		assertThat(requiredNames(schemas.path("CookPreviewResponse"))).contains("items");
 		assertThat(requiredNames(schemas.path("CookPreviewItem")))
-				.contains("ingredientId", "name", "categoryCode", "unit", "approximate")
+				.contains("ingredientId", "name", "unit", "approximate")
 				.doesNotContain("amount");
 		assertThat(requiredNames(schemas.path("SavedRecipeItemResponse")))
 				.contains("recipeId", "title", "ingredientSummary", "extraIngredientCount", "favorite", "saved")

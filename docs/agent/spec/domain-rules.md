@@ -69,7 +69,7 @@ Source: PRD v4 and policy doc v4 (Figma-based, 2026-11-22; Korean, kept in Notio
 - **The server picks the unit from the ingredient name** (the internal `ingredient_catalog` dictionary, see [`../erd.md`](../erd.md) table 26). The user never chooses a unit. The unit is decided in this order (#145): the name equals a dictionary name exactly; otherwise the longest dictionary name (two characters or more, same category) contained in the name; otherwise `EA`. A unit printed on a receipt does not override it. Cart-to-fridge transfer is the quantity-preservation exception recorded in section 7; it does not call the name resolver.
 - Packaging words (봉지, 캔, 병, 통) map to PACK; counting words (마리, 알, 모, 포기) map to EA.
 - Deduction converts automatically only within the same kind (weight↔weight, volume↔volume with measures in ml). Different kinds need the user to confirm the amount. PINCH and TO_TASTE are never deducted.
-- Fridge amounts are plain numbers, no fractions, up to 3 decimals. Stepper step (proposal): g/ml 50 (`5` for `SEASONING` on fridge use/discard and cook deduction), kg/L 0.5, count units 1.
+- Fridge amounts are plain numbers, no fractions, up to 3 decimals. Stepper step (proposal): g/ml 50, kg/L 0.5, count units 1.
 - The AI may use only these unit codes; the server filters out others.
 - Display: `name + amount + label` (양파 1개, 돼지고기 300g, 간장 2큰술), `name + 약간` for no amount, `N인분`, cooking time `N분` or `N시간 N분` from 60 min, expiry `D-N` / `D-DAY` / `폐기-N`, status 위험 · 임박 · 여유.
 

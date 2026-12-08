@@ -7,9 +7,8 @@ import { Button } from "@/components/Button/Button";
 import { ExpiryLabel } from "@/components/ExpiryLabel/ExpiryLabel";
 import { SegmentedControl } from "@/components/SegmentedControl/SegmentedControl";
 import { Stepper } from "@/components/Stepper/Stepper";
-import { TextButton } from "@/components/TextButton/TextButton";
 import { useScreen } from "@/hooks/useScreen";
-import { formatAmount, getConsumeStep } from "@/lib/ingredients";
+import { formatAmount, FRIDGE_UNITS } from "@/lib/ingredients";
 
 import type { FridgeIngredient } from "../../_lib/fridge";
 
@@ -88,7 +87,7 @@ function UseIngredientForm({
   onConfirm: UseIngredientSheetProps["onConfirm"];
   onAddToCustom: UseIngredientSheetProps["onAddToCustom"];
 }) {
-  const step = getConsumeStep(ingredient.unit, ingredient.categoryCode);
+  const { step } = FRIDGE_UNITS[ingredient.unit];
   const [kind, setKind] = useState<SheetKind>(initialKind);
   // 한 번에 빼는 기본 양: 한 칸(step). 남은 양이 더 적으면 남은 양
   const [amount, setAmount] = useState(Math.min(step, ingredient.amount));
@@ -101,22 +100,10 @@ function UseIngredientForm({
 
   return (
     <div className={styles.body}>
-      <div className={styles.remaining}>
-        <p className={styles.remainingInfo}>
-          <span>남은 수량 {formatAmount(ingredient.amount, ingredient.unit)}</span>
-          <ExpiryLabel status={ingredient.expiryStatus} text={ingredient.dDay} variant="badge" />
-        </p>
-        {amountLabel && ingredient.amount > step && (
-          <TextButton
-            tone="primary"
-            disabled={amount === ingredient.amount}
-            aria-label="남은 수량 전부 선택"
-            onClick={() => setAmount(ingredient.amount)}
-          >
-            전부
-          </TextButton>
-        )}
-      </div>
+      <p className={styles.remaining}>
+        <span>남은 수량 {formatAmount(ingredient.amount, ingredient.unit)}</span>
+        <ExpiryLabel status={ingredient.expiryStatus} text={ingredient.dDay} variant="badge" />
+      </p>
       <SegmentedControl
         label="재료 사용 여부"
         options={SHEET_OPTIONS}

@@ -601,12 +601,6 @@ export const P4_STATES: PreviewState[] = [
     render: () => <CookContainer preview={SAMPLE_COOK_PREVIEW} initialEditingId={12} />,
   },
   {
-    slug: "cook-amount-seasoning",
-    label: "p4.1.1.2-레시피 사용 후 재료 차감-양념류 5ml 단위 수정 (굴소스 뺄 양 시트)",
-    route: COOK_ROUTE,
-    render: () => <CookContainer preview={SAMPLE_COOK_PREVIEW} initialEditingId={13} />,
-  },
-  {
     slug: "cook-approximate",
     label: "p4.1.1.2-레시피 사용 후 재료 차감-계량 환산표 근사값 표시 (약 7.5g·약 12g)",
     route: COOK_ROUTE,
@@ -618,7 +612,6 @@ export const P4_STATES: PreviewState[] = [
             {
               ingredientId: 21,
               name: "고춧가루",
-              categoryCode: "SEASONING",
               imageUrl: "/images/ingredients/chili_powder.webp",
               amount: 7.5,
               unit: "G",
@@ -628,7 +621,6 @@ export const P4_STATES: PreviewState[] = [
             {
               ingredientId: 22,
               name: "다진마늘",
-              categoryCode: "VEGETABLE",
               imageUrl: "/images/ingredients/garlic.webp",
               amount: 12,
               unit: "G",
@@ -638,7 +630,6 @@ export const P4_STATES: PreviewState[] = [
             {
               ingredientId: 23,
               name: "버터",
-              categoryCode: "DAIRY_EGG",
               imageUrl: "/images/ingredients/butter.webp",
               amount: null,
               unit: "G",

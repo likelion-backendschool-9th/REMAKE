@@ -2160,8 +2160,6 @@ export interface components {
             /** Format: int64 */
             ingredientId: number;
             name: string;
-            /** @enum {string} */
-            categoryCode: "VEGETABLE" | "FRUIT" | "MEAT" | "SEAFOOD" | "DAIRY_EGG" | "GRAIN" | "BEAN_TOFU" | "PROCESSED" | "SIDE_DISH" | "SEASONING" | "BEVERAGE" | "ETC";
             imageUrl: string;
             amount?: number | null;
             /** @enum {string} */
