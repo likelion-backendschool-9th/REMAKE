@@ -3,6 +3,7 @@ package com.remake.mealplan.application.port.out;
 import java.util.List;
 
 import com.remake.mealplan.domain.FridgeStock;
+import com.remake.mealplan.domain.MealPlanMainAssignment;
 import com.remake.mealplan.domain.MealPurpose;
 import com.remake.mealplan.domain.MealSchedule;
 import com.remake.mealplan.domain.ReferenceRecipe;
@@ -21,12 +22,17 @@ import com.remake.user.domain.AllergenCode;
  *                               제목과 재료 사전 이름만 담는다(재료 원문에는 공유한 회원이 직접 적은 냉장고 이름이 남아 있을 수
  *                               있어 넣지 않는다, ReferenceRecipe.select). 제목에 그 원문이 들어 있으면 제목도 빼고(null)
  *                               재료만 담는다. 생성에만 넣고, 교체와 찾지 못한 경우는 빈 목록
+ * @param mainAssignment         칸마다 서버가 정한 주재료와 재료마다 남은 양(D4, MealPlanMainAssignment). 생성에만 넣고 교체는
+ *                               Result.none(). 생성은 이 값을 받는 생성자로만 만든다(PR #665 리뷰 B4: 배정 없이 만들던 옛 생성용
+ *                               생성자 2개를 지움)
  */
 public record MealPlanAiRequest(MealPurpose purpose, int servings, MealSchedule schedule,
 		List<FridgeStock> ingredients, List<AllergenCode> excludedAllergenCodes, List<String> avoidTitles,
-		List<Long> avoidMainIngredientIds, List<ReferenceRecipe> referenceRecipes) {
+		List<Long> avoidMainIngredientIds, List<ReferenceRecipe> referenceRecipes,
+		MealPlanMainAssignment.Result mainAssignment) {
 
 	public MealPlanAiRequest {
+		mainAssignment = mainAssignment == null ? MealPlanMainAssignment.Result.none() : mainAssignment;
 		ingredients = List.copyOf(ingredients);
 		excludedAllergenCodes = excludedAllergenCodes == null ? List.of() : List.copyOf(excludedAllergenCodes);
 		avoidTitles = avoidTitles == null ? List.of() : List.copyOf(avoidTitles);
@@ -34,22 +40,18 @@ public record MealPlanAiRequest(MealPurpose purpose, int servings, MealSchedule 
 		referenceRecipes = referenceRecipes == null ? List.of() : List.copyOf(referenceRecipes);
 	}
 
+	/** 주재료 배정 없이(칸 교체 등). */
+	public MealPlanAiRequest(MealPurpose purpose, int servings, MealSchedule schedule, List<FridgeStock> ingredients,
+			List<AllergenCode> excludedAllergenCodes, List<String> avoidTitles, List<Long> avoidMainIngredientIds,
+			List<ReferenceRecipe> referenceRecipes) {
+		this(purpose, servings, schedule, ingredients, excludedAllergenCodes, avoidTitles, avoidMainIngredientIds,
+				referenceRecipes, MealPlanMainAssignment.Result.none());
+	}
+
 	/** 칸 교체(참고 레시피 없음). */
 	public MealPlanAiRequest(MealPurpose purpose, int servings, MealSchedule schedule, List<FridgeStock> ingredients,
 			List<AllergenCode> excludedAllergenCodes, List<String> avoidTitles, List<Long> avoidMainIngredientIds) {
 		this(purpose, servings, schedule, ingredients, excludedAllergenCodes, avoidTitles, avoidMainIngredientIds,
 				List.of());
-	}
-
-	/** 식단표 생성(피할 요리·재료 없음). */
-	public MealPlanAiRequest(MealPurpose purpose, int servings, MealSchedule schedule, List<FridgeStock> ingredients,
-			List<AllergenCode> excludedAllergenCodes, List<ReferenceRecipe> referenceRecipes) {
-		this(purpose, servings, schedule, ingredients, excludedAllergenCodes, List.of(), List.of(), referenceRecipes);
-	}
-
-	/** 식단표 생성(피할 요리·재료·참고 레시피 없음). */
-	public MealPlanAiRequest(MealPurpose purpose, int servings, MealSchedule schedule, List<FridgeStock> ingredients,
-			List<AllergenCode> excludedAllergenCodes) {
-		this(purpose, servings, schedule, ingredients, excludedAllergenCodes, List.of());
 	}
 }

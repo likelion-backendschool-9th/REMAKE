@@ -267,12 +267,11 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 			List<FridgeStock> fridge, StockLedger ledger, AllergenIngredients allergens, int servings) {
 		GeneratedMealSlot slot = MealPlanStockReader.normalizeFridgeLinks(MealPlanAllergenCheck.check(
 				combinationCheck.check(GeneratedMealPlanValidator.validate(schedule, generated)), allergens,
-				"slotId=" + slotId).getFirst(), fridge);
+				"slotId=" + slotId).getFirst(), fridge, servings);
 		if (slot.skipped()) {
 			throw invalid("재료가 있는데 못 만듦으로 옴");
 		}
-		Map<Long, FridgeStock> fridgeById = fridge.stream()
-				.collect(Collectors.toMap(FridgeStock::ingredientId, stock -> stock, (first, second) -> first));
+		Map<Long, FridgeStock> fridgeById = FridgeStock.byId(fridge);
 		if (!MealPlanMainPortion.meets(slot.ingredients(), fridgeById, servings)) {
 			throw invalid("주재료가 인분보다 적음");
 		}
