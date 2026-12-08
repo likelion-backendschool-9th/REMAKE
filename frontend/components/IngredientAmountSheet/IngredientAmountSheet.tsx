@@ -38,7 +38,7 @@ type IngredientAmountSheetProps = {
 const UNIT_CODES = Object.keys(FRIDGE_UNITS) as FridgeUnit[];
 
 /** 입력칸 아래 "•" 안내(피그마 p2.1-재료 수정-수량 변경 6450:8988, p3.3.1-재료 수정-바텀 시트 6367:5317) */
-const AMOUNT_NOTE = "재료 무게는 포장 단위가 아닌 g, ml로 치환됩니다";
+const AMOUNT_NOTE = "재료 무게는 포장 단위가 아닌 g, ml로 치환돼요";
 
 /** 영수증에서 무게·용량을 못 읽어 직접 받을 때, 서버 단위에 맞춰 구매한 전체 양을 쓰라고 알린다(#608) */
 const PURCHASE_TOTAL_NOTES: Partial<Record<FridgeUnit, string>> = {

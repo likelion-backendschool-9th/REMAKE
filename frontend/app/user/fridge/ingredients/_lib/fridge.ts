@@ -16,6 +16,11 @@ export type FridgeIngredient = {
   expiryStatus: ExpiryStatus;
   /** 서버 문구 그대로. 예: "D-3", "D-DAY", "폐기-1" */
   dDay: string;
+  /**
+   * 같은 재료·같은 소비기한으로 묶인 원본 id(등록 순, 첫 번째가 id, #614).
+   * 사용·폐기·수정·삭제는 id 하나로 보내면 서버가 묶음 전체를 다룬다. 없으면 원본 하나다(미리보기 데이터)
+   */
+  ingredientIds?: number[];
 };
 
 /** 상태별 이름(목록 제목 "N개의 위험 재료", 요약 카드) */

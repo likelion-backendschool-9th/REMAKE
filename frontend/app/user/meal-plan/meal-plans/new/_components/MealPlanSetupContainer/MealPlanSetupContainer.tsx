@@ -50,7 +50,7 @@ const MEAL_OPTIONS = MEAL_TYPES.map(({ code, label }) => ({ value: code, label }
 /** 접수(202) 뒤 가는 곳: 냉장고(인덱스). 식단표 생성 중 화면은 없다(domain-rules 5) */
 const FRIDGE_PATH = "/user/fridge/ingredients";
 /** 접수 뒤 냉장고에서 띄우는 토스트(domain-rules 5) */
-const ACCEPTED_TOAST = "식단을 완성하면 알림을 보내드려요";
+const ACCEPTED_TOAST = "식단을 완성하면 알림을 보내 드려요";
 
 type SetupSheet = "startDate" | "purpose" | "meals";
 
@@ -79,7 +79,7 @@ type MealPlanSetupContainerProps = {
 
 /**
  * p5.1 식단표 생성. 시작일(오늘부터)·식단 목적(하나)·넣을 끼니(여러 개)·식사 인원을 고르고 "식단표 만들기"(domain-rules 5).
- * 만들기를 누르면 API 38(202)을 보내고 바로 냉장고로 가서 "식단을 완성하면 알림을 보내드려요" 토스트. 생성 중 화면은 없다.
+ * 만들기를 누르면 API 38(202)을 보내고 바로 냉장고로 가서 "식단을 완성하면 알림을 보내 드려요" 토스트. 생성 중 화면은 없다.
  * 겹치면 409 MEAL_PLAN_OVERLAP → 겹침 경고 모달 → "덮어쓰기"면 overwrite로 다시 보낸다. 그 밖의 실패는 오류 토스트.
  * 상태: 불러오는 중 / 불러오기 실패 / 기본 / 시작일·목적·끼니 시트 / 겹침 경고 모달 / 남은 횟수 0(버튼 꺼짐).
  */

@@ -11,7 +11,7 @@ import { RECIPE_QUOTA_EXHAUSTED_SNACKBAR } from "../../../_lib/recipe-generation
 type RecipeQuotaSnackbarProps = {
   /** useTimedToast<true>(null, SNACKBAR_VISIBLE_MS)의 반환값 */
   snackbar: ReturnType<typeof useTimedToast<true>>;
-  /** 프리미엄은 더 올릴 구독이 없어 "확인"(닫기), 기본 회원은 "구독 하기"(구독 화면) */
+  /** 프리미엄은 더 올릴 구독이 없어 "확인"(닫기), 기본 회원은 "구독하기"(구독 화면) */
   isPremium: boolean;
   /** 화면마다 다른 위치(position: fixed 영역) */
   className: string;
@@ -34,7 +34,7 @@ export function RecipeQuotaSnackbar({ snackbar, isPremium, className }: RecipeQu
             isPremium
               ? { label: "확인", onClick: snackbar.dismiss }
               : {
-                  label: "구독 하기",
+                  label: "구독하기",
                   onClick: () => {
                     snackbar.dismiss();
                     router.push(SUBSCRIPTION_HREF);

@@ -26,7 +26,9 @@ import {
 import { ReceiptItemEditContainer } from "../../../user/receipt/scan/items/[index]/edit/_components/ReceiptItemEditContainer/ReceiptItemEditContainer";
 import { ReceiptItemAddContainer } from "../../../user/receipt/scan/items/new/_components/ReceiptItemAddContainer/ReceiptItemAddContainer";
 import { ReceiptResultContainer } from "../../../user/receipt/scan/result/_components/ReceiptResultContainer/ReceiptResultContainer";
+import { SCAN_FAILURE_CODES } from "../../../user/receipt/scan/result/_lib/scan-failure";
 import type { PreviewState } from "../../_lib/preview";
+import { ScanFailurePreview } from "./ScanFailurePreview";
 
 const ROUTE = "/user/receipt/receipts";
 const DETAIL_ROUTE = "/user/receipt/receipts/[id]";
@@ -172,6 +174,19 @@ export const P3_STATES: PreviewState[] = [
     route: RESULT_ROUTE,
     render: () => <ReceiptResultContainer />,
   },
+  {
+    slug: "result-failed",
+    label: "p3.3-요청 실패 (피그마 기본 문구: 모르는 오류·입력 오류·서버 오류)",
+    route: RESULT_ROUTE,
+    render: () => <ScanFailurePreview />,
+  },
+  // 실패 이유(code)마다 문구가 다르다(피그마 없음, 문구는 result/_lib/scan-failure.ts)
+  ...SCAN_FAILURE_CODES.map((code): PreviewState => ({
+    slug: `result-failed-${code.toLowerCase().replaceAll("_", "-")}`,
+    label: `p3.3-요청 실패-${code}`,
+    route: RESULT_ROUTE,
+    render: () => <ScanFailurePreview code={code} />,
+  })),
   {
     slug: "item-edit",
     label: "p3.3.1-재료 수정",

@@ -28,8 +28,10 @@ import styles from "./CoachMarkSlides.module.css";
 
 /** 번호별 안내가 모두 올라오는 데 걸리는 시간(냉장고·영수증·레시피 공통) */
 const RISE_TOTAL_S = 1.8;
+/** 첫 안내가 올라오기 시작하는 때. 화면이 밀려오는(0.35초) 중간쯤부터 올라와 두 움직임이 한꺼번에 겹치지 않게 한다 */
+const RISE_START_S = 0.15;
 /** 안내 하나가 올라오는 시간. 다음 번호는 전체 1.8초 안에 끝나도록 간격을 두고 이어서 올라온다 */
-const RISE_DURATION_S = 0.6;
+const RISE_DURATION_S = 0.7;
 /** 피그마 코치 마크 프레임 폭. 좌표는 이 폭 기준이고, 오른쪽·가운데에 붙는 것은 화면 폭에 맞춰 옮긴다 */
 const FRAME_WIDTH = 360;
 
@@ -77,9 +79,9 @@ function RiseGroup({
   targetY: number;
   children: ReactNode;
 }) {
-  const step = total > 1 ? (RISE_TOTAL_S - RISE_DURATION_S) / (total - 1) : 0;
+  const step = total > 1 ? (RISE_TOTAL_S - RISE_START_S - RISE_DURATION_S) / (total - 1) : 0;
   const timing = {
-    "--rise-delay": `${order * step}s`,
+    "--rise-delay": `${RISE_START_S + order * step}s`,
     "--rise-duration": `${RISE_DURATION_S}s`,
   } as CSSProperties;
   return (
@@ -154,11 +156,11 @@ function Line({
   );
 }
 
-/** 피그마 닫기 안내: 닫기 버튼 아래 "사용 가이드를 닫을 수 있습니다"(시작·마지막 화면). 닫기처럼 오른쪽에 붙는다 */
+/** 피그마 닫기 안내: 닫기 버튼 아래 "사용 가이드를 닫을 수 있어요"(시작·마지막 화면). 닫기처럼 오른쪽에 붙는다 */
 function CloseHint() {
   return (
     <p className={cx(styles.at, styles.closeHint)} style={at(159, 54, "right")}>
-      사용 가이드를 닫을 수 있습니다
+      사용 가이드를 닫을 수 있어요
     </p>
   );
 }
@@ -194,7 +196,7 @@ const START_CONTENT = (
       </span>
     </div>
     <p className={cx(styles.at, styles.swipeHint)} style={at(42, 407, "center")}>
-      좌우로 스와이프 하여 사용 가이드를 탐색해 주세요
+      좌우로 스와이프하여 사용 가이드를 탐색해 주세요
     </p>
   </>
 );
@@ -215,7 +217,7 @@ const FRIDGE_CONTENT = (
         x={28}
         y={110}
         label="알림"
-        text={"소비기한이 임박한 재료를\n알림으로 먼저 알려드려요"}
+        text={"소비기한이 임박한 재료를\n알림으로 먼저 알려 드려요"}
       />
     </RiseGroup>
 
@@ -273,7 +275,7 @@ const RECEIPT_CONTENT = (
     <RiseGroup order={0} total={3} target={anchorOf("receipt-scan")} targetY={182}>
       <Highlight className={styles.scan} style={at(16, 182)}>
         <span className={styles.scanLabel}>쉽고 빠르게 재료 담기</span>
-        <span className={styles.scanTitle}>영수증으로 재료 등록 하기</span>
+        <span className={styles.scanTitle}>영수증으로 재료 등록하기</span>
         <Image
           loading="eager"
           src="/images/receipt/scan-camera.webp"
@@ -303,7 +305,7 @@ const RECEIPT_CONTENT = (
         y={412}
         anchor="right"
         label="소비 패턴"
-        text={"내 식비를 분석해\n소비 패턴을 알려드려요"}
+        text={"내 식비를 분석해\n소비 패턴을 알려 드려요"}
       />
     </RiseGroup>
 

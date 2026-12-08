@@ -17,7 +17,7 @@ import styles from "./RatingDoneContainer.module.css";
 
 type RatingDoneContainerProps = {
   /**
-   * sent = 평가를 보낸 직후(피그마 "테스트가 완료 됐습니다").
+   * sent = 평가를 보낸 직후(피그마 "테스트가 완료됐어요").
    * finished = 이번 회차 평가를 이미 마친 계정이 다시 별점 페이지를 열었을 때(Frame 7539, #472). 회차에 따라 문구가 바뀐다.
    */
   kind: "sent" | "finished";
@@ -30,10 +30,10 @@ type RatingDoneContainerProps = {
 
 const FINISHED_TEXT: Record<number, { title: string; description: string }> = {
   1: {
-    title: "1차 테스트를 완료 하셨습니다",
-    description: "2차 테스트 오픈에 다시 테스트 해주세요",
+    title: "1차 테스트를 완료했어요",
+    description: "2차 테스트가 열리면 다시 테스트해 주세요",
   },
-  2: { title: "2차 테스트를 완료 하셨습니다", description: "테스트에 응해주셔서 감사합니다" },
+  2: { title: "2차 테스트를 완료했어요", description: "테스트에 응해 주셔서 감사해요" },
 };
 
 /** 평가를 마친 뒤 안내. 아래 "내가 준 평가 보기"로 보낸 평가를 읽기 화면에서 확인한다. */
@@ -56,8 +56,8 @@ export function RatingDoneContainer({ kind, onSwitchAccount }: RatingDoneContain
     content = (
       <ResultState
         variant="info"
-        title="테스트가 완료 됐습니다"
-        description="테스트에 응해주셔서 감사합니다!"
+        title="테스트가 완료됐어요"
+        description="테스트에 응해 주셔서 감사해요!"
       />
     );
   } else if (saved.isError) {

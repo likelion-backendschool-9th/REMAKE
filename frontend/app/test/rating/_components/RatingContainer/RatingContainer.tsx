@@ -59,7 +59,7 @@ type RatingContainerProps = {
 
 /**
  * 1·2차 테스트 별점 페이지(피그마 테스트 페이지 Frame 7537·7538). 테스트 인덱스에서 "테스트 완료"로 들어온다.
- * 과제별 질문 4개에 별 5개씩, 과제별 후기 입력칸(비워도 됨, 500자). 12개를 모두 고르면 "평가 전송 하기"가 켜진다.
+ * 과제별 질문 4개에 별 5개씩, 과제별 후기 입력칸(비워도 됨, 500자). 12개를 모두 고르면 "평가 전송하기"가 켜진다.
  * 한 번 보낸 평가는 고칠 수 없고 view로 확인만 한다. 서버도 같은 회차에 다시 보내면 SATISFACTION_ALREADY_SUBMITTED(409)로 거절한다. 회차(1·2차)는 서버가 날짜로 정한다.
  */
 export function RatingContainer({ mode }: RatingContainerProps) {
@@ -71,7 +71,7 @@ export function RatingContainer({ mode }: RatingContainerProps) {
   const [sending, setSending] = useState(false);
   const isView = mode === "view";
 
-  // 별점 페이지에 들어왔으면 "평가 하기" 토스트는 할 일을 다 했다
+  // 별점 페이지에 들어왔으면 "평가하기" 토스트는 할 일을 다 했다
   useEffect(() => {
     if (!isView) dismissTestRatingPrompt();
   }, [isView]);
@@ -148,7 +148,7 @@ export function RatingContainer({ mode }: RatingContainerProps) {
               <>
                 서비스를 시연해 보시고
                 <br />
-                테스터 분들의 후기를 남겨주세요
+                테스터분들의 후기를 남겨 주세요
               </>
             )}
           </p>
@@ -253,7 +253,7 @@ export function RatingContainer({ mode }: RatingContainerProps) {
               {!isView && (
                 <textarea
                   className={styles.review}
-                  placeholder="해당 기능에 대한 솔직한 리뷰를 남겨주세요"
+                  placeholder="해당 기능에 대한 솔직한 리뷰를 남겨 주세요"
                   maxLength={REVIEW_MAX_LENGTH}
                   aria-labelledby={`rating-group-${group.id} rating-review-${group.id}`}
                   {...register(reviewKey(group.id))}
@@ -284,7 +284,7 @@ export function RatingContainer({ mode }: RatingContainerProps) {
             }
           >
             <Button type="submit" disabled={!allSelected} isLoading={save.isPending}>
-              평가 전송 하기
+              평가 전송하기
             </Button>
           </BottomBar>
         )}

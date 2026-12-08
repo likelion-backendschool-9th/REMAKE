@@ -25,7 +25,7 @@ export const TEST_TASKS = [
   {
     id: "meal-plan",
     title: "AI 식단표 만들기",
-    description: "AI로 며칠치 식단표를 만들어 주세요.",
+    description: "AI로 며칠 치 식단표를 만들어 주세요.",
   },
 ] as const;
 

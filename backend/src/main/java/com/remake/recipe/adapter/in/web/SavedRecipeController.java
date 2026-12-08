@@ -34,8 +34,9 @@ public class SavedRecipeController {
 	private final SaveRecipeUseCase saveRecipeUseCase;
 
 	@Operation(summary = "저장 목록", description = """
-			totalCount는 필터와 상관없는 전체 저장 수입니다. 바로 가능(AVAILABLE)은 물을 뺀 모든 재료가 내 냉장고에 같은 이름으로 있는 레시피입니다
-			(소비기한 지난 재료는 없는 것으로 봄, 양은 아직 비교하지 않음). 재료 요약은 앞 3개를 " · "로 잇고 나머지는 extraIngredientCount입니다.""")
+			totalCount는 필터와 상관없는 전체 보기 개수(저장한 레시피 + 만든 뒤 3일 이내 미저장 빠른·커스텀 레시피)입니다.
+			filter=ALL은 저장한 레시피와 3일 이내 미저장 레시피를 함께, filter=UNSAVED는 미저장 레시피만 돌려줍니다(식단표 레시피는 저장 전 제외).
+			바로 가능(AVAILABLE)은 물을 뺀 모든 재료가 내 냉장고에 같은 이름으로 있는 저장 레시피입니다. 재료 요약은 앞 3개를 " · "로 잇고 나머지는 extraIngredientCount입니다.""")
 	@GetMapping
 	public SavedRecipesResponse list(@LoginUserId Long userId,
 			@RequestParam(defaultValue = "ALL") SavedRecipeFilter filter,
@@ -62,13 +63,13 @@ public class SavedRecipeController {
 
 	public record UnsaveRecipeResponse(boolean saved, int cartRemovedCount) { }
 
-	@Operation(summary = "즐겨찾기 켜기", description = "저장한 레시피만 됩니다. 아니면 SAVED_RECIPE_NOT_FOUND(404)입니다.")
+	@Operation(summary = "즐겨찾기 켜기", description = "내가 만든 미저장 레시피면 저장(부족 재료 장바구니 담기 포함)한 뒤 즐겨찾기를 켭니다(#671). 남의 미저장 레시피나 없는 레시피는 RECIPE_NOT_FOUND(404)입니다.")
 	@PutMapping("/{recipeId}/favorite")
 	public FavoriteResponse favorite(@LoginUserId Long userId, @PathVariable Long recipeId) {
 		return new FavoriteResponse(saveRecipeUseCase.setFavorite(userId, recipeId, true));
 	}
 
-	@Operation(summary = "즐겨찾기 끄기", description = "저장은 그대로 둡니다.")
+	@Operation(summary = "즐겨찾기 끄기", description = "저장은 그대로 둡니다. 저장하지 않은 레시피면 SAVED_RECIPE_NOT_FOUND(404)입니다.")
 	@DeleteMapping("/{recipeId}/favorite")
 	public FavoriteResponse unfavorite(@LoginUserId Long userId, @PathVariable Long recipeId) {
 		return new FavoriteResponse(saveRecipeUseCase.setFavorite(userId, recipeId, false));

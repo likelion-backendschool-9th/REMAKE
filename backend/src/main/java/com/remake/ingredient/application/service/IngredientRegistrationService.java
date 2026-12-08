@@ -59,6 +59,7 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 	private final ResolveIngredientUnitUseCase resolveIngredientUnitUseCase;
 	private final EventTracker eventTracker;
 	private final CreateExpirySoonNotificationUseCase expirySoonNotifications;
+	private final ExpirySoonTargets expirySoonTargets;
 	private final Clock clock;
 
 	@Override
@@ -119,11 +120,10 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 	 */
 	private void notifyExpiringSoon(List<Ingredient> saved, Origin origin) {
 		LocalDate today = LocalDate.now(clock);
-		List<ExpiringIngredient> soon = saved.stream()
+		// 묶음(#614)마다 한 건, 재료 id는 묶음 대표 id로 보낸다. 이미 임박 알림이 나간 묶음에 원본이 더 들어와도 다시 만들지 않는다
+		List<ExpiringIngredient> soon = expirySoonTargets.of(saved.stream()
 				.filter(ingredient -> ExpiryPolicy.isExpiringSoon(ingredient.expirationDate(), today))
-				.map(ingredient -> new ExpiringIngredient(ingredient.userId(), ingredient.id(), ingredient.name(),
-						ingredient.expirationDate()))
-				.toList();
+				.toList());
 		if (!soon.isEmpty()) {
 			expirySoonNotifications.notifyExpirySoonAfterCommit(soon, origin == Origin.SEED);
 		}

@@ -5,7 +5,7 @@ import { WeeklyRewardsScreen } from "./_components/WeeklyRewardsScreen/WeeklyRew
 
 export const metadata: Metadata = {
   title: "랭킹·보상",
-  description: "주간 공유 레시피 TOP 3와 보상 지급 이력을 확인합니다.",
+  description: "주간 공유 레시피 TOP 3와 보상 지급 이력을 확인해요.",
   robots: { index: false },
 };
 

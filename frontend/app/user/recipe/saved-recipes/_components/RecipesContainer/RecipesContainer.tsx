@@ -14,7 +14,7 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import type { GlassEffect } from "@/lib/liquid-glass";
 import { useSavedRecipesInfiniteQuery, useToggleFavoriteMutation } from "@/lib/queries/recipes";
-import { useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
+import { type MySharedRecipeSort, useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
 import { QuickRecipeConfirmModal } from "../../../../_components/QuickRecipeConfirmModal/QuickRecipeConfirmModal";
@@ -24,15 +24,16 @@ import { useQuickRecipeGeneration } from "../../../../_hooks/useQuickRecipeGener
 import { RecipeQuotaSnackbar } from "../../../_components/RecipeQuotaSnackbar/RecipeQuotaSnackbar";
 import { CUSTOM_RECIPE_PATH, RECIPE_HOME_PATH } from "../../../_lib/recipe";
 import {
+  type FavoriteTarget,
   type MySharedRecipeList,
-  SAVED_RECIPE_VIEW_VALUES,
+  SAVED_LIST_FILTER_VALUES,
+  SAVED_LIST_SORT_VALUES,
+  type SavedListFilter,
+  type SavedListSort,
   type SavedRecipeList,
-  type SavedRecipeRow,
-  type SavedRecipeView,
   toSavedListFilterEventValue,
   toSavedListSortEventValue,
   toSavedRecipeList,
-  toSavedRecipeQuery,
   type WeeklyTopItem,
 } from "../../_lib/saved-recipes";
 import { SavedRecipeSection } from "../SavedRecipeSection/SavedRecipeSection";
@@ -49,10 +50,11 @@ type RecipesContainerProps = {
   notice?: { message: string; unreadCount: number };
   /** 빠른 레시피 생성 모달을 처음부터 연다. 미리보기용 */
   initialQuickModalOpen?: boolean;
-  /** 저장한 레시피 정렬 시트를 처음부터 연다. 미리보기용(p4.1-레시피-정렬) */
-  initialSortOpen?: boolean;
-  /** 저장 목록의 처음 보기. 미리보기용(p4.1-레시피-공유한 글) */
-  initialSavedView?: SavedRecipeView;
+  /** 저장 목록의 필터 또는 정렬 시트를 처음부터 연다. 미리보기용(p4.1-레시피-레시피 필터·정렬) */
+  initialListSheet?: "filter" | "sort";
+  /** 저장 목록의 처음 필터·정렬. 미리보기용(p4.1-레시피-공유한 글, 칩) */
+  initialSavedFilter?: SavedListFilter;
+  initialSavedSort?: SavedListSort;
   /** 내가 공유한 글("공유한 글" 보기). 미리보기용 */
   mySharedRecipes?: MySharedRecipeList;
   /** 오늘 남은 레시피 생성 횟수. 미리보기용, 실제 화면은 API 27에서 받는다 */
@@ -66,8 +68,8 @@ type RecipesContainerProps = {
 };
 
 /**
- * p4.1 레시피. 위: 빠른·커스텀 레시피 생성 카드. 가운데: 금주의 레시피 TOP 3(전체 보기 → p4.1.4). 아래: 저장한 레시피
- * (오른쪽 위 정렬 시트: 최신 저장순·오래된 순·즐겨찾기·공유한 글, 줄을 누르면 레시피 상세).
+ * p4.1 레시피. 위: 빠른·커스텀 레시피 생성 카드. 가운데: 금주의 레시피 TOP 3(전체 보기 → p4.1.4). 아래: 사용자 레시피
+ * (오른쪽 위 레시피 필터·레시피 정렬 시트와 고른 값 칩, 줄을 누르면 레시피 상세).
  * 상태: 기본(p4.1-레시피) / 빠른 레시피 생성 모달 / 불러오는 중(p4.1-레시피-스켈레톤) / 빈 리스트(p4.1-레시피-빈 리스트) /
  * 생성 횟수 소진(p4.1-레시피-생성 횟수 소진: 두 카드의 화살표를 꺼진 색으로 두고, 누르면 모달·이동 대신 스낵바).
  */
@@ -76,8 +78,9 @@ export function RecipesContainer({
   savedRecipes,
   notice,
   initialQuickModalOpen = false,
-  initialSortOpen = false,
-  initialSavedView,
+  initialListSheet,
+  initialSavedFilter,
+  initialSavedSort,
   mySharedRecipes,
   remainingRecipes,
   isPremium: isPremiumPreview = false,
@@ -176,8 +179,9 @@ export function RecipesContainer({
           <SavedRecipeSection
             list={savedRecipes}
             sharedList={mySharedRecipes}
-            initialView={initialSavedView}
-            initialSortOpen={initialSortOpen}
+            initialFilter={initialSavedFilter}
+            initialSort={initialSavedSort}
+            initialSheet={initialListSheet}
           />
         )}
       </main>
@@ -226,24 +230,39 @@ function ToastArea({
 }
 
 /**
- * 실제 라우트용 저장 목록(API 33·36·37, 공유한 글은 내 공유 글 목록, URL 상태 ?view= nuqs, E46·E77).
+ * 실제 라우트용 저장 목록(API 33·36·37, 공유한 글은 내 공유 글 목록, URL 상태 ?filter=·?sort= nuqs, E46·E77).
  * /dev/p4 미리보기(live=false)에서는 마운트되지 않아 URL 상태나 API 호출에 영향을 주지 않는다.
+ * 전체 보기와 저장하지 않은 글(filter=UNSAVED)은 생성 뒤 3일 이내 미저장 레시피를 함께 보여 주고(#681),
+ * 공유한 글은 정렬 값을 SHARED_DESC·SHARED_ASC로 매핑해 요청한다.
  */
 function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: string) => void }) {
-  const [view, setView] = useQueryState(
-    "view",
-    parseAsStringLiteral(SAVED_RECIPE_VIEW_VALUES).withDefault("SAVED_DESC"),
+  const [listFilter, setListFilter] = useQueryState(
+    "filter",
+    parseAsStringLiteral(SAVED_LIST_FILTER_VALUES).withDefault("ALL"),
   );
-  const isShared = view === "SHARED";
-  const { filter, sort } = toSavedRecipeQuery(isShared ? "SAVED_DESC" : view);
+  const [listSort, setListSort] = useQueryState(
+    "sort",
+    parseAsStringLiteral(SAVED_LIST_SORT_VALUES).withDefault("SAVED_DESC"),
+  );
+  const isShared = listFilter === "SHARED";
+  const isUnsaved = listFilter === "UNSAVED";
+  const filter =
+    listFilter === "FAVORITE" ? "FAVORITE" : listFilter === "UNSAVED" ? "UNSAVED" : "ALL";
+  const sort = listSort;
+  const sharedSort: MySharedRecipeSort = listSort === "SAVED_ASC" ? "SHARED_ASC" : "SHARED_DESC";
   const [pendingFavoriteIds, setPendingFavoriteIds] = useState<ReadonlySet<number>>(
     () => new Set(),
   );
   const lastTrackedListKeyRef = useRef<string | null>(null);
   const lastTrackedErrorRef = useRef<unknown>(null);
 
-  const savedQuery = useSavedRecipesInfiniteQuery({ filter, sort }, { enabled: !isShared });
-  const sharedQuery = useMySharedRecipesQuery({ enabled: isShared });
+  // 제목 옆 "사용자 레시피 N"은 저장 목록(API 33)의 totalCount(필터와 상관없는 전체 개수)라 공유한 글 보기에서도 저장 목록을 받는다.
+  // 공유한 글은 저장 목록의 정렬과 상관없으므로 기본 보기(전체·최신 저장순, 대개 이미 받은 캐시)로 받아,
+  // ?filter=SHARED로 바로 들어오거나 공유한 글에서 정렬을 바꿔도 숫자가 사라지지 않게 한다
+  const savedQuery = useSavedRecipesInfiniteQuery(
+    isShared ? { filter: "ALL", sort: "SAVED_DESC" } : { filter, sort },
+  );
+  const sharedQuery = useMySharedRecipesQuery({ sort: sharedSort, enabled: isShared });
   const activeQuery = isShared ? sharedQuery : savedQuery;
   const toggleFavoriteMutation = useToggleFavoriteMutation();
 
@@ -253,18 +272,19 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
   );
 
   // E46 recipe_saved_list_viewed: 처음 목록을 보거나 보기가 바뀌어 서버 결과가 도착했을 때 1회 기록.
-  // 공유한 글은 저장 목록이 아니라 보내지 않는다
+  // 공유한 글·저장하지 않은 글 보기는 events.md list_filter(all|favorite|available) 범위 밖이라 보내지 않는다(#681)
   useEffect(() => {
-    if (isShared || !savedQuery.isSuccess || !list) return;
-    const key = `${filter}:${sort}`;
+    if (isShared || isUnsaved || !savedQuery.isSuccess || !list) return;
+    const trackedFilter = filter === "FAVORITE" ? "FAVORITE" : "ALL";
+    const key = `${trackedFilter}:${sort}`;
     if (lastTrackedListKeyRef.current === key) return;
     lastTrackedListKeyRef.current = key;
     track("recipe_saved_list_viewed", {
       saved_count: list.totalCount,
-      list_filter: toSavedListFilterEventValue(filter),
+      list_filter: toSavedListFilterEventValue(trackedFilter),
       list_sort: toSavedListSortEventValue(sort),
     });
-  }, [isShared, savedQuery.isSuccess, list, filter, sort]);
+  }, [isShared, isUnsaved, savedQuery.isSuccess, list, filter, sort]);
 
   // E03 error_shown: 목록 조회 오류 화면을 보였을 때 1회 기록
   const hasActiveData = activeQuery.data !== undefined;
@@ -275,30 +295,30 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
     trackErrorShown(activeQuery.error);
   }, [activeQuery.isError, activeQuery.error, hasActiveData]);
 
-  const handleToggleFavorite = (row: SavedRecipeRow) => {
+  // 저장 목록 줄과 공유한 글 줄(원본 레시피) 모두 같은 즐겨찾기 API를 쓴다
+  const handleToggleFavorite = (row: FavoriteTarget) => {
     if (pendingFavoriteIds.has(row.recipeId)) return;
     const nextFavorite = !row.favorite;
     setPendingFavoriteIds((prev) => new Set(prev).add(row.recipeId));
 
-    toggleFavoriteMutation.mutate(
-      { recipeId: row.recipeId, favorite: nextFavorite },
-      {
-        onSuccess: (data) => {
-          track("recipe_favorited", { is_favorite: data.favorite });
-        },
-        onError: (error) => {
-          trackErrorShown(error);
-          onErrorToast(getErrorMessage(error));
-        },
-        onSettled: () => {
-          setPendingFavoriteIds((prev) => {
-            const next = new Set(prev);
-            next.delete(row.recipeId);
-            return next;
-          });
-        },
-      },
-    );
+    // 저장 목록·공유한 글 목록 캐시는 훅이 요청마다 고친다. 다른 별을 연달아 눌러도 요청마다 이벤트·오류 토스트·처리 중 표시를
+    // 정리하도록 mutate의 개별 콜백(마지막 요청 것만 실행) 대신 요청마다 돌아오는 mutateAsync를 쓴다
+    void toggleFavoriteMutation
+      .mutateAsync({ recipeId: row.recipeId, favorite: nextFavorite })
+      .then((data) => {
+        track("recipe_favorited", { is_favorite: data.favorite });
+      })
+      .catch((error: unknown) => {
+        trackErrorShown(error);
+        onErrorToast(getErrorMessage(error));
+      })
+      .finally(() => {
+        setPendingFavoriteIds((prev) => {
+          const next = new Set(prev);
+          next.delete(row.recipeId);
+          return next;
+        });
+      });
   };
 
   const handleLoadMore = () => {
@@ -315,8 +335,11 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
     <SavedRecipeSection
       list={list}
       sharedList={sharedQuery.data}
-      view={view}
-      onViewChange={(nextView) => void setView(nextView === "SAVED_DESC" ? null : nextView)}
+      filter={listFilter}
+      sort={listSort}
+      filterOptions={SAVED_LIST_FILTER_VALUES}
+      onFilterChange={(next) => void setListFilter(next === "ALL" ? null : next)}
+      onSortChange={(next) => void setListSort(next === "SAVED_DESC" ? null : next)}
       onToggleFavorite={handleToggleFavorite}
       pendingFavoriteIds={pendingFavoriteIds}
       errorMessage={activeQuery.isError ? getErrorMessage(activeQuery.error) : null}

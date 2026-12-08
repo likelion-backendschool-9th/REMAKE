@@ -84,7 +84,7 @@ public enum ErrorCode {
 	// 식단표 (문구는 에러 정의서 v2. 생성 작업(38)의 MEAL_PLAN_NO_INGREDIENTS는 응답이 아니라 실패 알림 사유)
 	MEAL_PLAN_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "이번 달 식단표 생성 횟수를 모두 사용했어요"),
 	MEAL_PLAN_OVERLAP(HttpStatus.CONFLICT, "이미 식단이 있는 날짜가 있어요. 덮어쓸까요?"),
-	MEAL_PLAN_IN_PROGRESS(HttpStatus.CONFLICT, "식단표를 만들고 있어요. 완성되면 알림을 보내드려요"),
+	MEAL_PLAN_IN_PROGRESS(HttpStatus.CONFLICT, "식단표를 만들고 있어요. 완성되면 알림을 보내 드려요"),
 	PAST_DATE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "지난 날짜는 바꿀 수 없어요"),
 	SLOT_NOT_FOUND(HttpStatus.NOT_FOUND, "식단을 찾을 수 없어요"),
 	// 식단 칸 교체(42)에서 쓸 수 있는 냉장고 재료가 없을 때. 42의 오류 목록에 없어 제안한 값(#176 PR에서 확인)

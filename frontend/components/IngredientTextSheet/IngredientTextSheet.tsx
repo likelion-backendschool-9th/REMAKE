@@ -57,7 +57,7 @@ const CONFIG = {
   price: {
     title: "재료 가격",
     schema: priceSchema,
-    placeholder: "숫자만 작성 가능합니다.",
+    placeholder: "숫자만 작성할 수 있어요",
     helperText: "가격을 정확히 작성할수록 소비 패턴 분석률이 올라가요",
     inputMode: "numeric",
     // 입력칸에는 천 단위 쉼표가 같이 보이므로 그 자리(15자리면 4개)를 더한다.
