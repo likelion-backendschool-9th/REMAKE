@@ -15,16 +15,23 @@ const RESULT_PATH_PREFIX = "/user/recipe/results/";
  * 요리 완료(…/cook)와 다시 받기(새 결과 화면)는 저장 확인을 따로 하므로 빼고, /user 밖(로그인 등)으로 가도 띄우지 않는다.
  * 개발 모드(StrictMode)는 처음 그릴 때 정리·재실행을 한 번 더 하므로, 정리할 때 바로 남기지 않고 다음 틱에 확인한다
  * (그 사이 다시 붙으면 취소). 그때는 주소도 도착한 화면으로 바뀌어 있다.
+ * 저장·저장 취소 요청 중에 떠나면 여기서는 판단하지 않고 남기기만 한다. 요청은 화면이 사라져도 이어지므로,
+ * 끝난 뒤의 저장 여부(저장 실패·취소 성공이면 미저장)는 UnsavedRecipeSnackbar가 확인한다(PR #687 리뷰).
  *
  * @param recipeId 결과 화면의 레시피 id. 불러오기 전·미리보기는 undefined
- * @param saved 저장했거나 저장 요청 중이면 true
+ * @param saved 저장된 레시피인지(서버 응답 기준)
+ * @param isSavePending 저장·저장 취소 요청 중인지
  */
-export function useUnsavedLeaveNotice(recipeId: number | undefined, saved: boolean) {
-  const latestRef = useRef({ recipeId, saved });
+export function useUnsavedLeaveNotice(
+  recipeId: number | undefined,
+  saved: boolean,
+  isSavePending: boolean,
+) {
+  const latestRef = useRef({ recipeId, saved, isSavePending });
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    latestRef.current = { recipeId, saved };
+    latestRef.current = { recipeId, saved, isSavePending };
   });
 
   useEffect(() => {
@@ -35,8 +42,9 @@ export function useUnsavedLeaveNotice(recipeId: number | undefined, saved: boole
     return () => {
       timerRef.current = window.setTimeout(() => {
         timerRef.current = null;
-        const { recipeId: id, saved: isSaved } = latestRef.current;
-        if (id === undefined || isSaved) return;
+        const { recipeId: id, saved: isSaved, isSavePending: isPending } = latestRef.current;
+        // 저장이 끝난 레시피는 알리지 않는다. 요청 중이면 끝난 결과를 보고 띄우도록 남긴다
+        if (id === undefined || (isSaved && !isPending)) return;
         const path = window.location.pathname;
         if (!path.startsWith("/user/")) return;
         if (path.startsWith(RESULT_PATH_PREFIX) || path === `${recipePath(id)}/cook`) return;

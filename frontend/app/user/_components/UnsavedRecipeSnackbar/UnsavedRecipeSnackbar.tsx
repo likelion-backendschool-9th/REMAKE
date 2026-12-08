@@ -2,14 +2,17 @@
 
 import { useEffect } from "react";
 
+import { useQueryClient } from "@tanstack/react-query";
+
 import { Snackbar, SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { trackErrorShown } from "@/lib/events";
-import { useSaveRecipeMutation } from "@/lib/queries/recipes";
+import { useSaveRecipeMutation, waitForRecipeSaveSettled } from "@/lib/queries/recipes";
 
 import {
+  markUnsavedRecipeNoticed,
   subscribeUnsavedRecipeNotice,
   takeUnsavedRecipeNotice,
   UNSAVED_RECIPE_LEAVE_MESSAGE,
@@ -29,6 +32,8 @@ type UnsavedRecipeSnackbarProps = {
 /**
  * /user 공통 레이아웃에 한 번 두는 "미저장 레시피는 3일 후 사라져요 / 저장" 스낵바(12/8 이준호 결정).
  * 저장하지 않은 생성 결과 화면(p4.1.3)을 떠나면(useUnsavedLeaveNotice) 도착한 화면 아래에 5초 동안 띄운다.
+ * 저장·저장 취소 요청 중에 떠났으면 그 요청이 끝날 때까지 기다렸다가, 최종적으로 저장되지 않았을 때(저장 실패·취소 성공)만 띄운다.
+ * 결과 화면은 떠나면서 사라지므로 요청이 끝난 뒤의 판단은 떠난 뒤에도 남아 있는 이 레이아웃이 한다(PR #687 리뷰).
  * "저장"을 누르면 그 자리에서 저장(API 34)하고 결과를 토스트로 알린다. 화면을 옮겨도 저장 요청이 끊기지 않도록
  * 저장도 레이아웃에 붙어 있는 이 컴포넌트가 부른다.
  */
@@ -39,16 +44,27 @@ export function UnsavedRecipeSnackbar({
   const snackbar = useTimedToast<number>(initialRecipeId, SNACKBAR_VISIBLE_MS);
   const toast = useTimedToast<SaveResultToast>();
   const saveMutation = useSaveRecipeMutation();
+  const queryClient = useQueryClient();
   const { show: showSnackbar } = snackbar;
 
   useEffect(() => {
+    let active = true;
     const flush = () => {
       const recipeId = takeUnsavedRecipeNotice();
-      if (recipeId !== null) showSnackbar(recipeId);
+      if (recipeId === null) return;
+      void waitForRecipeSaveSettled(queryClient, recipeId).then((saved) => {
+        // 저장됐거나 상세 캐시가 없어 모르면 띄우지 않는다. /user를 벗어나 레이아웃이 사라졌어도 띄우지 않는다
+        if (!active || saved !== false || !markUnsavedRecipeNoticed(recipeId)) return;
+        showSnackbar(recipeId);
+      });
     };
     flush();
-    return subscribeUnsavedRecipeNotice(flush);
-  }, [showSnackbar]);
+    const unsubscribe = subscribeUnsavedRecipeNotice(flush);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [queryClient, showSnackbar]);
 
   const handleSave = () => {
     const recipeId = snackbar.value;

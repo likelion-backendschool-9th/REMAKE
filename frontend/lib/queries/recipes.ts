@@ -8,6 +8,7 @@
 
 import {
   type InfiniteData,
+  type MutationFilters,
   type QueryClient,
   useInfiniteQuery,
   useMutation,
@@ -325,6 +326,35 @@ export function useSavedRecipesInfiniteQuery(
   });
 }
 
+/** 저장(API 34)·저장 취소(API 35) 요청 키. 요청을 부른 화면이 사라진 뒤에도 끝났는지 찾으려고 붙인다(waitForRecipeSaveSettled) */
+const RECIPE_SAVE_MUTATION_KEY = ["recipes", "save-toggle"] as const;
+
+/**
+ * 이 레시피의 저장·저장 취소 요청(API 34·35)이 모두 끝난 뒤의 저장 여부. 진행 중인 요청이 없으면 바로 답한다.
+ * 두 요청은 성공·실패 처리에서 상세 캐시(API 30)의 saved를 고친 다음에 끝난 상태가 되므로, 끝났을 때 그 캐시를 읽는다.
+ * 요청을 부른 화면이 이미 사라졌어도 QueryClient에서 기다린다. 상세 캐시가 없으면 undefined.
+ */
+export function waitForRecipeSaveSettled(
+  queryClient: QueryClient,
+  recipeId: number,
+): Promise<boolean | undefined> {
+  const filters: MutationFilters = {
+    mutationKey: RECIPE_SAVE_MUTATION_KEY,
+    predicate: (mutation) =>
+      (mutation.state.variables as SaveRecipeVariables | undefined)?.recipeId === recipeId,
+  };
+  const readSaved = () =>
+    queryClient.getQueryData<RecipeDetailData>(recipeKeys.detail(recipeId))?.saved;
+  if (queryClient.isMutating(filters) === 0) return Promise.resolve(readSaved());
+  return new Promise((resolve) => {
+    const unsubscribe = queryClient.getMutationCache().subscribe(() => {
+      if (queryClient.isMutating(filters) > 0) return;
+      unsubscribe();
+      resolve(readSaved());
+    });
+  });
+}
+
 /**
  * 내 레시피 저장(API 34 PUT /user/saved-recipes/{recipeId}).
  * E44 recipe_saved·E62 cart_item_added는 SERVER 이벤트라 프론트에서 중복 전송하지 않는다(X-Screen은 공통 fetch가 첨부).
@@ -332,6 +362,7 @@ export function useSavedRecipesInfiniteQuery(
 export function useSaveRecipeMutation() {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: [...RECIPE_SAVE_MUTATION_KEY, "save"],
     mutationFn: async (variables: SaveRecipeVariables): Promise<SaveRecipeResponseData> =>
       unwrap(
         await api.PUT("/api/v1/user/saved-recipes/{recipeId}", {
@@ -363,6 +394,7 @@ export function useSaveRecipeMutation() {
 export function useUnsaveRecipeMutation() {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: [...RECIPE_SAVE_MUTATION_KEY, "unsave"],
     mutationFn: async (variables: UnsaveRecipeVariables) =>
       unwrap(
         await api.DELETE("/api/v1/user/saved-recipes/{recipeId}", {

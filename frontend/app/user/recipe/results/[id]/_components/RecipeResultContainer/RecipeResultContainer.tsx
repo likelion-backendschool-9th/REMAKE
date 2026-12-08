@@ -187,8 +187,9 @@ export function RecipeResultContainer({
   const saved = live
     ? (effectiveRecipe?.saved ?? false)
     : (previewSavedOverride ?? effectiveRecipe?.saved ?? false);
-  // 저장하지 않은 채 떠나면 도착한 화면에 "미저장 레시피는 3일 후 사라져요 / 저장" 스낵바(요리 완료·다시 받기는 제외)
-  useUnsavedLeaveNotice(live ? effectiveRecipe?.id : undefined, saved || isSavePending);
+  // 저장하지 않은 채 떠나면 도착한 화면에 "미저장 레시피는 3일 후 사라져요 / 저장" 스낵바(요리 완료·다시 받기는 제외).
+  // 저장·저장 취소 요청 중에 떠나면 요청이 끝난 뒤의 저장 여부로 판단한다
+  useUnsavedLeaveNotice(live ? effectiveRecipe?.id : undefined, saved, isSavePending);
   const isQuotaExhausted = effectiveRemainingCount === 0;
   const regenerateLabel =
     effectiveRemainingCount === undefined
