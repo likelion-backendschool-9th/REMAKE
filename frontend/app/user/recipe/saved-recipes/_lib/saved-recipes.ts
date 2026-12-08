@@ -64,7 +64,7 @@ export type SavedRecipeRow = {
 
 /** 저장한 레시피 목록(API 33) */
 export type SavedRecipeList = {
-  /** 전체 보기의 레시피 개수("저장한 레시피 N", 필터와 무관) */
+  /** 전체 보기의 레시피 개수("사용자 레시피 N", 필터와 무관) */
   totalCount: number;
   content: SavedRecipeRow[];
 };

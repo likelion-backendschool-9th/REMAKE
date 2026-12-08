@@ -13,8 +13,8 @@
   gap: var(--space-12);
 }
 
-/* "저장한 레시피 N": Medium 18·줄 높이 normal·text/title. 숫자는 피그마 text/primary지만 누를 수 없는 숫자라
-   상호작용 색 대신 text/body(blueprint §6) */
+/* "사용자 레시피 N": Medium 18·줄 높이 normal·text/title. 숫자는 text/primary(주조색 파랑).
+   누를 수 없는 숫자지만 사용자 결정(12/8)으로 파란색을 쓴다(blueprint §6 예외) */
 .title {
   color: var(--color-text-title);
   font: 500 1.125rem / normal var(--font-family-base);
@@ -22,7 +22,7 @@
 
 .count {
   margin-left: 0.3em;
-  color: var(--color-text-body);
+  color: var(--color-text-primary);
 }
 
 /* 제목 줄: 왼쪽 제목, 오른쪽 "레시피 필터 | 레시피 정렬"(텍스트 버튼 회색: Remake/content·text/assist) */

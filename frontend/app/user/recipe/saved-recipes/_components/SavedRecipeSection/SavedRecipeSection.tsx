@@ -71,7 +71,7 @@ type SavedRecipeSectionProps = {
 };
 
 /**
- * 레시피 탭 아래 목록(피그마 p4.1 6535-7513): 제목 줄("저장한 레시피 N" + 오른쪽 "레시피 필터 | 레시피 정렬"), 줄(제목·재료 요약·별).
+ * 레시피 탭 아래 목록(피그마 p4.1 6535-7513): 제목 줄("사용자 레시피 N" + 오른쪽 "레시피 필터 | 레시피 정렬"), 줄(제목·재료 요약·별).
  * 필터 시트(6536-7679): 전체(기본)·즐겨찾기·공유한 글·저장하지 않은 글. 정렬 시트(6536-7819): 최신 저장순(기본)·오래된 순.
  * 기본값(전체·최신 저장순)이 아닌 값을 고르면 제목 줄 아래에 칩 줄이 생긴다(6536-8414). 칩 줄에는 정렬 칩이 늘 먼저 있고,
  * 필터가 전체가 아니면 필터 칩이 뒤에 붙는다. 칩을 누르면 그 시트가 다시 열린다(12/7 2차 테스트 반영).
@@ -187,7 +187,7 @@ export function SavedRecipeSection({
         <div className={styles.header}>
           <div className={styles.heading}>
             <h2 id="saved-recipes-title" className={styles.title}>
-              저장한 레시피
+              사용자 레시피
               {list !== undefined && <span className={styles.count}>{list.totalCount}</span>}
             </h2>
             <div className={styles.controls}>
