@@ -82,7 +82,7 @@ v3에서 사라진 것: 닉네임·작성자 표시, 사진 여러 장, 공유 �
 
 ### 작성자 삭제 구현 상태 (#230 확정 / #296·#297 BE 구현)
 
-위 2026-11-24 메모는 당시 이력이에요. 현재 TOP 3·랭킹·저장/취소·주간 확정과 #296의 본인 목록·삭제 API·canDelete·DELETED·사진 정리 큐를 구현했어요. 본인 목록 필드는 id/title/imageUrl/status/sharedAt/canDelete/canEdit/editedAt. 정책 활성화 또는 정리된 HIDDEN은 제목·사진 NULL 및 두 권한 false, 비활성·미정리 HIDDEN만 제목·삭제 권한 유지. 공유 시각·ID 내림차순이며 page>=0·size=1~100(기본 20)이에요. 본인 DELETED 반복 삭제는 204, 타인/미존재는 404, 잘못된 입력은 400이에요. HIDDEN 상세는 정책 비활성·미정리일 때만 작성자가 읽을 수 있고 imageUrl은 null이에요. 정책 활성화 또는 정리 후 본인 GET/PATCH/DELETE는 내용 없는 403 안내이며, 타인·사진 직접 접근은 모두 404예요. SHARE-DEL의 BE 회귀는 `SharedRecipeDeletionApiTest`로, #297의 삭제/주간 확정 경합은 `WeeklyRankingDeletionSettlementTest`로 검증해요. #298은 당시 결정 이력으로 종료됐고 #328/PR #456의 화면은 병합됐어요. 공개 글 실제 DELETE/PATCH FE 요청 연결은 #299 후속이에요.
+위 2026-11-24 메모는 당시 이력이에요. 현재 TOP 3·랭킹·저장/취소·주간 확정과 #296의 본인 목록·삭제 API·canDelete·DELETED·사진 정리 큐를 구현했어요. 본인 목록 필드는 id/recipeId/title/imageUrl/ingredientSummary/extraIngredientCount/status/sharedAt/canDelete/canEdit/editedAt/favorite. 재료 요약은 원본 레시피 재료 앞 3개 이름과 나머지 수(3개 이하면 0, #701). 숨김 정책이 막는 HIDDEN(정책 켜짐 + 시행일 2027-01-01 이후, 또는 정리된 글)은 제목·사진·재료 요약 NULL 및 두 권한 false, 그 밖의 HIDDEN(시행일 전·정책 꺼짐이고 정리 전)은 제목·재료 요약·삭제 권한 유지. 공유 시각·ID 내림차순이며 page>=0·size=1~100(기본 20)이에요. 본인 DELETED 반복 삭제는 204, 타인/미존재는 404, 잘못된 입력은 400이에요. HIDDEN 상세는 정책 비활성·미정리일 때만 작성자가 읽을 수 있고 imageUrl은 null이에요. 정책 활성화 또는 정리 후 본인 GET/PATCH/DELETE는 내용 없는 403 안내이며, 타인·사진 직접 접근은 모두 404예요. SHARE-DEL의 BE 회귀는 `SharedRecipeDeletionApiTest`로, #297의 삭제/주간 확정 경합은 `WeeklyRankingDeletionSettlementTest`로 검증해요. #298은 당시 결정 이력으로 종료됐고 #328/PR #456의 화면은 병합됐어요. 공개 글 실제 DELETE/PATCH FE 요청 연결은 #299 후속이에요.
 
 ### 공유 작성 (p4.1.1.1 · API 51 · 사진)
 
@@ -196,7 +196,7 @@ v3에서 사라진 것: 닉네임·작성자 표시, 사진 여러 장, 공유 �
 
 | ID | 대상 | 전제·행동 | 확정 기대 결과 | 방법 | 연결 |
 | --- | --- | --- | --- | --- | --- |
-| SHARE-DEL-01 | 내 공유 글 목록 | 로그인 사용자의 공개·숨김·삭제 글 및 타인 글 준비, GET /user/shared-recipes/mine | 본인 VISIBLE/HIDDEN만 공통 페이지 응답에 포함. DELETED·타인 글 제외. 필드는 id/title/imageUrl/status/sharedAt/canDelete/canEdit/editedAt. 정책 활성화 또는 정리된 HIDDEN은 제목·사진 NULL 및 두 권한 false, 비활성·미정리 HIDDEN만 제목·삭제 권한 유지. 공유 시각·ID 내림차순, 공통 페이지 응답 | A, D | #296 |
+| SHARE-DEL-01 | 내 공유 글 목록 | 로그인 사용자의 공개·숨김·삭제 글 및 타인 글 준비, GET /user/shared-recipes/mine | 본인 VISIBLE/HIDDEN만 공통 페이지 응답에 포함. DELETED·타인 글 제외. 필드는 id/recipeId/title/imageUrl/ingredientSummary/extraIngredientCount/status/sharedAt/canDelete/canEdit/editedAt/favorite. 재료 요약은 원본 레시피 재료 앞 3개 이름과 나머지 수(3개 이하면 0, #701). 숨김 정책이 막는 HIDDEN(정책 켜짐 + 시행일 2027-01-01 이후, 또는 정리된 글)은 제목·사진·재료 요약 NULL 및 두 권한 false, 그 밖의 HIDDEN(시행일 전·정책 꺼짐이고 정리 전)은 제목·재료 요약·삭제 권한 유지. 공유 시각·ID 내림차순, 공통 페이지 응답 | A, D | #296 |
 | SHARE-DEL-02 | 화면·상세 | 공개 목록/TOP 3 또는 레시피 탭 저장 목록 필터 "공유한 글"(#323, #674) → 상세 ⋮; 별도 내 공유 글 화면 없음 | 본인만 ‘공유 글 삭제’ 메뉴, canDelete는 작성자 판정과 일치. 본인 숨김 글은 정책 활성화 또는 정리 후 내용 없는 안내만 표시하고 수정·삭제 조작 없음. 정책 비활성·미정리 시에만 과거 상세/삭제 계약 유지. 타인은 404. 작성자 식별정보를 타인에게 노출하지 않음 | A, E | #296, #298, #328, #299 |
 | SHARE-DEL-03 | 확인·삭제 | 본인 공개 글 삭제 및 숨김 글 직접 DELETE 요청 | 정한 확인 모달 표시, 공개 글 DELETE 성공 204·본문 없음. 숨김은 정책 활성화 또는 정리 후 안내용 403, 비활성·미정리일 때만 기존 204. ‘삭제 하기’ 저장 취소 기능과 독립 | A, E, D | #230, #296, #299 |
 | SHARE-DEL-04 | 권한 | 타인 글·없는 ID 삭제, 로그인 없이 요청 | 서버 권한 검사. 타인·없는 글은 기존 소유자 범위 404 원칙, 비로그인은 401. 상태·사진·연관 데이터 변경 없음. 코드는 SHARED_RECIPE_NOT_FOUND(404), INVALID_INPUT(400) | A, D | #296 |
