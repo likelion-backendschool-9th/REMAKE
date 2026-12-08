@@ -11,6 +11,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import com.remake.share.application.port.out.ManageSharedRecipePort;
+import com.remake.share.domain.MySharedRecipeSort;
 import com.remake.share.domain.SharedRecipe;
 import lombok.RequiredArgsConstructor;
 
@@ -20,11 +21,14 @@ class SharedRecipeManagementPersistenceAdapter implements ManageSharedRecipePort
 	private final JdbcTemplate jdbc;
 
 	@Override
-	public Page<SharedRecipe> loadMine(Long userId, int page, int size) {
+	public Page<SharedRecipe> loadMine(Long userId, MySharedRecipeSort sort, int page, int size) {
 		String from = " FROM shared_recipes p JOIN recipes r ON r.id = p.recipe_id WHERE r.user_id = ? AND p.status IN ('VISIBLE', 'HIDDEN')";
 		Long count = jdbc.queryForObject("SELECT count(*)" + from, Long.class, userId);
+		String order = sort == MySharedRecipeSort.SHARED_ASC
+				? " ORDER BY p.created_at ASC, p.id ASC"
+				: " ORDER BY p.created_at DESC, p.id DESC";
 		List<SharedRecipe> rows = jdbc.query("SELECT p.*" + from
-				+ " ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?", (rs, n) -> row(rs), userId, size, (long) page * size);
+				+ order + " LIMIT ? OFFSET ?", (rs, n) -> row(rs), userId, size, (long) page * size);
 		return new PageImpl<>(rows, PageRequest.of(page, size), count);
 	}
 

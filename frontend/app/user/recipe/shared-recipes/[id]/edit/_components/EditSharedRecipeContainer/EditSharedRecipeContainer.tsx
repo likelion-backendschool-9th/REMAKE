@@ -53,7 +53,7 @@ type EditSharedRecipeContainerProps = {
   /** 처음부터 제목 칸에 포커스. 미리보기용 */
   initialTitleFocused?: boolean;
   /**
-   * "수정 하기"를 눌렀을 때. 미리보기용. 실제 라우트는 PATCH API를 쓴다.
+   * "수정하기"를 눌렀을 때. 미리보기용. 실제 라우트는 PATCH API를 쓴다.
    * image는 새로 고른 사진을 공유 작성과 같이 전처리한 파일이고, 기존 사진을 그대로 두면 null이다.
    */
   onSubmit?: (value: { title: string; image: File | null }) => void;
@@ -61,7 +61,7 @@ type EditSharedRecipeContainerProps = {
 
 /**
  * p4.1.4.2.1 내 공유 레시피 수정. 헤더 "레시피 수정하기"(피그마 6078:5140, #328), 사진(탭해서 바꾸기), 레시피 제목(필수),
- * 레시피 내용(읽기 전용), 아래 "수정 하기"(사진과 제목이 있어야 켜짐).
+ * 레시피 내용(읽기 전용), 아래 "수정하기"(사진과 제목이 있어야 켜짐).
  * 수정 권한이 있는 작성자만 연다(canEdit). 제목·사진만 고치고 재료·단계는 그대로다.
  * 새 사진은 공유 작성과 같은 전처리(processSharedPhoto: HEIC 변환, 축소·압축 뒤 JPEG·PNG·WebP 5MiB 이하)를 거친다.
  */
@@ -316,7 +316,7 @@ function EditSharedRecipeForm({
 
       <BottomBar className={styles.bottom}>
         <Button disabled={!canSubmit} onClick={() => void handleSubmit(handleEdit)()}>
-          {isSubmitting ? "수정 중…" : "수정 하기"}
+          {isSubmitting ? "수정 중…" : "수정하기"}
         </Button>
       </BottomBar>
       <div className={styles.toastArea} role="status" aria-live="polite">

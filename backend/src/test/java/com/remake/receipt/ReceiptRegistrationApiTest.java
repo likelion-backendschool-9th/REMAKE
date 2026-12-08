@@ -829,6 +829,9 @@ class ReceiptRegistrationApiTest extends IntegrationTestSupport {
 		assertThat(imageUrlOf("양파", 1)).isEqualTo("/images/ingredients/onion-v2.png");
 		// 사전에 이미지가 없으면 스냅샷도 없고 응답은 카테고리 이미지로 대체한다.
 		assertThat(imageUrlOf("우유", 0)).isNull();
+		// 같은 소비기한이면 목록에서 한 줄로 묶이므로(#614) 두 번째 양파의 소비기한을 하루 미뤄 따로 보이게 한다.
+		jdbcTemplate.update("UPDATE ingredients SET expiration_date = expiration_date + 1 WHERE id = "
+				+ "(SELECT max(id) FROM ingredients WHERE name = '양파')");
 		mockMvc.perform(get("/api/v1/user/ingredients").cookie(accessToken(userId)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.items[?(@.name == '양파')].imageUrl").value(

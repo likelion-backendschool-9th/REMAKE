@@ -9,7 +9,7 @@ import { BottomSheet } from "@/components/BottomSheet/BottomSheet";
 import { Button } from "@/components/Button/Button";
 import { Chip } from "@/components/Chip/Chip";
 import { TextField } from "@/components/TextField/TextField";
-import { formatAmount, FRIDGE_UNITS, type FridgeUnit } from "@/lib/ingredients";
+import { formatAmountConversion, FRIDGE_UNITS, type FridgeUnit } from "@/lib/ingredients";
 
 import { type AmountForm, amountSchemaWithMax, toAmountInput } from "./amount-input";
 
@@ -38,7 +38,7 @@ type IngredientAmountSheetProps = {
 const UNIT_CODES = Object.keys(FRIDGE_UNITS) as FridgeUnit[];
 
 /** 입력칸 아래 "•" 안내(피그마 p2.1-재료 수정-수량 변경 6450:8988, p3.3.1-재료 수정-바텀 시트 6367:5317) */
-const AMOUNT_NOTE = "재료 무게는 포장 단위가 아닌 g, ml로 치환됩니다";
+const AMOUNT_NOTE = "재료 무게는 포장 단위가 아닌 g, ml로 치환돼요";
 
 /** 영수증에서 무게·용량을 못 읽어 직접 받을 때, 서버 단위에 맞춰 구매한 전체 양을 쓰라고 알린다(#608) */
 const PURCHASE_TOTAL_NOTES: Partial<Record<FridgeUnit, string>> = {
@@ -68,11 +68,13 @@ export function IngredientAmountSheet({
 }: IngredientAmountSheetProps) {
   const formId = useId();
   const notesId = useId();
+  const shownAmountId = useId();
   const [selectedUnit, setSelectedUnit] = useState(unit);
   const unitLabel = FRIDGE_UNITS[selectedUnit].label;
-  // 상한은 시트가 열려 있는 동안 바뀌지 않는다(상한이 있는 냉장고 재료 수정은 단위 칩이 없음)
+  // 상한은 시트가 열려 있는 동안 바뀌지 않는다(상한이 있는 냉장고 재료 수정은 단위 칩이 없음).
+  // 오류 문구의 상한은 입력칸과 같은 단위로 쓴다(1500g을 받는 칸에 "1.5kg까지"라고 하지 않게)
   const [schema] = useState(() =>
-    amountSchemaWithMax(max, max === undefined ? "" : formatAmount(max, unit)),
+    amountSchemaWithMax(max, max === undefined ? "" : `${max}${FRIDGE_UNITS[unit].label}`),
   );
   const { register, handleSubmit, control, setValue } = useForm<AmountForm>({
     resolver: zodResolver(schema),
@@ -90,6 +92,9 @@ export function IngredientAmountSheet({
     setValue("value", "");
   };
   const notes = purchaseTotalNote ? [purchaseTotalNote, AMOUNT_NOTE] : [AMOUNT_NOTE];
+  // 1000 이상인 g·ml은 다른 화면에서 kg·L로 보이므로 입력칸 아래에 미리 바꿔 보인다(1500g → "= 1.5kg", 사용자 결정 12/7)
+  const shownAmount = shownError ? undefined : formatAmountConversion(value, selectedUnit);
+  const describedBy = [shownAmount && shownAmountId, notesId].filter(Boolean).join(" ");
 
   return (
     <BottomSheet
@@ -127,11 +132,16 @@ export function IngredientAmountSheet({
           autoComplete="off"
           clearable={false}
           unit={unitLabel}
-          // "•" 안내는 입력칸 아래 목록으로 따로 그리므로 설명으로 연결한다(오류가 있으면 오류가 설명)
-          {...(!shownError ? { "aria-describedby": notesId } : {})}
+          // 바꿔 보인 양과 "•" 안내는 입력칸 아래에 따로 그리므로 설명으로 연결한다(오류가 있으면 오류가 설명)
+          {...(!shownError ? { "aria-describedby": describedBy } : {})}
           errorMessage={shownError}
           data-autofocus
         />
+        {shownAmount && (
+          <p id={shownAmountId} className={styles.shownAmount}>
+            {shownAmount}
+          </p>
+        )}
         {!shownError && (
           <ul id={notesId} className={styles.notes}>
             {notes.map((note) => (

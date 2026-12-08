@@ -1,4 +1,4 @@
-import { type InputHTMLAttributes, useId } from "react";
+import { type InputHTMLAttributes, type Ref, useId } from "react";
 
 import { InfoCircleIcon } from "@solar-icons/react/linear";
 
@@ -8,6 +8,8 @@ import { cx } from "@/lib/cx";
 import styles from "./TextField.module.css";
 
 type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "className"> & {
+  /** 입력칸 요소(React 19는 ref를 일반 prop으로 넘긴다). register()를 펼치지 않고 값을 직접 다루는 칸이 넘긴다 */
+  ref?: Ref<HTMLInputElement>;
   /** 입력칸 위 라벨. 없으면 aria-label을 꼭 넘긴다. */
   label?: string;
   /** 입력칸 아래 도움말 */

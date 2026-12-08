@@ -14,6 +14,7 @@ import jakarta.persistence.LockModeType;
 import com.remake.ingredient.domain.ExpiredIngredient;
 import com.remake.ingredient.domain.ExpiredIngredientCount;
 import com.remake.ingredient.domain.ExpiringIngredient;
+import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.ingredient.domain.StorageLocation;
 
 /**
@@ -45,14 +46,47 @@ interface IngredientJpaRepository extends JpaRepository<IngredientJpaEntity, Lon
 	List<IngredientJpaEntity> search(@Param("userId") Long userId,
 			@Param("storage") StorageLocation storage, @Param("categoryId") Long categoryId);
 
-	@Query("select i.expirationDate from IngredientJpaEntity i where i.userId = :userId")
-	List<LocalDate> findExpirationDates(@Param("userId") Long userId);
-
+	/** 묶음 기준(#614)이 같은 재료를 잠그고 id 순으로 읽는다. 잠금은 정렬된 순서로 걸린다. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("""
-			select new com.remake.ingredient.domain.ExpiringIngredient(i.userId, i.id, i.name, i.expirationDate)
+			select i from IngredientJpaEntity i
+			where i.userId = :userId
+			  and i.name = :name
+			  and i.categoryId = :categoryId
+			  and i.storage = :storage
+			  and i.unit = :unit
+			  and i.expirationDate = :expirationDate
+			order by i.id
+			""")
+	List<IngredientJpaEntity> findGroupForUpdate(@Param("userId") Long userId, @Param("name") String name,
+			@Param("categoryId") Long categoryId, @Param("storage") StorageLocation storage,
+			@Param("unit") IngredientUnit unit, @Param("expirationDate") LocalDate expirationDate);
+
+	/** findGroupForUpdate와 같은 묶음을 잠그지 않고 읽는다 */
+	@Query("""
+			select i from IngredientJpaEntity i
+			where i.userId = :userId
+			  and i.name = :name
+			  and i.categoryId = :categoryId
+			  and i.storage = :storage
+			  and i.unit = :unit
+			  and i.expirationDate = :expirationDate
+			order by i.id
+			""")
+	List<IngredientJpaEntity> findGroup(@Param("userId") Long userId, @Param("name") String name,
+			@Param("categoryId") Long categoryId, @Param("storage") StorageLocation storage,
+			@Param("unit") IngredientUnit unit, @Param("expirationDate") LocalDate expirationDate);
+
+	/**
+	 * 임박 알림 대상. 냉장고 목록처럼 묶음 기준(#614: 이름·카테고리·보관 위치·단위·소비기한)이 같은 원본은 한 건으로 묶고,
+	 * 재료 id는 묶음 대표(가장 먼저 등록된 원본)를 쓴다. 같은 이름의 알림이 원본 수만큼 나가지 않게 한다.
+	 */
+	@Query("""
+			select new com.remake.ingredient.domain.ExpiringIngredient(i.userId, min(i.id), i.name, i.expirationDate)
 			from IngredientJpaEntity i
 			where i.expirationDate between :from and :to
-			order by i.userId, i.expirationDate, i.id
+			group by i.userId, i.name, i.categoryId, i.storage, i.unit, i.expirationDate
+			order by i.userId, i.expirationDate, min(i.id)
 			""")
 	List<ExpiringIngredient> findExpiringBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
 

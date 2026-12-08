@@ -20,7 +20,7 @@ export type AccountDeletionBody = components["schemas"]["AccountDeletionRequestB
 export const ACCOUNT_DELETION_PATH = "/user/setting/account-deletion";
 
 /** 삭제에 성공하면 로그인 화면에 띄우는 성공 토스트 문구 */
-export const ACCOUNT_DELETED_MESSAGE = "계정을 삭제했습니다";
+export const ACCOUNT_DELETED_MESSAGE = "계정을 삭제했어요";
 
 const EXPIRES_AT_KEY = "remake.deletionCodeExpiresAt";
 const API_RESPONSE_CACHE = "apis";

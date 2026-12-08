@@ -163,7 +163,7 @@ function PatternsBody({
             <p className={styles.total}>{formatWon(data.totalAmount)} 지출</p>
             {data.totalAmount === 0 ? (
               // 피그마 p3.4-소비 패턴-빈 달: 평균 비교 대신 영수증 안내
-              <p className={styles.average}>영수증을 찍어 식비를 관리 하세요</p>
+              <p className={styles.average}>영수증을 찍어 식비를 관리하세요</p>
             ) : (
               data.averageDiffAmount !== null && (
                 <p className={styles.average}>{formatPatternAverageDiff(data.averageDiffAmount)}</p>
@@ -219,7 +219,7 @@ function PatternsBody({
             </div>
           ) : items.items.length === 0 ? (
             // 피그마 p3.4-소비 패턴-빈 리스트
-            <EmptyState className={styles.empty}>해당 날짜에는 소비가 없습니다</EmptyState>
+            <EmptyState className={styles.empty}>해당 날짜에는 소비가 없어요</EmptyState>
           ) : (
             <ul className={styles.items}>
               {items.items.map((item, index) => (
@@ -262,7 +262,7 @@ function CategoryBar({ categories }: { categories: SpendingPattern["categories"]
         className={styles.bar}
         data-empty={empty || undefined}
         role="img"
-        aria-label={empty ? "이번 달 지출이 없습니다" : `카테고리별 지출 비율: ${description}`}
+        aria-label={empty ? "이번 달 지출이 없어요" : `카테고리별 지출 비율: ${description}`}
       >
         {shown.map((category) => (
           <span

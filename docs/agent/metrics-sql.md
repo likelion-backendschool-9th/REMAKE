@@ -191,7 +191,7 @@ Checked on the local DB with the 12/2 events of `tester01`: every block runs, an
 
 Why:
 
-- The /test meal-plan task is checked automatically as soon as the calendar shows a meal (#453). If the 1st-round plan is still there, a 2nd-round tester gets the check and the "평가 하기" toast (#472) before making a new plan.
+- The /test meal-plan task is checked automatically as soon as the calendar shows a meal (#453). If the 1st-round plan is still there, a 2nd-round tester gets the check and the "평가하기" toast (#472) before making a new plan.
 - The meal-plan quota is monthly, and the same receipt image is refused a second time, so without the cleanup the 2nd round would not match the 1st.
 - The rating page sends a tester who already saved all 12 scores of the current round to the "already finished" notice (#472). The server picks the round by date (round 2 from 2026-12-07), so the 2nd round starts empty without deleting anything. Set `reset_score_round` only to let testers submit a round again (e.g. 1, for scores saved while checking the accounts before the 1st round). Do not set 1 once real 1st-round results exist: they are deleted.
 

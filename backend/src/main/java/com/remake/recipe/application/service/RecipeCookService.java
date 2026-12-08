@@ -3,6 +3,7 @@ package com.remake.recipe.application.service;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,11 +23,12 @@ import com.remake.event.domain.Screen;
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.ingredient.application.port.in.ConsumeIngredientCommand;
-import com.remake.ingredient.application.port.in.ConsumeIngredientUseCase;
+import com.remake.ingredient.application.port.in.ConsumeIngredientGroupUseCase;
 import com.remake.ingredient.application.port.in.GetFridgeUseCase;
 import com.remake.ingredient.application.port.in.GetIngredientVolumeWeightUseCase;
 import com.remake.ingredient.domain.ConsumeVia;
 import com.remake.ingredient.domain.FridgeIngredient;
+import com.remake.ingredient.domain.FridgeIngredientGroup;
 import com.remake.ingredient.domain.Ingredient;
 import com.remake.ingredient.domain.IngredientLogType;
 import com.remake.mealplan.application.port.in.MarkMealSlotCookedUseCase;
@@ -42,7 +44,9 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 요리 후 재료 차감 미리보기(API 31)와 요리 완료(API 32).
- * 차감·기록·E25는 냉장고 영역의 ConsumeIngredientUseCase가 하고(이 트랜잭션에 합류), 여기서는 E49 cook_completed만 남긴다.
+ * 차감·기록·E25는 냉장고 영역의 ConsumeIngredientGroupUseCase가 하고(이 트랜잭션에 합류), 여기서는 E49 cook_completed만 남긴다.
+ * 냉장고 재료는 냉장고 목록(API 12)과 같은 묶음 단위로 다룬다(#614): ingredientId는 묶음 대표(가장 먼저 등록된 원본) id,
+ * remainingAmount는 묶음 남은 양의 합이고, 차감은 묶음의 원본을 먼저 등록된 것부터 뺀다.
  */
 @Service
 @RequiredArgsConstructor
@@ -51,7 +55,7 @@ class RecipeCookService implements CookRecipeUseCase {
 	private final GetRecipeUseCase getRecipeUseCase;
 	private final GetFridgeUseCase getFridgeUseCase;
 	private final GetIngredientVolumeWeightUseCase getIngredientVolumeWeightUseCase;
-	private final ConsumeIngredientUseCase consumeIngredientUseCase;
+	private final ConsumeIngredientGroupUseCase consumeIngredientGroupUseCase;
 	private final MarkMealSlotCookedUseCase markMealSlotCookedUseCase;
 	private final EventTracker eventTracker;
 
@@ -68,19 +72,23 @@ class RecipeCookService implements CookRecipeUseCase {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
 		Recipe recipe = getRecipeUseCase.getRecipe(userId, recipeId).recipe();
-		Set<Long> ids = new HashSet<>();
+		// 내 냉장고에 지금 있는 재료인지 먼저 본다(다른 사용자의 재료, 이미 다 써서 지운 재료). 확인 뒤 다른 요청이 먼저 다 쓰면
+		// 차감 때 INGREDIENT_NOT_FOUND가 난다(errors.md "Cook deduction pressed twice").
+		// 원본 id 어느 것이 와도 그 묶음의 대표 id로 바꿔 보고, 같은 묶음이 두 번 오면 거절한다(#614)
+		Map<Long, Long> representativeOf = new HashMap<>();
+		for (FridgeIngredientGroup group : getFridgeUseCase.getFridgeIngredientGroups(userId, null, null, null)) {
+			Long representativeId = group.representative().ingredient().id();
+			group.ingredientIds().forEach(id -> representativeOf.put(id, representativeId));
+		}
+		Set<Long> groups = new HashSet<>();
 		for (CookItem item : items) {
-			if (item.amount().signum() <= 0 || !ids.add(item.ingredientId())) {
+			if (item.amount().signum() <= 0) {
 				throw new BusinessException(ErrorCode.COOK_ITEM_INVALID);
 			}
-		}
-		// 내 냉장고에 지금 있는 재료인지 먼저 본다(다른 사용자의 재료, 이미 다 써서 지운 재료). 확인 뒤 다른 요청이 먼저 다 쓰면
-		// 차감 때 INGREDIENT_NOT_FOUND가 난다(errors.md "Cook deduction pressed twice")
-		Set<Long> mine = getFridgeUseCase.getFridgeIngredients(userId, null, null, null).stream()
-				.map(f -> f.ingredient().id())
-				.collect(Collectors.toSet());
-		if (!mine.containsAll(ids)) {
-			throw new BusinessException(ErrorCode.COOK_ITEM_INVALID);
+			Long representativeId = representativeOf.get(item.ingredientId());
+			if (representativeId == null || !groups.add(representativeId)) {
+				throw new BusinessException(ErrorCode.COOK_ITEM_INVALID);
+			}
 		}
 
 		// adjusted_count: 미리보기가 정한 양과 다르게 차감한 재료 수(미리보기가 양을 정하지 못한 재료 포함)
@@ -88,8 +96,8 @@ class RecipeCookService implements CookRecipeUseCase {
 				.filter(p -> p.amount() != null)
 				.collect(Collectors.toMap(PreviewItem::ingredientId, PreviewItem::amount));
 		long adjusted = items.stream()
-				.filter(i -> !suggested.containsKey(i.ingredientId())
-						|| suggested.get(i.ingredientId()).compareTo(i.amount()) != 0)
+				.filter(i -> !suggested.containsKey(representativeOf.get(i.ingredientId()))
+						|| suggested.get(representativeOf.get(i.ingredientId())).compareTo(i.amount()) != 0)
 				.count();
 
 		// 식단 칸을 재료보다 먼저 잠근다. 식단표 덮어쓰기 저장은 칸을 잠근 뒤 새 레시피 재료로 냉장고 재료 행을 참조하므로,
@@ -97,10 +105,10 @@ class RecipeCookService implements CookRecipeUseCase {
 		if (mealPlanSlotId != null) {
 			markMealSlotCookedUseCase.markCooked(userId, mealPlanSlotId, recipe.id());
 		}
-		// 여러 요청이 같은 재료를 잠글 때 순서가 엇갈리지 않게 id 순으로 뺀다
-		items.stream().sorted(Comparator.comparing(CookItem::ingredientId)).forEach(item ->
-				consumeIngredientUseCase.consumeIngredient(new ConsumeIngredientCommand(userId, item.ingredientId(),
-						IngredientLogType.USED, item.amount(), ConsumeVia.COOK)));
+		// 여러 요청이 같은 재료를 잠글 때 순서가 엇갈리지 않게 묶음 대표 id 순으로 뺀다(묶음 안의 원본은 id 순으로 잠근다)
+		items.stream().sorted(Comparator.comparing(item -> representativeOf.get(item.ingredientId()))).forEach(item ->
+				consumeIngredientGroupUseCase.consumeIngredientGroup(new ConsumeIngredientCommand(userId,
+						item.ingredientId(), IngredientLogType.USED, item.amount(), ConsumeVia.COOK)));
 		eventTracker.track(EventName.COOK_COMPLETED, Screen.COOK_DEDUCT, Map.of(
 				"recipe_id", recipe.id(),
 				"deducted_count", items.size(),
@@ -110,18 +118,19 @@ class RecipeCookService implements CookRecipeUseCase {
 	}
 
 	/**
-	 * 레시피 재료마다 냉장고 재료 하나와 짝짓는다. 같은 이름의 소비기한 안 냉장고 행이 여러 개면 단위를 환산할 수 있는 행을 우선 고르고
-	 * (여럿이면 소비기한이 가장 빠른 것), 환산 가능한 행이 없으면 소비기한이 가장 빠른 행을 고른다(#588).
+	 * 레시피 재료마다 냉장고 목록의 한 줄(묶음, #614)과 짝짓는다. 같은 이름의 소비기한 안 묶음이 여러 개면 단위를 환산할 수 있는 묶음을
+	 * 우선 고르고(여럿이면 소비기한이 가장 빠른 것), 환산 가능한 묶음이 없으면 소비기한이 가장 빠른 묶음을 고른다(#588).
 	 * 부피↔무게는 재료 계량 환산표(g/ml, #610)가 있으면 근사 환산한다. 같은 냉장고 재료에 두 줄이 걸리면 양을 더한다(하나라도 못 바꾸면 null).
 	 */
 	private List<PreviewItem> previewOf(Long userId, Recipe recipe) {
 		// 소비기한이 빠른 순(GetFridgeUseCase 정렬)을 유지해 이름별로 모은다. 지난 재료는 없는 것으로 본다("바로 가능"과 같음)
-		Map<String, List<FridgeIngredient>> byName = new LinkedHashMap<>();
-		for (FridgeIngredient f : getFridgeUseCase.getFridgeIngredients(userId, null, null, null)) {
-			if (f.dDay() < 0) {
+		Map<String, List<FridgeIngredientGroup>> byName = new LinkedHashMap<>();
+		for (FridgeIngredientGroup group : getFridgeUseCase.getFridgeIngredientGroups(userId, null, null, null)) {
+			if (group.representative().dDay() < 0) {
 				continue;
 			}
-			byName.computeIfAbsent(f.ingredient().name().strip(), ignored -> new ArrayList<>()).add(f);
+			byName.computeIfAbsent(group.representative().ingredient().name().strip(), ignored -> new ArrayList<>())
+					.add(group);
 		}
 		Set<String> matchedNames = recipe.ingredients().stream()
 				.filter(RecipeCookService::deductible)
@@ -137,7 +146,7 @@ class RecipeCookService implements CookRecipeUseCase {
 				continue;
 			}
 			String name = line.name().strip();
-			List<FridgeIngredient> candidates = byName.get(name);
+			List<FridgeIngredientGroup> candidates = byName.get(name);
 			if (candidates == null || candidates.isEmpty()) {
 				continue;
 			}
@@ -147,22 +156,24 @@ class RecipeCookService implements CookRecipeUseCase {
 		return items.values().stream().map(RecipeCookService::capped).toList();
 	}
 
-	private static PreviewItem toPreviewItem(List<FridgeIngredient> candidates, RecipeIngredient line,
+	private static PreviewItem toPreviewItem(List<FridgeIngredientGroup> candidates, RecipeIngredient line,
 			BigDecimal gramsPerMl) {
-		for (FridgeIngredient candidate : candidates) {
+		for (FridgeIngredientGroup group : candidates) {
+			FridgeIngredient candidate = group.representative();
 			Ingredient ingredient = candidate.ingredient();
 			Optional<ConvertedAmount> converted = UnitConversion.convertWithGramsPerMl(line.amount(), line.unit(),
 					ingredient.unit(), gramsPerMl);
 			if (converted.isPresent()) {
 				return new PreviewItem(ingredient.id(), ingredient.name(), candidate.imageUrl(),
-						converted.get().amount(), ingredient.unit(), ingredient.amount(),
+						converted.get().amount(), ingredient.unit(), group.amount(),
 						converted.get().approximate());
 			}
 		}
-		FridgeIngredient fallback = candidates.getFirst();
+		FridgeIngredientGroup group = candidates.getFirst();
+		FridgeIngredient fallback = group.representative();
 		Ingredient ingredient = fallback.ingredient();
 		return new PreviewItem(ingredient.id(), ingredient.name(), fallback.imageUrl(), null,
-				ingredient.unit(), ingredient.amount(), false);
+				ingredient.unit(), group.amount(), false);
 	}
 
 	/** 물(#158)·꼬집·약간·양 없는 재료는 차감하지 않는다(domain-rules "Units"). */

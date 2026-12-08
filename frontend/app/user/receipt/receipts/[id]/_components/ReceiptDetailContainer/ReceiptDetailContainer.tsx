@@ -214,7 +214,7 @@ export function ReceiptDetailContainer({
         onClose={() => setIsDeleteOpen(false)}
         onConfirm={handleDelete}
         title="영수증 삭제"
-        message="영수증을 삭제하시겠습니까? 삭제하면 식비·소비 패턴에서도 빠져요. 등록한 냉장고 재료는 남아요."
+        message="영수증을 삭제할까요? 삭제하면 식비·소비 패턴에서도 빠져요. 등록한 냉장고 재료는 남아요."
         cancelLabel="취소하기"
         confirmLabel="삭제하기"
         tone="danger"

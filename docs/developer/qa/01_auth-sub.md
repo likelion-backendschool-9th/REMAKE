@@ -37,7 +37,7 @@ v3에서 사라진 것: `/user/settings`, `/user/account/withdrawal/start·verif
 
 | ID | 화면·API | 전제 | 행동·입력 | 기대 결과 | 방법 | 근거 | 우선 | 연결 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AUTH-20 | onboarding_household | 첫 로그인 | 가구원 수 화면 | 입력 전에는 "다음"이 비활성. **건너뛰기 버튼이 없다**. 숫자만 들어간다. "정확한 인원 수에 따라 레시피의 정확도가 올라갑니다" 안내 | E | 확정 | P0 | #98, E12 |
+| AUTH-20 | onboarding_household | 첫 로그인 | 가구원 수 화면 | 입력 전에는 "다음"이 비활성. **건너뛰기 버튼이 없다**. 숫자만 들어간다. "정확한 인원수에 따라 레시피의 정확도가 올라가요" 안내 | E | 확정 | P0 | #98, E12 |
 | AUTH-21 | 4 | | 가구원 수 0 / 51 / 소수 / 음수 / 문자 | 400 `INVALID_INPUT`(1~50만). 경계 1·50은 성공 | A, E | 확정 | P0 | |
 | AUTH-22 | onboarding_allergy · 4 | 가구원 수 입력 완료 | 제외 재료를 0개로 "완료" | 0개여도 활성이고 204로 저장된다(`allergenCodes: []`). 두 화면 값이 **마지막에 한 번에** 저장된다 | A, E, D | 확정 | P0 | E13 |
 | AUTH-23 | 4 | | 칩 19개 중 여러 개 선택(예: 난류·우유·땅콩) | "3개의 재료 제외", 저장 뒤 `excluded_count` 3. 이벤트 `onboarding_completed`(`excluded_count`)가 한 번 | A, E, V | 확정 | P0 | E13 |
@@ -109,7 +109,7 @@ API: 57 구독 조회, 58 카드 등록 준비, 59 구독 시작, 60 해지 예�
 
 | ID | 화면·API | 전제 | 행동·입력 | 기대 결과 | 방법 | 근거 | 우선 | 연결 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| SUB-01 | subscription_manage · 57 | 일반 회원 | 설정 → 구독 하기 | `status: NONE`, `price: 9900`, `nextBillingDate`는 **오늘 구독하면 다음 결제일**(오늘 + 1달). 혜택 2개(레시피 하루 4회, 식단표 한 달 4회·7일치), 결제 약관 동의 체크 전에는 구독 버튼 비활성 | A, E | 확정 | P0 | E83 |
+| SUB-01 | subscription_manage · 57 | 일반 회원 | 설정 → 구독하기 | `status: NONE`, `price: 9900`, `nextBillingDate`는 **오늘 구독하면 다음 결제일**(오늘 + 1달). 혜택 2개(레시피 하루 4회, 식단표 한 달 4회·7일치), 결제 약관 동의 체크 전에는 구독 버튼 비활성 | A, E | 확정 | P0 | E83 |
 | SUB-02 | 57 | 오늘이 1월 31일 | 조회 | 다음 결제일이 말일 규칙을 따른다(2월 28일/29일). 날짜가 없는 달은 말일 | A | 확정 | P1 | |
 | SUB-03 | 58 | 약관 동의 후 | 구독 버튼 | 200 `{customerKey, orderName, amount: 9900}`. 프론트가 토스 SDK 카드 등록 창으로 이동. 이벤트 `subscription_checkout_started`. **시크릿 키·billingKey가 응답에 없다** | A, E, V | 확정 | P0 | E83 |
 | SUB-04 | 59 | 토스 테스트 카드 등록 완료, `authKey`·`customerKey` | 구독 시작 | 201(`status: ACTIVE`, `nextBillingDate` 오늘 + 1달). billingKey 발급 → 첫 달 9,900원 결제 → `users.plan = PREMIUM`, `subscriptions`·`subscription_payments` 행. 이벤트 `subscription_started`(`payment_amount`). 곧바로 남은 횟수가 구독 한도(레시피 4회)로 바뀐다(AI-02) | A, E, D, V | 확정 | P0 | E84 |
@@ -119,7 +119,7 @@ API: 57 구독 조회, 58 카드 등록 준비, 59 구독 시작, 60 해지 예�
 | SUB-08 | 59 | 이미 구독 중 / 해지 예약 기간 | 구독 시작 | 409 `ALREADY_SUBSCRIBED`. **해지 예약 기간에는 다시 구독할 수 없다**(끝난 뒤에는 처음처럼) | A | 확정 | P0 | 결제 약관 3항 |
 | SUB-09 | 59 | 구독 시작을 두 번 동시에(더블 클릭) | 동시 요청 | **한 번만 결제**되고 구독이 하나다(`subscriptions` 중복 없음). 두 번째는 409 | A, D | 확인 | P0 | ING-43 유형, #423 |
 | SUB-10 | 59 | 결제는 성공했으나 DB 저장 중 서버 오류(목) | 구독 시작 | 결제와 구독이 어긋나지 않는다. 저장이 실패(롤백)하면 토스 결제를 바로 취소한다. 다른 경로로 구독이 먼저 생긴 경우(유니크 위반)는 409 `ALREADY_SUBSCRIBED`. 취소도 실패하면 orderId를 에러 로그로 남겨 수동 환불 | A, D | 확정(#423) | P0 | #423 |
-| SUB-11 | 60 · subscription_manage | 구독 중 | "구독 해지 하기" | 200 `status: CANCELED`. 바로 끝나지 않고 **다음 결제일 전날까지** 구독 한도가 유지된다. 이벤트 `subscription_canceled`(`subscribed_days`). 해지 화면은 #170의 피그마 사용 결정에 따르며 상세·연동은 #169 확인 | A, E, V | 확정 / 화면 상세 확인 | P0 | E87, #170, #169 |
+| SUB-11 | 60 · subscription_manage | 구독 중 | "구독 해지하기" | 200 `status: CANCELED`. 바로 끝나지 않고 **다음 결제일 전날까지** 구독 한도가 유지된다. 이벤트 `subscription_canceled`(`subscribed_days`). 해지 화면은 #170의 피그마 사용 결정에 따르며 상세·연동은 #169 확인 | A, E, V | 확정 / 화면 상세 확인 | P0 | E87, #170, #169 |
 | SUB-12 | 60 | 이미 해지 예약 | 다시 해지 | 그대로 200(멱등), 이벤트는 한 번만 | A, V | 확정 | P1 | |
 | SUB-13 | 60 | 구독이 없음 | 해지 | 404 `SUBSCRIPTION_NOT_FOUND` | A | 확정 | P1 | |
 | SUB-14 | 정기 작업 | 다음 결제일이 오늘(또는 오늘 이전)인 구독 2건 | 새벽 작업 실행 | 같은 카드로 자동 결제하고 성공하면 한 달 늘린다(가입일 일 앵커 +1달). 이벤트 `subscription_renewed`(`payment_amount`·`renewal_count`). 한 건 예외가 다른 구독을 막지 않는다 | B, D, V | 확정 | P0 | E86 |

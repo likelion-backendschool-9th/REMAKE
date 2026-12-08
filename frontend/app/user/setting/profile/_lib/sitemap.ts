@@ -63,7 +63,7 @@ export const SITEMAP: readonly SitemapEntry[] = [
     title: "안내",
     links: [
       { label: "이용약관", href: TERMS_OF_SERVICE_PATH },
-      { label: "개인정보처리방침", href: PRIVACY_POLICY_PATH },
+      { label: "개인정보 처리방침", href: PRIVACY_POLICY_PATH },
     ],
   },
 ];

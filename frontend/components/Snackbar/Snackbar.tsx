@@ -8,7 +8,7 @@ import styles from "./Snackbar.module.css";
 export const SNACKBAR_VISIBLE_MS = 5000;
 
 type SnackbarProps = {
-  /** 오른쪽 글자 버튼(text/primary). 예: { label: "구독 하기", onClick } */
+  /** 오른쪽 글자 버튼(text/primary). 예: { label: "구독하기", onClick } */
   action?: { label: string; onClick: () => void };
   /** true면 아래로 내려가며 사라지는 애니메이션. 다 사라진 뒤 지우는 건 쓰는 쪽(useTimedToast)이 한다 */
   isLeaving?: boolean;

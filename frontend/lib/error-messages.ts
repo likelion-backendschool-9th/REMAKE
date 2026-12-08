@@ -25,7 +25,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   OAUTH_FAILED: "로그인에 실패했어요. 다시 시도해 주세요",
   OAUTH_PROVIDER_UNSUPPORTED: "지원하지 않는 로그인 방식이에요",
   REFRESH_TOKEN_INVALID: "로그인 시간이 만료됐어요. 다시 로그인해 주세요",
-  ACCOUNT_SUSPENDED: "이용이 제한된 계정입니다",
+  ACCOUNT_SUSPENDED: "이용이 제한된 계정이에요",
   REAUTH_ACCOUNT_MISMATCH: "지금 로그인한 계정으로 다시 인증해 주세요",
   ACCOUNT_EMAIL_MISSING: "인증번호를 보낼 이메일이 없어요",
   DELETION_CODE_INVALID: "인증번호가 맞지 않아요",
@@ -72,7 +72,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   MEAL_PLAN_OVERLAP: "이미 식단이 있는 날짜가 있어요. 덮어쓸까요?",
   PAST_DATE_NOT_ALLOWED: "지난 날짜는 바꿀 수 없어요",
   SLOT_NOT_FOUND: "식단을 찾을 수 없어요",
-  MEAL_PLAN_IN_PROGRESS: "식단표를 만들고 있어요. 완성되면 알림을 보내드려요",
+  MEAL_PLAN_IN_PROGRESS: "식단표를 만들고 있어요. 완성되면 알림을 보내 드려요",
 
   // 공유·장바구니
   CART_ITEM_NOT_FOUND: "이미 삭제된 항목이에요",

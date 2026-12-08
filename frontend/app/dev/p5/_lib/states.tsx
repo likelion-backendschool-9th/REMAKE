@@ -76,7 +76,7 @@ export const P5_STATES: PreviewState[] = [
     render: () => (
       <MealPlanContainer
         {...BASE}
-        initialToast={{ variant: "error", message: "레시피 교체에 실패했습니다" }}
+        initialToast={{ variant: "error", message: "레시피 교체에 실패했어요" }}
       />
     ),
   },
@@ -87,7 +87,7 @@ export const P5_STATES: PreviewState[] = [
     render: () => (
       <MealPlanContainer
         {...BASE}
-        initialToast={{ variant: "error", message: "재료가 부족해 레시피를 변경에 실패했어요" }}
+        initialToast={{ variant: "error", message: "재료가 부족해 레시피 변경에 실패했어요" }}
       />
     ),
   },
