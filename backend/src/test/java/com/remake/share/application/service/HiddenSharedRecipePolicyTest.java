@@ -22,8 +22,8 @@ import com.remake.share.domain.MySharedRecipeSort;
 import com.remake.share.domain.SharedRecipe;
 import com.remake.recipe.domain.Recipe;
 import com.remake.recipe.application.port.in.GetRecipeForSharingUseCase;
-import com.remake.recipe.application.port.in.GetRecipeListItemsUseCase;
-import com.remake.recipe.application.port.in.RecipeListItem;
+import com.remake.recipe.application.port.in.GetRecipeIngredientSummariesUseCase;
+import com.remake.recipe.domain.IngredientSummary;
 import com.remake.recipe.application.port.in.GetRecipeSaveStateUseCase;
 import com.remake.recipe.application.port.in.GetSavedRecipesUseCase;
 import com.remake.ingredient.application.port.in.GetFridgeUseCase;
@@ -81,12 +81,12 @@ class HiddenSharedRecipePolicyTest {
 		var cleanup = mock(SharedRecipePhotoDeletionService.class);
 		var sanctions = mock(CheckUserSanctionUseCase.class);
 		var savedRecipes = mock(GetSavedRecipesUseCase.class);
-		var listItems = mock(GetRecipeListItemsUseCase.class);
-		when(listItems.getListItems(1L, List.of(20L)))
-				.thenReturn(Map.of(20L, new RecipeListItem(20L, "원본", "양파 · 당근 · 감자", 2, false)));
+		var summaries = mock(GetRecipeIngredientSummariesUseCase.class);
+		when(summaries.getOwnIngredientSummaries(1L, List.of(20L)))
+				.thenReturn(Map.of(20L, new IngredientSummary("양파 · 당근 · 감자", 2)));
 		var clockBefore = Clock.fixed(LocalDate.of(2026, 12, 2).atStartOfDay(KST).toInstant(), KST);
 		var before = new SharedRecipeManagementService(posts, pending, cleanup, clockBefore,
-				policy(true, RESTRICTIONS_ON, clockBefore), sanctions, savedRecipes, listItems)
+				policy(true, RESTRICTIONS_ON, clockBefore), sanctions, savedRecipes, summaries)
 				.getMine(1L, 0, 20).content().getFirst();
 		assertThat(before.title()).isEqualTo("비공개 제목"); assertThat(before.canDelete()).isTrue();
 		assertThat(before.canEdit()).isFalse();
@@ -95,7 +95,7 @@ class HiddenSharedRecipePolicyTest {
 		assertThat(before.extraIngredientCount()).isEqualTo(2);
 		var clockAfter = Clock.fixed(LocalDate.of(2027, 6, 1).atStartOfDay(KST).toInstant(), KST);
 		var after = new SharedRecipeManagementService(posts, pending, cleanup, clockAfter,
-				policy(true, RESTRICTIONS_ON, clockAfter), sanctions, savedRecipes, listItems)
+				policy(true, RESTRICTIONS_ON, clockAfter), sanctions, savedRecipes, summaries)
 				.getMine(1L, 0, 20).content().getFirst();
 		assertThat(after.title()).isNull(); assertThat(after.imageUrl()).isNull();
 		assertThat(after.canDelete()).isFalse(); assertThat(after.canEdit()).isFalse();
