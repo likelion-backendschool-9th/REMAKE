@@ -32,11 +32,9 @@ import com.remake.mealplan.domain.MealPlan;
 import com.remake.mealplan.domain.MealPlanCoreIngredients;
 import com.remake.mealplan.domain.MealPlanMainAssignment;
 import com.remake.mealplan.domain.MealPlanMainPortion;
-import com.remake.mealplan.domain.MealPlanPurposeAmounts;
 import com.remake.mealplan.domain.MealPlanSlot;
 import com.remake.mealplan.domain.MealPlanStatus;
 import com.remake.mealplan.domain.MealPlanTrimmer;
-import com.remake.mealplan.domain.MealPurpose;
 import com.remake.mealplan.domain.MealSchedule;
 import com.remake.mealplan.domain.MealSlotKey;
 import com.remake.mealplan.domain.MealType;
@@ -212,7 +210,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 				referenceRecipeFinder.find(available, AllergenIngredients.of(excludedAllergens), plan.id()),
 				mainAssignment);
 		TrimmedPlan chosen = trim(schedule, generateWithRetry(job, schedule, aiRequest), fridge, ledger,
-				plan.servings(), job.mealPlanId(), mainAssignment, plan.purpose());
+				plan.servings(), job.mealPlanId(), mainAssignment);
 		if (shouldRetryShort(job, chosen)) {
 			chosen = longerAfterShortRetry(job, schedule, aiRequest, fridge, ledger, chosen);
 		}
@@ -242,15 +240,12 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 	 * 시제품에서 AI가 배정량보다 조금 더 써서(두부 0.6 → 0.7모) 같은 주재료를 받은 다음 칸이 모자랐다.
 	 */
 	private static TrimmedPlan trim(MealSchedule schedule, List<GeneratedMealSlot> checked, List<FridgeStock> fridge,
-			StockLedger ledger, int servings, Long mealPlanId, MealPlanMainAssignment.Result mainAssignment,
-			MealPurpose purpose) {
+			StockLedger ledger, int servings, Long mealPlanId, MealPlanMainAssignment.Result mainAssignment) {
 		Map<Long, FridgeStock> fridgeById = fridge.stream()
 				.collect(Collectors.toMap(FridgeStock::ingredientId, Function.identity(), (first, second) -> first));
 		List<GeneratedMealSlot> normalized = checked.stream()
 				.map(slot -> MealPlanStockReader.normalizeFridgeLinks(slot, fridge, servings))
 				.map(slot -> slot.withIngredients(mainAssignment.limitMain(slot.key(), slot.ingredients(), fridgeById)))
-				// 목적별 양(D7): 가벼운 식단은 쌀 줄을 1인분 50g으로
-				.map(slot -> slot.withIngredients(MealPlanPurposeAmounts.limit(purpose, servings, slot.ingredients())))
 				.toList();
 		List<GeneratedMealSlot> generated = skipIncompleteSlots(normalized, fridge, servings, mealPlanId);
 		TrimResult trim = MealPlanTrimmer.trim(schedule,
@@ -328,7 +323,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 		try {
 			TrimmedPlan second = trim(schedule,
 					check(schedule, aiRequest, generateMealPlanAiPort.generateOnce(aiRequest), job.mealPlanId()), fridge,
-					ledger, aiRequest.servings(), job.mealPlanId(), aiRequest.mainAssignment(), aiRequest.purpose());
+					ledger, aiRequest.servings(), job.mealPlanId(), aiRequest.mainAssignment());
 			int secondDays = second.trim().generatedDays();
 			log.info("식단표 다시 만들기 결과 mealPlanId={} days={}→{}", job.mealPlanId(), firstDays, secondDays);
 			return secondDays > firstDays ? second : first;

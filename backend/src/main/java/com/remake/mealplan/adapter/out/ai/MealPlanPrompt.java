@@ -5,7 +5,6 @@ import java.util.Arrays;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.mealplan.domain.MealPlanCoreIngredients;
 import com.remake.mealplan.domain.MealPlanMainPortion;
-import com.remake.mealplan.domain.MealPlanPurposeAmounts;
 import com.remake.mealplan.domain.MealPurpose;
 import com.remake.recipe.domain.RecipeUnit;
 
@@ -41,6 +40,11 @@ final class MealPlanPrompt {
 	static final int DIET_OIL_TBSP_PER_SERVING = 1;
 	/** 다이어트: 1인분 설탕·물엿(작은술 안팎) */
 	static final int DIET_SUGAR_TSP_PER_SERVING = 1;
+	/**
+	 * 다이어트: 밥 1인분 쌀(g). 쌀 0.3컵(60ml × 0.8g/ml ≈ 48g)을 반올림한 값. 지시만 한다.
+	 * PR #665 리뷰(A5): 서버가 쌀 줄만 줄이면 AI가 쌀 양에 맞춰 정한 물(재료 줄과 조리 단계 모두)과 비율이 깨져서 줄이지 않는다.
+	 */
+	static final int DIET_RICE_G_PER_SERVING = 50;
 	/**
 	 * 간편: 조리 시간(분, 되도록). 12-07 정밀 분석 D7: 20분·5단계·6가지는 모든 목적이 이미 90% 넘게 지켜(아침 15분, 끼니당 냉장고 재료
 	 * 2~3가지 같은 공통 규칙 때문) 간편을 골라도 결과가 같았다. 공통 기준보다 좁게 둔다.
@@ -224,7 +228,7 @@ final class MealPlanPrompt {
 			  냉장고에 없으면 냉장고에 없는 재료로 넣어도 되고, 그래도 어려우면 빼도 된다.
 			- 굽기·찌기·데치기·무침을 권하고 튀김·전은 피한다. 튀김에 어울리는 재료뿐이면 굽기로 바꾼다.
 			- 기름은 1인분에 %d큰술 안팎, 설탕·물엿은 1인분에 %d작은술 안팎으로 적게 쓴다.
-			- 밥은 1인분 쌀 %sG로 한다(servings인분이면 그 곱). 서버가 이보다 많은 쌀은 이 양으로 줄인다.""";
+			- 밥은 1인분 쌀 %dG로 한다(servings인분이면 그 곱). 밥·죽의 물 양도 이 쌀 양에 맞춘다.""";
 
 	private static final String HIGH_PROTEIN = """
 			단백질 재료 중심 식단.
@@ -291,7 +295,7 @@ final class MealPlanPrompt {
 		return switch (purpose) {
 			case BALANCED -> BALANCED;
 			case DIET -> DIET.formatted(DIET_OIL_TBSP_PER_SERVING, DIET_SUGAR_TSP_PER_SERVING,
-					MealPlanPurposeAmounts.DIET_RICE_G_PER_SERVING.toPlainString());
+					DIET_RICE_G_PER_SERVING);
 			case HIGH_PROTEIN -> HIGH_PROTEIN;
 			case SIMPLE -> SIMPLE.formatted(SIMPLE_COOK_MINUTES, SIMPLE_MAX_STEPS, SIMPLE_MAX_INGREDIENTS);
 			case SAVING -> SAVING.formatted(SAVING_PURCHASE_PER_MEAL, SAVING_PURCHASE_KINDS);
