@@ -1135,6 +1135,7 @@ These values appear on screens but have no column. They are computed from the so
 | Screen | Value | Source |
 | --- | --- | --- |
 | p2 fridge | N ingredients, danger/soon/ok counts, D-day badge | `ingredients.expiration_date` |
+| p2 fridge | One list row for the same ingredient and expiry, its summed amount (#614) | `ingredients` rows grouped by `user_id`, `name`, `category_id`, `storage`, `unit`, `expiration_date`; rows are not merged |
 | p3 receipts | Month total, week totals, per-receipt amount and "N food items" | Sum and count of `receipt_items.price` (by `receipts.purchased_on`) |
 | p3 receipts | "N won more than my average" | Compare with the average monthly total of the last 6 months |
 | p3.4 consumption pattern | This month's spending, vs average, category share, per-day amount and items | `receipt_items` + ingredients added without a receipt (`ingredients.receipt_item_id` empty and `price` set, by registration date). An empty price means fridge-only |

@@ -123,6 +123,7 @@ export function EditIngredientContainer({
       live={live}
       unitFollowsName={query.data?.unitFollowsName}
       amountEditable={query.data?.amountEditable}
+      groupSize={query.data?.ingredientIds.length}
       {...rest}
     />
   );
@@ -153,6 +154,7 @@ function EditIngredientBody({
   live = false,
   unitFollowsName,
   amountEditable,
+  groupSize = 1,
   ingredient,
   initialDraft,
   initialSheet = null,
@@ -163,8 +165,14 @@ function EditIngredientBody({
   unitFollowsName?: boolean;
   /** 처음 등록량까지 고칠 수 있는지(API 13). false면 사용·폐기 기록이 있어 남은 양을 줄이는 것만 된다(#609) */
   amountEditable?: boolean;
+  /**
+   * 같은 재료·같은 소비기한으로 묶인 원본 수(API 13 ingredientIds, #614). 2개 이상이면 서버가 묶음 전체를 고치고 지운다.
+   * 가격은 넣은 것마다 달라 묶음에서는 고치지 않으므로 가격 행을 숨긴다
+   */
+  groupSize?: number;
 }) {
   const router = useRouter();
+  const grouped = groupSize > 1;
   const [draft, setDraft] = useState(() => initialDraft ?? toDraft(ingredient));
   const [isDeleteOpen, setIsDeleteOpen] = useState(initialDeleteOpen);
   // 단위 규칙(API 13 unitFollowsName). 단위 변경으로 거절되면 다시 받은 값으로 바꾼다(#607)
@@ -304,6 +312,12 @@ function EditIngredientBody({
           description={describeIngredient(ingredient)}
           className={styles.summary}
         />
+        {grouped && (
+          <p className={styles.groupNote}>
+            같은 소비기한으로 {groupSize}번 넣은 재료를 함께 고쳐요. 가격은 넣은 것마다 달라 여기서
+            고칠 수 없어요.
+          </p>
+        )}
         {/* 단위를 다시 받는 동안은 입력을 막는다(#607 리뷰) */}
         <fieldset
           className={styles.form}
@@ -317,6 +331,7 @@ function EditIngredientBody({
             resolveUnit={live ? resolveUnit : undefined}
             keepUnit={live && followsName === false}
             amountMax={amountLocked ? remainingMax : undefined}
+            hidePrice={grouped}
             onUnitError={(error) => showError(error)}
             waitForUnitOnName
             fillAmountOnUnit={false}
@@ -336,7 +351,11 @@ function EditIngredientBody({
         onClose={() => setIsDeleteOpen(false)}
         onConfirm={handleDelete}
         title="재료 삭제"
-        message={`삭제한 재료는 되돌릴 수 없어요. ${ingredient.name}을(를) 냉장고에서 삭제할까요?`}
+        message={
+          grouped
+            ? `삭제한 재료는 되돌릴 수 없어요. 같은 소비기한으로 넣은 ${ingredient.name} ${groupSize}개를 모두 냉장고에서 삭제할까요?`
+            : `삭제한 재료는 되돌릴 수 없어요. ${ingredient.name}을(를) 냉장고에서 삭제할까요?`
+        }
         confirmLabel="삭제"
         tone="danger"
       />

@@ -728,6 +728,8 @@ class IngredientApiTest extends IntegrationTestSupport {
 		assertThat(createdImageUrl(" 우유 ")).isEqualTo("/images/ingredients/milk-v2.png");
 
 		// 목록·상세는 저장된 스냅샷을 쓰고 사전의 지금 값을 읽지 않는다.
+		// 같은 소비기한이면 목록에서 한 줄로 묶이므로(#614) 두 번째 우유의 소비기한을 하루 미뤄 따로 보이게 한다.
+		jdbcTemplate.update("UPDATE ingredients SET expiration_date = expiration_date + 1 WHERE id <> ?", first);
 		mockMvc.perform(as(me, get(URL + "/" + first)))
 				.andExpect(jsonPath("$.imageUrl").value("/images/ingredients/milk-v1.png"));
 		String list = mockMvc.perform(as(me, get(URL))).andExpect(status().isOk()).andReturn().getResponse()

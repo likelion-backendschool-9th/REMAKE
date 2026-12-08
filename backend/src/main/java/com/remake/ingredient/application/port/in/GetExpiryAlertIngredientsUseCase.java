@@ -12,7 +12,7 @@ import com.remake.ingredient.domain.ExpiringIngredient;
  */
 public interface GetExpiryAlertIngredientsUseCase {
 
-	/** 임박 재료: 오늘~3일 뒤(오늘이 기한인 재료 포함). 사용자, 소비기한, 재료 번호 순 */
+	/** 임박 재료: 오늘~3일 뒤(오늘이 기한인 재료 포함). 묶음(#614)마다 한 건이고 재료 번호는 묶음 대표 id. 사용자, 소비기한, 재료 번호 순 */
 	List<ExpiringIngredient> getExpiringIngredients();
 
 	/** 만료 재료 개수: 소비기한이 오늘보다 이전. 만료 재료가 있는 사용자만, 사용자 번호 순 */

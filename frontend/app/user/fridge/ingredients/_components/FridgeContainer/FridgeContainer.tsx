@@ -100,6 +100,7 @@ function toFridgeIngredient(item: FridgeIngredientItem): FridgeIngredient {
     unit: item.unit,
     expiryStatus: item.status,
     dDay: formatDDay(item.dDay),
+    ingredientIds: item.ingredientIds,
   };
 }
 
@@ -275,8 +276,12 @@ export function FridgeContainer({
   // 목록 제목: 단계를 골랐으면 그 단계, 아니면 위험 재료 개수(피그마 p2-냉장고)
   const titleStatus = statusFilter ?? "DANGER";
   const titleCount = statusFilter ? visible.length : counts.DANGER;
+  // 묶인 줄(#614)은 원본 id 중 어느 것으로 들어와도(알림의 ?use= 등) 그 줄을 연다
   const usingIngredient =
-    (live ? visible : localIngredients).find((item) => item.id === usingId) ?? null;
+    (live ? visible : localIngredients).find(
+      (item) =>
+        item.id === usingId || (usingId !== null && !!item.ingredientIds?.includes(usingId)),
+    ) ?? null;
   const consumeMutation = useConsumeIngredientMutation();
 
   const handleUse = (kind: UseKind, amount: number) => {
