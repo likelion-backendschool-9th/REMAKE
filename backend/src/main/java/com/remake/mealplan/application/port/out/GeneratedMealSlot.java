@@ -23,11 +23,6 @@ public record GeneratedMealSlot(LocalDate date, MealType mealType, String title,
 		steps = steps == null ? List.of() : List.copyOf(steps);
 	}
 
-	/** 재료만 바꾼 칸. */
-	public GeneratedMealSlot withIngredients(List<SlotIngredient> newIngredients) {
-		return new GeneratedMealSlot(date, mealType, title, cookMinutes, tips, newIngredients, steps);
-	}
-
 	public MealSlotKey key() {
 		return new MealSlotKey(date, mealType);
 	}

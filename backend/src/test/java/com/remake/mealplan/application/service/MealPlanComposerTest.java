@@ -85,7 +85,7 @@ class MealPlanComposerTest {
 	};
 	private final MealPlanComposer composer = new MealPlanComposer(dishesPort, rulesPort,
 			new MealPlanDishCandidates(dishesPort, mock(GetReferenceSharedRecipesUseCase.class), rulesPort, false),
-			new MealPlanPurchaseUnitsResolver(unitUseCase, rulesPort), listItemsUseCase, ingredientsUseCase,
+			new MealPlanPurchaseUnitsResolver(unitUseCase), listItemsUseCase, ingredientsUseCase,
 			volumeWeightUseCase);
 
 	private static MealPlanCombinationRules rules() {

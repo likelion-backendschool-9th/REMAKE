@@ -22,15 +22,15 @@ import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase.Un
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.ingredient.domain.ResolvedIngredientUnit;
-import com.remake.mealplan.application.port.out.LoadMealPlanCombinationRulesPort;
 import com.remake.mealplan.domain.MealPlanCombinationRules;
+import com.remake.mealplan.domain.MealPlanIngredientNames;
 import com.remake.mealplan.domain.MealPlanPurchaseUnits;
 
 class MealPlanPurchaseUnitsResolverTest {
 
 	private final ResolveIngredientUnitUseCase useCase = mock(ResolveIngredientUnitUseCase.class);
-	private final LoadMealPlanCombinationRulesPort rulesPort = MealPlanPurchaseUnitsResolverTest::rules;
-	private final MealPlanPurchaseUnitsResolver resolver = new MealPlanPurchaseUnitsResolver(useCase, rulesPort);
+	private final MealPlanPurchaseUnitsResolver resolver = new MealPlanPurchaseUnitsResolver(useCase);
+	private final MealPlanIngredientNames names = new MealPlanIngredientNames(rules());
 
 	private static MealPlanCombinationRules rules() {
 		Map<String, IngredientCategoryCode> catalog = new LinkedHashMap<>();
@@ -40,7 +40,7 @@ class MealPlanPurchaseUnitsResolverTest {
 	}
 
 	@Test
-	void 이름_목록의_단위를_식단표_사전_카테고리로_한_번에_정한다() {
+	void 이름_목록의_단위를_넘겨받은_이름_규칙의_카테고리로_한_번에_정한다() {
 		List<UnitLookup> expected = List.of(new UnitLookup("대파", IngredientCategoryCode.VEGETABLE),
 				new UnitLookup("돼지고기", IngredientCategoryCode.MEAT), new UnitLookup("고수", null));
 		given(useCase.resolveUnits(expected)).willReturn(List.of(
@@ -48,7 +48,8 @@ class MealPlanPurchaseUnitsResolverTest {
 				ResolvedIngredientUnit.fromCatalog(IngredientUnit.G), ResolvedIngredientUnit.defaultUnit()));
 
 		// 빈 이름은 건너뛰고, 앞뒤 공백을 지운 같은 이름은 한 번만 묻는다
-		MealPlanPurchaseUnits units = resolver.resolve(Arrays.asList("대파", " 돼지고기 ", "대파", " ", null, "고수"));
+		MealPlanPurchaseUnits units = resolver.resolve(Arrays.asList("대파", " 돼지고기 ", "대파", " ", null, "고수"),
+				names);
 
 		assertThat(units.unitOf("대파", IngredientCategoryCode.VEGETABLE)).isEqualTo(IngredientUnit.BUNCH);
 		assertThat(units.unitOf("돼지고기", IngredientCategoryCode.MEAT)).isEqualTo(IngredientUnit.G);
@@ -61,7 +62,7 @@ class MealPlanPurchaseUnitsResolverTest {
 	void 미리_정하지_않은_이름은_그_하나만_다시_묻는다() {
 		given(useCase.resolveUnit("두부", IngredientCategoryCode.BEAN_TOFU)).willReturn(IngredientUnit.PACK);
 
-		MealPlanPurchaseUnits units = resolver.resolve(List.of());
+		MealPlanPurchaseUnits units = resolver.resolve(List.of(), names);
 
 		assertThat(units.unitOf("두부", IngredientCategoryCode.BEAN_TOFU)).isEqualTo(IngredientUnit.PACK);
 		verify(useCase, never()).resolveUnits(any());
@@ -69,7 +70,7 @@ class MealPlanPurchaseUnitsResolverTest {
 
 	@Test
 	void 이름이_없으면_재료_영역을_부르지_않는다() {
-		resolver.resolve(List.of(" "));
+		resolver.resolve(List.of(" "), names);
 
 		verifyNoInteractions(useCase);
 	}

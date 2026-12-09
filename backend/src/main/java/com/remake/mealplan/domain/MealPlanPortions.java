@@ -70,7 +70,7 @@ public final class MealPlanPortions {
 
 	/** 조금만 쓰는 것: 1인분 g(G·KG일 때만). */
 	private static final Map<String, BigDecimal> SMALL_GRAMS = Map.of("버터", bd("10"), "마늘", bd("5"), "다진마늘", bd("5"),
-			"생강", bd("3"), "깨", bd("2"), "김", bd("2"), "치즈", bd("20"), "잼", bd("15"), "마요네즈", bd("10"), "케첩", bd("15"));
+			"생강", bd("3"), "김", bd("2"), "치즈", bd("20"), "잼", bd("15"), "마요네즈", bd("10"), "케첩", bd("15"));
 
 	/** 개수 단위(EA·PACK·SHEET·PIECE) 이름별 1인분 값. */
 	private static final Map<String, BigDecimal> COUNT_VALUES = Map.ofEntries(

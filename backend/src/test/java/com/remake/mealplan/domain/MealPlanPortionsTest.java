@@ -115,7 +115,6 @@ class MealPlanPortionsTest {
 		assertAmount("치즈", IngredientUnit.G, Role.REQUIRED, BALANCED_1, "20");
 		// 양념 줄보다 먼저 본다(케첩은 양념이지만 15g)
 		assertAmount("케첩", IngredientUnit.G, Role.SIDE, BALANCED_1, "15");
-		assertAmount("참깨", IngredientUnit.G, Role.SIDE, BALANCED_1, "2");
 		// 마늘 개 → 채소 개 0.3, 치즈 장 → 그 밖 1
 		assertAmount("마늘", IngredientUnit.EA, Role.SIDE, BALANCED_1, "0.3");
 		assertAmount("치즈", IngredientUnit.SHEET, Role.REQUIRED, BALANCED_1, "1");
