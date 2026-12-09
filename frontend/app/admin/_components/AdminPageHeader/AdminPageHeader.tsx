@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import styles from "./AdminPageHeader.module.css";
+import styles from "./adminPageHeader.module.css";
 
 type AdminPageHeaderProps = {
   title: string;

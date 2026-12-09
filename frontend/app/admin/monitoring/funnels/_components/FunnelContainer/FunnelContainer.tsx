@@ -12,7 +12,7 @@ import { type AdminPeriod, DEFAULT_ADMIN_PERIOD } from "../../../../_lib/period"
 import { useAdminFunnelsQuery } from "../../../_lib/queries";
 import type { FunnelData } from "../../_lib/funnel";
 
-import styles from "./FunnelContainer.module.css";
+import styles from "./funnelContainer.module.css";
 
 type FunnelContainerProps = {
   /** 퍼널 값. 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */

@@ -17,7 +17,7 @@ import { type AdminPeriod, DEFAULT_ADMIN_PERIOD, getPeriodLabel } from "../../..
 import { useAdminDashboardQuery } from "../../../_lib/queries";
 import type { DashboardAnomaly, DashboardData, DashboardKpi } from "../../_lib/dashboard";
 
-import styles from "./DashboardContainer.module.css";
+import styles from "./dashboardContainer.module.css";
 
 type DashboardContainerProps = {
   /** 대시보드 값. 없으면 불러오는 중(a0-로딩). 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */

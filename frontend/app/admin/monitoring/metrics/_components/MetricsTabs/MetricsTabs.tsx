@@ -5,7 +5,7 @@ import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
 import { ADMIN_PATHS, type MetricsTab } from "../../../../_lib/admin-menu";
 import { METRICS_TABS } from "../../_lib/metrics";
 
-import styles from "./MetricsTabs.module.css";
+import styles from "./metricsTabs.module.css";
 
 /**
  * a3 기능별 지표 탭 8개. 탭마다 주소가 달라서 화면을 옮기는 링크(nav + aria-current)로 그린다.

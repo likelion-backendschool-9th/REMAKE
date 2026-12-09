@@ -16,7 +16,7 @@ import { MetricCard } from "../MetricCard/MetricCard";
 import { MetricChartCard } from "../MetricChartCard/MetricChartCard";
 import { MetricsTabs } from "../MetricsTabs/MetricsTabs";
 
-import styles from "./MetricsContainer.module.css";
+import styles from "./metricsContainer.module.css";
 
 type MetricsContainerProps = {
   tab: MetricsTab;

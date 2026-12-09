@@ -14,7 +14,7 @@ import { TextField } from "@/components/TextField/TextField";
 import { useDialogLayer } from "@/hooks/useDialogLayer";
 import { useIsClient } from "@/hooks/useIsClient";
 
-import styles from "./QuotaAdjustmentModal.module.css";
+import styles from "./quotaAdjustmentModal.module.css";
 
 /** 서버가 한 번에 받는 조정 범위(GenerationQuotaAdjustmentRequest의 @Min(-100) @Max(100)) */
 const MAX_ADJUST = 100;

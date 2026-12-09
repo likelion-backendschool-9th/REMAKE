@@ -23,7 +23,7 @@ import type { QuotaAdjustment } from "../../_lib/queries";
 import { type AdminUser, PROVIDER_LABELS, sanctionLabel, type UserFilter } from "../../_lib/users";
 import { QuotaAdjustmentModal } from "../QuotaAdjustmentModal/QuotaAdjustmentModal";
 
-import styles from "./UserManagementContainer.module.css";
+import styles from "./userManagementContainer.module.css";
 
 type ToastMessage = { text: string; variant: "success" | "error" };
 

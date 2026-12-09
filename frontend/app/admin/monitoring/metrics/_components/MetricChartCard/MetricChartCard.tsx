@@ -2,7 +2,7 @@ import { AdminCard } from "../../../../_components/AdminCard/AdminCard";
 import { BarChart } from "../../../../_components/BarChart/BarChart";
 import type { MetricDailyData } from "../../_lib/metrics";
 
-import styles from "./MetricChartCard.module.css";
+import styles from "./metricChartCard.module.css";
 
 /** a3 막대 카드의 막대 폭·최대 높이(px). 대시보드(a1)의 32·96과 다르다 */
 const BAR_WIDTH = 28;

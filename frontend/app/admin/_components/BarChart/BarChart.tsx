@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-import styles from "./BarChart.module.css";
+import styles from "./barChart.module.css";
 
 export type BarChartItem = {
   /** 막대 아래 글(예: "11/24") */

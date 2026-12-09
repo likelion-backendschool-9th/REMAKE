@@ -2,7 +2,7 @@ import { Badge, type BadgeTone } from "@/components/Badge/Badge";
 
 import type { MetricCardData, MetricStatus } from "../../_lib/metrics";
 
-import styles from "./MetricCard.module.css";
+import styles from "./metricCard.module.css";
 
 const STATUS_BADGE: Record<MetricStatus, { tone: BadgeTone; label: string }> = {
   achieved: { tone: "safe", label: "달성" },

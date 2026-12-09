@@ -3,7 +3,7 @@ import { SmallButton } from "@/components/SmallButton/SmallButton";
 
 import { AdminCard } from "../AdminCard/AdminCard";
 
-import styles from "./AdminLoadError.module.css";
+import styles from "./adminLoadError.module.css";
 
 type AdminLoadErrorProps = {
   /** 예: "지표를 불러오지 못했어요" */

@@ -18,7 +18,7 @@ import { useAdminEventsQuery } from "../../../_lib/queries";
 import { useEventLogQuery } from "../../_hooks/useEventLogQuery";
 import { EVENT_SOURCES, type EventLogItem, formatPropertySummary } from "../../_lib/event-log";
 
-import styles from "./EventLogContainer.module.css";
+import styles from "./eventLogContainer.module.css";
 
 type EventLogContainerProps = {
   /** 이벤트 목록(최근 순). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */

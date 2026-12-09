@@ -34,7 +34,7 @@ import {
   summarizeReasons,
 } from "../../../_lib/reports";
 
-import styles from "./ReportDetailContainer.module.css";
+import styles from "./reportDetailContainer.module.css";
 
 type ToastMessage = { variant: "success" | "error"; message: string };
 

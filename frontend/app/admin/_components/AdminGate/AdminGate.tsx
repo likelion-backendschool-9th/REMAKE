@@ -14,7 +14,7 @@ import { useAdminDashboardQuery } from "../../monitoring/_lib/queries";
 import { AdminForbidden } from "../AdminForbidden/AdminForbidden";
 import { AdminLayout } from "../AdminLayout/AdminLayout";
 
-import styles from "./AdminGate.module.css";
+import styles from "./adminGate.module.css";
 
 type AdminGateProps = {
   children: ReactNode;

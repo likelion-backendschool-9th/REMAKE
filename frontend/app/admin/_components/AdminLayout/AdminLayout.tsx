@@ -16,7 +16,7 @@ import {
   SERVICE_HOME_PATH,
 } from "../../_lib/admin-menu";
 
-import styles from "./AdminLayout.module.css";
+import styles from "./adminLayout.module.css";
 
 const MAIN_ID = "admin-main";
 
