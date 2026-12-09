@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.time.LocalDateTime;
+import java.time.ZonedDateTime;
 
 import jakarta.servlet.http.Cookie;
 
@@ -29,6 +30,7 @@ import com.remake.auth.application.port.out.JwtTokenPort;
 import com.remake.global.error.BusinessException;
 import com.remake.global.error.ErrorCode;
 import com.remake.support.IntegrationTestSupport;
+import com.remake.support.MutableClock;
 import com.remake.user.domain.UserRole;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -491,6 +493,49 @@ class ReceiptScanApiTest extends IntegrationTestSupport {
 		verify(receiptText).read(any(byte[].class), eq(Duration.ofSeconds(30)));
 		verifyNoMoreInteractions(receiptText);
 		assertFailureEvent(errorCode.name());
+	}
+
+	@ParameterizedTest
+	@CsvSource({"2026-12-07, 2026-12-10", ", 2026-12-12"})
+	void 소비기한이_없는_영수증도_구매일_유무와_관계없이_추정하고_수정한_날짜로_등록한다(
+			String purchasedOn, String expectedExpiration) throws Exception {
+		clock.setNow(ZonedDateTime.of(2026, 12, 9, 0, 30, 0, 0, MutableClock.ZONE));
+		when(receiptText.read(any(byte[].class), any(Duration.class))).thenReturn(
+				"상호: 테스트마트\n" + (purchasedOn == null ? "" : "구매일: " + purchasedOn + "\n")
+						+ "품목명 수량 금액\n삼겹살 500g 1 10,000\n");
+
+		var scan = mockMvc.perform(multipart(SCAN_PATH).file(receiptImage()).cookie(accessToken()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].expirationDate").value(expectedExpiration))
+				.andReturn();
+		var mapper = JsonMapper.builder().build();
+		var result = mapper.readTree(scan.getResponse().getContentAsByteArray());
+		assertThat(result.get("purchasedOn").isNull()).isEqualTo(purchasedOn == null);
+		var scanned = result.get("items").get(0);
+		var payload = mapper.createObjectNode();
+		payload.set("storeName", result.get("storeName"));
+		payload.set("purchasedOn", result.get("purchasedOn"));
+		var item = payload.putArray("items").addObject();
+		for (String field : new String[]{"name", "categoryCode", "storage", "amount", "price"}) {
+			item.set(field, scanned.get(field));
+		}
+		item.set("confirmedUnit", scanned.get("unit"));
+		item.put("expirationDate", "2026-12-16");
+		if (purchasedOn == null) {
+			mockMvc.perform(multipart("/api/v1/user/receipts").file(receiptImage()).file(
+					new MockMultipartFile("payload", "", "application/json", mapper.writeValueAsBytes(payload)))
+					.cookie(accessToken()))
+					.andExpect(status().isBadRequest());
+			assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM receipts", Long.class)).isZero();
+		}
+		payload.put("purchasedOn", "2026-12-07");
+		mockMvc.perform(multipart("/api/v1/user/receipts").file(receiptImage()).file(
+				new MockMultipartFile("payload", "", "application/json", mapper.writeValueAsBytes(payload)))
+				.cookie(accessToken()))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.ingredientCount").value(1));
+		assertThat(jdbcTemplate.queryForObject("SELECT expiration_date::text FROM ingredients", String.class))
+				.isEqualTo("2026-12-16");
 	}
 
 	@Test
