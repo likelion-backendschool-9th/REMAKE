@@ -7,42 +7,23 @@ import { AdminLoadError } from "../../../../_components/AdminLoadError/AdminLoad
 import { AdminPageHeader } from "../../../../_components/AdminPageHeader/AdminPageHeader";
 import { AdminPeriodFilter } from "../../../../_components/AdminPeriodFilter/AdminPeriodFilter";
 import { AdminTableCard } from "../../../../_components/AdminTableCard/AdminTableCard";
-import { useAdminPeriodQuery } from "../../../../_hooks/useAdminPeriodQuery";
-import type { MetricsTab } from "../../../../_lib/admin-menu";
-import { type AdminPeriod, DEFAULT_ADMIN_PERIOD } from "../../../../_lib/period";
-import { useAdminMetricsQuery } from "../../../_lib/queries";
 import type { MetricsTabData } from "../../_lib/metrics";
 import { MetricCard } from "../MetricCard/MetricCard";
 import { MetricChartCard } from "../MetricChartCard/MetricChartCard";
 import { MetricsTabs } from "../MetricsTabs/MetricsTabs";
+import { type MetricsContainerOptions, useMetricsContainer } from "./hook";
 
 import styles from "./metricsContainer.module.css";
-
-type MetricsContainerProps = {
-  tab: MetricsTab;
-  /** 탭 값. 없으면 불러오는 중(a0-로딩). 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
-  metrics?: MetricsTabData;
-  /** 불러오기 실패(a0-불러오기 실패) */
-  hasError?: boolean;
-  /** 처음 고른 기간. 기본 최근 7일 */
-  initialPeriod?: AdminPeriod;
-};
 
 /**
  * a3 기능별 지표. 탭 8개(등록·소비·AI·식단표·장바구니·공유·리텐션·비용·오류)가 같은 틀을 쓴다.
  * 표가 하나인 탭은 표 옆에 막대 카드를, 표가 둘인 탭(AI)은 표 둘을 나란히 두고 막대 카드를 아래 전체 폭으로 둔다.
  * 상태: 기본 / 불러오는 중(a0-로딩) / 불러오기 실패(a0-불러오기 실패)
  */
-export function MetricsContainer({
-  tab,
-  metrics,
-  hasError = false,
-  initialPeriod = DEFAULT_ADMIN_PERIOD,
-}: MetricsContainerProps) {
-  const { period, excludeSeed, setPeriod, setExcludeSeed } = useAdminPeriodQuery(initialPeriod);
-  const remote = useAdminMetricsQuery(tab, period, excludeSeed, metrics === undefined && !hasError);
-  const data = metrics ?? remote.data;
-  const failed = hasError || remote.isError;
+export function MetricsContainer(options: MetricsContainerOptions) {
+  const { tab } = options;
+  const { period, excludeSeed, setPeriod, setExcludeSeed, data, failed, retry } =
+    useMetricsContainer(options);
 
   return (
     <>
@@ -60,7 +41,7 @@ export function MetricsContainer({
       />
       <MetricsTabs activeTab={tab} />
       {failed ? (
-        <AdminLoadError title="지표를 불러오지 못했어요" onRetry={() => void remote.refetch()} />
+        <AdminLoadError title="지표를 불러오지 못했어요" onRetry={retry} />
       ) : !data ? (
         <MetricsSkeleton hasCards={tab !== "ai"} />
       ) : (
