@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useState } from "react";
-import { useRouter } from "next/navigation";
 
 import { AddIcon } from "@solar-icons/react/linear";
 import { PenIcon } from "@solar-icons/react/outline";
@@ -16,42 +15,28 @@ import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { todayInKst } from "@/lib/dayjs";
 import { formatWon } from "@/lib/format";
 import { formatAmount, getIngredientImage, getStorage } from "@/lib/ingredients";
-import { pushForward, replaceBack } from "@/lib/nav-transition";
 
 import { StoreBadge } from "../../../../_components/StoreBadge/StoreBadge";
 import {
-  applyScanInfoEdit,
   formatScanPurchase,
   getExpiry,
   needsQuantityConfirmation,
   RESULT_NOTICE,
-  SCAN_ITEM_NEW_PATH,
-  SCAN_PATH,
-  type ScanInfoEdit,
   scanItemEditHref,
   type ScanResult,
   sumScanPrice,
   toPurchaseInput,
-  toReceiptPayload,
 } from "../../../_lib/scan";
 import { ReceiptInfoSheet } from "../ReceiptInfoSheet/ReceiptInfoSheet";
+import { type ReceiptResultContainerOptions, useReceiptResultContainer } from "./hook";
 
 import styles from "./receiptResultContainer.module.css";
 
-type ReceiptResultContainerProps = {
-  /** OCR 결과(API 20). 없으면 분석 중(최대 30초). 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
-  result?: ScanResult;
-  isSubmitting?: boolean;
+type ReceiptResultContainerProps = ReceiptResultContainerOptions & {
   onRegister?: () => void;
   /** 오늘("2026-11-24"). 미리보기용, 기본은 화면을 연 날(소비기한 D-N 계산) */
   today?: string;
-  /** 매장명·구매일을 고쳤을 때(등록 전 상태에 반영). 없으면(미리보기) 이 화면 안에서만 바꾼다 */
-  onEditInfo?: (info: ScanInfoEdit) => void;
-  /** 처음부터 열어 둘 수정 시트. 미리보기용 */
-  initialSheet?: InfoSheet | null;
 };
-
-type InfoSheet = "store" | "purchase";
 
 /**
  * p3.3 OCR 결과("영수증"). 위 회색 영역에 영수증 정보(마트·구매일·식재료 금액), 아래에 냉장고에 추가할 식재료 목록
@@ -62,50 +47,38 @@ type InfoSheet = "store" | "purchase";
  * 피그마 11/27 개편으로 ⋮ 시트는 없어졌다.
  */
 export function ReceiptResultContainer({
-  result,
   today,
-  isSubmitting = false,
   onRegister,
-  onEditInfo,
-  initialSheet = null,
+  ...options
 }: ReceiptResultContainerProps) {
-  const router = useRouter();
-  const [infoSheet, setInfoSheet] = useState<InfoSheet | null>(initialSheet);
-  // 미리보기는 고친 값을 이 화면 안에서만 들고 있는다. 실제 화면은 onEditInfo로 등록 전 상태(ReceiptScanProvider)를 고친다
-  const [localResult, setLocalResult] = useState<ScanResult | undefined>(undefined);
-  const shownResult = onEditInfo ? result : (localResult ?? result);
-  const editInfo = (info: ScanInfoEdit) => {
-    setInfoSheet(null);
-    if (onEditInfo) onEditInfo(info);
-    else if (shownResult) setLocalResult(applyScanInfoEdit(shownResult, info));
-  };
+  const isSubmitting = options.isSubmitting ?? false;
+  const {
+    shownResult,
+    itemCount,
+    quantityNotice,
+    canRegister,
+    infoSheet,
+    openStoreSheet,
+    openPurchaseSheet,
+    closeInfoSheet,
+    editInfo,
+    goBack,
+    goAddItem,
+    goRescan,
+  } = useReceiptResultContainer(options);
   const titleId = useId();
-  const itemCount = shownResult?.items.length ?? 0;
   const quantityNoticeId = useId();
-  const unconfirmed = shownResult?.items.filter(needsQuantityConfirmation) ?? [];
-  const quantityNotice =
-    unconfirmed.length === 1
-      ? `${unconfirmed[0].name}의 수량 확인이 필요해요. 재료를 눌러 수량을 수정해 주세요.`
-      : unconfirmed.length > 1
-        ? `수량 확인이 필요한 식재료가 ${unconfirmed.length}개 있어요. 재료를 눌러 수량을 수정해 주세요.`
-        : null;
 
   return (
     <>
       <div className={styles.summaryArea}>
-        <SubHeader
-          title="영수증"
-          className={styles.header}
-          onBack={() => {
-            if (!isSubmitting) replaceBack(router, "/user/receipt/receipts");
-          }}
-        />
+        <SubHeader title="영수증" className={styles.header} onBack={goBack} />
         {shownResult ? (
           <ScanSummary
             result={shownResult}
             disabled={isSubmitting}
-            onEditStore={() => setInfoSheet("store")}
-            onEditPurchase={() => setInfoSheet("purchase")}
+            onEditStore={openStoreSheet}
+            onEditPurchase={openPurchaseSheet}
           />
         ) : (
           <ScanSummarySkeleton />
@@ -124,7 +97,7 @@ export function ReceiptResultContainer({
               iconSize={20}
               label="식재료 추가"
               disabled={!shownResult || isSubmitting}
-              onClick={() => pushForward(router, SCAN_ITEM_NEW_PATH)}
+              onClick={goAddItem}
             />
           </div>
           {shownResult ? (
@@ -147,18 +120,11 @@ export function ReceiptResultContainer({
       </main>
 
       <div className={styles.footer}>
-        {/* TODO(#543): 재촬영은 지금 OCR 결과를 버린다(receipt_result_abandoned). 확인 모달을 띄울지는 #250에서 정하고 #543에서 만든다 */}
-        <button
-          type="button"
-          disabled={isSubmitting}
-          className={styles.rescan}
-          onClick={() => replaceBack(router, SCAN_PATH)}
-        >
+        <button type="button" disabled={isSubmitting} className={styles.rescan} onClick={goRescan}>
           영수증 다시 찍기
         </button>
-        {/* 수량 미확정·필수 영수증 정보 누락 시 등록을 막는다. */}
         <Button
-          disabled={!shownResult || !toReceiptPayload(shownResult)}
+          disabled={!canRegister}
           aria-describedby={quantityNotice ? quantityNoticeId : undefined}
           isLoading={isSubmitting}
           onClick={onRegister}
@@ -171,7 +137,7 @@ export function ReceiptResultContainer({
         <ReceiptInfoSheet
           kind="store"
           defaultValue={shownResult.storeName ?? ""}
-          onClose={() => setInfoSheet(null)}
+          onClose={closeInfoSheet}
           onConfirm={(storeName) => editInfo({ storeName })}
         />
       )}
@@ -180,7 +146,7 @@ export function ReceiptResultContainer({
           kind="purchase"
           defaultValue={toPurchaseInput(shownResult.purchasedOn, shownResult.purchasedTime)}
           today={today ?? todayInKst()}
-          onClose={() => setInfoSheet(null)}
+          onClose={closeInfoSheet}
           onConfirm={editInfo}
         />
       )}

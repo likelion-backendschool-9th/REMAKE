@@ -255,6 +255,7 @@ function LiveReceiptMonthView({
     </>
   );
 }
+
 /**
  * 고른 달의 월 버튼·합계·평균 차이와 주차별 영수증. data가 undefined면 불러오는 중, null이면 그 달 값이 없는 것(빈 목록).
  * isError면 목록 자리에 오류와 다시 시도를 보이고 월 버튼은 남겨 다른 달을 고를 수 있게 한다.

@@ -1,8 +1,5 @@
 "use client";
 
-import { useContext, useState } from "react";
-import { useRouter } from "next/navigation";
-
 import { TrashBinTrashIcon } from "@solar-icons/react/linear";
 
 import { BottomBar } from "@/components/BottomBar/BottomBar";
@@ -17,40 +14,24 @@ import {
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
-import { useIngredientImageResolver, useIngredientUnitResolver } from "@/hooks/ingredients";
-import {
-  describeIngredient,
-  type IngredientDraft,
-  isDraftChanged,
-  isDraftComplete,
-  toDraft,
-} from "@/lib/ingredient-form";
+import { describeIngredient } from "@/lib/ingredient-form";
 import { getIngredientImage } from "@/lib/ingredients";
-import { replaceBack } from "@/lib/nav-transition";
 
-import {
-  draftToScanItem,
-  RECEIPT_TEXT_SHEET_COPY,
-  SCAN_RESULT_PATH,
-  type ScanItem,
-  scanItemToDetail,
-} from "../../../../../_lib/scan";
-import { ReceiptScanContext } from "../../../../../_lib/scan-state";
+import { RECEIPT_TEXT_SHEET_COPY, type ScanItem } from "../../../../../_lib/scan";
+import { type ReceiptItemEditOptions, useReceiptItemEditBody } from "./hook";
 
 import styles from "./receiptItemEditContainer.module.css";
 
-type ReceiptItemEditContainerProps = {
-  /** 고칠 OCR 품목(화면 상태). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
-  item?: ScanItem;
-  live?: boolean;
-  /** 품목 순서(주소의 [index]) */
-  index?: number;
-  /** 처음 입력 값. 미리보기용, 기본은 OCR 값 그대로 */
-  initialDraft?: IngredientDraft;
+type ReceiptItemEditBodyProps = ReceiptItemEditOptions & {
   /** 처음부터 열어 둘 값 시트. 미리보기용 */
   initialSheet?: IngredientSheet | null;
-  /** 처음부터 삭제 확인 모달을 연다. 미리보기용 */
-  initialDeleteOpen?: boolean;
+};
+
+type ReceiptItemEditContainerProps = Omit<ReceiptItemEditBodyProps, "item" | "index"> & {
+  /** 고칠 OCR 품목(화면 상태). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
+  item?: ScanItem;
+  /** 품목 순서(주소의 [index]) */
+  index?: number;
 };
 
 /**
@@ -90,44 +71,21 @@ function ReceiptItemEditLoading() {
   );
 }
 
-function ReceiptItemEditBody({
-  item,
-  index,
-  live = false,
-  initialDraft,
-  initialSheet = null,
-  initialDeleteOpen = false,
-}: ReceiptItemEditContainerProps & { item: ScanItem; index: number }) {
-  const router = useRouter();
-  const context = useContext(ReceiptScanContext);
-  const resolveUnit = useIngredientUnitResolver();
-  const resolveImage = useIngredientImageResolver();
-  const detail = scanItemToDetail(item, index);
-  const [draft, setDraft] = useState(() => initialDraft ?? toDraft(detail));
-  const [isDeleteOpen, setIsDeleteOpen] = useState(initialDeleteOpen);
-  const [isSaving, setIsSaving] = useState(false);
-
-  const canSubmit = isDraftComplete(draft) && isDraftChanged(draft, detail) && !isSaving;
-
-  const handleSubmit = async () => {
-    const next = draftToScanItem(draft);
-    if (!next) return;
-    if (live) {
-      // 이름을 바꾸면 새 이름의 사전 그림을 받아 둔다(API 14, 단위와 같은 캐시). 없으면 카테고리 그림
-      setIsSaving(true);
-      const imageUrl =
-        next.name === item.name ? item.imageUrl : await resolveImage(next.name, next.categoryCode);
-      context?.editItem(index, { ...next, imageUrl });
-    }
-    replaceBack(router, SCAN_RESULT_PATH);
-  };
-
-  const handleDelete = () => {
-    // 다른 화면으로 가기 전에 먼저 닫는다(blueprint §7.1)
-    setIsDeleteOpen(false);
-    if (live) context?.deleteItem(index);
-    replaceBack(router, SCAN_RESULT_PATH);
-  };
+function ReceiptItemEditBody({ initialSheet = null, ...options }: ReceiptItemEditBodyProps) {
+  const { item } = options;
+  const {
+    detail,
+    draft,
+    setDraft,
+    canSubmit,
+    handleSubmit,
+    isDeleteOpen,
+    openDelete,
+    closeDelete,
+    handleDelete,
+    resolveUnit,
+    showError,
+  } = useReceiptItemEditBody(options);
 
   return (
     <>
@@ -138,7 +96,7 @@ function ReceiptItemEditBody({
             icon={<TrashBinTrashIcon strokeWidth={1.8} />}
             iconSize={20}
             label="재료 삭제"
-            onClick={() => setIsDeleteOpen(true)}
+            onClick={openDelete}
           />
         }
       />
@@ -154,9 +112,9 @@ function ReceiptItemEditBody({
           <IngredientForm
             draft={draft}
             onChange={setDraft}
-            resetAmountOnUnitChange={live}
-            resolveUnit={live ? resolveUnit : undefined}
-            onUnitError={context?.showError}
+            resetAmountOnUnitChange={options.live ?? false}
+            resolveUnit={resolveUnit}
+            onUnitError={showError}
             textSheetCopy={RECEIPT_TEXT_SHEET_COPY}
             initialSheet={initialSheet}
             receiptAmountSheet
@@ -175,7 +133,7 @@ function ReceiptItemEditBody({
       {/* 피그마 p3.3.1-재료 수정-삭제 모달 */}
       <ConfirmModal
         isOpen={isDeleteOpen}
-        onClose={() => setIsDeleteOpen(false)}
+        onClose={closeDelete}
         onConfirm={handleDelete}
         title="재료를 삭제할까요?"
         message="해당 재료를 삭제하시더라도 재료를 직접 추가하실 수 있어요. 재료를 삭제하시겠어요?"

@@ -1,46 +1,33 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-
 import { Button } from "@/components/Button/Button";
 import { ResultState } from "@/components/ResultState/ResultState";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
-import { useScreen } from "@/hooks/useScreen";
-import { replaceBack } from "@/lib/nav-transition";
 
-import { useScanCapture } from "../../../_lib/capture";
-import { SCAN_PATH } from "../../../_lib/scan";
-import { useReceiptScan } from "../../../_lib/scan-state";
 import { ReceiptResultContainer } from "../ReceiptResultContainer/ReceiptResultContainer";
 import { ReceiptScanFailure } from "../ReceiptScanFailure/ReceiptScanFailure";
+import { useReceiptScanResultContainer } from "./hook";
 
 import styles from "./receiptScanResultContainer.module.css";
 
-const RECEIPTS_PATH = "/user/receipt/receipts";
-
 /** 실제 경로의 OCR 요청·로딩·실패 연결. 마크업 미리보기는 기존 ReceiptResultContainer를 쓴다. */
 export function ReceiptScanResultContainer() {
-  const { capture, openUpload, preparingPhoto } = useScanCapture();
-  const { scan, startScan, result, register, isSubmitting, markResultEditable, editInfo } =
-    useReceiptScan();
-  const router = useRouter();
-  const loading = capture !== null && (scan.status === "idle" || scan.status === "pending");
-
-  useScreen("receipt_loading", loading);
-  useScreen("receipt_scan_error", capture !== null && scan.status === "error");
-
-  useEffect(() => {
-    if (capture) startScan(capture);
-  }, [capture, startScan]);
-
-  useEffect(() => {
-    if (capture && result && !loading) markResultEditable();
-  }, [capture, result, loading, markResultEditable]);
+  const {
+    loading,
+    hasCapture,
+    scan,
+    result,
+    register,
+    editInfo,
+    isSubmitting,
+    backToList,
+    retake,
+    galleryAction,
+  } = useReceiptScanResultContainer();
 
   if (loading) return <ReceiptResultContainer />;
 
-  if (capture && result)
+  if (hasCapture && result)
     return (
       <ReceiptResultContainer
         result={result}
@@ -50,16 +37,10 @@ export function ReceiptScanResultContainer() {
       />
     );
 
-  const backToList = () => replaceBack(router, RECEIPTS_PATH);
-  const retakeAction = { label: "영수증 다시 찍기", onClick: () => replaceBack(router, SCAN_PATH) };
-
-  const galleryAction = {
-    onClick: openUpload,
-    disabled: preparingPhoto !== null,
-  };
+  const retakeAction = { label: "영수증 다시 찍기", onClick: retake };
 
   // 피그마 p3.3-요청 실패: 실패 이유(code)마다 문구가 다르다
-  if (capture && scan.status === "error")
+  if (hasCapture && scan.status === "error")
     return (
       <ReceiptScanFailure
         error={scan.error}
@@ -73,7 +54,7 @@ export function ReceiptScanResultContainer() {
     <>
       <SubHeader title="영수증" onBack={backToList} />
       <main className={styles.main}>
-        {!capture && (
+        {!hasCapture && (
           <ResultState
             variant="info"
             title="영수증 사진을 선택해 주세요"
