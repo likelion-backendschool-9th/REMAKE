@@ -650,7 +650,7 @@ export interface paths {
         head?: never;
         /**
          * 프로필 부분 수정
-         * @description 가구원 수·레시피 재료 보충·알림 받기 중 보낸 값만 바꾼다.
+         * @description 가구원 수·레시피 재료 보충 중 보낸 값만 바꾼다.
          */
         patch: operations["updateProfile"];
         trace?: never;
@@ -796,7 +796,7 @@ export interface paths {
         };
         /**
          * 공유 레시피 랭킹
-         * @description popular는 이번 주 유효 저장이 1건 이상인 공개 글의 TOP 100 안에서 제목을 검색하며 전체 순위를 유지합니다. latest는 저장 수와 관계없이 전체 공개 글의 공유 시각순이며 rank·rankChange는 null입니다. rankChange는 지난주 순위 - 현재 순위입니다.
+         * @description popular는 이번 주 유효 저장 TOP 100 뒤에 저장 0건 공개 글을 최신순으로 반환합니다. rankChange는 같은 주의 최근 KST 정각 기준 순위 - 현재 순위이며 기준 없음·동일 순위·무순위는 null입니다. 새 첫 조회에서 재계산하고 더 보기 동안 순위·변동을 고정합니다. weekStart·rankingAt·rankBaselineAt으로 주차·조회 시각·대상 기준 시각을 반환하며 주가 바뀐 인기순 커서는 INVALID_INPUT입니다. latest의 rank·rankChange·rankBaselineAt은 null입니다.
          */
         get: operations["ranking"];
         put?: never;
@@ -816,7 +816,7 @@ export interface paths {
         };
         /**
          * 내 공유 글 목록
-         * @description 본인의 공개·숨김 글을 공유 시각 기준(기본 SHARED_DESC, 오래된 순 SHARED_ASC)으로 반환합니다. 삭제 글은 제외합니다. 숨김 정책 시행 후 HIDDEN은 title/imageUrl=null, canDelete/canEdit=false입니다.
+         * @description 본인의 공개·숨김 글을 공유 시각 기준(기본 SHARED_DESC, 오래된 순 SHARED_ASC)으로 반환합니다. 삭제 글은 제외합니다. ingredientSummary는 원본 레시피 재료 앞 3개 이름을 " · "로 이은 요약, extraIngredientCount는 나머지 재료 수(0 이상)로 저장 목록·랭킹과 같은 규칙입니다. 숨김 정책 시행 후 HIDDEN은 title/imageUrl/ingredientSummary/extraIngredientCount=null, canDelete/canEdit=false입니다.
          */
         get: operations["mine"];
         put?: never;
@@ -1764,7 +1764,6 @@ export interface components {
             /** Format: int32 */
             householdSize?: number;
             recipeSupplementEnabled?: boolean;
-            notificationEnabled?: boolean;
         };
         ProfileResponse: {
             /**
@@ -1783,7 +1782,6 @@ export interface components {
             /** Format: int32 */
             excludedIngredientCount: number;
             recipeSupplementEnabled: boolean;
-            notificationEnabled: boolean;
             /** @enum {string|null} */
             lastMealPurpose?: "BALANCED" | "DIET" | "HIGH_PROTEIN" | "SIMPLE" | "SAVING" | null;
             onboardingCompleted: boolean;
@@ -1920,6 +1918,21 @@ export interface components {
             totalElements: number;
             hasNext: boolean;
             nextCursor?: string | null;
+            /**
+             * Format: date-time
+             * @description 해당 순위의 KST 주 시작 월요일 00시
+             */
+            weekStart: string;
+            /**
+             * Format: date-time
+             * @description 현재 순위 계산 시각. 인기순 더 보기에서는 첫 조회 시각을 유지
+             */
+            rankingAt: string;
+            /**
+             * Format: date-time
+             * @description 비교 대상 KST 정각. 실제 기록 존재를 보장하지 않으며 latest는 null
+             */
+            rankBaselineAt?: string | null;
         };
         SharedRecipeRankingItem: {
             /** Format: int64 */
@@ -1943,6 +1956,9 @@ export interface components {
             recipeId: number;
             title?: string | null;
             imageUrl?: string | null;
+            ingredientSummary?: string | null;
+            /** Format: int32 */
+            extraIngredientCount?: number | null;
             /** @enum {string} */
             status: "VISIBLE" | "HIDDEN" | "DELETED";
             /** Format: date-time */

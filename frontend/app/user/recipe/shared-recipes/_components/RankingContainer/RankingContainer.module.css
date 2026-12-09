@@ -130,7 +130,7 @@
   margin-left: var(--space-8);
 }
 
-/* 지난주 순위가 없거나 같음 "—": Remake/title·text/assist. 순위 변동(아이콘 16 + 간격 2 + 숫자 두 자리)과 같은 폭으로
+/* 기준 순위가 없거나 같음 "—": Remake/title·text/assist. 순위 변동(아이콘 16 + 간격 2 + 숫자 두 자리)과 같은 폭으로
    두고 가운데에 놓아, 줄마다 글 영역 폭이 같게 한다 */
 .noChange {
   flex: none;
