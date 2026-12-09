@@ -1,20 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
 import { ArrowLeftIcon, GalleryIcon } from "@solar-icons/react/linear";
 
-import { isApiError } from "@/api/errors";
 import { Badge } from "@/components/Badge/Badge";
 import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { InfoBox } from "@/components/InfoBox/InfoBox";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
-import { useTimedToast } from "@/hooks/useTimedToast";
-import { getErrorMessage } from "@/lib/error-messages";
 
 import { AdminCard } from "../../../../../_components/AdminCard/AdminCard";
 import { AdminLoadError } from "../../../../../_components/AdminLoadError/AdminLoadError";
@@ -33,38 +29,17 @@ import {
   type SanctionLevel,
   summarizeReasons,
 } from "../../../_lib/reports";
+import { type ReportDetailContainerOptions, useReportDetailContainer } from "./hook";
 
 import styles from "./reportDetailContainer.module.css";
 
-type ToastMessage = { variant: "success" | "error"; message: string };
-
-/** 처리 뒤 토스트 문구(a4.1). 처리 완료는 성공, 이미 처리됨은 오류 토스트로 보인다 */
-const RESULT_TOAST: Record<ReportAction, ToastMessage> = {
-  VIOLATION: { variant: "success", message: "위반으로 처리했어요" },
-  NO_ISSUE: { variant: "success", message: "문제 없음으로 처리했어요" },
-  DELETED: { variant: "success", message: "글을 삭제했어요" },
-};
-
-const ALREADY_HANDLED_TOAST: ToastMessage = {
-  variant: "error",
-  message: "다른 운영자가 이미 처리한 신고예요. 목록을 새로 불러올게요",
-};
-
-type ReportDetailContainerProps = {
+type ReportDetailContainerProps = ReportDetailContainerOptions & {
   /** 신고 상세. 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
   report?: ReportDetail;
   /** 불러오기 실패 */
   hasError?: boolean;
   /** 불러오기 실패 화면의 "다시 시도" 버튼이 부르는 함수. 없으면 버튼을 그리지 않는다 */
   onRetry?: () => void;
-  /** 미리보기에서 확인창을 바로 열 때 쓴다(a4.1 위반 확인·문제 없음 확인·글 삭제 확인) */
-  initialAction?: ReportAction;
-  /** 미리보기에서 토스트를 바로 띄울 때 쓴다(처리 완료 / 이미 처리됨) */
-  initialToast?: "handled" | "alreadyHandled";
-  /** 확인창에서 고른 처리를 보낸다(API 67). 실패하면 던진다. 없으면(미리보기) 토스트만 띄운다 */
-  onAction?: (action: ReportAction) => Promise<unknown>;
-  /** 처리 요청 중이면 처리 버튼과 확인창을 막는다(중복 클릭 방지) */
-  isActionPending?: boolean;
 };
 
 /**
@@ -76,45 +51,10 @@ export function ReportDetailContainer({
   report,
   hasError = false,
   onRetry,
-  initialAction,
-  initialToast,
-  onAction,
-  isActionPending = false,
+  ...options
 }: ReportDetailContainerProps) {
-  const [action, setAction] = useState<ReportAction | null>(initialAction ?? null);
-  // 같은 틱의 연속 클릭은 다시 그려지기 전이라 상태로 막지 못하므로, 보내는 중인지를 ref로도 본다
-  const submittingRef = useRef(false);
-  const toast = useTimedToast<ToastMessage>(
-    initialToast === "handled"
-      ? RESULT_TOAST.VIOLATION
-      : initialToast === "alreadyHandled"
-        ? ALREADY_HANDLED_TOAST
-        : null,
-  );
-
-  const handleConfirm = async () => {
-    if (!action || isActionPending || submittingRef.current) return;
-    if (!onAction) {
-      setAction(null);
-      toast.show(RESULT_TOAST[action]);
-      return;
-    }
-    submittingRef.current = true;
-    try {
-      await onAction(action);
-      setAction(null);
-      toast.show(RESULT_TOAST[action]);
-    } catch (error) {
-      setAction(null);
-      toast.show(
-        isApiError(error) && error.code === "REPORT_ALREADY_HANDLED"
-          ? ALREADY_HANDLED_TOAST
-          : { variant: "error", message: getErrorMessage(error) },
-      );
-    } finally {
-      submittingRef.current = false;
-    }
-  };
+  const { action, chooseAction, closeConfirm, confirm, isActionPending, toast } =
+    useReportDetailContainer(options);
 
   return (
     <div className={styles.page}>
@@ -136,11 +76,7 @@ export function ReportDetailContainer({
 
             <div className={styles.side}>
               <ReportListCard report={report} />
-              <AuthorCard
-                report={report}
-                isPending={isActionPending}
-                onChoose={(next) => setAction(next)}
-              />
+              <AuthorCard report={report} isPending={isActionPending} onChoose={chooseAction} />
             </div>
           </div>
 
@@ -149,8 +85,8 @@ export function ReportDetailContainer({
               action={action}
               nextLevel={report.nextSanctionLevel}
               isPending={isActionPending}
-              onClose={() => setAction(null)}
-              onConfirm={() => void handleConfirm()}
+              onClose={closeConfirm}
+              onConfirm={confirm}
             />
           )}
         </>

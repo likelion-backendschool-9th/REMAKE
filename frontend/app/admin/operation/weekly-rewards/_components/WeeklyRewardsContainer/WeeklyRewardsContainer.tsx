@@ -1,7 +1,5 @@
 "use client";
 
-import { parseAsString, useQueryState } from "nuqs";
-
 import { Badge } from "@/components/Badge/Badge";
 import { Chip } from "@/components/Chip/Chip";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
@@ -12,50 +10,19 @@ import { formatMonthDay, formatNumber } from "@/lib/format";
 import { AdminCard } from "../../../../_components/AdminCard/AdminCard";
 import { AdminLoadError } from "../../../../_components/AdminLoadError/AdminLoadError";
 import { AdminPageHeader } from "../../../../_components/AdminPageHeader/AdminPageHeader";
-import type { RewardHistory, WeeklyReward, WeeklyRewardsData } from "../../_lib/weekly-rewards";
+import { useWeeklyRewardsContainer, type WeeklyRewardsContainerOptions } from "./hook";
 
 import styles from "./weeklyRewardsContainer.module.css";
 
-type WeeklyRewardsContainerProps = {
-  /** API 연동: 확정된 주 시작일 목록 */
-  weeks?: string[];
-  /** API 연동: 지금 고른 주의 상세 */
-  week?: WeeklyReward;
-  /** API 연동: 확정 주 보상 이력 */
-  history?: RewardHistory[];
-  /**
-   * 미리보기(app/dev) 전용. 여러 주를 한꺼번에 두고 칩으로 고른다.
-   * API 연동 화면에서는 쓰지 않는다.
-   */
-  data?: WeeklyRewardsData;
-  initialWeek?: string;
-  hasError?: boolean;
+type WeeklyRewardsContainerProps = WeeklyRewardsContainerOptions & {
   /** 불러오기 실패 화면의 다시 시도. 없으면 버튼을 그리지 않는다 */
   onRetry?: () => void;
 };
 
-export function WeeklyRewardsContainer({
-  weeks: weeksProp,
-  week: weekProp,
-  history: historyProp,
-  data,
-  initialWeek,
-  hasError = false,
-  onRetry,
-}: WeeklyRewardsContainerProps) {
-  const weekOptions = weeksProp ?? data?.weeks ?? [];
-  const [week, setWeek] = useQueryState(
-    "week",
-    parseAsString.withDefault(initialWeek ?? weekProp?.weekStart ?? weekOptions[0] ?? ""),
-  );
-  // 미리보기는 weeksData에서 고르고, API는 주소의 주와 응답 주가 같을 때만 그 주를 쓴다
-  const selected =
-    data?.weeksData?.find((item) => item.weekStart === week) ??
-    (weekProp && (!week || weekProp.weekStart === week) ? weekProp : undefined);
-  const history = historyProp ?? data?.history ?? [];
-  // 첫 응답 전, 또는 칩으로 다른 주를 고른 뒤 새 응답이 오기 전
-  const waitingForWeek =
-    !hasError && !data?.weeksData && (!weekProp || (Boolean(week) && weekProp.weekStart !== week));
+export function WeeklyRewardsContainer({ onRetry, ...options }: WeeklyRewardsContainerProps) {
+  const hasError = options.hasError ?? false;
+  const { weekOptions, week, selectWeek, selected, history, waitingForWeek } =
+    useWeeklyRewardsContainer(options);
 
   return (
     <>
@@ -66,7 +33,7 @@ export function WeeklyRewardsContainer({
           weekOptions.length > 0 ? (
             <div className={styles.weeks} role="group" aria-label="보상 주 선택">
               {weekOptions.map((value) => (
-                <Chip key={value} isSelected={value === week} onClick={() => void setWeek(value)}>
+                <Chip key={value} isSelected={value === week} onClick={() => selectWeek(value)}>
                   {formatMonthDay(value)} 주
                 </Chip>
               ))}
