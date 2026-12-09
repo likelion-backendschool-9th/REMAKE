@@ -31,6 +31,7 @@ class ExpiryNotificationBatchTest extends IntegrationTestSupport {
 
 	private Long onUser;
 	private Long offUser;
+	private Long withdrawnUser;
 
 	@Autowired
 	RunExpiryNotificationBatchUseCase runExpiryNotificationBatchUseCase;
@@ -48,17 +49,21 @@ class ExpiryNotificationBatchTest extends IntegrationTestSupport {
 	void setUp() {
 		onUser = createUser();
 		offUser = createUser();
+		// 알림 받기 설정을 없애기 전(PR #702 리뷰)에 끈 값이 남은 회원. 서버는 이 값을 읽지 않는다
 		jdbcTemplate.update("UPDATE users SET notification_enabled = false WHERE id = ?", offUser);
+		withdrawnUser = createUser();
+		jdbcTemplate.update("UPDATE users SET deleted_at = now() WHERE id = ?", withdrawnUser);
 	}
 
 	@Test
-	void 임박은_재료마다_기한_지남은_하루_한_건이고_끈_회원은_제외한다() {
+	void 임박은_재료마다_기한_지남은_하루_한_건이고_예전에_끈_회원도_받고_탈퇴_회원은_제외한다() {
 		createIngredient(onUser, "DAIRY_EGG", "우유", TODAY.plusDays(1));
 		createIngredient(onUser, "FRUIT", "사과", TODAY);
 		createIngredient(onUser, "MEAT", "지난고기", TODAY.minusDays(2));
 		createIngredient(onUser, "MEAT", "어제고기", TODAY.minusDays(1));
 		createIngredient(offUser, "FRUIT", "끈회원사과", TODAY);
 		createIngredient(offUser, "MEAT", "끈회원만료", TODAY.minusDays(1));
+		createIngredient(withdrawnUser, "FRUIT", "탈퇴회원사과", TODAY);
 
 		runExpiryNotificationBatchUseCase.runExpiryNotificationBatch();
 		awaitEventWrites();
@@ -72,9 +77,13 @@ class ExpiryNotificationBatchTest extends IntegrationTestSupport {
 		assertThat(rows.stream().filter(r -> "EXPIRED".equals(r.get("type"))).findFirst().orElseThrow()
 				.get("message").toString()).contains("2개");
 
-		Integer offCount = jdbcTemplate.queryForObject(
-				"SELECT COUNT(*) FROM notifications WHERE user_id = ?", Integer.class, offUser);
-		assertThat(offCount).isZero();
+		List<String> offTypes = jdbcTemplate.queryForList(
+				"SELECT type FROM notifications WHERE user_id = ? ORDER BY type", String.class, offUser);
+		assertThat(offTypes).containsExactly("EXPIRED", "EXPIRY_SOON");
+
+		Integer withdrawnCount = jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM notifications WHERE user_id = ?", Integer.class, withdrawnUser);
+		assertThat(withdrawnCount).isZero();
 
 		Integer sent = jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM events WHERE event_name = 'notification_sent' AND user_id = ?",

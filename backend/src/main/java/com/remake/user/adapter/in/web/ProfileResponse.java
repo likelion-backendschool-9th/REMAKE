@@ -17,7 +17,6 @@ public record ProfileResponse(
 		@Schema(nullable = true) Integer householdSize,
 		int excludedIngredientCount,
 		boolean recipeSupplementEnabled,
-		boolean notificationEnabled,
 		@Schema(nullable = true, allowableValues = {"BALANCED", "DIET", "HIGH_PROTEIN", "SIMPLE", "SAVING"})
 		String lastMealPurpose,
 		boolean onboardingCompleted) {
@@ -31,7 +30,6 @@ public record ProfileResponse(
 				profile.householdSize(),
 				profile.excludedIngredientCount(),
 				profile.recipeSupplementEnabled(),
-				profile.notificationEnabled(),
 				profile.lastMealPurpose(),
 				profile.onboardingCompleted());
 	}
