@@ -32,6 +32,11 @@ export type MySharedRecipeSort = "SHARED_DESC" | "SHARED_ASC";
 export type SharedRankingSort = "popular" | "latest";
 /** 랭킹은 정렬에 관계없이 10개씩 더 불러온다. */
 const RANKING_PAGE_SIZE = 10;
+/**
+ * 랭킹 화면을 열어 둔 동안 다시 받는 간격(#730, 사용자 결정 2026-12-09).
+ * 순위 변동 기준이 매시간 정각이라 그대로 두면 처음 연 시각의 순위가 계속 보인다.
+ */
+const RANKING_REFETCH_INTERVAL = 10 * 60 * 1000;
 
 /** 공유 사진도 로컬에서는 API 서버(8080), 운영에서는 같은 도메인으로 요청한다. */
 function sharedPhotoUrl(imageUrl: string): string {
@@ -157,6 +162,10 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
     },
     staleTime: STALE_TIME.realtime,
     gcTime: 0,
+    // 화면이 보이는 동안만 10분마다 다시 받는다(백그라운드에서는 멈추고 복귀 시 다시 받는다).
+    // 무한 쿼리 다시 받기는 빈 cursor로 새 첫 조회를 한 뒤 새 nextCursor로 펼쳐 둔 페이지 수만큼 다시 받으므로
+    // 이전 조회의 행·커서와 섞이지 않고 펼친 길이는 유지된다.
+    refetchInterval: RANKING_REFETCH_INTERVAL,
     queryFn: async ({ pageParam, signal }): Promise<SharedRankingData> =>
       unwrap(
         await api.GET("/api/v1/user/shared-recipes/ranking", {
