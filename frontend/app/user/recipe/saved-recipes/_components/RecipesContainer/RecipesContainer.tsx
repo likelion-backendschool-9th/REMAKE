@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 
 import { ArrowRightIcon } from "@solar-icons/react/linear";
@@ -13,7 +14,7 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import type { GlassEffect } from "@/lib/liquid-glass";
-import { useSavedRecipesInfiniteQuery, useToggleFavoriteMutation } from "@/lib/queries/recipes";
+import { useSavedRecipesInfiniteQuery } from "@/lib/queries/recipes";
 import { type MySharedRecipeSort, useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
@@ -22,9 +23,9 @@ import { RecipeGenerationStatus } from "../../../../_components/RecipeGeneration
 import { TabScreenHeader } from "../../../../_components/TabScreenHeader/TabScreenHeader";
 import { useQuickRecipeGeneration } from "../../../../_hooks/useQuickRecipeGeneration";
 import { RecipeQuotaSnackbar } from "../../../_components/RecipeQuotaSnackbar/RecipeQuotaSnackbar";
+import { useFavoriteToggle } from "../../../_hooks/useFavoriteToggle";
 import { CUSTOM_RECIPE_PATH, RECIPE_HOME_PATH } from "../../../_lib/recipe";
 import {
-  type FavoriteTarget,
   type MySharedRecipeList,
   SAVED_LIST_FILTER_VALUES,
   SAVED_LIST_SORT_VALUES,
@@ -128,6 +129,14 @@ export function RecipesContainer({
       <TabScreenHeader activeHref={RECIPE_HOME_PATH} notice={notice} />
       <main className={styles.main}>
         <section className={styles.hero} aria-labelledby="recipe-hero-title">
+          {/* 피그마 6589:7012 "영롱한 유리빛 번개 아이콘" 꾸밈 그림. 그라데이션 아래에 깔리고, 카드 바탕이 반투명이라 카드 너머로 비친다 */}
+          <Image
+            src="/images/recipe/generator-bolt.webp"
+            alt=""
+            width={480}
+            height={480}
+            className={styles.heroBolt}
+          />
           <div className={styles.heroBackground} aria-hidden="true">
             <span className={styles.heroGlowLeft} />
             <span className={styles.heroGlowRight} />
@@ -250,9 +259,8 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
     listFilter === "FAVORITE" ? "FAVORITE" : listFilter === "UNSAVED" ? "UNSAVED" : "ALL";
   const sort = listSort;
   const sharedSort: MySharedRecipeSort = listSort === "SAVED_ASC" ? "SHARED_ASC" : "SHARED_DESC";
-  const [pendingFavoriteIds, setPendingFavoriteIds] = useState<ReadonlySet<number>>(
-    () => new Set(),
-  );
+  // 저장 목록 줄과 공유한 글 줄(원본 레시피) 모두 같은 즐겨찾기 API를 쓴다
+  const { pendingFavoriteIds, toggleFavorite } = useFavoriteToggle(onErrorToast);
   const lastTrackedListKeyRef = useRef<string | null>(null);
   const lastTrackedErrorRef = useRef<unknown>(null);
 
@@ -264,7 +272,6 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
   );
   const sharedQuery = useMySharedRecipesQuery({ sort: sharedSort, enabled: isShared });
   const activeQuery = isShared ? sharedQuery : savedQuery;
-  const toggleFavoriteMutation = useToggleFavoriteMutation();
 
   const list = useMemo<SavedRecipeList | undefined>(
     () => (savedQuery.data ? toSavedRecipeList(savedQuery.data.pages) : undefined),
@@ -295,32 +302,6 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
     trackErrorShown(activeQuery.error);
   }, [activeQuery.isError, activeQuery.error, hasActiveData]);
 
-  // 저장 목록 줄과 공유한 글 줄(원본 레시피) 모두 같은 즐겨찾기 API를 쓴다
-  const handleToggleFavorite = (row: FavoriteTarget) => {
-    if (pendingFavoriteIds.has(row.recipeId)) return;
-    const nextFavorite = !row.favorite;
-    setPendingFavoriteIds((prev) => new Set(prev).add(row.recipeId));
-
-    // 저장 목록·공유한 글 목록 캐시는 훅이 요청마다 고친다. 다른 별을 연달아 눌러도 요청마다 이벤트·오류 토스트·처리 중 표시를
-    // 정리하도록 mutate의 개별 콜백(마지막 요청 것만 실행) 대신 요청마다 돌아오는 mutateAsync를 쓴다
-    void toggleFavoriteMutation
-      .mutateAsync({ recipeId: row.recipeId, favorite: nextFavorite })
-      .then((data) => {
-        track("recipe_favorited", { is_favorite: data.favorite });
-      })
-      .catch((error: unknown) => {
-        trackErrorShown(error);
-        onErrorToast(getErrorMessage(error));
-      })
-      .finally(() => {
-        setPendingFavoriteIds((prev) => {
-          const next = new Set(prev);
-          next.delete(row.recipeId);
-          return next;
-        });
-      });
-  };
-
   const handleLoadMore = () => {
     if (!activeQuery.hasNextPage || activeQuery.isFetchingNextPage) return;
     void activeQuery.fetchNextPage().then((result) => {
@@ -340,7 +321,7 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
       filterOptions={SAVED_LIST_FILTER_VALUES}
       onFilterChange={(next) => void setListFilter(next === "ALL" ? null : next)}
       onSortChange={(next) => void setListSort(next === "SAVED_DESC" ? null : next)}
-      onToggleFavorite={handleToggleFavorite}
+      onToggleFavorite={toggleFavorite}
       pendingFavoriteIds={pendingFavoriteIds}
       errorMessage={activeQuery.isError ? getErrorMessage(activeQuery.error) : null}
       onRetry={() => void activeQuery.refetch()}
@@ -351,7 +332,7 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
   );
 }
 
-/** 피그마 p4.1-레시피 이동 버튼(5782:3870)의 GLASS: 굴절 0.8, 깊이 20, 빛 -45° 0.8, 분산 0.5, 흐림 4 */
+/** 피그마 p4.1-레시피 이동 버튼(처음 5782:3870, 지금 6589:7023·6589:7030)의 GLASS: 굴절 0.8, 깊이 20, 빛 -45° 0.8, 분산 0.5, 흐림 4 */
 const GENERATOR_ARROW_GLASS: GlassEffect = {
   refraction: 0.8,
   depth: 20,

@@ -13,6 +13,7 @@ export function ScanFailurePreview({ code }: { code?: string }) {
     <ReceiptScanFailure
       error={code ? new ApiError({ code, status: null }) : null}
       action={{ label: "영수증 다시 찍기", onClick: () => {} }}
+      galleryAction={{ onClick: () => {} }}
       onBack={() => {}}
     />
   );

@@ -17,6 +17,20 @@
   overflow: clip;
 }
 
+/* 번개 그림(피그마 6589:7012): 480×480, 투명도 35%, 영역 위 -108. 피그마 360 폭에서 왼쪽 49라 가운데 기준 -131에 둔다.
+   영역(overflow: clip) 밖은 잘린다. 전역 img max-width(100%)를 풀어 영역보다 크게 그린다 */
+.heroBolt {
+  position: absolute;
+  top: -6.75rem;
+  left: calc(50% - 8.1875rem);
+  width: 30rem;
+  max-width: none;
+  height: 30rem;
+  object-fit: cover;
+  opacity: 0.35;
+  pointer-events: none;
+}
+
 /* 백그라운드 꾸밈 요소(높이 142): 위→아래 연한 파랑·보라 그라데이션 + 왼쪽(165)·오른쪽(195) 빛, 안쪽 아래 모서리 40 */
 .heroBackground {
   position: absolute;
@@ -70,7 +84,7 @@
   margin-top: 2.5rem;
 }
 
-/* 생성 카드: 높이 148, radius 14, 테두리 bg/skeleton 색, 흰 바탕 위 반투명 그라데이션. 글 왼쪽 19·위 56(테두리 1 포함,
+/* 생성 카드: 높이 148, radius 14, 테두리 bg/skeleton 색, 반투명 그라데이션만 깔아 뒤의 번개 그림이 비친다(피그마 6589:7019·7026). 글 왼쪽 19·위 56(테두리 1 포함,
    피그마 6316:5339에서 10 올림), 글 사이 10. 오른쪽 여백은 화살표 자리 */
 .generator {
   position: relative;
@@ -89,25 +103,21 @@
 }
 
 .generator[data-kind="quick"] {
-  background:
-    linear-gradient(
-      246.15deg,
-      rgba(49, 130, 246, 0.14) 0%,
-      rgba(189, 179, 248, 0.2) 36.733%,
-      rgba(233, 236, 239, 0.2) 97.236%
-    ),
-    var(--color-bg-surface);
+  background: linear-gradient(
+    246.15deg,
+    rgba(49, 130, 246, 0.112) 0%,
+    rgba(189, 179, 248, 0.16) 36.733%,
+    rgba(233, 236, 239, 0.16) 97.236%
+  );
 }
 
 .generator[data-kind="custom"] {
-  background:
-    linear-gradient(
-      246.15deg,
-      rgba(79, 49, 246, 0.14) 0%,
-      rgba(179, 211, 248, 0.2) 36.733%,
-      rgba(233, 236, 239, 0.2) 97.236%
-    ),
-    var(--color-bg-surface);
+  background: linear-gradient(
+    246.15deg,
+    rgba(79, 49, 246, 0.112) 0%,
+    rgba(179, 211, 248, 0.16) 36.733%,
+    rgba(233, 236, 239, 0.16) 97.236%
+  );
 }
 
 .generator:focus-visible {
@@ -161,8 +171,8 @@
   line-height: 1.5;
 }
 
-/* 이동 버튼 모양(30, 동그라미): 카드 바깥선에서 오른쪽 21·아래 23(테두리 안쪽 기준 20·22), 회청색 20% + 그림자,
-   화살표 18·text/body·선 2. 리퀴드 글라스(굴절·흐림·빛)는 useLiquidGlass가 그린다(5782:3870) */
+/* 이동 버튼 모양(30, 동그라미): 카드 바깥선에서 오른쪽 21·아래 23(테두리 안쪽 기준 20·22), 흰색 60% + 그림자
+   (피그마 6589:7023·7030, 번개 그림 위에서도 보이게), 화살표 18·text/body·선 2. 리퀴드 글라스(굴절·흐림·빛)는 useLiquidGlass가 그린다 */
 .generatorArrow {
   position: absolute;
   right: 1.25rem;
@@ -173,7 +183,7 @@
   width: 1.875rem;
   height: 1.875rem;
   border-radius: var(--radius-full);
-  background: rgba(218, 223, 235, 0.2);
+  background: rgba(255, 255, 255, 0.6);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
   color: var(--color-text-body);
 }
