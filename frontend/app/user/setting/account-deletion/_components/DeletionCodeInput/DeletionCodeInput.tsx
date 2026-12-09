@@ -4,7 +4,7 @@ import { type ClipboardEvent, type KeyboardEvent, useEffect, useId, useRef } fro
 
 import { OtpCell } from "@/components/OtpCell/OtpCell";
 
-import styles from "./DeletionCodeInput.module.css";
+import styles from "./deletionCodeInput.module.css";
 
 export const CODE_LENGTH = 6;
 

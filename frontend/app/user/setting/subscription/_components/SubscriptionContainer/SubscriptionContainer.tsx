@@ -38,7 +38,7 @@ import {
 } from "../../_lib/subscription";
 import { openBillingAuth, TossBillingUnavailableError } from "../../_lib/toss-billing";
 
-import styles from "./SubscriptionContainer.module.css";
+import styles from "./subscriptionContainer.module.css";
 
 /** 해지 예약(API 60) 성공 토스트. 혜택은 다음 결제일 전날까지 유지된다(domain-rules 1, SUB-11). 문구는 제안 */
 const CANCEL_SCHEDULED_TOAST = "구독 해지를 예약했어요. 다음 결제일 전까지 혜택은 그대로예요";

@@ -16,7 +16,7 @@ import { IngredientSummary } from "../../../_components/IngredientSummary/Ingred
 import { SHARED_RECIPES_PATH, sharedRecipePath } from "../../../_lib/recipe";
 import type { WeeklyTopItem } from "../../_lib/saved-recipes";
 
-import styles from "./WeeklyTopSection.module.css";
+import styles from "./weeklyTopSection.module.css";
 
 /** 스켈레톤 카드 수(피그마 p4.1-레시피-스켈레톤) */
 const SKELETON_CARDS = 3;

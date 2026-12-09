@@ -34,7 +34,7 @@ import {
   type RankingSort,
 } from "../../_lib/shared-recipes";
 
-import styles from "./RankingContainer.module.css";
+import styles from "./rankingContainer.module.css";
 
 /** 순위를 굵게 보이는 위 칸 수(피그마: 1~3위 굵게) */
 const TOP_RANKS = 3;

@@ -30,7 +30,7 @@ import { sharedRecipePath } from "../../../../_lib/recipe";
 import { PhotoProcessingError, processSharedPhoto } from "../../../_lib/process-photo";
 import { getSharedErrorMessage } from "../../../_lib/shared-feedback";
 
-import styles from "./ShareRecipeContainer.module.css";
+import styles from "./shareRecipeContainer.module.css";
 
 /** 제목 최대 길이: 다듬기 전 UTF-16 100자(Java @Size, HTML maxlength와 같음, domain-rules 7) */
 const TITLE_MAX_LENGTH = 100;

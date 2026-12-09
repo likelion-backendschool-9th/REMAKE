@@ -26,7 +26,7 @@ import { QuestionLayout } from "../../../../_components/QuestionLayout/QuestionL
 import { CODE_LENGTH, DeletionCodeInput } from "../DeletionCodeInput/DeletionCodeInput";
 import { formatCountdown, useCountdown } from "./useCountdown";
 
-import styles from "./AccountDeletionContainer.module.css";
+import styles from "./accountDeletionContainer.module.css";
 
 /** 인증번호 유효 시간 5분(정책). 피그마는 보낸 직후 04:59 */
 const CODE_VALID_SECONDS = 299;

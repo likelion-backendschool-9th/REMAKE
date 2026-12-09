@@ -31,7 +31,7 @@ import { PhotoProcessingError, processSharedPhoto } from "../../../../_lib/proce
 import { getSharedErrorMessage } from "../../../../_lib/shared-feedback";
 import { type SharedRecipeDetail, toSharedRecipeDetail } from "../../../_lib/shared-recipe-detail";
 
-import styles from "./EditSharedRecipeContainer.module.css";
+import styles from "./editSharedRecipeContainer.module.css";
 
 /** 제목 최대 길이: 공유 작성과 같음. 다듬기 전 UTF-16 100자 */
 const TITLE_MAX_LENGTH = 100;

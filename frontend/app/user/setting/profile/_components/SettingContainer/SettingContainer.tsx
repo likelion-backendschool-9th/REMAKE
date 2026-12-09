@@ -41,7 +41,7 @@ import {
 } from "../../_lib/profile";
 import { SitemapDrawer } from "../SitemapDrawer/SitemapDrawer";
 
-import styles from "./SettingContainer.module.css";
+import styles from "./settingContainer.module.css";
 
 type SettingModal = "logout" | "delete";
 

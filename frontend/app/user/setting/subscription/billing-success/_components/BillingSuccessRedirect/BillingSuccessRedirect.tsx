@@ -18,7 +18,7 @@ import {
 } from "../../../_lib/queries";
 import { showPaymentFailedToast, SUBSCRIPTION_PATH } from "../../../_lib/subscription";
 
-import styles from "./BillingSuccessRedirect.module.css";
+import styles from "./billingSuccessRedirect.module.css";
 
 type BillingSuccessRedirectProps = {
   /** 토스가 붙여 준 카드 등록 인증 키. 한 번만 쓸 수 있다 */

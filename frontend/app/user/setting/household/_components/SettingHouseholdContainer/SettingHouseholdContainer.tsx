@@ -18,7 +18,7 @@ import { HouseholdSizeField } from "../../../../_components/HouseholdSizeField/H
 import { QuestionLayout } from "../../../../_components/QuestionLayout/QuestionLayout";
 import { getHouseholdError, type HouseholdForm, householdSchema } from "../../../../_lib/household";
 
-import styles from "./SettingHouseholdContainer.module.css";
+import styles from "./settingHouseholdContainer.module.css";
 
 const FORM_ID = "setting-household-form";
 const HOUSEHOLD_PATH = "/user/setting/household";

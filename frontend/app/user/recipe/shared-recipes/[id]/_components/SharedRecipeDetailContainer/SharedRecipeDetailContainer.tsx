@@ -45,7 +45,7 @@ import {
 } from "../../_lib/shared-recipe-detail";
 import { SaveBurst } from "../SaveBurst/SaveBurst";
 
-import styles from "./SharedRecipeDetailContainer.module.css";
+import styles from "./sharedRecipeDetailContainer.module.css";
 
 type SharedRecipeDetailContainerProps = {
   /** 공유 레시피 상세(API 52). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
