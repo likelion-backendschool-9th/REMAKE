@@ -112,4 +112,69 @@ class MealPlanIngredientNamesTest {
 		// 같은 이름이면 카테고리와 상관없이 맞음
 		assertThat(names.matches("계란", "달걀", IngredientCategoryCode.SIDE_DISH)).isTrue();
 	}
+
+	/** 실제 사전처럼 고기·해산물 무리와 고기가 아닌 무리(김치)를 둔 사전(#746). */
+	private static MealPlanIngredientNames grouped() {
+		Map<String, IngredientCategoryCode> catalog = new LinkedHashMap<>();
+		catalog.put("돼지고기", IngredientCategoryCode.MEAT);
+		catalog.put("쇠고기", IngredientCategoryCode.MEAT);
+		catalog.put("닭고기", IngredientCategoryCode.MEAT);
+		catalog.put("닭가슴살", IngredientCategoryCode.MEAT);
+		catalog.put("새우", IngredientCategoryCode.SEAFOOD);
+		catalog.put("김치", IngredientCategoryCode.SIDE_DISH);
+		Map<String, String> groups = new LinkedHashMap<>();
+		List.of("돼지고기", "삼겹살", "목살", "다짐육").forEach(n -> groups.put(n, "돼지고기"));
+		List.of("쇠고기", "한우", "차돌박이", "다진 소고기", "불고기", "소불고기").forEach(n -> groups.put(n, "쇠고기"));
+		List.of("닭고기", "닭가슴살", "닭다리").forEach(n -> groups.put(n, "닭고기"));
+		List.of("새우", "대하").forEach(n -> groups.put(n, "새우"));
+		List.of("김치", "깍두기").forEach(n -> groups.put(n, "김치"));
+		// 실제 사전처럼 카테고리가 없는 무리(면)도 둔다
+		List.of("면", "국수").forEach(n -> groups.put(n, "면"));
+		return new MealPlanIngredientNames(new MealPlanCombinationRules(catalog, Map.of("소고기", "쇠고기"), Map.of(),
+				groups, Set.of()));
+	}
+
+	@Test
+	void 냉장고_부위_이름은_고기_해산물_무리의_넓은_이름에_붙는다() {
+		MealPlanIngredientNames names = grouped();
+		IngredientCategoryCode meat = IngredientCategoryCode.MEAT;
+
+		assertThat(names.inPartGroup("돼지고기", "삼겹살", meat)).isTrue();
+		assertThat(names.inPartGroup("돼지고기", "목살", meat)).isTrue();
+		assertThat(names.inPartGroup("닭고기", "닭가슴살", meat)).isTrue();
+		assertThat(names.inPartGroup("새우", "대하", IngredientCategoryCode.SEAFOOD)).isTrue();
+		// 요리 쪽 소고기는 동의어로 쇠고기가 되어도 붙고, 무리 이름과 공백이 달라도 붙는다
+		assertThat(names.inPartGroup("소고기", "다진 소고기", meat)).isTrue();
+		assertThat(names.inPartGroup("소고기", " 다진소고기 ", meat)).isTrue();
+		assertThat(names.inPartGroup("소고기", "한우", meat)).isTrue();
+		// 무리 이름이 들어 있는 사용자 입력 이름도 그 무리(동의어 표기 소고기 포함)
+		assertThat(names.inPartGroup("돼지고기", "대패삼겹살", meat)).isTrue();
+		assertThat(names.inPartGroup("소고기", "소고기 등심", meat)).isTrue();
+		assertThat(names.matches("돼지고기", "삼겹살", meat)).isTrue();
+	}
+
+	@Test
+	void 부위_무리는_한쪽만_맞고_카테고리가_다르거나_무리가_섞이거나_고기가_아닌_무리면_맞지_않는다() {
+		MealPlanIngredientNames names = grouped();
+		IngredientCategoryCode meat = IngredientCategoryCode.MEAT;
+
+		// 넓은 이름 → 부위는 맞지 않음(냉장고 닭고기가 요리의 닭가슴살을 채우지 않음), 다른 무리끼리도 아님
+		assertThat(names.inPartGroup("닭가슴살", "닭고기", meat)).isFalse();
+		assertThat(names.inPartGroup("돼지고기", "차돌박이", meat)).isFalse();
+		// 카테고리가 다르거나 모르면 맞지 않음(가공품·반찬)
+		assertThat(names.inPartGroup("닭고기", "닭가슴살", IngredientCategoryCode.PROCESSED)).isFalse();
+		assertThat(names.inPartGroup("돼지고기", "삼겹살", null)).isFalse();
+		// 두 무리 이름이 함께 들어 있으면 정하지 않음
+		assertThat(names.inPartGroup("돼지고기", "소고기 다짐육", meat)).isFalse();
+		assertThat(names.inPartGroup("소고기", "소고기 다짐육", meat)).isFalse();
+		// 양념된 고기(불고기)는 무리에 있어도 붙지 않음. 한우처럼 다른 무리 이름이 함께 있어도 마찬가지(담당 결정)
+		assertThat(names.inPartGroup("소고기", "불고기", meat)).isFalse();
+		assertThat(names.inPartGroup("소고기", "소불고기", meat)).isFalse();
+		assertThat(names.inPartGroup("소고기", "한우 불고기", meat)).isFalse();
+		// 김치 무리(깍두기)는 쓰지 않음
+		assertThat(names.inPartGroup("김치", "깍두기", IngredientCategoryCode.SIDE_DISH)).isFalse();
+		// 이름이 같으면 무리가 아니라 같은 이름으로 본다
+		assertThat(names.inPartGroup("돼지고기", "돼지고기", meat)).isFalse();
+		assertThat(names.sameName("돼지고기", "돼지고기")).isTrue();
+	}
 }

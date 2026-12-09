@@ -1,5 +1,6 @@
 package com.remake.mealplan.domain;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -41,11 +42,25 @@ public final class MealPlanIngredientNames {
 			"두부", List.of("두부면", "순두부"),
 			"고추장", List.of("초고추장"));
 
+	/**
+	 * 부위 묶음에 쓰는 무리의 카테고리(#746). 사전 무리 중 이름이 고기·해산물인 것(돼지고기·쇠고기·닭고기·새우)만 쓴다.
+	 * 김치(깍두기)·면(라면)·파(쪽파)·버섯처럼 무리 안에서 뜻이 달라질 수 있는 무리는 쓰지 않는다.
+	 */
+	private static final Set<IngredientCategoryCode> PART_GROUP_CATEGORIES = Set.of(IngredientCategoryCode.MEAT,
+			IngredientCategoryCode.SEAFOOD);
+	/**
+	 * 부위 무리에 넣지 않는 낱말(#746 담당 결정 12-09): 이미 양념된 고기라 다른 요리의 고기로 쓰기 어색하다. 이 낱말이 든 냉장고 이름
+	 * (불고기·소불고기·한우 불고기·돼지불고기)은 어느 무리에도 들지 않고, "불고기" 이름의 요리에만 같은 이름·포함으로 붙는다.
+	 */
+	private static final Set<String> SEASONED_PART_WORDS = Set.of("불고기");
+
 	private final MealPlanCombinationRules rules;
 	/** 재료 사전에 없는 요리 재료의 카테고리(dishes.json ingredientCategories, #707 12-09). 사전에 없을 때만 본다. */
 	private final Map<String, IngredientCategoryCode> extraCategories;
 	/** PROTEIN_NAMES를 기준 이름으로 바꾼 것(사전 동의어 소고기 → 쇠고기도 맞게). */
 	private final Set<String> proteinKeys;
+	/** 부위 이름(공백 뺀 것, 사전 동의어 표기 포함: 소고기) → 무리 기준 이름(쇠고기). PART_GROUP_CATEGORIES 무리만(#746). */
+	private final Map<String, String> partGroups;
 
 	public MealPlanIngredientNames(MealPlanCombinationRules rules) {
 		this(rules, Map.of());
@@ -55,6 +70,35 @@ public final class MealPlanIngredientNames {
 		this.rules = rules;
 		this.extraCategories = Map.copyOf(extraCategories);
 		this.proteinKeys = PROTEIN_NAMES.stream().map(this::canonical).collect(Collectors.toUnmodifiableSet());
+		this.partGroups = partGroups(rules);
+	}
+
+	private static Map<String, String> partGroups(MealPlanCombinationRules rules) {
+		Map<String, String> result = new HashMap<>();
+		rules.groups().forEach((member, group) -> {
+			String groupKey = rules.synonyms().getOrDefault(group.strip(), group.strip());
+			// 사전에 카테고리가 없는 무리(면·파)도 있다. Set.of는 null을 물으면 예외라 먼저 거른다
+			IngredientCategoryCode category = rules.catalog().get(groupKey);
+			if (category == null || !PART_GROUP_CATEGORIES.contains(category) || isSeasonedPart(compact(member))) {
+				return;
+			}
+			result.put(compact(member), groupKey);
+			// 동의어 표기(소고기 → 쇠고기)도 같은 무리로: "소고기 등심"이 쇠고기 무리에 들게
+			rules.synonyms().forEach((spelling, target) -> {
+				if (target.equals(member.strip())) {
+					result.put(compact(spelling), groupKey);
+				}
+			});
+		});
+		return Map.copyOf(result);
+	}
+
+	private static String compact(String name) {
+		return name.strip().replace(" ", "");
+	}
+
+	private static boolean isSeasonedPart(String compactName) {
+		return SEASONED_PART_WORDS.stream().anyMatch(compactName::contains);
 	}
 
 	/** 기준 이름: 앞뒤 공백을 지우고, 계란·달걀은 계란, 기본 양념 다른 표기는 기준 양념, 그 밖은 사전 동의어. */
@@ -75,7 +119,46 @@ public final class MealPlanIngredientNames {
 	 * 없을 때만 포함 줄을 본다(#707 A2 ①, 부르는 쪽이 순서를 지킨다).
 	 */
 	public boolean matches(String dishIngredient, String fridgeName, IngredientCategoryCode fridgeCategory) {
-		return sameName(dishIngredient, fridgeName) || contains(dishIngredient, fridgeName, fridgeCategory);
+		return sameName(dishIngredient, fridgeName) || inPartGroup(dishIngredient, fridgeName, fridgeCategory)
+				|| contains(dishIngredient, fridgeName, fridgeCategory);
+	}
+
+	/**
+	 * 냉장고 부위 이름이 요리 재료의 무리에 드는지(#746): 삼겹살·목살 → 돼지고기, 한우·차돌박이·다진 소고기 → 쇠고기, 닭가슴살·닭다리 →
+	 * 닭고기, 대하 → 새우. 고기·해산물 무리만 보고, 부위 → 넓은 이름 한쪽만 맞는다(냉장고 닭고기는 요리의 닭가슴살을 채우지 않는다).
+	 * 요리 재료의 카테고리와 냉장고 줄의 카테고리가 같아야 한다(닭가슴살소시지 같은 가공품을 막음). 이름이 같으면 {@link #sameName}으로 본다.
+	 * 붙일 줄을 찾을 때는 같은 이름 → 무리 → 포함 순서로 본다.
+	 */
+	public boolean inPartGroup(String dishIngredient, String fridgeName, IngredientCategoryCode fridgeCategory) {
+		String a = canonical(dishIngredient);
+		if (a.equals(canonical(fridgeName)) || !partGroups.containsValue(a)) {
+			return false;
+		}
+		IngredientCategoryCode dishCategory = categoryOf(dishIngredient).orElse(null);
+		if (dishCategory == null || dishCategory != fridgeCategory) {
+			return false;
+		}
+		return partGroupOf(fridgeName).filter(a::equals).isPresent();
+	}
+
+	/**
+	 * 냉장고 이름의 부위 무리. 무리에 든 이름과 같으면(공백 무시) 그 무리, 아니면 이름 안에 든 무리 이름들(2글자 이상)이 모두 한 무리일 때만
+	 * 그 무리("대패삼겹살" → 돼지고기, "소고기 등심" → 쇠고기). 두 무리가 섞이면("소고기 다짐육"), 양념된 고기면("한우 불고기") 정하지 않는다.
+	 */
+	Optional<String> partGroupOf(String fridgeName) {
+		String name = compact(fridgeName);
+		if (isSeasonedPart(name)) {
+			return Optional.empty();
+		}
+		String exact = partGroups.get(name);
+		if (exact != null) {
+			return Optional.of(exact);
+		}
+		Set<String> found = partGroups.entrySet().stream()
+				.filter(entry -> entry.getKey().length() >= 2 && name.contains(entry.getKey()))
+				.map(Map.Entry::getValue)
+				.collect(Collectors.toSet());
+		return found.size() == 1 ? found.stream().findFirst() : Optional.empty();
 	}
 
 	/** 기준 이름이 같은지(공백·계란/달걀·양념 다른 표기·사전 동의어를 맞춘 뒤). */

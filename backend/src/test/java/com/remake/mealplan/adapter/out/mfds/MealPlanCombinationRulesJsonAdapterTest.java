@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.InputStream;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -14,6 +15,7 @@ import org.springframework.core.io.ClassPathResource;
 
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.mealplan.domain.MealPlanCombinationRules;
+import com.remake.mealplan.domain.MealPlanIngredientNames;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -52,6 +54,31 @@ class MealPlanCombinationRulesJsonAdapterTest {
 		SoftAssertions soft = new SoftAssertions();
 		expected.keys().forEach((name, key) -> soft.assertThat(rules.keyOf(name)).as(name)
 				.isEqualTo(Optional.ofNullable(key)));
+		soft.assertAll();
+	}
+
+	/** 실제 사전의 무리로 냉장고 부위 이름이 넓은 이름 요리 재료에 붙는다(#746). 카테고리 없는 무리(면·파)가 있어도 만들어진다. */
+	@Test
+	void 실제_사전_무리로_고기_부위가_넓은_이름에_붙는다() {
+		MealPlanIngredientNames names = new MealPlanIngredientNames(rules);
+		IngredientCategoryCode meat = IngredientCategoryCode.MEAT;
+
+		SoftAssertions soft = new SoftAssertions();
+		for (String part : List.of("삼겹살", "목살", "앞다리살", "돼지갈비", "다짐육")) {
+			soft.assertThat(names.matches("돼지고기", part, meat)).as(part).isTrue();
+		}
+		for (String part : List.of("한우", "소갈비", "차돌박이", "소고기국거리", "다진 소고기")) {
+			soft.assertThat(names.matches("소고기", part, meat)).as(part).isTrue();
+		}
+		for (String part : List.of("닭가슴살", "닭다리", "닭다리살", "닭날개", "닭봉", "통닭")) {
+			soft.assertThat(names.matches("닭고기", part, meat)).as(part).isTrue();
+		}
+		soft.assertThat(names.matches("새우", "대하", IngredientCategoryCode.SEAFOOD)).isTrue();
+		// 양념된 고기, 고기가 아닌 무리는 붙지 않음
+		soft.assertThat(names.matches("소고기", "불고기", meat)).isFalse();
+		soft.assertThat(names.matches("소고기", "소불고기", meat)).isFalse();
+		soft.assertThat(names.matches("김치", "깍두기", IngredientCategoryCode.SIDE_DISH)).isFalse();
+		soft.assertThat(names.matches("국수", "라면", IngredientCategoryCode.GRAIN)).isFalse();
 		soft.assertAll();
 	}
 
