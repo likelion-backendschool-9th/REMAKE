@@ -40,7 +40,7 @@ Feature folders and tables (ERD v4):
 | Feature folder | Tables |
 |---|---|
 | `user` | users, user_excluded_ingredients, account_deletion_requests |
-| `auth` | refresh_tokens, test_satisfaction_scores, test_satisfaction_reviews, test_bug_reports |
+| `auth` | refresh_tokens (test_satisfaction_scores, test_satisfaction_reviews, test_bug_reports are record-only tables with no code since #717) |
 | `subscription` | subscriptions, subscription_payments |
 | `ingredient` | ingredient_categories, ingredient_catalog, ingredient_volume_weights, ingredients, ingredient_logs |
 | `receipt` | receipts, receipt_items |
@@ -77,7 +77,7 @@ Top-level packages are split by business feature (domain), not by user role (`ad
 | Package | Responsibility | Out of scope |
 |---|---|---|
 | `global/security` | HTTP-layer security infrastructure: Spring Security config, JWT parsing/validation filter, account-ban filter, `/public` · `/user` · `/admin` path authorization | Domain business rules, token persistence |
-| `auth` | Login and token lifecycle: social OAuth login, test-account login, access/refresh token issuance, rotation, and logout *(temporary usability-test survey/bug-report endpoints live here alongside test-account login and are scheduled for cleanup after the 2nd test)* | User profile settings, account deletion |
+| `auth` | Login and token lifecycle: social OAuth login, access/refresh token issuance, rotation, and logout | User profile settings, account deletion |
 | `user` | Not a "general user role" package. It is the member/account/profile domain that owns the `users` table: profile, preferences, onboarding, excluded allergens, account deletion (email verification, social unlink), and member lookup/management `UseCase`s (including admin member endpoints bound directly to user data) | OAuth login flow, cross-domain operations aggregation |
 | `monitoring` | Operations monitoring (dashboard, metrics, funnels, event search). It combines other domains' `UseCase`s (reports in `share`, quota grants in `quota`, events in `event`, members in `user`) to aggregate operations metrics. No tables of its own | Direct access to other features' repositories |
 

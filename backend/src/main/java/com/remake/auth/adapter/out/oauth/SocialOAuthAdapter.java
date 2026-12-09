@@ -35,7 +35,7 @@ public class SocialOAuthAdapter implements OAuthClientPort {
 
 	@Override
 	public SocialProfile exchange(AuthProvider provider, String code, String redirectUri, String state) {
-		// 테스트 계정은 소셜 인가 코드가 없다. 목 모드에서도 테스트 계정 행을 만들지 않게 먼저 막는다.
+		// TEST는 지난 테스트 계정을 읽으려고 남긴 값이라 소셜 로그인이 없다. 목 모드에서도 이 provider로 행을 만들지 않게 먼저 막는다.
 		if (provider == AuthProvider.TEST) {
 			throw new BusinessException(ErrorCode.OAUTH_PROVIDER_UNSUPPORTED);
 		}

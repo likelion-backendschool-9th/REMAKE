@@ -187,7 +187,7 @@ Checked on the local DB with the 12/2 events of `tester01`: every block runs, an
 | Targets | `tester_pattern` (default tester01–20). `'^tester(0[1-9]\|1[0-9]\|2[0-4])$'` also cleans the smoke/spare accounts tester21–24 |
 | Scores (optional) | `reset_score_round` (default `NULL`, keep all). Set to 1 or 2 to delete that round's satisfaction scores and reviews so testers can submit that round again |
 | Images | Receipt and shared-recipe images go to the deletion queues (`receipt_image_deletions`, `shared_recipe_photo_deletions`), as the app does |
-| Seed | Same 15 ingredients as `TestAccountFridgeSeed` (10 foods + 5 basic seasonings); expiry dates count from `seed_base_date` (default 2026-12-07) |
+| Seed | Same 15 ingredients as the former test-account fridge seed (#376, removed in #717) (10 foods + 5 basic seasonings); expiry dates count from `seed_base_date` (default 2026-12-07) |
 
 Why:
 

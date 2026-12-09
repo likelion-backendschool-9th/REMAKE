@@ -54,9 +54,6 @@ x-backend: &backend
     SMTP_PASSWORD: ${SMTP_PASSWORD:-}
     SMTP_FROM: ${SMTP_FROM:-}
     SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
-    # 1·2차 테스트용 고정 계정(tester01~tester24) 로그인. 비어 있으면 꺼짐(NOT_FOUND). 비밀번호가 16자보다 짧아도 꺼진다.
-    TEST_ACCOUNT_LOGIN_ENABLED: ${TEST_ACCOUNT_LOGIN_ENABLED:-false}
-    TEST_ACCOUNT_PASSCODE: ${TEST_ACCOUNT_PASSCODE:-}
     TZ: Asia/Seoul
     # 자바 힙을 컨테이너 메모리 상한의 75%까지 쓰게 한다. (기본 25%로는 상한 2g 에서 힙이 512MB 뿐이다)
     JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75

@@ -141,7 +141,7 @@ export function useToggleFavoriteMutation() {
 ### When to prefetch
 
 - Leave `<Link>` prefetch at its default. With `partialPrefetching: true`, Next prefetches the target route's app shell when the link enters the viewport. Tab and header links depend on it for fast navigation.
-- Use `prefetch={false}` for rarely used links to routes outside the normal flow, such as the test-only `/test` (#537). In the App Router this turns off both viewport and hover prefetch, so the route loads after the tap.
+- Use `prefetch={false}` for rarely used links to routes outside the normal flow. In the App Router this turns off both viewport and hover prefetch, so the route loads after the tap.
 - Measure before you change prefetch. In #537, delaying the prefetch of the quick menu's hidden links made some screens faster and others slower, so the change was reverted.
 - Call `queryClient.prefetchQuery` only when the next screen is very likely. In #537, starting a query earlier did not improve simulated LCP.
 

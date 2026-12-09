@@ -13,7 +13,6 @@ import { InfoBox } from "@/components/InfoBox/InfoBox";
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
-import { useHasTestSession } from "@/hooks/useHasTestSession";
 import { todayInKst } from "@/lib/dayjs";
 import { formatWon } from "@/lib/format";
 import { formatAmount, getIngredientImage, getStorage } from "@/lib/ingredients";
@@ -80,8 +79,6 @@ export function ReceiptResultContainer({
     if (onEditInfo) onEditInfo(info);
     else if (shownResult) setLocalResult(applyScanInfoEdit(shownResult, info));
   };
-  // 테스트 중에는 테스트 영수증만 쓰므로 다시 찍기를 숨긴다(#480)
-  const isTesting = useHasTestSession();
   const titleId = useId();
   const itemCount = shownResult?.items.length ?? 0;
   const quantityNoticeId = useId();
@@ -151,16 +148,14 @@ export function ReceiptResultContainer({
 
       <div className={styles.footer}>
         {/* TODO(#543): 재촬영은 지금 OCR 결과를 버린다(receipt_result_abandoned). 확인 모달을 띄울지는 #250에서 정하고 #543에서 만든다 */}
-        {!isTesting && (
-          <button
-            type="button"
-            disabled={isSubmitting}
-            className={styles.rescan}
-            onClick={() => replaceBack(router, SCAN_PATH)}
-          >
-            영수증 다시 찍기
-          </button>
-        )}
+        <button
+          type="button"
+          disabled={isSubmitting}
+          className={styles.rescan}
+          onClick={() => replaceBack(router, SCAN_PATH)}
+        >
+          영수증 다시 찍기
+        </button>
         {/* 수량 미확정·필수 영수증 정보 누락 시 등록을 막는다. */}
         <Button
           disabled={!shownResult || !toReceiptPayload(shownResult)}

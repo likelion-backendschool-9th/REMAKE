@@ -2,12 +2,12 @@
 
 에이전트용 영문 문서: [`docs/agent/backend-performance-test.md`](../agent/backend-performance-test.md)
 
-`backend/perf/` 아래에 구성한 재현 가능한 백엔드 성능 테스트 세트입니다. `#436`의 1차 기준(B1~B9)을 계승하면서, 운영과 동일한 컨테이너 제약(`mem_limit: 2g`, `cpus: 2.0`)을 건 로컬 Docker 환경에서 피크·스파이크·동시성·DB 커넥션 풀을 검증하고, 공용 운영 서버에서는 가벼운 스모크 기준선만 확인합니다.
+`backend/perf/` 아래에 구성한 재현 가능한 백엔드 성능 테스트 세트입니다. `#436`의 1차 기준(B1~B9)을 계승하면서, 운영과 동일한 컨테이너 제약(`mem_limit: 2g`, `cpus: 2.0`)을 건 로컬 Docker 환경에서 피크·스파이크·동시성·DB 커넥션 풀을 검증합니다.
 
 ## 필수 안전 수칙
 
 1. **공용 운영 서버(`remake.newlecture.com`)에서는 고부하·스파이크·동시성·DB풀·이벤트 폭주·대용량 업로드 테스트를 절대 실행하지 않습니다.** 다른 팀과 물리 CPU·디스크 I/O·호스트 Nginx를 공유하기 때문입니다.
-2. 운영 서버에서는 지표에서 제외되는 스모크 전용 예비 계정(`tester21`~`tester23`)으로 **`baseline.js`(VU 1~3, DURATION 60초 이하, 읽기 전용 스모크)**만 허용합니다. `run-k6.ps1` 스크립트가 `-Target prod`의 스크립트·VU·시간 상한과 `-Target local`의 로컬 호스트 외 대상 차단을 코드로 강제합니다.
+2. 모든 스크립트는 로컬 성능 테스트 환경에서만 실행합니다. 공용 운영 서버 스모크 모드(`-Mode prod` / `-Target prod`)는 테스트 계정 로그인(T1)으로 토큰을 받았는데, `#717`에서 T1과 함께 지웠습니다. `run-k6.ps1`은 `-Target local`만 받고 로컬 호스트 외 대상을 코드로 막습니다.
 3. **운영 서버의 실제 AI/OCR 및 결제 API는 부하 테스트에서 제외합니다.** AI/OCR 시나리오는 로컬의 경량 Mock Gemini 서버(`perf-mock-gemini`)로만 측정하고, 운영 AI/OCR 응답 시간은 `#378` U5 실측 SQL로 비교합니다.
 4. `backend/perf/results/`와 `backend/perf/.tokens*.json`은 커밋하지 않습니다(`.gitignore`에 등록됨).
 
@@ -30,10 +30,10 @@
 - `mock-gemini/server.js`: 외부 Gemini 비용·한도 없이 OCR(`OcrReceiptItemParser` 헤더 형식 준수)·AI 레시피·식단표 요청에 지연 응답을 반환하는 Node 경량 목 서버.
 - `sql/seed_perf.sql`: 150명의 테스트 계정(`perf-user-001`~`perf-user-150`), 냉장고 재료, 영수증, 레시피, 식단표, 장바구니, 알림, 공유 레시피 50개와 이번 주 저장 기록을 생성하는 멱등 시드 SQL. DB 이름이 `remake_perf`가 아니거나 비성능 계정이 30명 이상이면 실행을 거부합니다.
 - `sql/explain_queries.sql`: 핵심 조회 쿼리 6종의 `EXPLAIN (ANALYZE, BUFFERS)` 일괄 실행 스크립트(B5).
-- `scripts/issue-tokens.ps1`: 로컬에서는 `JWT_SECRET`으로 HS256 `ACCESS_TOKEN` 150개를 즉시 생성(공개 API Rate Limit 회피)하고, 운영 스모크 모드에서는 `tester21`~`tester23` 로그인 쿠키를 추출합니다.
+- `scripts/issue-tokens.ps1`: 로컬에서 `JWT_SECRET`으로 HS256 `ACCESS_TOKEN` 150개를 즉시 생성합니다(공개 API Rate Limit 회피).
 - `scripts/run-k6.ps1`: 고정 버전 Docker `grafana/k6:2.4.0`을 compose 네트워크(`remake-perf_default`, 기본 `http://perf-backend:8080`)에 연결해 Windows/macOS/리눅스 모두에서 시나리오를 실행하고 요약 JSON을 `backend/perf/results/`에 저장합니다.
 - `k6/*.js`:
-  - `baseline.js`: 읽기 전용 기준선 (로컬 P2-1 / 운영 스모크 P3-1).
+  - `baseline.js`: 읽기 전용 기준선 (로컬 P2-1).
   - `load-peak.js`: VU 10 → 30 → 50 점진 부하, 조회 80% + 등록·수정·삭제 쓰기 20% 혼합 (P2-2). `QUICK=true`로 단축 리허설 가능.
   - `spike.js`: VU 10 → 100 → 150 → 10 회복 구간 측정 (P2-3, 로컬 전용).
   - `concurrency.js`: 재료 차감(`consume`), 요리 완료(`cook`), 공유 레시피 저장/취소 동시 경합 및 사후 수량 정합성 검증 (P2-4, 로컬 전용).
@@ -83,14 +83,3 @@ docker compose -f backend/perf/docker-compose.perf.yml down -v
 ```
 
 > 참고: `#526` PR 본문의 초기 측정값 중 `events-burst`는 `DURATION=30s`(3,000건), `db-pool`은 `DURATION=30s`(2,400건) 조건으로 실행한 결과입니다. `db-pool`을 60초 이상 실행할 때는 기본 계정당 분당 120회 Rate Limit에 도달할 수 있으므로, 순수 커넥션 풀 한계만 볼 때는 `PERF_RATE_LIMIT_ENABLED=false`로 compose를 기동하세요.
-
-## 공용 운영 서버 스모크 실행 절차 (읽기 전용 기준선)
-
-> 전제 조건: 운영 서버에 `TEST_ACCOUNT_LOGIN_ENABLED=true`가 켜져 있을 때만 동작합니다(`compose.prod.yml` 기본값은 `false`). 테스트 계정 로그인(T1)은 2차 테스트 이후 `#379`에서 제거할 예정이므로, 제거 이후에는 `prod` 모드를 사용할 수 없습니다.
-
-배포 담당자와 사전 공유한 뒤 `baseline`만 실행합니다.
-
-```powershell
-.\backend\perf\scripts\issue-tokens.ps1 -Mode prod -TestAccountPasscode "<passcode>"
-.\backend\perf\scripts\run-k6.ps1 -Script baseline -Target prod -ExtraEnv @{ VUS = "2"; DURATION = "45s" }
-```

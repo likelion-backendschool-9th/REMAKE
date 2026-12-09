@@ -77,30 +77,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/user/satisfaction-scores": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 저장한 만족도 점수 조회
-         * @description 이번 회차에 저장한 점수와 과제별 후기만 돌려줍니다. 테스트 계정이 아니면 NOT_FOUND입니다.
-         */
-        get: operations["getSatisfactionScores"];
-        /**
-         * 만족도 점수 저장
-         * @description 질문 12개의 점수와 과제의 후기를 이번 회차에 저장합니다(12개를 모두 보내야 하고, 비운 후기는 저장하지 않음). 한 회차에 한 번만 보낼 수 있고, 이미 보냈으면 덮어쓰지 않고 SATISFACTION_ALREADY_SUBMITTED(409)입니다. 회차는 서버가 오늘 날짜로 정합니다. 테스트 계정이 아니면 NOT_FOUND입니다.
-         */
-        put: operations["saveSatisfactionScores"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/user/onboarding": {
         parameters: {
             query?: never;
@@ -136,26 +112,6 @@ export interface paths {
          */
         put: operations["replace"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/user/test-bug-reports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 테스트 버그 신고 저장
-         * @description 테스터가 화면에서 남긴 버그 신고를 한 건 저장합니다. 회차는 서버가 오늘 날짜로 정합니다. 테스트 계정이 아니면 NOT_FOUND입니다. 내용은 이용 기록 이벤트로 남기지 않습니다.
-         */
-        post: operations["createTestBugReport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -579,28 +535,6 @@ export interface paths {
          *     인증번호를 5번 틀린 때부터 10분 동안은 재전송도 DELETION_CODE_LOCKED(429)입니다.
          */
         post: operations["requestCode"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/public/auth/test-account": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 테스트 계정 로그인
-         * @description 1·2차 테스트용 고정 계정(tester01~tester24)과 공용 비밀번호로 로그인합니다. 처음이면 계정을 만들고 온보딩과 냉장고 재료까지 채웁니다.
-         *     성공하면 소셜 로그인과 같은 액세스·리프레시 토큰 쿠키를 내려주고, 본문에는 온보딩 완료 여부(항상 true)를 담습니다.
-         *     아이디나 비밀번호가 틀리면 OAUTH_FAILED, 서버에서 기능을 끈 상태면 NOT_FOUND입니다.
-         */
-        post: operations["login"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1448,73 +1382,6 @@ export interface components {
         FavoriteResponse: {
             favorite: boolean;
         };
-        SatisfactionAnswerRequest: {
-            /**
-             * @description 질문 코드
-             * @example receipt_read
-             */
-            questionCode: string;
-            /**
-             * @description 점수 1(전혀 아니에요)~5(아주 그래요)
-             * @example 4
-             */
-            score: number;
-        };
-        SatisfactionReviewRequest: {
-            /**
-             * @description 과제 키(recipe·receipt·meal)
-             * @example recipe
-             */
-            taskKey: string;
-            /**
-             * @description 후기 글. 최대 500자. 비워 보내면 이 과제의 후기는 저장하지 않는다
-             * @example 결과가 빨리 나와서 좋았어요
-             */
-            content: string;
-        };
-        SatisfactionScoreSaveRequest: {
-            /** @description 저장할 점수. 질문 12개를 모두 보내야 한다. 한 회차에 한 번만 보낼 수 있다 */
-            answers?: components["schemas"]["SatisfactionAnswerRequest"][];
-            /** @description 저장할 과제별 후기(recipe·receipt·meal). 글이 비어 있으면 그 과제의 후기는 저장하지 않는다 */
-            reviews?: components["schemas"]["SatisfactionReviewRequest"][];
-        };
-        SatisfactionReviewItem: {
-            /**
-             * @description 과제 키(recipe·receipt·meal)
-             * @example recipe
-             */
-            taskKey: string;
-            /**
-             * @description 후기 글
-             * @example 결과가 빨리 나와서 좋았어요
-             */
-            content: string;
-        };
-        SatisfactionScoreItem: {
-            /**
-             * @description 질문 코드
-             * @example receipt_read
-             */
-            questionCode: string;
-            /**
-             * Format: int32
-             * @description 점수 1~5
-             * @example 4
-             */
-            score: number;
-        };
-        SatisfactionScoreResponse: {
-            /**
-             * Format: int32
-             * @description 회차. 서버가 한국 날짜로 정한다(1차 12/2, 2차 12/7부터)
-             * @example 1
-             */
-            round: number;
-            /** @description 저장한 점수. 질문 코드 순 */
-            scores: components["schemas"]["SatisfactionScoreItem"][];
-            /** @description 저장한 과제별 후기. 과제 키 순. 비워 둔 과제는 나오지 않는다 */
-            reviews: components["schemas"]["SatisfactionReviewItem"][];
-        };
         OnboardingRequest: {
             /** Format: int32 */
             householdSize: number;
@@ -1525,43 +1392,6 @@ export interface components {
         };
         ExcludedIngredientsResponse: {
             allergenCodes: ("EGG" | "MILK" | "BUCKWHEAT" | "PEANUT" | "SOYBEAN" | "WHEAT" | "MACKEREL" | "CRUSTACEAN" | "PORK" | "SHRIMP" | "SULFITE" | "PEACH" | "SQUID" | "CHICKEN" | "BEEF" | "OYSTER" | "CRAB" | "PINE_NUT" | "SHELLFISH")[];
-        };
-        TestBugReportCreateRequest: {
-            /**
-             * @description 심각도(critical 앱을 못 쓰겠어요, high 이 기능을 못 끝냈어요, medium 되기는 하는데 이상해요, low 글자나 모양이 이상해요)
-             * @example high
-             */
-            severity: string;
-            /**
-             * @description 신고한 페이지 주소. '/'로 시작한다. 최대 300자
-             * @example /user/receipt/scan/result
-             */
-            pagePath: string;
-            /**
-             * @description 무슨 일이 있었는지. 최대 500자
-             * @example 등록하기를 눌렀는데 아무 반응이 없어요
-             */
-            content: string;
-        };
-        TestBugReportResponse: {
-            /**
-             * Format: int64
-             * @description 신고 ID
-             * @example 1
-             */
-            id: number;
-            /**
-             * Format: int32
-             * @description 회차. 서버가 한국 날짜로 정한다(1차 12/2, 2차 12/7부터)
-             * @example 1
-             */
-            round: number;
-            /**
-             * Format: date-time
-             * @description 저장 시각(한국 시각)
-             * @example 2026-12-02T10:15:30+09:00
-             */
-            createdAt: string;
         };
         StartSubscriptionRequest: {
             authKey: string;
@@ -1900,17 +1730,13 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
-        TestAccountLoginRequest: {
-            loginId: string;
-            passcode: string;
-        };
-        OAuthLoginResponse: {
-            onboardingCompleted: boolean;
-        };
         OAuthLoginRequest: {
             code: string;
             redirectUri: string;
             state?: string;
+        };
+        OAuthLoginResponse: {
+            onboardingCompleted: boolean;
         };
         GenerationQuotaAdjustmentRequest: {
             /** Format: int32 */
@@ -3039,82 +2865,6 @@ export interface operations {
             };
         };
     };
-    getSatisfactionScores: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description 클라이언트 플랫폼 */
-                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
-                /** @description 앱 버전 */
-                "X-App-Version"?: string;
-                /** @description 현재 화면 코드 */
-                "X-Screen"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["SatisfactionScoreResponse"];
-                };
-            };
-            /** @description 오류 응답 */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    saveSatisfactionScores: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description 클라이언트 플랫폼 */
-                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
-                /** @description 앱 버전 */
-                "X-App-Version"?: string;
-                /** @description 현재 화면 코드 */
-                "X-Screen"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SatisfactionScoreSaveRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["SatisfactionScoreResponse"];
-                };
-            };
-            /** @description 오류 응답 */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
     complete: {
         parameters: {
             query?: never;
@@ -3216,46 +2966,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ExcludedIngredientsResponse"];
-                };
-            };
-            /** @description 오류 응답 */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    createTestBugReport: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description 클라이언트 플랫폼 */
-                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
-                /** @description 앱 버전 */
-                "X-App-Version"?: string;
-                /** @description 현재 화면 코드 */
-                "X-Screen"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TestBugReportCreateRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["TestBugReportResponse"];
                 };
             };
             /** @description 오류 응답 */
@@ -4195,46 +3905,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AccountDeletionCodeResponse"];
-                };
-            };
-            /** @description 오류 응답 */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    login: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description 클라이언트 플랫폼 */
-                "X-Client-Platform"?: "TWA" | "PWA" | "WEB";
-                /** @description 앱 버전 */
-                "X-App-Version"?: string;
-                /** @description 현재 화면 코드 */
-                "X-Screen"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TestAccountLoginRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["OAuthLoginResponse"];
                 };
             };
             /** @description 오류 응답 */

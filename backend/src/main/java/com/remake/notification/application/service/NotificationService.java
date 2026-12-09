@@ -170,7 +170,7 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 	}
 
 	@Override
-	public void notifyExpirySoonAfterCommit(List<ExpiringIngredient> ingredients, boolean seed) {
+	public void notifyExpirySoonAfterCommit(List<ExpiringIngredient> ingredients) {
 		if (ingredients == null || ingredients.isEmpty()) {
 			return;
 		}
@@ -179,19 +179,19 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 				@Override
 				public void afterCommit() {
-					createExpirySoon(targets, seed);
+					createExpirySoon(targets);
 				}
 			});
 			return;
 		}
-		createExpirySoon(targets, seed);
+		createExpirySoon(targets);
 	}
 
 	/** 재료마다 따로 저장하고, 실패는 기록만 한다. 재료 등록·수정은 이미 커밋되어 되돌리지 않는다 */
-	private void createExpirySoon(List<ExpiringIngredient> targets, boolean seed) {
+	private void createExpirySoon(List<ExpiringIngredient> targets) {
 		for (ExpiringIngredient item : targets) {
 			try {
-				expirySoonNotificationWriter.createIfAbsent(item, seed);
+				expirySoonNotificationWriter.createIfAbsent(item);
 			}
 			catch (RuntimeException e) {
 				log.warn("등록 직후 임박 알림 생성 실패 ingredientId={}", item.ingredientId(), e);

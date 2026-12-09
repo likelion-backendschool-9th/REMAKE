@@ -22,7 +22,6 @@ import com.remake.ingredient.application.port.in.RegisterCartIngredientsUseCase;
 import com.remake.ingredient.application.port.in.RegisterIngredientCommand;
 import com.remake.ingredient.application.port.in.RegisterIngredientUseCase;
 import com.remake.ingredient.application.port.in.ResolveIngredientUnitUseCase;
-import com.remake.ingredient.application.port.in.SeedIngredientsUseCase;
 import com.remake.ingredient.application.port.out.LoadIngredientCatalogPort;
 import com.remake.ingredient.application.port.out.LoadIngredientCategoryPort;
 import com.remake.ingredient.application.port.out.SaveIngredientPort;
@@ -44,12 +43,11 @@ import lombok.RequiredArgsConstructor;
  */
 @Service
 @RequiredArgsConstructor
-public class IngredientRegistrationService implements RegisterIngredientUseCase, RegisterCartIngredientsUseCase,
-		SeedIngredientsUseCase {
+public class IngredientRegistrationService implements RegisterIngredientUseCase, RegisterCartIngredientsUseCase {
 
-	/** 등록 경로. SEED는 테스트 계정 냉장고 시드로, 지출을 남기지 않고 이벤트를 is_seed=true로 남긴다. */
+	/** 등록 경로. CART는 장바구니에서 옮긴 재료로, 이벤트의 화면·add_source가 다르다. */
 	private enum Origin {
-		DIRECT, CART, SEED
+		DIRECT, CART
 	}
 
 	private final LoadIngredientCatalogPort loadIngredientCatalogPort;
@@ -67,7 +65,7 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 	public Long registerIngredient(RegisterIngredientCommand command) {
 		Ingredient saved = register(command, LocalDateTime.now(clock), Origin.DIRECT,
 				loadImageUrls(Collections.singletonList(command)));
-		notifyExpiringSoon(List.of(saved), Origin.DIRECT);
+		notifyExpiringSoon(List.of(saved));
 		return saved.id();
 	}
 
@@ -94,38 +92,27 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 		return registerAll(commands, registeredAt, Origin.CART, imageUrls);
 	}
 
-	@Override
-	@Transactional
-	public List<Long> seedIngredients(List<RegisterIngredientCommand> commands) {
-		if (commands == null || commands.stream().anyMatch(c -> c == null || c.receiptItemId() != null)) {
-			throw new BusinessException(ErrorCode.INVALID_INPUT);
-		}
-		LocalDateTime registeredAt = LocalDateTime.now(clock);
-		Map<String, String> imageUrls = loadImageUrls(commands);
-		return registerAll(commands, registeredAt, Origin.SEED, imageUrls);
-	}
-
 	private List<Long> registerAll(List<RegisterIngredientCommand> commands, LocalDateTime registeredAt, Origin origin,
 			Map<String, String> imageUrls) {
 		List<Ingredient> saved = commands.stream()
 				.map(command -> register(command, registeredAt, origin, imageUrls))
 				.toList();
-		notifyExpiringSoon(saved, origin);
+		notifyExpiringSoon(saved);
 		return saved.stream().map(Ingredient::id).toList();
 	}
 
 	/**
 	 * 임박(D-3~D-DAY) 재료는 커밋 뒤 오늘 임박 알림을 바로 만든다(#621). 9시 배치 뒤에 넣은 재료도 그날 알림함에 나온다.
-	 * 영수증 확정에서 불렸으면 영수증 트랜잭션이 커밋된 뒤에 만든다. 시드는 알림을 만들고 이벤트만 is_seed=true로 남긴다.
+	 * 영수증 확정에서 불렸으면 영수증 트랜잭션이 커밋된 뒤에 만든다.
 	 */
-	private void notifyExpiringSoon(List<Ingredient> saved, Origin origin) {
+	private void notifyExpiringSoon(List<Ingredient> saved) {
 		LocalDate today = LocalDate.now(clock);
 		// 묶음(#614)마다 한 건, 재료 id는 묶음 대표 id로 보낸다. 이미 임박 알림이 나간 묶음에 원본이 더 들어와도 다시 만들지 않는다
 		List<ExpiringIngredient> soon = expirySoonTargets.of(saved.stream()
 				.filter(ingredient -> ExpiryPolicy.isExpiringSoon(ingredient.expirationDate(), today))
 				.toList());
 		if (!soon.isEmpty()) {
-			expirySoonNotifications.notifyExpirySoonAfterCommit(soon, origin == Origin.SEED);
+			expirySoonNotifications.notifyExpirySoonAfterCommit(soon);
 		}
 	}
 
@@ -178,8 +165,8 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 					command.name(), command.storage(), expirationDate, command.amount(), unit,
 					command.price(), command.name() == null ? null : imageUrls.get(command.name().strip()));
 			Ingredient saved = saveIngredientPort.save(ingredient);
-			// 영수증 재료는 영수증 삭제 후에도 직접 등록 지출로 취급하지 않는다. 시드 재료는 산 것이 아니라 지출이 없다.
-			if (command.receiptItemId() == null && origin != Origin.SEED) {
+			// 영수증 재료는 영수증 삭제 후에도 직접 등록 지출로 취급하지 않는다.
+			if (command.receiptItemId() == null) {
 				manualExpenses.record(saved, registeredAt);
 			}
 			trackAdded(saved, category, command.receiptItemId() != null, origin);
@@ -202,7 +189,6 @@ public class IngredientRegistrationService implements RegisterIngredientUseCase,
 						"category_code", category.code().name(),
 						"storage", ingredient.storage().name(),
 						"has_price", ingredient.price() != null),
-				origin == Origin.SEED ? EventTrackCommand.ofSeed(ingredient.userId())
-						: EventTrackCommand.ofUser(ingredient.userId()));
+				EventTrackCommand.ofUser(ingredient.userId()));
 	}
 }
