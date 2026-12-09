@@ -10,6 +10,16 @@ dayjs.locale("ko");
 
 export { dayjs };
 
+/** API 날짜 전용 값. dayjs가 2월 30일 등을 다음 달로 보정하는 것도 거절한다. */
+export function isDateOnly(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    dayjs(value).isValid() &&
+    dayjs(value).format("YYYY-MM-DD") === value
+  );
+}
+
 /**
  * 오늘 날짜 "2026-11-25"를 KST로. 기기 시간대가 달라도 서버(KST)와 같은 날로 센다.
  * 화면에서 "오늘"(월 고르기, 미래 날짜 막기, D-N 계산)을 정할 때는 dayjs() 대신 이것을 쓴다

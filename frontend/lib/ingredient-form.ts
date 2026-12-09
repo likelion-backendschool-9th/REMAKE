@@ -4,6 +4,7 @@
 
 import { isApiError } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { isDateOnly } from "@/lib/dayjs";
 import {
   type CategoryCode,
   formatAmount,
@@ -55,7 +56,7 @@ export type IngredientDetail = {
   name: string;
   categoryCode: CategoryCode;
   storage: StorageCode;
-  expirationDate: string;
+  expirationDate: string | null;
   price: number | null;
   amount: number;
   unit: FridgeUnit;
@@ -84,7 +85,7 @@ export function toDraft(detail: IngredientDetail): IngredientDraft {
     name,
     categoryCode,
     storage,
-    expirationDate,
+    expirationDate: isDateOnly(expirationDate) ? expirationDate : null,
     price,
     amount,
     unit,
@@ -122,7 +123,7 @@ export function isDraftComplete(draft: IngredientDraft): boolean {
     draft.name.trim() &&
     draft.categoryCode &&
     draft.storage &&
-    draft.expirationDate &&
+    isDateOnly(draft.expirationDate) &&
     draft.unit &&
     draft.amount > 0,
   );
@@ -169,7 +170,11 @@ function splitDate(date: string) {
 }
 
 /** "2026-12-21" → 설정 행 "26년 12월 21일" / 요약 줄 "2026년 12월 21일"(피그마 p2.1) */
-export function formatExpiry(date: string, style: "short" | "long" = "short"): string {
+export function formatExpiry(
+  date: string | null | undefined,
+  style: "short" | "long" = "short",
+): string {
+  if (!isDateOnly(date)) return "소비기한 확인 필요";
   const { year, month, day } = splitDate(date);
   const shownYear = style === "short" ? String(year).slice(-2) : year;
   return `${shownYear}년 ${month}월 ${day}일`;
