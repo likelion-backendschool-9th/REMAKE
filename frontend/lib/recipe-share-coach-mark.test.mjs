@@ -27,19 +27,36 @@ async function setup(existing = new Map()) {
 }
 const tester10 = { userId: 10, provider: "TEST" };
 
-test("서버의 고유 ID와 TEST 제공자가 모두 맞는 tester10만 대상이다", async () => {
+test("제공자와 회원 번호에 관계없이 유효한 회원 ID가 있는 계정은 대상이다", async () => {
+  for (const viewer of [
+    { userId: 10, provider: "TEST" },
+    { userId: 11, provider: "TEST" },
+    { userId: 10, provider: "KAKAO" },
+    { userId: 25, provider: "NAVER" },
+    { userId: 102, provider: "GOOGLE" },
+  ]) {
+    const { api } = await setup();
+    assert.equal(api.isRecipeShareCoachEligible(viewer), true);
+    api.requestRecipeShareCoach(viewer, 41);
+    assert.deepEqual(api.getRecipeShareCoachRequest(), { userId: viewer.userId, recipeId: 41 });
+  }
+});
+
+test("비로그인·프로필 미확인·유효하지 않은 회원 ID는 제외한다", async () => {
   const { api } = await setup();
   for (const viewer of [
     undefined,
-    { userId: 11, provider: "TEST" },
-    { userId: 10, provider: "KAKAO" },
-    { userId: 0, provider: "TEST" },
+    null,
+    {},
+    ...[0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, "10"].map((userId) => ({
+      userId,
+      provider: "KAKAO",
+    })),
   ]) {
+    assert.equal(api.isRecipeShareCoachEligible(viewer), false);
     api.requestRecipeShareCoach(viewer, 41);
     assert.equal(api.getRecipeShareCoachRequest(), null);
   }
-  api.requestRecipeShareCoach(tester10, 41);
-  assert.deepEqual(api.getRecipeShareCoachRequest(), { userId: 10, recipeId: 41 });
 });
 
 test("실제 표시 전에는 이력이 없고 취소·이탈한 요청은 기록하지 않는다", async () => {
@@ -107,4 +124,35 @@ test("같은 상세의 중복 요청은 표시 소유권을 빼앗지 않는다"
   api.requestRecipeShareCoach(tester10, 41);
   assert.equal(api.getRecipeShareCoachRequest(), request);
   assert.equal(api.markRecipeShareCoachDisplayed(request, token), true);
+});
+
+test("전체 적용 전 tester10의 이력을 보존하고 계정 전환 시 각 사용자의 이력을 분리한다", async () => {
+  const storage = new Map([["remake:recipe-share-coach:v1:user:10", "shown"]]);
+  const { api } = await setup(storage);
+  api.requestRecipeShareCoach(tester10, 41);
+  assert.equal(api.getRecipeShareCoachRequest(), null);
+  for (const viewer of [
+    { userId: 25, provider: "NAVER" },
+    { userId: 102, provider: "GOOGLE" },
+  ]) {
+    api.requestRecipeShareCoach(viewer, 41);
+    const request = api.getRecipeShareCoachRequest();
+    assert.equal(request.userId, viewer.userId);
+    const token = Symbol();
+    assert.equal(api.claimRecipeShareCoach(request, token), true);
+    assert.equal(api.markRecipeShareCoachDisplayed(request, token), true);
+  }
+  const reloaded = await setup(storage);
+  for (const viewer of [
+    tester10,
+    { userId: 25, provider: "NAVER" },
+    { userId: 102, provider: "GOOGLE" },
+  ]) {
+    reloaded.api.requestRecipeShareCoach(viewer, 42);
+    assert.equal(reloaded.api.getRecipeShareCoachRequest(), null);
+  }
+  assert.deepEqual(
+    [...storage.keys()].sort(),
+    [10, 25, 102].map((id) => api.recipeShareCoachStorageKey(id)).sort(),
+  );
 });
