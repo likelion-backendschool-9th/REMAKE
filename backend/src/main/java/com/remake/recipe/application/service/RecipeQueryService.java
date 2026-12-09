@@ -18,6 +18,7 @@ import com.remake.recipe.application.port.out.RecipeHeader;
 import com.remake.recipe.application.port.out.SavedRecipePort;
 import com.remake.recipe.domain.IngredientSummary;
 import com.remake.recipe.domain.Recipe;
+import com.remake.recipe.domain.RecipeIngredient;
 import com.remake.recipe.domain.SavedRecipe;
 import com.remake.share.application.port.in.CheckRecipeSharedThisWeekUseCase;
 
@@ -70,6 +71,19 @@ class RecipeQueryService implements GetRecipeUseCase, GetRecipeListItemsUseCase,
 		Map<Long, IngredientSummary> summaries = new LinkedHashMap<>();
 		loadRecipePort.loadHeaders(recipeIds).values()
 				.forEach(h -> summaries.put(h.recipeId(), IngredientSummary.of(h.ingredientNames())));
+		return summaries;
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Map<Long, IngredientSummary> getOwnIngredientSummaries(Long userId, Collection<Long> recipeIds) {
+		if (recipeIds.isEmpty()) {
+			return Map.of();
+		}
+		// 재료 줄 1번. 쿼리가 내 레시피만 읽으므로 남의 레시피 재료는 나가지 않는다
+		Map<Long, IngredientSummary> summaries = new LinkedHashMap<>();
+		loadRecipePort.loadIngredientsByRecipeIds(recipeIds, userId).forEach((recipeId, ingredients) -> summaries
+				.put(recipeId, IngredientSummary.of(ingredients.stream().map(RecipeIngredient::name).toList())));
 		return summaries;
 	}
 

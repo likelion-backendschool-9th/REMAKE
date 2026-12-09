@@ -8,7 +8,7 @@ public final class SharedRecipeRankingPolicy {
 	public static final int MAX_PAGE_SIZE = 100;
 	/** 제안: 본인 저장은 주간 집계에서 제외한다. #92 배치도 같은 기준을 사용해야 한다. */
 	public static final boolean EXCLUDE_OWN_SAVES = true;
-	/** 제안: 지난주와 같은 순위도 화면에서 “—”로 표시한다. */
+	/** 정각 기준과 같은 순위는 화면에서 “—”로 표시한다(#729). */
 	public static final boolean UNCHANGED_AS_DASH = true;
 
 	private static final String[] ORDINALS = {"첫째", "둘째", "셋째", "넷째", "다섯째"};

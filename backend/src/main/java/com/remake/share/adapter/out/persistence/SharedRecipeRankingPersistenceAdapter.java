@@ -3,6 +3,7 @@ package com.remake.share.adapter.out.persistence;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
@@ -35,7 +36,7 @@ class SharedRecipeRankingPersistenceAdapter implements LoadSharedRecipeRankingPo
 				GROUP BY p.id
 			)
 			""";
-	private static final String POPULAR = COUNTS + """
+	static final String POPULAR = COUNTS + """
 			, ranked AS (
 				SELECT counts.*, ROW_NUMBER() OVER (ORDER BY %s) AS rank_no FROM counts
 				WHERE weekly_save_count > 0
@@ -50,7 +51,7 @@ class SharedRecipeRankingPersistenceAdapter implements LoadSharedRecipeRankingPo
 	@Override
 	public Page<Row> popular(LocalDateTime weekStart, LocalDateTime now, String query, int page, int size) {
 		var params = parameters(query, page, size).addValue("weekStart", weekStart).addValue("weekEnd", weekStart.plusWeeks(1)).addValue("now", now)
-				.addValue("previousWeek", weekStart.toLocalDate().minusWeeks(1))
+				.addValue("baselineAt", now.truncatedTo(ChronoUnit.HOURS))
 				.addValue("excludeOwn", SharedRecipeRankingPolicy.EXCLUDE_OWN_SAVES)
 				.addValue("limit", SharedRecipeRankingPolicy.POPULAR_LIMIT);
 		// TOP 100과 전체 순위를 먼저 정하고 검색한다. 검색·페이지가 바뀌어도 순위는 같다.
@@ -60,8 +61,8 @@ class SharedRecipeRankingPersistenceAdapter implements LoadSharedRecipeRankingPo
 		var rows = jdbc.query(POPULAR + """
 				SELECT p.*, previous.rank_no AS previous_rank FROM (
 				""" + selected + """
-				) p LEFT JOIN shared_recipe_weekly_ranks previous
-					ON previous.shared_recipe_id = p.id AND previous.week_start = :previousWeek
+				) p LEFT JOIN shared_recipe_hourly_rank_items previous
+					ON previous.shared_recipe_id = p.id AND previous.baseline_at = :baselineAt
 				ORDER BY p.rank_no LIMIT :size OFFSET :offset
 				""", params, (rs, number) -> row(rs, rs.getInt("rank_no"), rs.getObject("previous_rank", Integer.class)));
 		return new PageImpl<>(rows, PageRequest.of(page, size), total);
@@ -81,8 +82,8 @@ class SharedRecipeRankingPersistenceAdapter implements LoadSharedRecipeRankingPo
 		Long total = jdbc.queryForObject(listing + "SELECT COUNT(*) FROM listing WHERE " + SEARCH, params, Long.class);
 		var rows = jdbc.query(listing + """
 				SELECT p.*, previous.rank_no AS previous_rank FROM listing p
-				LEFT JOIN shared_recipe_weekly_ranks previous
-				ON previous.shared_recipe_id = p.id AND previous.week_start = :previousWeek
+				LEFT JOIN shared_recipe_hourly_rank_items previous
+				ON previous.shared_recipe_id = p.id AND previous.baseline_at = :baselineAt
 				WHERE
 				""" + SEARCH + """
 				 ORDER BY p.rank_no ASC NULLS LAST, p.created_at DESC, p.id DESC LIMIT :size OFFSET :offset
@@ -117,7 +118,7 @@ class SharedRecipeRankingPersistenceAdapter implements LoadSharedRecipeRankingPo
 	private MapSqlParameterSource rankingParameters(LocalDateTime weekStart, LocalDateTime now,
 			String query, int page, int size) {
 		return parameters(query, page, size).addValue("weekStart", weekStart).addValue("weekEnd", weekStart.plusWeeks(1)).addValue("now", now)
-				.addValue("previousWeek", weekStart.toLocalDate().minusWeeks(1))
+				.addValue("baselineAt", now.truncatedTo(ChronoUnit.HOURS))
 				.addValue("excludeOwn", SharedRecipeRankingPolicy.EXCLUDE_OWN_SAVES)
 				.addValue("limit", SharedRecipeRankingPolicy.POPULAR_LIMIT);
 	}

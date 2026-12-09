@@ -6,6 +6,7 @@ import Link from "next/link";
 import { StarIcon } from "@solar-icons/react/bold";
 
 import { IconButton } from "@/components/IconButton/IconButton";
+import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 
 import { IngredientSummary } from "../IngredientSummary/IngredientSummary";
 
@@ -39,7 +40,7 @@ export function RecipeListRow({
 }: RecipeListRowProps) {
   return (
     <li className={styles.row}>
-      <Link href={href} className={styles.rowLink}>
+      <Link href={href} className={styles.rowLink} transitionTypes={[...TRANSITION_FORWARD]}>
         <span className={styles.nameLine}>
           <span className={styles.name}>{title}</span>
           {isUnsaved && <span className={styles.unsavedTag}>저장되지 않은 레시피</span>}

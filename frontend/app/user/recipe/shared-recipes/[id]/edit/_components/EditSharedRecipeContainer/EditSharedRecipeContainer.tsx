@@ -21,6 +21,7 @@ import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessageByCode } from "@/lib/error-messages";
 import { trackErrorShown } from "@/lib/events";
+import { replaceBack } from "@/lib/nav-transition";
 import { useSharedRecipeQuery, useUpdateSharedRecipeMutation } from "@/lib/queries/shared-recipes";
 
 import { RecipeBody } from "../../../../../_components/RecipeBody/RecipeBody";
@@ -74,7 +75,7 @@ export function EditSharedRecipeContainer(props: EditSharedRecipeContainerProps)
   const hasError = live && (sharedRecipeId === null || query.isError);
   const forbidden = live && query.data !== undefined && query.data.canEdit !== true;
   const handleBack = () => {
-    if (live && sharedRecipeId !== null) router.replace(sharedRecipePath(sharedRecipeId));
+    if (live && sharedRecipeId !== null) replaceBack(router, sharedRecipePath(sharedRecipeId));
     else router.back();
   };
   if (hasError || forbidden) {
@@ -109,7 +110,7 @@ export function EditSharedRecipeContainer(props: EditSharedRecipeContainerProps)
     requestLock.current = true;
     try {
       await mutation.mutateAsync({ id: sharedRecipeId, ...value });
-      router.replace(sharedRecipePath(sharedRecipeId));
+      replaceBack(router, sharedRecipePath(sharedRecipeId));
     } catch (error) {
       trackErrorShown(error);
       throw error;

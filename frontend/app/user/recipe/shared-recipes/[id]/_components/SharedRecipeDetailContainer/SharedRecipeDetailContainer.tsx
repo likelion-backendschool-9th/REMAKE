@@ -21,6 +21,7 @@ import { useScreen } from "@/hooks/useScreen";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessageByCode } from "@/lib/error-messages";
 import { type ClientEventProperties, track, trackErrorShown } from "@/lib/events";
+import { replaceBack, replaceTab } from "@/lib/nav-transition";
 import { CART_REMOVED_TOAST } from "@/lib/queries/cart";
 import {
   useDeleteSharedRecipeMutation,
@@ -195,7 +196,7 @@ export function SharedRecipeDetailContainer({
     const nextHref =
       live && sharedRecipeId !== null ? sharedRecipeEditPath(sharedRecipeId) : editHref;
     // 상세와 수정은 같은 방문 기록을 쓴다. 저장 후 상세로 돌아와도 이전 상세가 쌓이지 않는다.
-    if (nextHref) router.replace(nextHref);
+    if (nextHref) replaceTab(router, nextHref);
   };
 
   const handleDeleteConfirm = async () => {
@@ -206,7 +207,7 @@ export function SharedRecipeDetailContainer({
       setIsDeleteOpen(false);
       try {
         await deleteMutation.mutateAsync(sharedRecipeId);
-        router.replace(SHARED_RECIPES_PATH);
+        replaceBack(router, SHARED_RECIPES_PATH);
       } catch (failure) {
         showError(failure);
       } finally {
@@ -278,7 +279,7 @@ export function SharedRecipeDetailContainer({
               </SmallButton>
             )}
             {query.isHidden && (
-              <SmallButton onClick={() => router.replace(SHARED_RECIPES_PATH)}>
+              <SmallButton onClick={() => replaceBack(router, SHARED_RECIPES_PATH)}>
                 공유 레시피로 돌아가기
               </SmallButton>
             )}

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 import { Spinner } from "@/components/Spinner/Spinner";
+import { replaceBack } from "@/lib/nav-transition";
 
 import { showPaymentFailedToast, SUBSCRIPTION_PATH } from "../../../_lib/subscription";
 
@@ -25,7 +26,7 @@ export function BillingFailRedirect({ live = false }: BillingFailRedirectProps) 
   useEffect(() => {
     if (!live) return;
     showPaymentFailedToast();
-    router.replace(SUBSCRIPTION_PATH);
+    replaceBack(router, SUBSCRIPTION_PATH);
   }, [live, router]);
 
   return (

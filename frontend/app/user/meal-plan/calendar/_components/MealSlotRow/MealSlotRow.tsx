@@ -4,6 +4,7 @@ import { MenuDotsVerticalIcon, StarIcon } from "@solar-icons/react/bold";
 
 import { IconButton } from "@/components/IconButton/IconButton";
 import { Spinner } from "@/components/Spinner/Spinner";
+import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 
 import { getMealLabel } from "../../../_lib/meal-plan";
 import type { MealSlot } from "../../_lib/calendar";
@@ -38,7 +39,12 @@ export function MealSlotRow({
 }: MealSlotRowProps) {
   return (
     <div className={styles.row} aria-busy={pendingAction !== null || undefined}>
-      <Link href={`/user/recipe/recipes/${slot.recipeId}`} className={styles.main} onClick={onOpen}>
+      <Link
+        href={`/user/recipe/recipes/${slot.recipeId}`}
+        className={styles.main}
+        onClick={onOpen}
+        transitionTypes={[...TRANSITION_FORWARD]}
+      >
         <span className={styles.chip} data-meal={slot.mealType}>
           {getMealLabel(slot.mealType)}
         </span>

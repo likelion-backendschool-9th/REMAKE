@@ -81,7 +81,11 @@ export function DiscardedContainer({
   if (loadError) {
     return (
       <>
-        <SubHeader title="버린 식재료" className={styles.header} />
+        <SubHeader
+          title="버린 식재료"
+          backHref="/user/receipt/patterns"
+          className={styles.header}
+        />
         <main className={styles.state}>
           <ResultState
             variant="error"
@@ -96,7 +100,7 @@ export function DiscardedContainer({
 
   return (
     <>
-      <SubHeader title="버린 식재료" className={styles.header} />
+      <SubHeader title="버린 식재료" backHref="/user/receipt/patterns" className={styles.header} />
       <main className={styles.main} aria-busy={!discarded || undefined}>
         {discarded ? (
           <>

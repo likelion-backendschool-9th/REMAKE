@@ -188,6 +188,45 @@ class AuthApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 액세스_쿠키는_리프레시_쿠키와_같은_수명이라_30분_뒤에도_TOKEN_EXPIRED로_재발급을_탄다() throws Exception {
+		when(socialOAuthAdapter.exchange(any(), any(), any(), any()))
+				.thenReturn(new SocialProfile(AuthProvider.KAKAO, "cookie-age-1", null));
+
+		MockHttpServletResponse loginResponse = mockMvc.perform(post("/api/v1/public/auth/oauth/kakao")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "code": "a-code", "redirectUri": "http://localhost:3000/cb" }
+								"""))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse();
+
+		Cookie access = loginResponse.getCookie("ACCESS_TOKEN");
+		Cookie refresh = loginResponse.getCookie("REFRESH_TOKEN");
+		long fourteenDays = Duration.ofDays(14).toSeconds();
+		assertThat(refresh.getMaxAge()).isBetween((int) fourteenDays - 1, (int) fourteenDays);
+		assertThat(access.getMaxAge()).isEqualTo(refresh.getMaxAge());
+
+		clock.advance(Duration.ofMinutes(31));
+
+		// 쿠키가 남아 있으니 UNAUTHORIZED가 아닌 TOKEN_EXPIRED → refresh → 다시 보내면 성공
+		mockMvc.perform(get("/api/v1/user/ingredient-categories").cookie(access))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("TOKEN_EXPIRED"));
+
+		Cookie reissued = mockMvc.perform(post("/api/v1/public/auth/refresh").cookie(refresh))
+				.andExpect(status().isNoContent())
+				.andReturn()
+				.getResponse()
+				.getCookie("ACCESS_TOKEN");
+		long remaining = fourteenDays - Duration.ofMinutes(31).toSeconds();
+		assertThat(reissued.getMaxAge()).isBetween((int) remaining - 1, (int) remaining);
+
+		mockMvc.perform(get("/api/v1/user/ingredient-categories").cookie(reissued))
+				.andExpect(status().isOk());
+	}
+
+	@Test
 	void DB에서_만료된_리프레시는_REFRESH_TOKEN_INVALID다() throws Exception {
 		when(socialOAuthAdapter.exchange(any(), any(), any(), any()))
 				.thenReturn(new SocialProfile(AuthProvider.GOOGLE, "expire-refresh", null));

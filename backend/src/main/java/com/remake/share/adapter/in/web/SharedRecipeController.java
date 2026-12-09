@@ -58,7 +58,7 @@ public class SharedRecipeController {
 	private final SaveSharedRecipeUseCase saveSharedRecipe;
 	private final GetSharedRecipeRankingUseCase rankings;
 
-	@Operation(summary = "내 공유 글 목록", description = "본인의 공개·숨김 글을 공유 시각 기준(기본 SHARED_DESC, 오래된 순 SHARED_ASC)으로 반환합니다. 삭제 글은 제외합니다. 숨김 정책 시행 후 HIDDEN은 title/imageUrl=null, canDelete/canEdit=false입니다.")
+	@Operation(summary = "내 공유 글 목록", description = "본인의 공개·숨김 글을 공유 시각 기준(기본 SHARED_DESC, 오래된 순 SHARED_ASC)으로 반환합니다. 삭제 글은 제외합니다. ingredientSummary는 원본 레시피 재료 앞 3개 이름을 \" · \"로 이은 요약, extraIngredientCount는 나머지 재료 수(0 이상)로 저장 목록·랭킹과 같은 규칙입니다. 숨김 정책 시행 후 HIDDEN은 title/imageUrl/ingredientSummary/extraIngredientCount=null, canDelete/canEdit=false입니다.")
 	@GetMapping("/mine")
 	public PageResponse<GetMySharedRecipesUseCase.Item> mine(@LoginUserId Long userId,
 			@RequestParam(defaultValue = "SHARED_DESC") MySharedRecipeSort sort,
@@ -92,7 +92,7 @@ public class SharedRecipeController {
 		return rankings.weeklyTop();
 	}
 
-	@Operation(summary = "공유 레시피 랭킹", description = "popular는 이번 주 유효 저장이 1건 이상인 공개 글의 TOP 100 안에서 제목을 검색하며 전체 순위를 유지합니다. latest는 저장 수와 관계없이 전체 공개 글의 공유 시각순이며 rank·rankChange는 null입니다. rankChange는 지난주 순위 - 현재 순위입니다.")
+	@Operation(summary = "공유 레시피 랭킹", description = "popular는 이번 주 유효 저장 TOP 100 뒤에 저장 0건 공개 글을 최신순으로 반환합니다. rankChange는 같은 주의 최근 KST 정각 기준 순위 - 현재 순위이며 기준 없음·동일 순위·무순위는 null입니다. 새 첫 조회에서 재계산하고 더 보기 동안 순위·변동을 고정합니다. weekStart·rankingAt·rankBaselineAt으로 주차·조회 시각·대상 기준 시각을 반환하며 주가 바뀐 인기순 커서는 INVALID_INPUT입니다. latest의 rank·rankChange·rankBaselineAt은 null입니다.")
 	@GetMapping("/ranking")
 	public GetSharedRecipeRankingUseCase.Ranking ranking(
 			@LoginUserId Long userId,

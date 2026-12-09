@@ -21,6 +21,8 @@ type IconButtonProps = {
   label: string;
   /** 있으면 링크(이동), 없으면 버튼(동작)으로 그린다. */
   href?: string;
+  /** href가 있을 때 페이지 전환 방향(#390). 예: nav-forward, nav-back */
+  transitionTypes?: string[];
   className?: string;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className" | "children">;
 
@@ -31,6 +33,7 @@ export function IconButton({
   align = "center",
   label,
   href,
+  transitionTypes,
   className,
   type = "button",
   ...rest
@@ -48,6 +51,7 @@ export function IconButton({
         className={cx(styles.button, className)}
         data-align={align}
         aria-label={label}
+        transitionTypes={transitionTypes}
       >
         {iconNode}
       </Link>

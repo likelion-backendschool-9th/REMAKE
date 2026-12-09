@@ -10,8 +10,8 @@ import com.remake.recipe.domain.RecipeUnit;
  *
  * @param fridgeIngredientId 이 재료로 쓰는 내 냉장고 재료 id. 냉장고에 없는 재료면 null
  * @param amount             양. null이면 "약간"
- * @param categoryCode       재료 카테고리(#91, 장바구니 담기용). AI 응답에서는 AI가 고른 값이고,
- *                           저장 전에 사전 → 냉장고 재료 → AI 순서로 다시 정한다(MealPlanIngredientCategories). 모르면 null
+ * @param categoryCode       재료 카테고리(#91, 장바구니 담기·레시피 저장용). 고르기·양념 넣기가 정한다(냉장고 줄은 냉장고
+ *                           카테고리, 살 재료는 사전, 기본 양념은 SEASONING, #707 K3). 모르면 null(장바구니에 담지 않음)
  */
 public record SlotIngredient(Long fridgeIngredientId, String name, BigDecimal amount, RecipeUnit unit,
 		IngredientCategoryCode categoryCode) {

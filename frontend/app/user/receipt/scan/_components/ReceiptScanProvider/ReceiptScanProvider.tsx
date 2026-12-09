@@ -11,6 +11,7 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
 import { UNIT_CHANGED_REENTER_MESSAGE } from "@/lib/ingredient-form";
+import { pushForward, replaceBack } from "@/lib/nav-transition";
 import {
   fetchIngredientCategories,
   ingredientKeys,
@@ -305,7 +306,7 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
         onSuccess: (result) => {
           if (startedCaptureRef.current !== current.capture) return;
           showFlashToast(receiptRegisteredMessage(result), "success", "/user/fridge/ingredients");
-          router.replace("/user/fridge/ingredients");
+          replaceBack(router, "/user/fridge/ingredients");
         },
         onError: (error) => {
           if (startedCaptureRef.current !== current.capture) return;
@@ -348,7 +349,7 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
               };
               latestSession.current = next;
               setSession(next);
-              router.push(scanItemEditHref(invalid.index));
+              pushForward(router, scanItemEditHref(invalid.index));
             } catch (lookupError) {
               showError(lookupError);
             } finally {

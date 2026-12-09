@@ -3,13 +3,13 @@ package com.remake.mealplan.application.service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -30,48 +30,50 @@ import com.remake.mealplan.application.port.in.ReplaceMealSlotUseCase;
 import com.remake.mealplan.application.port.out.GeneratedMealSlot;
 import com.remake.mealplan.application.port.out.LoadMealPlanPort;
 import com.remake.mealplan.application.port.out.LoadMealPlanSlotPort;
-import com.remake.mealplan.application.port.out.MealPlanAiRequest;
 import com.remake.mealplan.application.port.out.MealPlanSlotPort;
-import com.remake.mealplan.application.port.out.ReplaceMealSlotAiPort;
+import com.remake.mealplan.application.port.out.MealStepsAiPort;
+import com.remake.mealplan.application.port.out.MealStepsAiPort.MealSteps;
+import com.remake.mealplan.application.port.out.MealStepsAiPort.MealStepsRequest;
+import com.remake.mealplan.application.service.MealPlanComposer.Kit;
 import com.remake.mealplan.domain.AllergenIngredients;
 import com.remake.mealplan.domain.FridgeStock;
 import com.remake.mealplan.domain.MealPlan;
-import com.remake.mealplan.domain.MealPlanCoreIngredients;
-import com.remake.mealplan.domain.MealPlanMainPortion;
+import com.remake.mealplan.domain.MealPlanDishSelector.KnownMeal;
+import com.remake.mealplan.domain.MealPlanDishSelector.Request;
+import com.remake.mealplan.domain.MealPlanDishSelector.SlotResult;
 import com.remake.mealplan.domain.MealPlanSlot;
-import com.remake.mealplan.domain.MealPlanTrimmer;
-import com.remake.mealplan.domain.MealSchedule;
+import com.remake.mealplan.domain.MealSlotKey;
 import com.remake.mealplan.domain.SlotIngredient;
 import com.remake.mealplan.domain.StockLedger;
-import com.remake.mealplan.domain.TrimResult;
 import com.remake.quota.application.port.in.ConsumeRecipeQuotaUseCase;
 import com.remake.quota.application.port.in.GetUsageQuotasUseCase;
 import com.remake.quota.domain.RecipeQuota;
-import com.remake.recipe.application.port.in.GetRecipeListItemsUseCase;
-import com.remake.recipe.application.port.in.RecipeListItem;
+import com.remake.recipe.application.port.in.GetRecipeIngredientsUseCase;
+import com.remake.recipe.application.port.in.RecipeIngredientLine;
 import com.remake.recipe.application.port.in.SaveMealPlanRecipesUseCase;
 import com.remake.recipe.domain.IngredientSummary;
 import com.remake.user.application.port.in.GetUserGenerationPreferencesUseCase;
-import com.remake.user.domain.AllergenCode;
 
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 식단 칸 레시피 교체(API 42, #176). 식단표 생성과 같은 AI·지시문으로 그 칸 하나를 새로 만든다.
+ * 식단 칸 레시피 교체(API 42, #176, #707). 서버가 생성과 같은 규칙으로 요리를 하나 다시 고르고, 조리법 AI가 그 칸의 단계·팁·양념 양을 쓴다.
  * <ol>
  * <li>내 칸인지, 지난 날짜가 아닌지(SLOT_NOT_FOUND, PAST_DATE_NOT_ALLOWED)</li>
  * <li>레시피 하루 횟수가 남았는지(GENERATION_LIMIT_EXCEEDED, quota_exceeded 이벤트). 레시피 생성·다시 받기와 같은 횟수다</li>
- * <li>쓸 수 있는 냉장고 재료: 다른 칸(요리 안 한 칸)이 쓰기로 한 양을 빼고, 이 칸이 쓰던 양은 돌려받는다.
- * 바꾸기 전 레시피가 쓰던 냉장고 재료는 주재료로 쓰지 말라고 보낸다(같은 요리가 다시 나오지 않게, 11-25 실측).
- * 칸 날짜 전에 소비기한이 끝나는 재료, 식약처 요리에 안 나오는 재료(#288 F1), 설정의 제외 재료(알레르기, #192)는 뺀다.
- * 하나도 없으면 AI를 부르지 않는다(MEAL_PLAN_NO_INGREDIENTS)</li>
- * <li>AI 호출과 검사(조합 검사 #288 F2, 제외 재료 검사 #192 포함). 실패하면 잠깐 쉬고 1회 다시 시도한다(25초 × 2 + 쉬는 시간 &lt; Nginx 60초, #50)</li>
- * <li>재료 카테고리를 정한다(사전 → 냉장고 재료 → AI, 생성과 같은 기준)</li>
+ * <li>장부: 다른 칸(요리 안 한 칸)이 쓰기로 한 양을 빼고, 이 칸이 쓰던 양은 돌려받는다. 칸 날짜까지 쓸 수 있는 냉장고 재료가 없으면
+ * AI를 부르지 않는다(MEAL_PLAN_NO_INGREDIENTS)</li>
+ * <li>요리 고르기(S4): 지금 요리는 후보에서 뺀다. 반복 비교에는 칸 날짜 앞뒤 이틀의 내 칸과 같은 식단표의 다른 칸을 넣는다(같은 이름은
+ * 다른 후보가 있으면 거른다). 같은 식단표 다른 칸이 이미 사기로 한 재료는 사는 재료 종류로 다시 세지 않는다.
+ * 씨앗 = 31 × 칸 id + 지금 레시피 id. 알레르기 재료는 고르기가 거른다. 고를 요리가 없으면 AI를 부르지 않는다(MEAL_PLAN_NO_INGREDIENTS)</li>
+ * <li>조리법 AI(writeSlot): 응답에 그 칸이 없거나 단계가 없거나 알레르기 양념을 쓰면 AI_INVALID_RESPONSE로 본다.
+ * AI 오류(연결·시간 초과·응답 이상)면 잠깐 쉬고 1회 다시 부른다(25초 × 2 + 쉬는 시간 &lt; Nginx 60초, #50)</li>
+ * <li>AI 양념을 장부에 붙여 칸을 조립한다. 재료 카테고리는 고르기·양념 넣기가 넣은 값이다(K3)</li>
  * <li>한 트랜잭션에서 새 레시피 저장 → 바꾸기 전 레시피로 그 칸에서 담은 장바구니 행 정리 → 칸의 레시피 변경(요리 완료 표시 지움)
  * → 새 레시피의 부족 재료 장바구니 담기 → 하루 횟수 차감. 하나라도 실패하면 모두 되돌린다</li>
  * </ol>
  * AI 호출은 트랜잭션 밖에서 한다. 실패는 차감하지 않고 meal_slot_replace_failed 이벤트로 남긴다
- * (재료 없음, AI 실패, AI 뒤 저장 직전에 칸이 없어졌거나 자정이 지난 경우).
+ * (재료 없음, AI 실패, AI 뒤 저장 직전에 칸이 없어졌거나 자정이 지난 경우). 로그에는 재료·요리 이름을 남기지 않는다.
  * 바꾸기 전 레시피는 남긴다. 그 레시피로 그 칸에서 담은 장바구니 행은 손대지 않았으면 지우고, 수량을 고쳤거나 저장해 둔 레시피면
  * 칸 연결만 비운다(#91, CleanUpMealPlanSlotCartItemsUseCase). 같은 칸의 recipe_id만 바뀌어 ON DELETE SET NULL이 걸리지 않으므로
  * 칸을 바꾸기 전에 부른다. 새 부족 재료는 생성과 같은 기준으로 담는다(MealPlanCartItems).
@@ -83,21 +85,22 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 	private static final int MAX_AI_ATTEMPTS = 2;
 	private static final Set<ErrorCode> RETRYABLE = Set.of(ErrorCode.AI_UPSTREAM_ERROR, ErrorCode.AI_TIMEOUT,
 			ErrorCode.AI_INVALID_RESPONSE);
+	/** 반복 비교에 넣는 칸 날짜 앞뒤 날 수(S4). */
+	static final int KNOWN_DAYS_AROUND = 2;
 
 	private final MealPlanSlotPort mealPlanSlotPort;
 	private final LoadMealPlanSlotPort loadMealPlanSlotPort;
 	private final LoadMealPlanPort loadMealPlanPort;
 	private final MealPlanStockReader stockReader;
-	private final GetRecipeListItemsUseCase getRecipeListItemsUseCase;
+	private final GetRecipeIngredientsUseCase getRecipeIngredientsUseCase;
 	private final GetUserGenerationPreferencesUseCase getUserGenerationPreferencesUseCase;
 	private final ConsumeRecipeQuotaUseCase consumeRecipeQuotaUseCase;
 	private final GetUsageQuotasUseCase getUsageQuotasUseCase;
 	private final SaveMealPlanRecipesUseCase saveMealPlanRecipesUseCase;
-	private final MealPlanIngredientCategories ingredientCategories;
 	private final AddCartItemsUseCase addCartItemsUseCase;
 	private final CleanUpMealPlanSlotCartItemsUseCase cleanUpMealPlanSlotCartItemsUseCase;
-	private final ReplaceMealSlotAiPort aiPort;
-	private final MealPlanCombinationCheck combinationCheck;
+	private final MealPlanComposer composer;
+	private final MealStepsAiPort stepsAiPort;
 	private final EventTracker eventTracker;
 	private final TransactionTemplate transactionTemplate;
 	private final Clock clock;
@@ -105,29 +108,26 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 
 	MealSlotReplaceService(MealPlanSlotPort mealPlanSlotPort, LoadMealPlanSlotPort loadMealPlanSlotPort,
 			LoadMealPlanPort loadMealPlanPort, MealPlanStockReader stockReader,
-			GetRecipeListItemsUseCase getRecipeListItemsUseCase,
+			GetRecipeIngredientsUseCase getRecipeIngredientsUseCase,
 			GetUserGenerationPreferencesUseCase getUserGenerationPreferencesUseCase,
 			ConsumeRecipeQuotaUseCase consumeRecipeQuotaUseCase, GetUsageQuotasUseCase getUsageQuotasUseCase,
-			SaveMealPlanRecipesUseCase saveMealPlanRecipesUseCase, MealPlanIngredientCategories ingredientCategories,
-			AddCartItemsUseCase addCartItemsUseCase,
-			CleanUpMealPlanSlotCartItemsUseCase cleanUpMealPlanSlotCartItemsUseCase, ReplaceMealSlotAiPort aiPort,
-			MealPlanCombinationCheck combinationCheck, EventTracker eventTracker,
-			TransactionTemplate transactionTemplate, Clock clock,
-			@Value("${remake.meal-plan.ai-retry-delay:1500ms}") Duration retryDelay) {
+			SaveMealPlanRecipesUseCase saveMealPlanRecipesUseCase, AddCartItemsUseCase addCartItemsUseCase,
+			CleanUpMealPlanSlotCartItemsUseCase cleanUpMealPlanSlotCartItemsUseCase, MealPlanComposer composer,
+			MealStepsAiPort stepsAiPort, EventTracker eventTracker, TransactionTemplate transactionTemplate,
+			Clock clock, @Value("${remake.meal-plan.ai-retry-delay:1500ms}") Duration retryDelay) {
 		this.mealPlanSlotPort = mealPlanSlotPort;
 		this.loadMealPlanSlotPort = loadMealPlanSlotPort;
 		this.loadMealPlanPort = loadMealPlanPort;
 		this.stockReader = stockReader;
-		this.getRecipeListItemsUseCase = getRecipeListItemsUseCase;
+		this.getRecipeIngredientsUseCase = getRecipeIngredientsUseCase;
 		this.getUserGenerationPreferencesUseCase = getUserGenerationPreferencesUseCase;
 		this.consumeRecipeQuotaUseCase = consumeRecipeQuotaUseCase;
 		this.getUsageQuotasUseCase = getUsageQuotasUseCase;
 		this.saveMealPlanRecipesUseCase = saveMealPlanRecipesUseCase;
-		this.ingredientCategories = ingredientCategories;
 		this.addCartItemsUseCase = addCartItemsUseCase;
 		this.cleanUpMealPlanSlotCartItemsUseCase = cleanUpMealPlanSlotCartItemsUseCase;
-		this.aiPort = aiPort;
-		this.combinationCheck = combinationCheck;
+		this.composer = composer;
+		this.stepsAiPort = stepsAiPort;
 		this.eventTracker = eventTracker;
 		this.transactionTemplate = transactionTemplate;
 		this.clock = clock;
@@ -152,30 +152,19 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 		List<MealPlanSlot> otherSlots = futureSlots.stream().filter(other -> !other.id().equals(slot.id())).toList();
 		List<FridgeStock> fridge = stockReader.loadFridge(userId);
 		StockLedger ledger = stockReader.ledger(userId, fridge, otherSlots, today);
-		// 설정의 제외 재료(알레르기)는 항상 "쓰지 말 재료"로 보내고, 냉장고 재료에서도 뺀다(생성과 같은 기준, #192 MEAL-11)
-		List<AllergenCode> excludedAllergens = getUserGenerationPreferencesUseCase.getPreferences(userId)
-				.excludedAllergenCodes();
-		List<FridgeStock> available = MealPlanAllergenCheck.forAi(combinationCheck.forAi(ledger.available().stream()
-				.filter(stock -> !stock.expirationDate().isBefore(slot.slotDate()))
-				.toList()), AllergenIngredients.of(excludedAllergens));
-		if (available.isEmpty()) {
+		// 칸 날짜 전에 소비기한이 끝나는 재료는 쓸 수 없다
+		List<FridgeStock> usable = ledger.usableOn(slot.slotDate());
+		if (usable.isEmpty()) {
 			trackFailure(userId, ErrorCode.MEAL_PLAN_NO_INGREDIENTS, start);
 			throw new BusinessException(ErrorCode.MEAL_PLAN_NO_INGREDIENTS);
 		}
+		// 설정의 제외 재료(알레르기, #192): 고르기가 그 재료를 쓰는 요리·냉장고 줄을 거르고, 조리법 AI에는 avoid로 보낸다
+		AllergenIngredients allergens = AllergenIngredients.of(
+				getUserGenerationPreferencesUseCase.getPreferences(userId).excludedAllergenCodes());
 
-		MealSchedule schedule = new MealSchedule(slot.slotDate(), 1, Set.of(slot.mealType()), Set.of());
-		// 바꾸기 전 레시피가 쓰던 냉장고 재료는 주재료로 쓰지 않게 한다(AI에 보내는 재료에 있는 것만)
-		Set<Long> availableIds = available.stream().map(FridgeStock::ingredientId).collect(Collectors.toSet());
-		List<Long> avoidMainIngredientIds = stockReader.fridgeIngredientIds(userId, slot.recipeId()).stream()
-				.filter(availableIds::contains)
-				.toList();
-		MealPlanAiRequest request = new MealPlanAiRequest(plan.purpose(), plan.servings(), schedule, available,
-				excludedAllergens, avoidTitles(userId, slot, otherSlots), avoidMainIngredientIds);
-
-		GeneratedMealSlot generated;
+		Composed composed;
 		try {
-			generated = ingredientCategories.resolve(
-					List.of(generateWithRetry(slotId, schedule, request, fridge, ledger)), fridge).getFirst();
+			composed = compose(userId, slot, plan, usable, ledger, allergens);
 		} catch (BusinessException e) {
 			trackFailure(userId, e.getErrorCode(), start);
 			throw e;
@@ -183,7 +172,7 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 
 		Saved saved;
 		try {
-			saved = transactionTemplate.execute(status -> save(userId, slotId, plan.servings(), generated, fridge));
+			saved = transactionTemplate.execute(status -> save(userId, slotId, plan.servings(), composed));
 		} catch (BusinessException e) {
 			// 저장은 롤백됐다. 확인과 저장 사이에 다른 요청이 마지막 횟수를 썼으면 레시피 생성(E41)과 같이 quota_exceeded만 남긴다.
 			// AI를 기다리는 동안 칸이 지워졌거나(SLOT_NOT_FOUND) 자정이 지났으면(PAST_DATE_NOT_ALLOWED) AI는 불렀지만 결과를
@@ -203,26 +192,86 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 				"remaining_quota", saved.quota().remaining()), EventTrackCommand.ofUser(userId));
 
 		IngredientSummary summary = IngredientSummary.of(
-				generated.ingredients().stream().map(SlotIngredient::name).toList());
-		return new ReplacedMealSlot(slotId, saved.recipeId(), generated.title(), summary.summary(),
+				composed.slot().ingredients().stream().map(SlotIngredient::name).toList());
+		return new ReplacedMealSlot(slotId, saved.recipeId(), composed.slot().title(), summary.summary(),
 				summary.extraCount(), saved.cartAddedCount());
 	}
 
+	/** 저장할 칸과 그 칸의 장바구니 줄 변환(MealPlanComposer.Kit.cartLine). */
+	private record Composed(GeneratedMealSlot slot, UnaryOperator<SlotIngredient> toCart) {
+	}
+
 	/**
-	 * 피할 요리 이름: 바꾸기 전 레시피와 같은 날 다른 끼니의 레시피. 칸 하나만 보내면 AI가 식단표의 다른 칸을 모르기 때문이다.
-	 * AI가 만든 레시피 제목이라 사용자가 쓴 글이 아니다.
+	 * 요리를 다시 고르고(지금 요리 빼고) 조리법을 받아 저장할 칸을 만든다. 고를 요리가 없으면 AI를 부르지 않는다.
+	 *
+	 * @param usable 칸 날짜까지 쓸 수 있는 냉장고 재료(이 칸을 뺀 다른 칸 배정량을 뺀 장부 기준). 조리법 AI의 pantry도 여기서 정한다(생성과 같음)
 	 */
-	private List<String> avoidTitles(Long userId, MealPlanSlot slot, List<MealPlanSlot> otherSlots) {
-		List<Long> recipeIds = new ArrayList<>();
-		recipeIds.add(slot.recipeId());
-		otherSlots.stream()
-				.filter(other -> other.slotDate().equals(slot.slotDate()))
-				.map(MealPlanSlot::recipeId)
-				.forEach(recipeIds::add);
-		Map<Long, RecipeListItem> items = getRecipeListItemsUseCase.getListItems(userId, recipeIds);
-		Set<String> titles = new LinkedHashSet<>();
-		recipeIds.stream().map(items::get).filter(Objects::nonNull).map(RecipeListItem::title).forEach(titles::add);
-		return List.copyOf(titles);
+	private Composed compose(Long userId, MealPlanSlot slot, MealPlan plan, List<FridgeStock> usable,
+			StockLedger ledger, AllergenIngredients allergens) {
+		Kit kit = composer.prepare();
+		List<MealPlanSlot> nearby = nearbySlots(userId, slot, plan);
+		List<KnownMeal> known = composer.knownMeals(userId, nearby);
+		Set<String> bought = boughtNames(userId, kit,
+				nearby.stream().filter(other -> other.mealPlanId().equals(plan.id())).toList());
+		Request request = new Request(plan.purpose(), plan.servings(), allergens, known, bought,
+				31L * slot.id() + slot.recipeId());
+		// 지금 요리: 같은 제목은 빼고, 반복 비교에 넣어 같은·비슷한 요리를 후순위로(#707 B3). 레시피를 못 찾으면 null
+		KnownMeal current = composer.knownMeals(userId, List.of(slot)).stream().findFirst().orElse(null);
+		Optional<SlotResult> picked = kit.selector().selectSlot(slot.slotDate(), slot.mealType(), ledger, request,
+				current);
+		// 로그에는 개수만 남긴다(재료·요리 이름 없음)
+		log.info("식단 칸 교체 요리 고르기 slotId={} candidates={} known={} kept={}", slot.id(), kit.candidates(),
+				known.size(), picked.map(p -> p.selected().candidates()).orElse(0));
+		if (picked.isEmpty()) {
+			throw new BusinessException(ErrorCode.MEAL_PLAN_NO_INGREDIENTS);
+		}
+		SlotResult result = picked.get();
+		MealStepsRequest stepsRequest = MealPlanComposer.stepsRequest(kit, plan.purpose(), plan.servings(),
+				slot.slotDate(), List.of(result.selected()), allergens, usable);
+		Map<MealSlotKey, MealSteps> steps = writeSteps(slot.id(), stepsRequest, allergens);
+		return new Composed(
+				MealPlanComposer.assemble(kit, List.of(result.selected()), steps, result.ledger(), allergens).slots()
+						.getFirst(),
+				kit.cartLine());
+	}
+
+	/**
+	 * 반복 비교에 넣을 칸(S4): 칸 날짜 앞뒤 이틀의 내 칸(다른 식단표 포함)과 같은 식단표의 다른 칸 전부. 이 칸은 뺀다.
+	 * 같은 식단표의 지난 날짜 칸도 넣는다(같은 이름 거르기는 식단표 전체가 기준).
+	 */
+	private List<MealPlanSlot> nearbySlots(Long userId, MealPlanSlot slot, MealPlan plan) {
+		LocalDate around = slot.slotDate().minusDays(KNOWN_DAYS_AROUND);
+		LocalDate aroundEnd = slot.slotDate().plusDays(KNOWN_DAYS_AROUND);
+		LocalDate planEnd = plan.endDate().orElse(plan.startDate().plusDays(MealPlan.MAX_DAYS - 1L));
+		LocalDate from = around.isBefore(plan.startDate()) ? around : plan.startDate();
+		LocalDate to = aroundEnd.isAfter(planEnd) ? aroundEnd : planEnd;
+		Map<Long, MealPlanSlot> slots = new LinkedHashMap<>();
+		for (MealPlanSlot other : loadMealPlanSlotPort.loadUserSlotsBetween(userId, from, to)) {
+			boolean near = !other.slotDate().isBefore(around) && !other.slotDate().isAfter(aroundEnd);
+			if (!other.id().equals(slot.id()) && (near || other.mealPlanId().equals(plan.id()))) {
+				slots.putIfAbsent(other.id(), other);
+			}
+		}
+		return List.copyOf(slots.values());
+	}
+
+	/**
+	 * 같은 식단표 다른 칸이 이미 사기로 한 재료의 기준 이름(냉장고와 이어지지 않고 양이 있고 물이 아닌 줄, SlotIngredient.isShortage).
+	 * 고르기가 사는 재료 종류(B)에 다시 세지 않게 넘긴다.
+	 */
+	private Set<String> boughtNames(Long userId, Kit kit, List<MealPlanSlot> planSlots) {
+		if (planSlots.isEmpty()) {
+			return Set.of();
+		}
+		List<Long> recipeIds = planSlots.stream().map(MealPlanSlot::recipeId).distinct().toList();
+		Map<Long, List<RecipeIngredientLine>> lines = getRecipeIngredientsUseCase.getIngredients(userId, recipeIds);
+		return lines.values().stream()
+				.flatMap(List::stream)
+				.filter(line -> line.name() != null && !line.name().isBlank())
+				.map(line -> new SlotIngredient(line.ingredientId(), line.name(), line.amount(), line.unit(), null))
+				.filter(SlotIngredient::isShortage)
+				.map(line -> kit.names().canonical(line.name()))
+				.collect(Collectors.toSet());
 	}
 
 	private void requireQuota(Long userId) {
@@ -236,14 +285,21 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 		}
 	}
 
-	/** AI를 부르고 검사한다. AI 오류(연결·시간 초과·응답 이상·과부하)면 retryDelay 뒤 한 번만 다시 부른다. */
-	private GeneratedMealSlot generateWithRetry(Long slotId, MealSchedule schedule, MealPlanAiRequest request,
-			List<FridgeStock> fridge, StockLedger ledger) {
+	/**
+	 * 그 칸의 조리법. 응답에 그 칸이 없거나(어댑터), 단계가 없거나 알레르기 양념을 쓰면(MealPlanComposer.usableSteps) AI_INVALID_RESPONSE로
+	 * 본다. AI 오류(연결·시간 초과·응답 이상)면 retryDelay 뒤 한 번만 다시 부른다.
+	 */
+	private Map<MealSlotKey, MealSteps> writeSteps(Long slotId, MealStepsRequest request,
+			AllergenIngredients allergens) {
 		BusinessException last = null;
 		for (int attempt = 1; attempt <= MAX_AI_ATTEMPTS; attempt++) {
 			try {
-				return checked(slotId, schedule, aiPort.replace(request), fridge, ledger,
-						AllergenIngredients.of(request.excludedAllergenCodes()), request.servings());
+				Map<MealSlotKey, MealSteps> steps = MealPlanComposer.usableSteps(request,
+						List.of(stepsAiPort.writeSlot(request)), allergens);
+				if (!steps.isEmpty()) {
+					return steps;
+				}
+				throw invalid("단계가 없거나 알레르기 양념을 씀");
 			} catch (BusinessException e) {
 				if (!RETRYABLE.contains(e.getErrorCode())) {
 					throw e;
@@ -259,34 +315,6 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 	}
 
 	/**
-	 * 생성과 같은 검사(칸 모양·레시피 한도·조합·제외 재료) 뒤, 칸이 장부 안에서 배정되는지 본다: 냉장고 재료를 1개 이상 쓰고 남은 양을
-	 * 넘지 않아야 한다. 쓸 냉장고 재료가 있는데 "못 만듦"(skipped)으로 오거나 배정되지 않으면 형식 오류로 보고 다시 부른다(생성은
-	 * 그날에서 자르지만 교체는 칸이 하나뿐이라 자를 수 없다). 주재료가 인분보다 적은 칸과 재료가 3가지보다 적은 칸(#556)도 같은 이유로 형식 오류로 본다.
-	 */
-	private GeneratedMealSlot checked(Long slotId, MealSchedule schedule, List<GeneratedMealSlot> generated,
-			List<FridgeStock> fridge, StockLedger ledger, AllergenIngredients allergens, int servings) {
-		GeneratedMealSlot slot = MealPlanStockReader.normalizeFridgeLinks(MealPlanAllergenCheck.check(
-				combinationCheck.check(GeneratedMealPlanValidator.validate(schedule, generated)), allergens,
-				"slotId=" + slotId).getFirst(), fridge, servings);
-		if (slot.skipped()) {
-			throw invalid("재료가 있는데 못 만듦으로 옴");
-		}
-		Map<Long, FridgeStock> fridgeById = FridgeStock.byId(fridge);
-		if (!MealPlanMainPortion.meets(slot.ingredients(), fridgeById, servings)) {
-			throw invalid("주재료가 인분보다 적음");
-		}
-		if (!MealPlanCoreIngredients.meets(slot.ingredients(), fridgeById)) {
-			throw invalid("재료가 " + MealPlanCoreIngredients.MIN + "가지보다 적음");
-		}
-		TrimResult trim = MealPlanTrimmer.trim(schedule, List.of(slot.toPlannedSlot()), ledger);
-		if (trim.hasNoDays()) {
-			throw invalid("냉장고 재료를 쓰지 않거나 남은 양보다 많이 씀");
-		}
-		// 연결된 줄이 모자라 같은 이름 다른 냉장고 줄로 넘겼으면 그 줄 id로 저장한다(생성과 같은 기준, StockLedger)
-		return slot.withIngredients(trim.slots().getFirst().ingredients());
-	}
-
-	/**
 	 * 저장 직전에 칸을 잠그고 다시 읽는다. AI를 기다리는 동안 칸이 지워졌거나(삭제·덮어쓰기) 자정이 지났으면 저장하지 않는다.
 	 * 잠그는 이유: 덮어쓰기 완성(MealPlanResultWriter.complete)이 이 칸을 잠그고 지우는 중이면 끝날 때까지 기다려 SLOT_NOT_FOUND로
 	 * 답하고(잠그지 않으면 마지막 UPDATE가 0행이 되어 500), 같은 칸 교체 2개가 겹치면 뒤 요청이 앞 요청의 새 레시피를 읽어 그 레시피로
@@ -295,8 +323,8 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 	 * 바꾸기 전 레시피로 담은 장바구니 행을 정리하고, 새 레시피의 부족 재료를 이 칸 출처로 담는다.
 	 * 새로 넣은 행 수는 응답 cartAddedCount가 된다(화면은 1 이상일 때 토스트).
 	 */
-	private Saved save(Long userId, Long slotId, int servings, GeneratedMealSlot generated,
-			List<FridgeStock> fridge) {
+	private Saved save(Long userId, Long slotId, int servings, Composed composed) {
+		GeneratedMealSlot generated = composed.slot();
 		MealPlanSlot current = mealPlanSlotPort.findByIdAndUserIdForUpdate(slotId, userId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_FOUND));
 		if (current.isPast(LocalDate.now(clock))) {
@@ -308,7 +336,7 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 		cleanUpMealPlanSlotCartItemsUseCase.cleanUp(userId, Map.of(slotId, previousRecipeId));
 		current.replaceRecipe(recipeId);
 		mealPlanSlotPort.update(current);
-		List<CartAdditionCommand> shortages = MealPlanCartItems.shortages(generated, recipeId, slotId, fridge);
+		List<CartAdditionCommand> shortages = MealPlanCartItems.shortages(generated, recipeId, slotId, composed.toCart());
 		int cartAddedCount = shortages.isEmpty() ? 0 : addCartItemsUseCase.add(userId, CartSource.MEAL_PLAN, shortages);
 		return new Saved(recipeId, consumeRecipeQuotaUseCase.consumeRecipeQuota(userId), cartAddedCount);
 	}
@@ -339,7 +367,7 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 				"used_count", quota.used()), EventTrackCommand.ofUser(userId));
 	}
 
-	/** 형식 오류. 어느 검사에서 실패했는지만 남기고 레시피 내용은 남기지 않는다. */
+	/** 응답 이상. 어느 검사에서 실패했는지만 남기고 레시피 내용은 남기지 않는다. */
 	private static BusinessException invalid(String reason) {
 		log.warn("식단 칸 교체 AI 응답 검사 실패: {}", reason);
 		return new BusinessException(ErrorCode.AI_INVALID_RESPONSE);

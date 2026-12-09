@@ -16,6 +16,7 @@ import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { todayInKst } from "@/lib/dayjs";
 import { formatWon } from "@/lib/format";
 import { formatAmount, getIngredientImage, getStorage } from "@/lib/ingredients";
+import { pushForward, replaceBack } from "@/lib/nav-transition";
 
 import { StoreBadge } from "../../../../_components/StoreBadge/StoreBadge";
 import {
@@ -96,7 +97,7 @@ export function ReceiptResultContainer({
           title="영수증"
           className={styles.header}
           onBack={() => {
-            if (!isSubmitting) router.replace("/user/receipt/receipts");
+            if (!isSubmitting) replaceBack(router, "/user/receipt/receipts");
           }}
         />
         {shownResult ? (
@@ -123,7 +124,7 @@ export function ReceiptResultContainer({
               iconSize={20}
               label="식재료 추가"
               disabled={!shownResult || isSubmitting}
-              onClick={() => router.push(SCAN_ITEM_NEW_PATH)}
+              onClick={() => pushForward(router, SCAN_ITEM_NEW_PATH)}
             />
           </div>
           {shownResult ? (
@@ -151,7 +152,7 @@ export function ReceiptResultContainer({
           type="button"
           disabled={isSubmitting}
           className={styles.rescan}
-          onClick={() => router.replace(SCAN_PATH)}
+          onClick={() => replaceBack(router, SCAN_PATH)}
         >
           영수증 다시 찍기
         </button>

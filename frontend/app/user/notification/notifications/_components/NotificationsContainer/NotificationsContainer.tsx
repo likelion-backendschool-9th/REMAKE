@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
+import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 
 import { getNotificationHref, groupByDay, type NotificationItem } from "../../_lib/notifications";
 
@@ -44,7 +45,7 @@ export function NotificationsContainer({
 
   return (
     <>
-      <SubHeader title="알림" />
+      <SubHeader title="알림" backHref="/user/fridge/ingredients" />
       <main className={styles.main} aria-busy={isLoading || undefined}>
         {isError ? (
           <ListErrorState message={errorMessage} onRetry={onRetry} />
@@ -96,6 +97,7 @@ function NotificationGroups({
                   href={href}
                   className={styles.link}
                   onNavigate={openUnread && (() => openUnread(item.id))}
+                  transitionTypes={[...TRANSITION_FORWARD]}
                 >
                   {item.message}
                 </Link>
