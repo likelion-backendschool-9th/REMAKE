@@ -69,13 +69,13 @@ Content-Type: application/json
 | Area | Seed content | Metrics touched |
 | --- | --- | --- |
 | Auth / onboarding | Signup + steps + completed; later login / `app_opened` | M01, M02, M15, M17 |
-| Fridge | Receipt + manual ingredients (danger/soon/ok), use/discard logs | UI + M00, M05, M07, M18 |
-| Receipt | Scan success/fail, edit, save, abandon, list, pattern | M03–M05, M19 |
-| Recipe / cook | Quick + custom recipes, save, cook complete, one AI fail | M08–M10, M16, M17 |
-| Meal plan | Completed plan, slots, replace success/fail | M09–M11, M16 |
-| Cart | Item from meal plan, view, move, delete events | M12 |
-| Notifications | Expiry soon + meal-plan completed; banner/list events | M06 |
-| Share / reward | Shared posts (W-2 settled+rewarded, W-1 for live job), peer save, E75 | M13, M14, M16 |
+| Fridge | ~15 ingredients (receipt + manual; danger/soon/ok), use/discard logs | UI + M00, M05, M07, M18 |
+| Receipt | 12 receipts (`DEMO-RCPT-001`…); scan success/fail, edit, save, abandon, list, pattern events | M03–M05, M19 |
+| Recipe / cook | Quick/custom recipes; 12 saved (anchor “데모 닭가슴살 덮밥”); cook complete; one AI fail event | M08–M10, M16, M17 |
+| Meal plan | Completed 5-day plan; 10+ breakfast/dinner slots; replace success/fail events | M09–M11, M16 |
+| Cart | ~12 shortage items (anchor 애호박); view/move/delete events | M12 |
+| Notifications | ~12 rows (unread expiry-soon mix + meal-plan completed); banner/list events | M06 |
+| Share / reward | 10 shared posts (W-2 settled+rewarded, W-1, W0 + volume); peer saves; E75 | M13, M14, M16 |
 | Errors / quota | `quota_exceeded`, `error_shown` | M16, M20 |
 
 ## Verify seed exclusion

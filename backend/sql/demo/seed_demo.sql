@@ -151,13 +151,28 @@ CROSS JOIN (VALUES ('PEANUT'), ('SHELLFISH')) AS a(code);
 
 -- ---------------------------------------------------------------------------
 -- 2. Fridge, receipt, manual expense, logs
+-- UI volume for demo video: ~15 fridge / 12 receipts (anchors kept).
 -- ---------------------------------------------------------------------------
 INSERT INTO receipts (
 	user_id, purchased_on, purchased_time, receipt_number, store_name, store_code, image_key, created_at
 )
-SELECT main_id, CURRENT_DATE - 3, TIME '18:42', 'DEMO-RCPT-001', '데모마트', 'EMART',
-       'demo/seed/receipt-001.jpg', CURRENT_DATE - 3 + TIME '19:05'
-FROM demo_ids;
+SELECT d.main_id, CURRENT_DATE - v.days_ago, v.purchased_time, v.receipt_number, v.store_name, v.store_code,
+       v.image_key, CURRENT_DATE - v.days_ago + v.created_time
+FROM demo_ids d
+CROSS JOIN (VALUES
+	(3, TIME '18:42', 'DEMO-RCPT-001', '데모마트', 'EMART', 'demo/seed/receipt-001.jpg', TIME '19:05'),
+	(5, TIME '12:10', 'DEMO-RCPT-002', 'GS25 시연점', 'GS25', 'demo/seed/receipt-002.jpg', TIME '12:40'),
+	(7, TIME '19:20', 'DEMO-RCPT-003', '홈플러스 시연', 'HOMEPLUS', 'demo/seed/receipt-003.jpg', TIME '19:55'),
+	(8, TIME '09:05', 'DEMO-RCPT-004', 'CU 시연점', 'CU', 'demo/seed/receipt-004.jpg', TIME '09:30'),
+	(10, TIME '17:40', 'DEMO-RCPT-005', '이마트24 시연', 'EMART24', 'demo/seed/receipt-005.jpg', TIME '18:10'),
+	(12, TIME '14:15', 'DEMO-RCPT-006', '롯데마트 시연', 'LOTTE_MART', 'demo/seed/receipt-006.jpg', TIME '14:50'),
+	(14, TIME '11:00', 'DEMO-RCPT-007', '코스트코 시연', 'COSTCO', 'demo/seed/receipt-007.jpg', TIME '11:45'),
+	(16, TIME '16:30', 'DEMO-RCPT-008', '하나로마트 시연', 'HANARO', 'demo/seed/receipt-008.jpg', TIME '17:00'),
+	(18, TIME '13:20', 'DEMO-RCPT-009', '세븐일레븐 시연', 'SEVEN_ELEVEN', 'demo/seed/receipt-009.jpg', TIME '13:50'),
+	(20, TIME '20:05', 'DEMO-RCPT-010', '트레이더스 시연', 'TRADERS', 'demo/seed/receipt-010.jpg', TIME '20:40'),
+	(22, TIME '10:40', 'DEMO-RCPT-011', 'GS더프레시 시연', 'GS_FRESH', 'demo/seed/receipt-011.jpg', TIME '11:15'),
+	(25, TIME '15:50', 'DEMO-RCPT-012', '롯데슈퍼 시연', 'LOTTE_SUPER', 'demo/seed/receipt-012.jpg', TIME '16:20')
+) AS v(days_ago, purchased_time, receipt_number, store_name, store_code, image_key, created_time);
 
 INSERT INTO receipt_first_applications (
 	user_id, store_name, purchased_on, receipt_number, purchased_time, created_at
@@ -167,18 +182,49 @@ SELECT main_id, '데모마트', CURRENT_DATE - 3, 'DEMO-RCPT-001', TIME '18:42',
 FROM demo_ids;
 
 INSERT INTO receipt_items (receipt_id, category_id, name, amount, unit, price, storage, created_at)
-SELECT r.id, c.id, v.name, v.amount, v.unit, v.price, v.storage, CURRENT_DATE - 3 + TIME '19:05'
+SELECT r.id, c.id, v.name, v.amount, v.unit, v.price, v.storage, r.created_at
 FROM receipts r
 JOIN demo_ids d ON d.main_id = r.user_id
-CROSS JOIN (VALUES
-	('VEGETABLE', '양파', 2::numeric, 'EA', 1500::bigint, 'PANTRY'),
-	('DAIRY_EGG', '계란', 10::numeric, 'EA', 4500::bigint, 'FRIDGE'),
-	('MEAT', '닭가슴살', 500::numeric, 'G', 6200::bigint, 'FRIDGE')
-) AS v(category_code, name, amount, unit, price, storage)
-JOIN ingredient_categories c ON c.code = v.category_code
-WHERE r.receipt_number = 'DEMO-RCPT-001';
+JOIN (VALUES
+	('DEMO-RCPT-001', 'VEGETABLE', '양파', 2::numeric, 'EA', 1500::bigint, 'PANTRY'),
+	('DEMO-RCPT-001', 'DAIRY_EGG', '계란', 10::numeric, 'EA', 4500::bigint, 'FRIDGE'),
+	('DEMO-RCPT-001', 'MEAT', '닭가슴살', 500::numeric, 'G', 6200::bigint, 'FRIDGE'),
+	('DEMO-RCPT-002', 'VEGETABLE', '당근', 3::numeric, 'EA', 1800::bigint, 'FRIDGE'),
+	('DEMO-RCPT-002', 'GRAIN', '빵', 2::numeric, 'EA', 3200::bigint, 'PANTRY'),
+	('DEMO-RCPT-002', 'DAIRY_EGG', '우유', 1000::numeric, 'ML', 2800::bigint, 'FRIDGE'),
+	('DEMO-RCPT-003', 'MEAT', '돼지고기', 400::numeric, 'G', 8900::bigint, 'FRIDGE'),
+	('DEMO-RCPT-003', 'VEGETABLE', '배추', 1::numeric, 'EA', 4500::bigint, 'FRIDGE'),
+	('DEMO-RCPT-003', 'SEASONING', '된장', 500::numeric, 'G', 3900::bigint, 'PANTRY'),
+	('DEMO-RCPT-004', 'PROCESSED', '라면', 5::numeric, 'EA', 4500::bigint, 'PANTRY'),
+	('DEMO-RCPT-004', 'SIDE_DISH', '김치', 500::numeric, 'G', 5200::bigint, 'FRIDGE'),
+	('DEMO-RCPT-005', 'SEAFOOD', '고등어', 2::numeric, 'EA', 7800::bigint, 'FRIDGE'),
+	('DEMO-RCPT-005', 'VEGETABLE', '대파', 1::numeric, 'BUNCH', 1500::bigint, 'FRIDGE'),
+	('DEMO-RCPT-005', 'SEASONING', '간장', 500::numeric, 'ML', 3500::bigint, 'PANTRY'),
+	('DEMO-RCPT-006', 'FRUIT', '사과', 6::numeric, 'EA', 8900::bigint, 'FRIDGE'),
+	('DEMO-RCPT-006', 'FRUIT', '바나나', 1::numeric, 'EA', 2500::bigint, 'PANTRY'),
+	('DEMO-RCPT-006', 'DAIRY_EGG', '요거트', 400::numeric, 'G', 4200::bigint, 'FRIDGE'),
+	('DEMO-RCPT-007', 'MEAT', '소고기', 300::numeric, 'G', 15000::bigint, 'FRIDGE'),
+	('DEMO-RCPT-007', 'VEGETABLE', '브로콜리', 2::numeric, 'EA', 4800::bigint, 'FRIDGE'),
+	('DEMO-RCPT-007', 'GRAIN', '쌀', 5::numeric, 'KG', 28000::bigint, 'PANTRY'),
+	('DEMO-RCPT-008', 'VEGETABLE', '감자', 5::numeric, 'EA', 3900::bigint, 'PANTRY'),
+	('DEMO-RCPT-008', 'VEGETABLE', '양파', 3::numeric, 'EA', 2200::bigint, 'PANTRY'),
+	('DEMO-RCPT-008', 'SEASONING', '식용유', 900::numeric, 'ML', 4500::bigint, 'PANTRY'),
+	('DEMO-RCPT-009', 'SEAFOOD', '참치', 200::numeric, 'G', 3500::bigint, 'PANTRY'),
+	('DEMO-RCPT-009', 'VEGETABLE', '오이', 3::numeric, 'EA', 2700::bigint, 'FRIDGE'),
+	('DEMO-RCPT-010', 'MEAT', '베이컨', 200::numeric, 'G', 6800::bigint, 'FRIDGE'),
+	('DEMO-RCPT-010', 'VEGETABLE', '버섯', 200::numeric, 'G', 3200::bigint, 'FRIDGE'),
+	('DEMO-RCPT-010', 'DAIRY_EGG', '치즈', 200::numeric, 'G', 5500::bigint, 'FRIDGE'),
+	('DEMO-RCPT-011', 'VEGETABLE', '토마토', 4::numeric, 'EA', 4800::bigint, 'FRIDGE'),
+	('DEMO-RCPT-011', 'VEGETABLE', '파프리카', 2::numeric, 'EA', 3900::bigint, 'FRIDGE'),
+	('DEMO-RCPT-011', 'SEASONING', '참기름', 200::numeric, 'ML', 6200::bigint, 'PANTRY'),
+	('DEMO-RCPT-012', 'VEGETABLE', '콩나물', 300::numeric, 'G', 1500::bigint, 'FRIDGE'),
+	('DEMO-RCPT-012', 'SEAFOOD', '새우', 300::numeric, 'G', 12000::bigint, 'FREEZER'),
+	('DEMO-RCPT-012', 'GRAIN', '밀가루', 1000::numeric, 'G', 2800::bigint, 'PANTRY')
+) AS v(receipt_number, category_code, name, amount, unit, price, storage)
+	ON r.receipt_number = v.receipt_number
+JOIN ingredient_categories c ON c.code = v.category_code;
 
--- Fridge rows: some from receipt, some manual; mix of danger/soon/ok expirations
+-- Fridge rows from DEMO-RCPT-001 (3) + manual (12) = 15. Expiry mix for demo video.
 INSERT INTO ingredients (
 	user_id, category_id, receipt_item_id, name, storage, expiration_date,
 	amount, initial_amount, unit, price, created_at, updated_at
@@ -196,7 +242,6 @@ JOIN receipts r ON r.user_id = d.main_id AND r.receipt_number = 'DEMO-RCPT-001'
 JOIN receipt_items ri ON ri.receipt_id = r.id
 JOIN ingredient_categories c ON c.id = ri.category_id;
 
--- Manual rows: tofu expired (danger), green onion soon, pantry/freezer ok → danger 2 / soon 2 / ok 4 with receipt rows
 INSERT INTO ingredients (
 	user_id, category_id, receipt_item_id, name, storage, expiration_date,
 	amount, initial_amount, unit, price, created_at, updated_at
@@ -210,7 +255,14 @@ CROSS JOIN (VALUES
 	('BEAN_TOFU', '두부', 'FRIDGE', -1, 1::numeric, 'EA', 1800::bigint),
 	('GRAIN', '쌀', 'PANTRY', 40, 2::numeric, 'KG', 25000::bigint),
 	('SEASONING', '간장', 'PANTRY', 90, 500::numeric, 'ML', 3500::bigint),
-	('PROCESSED', '만두', 'FREEZER', 20, 1::numeric, 'PACK', 4900::bigint)
+	('PROCESSED', '만두', 'FREEZER', 20, 1::numeric, 'PACK', 4900::bigint),
+	('VEGETABLE', '당근', 'FRIDGE', 3, 3::numeric, 'EA', 1800::bigint),
+	('VEGETABLE', '감자', 'PANTRY', 25, 5::numeric, 'EA', 3900::bigint),
+	('VEGETABLE', '버섯', 'FRIDGE', 4, 200::numeric, 'G', 3200::bigint),
+	('DAIRY_EGG', '우유', 'FRIDGE', 6, 1000::numeric, 'ML', 2800::bigint),
+	('MEAT', '베이컨', 'FRIDGE', 8, 200::numeric, 'G', 6800::bigint),
+	('SIDE_DISH', '김치', 'FRIDGE', 30, 500::numeric, 'G', 5200::bigint),
+	('VEGETABLE', '브로콜리', 'FRIDGE', 5, 2::numeric, 'EA', 4800::bigint)
 ) AS v(category_code, name, storage, days, amount, unit, price)
 JOIN ingredient_categories c ON c.code = v.category_code;
 
@@ -222,7 +274,6 @@ FROM ingredients i
 JOIN demo_ids d ON d.main_id = i.user_id
 WHERE i.receipt_item_id IS NULL;
 
--- Use / discard logs (domain history for fridge screens; metrics use events)
 INSERT INTO ingredient_logs (
 	user_id, ingredient_id, type, name, amount, unit, cost_amount, created_at, category_id
 )
@@ -246,33 +297,47 @@ JOIN ingredient_categories c ON c.code = 'VEGETABLE';
 
 -- ---------------------------------------------------------------------------
 -- 3. Recipes, cook path, meal plan, cart, share, notifications
+-- Volume: 12 saved recipes, 10+ meal slots, 12 cart, 12 notifications, 10 shared.
 -- ---------------------------------------------------------------------------
 INSERT INTO recipes (user_id, source, title, servings, cook_minutes, tips, custom_options, created_at)
-SELECT main_id, 'QUICK', '데모 닭가슴살 덮밥', 2, 20,
-       '임박 재료를 먼저 소진하는 시연용 레시피입니다.', NULL,
-       (date_trunc('week', CURRENT_DATE)::date - 4) + TIME '14:00'
-FROM demo_ids;
-
-INSERT INTO recipes (user_id, source, title, servings, cook_minutes, tips, custom_options, created_at)
-SELECT main_id, 'CUSTOM', '데모 두부 된장찌개', 2, 25,
-       '커스텀 생성·공유·랭킹 시연용.',
-       '{"servings":2,"taste":"MILD"}'::jsonb,
-       (date_trunc('week', CURRENT_DATE)::date - 13) + TIME '16:00'
-FROM demo_ids;
-
--- Meal-plan slot recipe: same timestamp as meal plan generation (yesterday 10:05).
-INSERT INTO recipes (user_id, source, title, servings, cook_minutes, tips, custom_options, created_at)
-SELECT main_id, 'MEAL_PLAN', '데모 아침 계란볶음밥', 1, 15, NULL, NULL,
-       CURRENT_DATE - 1 + TIME '10:05'
-FROM demo_ids;
-
--- W0 share author recipe (QUICK): between this week's Monday 00:00 and now (never future).
-INSERT INTO recipes (user_id, source, title, servings, cook_minutes, tips, custom_options, created_at)
-SELECT main_id, 'QUICK', '데모 주간 볶음밥', 1, 12,
-       '이번 주 공유·정산 스케줄러 시연용.', NULL,
-       date_trunc('week', CURRENT_TIMESTAMP)
-			+ (CURRENT_TIMESTAMP - date_trunc('week', CURRENT_TIMESTAMP)) * 0.25
-FROM demo_ids;
+SELECT d.main_id, v.source, v.title, v.servings, v.cook_minutes, v.tips, v.custom_options::jsonb, v.created_at
+FROM demo_ids d
+CROSS JOIN (VALUES
+	('QUICK', '데모 닭가슴살 덮밥', 2, 20,
+	 '임박 재료를 먼저 소진하는 시연용 레시피입니다.', NULL::text,
+	 (date_trunc('week', CURRENT_DATE)::date - 4) + TIME '14:00'),
+	('CUSTOM', '데모 두부 된장찌개', 2, 25,
+	 '커스텀 생성·공유·랭킹 시연용.', '{"servings":2,"taste":"MILD"}',
+	 (date_trunc('week', CURRENT_DATE)::date - 13) + TIME '16:00'),
+	('MEAL_PLAN', '데모 아침 계란볶음밥', 1, 15, NULL, NULL,
+	 CURRENT_DATE - 1 + TIME '10:05'),
+	('QUICK', '데모 주간 볶음밥', 1, 12,
+	 '이번 주 공유·정산 스케줄러 시연용.', NULL,
+	 date_trunc('week', CURRENT_TIMESTAMP)
+		+ (CURRENT_TIMESTAMP - date_trunc('week', CURRENT_TIMESTAMP)) * 0.25),
+	('QUICK', '데모 김치볶음밥', 2, 15, '볼륨용 저장 레시피.', NULL,
+	 CURRENT_DATE - 8 + TIME '12:00'),
+	('QUICK', '데모 된장국', 2, 20, '볼륨용 저장 레시피.', NULL,
+	 CURRENT_DATE - 9 + TIME '12:00'),
+	('QUICK', '데모 계란말이', 1, 10, '볼륨용 저장 레시피.', NULL,
+	 CURRENT_DATE - 10 + TIME '12:00'),
+	('QUICK', '데모 야채볶음', 2, 15, '볼륨용 저장 레시피.', NULL,
+	 CURRENT_DATE - 11 + TIME '12:00'),
+	('QUICK', '데모 버섯덮밥', 2, 18, '볼륨용 저장 레시피.', NULL,
+	 CURRENT_DATE - 12 + TIME '12:00'),
+	('QUICK', '데모 감자조림', 2, 25, '볼륨용 저장 레시피.', NULL,
+	 CURRENT_DATE - 13 + TIME '12:00'),
+	('CUSTOM', '데모 토마토파스타', 2, 30, '볼륨용 저장 레시피.', '{"servings":2,"taste":"LIGHT"}',
+	 CURRENT_DATE - 14 + TIME '12:00'),
+	('QUICK', '데모 새우볶음', 2, 20, '볼륨용 저장·공유 레시피.', NULL,
+	 CURRENT_DATE - 15 + TIME '12:00'),
+	('QUICK', '데모 콩나물국', 2, 15, '볼륨용 저장 레시피.', NULL,
+	 CURRENT_DATE - 16 + TIME '12:00'),
+	('QUICK', '데모 베이컨볶음', 2, 12, '볼륨용 저장 레시피.', NULL,
+	 CURRENT_DATE - 17 + TIME '12:00'),
+	('QUICK', '데모 브로콜리무침', 2, 10, '볼륨용 공유 레시피.', NULL,
+	 CURRENT_DATE - 18 + TIME '12:00')
+) AS v(source, title, servings, cook_minutes, tips, custom_options, created_at);
 
 INSERT INTO recipe_ingredients (
 	recipe_id, ingredient_id, name, amount, unit, sort_order, created_at, category_code
@@ -285,19 +350,7 @@ CROSS JOIN (VALUES
 	('데모 닭가슴살 덮밥', '닭가슴살', '닭가슴살', 200::numeric, 'G', 0, 'MEAT'),
 	('데모 닭가슴살 덮밥', '쌀', '쌀', 0.300::numeric, 'KG', 1, 'GRAIN'),
 	('데모 닭가슴살 덮밥', '양파', '양파', 1::numeric, 'EA', 2, 'VEGETABLE'),
-	('데모 닭가슴살 덮밥', '간장', '간장', 15::numeric, 'ML', 3, 'SEASONING')
-) AS v(title, ing_name, name, amount, unit, sort_order, category_code)
-JOIN ingredients i ON i.user_id = d.main_id AND i.name = v.ing_name
-WHERE r.title = v.title;
-
-INSERT INTO recipe_ingredients (
-	recipe_id, ingredient_id, name, amount, unit, sort_order, created_at, category_code
-)
-SELECT r.id, i.id, v.name, v.amount, v.unit, v.sort_order,
-       r.created_at, v.category_code
-FROM recipes r
-JOIN demo_ids d ON d.main_id = r.user_id
-CROSS JOIN (VALUES
+	('데모 닭가슴살 덮밥', '간장', '간장', 15::numeric, 'ML', 3, 'SEASONING'),
 	('데모 두부 된장찌개', '두부', '두부', 1::numeric, 'EA', 0, 'BEAN_TOFU'),
 	('데모 두부 된장찌개', '대파', '대파', 0.5::numeric, 'BUNCH', 1, 'VEGETABLE'),
 	('데모 아침 계란볶음밥', '계란', '계란', 2::numeric, 'EA', 0, 'DAIRY_EGG'),
@@ -317,7 +370,18 @@ CROSS JOIN (VALUES
 	('데모 닭가슴살 덮밥', 2, '팬에 볶은 뒤 밥과 간장을 넣고 섞는다.'),
 	('데모 두부 된장찌개', 1, '두부와 대파를 넣고 된장으로 간한다.'),
 	('데모 아침 계란볶음밥', 1, '계란을 풀어 밥과 함께 볶는다.'),
-	('데모 주간 볶음밥', 1, '계란과 밥을 함께 볶는다.')
+	('데모 주간 볶음밥', 1, '계란과 밥을 함께 볶는다.'),
+	('데모 김치볶음밥', 1, '김치와 밥을 함께 볶는다.'),
+	('데모 된장국', 1, '된장을 풀고 채소를 넣어 끓인다.'),
+	('데모 계란말이', 1, '계란을 풀어 말아 익힌다.'),
+	('데모 야채볶음', 1, '채소를 센 불에 빠르게 볶는다.'),
+	('데모 버섯덮밥', 1, '버섯을 볶아 밥 위에 올린다.'),
+	('데모 감자조림', 1, '감자를 조림 양념에 조린다.'),
+	('데모 토마토파스타', 1, '토마토 소스를 면에 버무린다.'),
+	('데모 새우볶음', 1, '새우와 채소를 볶는다.'),
+	('데모 콩나물국', 1, '콩나물을 넣고 국을 끓인다.'),
+	('데모 베이컨볶음', 1, '베이컨과 채소를 볶는다.'),
+	('데모 브로콜리무침', 1, '데친 브로콜리를 무친다.')
 ) AS s(title, step_no, content)
 WHERE r.title = s.title;
 
@@ -325,7 +389,10 @@ INSERT INTO usage_logs (user_id, type, grant_id, created_at)
 SELECT d.main_id, 'RECIPE', NULL::bigint, r.created_at
 FROM demo_ids d
 JOIN recipes r ON r.user_id = d.main_id
-  AND r.title IN ('데모 닭가슴살 덮밥', '데모 두부 된장찌개', '데모 주간 볶음밥')
+  AND r.title IN (
+	'데모 닭가슴살 덮밥', '데모 두부 된장찌개', '데모 주간 볶음밥',
+	'데모 김치볶음밥', '데모 된장국', '데모 계란말이'
+  )
 UNION ALL
 SELECT main_id, 'MEAL_PLAN', NULL::bigint, CURRENT_DATE - 1 + TIME '10:05' FROM demo_ids
 UNION ALL
@@ -333,76 +400,99 @@ SELECT main_id, 'RECIPE', NULL::bigint, CURRENT_DATE - 1 + TIME '11:00' FROM dem
 UNION ALL
 SELECT main_id, 'RECIPE', NULL::bigint, CURRENT_DATE - 1 + TIME '21:30' FROM demo_ids;
 
+-- 12 saved recipes for the list screen (anchor: 데모 닭가슴살 덮밥).
 INSERT INTO saved_recipes (user_id, recipe_id, shared_recipe_id, is_favorite, saved_at)
-SELECT d.main_id, r.id, NULL, true, r.created_at + INTERVAL '30 minutes'
+SELECT d.main_id, r.id, NULL, (r.title = '데모 닭가슴살 덮밥'), r.created_at + INTERVAL '30 minutes'
 FROM demo_ids d
-JOIN recipes r ON r.user_id = d.main_id AND r.title = '데모 닭가슴살 덮밥';
+JOIN recipes r ON r.user_id = d.main_id
+WHERE r.title IN (
+	'데모 닭가슴살 덮밥', '데모 두부 된장찌개', '데모 김치볶음밥', '데모 된장국',
+	'데모 계란말이', '데모 야채볶음', '데모 버섯덮밥', '데모 감자조림',
+	'데모 토마토파스타', '데모 새우볶음', '데모 콩나물국', '데모 베이컨볶음'
+);
 
 INSERT INTO meal_plans (
 	user_id, start_date, purpose, meal_types, servings, generated_days, status, created_at, updated_at
 )
-SELECT main_id, CURRENT_DATE, 'BALANCED', 'BREAKFAST,DINNER', 2, 1, 'COMPLETED',
+SELECT main_id, CURRENT_DATE, 'BALANCED', 'BREAKFAST,DINNER', 2, 5, 'COMPLETED',
        CURRENT_DATE - 1 + TIME '10:00', CURRENT_DATE - 1 + TIME '10:05'
 FROM demo_ids;
 
+-- 10 slots: today..+4 × breakfast/dinner (anchors reuse 계란볶음밥 / 닭가슴살 덮밥).
 INSERT INTO meal_plan_slots (
 	meal_plan_id, slot_date, meal_type, recipe_id, cooked_at, created_at, updated_at
 )
-SELECT mp.id, CURRENT_DATE, 'BREAKFAST', r.id, NULL,
+SELECT mp.id, CURRENT_DATE + v.day_offset, v.meal_type, r.id, NULL,
        CURRENT_DATE - 1 + TIME '10:05', CURRENT_DATE - 1 + TIME '10:05'
 FROM meal_plans mp
 JOIN demo_ids d ON d.main_id = mp.user_id
-JOIN recipes r ON r.user_id = d.main_id AND r.title = '데모 아침 계란볶음밥'
-WHERE mp.start_date = CURRENT_DATE;
-
-INSERT INTO meal_plan_slots (
-	meal_plan_id, slot_date, meal_type, recipe_id, cooked_at, created_at, updated_at
-)
-SELECT mp.id, CURRENT_DATE, 'DINNER', r.id, NULL,
-       CURRENT_DATE - 1 + TIME '10:05', CURRENT_DATE - 1 + TIME '10:05'
-FROM meal_plans mp
-JOIN demo_ids d ON d.main_id = mp.user_id
-JOIN recipes r ON r.user_id = d.main_id AND r.title = '데모 닭가슴살 덮밥'
+CROSS JOIN (VALUES
+	(0, 'BREAKFAST', '데모 아침 계란볶음밥'),
+	(0, 'DINNER', '데모 닭가슴살 덮밥'),
+	(1, 'BREAKFAST', '데모 아침 계란볶음밥'),
+	(1, 'DINNER', '데모 김치볶음밥'),
+	(2, 'BREAKFAST', '데모 계란말이'),
+	(2, 'DINNER', '데모 버섯덮밥'),
+	(3, 'BREAKFAST', '데모 아침 계란볶음밥'),
+	(3, 'DINNER', '데모 감자조림'),
+	(4, 'BREAKFAST', '데모 콩나물국'),
+	(4, 'DINNER', '데모 새우볶음')
+) AS v(day_offset, meal_type, recipe_title)
+JOIN recipes r ON r.user_id = d.main_id AND r.title = v.recipe_title
 WHERE mp.start_date = CURRENT_DATE;
 
 INSERT INTO cart_items (
 	user_id, recipe_id, meal_plan_slot_id, category_id, name, amount, unit, created_at, updated_at
 )
-SELECT d.main_id, r.id, NULL, c.id, '애호박', 1, 'EA',
+SELECT d.main_id, r.id, NULL, c.id, v.name, v.amount, v.unit,
        CURRENT_DATE - 1 + TIME '10:06', CURRENT_DATE - 1 + TIME '10:06'
 FROM demo_ids d
-JOIN recipes r ON r.user_id = d.main_id AND r.title = '데모 두부 된장찌개'
-JOIN ingredient_categories c ON c.code = 'VEGETABLE';
+CROSS JOIN (VALUES
+	('애호박', 1::numeric, 'EA', 'VEGETABLE', '데모 두부 된장찌개'),
+	('시금치', 1::numeric, 'BUNCH', 'VEGETABLE', '데모 야채볶음'),
+	('토마토', 2::numeric, 'EA', 'VEGETABLE', '데모 토마토파스타'),
+	('새우', 200::numeric, 'G', 'SEAFOOD', '데모 새우볶음'),
+	('파프리카', 1::numeric, 'EA', 'VEGETABLE', '데모 야채볶음'),
+	('청경채', 1::numeric, 'PACK', 'VEGETABLE', '데모 된장국'),
+	('팽이버섯', 100::numeric, 'G', 'VEGETABLE', '데모 버섯덮밥'),
+	('숙주', 200::numeric, 'G', 'VEGETABLE', '데모 새우볶음'),
+	('열무', 1::numeric, 'BUNCH', 'VEGETABLE', '데모 된장국'),
+	('단호박', 1::numeric, 'EA', 'VEGETABLE', '데모 감자조림'),
+	('옥수수', 2::numeric, 'EA', 'VEGETABLE', '데모 베이컨볶음'),
+	('오징어', 1::numeric, 'EA', 'SEAFOOD', '데모 새우볶음')
+) AS v(name, amount, unit, category_code, recipe_title)
+JOIN recipes r ON r.user_id = d.main_id AND r.title = v.recipe_title
+JOIN ingredient_categories c ON c.code = v.category_code;
 
--- Shared recipes: W-2 settled+rewarded, W-1 sample, W0 for next-Monday scheduler demo
+-- Shared recipes: keep W-2/W-1/W0 anchors + 7 volume posts = 10.
 INSERT INTO shared_recipes (recipe_id, title, image_key, status, created_at, updated_at)
-SELECT r.id, '시연용 된장찌개', 'demo/seed/shared-stew.jpg', 'VISIBLE',
-       (date_trunc('week', CURRENT_DATE)::date - 12) + TIME '15:00',
-       (date_trunc('week', CURRENT_DATE)::date - 12) + TIME '15:00'
-FROM recipes r
-JOIN demo_ids d ON d.main_id = r.user_id
-WHERE r.title = '데모 두부 된장찌개';
+SELECT r.id, v.shared_title, v.image_key, 'VISIBLE', v.created_at, v.created_at
+FROM demo_ids d
+CROSS JOIN (VALUES
+	('데모 두부 된장찌개', '시연용 된장찌개', 'demo/seed/shared-stew.jpg',
+	 (date_trunc('week', CURRENT_DATE)::date - 12) + TIME '15:00'),
+	('데모 닭가슴살 덮밥', '시연용 닭가슴살 덮밥', 'demo/seed/shared-rice.jpg',
+	 (date_trunc('week', CURRENT_DATE)::date - 3) + TIME '12:00'),
+	('데모 주간 볶음밥', '시연용 계란볶음밥', 'demo/seed/shared-egg.jpg',
+	 date_trunc('week', CURRENT_TIMESTAMP)
+		+ (CURRENT_TIMESTAMP - date_trunc('week', CURRENT_TIMESTAMP)) / 3),
+	('데모 김치볶음밥', '시연용 김치볶음밥', 'demo/seed/shared-kimchi.jpg',
+	 CURRENT_DATE - 6 + TIME '13:00'),
+	('데모 된장국', '시연용 된장국', 'demo/seed/shared-doenjang.jpg',
+	 CURRENT_DATE - 5 + TIME '13:00'),
+	('데모 계란말이', '시연용 계란말이', 'demo/seed/shared-eggroll.jpg',
+	 CURRENT_DATE - 4 + TIME '13:00'),
+	('데모 야채볶음', '시연용 야채볶음', 'demo/seed/shared-veg.jpg',
+	 CURRENT_DATE - 3 + TIME '15:00'),
+	('데모 버섯덮밥', '시연용 버섯덮밥', 'demo/seed/shared-mushroom.jpg',
+	 CURRENT_DATE - 2 + TIME '13:00'),
+	('데모 감자조림', '시연용 감자조림', 'demo/seed/shared-potato.jpg',
+	 CURRENT_DATE - 1 + TIME '13:00'),
+	('데모 토마토파스타', '시연용 토마토파스타', 'demo/seed/shared-pasta.jpg',
+	 CURRENT_DATE + TIME '11:00')
+) AS v(recipe_title, shared_title, image_key, created_at)
+JOIN recipes r ON r.user_id = d.main_id AND r.title = v.recipe_title;
 
-INSERT INTO shared_recipes (recipe_id, title, image_key, status, created_at, updated_at)
-SELECT r.id, '시연용 닭가슴살 덮밥', 'demo/seed/shared-rice.jpg', 'VISIBLE',
-       (date_trunc('week', CURRENT_DATE)::date - 3) + TIME '12:00',
-       (date_trunc('week', CURRENT_DATE)::date - 3) + TIME '12:00'
-FROM recipes r
-JOIN demo_ids d ON d.main_id = r.user_id
-WHERE r.title = '데모 닭가슴살 덮밥';
-
--- W0 share: between week start and now (1/3), never in the future.
-INSERT INTO shared_recipes (recipe_id, title, image_key, status, created_at, updated_at)
-SELECT r.id, '시연용 계란볶음밥', 'demo/seed/shared-egg.jpg', 'VISIBLE',
-       date_trunc('week', CURRENT_TIMESTAMP)
-			+ (CURRENT_TIMESTAMP - date_trunc('week', CURRENT_TIMESTAMP)) / 3,
-       date_trunc('week', CURRENT_TIMESTAMP)
-			+ (CURRENT_TIMESTAMP - date_trunc('week', CURRENT_TIMESTAMP)) / 3
-FROM recipes r
-JOIN demo_ids d ON d.main_id = r.user_id
-WHERE r.title = '데모 주간 볶음밥';
-
--- Peer saves (ranking signal). W0 save at 2/3 of [week start, now]; older posts +1 day.
 INSERT INTO saved_recipes (user_id, recipe_id, shared_recipe_id, is_favorite, saved_at)
 SELECT d.peer_id, sr.recipe_id, sr.id, false,
        CASE
@@ -412,7 +502,7 @@ SELECT d.peer_id, sr.recipe_id, sr.id, false,
 			ELSE sr.created_at + INTERVAL '1 day'
        END
 FROM demo_ids d
-JOIN shared_recipes sr ON sr.title IN ('시연용 된장찌개', '시연용 닭가슴살 덮밥', '시연용 계란볶음밥');
+JOIN shared_recipes sr ON sr.title LIKE '시연용 %';
 
 INSERT INTO shared_recipe_weekly_settlements (week_start, created_at)
 VALUES (date_trunc('week', CURRENT_DATE)::date - 14, (date_trunc('week', CURRENT_DATE)::date - 7) + TIME '00:00');
@@ -434,14 +524,26 @@ SELECT d.main_id, sr.id, date_trunc('week', CURRENT_DATE)::date - 14, 1, 10, 10,
 FROM demo_ids d
 JOIN shared_recipes sr ON sr.title = '시연용 된장찌개';
 
+-- 12 notifications: unread expiry-soon mix + read meal-plan completed.
 INSERT INTO notifications (
 	user_id, type, ingredient_id, meal_plan_id, message, read_at, created_at
 )
 SELECT d.main_id, 'EXPIRY_SOON', i.id, NULL,
-       '임박한 재료가 있어요. 오늘 냉장고를 확인해 보세요.',
-       NULL, CURRENT_DATE + TIME '08:00'
+       v.message, NULL, CURRENT_DATE + v.created_time
 FROM demo_ids d
-JOIN ingredients i ON i.user_id = d.main_id AND i.name = '닭가슴살';
+CROSS JOIN (VALUES
+	('닭가슴살', '임박한 재료가 있어요. 오늘 냉장고를 확인해 보세요.', TIME '08:00'),
+	('대파', '대파 소비기한이 다가왔어요.', TIME '08:01'),
+	('양파', '양파를 오늘 안에 쓰는 게 좋아요.', TIME '08:02'),
+	('두부', '두부가 상하기 직전이에요.', TIME '08:03'),
+	('당근', '당근 소비기한을 확인해 보세요.', TIME '08:04'),
+	('버섯', '버섯이 임박했어요.', TIME '08:05'),
+	('브로콜리', '브로콜리 소비기한이 다가왔어요.', TIME '08:06'),
+	('계란', '계란 소비기한을 확인해 보세요.', TIME '08:07'),
+	('우유', '우유 소비기한이 다가왔어요.', TIME '08:08'),
+	('베이컨', '베이컨을 빨리 소진해 보세요.', TIME '08:09')
+) AS v(ing_name, message, created_time)
+JOIN ingredients i ON i.user_id = d.main_id AND i.name = v.ing_name;
 
 INSERT INTO notifications (
 	user_id, type, ingredient_id, meal_plan_id, message, read_at, created_at
@@ -451,6 +553,15 @@ SELECT d.main_id, 'MEAL_PLAN_COMPLETED', NULL, mp.id,
        CURRENT_DATE - 1 + TIME '10:10', CURRENT_DATE - 1 + TIME '10:05'
 FROM demo_ids d
 JOIN meal_plans mp ON mp.user_id = d.main_id AND mp.start_date = CURRENT_DATE;
+
+INSERT INTO notifications (
+	user_id, type, ingredient_id, meal_plan_id, message, read_at, created_at
+)
+SELECT d.main_id, 'EXPIRED', i.id, NULL,
+       '두부가 소비기한을 지났어요.',
+       CURRENT_DATE - 1 + TIME '09:00', CURRENT_DATE + TIME '00:10'
+FROM demo_ids d
+JOIN ingredients i ON i.user_id = d.main_id AND i.name = '두부';
 
 -- ---------------------------------------------------------------------------
 -- 4. Seed events (is_seed = true) for M00–M20 demo windows
@@ -497,7 +608,7 @@ CROSS JOIN (VALUES
 
 	-- Fridge / ingredients (M00, M05, M07, M18)
 	('fridge_list_viewed', 'demo-seed-s2', 'CLIENT', 'fridge_list',
-	 '{"total_count":8,"danger_count":2,"soon_count":2,"ok_count":4}', 'PWA',
+	 '{"total_count":15,"danger_count":2,"soon_count":6,"ok_count":7}', 'PWA',
 	 CURRENT_DATE + TIME '08:02'),
 	('ingredient_add_started', 'demo-seed-s2', 'CLIENT', 'ingredient_add',
 	 '{"add_source":"manual"}', 'PWA',
@@ -578,7 +689,7 @@ CROSS JOIN (VALUES
 	 '{"meal_purpose":"balanced","meal_type_count":2,"servings":2,"start_offset_days":0}', 'PWA',
 	 CURRENT_DATE - 1 + TIME '09:55'),
 	('meal_plan_generated', 'demo-seed-s5', 'SERVER', NULL,
-	 '{"meal_plan_id":1,"meal_purpose":"balanced","meal_type_count":2,"generated_days":1,"shortage_count":1,"cart_added_count":1,"was_overwritten":false,"duration_ms":18000,"remaining_quota":0}', 'PWA',
+	 '{"meal_plan_id":1,"meal_purpose":"balanced","meal_type_count":2,"generated_days":5,"shortage_count":12,"cart_added_count":12,"was_overwritten":false,"duration_ms":18000,"remaining_quota":0}', 'PWA',
 	 CURRENT_DATE - 1 + TIME '10:05'),
 	('meal_calendar_viewed', 'demo-seed-s5', 'CLIENT', 'meal_plan_calendar',
 	 '{"month_offset":0,"has_plan":true}', 'PWA',
@@ -595,10 +706,10 @@ CROSS JOIN (VALUES
 
 	-- Cart (M12)
 	('cart_item_added', 'demo-seed-s5', 'SERVER', NULL,
-	 '{"cart_source":"meal_plan","item_count":1}', 'PWA',
+	 '{"cart_source":"meal_plan","item_count":12}', 'PWA',
 	 CURRENT_DATE - 1 + TIME '10:06'),
 	('cart_viewed', 'demo-seed-s5', 'CLIENT', 'cart_list',
-	 '{"item_count":1}', 'PWA',
+	 '{"item_count":12}', 'PWA',
 	 CURRENT_DATE + TIME '09:20'),
 	('cart_moved_to_fridge', 'demo-seed-s5', 'SERVER', 'cart_list',
 	 '{"moved_count":1,"was_select_all":true}', 'PWA',
@@ -612,10 +723,10 @@ CROSS JOIN (VALUES
 	 '{"notification_type":"expiry_soon","batch_count":1}', 'PWA',
 	 CURRENT_DATE + TIME '08:00'),
 	('notification_banner_clicked', 'demo-seed-s6', 'CLIENT', 'fridge_list',
-	 '{"unread_count":1}', 'PWA',
+	 '{"unread_count":11}', 'PWA',
 	 CURRENT_DATE + TIME '08:10'),
 	('notification_list_viewed', 'demo-seed-s6', 'CLIENT', 'notification_list',
-	 '{"unread_count":1}', 'PWA',
+	 '{"unread_count":11}', 'PWA',
 	 CURRENT_DATE + TIME '08:12'),
 
 	-- Share / ranking / reward (M13, M14, M16)
@@ -709,6 +820,24 @@ FROM users WHERE provider_user_id LIKE 'demo-seed-%'
 UNION ALL
 SELECT 'demo_ingredients', count(*)::text
 FROM ingredients i JOIN users u ON u.id = i.user_id WHERE u.provider_user_id = 'demo-seed-main'
+UNION ALL
+SELECT 'demo_receipts', count(*)::text
+FROM receipts r JOIN users u ON u.id = r.user_id WHERE u.provider_user_id = 'demo-seed-main'
+UNION ALL
+SELECT 'demo_saved_recipes', count(*)::text
+FROM saved_recipes s JOIN users u ON u.id = s.user_id WHERE u.provider_user_id = 'demo-seed-main' AND s.shared_recipe_id IS NULL
+UNION ALL
+SELECT 'demo_meal_slots', count(*)::text
+FROM meal_plan_slots ms JOIN meal_plans mp ON mp.id = ms.meal_plan_id JOIN users u ON u.id = mp.user_id WHERE u.provider_user_id = 'demo-seed-main'
+UNION ALL
+SELECT 'demo_cart_items', count(*)::text
+FROM cart_items c JOIN users u ON u.id = c.user_id WHERE u.provider_user_id = 'demo-seed-main'
+UNION ALL
+SELECT 'demo_notifications', count(*)::text
+FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.provider_user_id = 'demo-seed-main'
+UNION ALL
+SELECT 'demo_shared', count(*)::text
+FROM shared_recipes
 UNION ALL
 SELECT 'seed_events', count(*)::text
 FROM events WHERE app_version = 'demo-seed' OR session_id LIKE 'demo-seed-%'
