@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 
 import { AddIcon, AltArrowDownIcon } from "@solar-icons/react/linear";
@@ -46,6 +47,7 @@ import {
   type MealSlot,
   toMealSlot,
 } from "../../_lib/calendar";
+import { readMealPlanPresence, writeMealPlanPresence } from "../../_lib/meal-plan-presence";
 import { MealSlotRow } from "../MealSlotRow/MealSlotRow";
 import { MonthCalendar } from "../MonthCalendar/MonthCalendar";
 
@@ -130,6 +132,11 @@ type MealPlanContainerProps = {
   /** 처음부터 띄울 토스트. 미리보기용(레시피 교체 실패 등) */
   initialToast?: ToastMessage;
   /**
+   * 불러오는 중을 기기 기록과 상관없이 달력 스켈레톤(p5-식단표-스켈레톤)으로 그린다. 미리보기용.
+   * 실제 화면(페이지 fallback·불러오는 중)은 이 기기에서 마지막으로 본 식단표 유무를 따른다(meal-plan-presence)
+   */
+  calendarSkeleton?: boolean;
+  /**
    * true면 달력(API 39)·하루 식단(API 40)·남은 횟수(API 27)를 실제로 받는다.
    * 미리보기(app/dev)는 false라 요청을 보내지 않고 calendar·slotsByDate 값을 그린다
    */
@@ -154,6 +161,7 @@ export function MealPlanContainer({
   notice,
   live = false,
   focusMealPlanId = null,
+  calendarSkeleton = false,
   ...rest
 }: MealPlanContainerProps) {
   return (
@@ -164,7 +172,7 @@ export function MealPlanContainer({
       ) : calendar ? (
         <MealPlanBody calendar={calendar} {...rest} />
       ) : (
-        <MealPlanSkeleton />
+        <MealPlanSkeleton followDeviceHint={!calendarSkeleton} />
       )}
     </>
   );
@@ -172,11 +180,14 @@ export function MealPlanContainer({
 
 /**
  * 불러오는 중(피그마 p5-식단표-스켈레톤): 이번 달 달력은 그대로(식단 띠 없이), 하루 식단 시트에는 회색 줄 하나.
- * 오늘 날짜가 필요해서 브라우저에서만 그린다. 미리 그리는 화면(cacheComponents)에서는 시계를 읽지 않고 회색 자리만 둔다
+ * 오늘 날짜가 필요해서 브라우저에서만 그린다. 미리 그리는 화면(cacheComponents)에서는 시계를 읽지 않고 빈 자리만 둔다.
+ * followDeviceHint면 이 기기에서 식단표가 있다고 본 적이 있을 때만 달력 스켈레톤이고, 아니면(없음·기록 없음) 빈 자리다.
+ * 식단표가 없는 사람에게 달력이 잠깐 보였다가 빈 화면으로 바뀌지 않게 하려는 것이다(meal-plan-presence)
  */
-function MealPlanSkeleton() {
+function MealPlanSkeleton({ followDeviceHint = true }: { followDeviceHint?: boolean }) {
   const isClient = useIsClient();
-  if (!isClient) return <MealPlanShellSkeleton />;
+  if (!isClient) return <MealPlanLoadingShell />;
+  if (followDeviceHint && readMealPlanPresence() !== true) return <MealPlanLoadingShell />;
   return <MealPlanCalendarSkeleton />;
 }
 
@@ -191,16 +202,12 @@ function MealPlanCalendarSkeleton() {
   );
 }
 
-/** 오늘 날짜를 읽기 전(서버에서 미리 그리는 화면) 자리 */
-function MealPlanShellSkeleton() {
-  return (
-    <main className={styles.main} aria-busy="true">
-      <div className={styles.monthRow}>
-        <Skeleton width="6.625rem" height="1.375rem" />
-      </div>
-      <Skeleton width="100%" height="18.9375rem" radius="0" />
-    </main>
-  );
+/**
+ * 식단표가 있는지 모를 때(서버에서 미리 그리는 화면, 이 기기 기록 없음)의 자리. 달력·빈 화면 어느 쪽으로도 보이지 않게
+ * 바탕만 둔다. 바탕(bg/section)은 달력 화면과 같고 빈 화면 그라데이션의 시작 색과도 거의 같아 바뀔 때 튀지 않는다
+ */
+function MealPlanLoadingShell() {
+  return <main className={styles.main} aria-busy="true" />;
 }
 
 /**
@@ -227,6 +234,26 @@ function LiveMealPlan({
   const current = calendars[currentIndex] ?? calendars[0];
   const quota = useUsageQuotasQuery();
   const profile = useProfileQuery();
+  const router = useRouter();
+  // 이 기기에서 마지막으로 본 식단표 유무. 화면을 미리 그릴 때·하이드레이션 중에는 읽지 않는다(서버와 같은 모양)
+  const isClient = useIsClient();
+  const presenceHint = useMemo(() => (isClient ? readMealPlanPresence() : null), [isClient]);
+  const hasAnyMealPlan = current.data?.hasAnyMealPlan;
+  useEffect(() => {
+    if (hasAnyMealPlan !== undefined) writeMealPlanPresence(hasAnyMealPlan);
+  }, [hasAnyMealPlan]);
+
+  // E56: 빈 화면도 이번 달 달력을 받았을 때 한 번(QA MEAL-34, has_plan false). 달력 화면은 MealPlanBody가 달마다 보낸다
+  const emptyViewTrackedRef = useRef(false);
+  const currentData = current.data;
+  useEffect(() => {
+    if (!currentData || currentData.hasAnyMealPlan || emptyViewTrackedRef.current) return;
+    emptyViewTrackedRef.current = true;
+    track("meal_calendar_viewed", {
+      month_offset: 0,
+      has_plan: currentData.datesWithMeals.length > 0,
+    });
+  }, [currentData]);
 
   const focused =
     focus === null
@@ -256,6 +283,21 @@ function LiveMealPlan({
       />
     );
   }
+  // 식단표를 한 번도 만들지 않았으면 빈 화면(피그마 p5-빈 리스트). 응답 전이라도 이 기기에서 마지막으로 본 값이 "없음"이면
+  // 빈 화면을 먼저 그린다(알림 진입은 식단표가 있으니 제외). 응답 전후 모두 같은 자리의 같은 컴포넌트라 응답이 와도 다시 그리지 않아
+  // 그림이 올라오는 움직임도 한 번만 보인다. 한 번이라도 받지 못했으면(다시 시도 중) 미리 그리지 않는다. 다시 받는 동안
+  // 상태가 pending으로 돌아가 에러 화면 → 빈 화면 → 에러 화면으로 오가지 않게 한다(PR #705 리뷰)
+  const isEmpty = current.data
+    ? !current.data.hasAnyMealPlan
+    : focus === null && presenceHint === false && current.errorUpdateCount === 0;
+  if (isEmpty) {
+    return (
+      <MealPlanEmpty
+        remaining={quota.data?.mealPlan.remaining}
+        onCreate={() => router.push(MEAL_PLAN_SETUP_PATH)}
+      />
+    );
+  }
   // 알림 진입은 찾는 달이 모두 올 때까지 기다린다(못 찾으면 오늘로 연다)
   if (!current.data || (focus !== null && calendars.some((query) => query.isPending))) {
     return <MealPlanSkeleton />;
@@ -268,13 +310,63 @@ function LiveMealPlan({
       key={`${calendar.month}-${initialDate}`}
       {...rest}
       calendar={calendar}
-      hasMealPlans={current.data.hasAnyMealPlan}
       remainingPlans={quota.data?.mealPlan.remaining}
       isPremium={profile.data?.plan === "PREMIUM"}
       today={today}
       initialDate={initialDate}
       live
     />
+  );
+}
+
+/**
+ * 식단표를 한 번도 만들지 않았을 때(피그마 p5-빈 리스트 5782-4702): 문구, 그 아래 식단표 그림, 아래 "식단표 만들기".
+ * 화면에 들어오면 그림이 아래에서 위로 스르륵 올라온다. 그림을 다 받은 뒤에 움직여서 느린 네트워크에서도 올라오는 모습이 보인다.
+ * 남은 횟수(API 27)를 받기 전에는 숫자를 비워 두고 버튼은 켜 둔다. 0회가 확인됐을 때만 끈다(PR #705 리뷰).
+ * 횟수가 없는데 받기 전에 눌렀으면 생성 화면이 다시 확인한다
+ */
+function MealPlanEmpty({
+  remaining,
+  onCreate,
+}: {
+  remaining: number | undefined;
+  onCreate: () => void;
+}) {
+  const [isImageLoaded, setIsImageLoaded] = useState(false);
+  return (
+    <>
+      <main className={styles.emptyMain}>
+        <div className={styles.empty}>
+          <div className={styles.emptyText}>
+            <p className={styles.emptyLabel}>이번 주 식단표가 아직 없어요</p>
+            <p className={styles.emptyTitle}>
+              냉장고 재료를 활용해서
+              <br />
+              식단을 만들어 드려요
+            </p>
+          </div>
+          {/* 피그마 image 59(6583:6345): 채소·고기와 달력 꾸밈 그림. 뜻은 위 문구가 전한다 */}
+          <Image
+            src="/images/meal-plan/empty-calendar.webp"
+            alt=""
+            width={235}
+            height={235}
+            loading="eager"
+            className={styles.emptyImage}
+            data-loaded={isImageLoaded || undefined}
+            onLoad={() => setIsImageLoaded(true)}
+          />
+        </div>
+      </main>
+      <BottomBar
+        topNotice={<MealPlanQuotaNotice remaining={remaining} />}
+        bottomNotice={MEAL_PLAN_FAIL_NOTICE}
+      >
+        <Button disabled={remaining === 0} onClick={onCreate}>
+          식단표 만들기
+        </Button>
+      </BottomBar>
+    </>
   );
 }
 
@@ -477,25 +569,7 @@ function MealPlanBody({
   const quotaNotice = <MealPlanQuotaNotice remaining={remaining} />;
 
   if (isEmpty) {
-    return (
-      <>
-        <main className={styles.emptyMain}>
-          <div className={styles.empty}>
-            <p className={styles.emptyLabel}>이번 주 식단표가 아직 없어요</p>
-            <p className={styles.emptyTitle}>
-              냉장고 재료를 활용해서
-              <br />
-              식단을 만들어 드려요
-            </p>
-          </div>
-        </main>
-        <BottomBar topNotice={quotaNotice} bottomNotice={MEAL_PLAN_FAIL_NOTICE}>
-          <Button disabled={remaining === 0} onClick={goSetup}>
-            식단표 만들기
-          </Button>
-        </BottomBar>
-      </>
-    );
+    return <MealPlanEmpty remaining={remaining} onCreate={goSetup} />;
   }
 
   return (

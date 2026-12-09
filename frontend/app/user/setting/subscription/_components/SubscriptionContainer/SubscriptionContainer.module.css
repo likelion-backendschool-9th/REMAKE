@@ -6,9 +6,9 @@
   padding-bottom: calc(9.5rem + env(safe-area-inset-bottom));
 }
 
-/* 멤버십 묶음: 헤더 아래 35에 제목 줄, 그 아래 20에 결제 정보. 아래 8px 구분선 bg/subtle */
+/* 멤버십 묶음(피그마 12/8): 헤더 아래 15에 제목 줄, 그 아래 20에 결제 정보, 아래 여백 30. 아래 8px 구분선 bg/subtle */
 .summary {
-  padding: 2.1875rem var(--layout-gutter) 1.6875rem;
+  padding: 0.9375rem var(--layout-gutter) 1.875rem;
   border-bottom: 0.5rem solid var(--color-bg-subtle);
 }
 
@@ -72,9 +72,9 @@
   font: var(--font-content-strong);
 }
 
-/* 혜택: 구분선 아래 35에 제목(Remake/subheader), 그 아래 11에 첫 혜택. 혜택 사이 22 */
+/* 혜택(피그마 12/8): 구분선 아래 30에 제목(Remake/subheader) */
 .benefits {
-  padding: 2.1875rem var(--layout-gutter) 0;
+  padding: 1.875rem var(--layout-gutter) 0;
 }
 
 .benefitsTitle {
@@ -82,24 +82,24 @@
   font: var(--font-subheader);
 }
 
-/* 피그마 11/27: 제목·혜택 사이와 혜택끼리 간격 25 */
+/* 피그마 12/8: 제목·혜택 사이와 혜택끼리 간격 30 */
 .benefitList {
   display: flex;
   flex-direction: column;
-  gap: 1.5625rem;
-  margin-top: 1.5625rem;
+  gap: 1.875rem;
+  margin-top: 1.875rem;
   padding: 0;
   list-style: none;
 }
 
-/* 그림 칸 50 + 간격 10 + "혜택 N." / 이름(Remake/subheader·text/title, 강조 text/primary). 설명은 그림 아래 15, Remake/assist·text/body */
+/* 그림 50 + 간격 15 + "혜택 N." / 이름(Remake/subheader·text/title, 강조 text/primary). 설명은 그림 아래 15, Remake/assist·text/body */
 .benefitHead {
   display: flex;
   align-items: center;
-  gap: var(--space-10);
+  gap: 0.9375rem;
 }
 
-/* 그림 칸 50×50. 그림은 가운데(레시피 50, 식단표 40) */
+/* 그림 칸 50×50(두 그림 모두 50, 피그마 12/8) */
 .benefitImage {
   display: flex;
   flex: none;

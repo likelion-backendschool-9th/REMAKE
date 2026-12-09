@@ -24,7 +24,7 @@ export type Subscription = {
   status: SubscriptionStatus;
   /** 원 단위 정수 */
   price: number;
-  /** "2026-12-22". 구독 전이면 "오늘 구독하면 다음 결제일"(오늘 + 1달). 서버 스키마가 nullable이라 null이면 "-" */
+  /** "2026-12-22". 구독 전(NONE)이면 화면은 이 값 대신 "결제하지 않았어요"를 보인다(피그마 12/8). 서버 스키마가 nullable이라 null이면 "-" */
   nextBillingDate: string | null;
 };
 
@@ -35,12 +35,13 @@ export const SAMPLE_SUBSCRIPTION: Subscription = {
   nextBillingDate: "2026-12-22",
 };
 
-/** 혜택 2개(피그마 p1.3.4 문구 그대로) */
+/**
+ * 혜택 2개(피그마 p1.3.4 문구, 말투만 '요'로). 그림은 둘 다 50×50(피그마 12/8 새 그림, 구독하기·구독 해지 같은 그림).
+ * 예전 그림과 같은 파일 이름을 쓰면 이미지 캐시에 남은 예전 그림이 보여서 이름을 바꿨다
+ */
 export const BENEFITS = [
   {
-    image: "/images/subscription/benefit-recipe.png",
-    /** 그림 크기(px). 50×50 칸 안에 가운데 둔다(피그마 11/27: 레시피 50, 식단표 40) */
-    imageSize: 50,
+    image: "/images/subscription/benefit-recipe-card.png",
     label: "혜택 1.",
     name: "프리미엄",
     highlight: "PLUS",
@@ -48,8 +49,7 @@ export const BENEFITS = [
       "하루 2회만 가능했던 나만의 맞춤 레시피 추천,\n이제 하루 최대 4회까지 더 풍성하게 받아볼 수 있어요",
   },
   {
-    image: "/images/subscription/benefit-meal-plan.png",
-    imageSize: 40,
+    image: "/images/subscription/benefit-meal-calendar.png",
     label: "혜택 2.",
     name: "맥스",
     highlight: "MENUS",

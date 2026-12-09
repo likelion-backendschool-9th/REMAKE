@@ -32,6 +32,7 @@ class UserProfileApiTest extends IntegrationTestSupport {
 	void 온보딩_저장과_프로필_조회_그리고_이벤트를_남긴다() throws Exception {
 		mockMvc.perform(asMe(get("/api/v1/user/profile")))
 				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.userId").value(me))
 				.andExpect(jsonPath("$.provider").value("KAKAO"))
 				.andExpect(jsonPath("$.role").value("USER"))
 				.andExpect(jsonPath("$.plan").value("BASIC"))

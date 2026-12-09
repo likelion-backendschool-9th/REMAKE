@@ -7,8 +7,11 @@
   width: 100%;
   max-width: var(--layout-max-width);
   margin: 0 auto;
-  /* 바깥은 #121212(body), 화면 영역은 흰 바탕 */
+  /* 바깥은 --layout-outside-bg(body, #DAE1EC), 화면 영역은 흰 바탕 */
   background: var(--color-bg-surface);
+  /* 넓은 화면에서 화면 영역을 바탕과 나누는 그림자(피그마 메인 콘텐츠 영역: 0 4 8, 검정 25%).
+     폭이 480 이하면 화면 밖이라 보이지 않는다. overflow: clip은 자기 그림자는 자르지 않는다 */
+  box-shadow: 0 4px 8px rgb(0 0 0 / 25%);
   /* 그림자 등 화면 영역을 넘는 것은 잘라 바깥에 보이지 않게 한다.
      hidden 대신 clip: 스크롤 영역을 만들지 않아 헤더의 position: sticky가 그대로 동작한다 */
   overflow: clip;

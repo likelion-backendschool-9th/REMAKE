@@ -1,8 +1,13 @@
-// 설정 > 사이트맵 드로워(피그마 p1.3-사이트맵 드로워 6408:6278)의 목록. 주소는 blueprint §4 화면 표를 따른다.
+// 계정(예전 이름 설정) > 사이트맵 드로워(피그마 p1.3-사이트맵 드로워 6408:6278)의 목록. 주소는 blueprint §4 화면 표를 따른다.
 // "Remake about us"는 연결할 화면이 아직 없어 넣지 않았다(2026-12-05 결정, 주소가 정해지면 안내 묶음에 추가).
 
 import { PRIVACY_POLICY_PATH, TERMS_OF_SERVICE_PATH } from "@/lib/legal/paths";
-import { NOTIFICATIONS_HREF, SETTINGS_HREF, SUBSCRIPTION_HREF } from "@/lib/navigation";
+import {
+  MY_RECIPES_HREF,
+  NOTIFICATIONS_HREF,
+  SETTINGS_HREF,
+  SUBSCRIPTION_HREF,
+} from "@/lib/navigation";
 
 export type SitemapLink = { label: string; href: string };
 
@@ -50,9 +55,10 @@ export const SITEMAP: readonly SitemapEntry[] = [
   { kind: "link", link: { label: "알림", href: NOTIFICATIONS_HREF } },
   {
     kind: "group",
-    title: "설정",
+    title: "계정",
     links: [
-      { label: "설정", href: SETTINGS_HREF },
+      { label: "계정", href: SETTINGS_HREF },
+      { label: "나의 레시피", href: MY_RECIPES_HREF },
       { label: "가구원 수", href: "/user/setting/household" },
       { label: "알레르기 관리", href: "/user/setting/excluded-ingredients" },
       { label: "프리미엄 이용권", href: SUBSCRIPTION_HREF },
