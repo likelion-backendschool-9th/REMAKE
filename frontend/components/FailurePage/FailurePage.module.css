@@ -1,5 +1,5 @@
 /* 피그마 404·타임 아웃·p3.3-요청 실패: 흰 바탕, 가운데 묶음(폭 281) = 영문 글자 + 그림 자리 280 + 두 줄 안내.
-   묶음은 헤더와 아래 고정 버튼 사이 가운데에 두고, 피그마처럼 화면 가운데보다 조금 위(아래 여백 64)에 올린다 */
+   묶음은 헤더와 아래 고정 버튼 사이 가운데에 두고, 피그마처럼 화면 가운데보다 조금 위(아래 여백 80)에 올린다 */
 .page {
   display: flex;
   flex: 1;
@@ -25,7 +25,7 @@
   align-items: center;
   width: 100%;
   max-width: 17.5625rem;
-  padding-bottom: 4rem;
+  padding-bottom: 5rem;
 }
 
 /* 영문 글자: GmarketSans Bold 44·줄 높이 26, #E1E1E1(피그마 값, 맞는 토큰 없음).
@@ -37,7 +37,7 @@
   white-space: nowrap;
 }
 
-/* 그림 자리 280×280. 그림은 화면마다 크기가 달라(263·264·300) 자리보다 크면 양옆으로 넘친다 */
+/* 그림 자리 280×280. 그림은 화면마다 크기가 달라(263·280) 자리보다 작으면 가운데에 둔다 */
 .figure {
   display: flex;
   align-items: center;
@@ -83,9 +83,15 @@
   }
 }
 
-/* 안내 두 줄: Pretendard SemiBold 24·줄 높이 32, text/body(피그마 text/content #4B5563) */
+/* 안내 두 줄: Pretendard SemiBold 20·줄 높이 30, text/body(피그마 text/content #4B5563).
+   맞는 글자 토큰이 없어 피그마 값을 쓴다. 404만 줄 높이가 28이지만 세 화면을 같은 틀로 맞춰 30으로 둔다 */
 .message {
   color: var(--color-text-body);
-  font: 600 1.5rem / 2rem var(--font-family-base);
+  font: 600 1.25rem / 1.875rem var(--font-family-base);
   text-align: center;
+}
+
+/* 버튼 위 텍스트 버튼(p3.3 "갤러리에서 고르기"): 피그마에서 아래 버튼과 20 떨어져 있다(고정 영역 간격 8 + 12) */
+.secondaryAction {
+  margin-bottom: var(--space-12);
 }

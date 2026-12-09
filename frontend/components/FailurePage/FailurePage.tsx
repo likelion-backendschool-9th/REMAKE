@@ -6,6 +6,7 @@ import Image from "next/image";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
+import { TextButton } from "@/components/TextButton/TextButton";
 
 import styles from "./FailurePage.module.css";
 
@@ -20,13 +21,16 @@ type FailurePageProps = {
   description: string;
   /** 아래 고정 버튼 */
   action: { label: string; onClick: () => void };
+  /** 아래 버튼 바로 위 회색 텍스트 버튼(p3.3 "갤러리에서 고르기"). 없으면 그리지 않는다 */
+  secondaryAction?: { label: string; onClick: () => void; disabled?: boolean };
   /** 헤더 ←. 기본은 router.back()(SubHeader) */
   onBack?: () => void;
 };
 
 /**
- * 화면 전체를 쓰는 실패 안내(피그마 404 6346:5700, 타임 아웃 6364:5291, p3.3-요청 실패 6324:6249).
- * ← 헤더, 가운데 영문 글자·그림·두 줄 안내, 아래 고정 큰 버튼. 화면이 바뀌며 나타나므로 안내는 role="alert"로 바로 읽힌다.
+ * 화면 전체를 쓰는 실패 안내(피그마 404 6543:8903, 타임 아웃 6543:8918, p3.3-요청 실패 6543:8890).
+ * ← 헤더, 가운데 영문 글자·그림·두 줄 안내, 아래 고정 큰 버튼(필요하면 그 위 텍스트 버튼).
+ * 화면이 바뀌며 나타나므로 안내는 role="alert"로 바로 읽힌다.
  */
 export function FailurePage({
   headline,
@@ -34,6 +38,7 @@ export function FailurePage({
   title,
   description,
   action,
+  secondaryAction,
   onBack,
 }: FailurePageProps) {
   const figureRef = useRef<HTMLDivElement>(null);
@@ -71,6 +76,16 @@ export function FailurePage({
         </div>
       </main>
       <BottomBar>
+        {secondaryAction && (
+          <TextButton
+            tone="neutral"
+            className={styles.secondaryAction}
+            onClick={secondaryAction.onClick}
+            disabled={secondaryAction.disabled}
+          >
+            {secondaryAction.label}
+          </TextButton>
+        )}
         <Button onClick={action.onClick}>{action.label}</Button>
       </BottomBar>
     </div>
