@@ -5,7 +5,7 @@ import { InfoCircleIcon } from "@solar-icons/react/linear";
 import { InputClearButton } from "@/components/InputClearButton/InputClearButton";
 import { cx } from "@/lib/cx";
 
-import styles from "./TextField.module.css";
+import styles from "./textField.module.css";
 
 type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "className"> & {
   /** 입력칸 요소(React 19는 ref를 일반 prop으로 넘긴다). register()를 펼치지 않고 값을 직접 다루는 칸이 넘긴다 */

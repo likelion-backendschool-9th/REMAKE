@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./Skeleton.module.css";
+import styles from "./skeleton.module.css";
 
 type SkeletonProps = {
   /** CSS 길이. 기본 120px(피그마) */

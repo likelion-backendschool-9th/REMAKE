@@ -6,7 +6,7 @@ import { BottomSheet } from "@/components/BottomSheet/BottomSheet";
 import { Button } from "@/components/Button/Button";
 import { OptionItem } from "@/components/OptionItem/OptionItem";
 
-import styles from "./SelectSheet.module.css";
+import styles from "./selectSheet.module.css";
 
 /** disabled: 지금 고를 수 없는 항목(예: 이번 주에 이미 공유한 레시피의 "공유하기") */
 type Option<T extends string> = { value: T; label: string; disabled?: boolean };

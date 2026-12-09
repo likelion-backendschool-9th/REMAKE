@@ -4,7 +4,7 @@ import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
 import { cx } from "@/lib/cx";
 import { TRANSITION_TAB } from "@/lib/nav-transition";
 
-import styles from "./TopTabs.module.css";
+import styles from "./topTabs.module.css";
 
 export type TopTab = { href: string; label: string };
 

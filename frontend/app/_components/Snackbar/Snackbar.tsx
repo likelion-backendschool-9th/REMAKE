@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./Snackbar.module.css";
+import styles from "./snackbar.module.css";
 
 /** 스낵바가 보이는 시간(ms). useTimedToast(null, SNACKBAR_VISIBLE_MS)로 넘긴다 */
 export const SNACKBAR_VISIBLE_MS = 5000;

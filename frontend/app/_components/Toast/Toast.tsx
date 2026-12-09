@@ -4,7 +4,7 @@ import { CheckIcon, InfoCircleIcon } from "@solar-icons/react/linear";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./Toast.module.css";
+import styles from "./toast.module.css";
 
 type ToastProps = {
   /** 피그마 종류: 기본 / 성공(체크) / 오류(서버·인터넷·용량 등) */

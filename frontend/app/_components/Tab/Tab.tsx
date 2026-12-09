@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from "react";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./Tab.module.css";
+import styles from "./tab.module.css";
 
 type TabProps = {
   isSelected: boolean;

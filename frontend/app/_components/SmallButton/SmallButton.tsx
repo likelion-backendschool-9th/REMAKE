@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from "react";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./SmallButton.module.css";
+import styles from "./smallButton.module.css";
 
 type SmallButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   /** 피그마 종류: 파랑=primary(수량 변경·첨부 하기), 회색=neutral(선택 삭제), 테두리=outline */

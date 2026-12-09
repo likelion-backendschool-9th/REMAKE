@@ -4,7 +4,7 @@ import { type KeyboardEvent, useEffect, useEffectEvent, useId, useRef } from "re
 
 import { cx } from "@/lib/cx";
 
-import styles from "./WheelPicker.module.css";
+import styles from "./wheelPicker.module.css";
 
 export type WheelOption = { value: string; label: string };
 

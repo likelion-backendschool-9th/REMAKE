@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./Spinner.module.css";
+import styles from "./spinner.module.css";
 
 type SpinnerProps = {
   /** 지름(px). 기본 24(목록 끝 더 불러오기). 결과 안내(ResultState)의 큰 로딩은 72 */

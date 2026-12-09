@@ -3,7 +3,7 @@ import Image from "next/image";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./SocialLoginButton.module.css";
+import styles from "./socialLoginButton.module.css";
 
 type Provider = "kakao" | "naver" | "google";
 

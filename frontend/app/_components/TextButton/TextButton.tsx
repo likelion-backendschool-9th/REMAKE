@@ -5,7 +5,7 @@ import { AltArrowRightIcon } from "@solar-icons/react/linear";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./TextButton.module.css";
+import styles from "./textButton.module.css";
 
 type TextButtonProps = {
   /** 피그마 색: 파랑=primary, 회색=neutral, 빨강=danger */

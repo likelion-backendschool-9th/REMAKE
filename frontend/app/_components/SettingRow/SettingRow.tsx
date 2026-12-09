@@ -5,7 +5,7 @@ import { AltArrowRightIcon } from "@solar-icons/react/linear";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./SettingRow.module.css";
+import styles from "./settingRow.module.css";
 
 type BaseProps = {
   label: string;

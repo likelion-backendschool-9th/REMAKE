@@ -11,7 +11,7 @@ import { useGoBack } from "@/hooks/useGoBack";
 import { HOME_PATH } from "@/lib/auth/login-redirect";
 import { cx } from "@/lib/cx";
 
-import styles from "./SubHeader.module.css";
+import styles from "./subHeader.module.css";
 
 type SubHeaderProps = {
   /** 화면 제목. 화면의 h1이 된다. 없으면 제목 칸을 비운다. */

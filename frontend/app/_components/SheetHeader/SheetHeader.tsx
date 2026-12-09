@@ -3,7 +3,7 @@ import { CloseIcon } from "@solar-icons/react/linear";
 import { IconButton } from "@/components/IconButton/IconButton";
 import { cx } from "@/lib/cx";
 
-import styles from "./SheetHeader.module.css";
+import styles from "./sheetHeader.module.css";
 
 type SheetHeaderProps = {
   title: string;

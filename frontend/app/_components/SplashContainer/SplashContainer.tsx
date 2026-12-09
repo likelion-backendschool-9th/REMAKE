@@ -9,7 +9,7 @@ import { HOME_PATH, LOGIN_PATH, loginUrl, ONBOARDING_PATH } from "@/lib/auth/log
 import { clearSessionBestEffort } from "@/lib/auth/logout";
 import { setOnboardedLogin } from "@/lib/auth/onboarded-login";
 
-import styles from "./SplashContainer.module.css";
+import styles from "./splashContainer.module.css";
 
 /** 미리보기에서 멈춰 볼 장면. start=피그마 스플래쉬 start, end=스플래쉬 end */
 export type SplashPhase = "start" | "end";

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 /** 토스트가 보이는 시간(ms) 기본값 */
 export const TOAST_VISIBLE_MS = 3000;
-/** 사라지는 애니메이션 시간(ms). Toast.module.css의 toast-out과 맞춘다 */
+/** 사라지는 애니메이션 시간(ms). toast.module.css의 toast-out과 맞춘다 */
 export const TOAST_LEAVE_MS = 250;
 /**
  * 사라지기 시작한 뒤 지우는 최대 대기(ms). 보통은 애니메이션이 끝날 때(Toast의 onLeft) 지운다.

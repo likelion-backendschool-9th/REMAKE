@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from "react";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./Switch.module.css";
+import styles from "./switch.module.css";
 
 type SwitchProps = {
   checked: boolean;
