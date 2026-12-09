@@ -9,7 +9,6 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { CART_REMOVED_TOAST } from "@/api/cart";
 import { isApiError } from "@/api/errors";
-import { useProfileQuery } from "@/api/profile";
 import { recipeKeys, useRecipeDetailQuery, useUnsaveRecipeMutation } from "@/api/recipes";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
@@ -19,6 +18,7 @@ import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
+import { useProfileQuery } from "@/hooks/profile";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { type ClientEventProperties, track, trackErrorShown } from "@/lib/events";

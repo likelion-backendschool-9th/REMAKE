@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { useExcludedIngredientsQuery, useReplaceExcludedIngredientsMutation } from "@/api/profile";
+import { useReplaceExcludedIngredientsMutation } from "@/api/profile";
 import { Button } from "@/components/Button/Button";
 import { ResultState } from "@/components/ResultState/ResultState";
+import { useExcludedIngredientsQuery } from "@/hooks/profile";
 import { useResetOnHide } from "@/hooks/useResetOnHide";
 import type { AllergenCode } from "@/lib/allergens";
 import { getErrorMessage } from "@/lib/error-messages";

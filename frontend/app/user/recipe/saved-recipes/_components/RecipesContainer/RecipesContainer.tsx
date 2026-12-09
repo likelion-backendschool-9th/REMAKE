@@ -9,10 +9,10 @@ import { parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { useSavedRecipesInfiniteQuery } from "@/api/recipes";
 import { type MySharedRecipeSort, useMySharedRecipesQuery } from "@/api/shared-recipes";
-import { useUsageQuotasQuery } from "@/api/usage-quotas";
 import { useLiquidGlass } from "@/components/LiquidGlass/useLiquidGlass";
 import { SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
 import { Toast } from "@/components/Toast/Toast";
+import { useUsageQuotasQuery } from "@/hooks/usage-quotas";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";

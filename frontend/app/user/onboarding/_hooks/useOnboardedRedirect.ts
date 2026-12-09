@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-import { useProfileQuery } from "@/api/profile";
+import { useProfileQuery } from "@/hooks/profile";
 import { HOME_PATH } from "@/lib/auth/login-redirect";
 import { replaceTab } from "@/lib/nav-transition";
 

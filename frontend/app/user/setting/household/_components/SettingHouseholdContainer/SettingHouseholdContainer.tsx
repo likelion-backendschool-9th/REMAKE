@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 
-import { useUpdateProfileMutation } from "@/api/profile";
 import { Button } from "@/components/Button/Button";
+import { useUpdateProfileMutation } from "@/hooks/profile";
 import { useResetOnHide } from "@/hooks/useResetOnHide";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";

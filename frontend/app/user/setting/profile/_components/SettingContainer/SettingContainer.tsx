@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 
 import { AltArrowRightIcon } from "@solar-icons/react/linear";
 
-import { useProfileQuery, useUpdateProfileMutation } from "@/api/profile";
 import { useSavedRecipesInfiniteQuery } from "@/api/recipes";
 import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
@@ -16,6 +15,7 @@ import { SettingRow } from "@/components/SettingRow/SettingRow";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { Switch } from "@/components/Switch/Switch";
+import { useProfileQuery, useUpdateProfileMutation } from "@/hooks/profile";
 import { useScreen } from "@/hooks/useScreen";
 import {
   ACCOUNT_DELETION_PATH,

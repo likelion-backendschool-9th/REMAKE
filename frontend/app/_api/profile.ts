@@ -1,7 +1,8 @@
 // 프로필(API GET /api/v1/user/profile). 가구원 수·재료 보충 설정 등 여러 화면이 함께 쓴다.
 // 온보딩 저장(API 4)도 프로필 값(가구원 수·제외 재료 수·onboardingCompleted)을 바꿔서 여기 둔다.
+// 여러 화면이 쓰는 쿼리 훅(프로필·설정 변경·제외 재료)은 app/_hooks/profile.ts에 있다.
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -19,35 +20,19 @@ export const profileKeys = {
   excludedIngredients: ["profile", "excluded-ingredients"] as const,
 };
 
-export function useProfileQuery(options?: { enabled?: boolean }) {
-  return useQuery({
-    queryKey: profileKeys.all,
-    queryFn: async (): Promise<UserProfileData> => unwrap(await api.GET("/api/v1/user/profile")),
-    enabled: options?.enabled ?? true,
-  });
+/** 프로필(API 5) */
+export async function fetchProfile(): Promise<UserProfileData> {
+  return unwrap(await api.GET("/api/v1/user/profile"));
 }
 
-/**
- * 설정 변경(API 6, PATCH /user/profile). 가구원 수·재료 보충·알림 중 바뀐 값만 보낸다.
- * 응답이 API 5와 같은 모양이라 그대로 프로필 캐시에 넣는다(다시 받지 않는다)
- */
-export function useUpdateProfileMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (body: UpdateProfileRequest): Promise<UserProfileData> =>
-      unwrap(await api.PATCH("/api/v1/user/profile", { body })),
-    onSuccess: (profile) => queryClient.setQueryData(profileKeys.all, profile),
-  });
+/** 설정 변경(API 6, PATCH /user/profile). 가구원 수·재료 보충·알림 중 바뀐 값만 보낸다 */
+export async function updateProfile(body: UpdateProfileRequest): Promise<UserProfileData> {
+  return unwrap(await api.PATCH("/api/v1/user/profile", { body }));
 }
 
 /** 내 제외 재료 코드(API 7, GET /user/excluded-ingredients) */
-export function useExcludedIngredientsQuery(options?: { enabled?: boolean }) {
-  return useQuery({
-    queryKey: profileKeys.excludedIngredients,
-    queryFn: async (): Promise<ExcludedIngredientsData> =>
-      unwrap(await api.GET("/api/v1/user/excluded-ingredients")),
-    enabled: options?.enabled ?? true,
-  });
+export async function fetchExcludedIngredients(): Promise<ExcludedIngredientsData> {
+  return unwrap(await api.GET("/api/v1/user/excluded-ingredients"));
 }
 
 /**

@@ -1,5 +1,5 @@
 // 식단표(p5) 값. 모양은 API 39(달력)·40(하루 식단) 응답에서 화면이 쓰는 것만 따랐다.
-// 실제 화면은 app/_api/meal-plans.ts로 받고, 하루 식단 칸은 toMealSlot으로 화면 값으로 바꾼다.
+// 실제 화면은 MealPlanContainer/api.ts로 받고, 하루 식단 칸은 toMealSlot으로 화면 값으로 바꾼다.
 // 남은 생성 횟수는 API 27(usage-quotas)의 mealPlan.remaining.
 
 import type { MealPlanDayData } from "@/api/meal-plans";

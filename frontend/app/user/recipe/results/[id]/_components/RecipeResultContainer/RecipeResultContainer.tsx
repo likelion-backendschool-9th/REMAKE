@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 
 import { CART_REMOVED_TOAST } from "@/api/cart";
 import { isApiError } from "@/api/errors";
-import { useProfileQuery } from "@/api/profile";
 import {
   getRecipeMode,
   useRecipeDetailQuery,
@@ -13,7 +12,6 @@ import {
   useSaveRecipeMutation,
   useUnsaveRecipeMutation,
 } from "@/api/recipes";
-import { useUsageQuotasQuery } from "@/api/usage-quotas";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
@@ -23,6 +21,8 @@ import { SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
+import { useProfileQuery } from "@/hooks/profile";
+import { useUsageQuotasQuery } from "@/hooks/usage-quotas";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
