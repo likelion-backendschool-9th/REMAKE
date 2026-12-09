@@ -6,6 +6,7 @@ import type { Metadata, Viewport } from "next";
 import { env } from "@/lib/env";
 import { AppProviders } from "@/providers/app-providers";
 
+import { DesktopQrPanel } from "./_components/DesktopQrPanel/DesktopQrPanel";
 import { gmarketSans } from "./fonts/fonts";
 
 // 본문 Pretendard: 글자 묶음(unicode-range)으로 나눈 파일이라 화면에 나온 글자가 든 묶음만 받는다(blueprint §6)
@@ -64,6 +65,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-scroll-behavior="smooth"
     >
       <body data-overlayscrollbars-initialize="">
+        {/* 넓은 화면에서만 보이는 휴대폰으로 열기 안내. 화면 영역보다 앞에 둬서 화면 영역의 고정 요소·운영자 화면이 위에 그려진다 */}
+        <DesktopQrPanel />
         <AppProviders>
           <div className={styles.shell}>{children}</div>
         </AppProviders>
