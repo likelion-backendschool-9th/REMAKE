@@ -459,7 +459,7 @@ erDiagram
 | `household_size` | int |  |  | 예 |  | 가구원 수 1~50. 온보딩 전에는 비어 있음 |
 | `onboarding_completed` | boolean |  |  | 아니오 | false | 온보딩을 마쳤는지 |
 | `recipe_supplement_enabled` | boolean |  |  | 아니오 | false | 레시피 재료 보충. 켜면 냉장고에 재료가 없어도 레시피 생성 |
-| `notification_enabled` | boolean |  |  | 아니오 | true | 알림 받기(앱 안 알림만). 끄면 소비기한·RECIPE_EXPIRING 알림을 만들지 않음. 식단표 알림은 항상 만듦 |
+| `notification_enabled` | boolean |  |  | 아니오 | true | 쓰지 않음. 알림 받기 설정을 없앴음(PR #702 리뷰, 12/9): V52에서 모든 행을 true로 바꿨고 서버는 더 읽거나 쓰지 않음. 탈퇴하지 않은 회원은 모든 알림을 받음. 배포 중 이전 버전이 돌 수 있어 열은 남겨 둠 |
 | `last_meal_purpose` | varchar |  |  | 예 |  | 마지막으로 고른 식단 목적(다음 생성 때 기본값) |
 | `created_at` | timestamp |  |  | 아니오 |  | 가입 시각 |
 | `updated_at` | timestamp |  |  | 아니오 |  | 수정 시각 |
@@ -1174,7 +1174,7 @@ V48. 사전 재료마다 "1ml에 몇 g"(g/ml) 값 하나를 두는 내부 기준
 | 장바구니 → 냉장고 | 카테고리의 default_storage·default_shelf_life_days로 보관 위치·소비기한을 채우고 가격은 비움. 카테고리는 장바구니에 담을 때 이미 정해짐. 이름·카테고리·환산한 단위가 같은 행은 더해서 냉장고에 한 줄로 넣음. 냉장고로 넘긴 항목은 cart_items에서 지움. `addedCount`는 냉장고 줄 수, `cart_moved_to_fridge.moved_count` 이벤트 속성은 지금처럼 옮긴 장바구니 행 수(M12) |
 | 영수증 장바구니 차감(#57) | 최종 이름은 정확히 비교하고 `UnitConversion`의 계수로 이름·단위 종류별 구매량을 g·ml 또는 동일 개수 단위로 합산해요. ID 오름차순으로 구매량을 한 번만 배분하며 g↔kg·ml↔L을 지원해요. 밀도는 사용하지 않고 기존 ML/PACK 행도 재해석하지 않아요. 저장 단위와 잔량을 유지하며, 부분 차감량을 소수 셋째 자리까지 정확히 표현할 수 없으면 그 행은 구매량을 소비하지 않고 건너뛰고 ID·단위만 로그에 남겨요. 영수증·냉장고에는 구매량 전체를 정상 등록하며 새 응답 필드·화면은 없어요. 0이 된 행만 삭제·집계하고 소유자 행 잠금·호출자 전체 롤백·번호 있는 영수증 재등록 중복 방지를 유지해요(#633, #588 댓글 7448931347). |
 | 식단 삭제·교체 | 삭제는 meal_plan_slots 행 삭제, 교체는 새 레시피를 만들어 recipe_id를 바꾸고 하루 레시피 생성 횟수 1회 차감(usage_logs RECIPE 한 줄). 오늘부터의 칸만, 지난 날짜 칸은 안 됨 |
-| 식단표 생성 | API 38이 시작일·횟수·겹침을 확인하고 `meal_plans`를 `GENERATING`으로 만든 뒤 202로 응답. 서버 작업이 칸과 장바구니를 채우고 `COMPLETED`로 바꾼 뒤 `usage_logs` 한 줄 차감, `MEAL_PLAN_COMPLETED` 알림을 만듦. 재료 부족·AI 오류·시간 초과면 `FAILED`, 차감 없음, `MEAL_PLAN_FAILED` 알림. 식단표 알림은 `notification_enabled`와 관계없이 만듦. 생성 중(`GENERATING`)에 다시 요청하면 `MEAL_PLAN_IN_PROGRESS`(409). `MEAL_PLAN_COMPLETED`는 `notifications.meal_plan_id`에 식단표를 연결(누르면 p5에서 시작일), `MEAL_PLAN_FAILED`는 생성 설정 화면으로. 실패 사유 칸은 두지 않음. 덮어쓸 때 겹치는 기존 칸은 작업이 완성될 때 지움(실패하면 기존 식단 유지). 상태별 달력·겹침(#144, 11/25 확정): 달력(39)의 기간·식단 있는 날짜와 `hasAnyMealPlan`에는 `COMPLETED`만 포함하고 `GENERATING`·`FAILED`는 제외. 겹침 검사는 식단표 상태와 무관하게 기존 칸 기준(생성 중·실패 식단표는 칸이 없음) |
+| 식단표 생성 | API 38이 시작일·횟수·겹침을 확인하고 `meal_plans`를 `GENERATING`으로 만든 뒤 202로 응답. 서버 작업이 칸과 장바구니를 채우고 `COMPLETED`로 바꾼 뒤 `usage_logs` 한 줄 차감, `MEAL_PLAN_COMPLETED` 알림을 만듦. 재료 부족·AI 오류·시간 초과면 `FAILED`, 차감 없음, `MEAL_PLAN_FAILED` 알림. 생성 중(`GENERATING`)에 다시 요청하면 `MEAL_PLAN_IN_PROGRESS`(409). `MEAL_PLAN_COMPLETED`는 `notifications.meal_plan_id`에 식단표를 연결(누르면 p5에서 시작일), `MEAL_PLAN_FAILED`는 생성 설정 화면으로. 실패 사유 칸은 두지 않음. 덮어쓸 때 겹치는 기존 칸은 작업이 완성될 때 지움(실패하면 기존 식단 유지). 상태별 달력·겹침(#144, 11/25 확정): 달력(39)의 기간·식단 있는 날짜와 `hasAnyMealPlan`에는 `COMPLETED`만 포함하고 `GENERATING`·`FAILED`는 제외. 겹침 검사는 식단표 상태와 무관하게 기존 칸 기준(생성 중·실패 식단표는 칸이 없음) |
 | 식단표 덮어쓰기 | 시작일은 오늘부터만 고를 수 있어서 지난 날 식단은 바뀌지 않음. 요청 기간(시작일부터 최대 일수, 재료가 모자라 못 만든 날 포함, #78) 안의 기존 칸은 지움. 단 오늘 칸 중 이미 요리한 끼니(cooked_at 있음)는 그 레시피로 남기고 새 식단표가 채우지 않음. 지우는 시점은 접수가 아니라 생성 작업이 완성될 때 |
 | 요리 완료 표시 | 오늘 식단 칸에서 연 레시피로 요리 완료하면 그 칸 cooked_at 기록(다른 날 칸에는 기록 안 함) |
 | 영수증 삭제 | receipts·receipt_items 행 삭제(이미지 포함). 식비·소비 패턴에서 빠지고, 등록된 냉장고 재료는 남음(receipt_item_id만 비움). `receipt_first_applications`는 구매일 6개월 정리나 탈퇴 때까지 남음 |

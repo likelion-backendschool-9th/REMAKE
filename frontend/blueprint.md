@@ -149,6 +149,7 @@ Source: WBS v2 §3 "Frontend URL" (2026-11-22). Format `/{role}/{feature}/{resou
 | `/public/auth/login`                         | p1 Login                                  | Kakao, Naver, Google. "최근 로그인" bubble. Links to the terms and privacy pages                         |
 | `/public/legal/terms-of-service`             | Terms of service                          | Public page, no login. URL for the Google OAuth consent screen                                           |
 | `/public/legal/privacy-policy`               | Privacy policy                            | Public page, no login. URL for the Google OAuth consent screen                                           |
+| `/public/about/team`                         | About us (not in WBS, Figma 6602:7254)    | Public page, no login. Project intro, team cards (GitHub profile, new tab), repo link button             |
 | `/public/auth/callback/[provider]`           | (no screen)                               | Social auth return URL; calls API 1 (login) or API 10 (Naver re-auth). Wait screen: §3.1 rule 2          |
 | `/user/onboarding/household`                 | p1.1 Household size                       | 1–50, digits only. "다음" disabled until entered. Completed members → fridge (#443)                      |
 | `/user/onboarding/allergies`                 | p1.2 Allergies                            | 19 chips, 0 allowed. Saves both onboarding values at once (API 4). Completed members → fridge (#443)     |

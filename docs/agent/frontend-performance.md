@@ -348,7 +348,7 @@ Images:
 
 - Use `next/image` for every image. The exception is blob or object URLs of photos the user just picked; those use `<img>` (for example `ReceiptViewer`).
 - Always set `sizes`, and set `width`/`height` or put the image in a fixed aspect-ratio box so it does not shift the layout.
-- Use `priority` only on the image that is the first-screen LCP candidate. Current uses: splash and login logos, the receipts hero, the first two fridge hero images, and the shared recipe photo.
+- Use `priority` only on the image that is the first-screen LCP candidate. Current uses: splash and login logos, the receipts hero, the first two fridge hero images, the shared recipe photo, and the About us hero (Open Graph image).
 - `placeholder="blur"` works only for statically imported local images, where Next generates `blurDataURL`. User photos from the API have no blur data, so show a `Skeleton` background in a fixed box instead.
 - Downscale user photos before upload (blueprint §12).
 

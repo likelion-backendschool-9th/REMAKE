@@ -251,8 +251,9 @@ class ReceiptImageAnalysisService implements AnalyzeReceiptImageUseCase {
 
 	private ScannedItem toScannedItem(Item item, IngredientCatalogItem entry, OcrReceiptHeader header) {
 		var category = categories.getIngredientCategory(entry.categoryId());
-		var expirationDate = header.purchasedOn() == null ? null
-				: header.purchasedOn().plusDays(category.defaultShelfLifeDays());
+		// 구매일을 못 읽어도 소비기한은 추정한다. 구매일 자체는 비워 두어 등록 전에 입력받는다.
+		var baseDate = header.purchasedOn() == null ? LocalDate.now(clock) : header.purchasedOn();
+		var expirationDate = baseDate.plusDays(category.defaultShelfLifeDays());
 		// 이미 이름이 일치한 사전 행이므로 단위 조회를 다시 하지 않는다.
 		var unit = entry.unit();
 		var parsedVolume = item.volume();

@@ -25,6 +25,7 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.remake.event.application.port.in.EventTrackCommand;
@@ -101,6 +102,27 @@ class ReceiptImageAnalysisServiceTest {
 		verifyNoMoreInteractions(events);
 		verify(catalog).getCatalogItemsByNames(List.of("우유", "수세미"));
 		verifyNoMoreInteractions(catalog);
+	}
+
+	@ParameterizedTest
+	@CsvSource({"2026-11-16, 2026-11-22", ", 2026-11-26"})
+	void 소비기한은_구매일이_없어도_KST_오늘과_카테고리_보관기간으로_추정한다(String purchasedOn,
+			LocalDate expectedExpiration) {
+		entries.put("우유", new IngredientCatalogItem(1L, 2L, "우유", IngredientUnit.PACK, 99, false));
+		when(categories.getIngredientCategory(2L)).thenReturn(new IngredientCategory(2L,
+				IngredientCategoryCode.DAIRY_EGG, "유제품·달걀", null, StorageLocation.FRIDGE, 6));
+		// UTC로는 전날인 시각에도 KST 날짜(11/20)를 쓴다.
+		Clock boundary = Clock.fixed(Instant.parse("2026-11-19T15:30:00Z"), ZoneId.of("Asia/Seoul"));
+		var service = new ReceiptImageAnalysisService((image, timeout) ->
+				"상호: 테스트마트\n" + (purchasedOn == null ? "" : "구매일: " + purchasedOn + "\n")
+						+ "품목명 수량 금액\n우유 1개 3,000\n",
+				events, boundary, catalog, categories, (userId, key) -> false);
+
+		var result = service.analyze(USER_ID, new byte[]{1});
+
+		assertThat(result.header().purchasedOn()).isEqualTo(purchasedOn == null ? null : LocalDate.parse(purchasedOn));
+		assertThat(result.items()).singleElement()
+				.satisfies(item -> assertThat(item.expirationDate()).isEqualTo(expectedExpiration));
 	}
 
 	@Test

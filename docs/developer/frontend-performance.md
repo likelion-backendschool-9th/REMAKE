@@ -348,7 +348,7 @@ const [pendingIds, setPendingIds] = useState<ReadonlySet<number>>(() => new Set(
 
 - 모든 이미지에 `next/image`를 씁니다. 사용자가 방금 고른 사진의 blob·object URL은 예외로 `<img>`를 씁니다(예: `ReceiptViewer`).
 - `sizes`를 꼭 지정하고, `width`/`height`를 주거나 비율이 고정된 상자에 넣어 레이아웃이 밀리지 않게 합니다.
-- `priority`는 첫 화면 LCP 후보 이미지에만 붙입니다. 지금 쓰는 곳: 스플래시·로그인 로고, 영수증 상단 이미지, 냉장고 상단 이미지 앞 두 장, 공유 레시피 사진.
+- `priority`는 첫 화면 LCP 후보 이미지에만 붙입니다. 지금 쓰는 곳: 스플래시·로그인 로고, 영수증 상단 이미지, 냉장고 상단 이미지 앞 두 장, 공유 레시피 사진, About us 상단 이미지(오픈 그래프 이미지).
 - `placeholder="blur"`는 정적으로 import한 로컬 이미지에만 됩니다(Next가 `blurDataURL`을 만듭니다). API로 받는 사용자 사진에는 blur 데이터가 없으므로 고정 상자에 `Skeleton` 배경을 보입니다.
 - 사용자 사진은 업로드 전에 줄입니다(블루프린트 §12).
 

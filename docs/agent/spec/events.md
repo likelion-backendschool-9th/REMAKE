@@ -202,7 +202,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | `is_new_user` | boolean | true / false | E09 |
 | `onboarding_step` | string | household / allergy | E12 |
 | `excluded_count` | number | >= 0 | E13, E15 |
-| `setting_key` | string | household_size / recipe_supplement / notification | E14 |
+| `setting_key` | string | household_size / recipe_supplement (`notification` is no longer sent: the setting was removed, PR #702 review 12/9) | E14 |
 | `new_value_bool` | boolean | true / false, null for numeric settings such as household size | E14 |
 | `deletion_method` | string | email_code / reauth | E17, E18 |
 | `tenure_days` | number | >= 0 | E18 |
