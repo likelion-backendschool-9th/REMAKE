@@ -155,6 +155,17 @@ export function formatScanPurchase(purchasedOn: string, purchasedTime: string | 
 export type ScanInfoEdit =
   { storeName: string } | { purchasedOn: string; purchasedTime: string | null };
 
+/** 서버 기준 데이터가 누락된 경우만 구분해 구체적인 안내를 표시한다. */
+export class ReceiptExpiryEstimationError extends Error {
+  constructor() {
+    super("소비기한을 다시 계산하지 못했어요. 잠시 후 다시 시도해 주세요");
+    this.name = "ReceiptExpiryEstimationError";
+  }
+}
+
+export const RECEIPT_INFO_UPDATING_MESSAGE =
+  "영수증 정보를 반영하고 있어요. 잠시 후 다시 수정해 주세요";
+
 /** 매장명·구매일 수정을 결과에 반영한다. 매장 코드(배지)는 OCR 값을 그대로 두고, 고칠 수 있는 칸(ocrMissing)도 그대로 둔다 */
 export function applyScanInfoEdit(
   result: ScanResult,
@@ -181,7 +192,7 @@ export function applyScanInfoEdit(
       if (item.expirationDateOverridden !== false) return item;
       const days = shelfLife.get(item.categoryCode);
       if (days === undefined || !Number.isInteger(days) || days < 0)
-        throw new Error("소비기한 보관 기간을 확인할 수 없어요");
+        throw new ReceiptExpiryEstimationError();
       return {
         ...item,
         expirationDate: dayjs(info.purchasedOn).add(days, "day").format("YYYY-MM-DD"),

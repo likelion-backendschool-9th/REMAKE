@@ -173,7 +173,11 @@ test("매장명·시각만 고치면 날짜를 재계산하지 않고 정책 조
   );
   const timed = api.applyScanInfoEdit(dated, { purchasedOn: "2026-12-09", purchasedTime: "14:30" });
   assert.equal(timed.items, dated.items);
-  assert.throws(() =>
-    api.applyScanInfoEdit(result, { purchasedOn: "2026-12-07", purchasedTime: null }),
+  assert.throws(
+    () => api.applyScanInfoEdit(result, { purchasedOn: "2026-12-07", purchasedTime: null }),
+    {
+      name: "ReceiptExpiryEstimationError",
+      message: "소비기한을 다시 계산하지 못했어요. 잠시 후 다시 시도해 주세요",
+    },
   );
 });

@@ -37,6 +37,7 @@ export type IngredientFilter = {
 
 export const ingredientKeys = {
   all: ["ingredients"] as const,
+  categories: () => [...ingredientKeys.all, "categories"] as const,
   lists: () => [...ingredientKeys.all, "list"] as const,
   /** 거르기가 없으면 목록 전체 키(["ingredients", "list"])와 같다 */
   list: (filter?: IngredientFilter) =>
@@ -55,7 +56,7 @@ export const ingredientKeys = {
 /** 카테고리 기본 보관 기간은 서버의 기준 데이터를 캐시해 사용한다. */
 export function fetchIngredientCategories(queryClient: QueryClient) {
   return queryClient.fetchQuery({
-    queryKey: [...ingredientKeys.all, "categories"],
+    queryKey: ingredientKeys.categories(),
     staleTime: STALE_TIME.static,
     queryFn: async () => unwrap(await api.GET("/api/v1/user/ingredient-categories")),
   });

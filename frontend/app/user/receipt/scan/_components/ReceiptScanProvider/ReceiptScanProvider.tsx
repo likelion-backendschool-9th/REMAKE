@@ -13,6 +13,7 @@ import { showFlashToast } from "@/lib/flash-toast";
 import { UNIT_CHANGED_REENTER_MESSAGE } from "@/lib/ingredient-form";
 import {
   fetchIngredientCategories,
+  ingredientKeys,
   useFreshIngredientUnitResolver,
 } from "@/lib/queries/ingredients";
 
@@ -22,6 +23,8 @@ import { receiptItemFieldError, receiptRegisteredMessage } from "../../_lib/regi
 import {
   applyScanInfoEdit,
   applyScanItemEdit,
+  RECEIPT_INFO_UPDATING_MESSAGE,
+  ReceiptExpiryEstimationError,
   type ScanInfoEdit,
   type ScanItem,
   scanItemEditHref,
@@ -236,7 +239,12 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
   };
 
   const editInfo = async (info: ScanInfoEdit) => {
-    if (submitting.current || updatingInfo.current || !current) return;
+    if (submitting.current || !current) return;
+    if (updatingInfo.current) {
+      // 버튼 비활성화가 반영되기 전 중복 입력도 안내 없이 버리지 않는다.
+      toast.show(RECEIPT_INFO_UPDATING_MESSAGE);
+      return;
+    }
     updatingInfo.current = true;
     setUpdatingInfo(true);
     try {
@@ -255,7 +263,12 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
       latestSession.current = next;
       setSession(next);
     } catch (error) {
-      showError(error);
+      if (error instanceof ReceiptExpiryEstimationError) {
+        // 불완전한 기준 데이터가 캐시돼도 다음 입력에서는 서버에 다시 확인한다.
+        await queryClient.invalidateQueries({ queryKey: ingredientKeys.categories(), exact: true });
+        trackErrorShown(error);
+        toast.show(error.message);
+      } else showError(error);
     } finally {
       updatingInfo.current = false;
       setUpdatingInfo(false);
