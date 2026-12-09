@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -205,7 +206,9 @@ class MealPlanComposer {
 	}
 
 	/**
-	 * AI 응답 중 쓸 수 있는 칸(요청한 칸, 같은 칸이 두 번이면 앞의 것). 아래면 쓰지 않고 빠진 칸으로 본다.
+	 * AI 응답 중 쓸 수 있는 칸(요청한 칸, 같은 칸이 여러 번이면 쓸 수 있는 것 중 처음 것: 앞의 것이 아래 이유로 버려지면 뒤의 것).
+	 * AI가 칸(day·mealType)을 직접 적고 응답 스키마로는 중복을 막을 수 없어서, 같은 칸이 또 오면 개수만 로그에 남긴다.
+	 * 아래면 그 응답은 쓰지 않는다. 같은 칸의 다른 응답도 쓸 수 없으면 빠진 칸이 된다.
 	 * <ul>
 	 * <li>단계가 하나도 없음</li>
 	 * <li>양념 줄에 알레르기에 걸리는 기본 양념(예: 대두 → 간장·된장·고추장)을 씀. 걸리는 양념은 지시문·스키마 enum에서 빼고
@@ -227,9 +230,19 @@ class MealPlanComposer {
 		Map<MealSlotKey, MealSteps> usable = new HashMap<>();
 		Map<String, Integer> rejected = new TreeMap<>();
 		int mentioned = 0;
+		int duplicated = 0;
+		int unrequested = 0;
+		Set<MealSlotKey> seen = new HashSet<>();
 		for (MealSteps steps : responses) {
 			MealSlotKey key = new MealSlotKey(steps.date(), steps.mealType());
-			if (!requested.contains(key) || usable.containsKey(key)) {
+			if (!requested.contains(key)) {
+				unrequested++;
+				continue;
+			}
+			if (!seen.add(key)) {
+				duplicated++;
+			}
+			if (usable.containsKey(key)) {
 				continue;
 			}
 			String reason = rejectReason(steps, allergens);
@@ -243,8 +256,12 @@ class MealPlanComposer {
 			usable.put(key, steps);
 		}
 		if (!rejected.isEmpty()) {
-			// 이유별 개수만 남긴다(단계·팁 내용 없음)
-			log.info("조리법 응답에서 쓰지 않은 칸 {}", rejected);
+			// 이유별 응답 수만 남긴다(단계·팁 내용 없음). 같은 칸의 다른 응답을 썼으면 그 칸은 빠진 칸이 아니다
+			log.info("조리법 응답에서 쓰지 않은 응답 {}", rejected);
+		}
+		if (duplicated > 0 || unrequested > 0) {
+			log.info("조리법 응답의 칸 번호 어긋남: 같은 칸이 또 옴 {}개, 요청 안 한 칸 {}개(요청 칸 {}개, 응답 {}개)", duplicated,
+					unrequested, requested.size(), responses.size());
 		}
 		if (mentioned > 0) {
 			// 문장 내용은 남기지 않는다(개수만)

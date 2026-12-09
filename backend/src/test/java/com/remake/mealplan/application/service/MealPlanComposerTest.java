@@ -209,7 +209,7 @@ class MealPlanComposerTest {
 	}
 
 	@Test
-	void 응답은_요청한_칸만_앞의_것을_쓰고_단계가_없거나_알레르기_양념_줄을_쓰면_빠진_칸으로_본다() {
+	void 응답은_요청한_칸만_쓸_수_있는_첫_응답을_쓰고_단계가_없거나_알레르기_양념_줄을_쓰면_빠진_칸으로_본다() {
 		Kit kit = kitWithUnits();
 		MealStepsRequest request = MealPlanComposer.stepsRequest(kit, MealPurpose.BALANCED, 2, TODAY,
 				selectLunch(kit), AllergenIngredients.of(List.of()), FRIDGE);
@@ -219,6 +219,10 @@ class MealPlanComposerTest {
 
 		assertThat(MealPlanComposer.usableSteps(request, List.of(good, duplicate, other),
 				AllergenIngredients.of(List.of()))).containsOnly(Map.entry(new MealSlotKey(TODAY, MealType.LUNCH), good));
+		// 같은 칸의 앞 응답이 버려지면(단계 없음) 뒤의 쓸 수 있는 응답을 쓴다
+		MealSteps empty = steps(TODAY, MealType.LUNCH, List.of());
+		assertThat(MealPlanComposer.usableSteps(request, List.of(empty, good), AllergenIngredients.of(List.of())))
+				.containsOnly(Map.entry(new MealSlotKey(TODAY, MealType.LUNCH), good));
 		assertThat(MealPlanComposer.usableSteps(request, List.of(steps(TODAY, MealType.LUNCH, List.of())),
 				AllergenIngredients.of(List.of()))).isEmpty();
 		// 대두 알레르기: 양념 줄의 간장은 빠진 칸으로 본다
