@@ -35,7 +35,7 @@ import {
 } from "../../_lib/scan";
 import { ReceiptScanContext, type ReceiptScanState } from "../../_lib/scan-state";
 
-import styles from "./ReceiptScanProvider.module.css";
+import styles from "./receiptScanProvider.module.css";
 
 const EDIT_FIELDS = {
   name: "name",

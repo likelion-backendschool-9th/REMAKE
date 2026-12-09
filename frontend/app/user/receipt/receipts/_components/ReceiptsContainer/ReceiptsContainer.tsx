@@ -33,7 +33,7 @@ import {
 } from "../../_lib/receipts";
 import { ReceiptMonthSheet } from "../ReceiptMonthSheet/ReceiptMonthSheet";
 
-import styles from "./ReceiptsContainer.module.css";
+import styles from "./receiptsContainer.module.css";
 
 const RECEIPTS_PATH = "/user/receipt/receipts";
 const PATTERNS_PATH = "/user/receipt/patterns";

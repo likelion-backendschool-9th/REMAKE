@@ -21,7 +21,7 @@ import { formatAmount, FRIDGE_UNITS } from "@/lib/ingredients";
 
 import type { FridgeIngredient } from "../../_lib/fridge";
 
-import styles from "./UseIngredientSheet.module.css";
+import styles from "./useIngredientSheet.module.css";
 
 export type UseKind = "USED" | "DISCARDED";
 

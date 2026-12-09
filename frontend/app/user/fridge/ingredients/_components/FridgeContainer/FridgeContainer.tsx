@@ -59,7 +59,7 @@ import {
   type UseKind,
 } from "../UseIngredientSheet/UseIngredientSheet";
 
-import styles from "./FridgeContainer.module.css";
+import styles from "./fridgeContainer.module.css";
 
 const LIST_PATH = "/user/fridge/ingredients";
 /** 위치·종류 시트 맨 위 "전체". 고르면 그 거르기를 풀고 모든 재료를 보인다 */

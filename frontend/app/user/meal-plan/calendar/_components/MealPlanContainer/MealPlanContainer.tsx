@@ -52,7 +52,7 @@ import { readMealPlanPresence, writeMealPlanPresence } from "../../_lib/meal-pla
 import { MealSlotRow } from "../MealSlotRow/MealSlotRow";
 import { MonthCalendar } from "../MonthCalendar/MonthCalendar";
 
-import styles from "./MealPlanContainer.module.css";
+import styles from "./mealPlanContainer.module.css";
 
 const CALENDAR_PATH = "/user/meal-plan/calendar";
 

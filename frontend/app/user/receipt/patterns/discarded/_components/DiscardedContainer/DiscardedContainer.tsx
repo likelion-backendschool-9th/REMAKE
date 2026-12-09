@@ -19,7 +19,7 @@ import { getIngredientImage } from "@/lib/ingredients";
 
 import { type DiscardedMonth, patternMonths } from "../../../_lib/patterns";
 
-import styles from "./DiscardedContainer.module.css";
+import styles from "./discardedContainer.module.css";
 
 /** 한 번에 더 그리는 줄 수. 서버는 그 달 목록을 한 번에 주고(API 72, 페이지 없음) 화면만 나눠 그린다(#561) */
 const PAGE_SIZE = 50;

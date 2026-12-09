@@ -29,7 +29,7 @@ import { replaceBack } from "@/lib/nav-transition";
 
 import { useUnitRecheck } from "../../../_hooks/useUnitRecheck";
 
-import styles from "./AddIngredientContainer.module.css";
+import styles from "./addIngredientContainer.module.css";
 
 const LIST_PATH = "/user/fridge/ingredients";
 

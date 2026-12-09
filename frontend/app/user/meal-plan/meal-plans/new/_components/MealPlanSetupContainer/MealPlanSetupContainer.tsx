@@ -39,7 +39,7 @@ import {
   type MealType,
 } from "../../../../_lib/meal-plan";
 
-import styles from "./MealPlanSetupContainer.module.css";
+import styles from "./mealPlanSetupContainer.module.css";
 
 /** 식사 인원 범위: 가구원 수와 같은 1~50 */
 const SERVINGS_MIN = 1;

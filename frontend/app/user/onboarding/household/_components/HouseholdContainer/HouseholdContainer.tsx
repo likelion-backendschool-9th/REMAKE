@@ -15,7 +15,7 @@ import { getHouseholdError, type HouseholdForm, householdSchema } from "../../..
 import { useOnboardedRedirect } from "../../../_hooks/useOnboardedRedirect";
 import { saveHouseholdDraft } from "../../../_lib/onboarding-draft";
 
-import styles from "./HouseholdContainer.module.css";
+import styles from "./householdContainer.module.css";
 
 const FORM_ID = "onboarding-household-form";
 

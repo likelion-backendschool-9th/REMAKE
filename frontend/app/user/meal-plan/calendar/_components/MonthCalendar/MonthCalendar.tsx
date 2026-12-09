@@ -1,6 +1,6 @@
 import { buildMonthGrid, type MealPlanPeriod } from "../../_lib/calendar";
 
-import styles from "./MonthCalendar.module.css";
+import styles from "./monthCalendar.module.css";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"] as const;
 

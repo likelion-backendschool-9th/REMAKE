@@ -26,7 +26,7 @@ import { replaceBack } from "@/lib/nav-transition";
 import { StoreBadge } from "../../../../_components/StoreBadge/StoreBadge";
 import { formatPurchaseDate, type ReceiptDetail, toReceiptDetail } from "../../../_lib/receipts";
 
-import styles from "./ReceiptDetailContainer.module.css";
+import styles from "./receiptDetailContainer.module.css";
 
 const RECEIPTS_PATH = "/user/receipt/receipts";
 

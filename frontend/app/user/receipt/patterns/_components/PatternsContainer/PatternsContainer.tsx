@@ -35,7 +35,7 @@ import {
   WEEKDAY_LABELS,
 } from "../../_lib/patterns";
 
-import styles from "./PatternsContainer.module.css";
+import styles from "./patternsContainer.module.css";
 
 type PatternsContainerProps = {
   /** 실제 화면(/user/receipt/patterns)에서 켠다. 켜면 고른 달(API 25)·고른 날(API 26)을 서버에서 받고, 꺼 두면 아래 값(미리보기)만 쓴다 */

@@ -21,7 +21,7 @@ import { type ReceiptCapture, ReceiptCaptureContext, type ScanMethod } from "../
 import { RECEIPT_SCAN_PATH, RECEIPT_SCAN_RESULT_PATH } from "../../_lib/paths";
 import { prepareReceiptImage } from "./prepare-image";
 
-import styles from "./ReceiptCaptureProvider.module.css";
+import styles from "./receiptCaptureProvider.module.css";
 
 /** 사진은 등록 전까지 메모리로만 유지한다. */
 export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
