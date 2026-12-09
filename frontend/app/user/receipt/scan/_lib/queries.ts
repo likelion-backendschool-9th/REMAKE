@@ -2,9 +2,9 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { cartKeys } from "@/api/cart";
 import { api, createApiFetch, TIMEOUT_MS, unwrap } from "@/lib/api/client";
 import { track } from "@/lib/events";
-import { cartKeys } from "@/lib/queries/cart";
 import { expenseKeys } from "@/lib/queries/expenses";
 import { ingredientKeys } from "@/lib/queries/ingredients";
 import { notificationKeys } from "@/lib/queries/notifications";

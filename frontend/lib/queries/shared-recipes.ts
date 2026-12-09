@@ -9,6 +9,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
+import { cartKeys } from "@/api/cart";
 import { useKstWeek } from "@/hooks/useKstWeek";
 import { api, unwrap } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
@@ -18,7 +19,6 @@ import { env } from "@/lib/env";
 import { scheduleServerWeekRecheck, weekStartDate } from "@/lib/kst-week";
 
 import { STALE_TIME } from "./cache-policy";
-import { cartKeys } from "./cart";
 import { type RecipeDetailData, recipeKeys } from "./recipes";
 import { deniedSharedRecipeAccess, type SharedRecipeAccess } from "./shared-recipe-access";
 

@@ -16,12 +16,12 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
+import { cartKeys } from "@/api/cart";
 import { api, createApiFetch, TIMEOUT_MS, unwrap } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 import type { ClientEventProperties } from "@/lib/events";
 
-import { cartKeys } from "./cart";
 import { ingredientKeys } from "./ingredients";
 import { mealPlanKeys } from "./meal-plans";
 // shared-recipes.ts도 이 파일의 recipeKeys를 쓰지만, 둘 다 함수 안에서만 써서 서로 불러와도 문제없다

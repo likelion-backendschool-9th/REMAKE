@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { CART_REMOVED_TOAST } from "@/api/cart";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
@@ -18,7 +19,6 @@ import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
 import { pushBack, pushForward } from "@/lib/nav-transition";
-import { CART_REMOVED_TOAST } from "@/lib/queries/cart";
 import { useProfileQuery } from "@/lib/queries/profile";
 import {
   getRecipeMode,

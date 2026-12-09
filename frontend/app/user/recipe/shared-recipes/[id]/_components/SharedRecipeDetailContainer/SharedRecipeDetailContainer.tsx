@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { HeartIcon, MenuDotsVerticalIcon } from "@solar-icons/react/bold";
 import { FlagIcon } from "@solar-icons/react/outline";
 
+import { CART_REMOVED_TOAST } from "@/api/cart";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
@@ -22,7 +23,6 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessageByCode } from "@/lib/error-messages";
 import { type ClientEventProperties, track, trackErrorShown } from "@/lib/events";
 import { replaceBack, replaceTab } from "@/lib/nav-transition";
-import { CART_REMOVED_TOAST } from "@/lib/queries/cart";
 import {
   useDeleteSharedRecipeMutation,
   useReportSharedRecipeMutation,

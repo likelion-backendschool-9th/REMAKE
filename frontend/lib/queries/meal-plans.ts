@@ -2,12 +2,12 @@
 
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { cartKeys } from "@/api/cart";
 import { api, isApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { startMealPlanWatch } from "@/lib/meal-plan-generation-watch";
 
 import { STALE_TIME } from "./cache-policy";
-import { cartKeys } from "./cart";
 import { notificationSummaryOptions } from "./notifications";
 import { usageQuotaKeys } from "./usage-quotas";
 

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { MenuDotsVerticalIcon } from "@solar-icons/react/bold";
 import { useQueryClient } from "@tanstack/react-query";
 
+import { CART_REMOVED_TOAST } from "@/api/cart";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { IconButton } from "@/components/IconButton/IconButton";
@@ -22,7 +23,6 @@ import { type ClientEventProperties, track, trackErrorShown } from "@/lib/events
 import { showFlashToast } from "@/lib/flash-toast";
 import { reloadOnImportError } from "@/lib/lazy-import";
 import { pushBack, pushForward, replaceBack } from "@/lib/nav-transition";
-import { CART_REMOVED_TOAST } from "@/lib/queries/cart";
 import { useProfileQuery } from "@/lib/queries/profile";
 import { recipeKeys, useRecipeDetailQuery, useUnsaveRecipeMutation } from "@/lib/queries/recipes";
 import { isRecipeShareCoachEligible } from "@/lib/recipe-share-coach-mark";
