@@ -55,7 +55,7 @@ public final class MealPlanIngredientNames {
 	 */
 	private static final Set<String> EXCLUDED_PART_WORDS = Set.of("불고기", "양념", "사골", "뼈");
 	/** 이름만으로 어느 동물인지 알 수 없는 부위(#746 리뷰). 사전은 돼지고기 무리에 두지만, 이름이 정확히 같을 때만 그 무리로 본다. */
-	private static final Set<String> ANIMAL_LESS_PARTS = Set.of("다짐육", "목살");
+	private static final Set<String> ANIMAL_LESS_PARTS = Set.of("다짐육", "목살", "앞다리살");
 	private static final String PORK = "돼지고기";
 	private static final String BEEF = "쇠고기";
 	private static final String CHICKEN = "닭고기";
@@ -67,7 +67,7 @@ public final class MealPlanIngredientNames {
 	 */
 	private static final Map<String, String> ANIMAL_WORDS = Map.ofEntries(Map.entry("소", BEEF), Map.entry("쇠", BEEF),
 			Map.entry("한우", BEEF), Map.entry("소고기", BEEF), Map.entry("쇠고기", BEEF), Map.entry("돼지", PORK),
-			Map.entry("돼지고기", PORK), Map.entry("닭", CHICKEN), Map.entry("닭고기", CHICKEN), Map.entry("오리", NO_GROUP),
+			Map.entry("돼지고기", PORK), Map.entry("한돈", PORK), Map.entry("닭", CHICKEN), Map.entry("닭고기", CHICKEN), Map.entry("오리", NO_GROUP),
 			Map.entry("오리고기", NO_GROUP), Map.entry("양", NO_GROUP), Map.entry("양고기", NO_GROUP), Map.entry("염소", NO_GROUP));
 
 	private final MealPlanCombinationRules rules;
@@ -140,11 +140,18 @@ public final class MealPlanIngredientNames {
 		return null;
 	}
 
-	/** 포함으로 찾은 무리와 다른 동물 이름이 이름에 있는지. 한 글자 소·쇠·양은 소시지·양념처럼 다른 낱말에 흔해 보지 않는다(닭은 봄). */
-	private static boolean hasOtherAnimal(String name, String group) {
+	/**
+	 * 포함으로 찾은 무리와 다른 동물 이름이 이름에 있는지. 한 글자 소·쇠·양은 소시지·양념처럼 다른 낱말에 흔해 이름 안에서는 보지 않고,
+	 * 이름이 그 글자 + 공백으로 시작할 때만 본다("소 삼겹살", "양 삼겹살", #746 리뷰). 닭은 이름 안에서도 본다.
+	 */
+	private static boolean hasOtherAnimal(String fridgeName, String group) {
+		String name = compact(fridgeName);
+		String spaced = fridgeName.strip();
 		return ANIMAL_WORDS.entrySet().stream()
-				.filter(entry -> entry.getKey().length() >= 2 || entry.getKey().equals("닭"))
-				.anyMatch(entry -> name.contains(entry.getKey()) && !entry.getValue().equals(group));
+				.filter(entry -> !entry.getValue().equals(group))
+				.anyMatch(entry -> entry.getKey().length() >= 2 || entry.getKey().equals("닭")
+						? name.contains(entry.getKey())
+						: spaced.startsWith(entry.getKey() + " "));
 	}
 
 	/** 기준 이름: 앞뒤 공백을 지우고, 계란·달걀은 계란, 기본 양념 다른 표기는 기준 양념, 그 밖은 사전 동의어. */
@@ -194,7 +201,7 @@ public final class MealPlanIngredientNames {
 	 * <li>"동물 이름 + 동물 없는 부위"로 끝나면 그 동물의 무리("소 다짐육" → 쇠고기, "닭목살" → 닭고기, "오리목살" → 없음)</li>
 	 * <li>무리에 든 이름과 같으면 그 무리("다짐육"·"목살" → 돼지고기)</li>
 	 * <li>이름 안에 든 무리 이름들(2글자 이상, 동물 없는 부위 제외)이 모두 한 무리이고 다른 동물 이름이 없을 때만 그 무리
-	 * ("대패삼겹살" → 돼지고기, "소고기 등심" → 쇠고기. "오리 삼겹살"은 없음)</li>
+	 * ("대패삼겹살" → 돼지고기, "소고기 등심" → 쇠고기. "오리 삼겹살"·"소 삼겹살"은 없음)</li>
 	 * </ol>
 	 */
 	Optional<String> partGroupOf(String fridgeName) {
@@ -219,7 +226,7 @@ public final class MealPlanIngredientNames {
 			return Optional.empty();
 		}
 		String group = found.iterator().next();
-		return hasOtherAnimal(name, group) ? Optional.empty() : Optional.of(group);
+		return hasOtherAnimal(fridgeName, group) ? Optional.empty() : Optional.of(group);
 	}
 
 	/** 기준 이름이 같은지(공백·계란/달걀·양념 다른 표기·사전 동의어를 맞춘 뒤). */

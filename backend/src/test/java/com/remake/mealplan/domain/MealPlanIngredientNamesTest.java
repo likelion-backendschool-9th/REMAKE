@@ -123,7 +123,7 @@ class MealPlanIngredientNamesTest {
 		catalog.put("새우", IngredientCategoryCode.SEAFOOD);
 		catalog.put("김치", IngredientCategoryCode.SIDE_DISH);
 		Map<String, String> groups = new LinkedHashMap<>();
-		List.of("돼지고기", "삼겹살", "목살", "다짐육", "돼지갈비").forEach(n -> groups.put(n, "돼지고기"));
+		List.of("돼지고기", "삼겹살", "목살", "다짐육", "돼지갈비", "앞다리살").forEach(n -> groups.put(n, "돼지고기"));
 		List.of("쇠고기", "한우", "차돌박이", "다진 소고기", "불고기", "소불고기").forEach(n -> groups.put(n, "쇠고기"));
 		List.of("닭고기", "닭가슴살", "닭다리").forEach(n -> groups.put(n, "닭고기"));
 		List.of("새우", "대하").forEach(n -> groups.put(n, "새우"));
@@ -207,5 +207,27 @@ class MealPlanIngredientNamesTest {
 		assertThat(names.inPartGroup("돼지고기", "닭 삼겹살", meat)).isFalse();
 		// 한 글자 소는 다른 낱말에 흔해 포함 검사에서 보지 않음(소금에 절인 삼겹살 같은 이름도 돼지고기)
 		assertThat(names.inPartGroup("돼지고기", "소금삼겹살", meat)).isTrue();
+	}
+
+	@Test
+	void 앞다리살도_동물_없는_부위이고_한_글자_동물에_공백이_붙어_시작하면_다른_동물이다() {
+		MealPlanIngredientNames names = grouped();
+		IngredientCategoryCode meat = IngredientCategoryCode.MEAT;
+
+		// 앞다리살은 소·돼지 모두 쓰는 부위(#746 리뷰): 이름이 같거나 돼지·한돈이 붙으면 돼지고기, 소가 붙으면 쇠고기
+		for (String name : List.of("앞다리살", "돼지 앞다리살", "한돈 앞다리살", "한돈 목살", "한돈 삼겹살")) {
+			assertThat(names.inPartGroup("돼지고기", name, meat)).as(name).isTrue();
+		}
+		for (String name : List.of("소 앞다리살", "소앞다리살", "한우 앞다리살", "소고기 앞다리살")) {
+			assertThat(names.inPartGroup("돼지고기", name, meat)).as(name).isFalse();
+			assertThat(names.inPartGroup("소고기", name, meat)).as(name).isTrue();
+		}
+		assertThat(names.inPartGroup("돼지고기", "양 앞다리살", meat)).isFalse();
+		// 한 글자 동물 + 공백으로 시작하면 다른 동물(소 삼겹살·양 삼겹살은 돼지고기 아님)
+		assertThat(names.inPartGroup("돼지고기", "소 삼겹살", meat)).isFalse();
+		assertThat(names.inPartGroup("돼지고기", "양 삼겹살", meat)).isFalse();
+		assertThat(names.inPartGroup("돼지고기", "쇠 삼겹살", meat)).isFalse();
+		// 쇠고기 무리 이름에 소가 붙은 것은 그대로 쇠고기
+		assertThat(names.inPartGroup("소고기", "소 차돌박이", meat)).isTrue();
 	}
 }
