@@ -15,7 +15,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { ERROR_MESSAGES } from "@/lib/error-messages";
-import { isTestingInThisTab } from "@/lib/test-session";
 
 import { type ReceiptCapture, ReceiptCaptureContext, type ScanMethod } from "../../_lib/capture";
 import {
@@ -28,10 +27,6 @@ import { prepareReceiptImage } from "./prepare-image";
 
 import styles from "./ReceiptCaptureProvider.module.css";
 
-/** 1·2차 테스트용 영수증 이미지(public). 테스트가 끝나면 이 파일과 함께 지운다(#379) */
-// 2차 테스트(12/7)용으로 구매일을 12/7로 바꾼 사진. 1차 기기에 남은 서비스 워커 이미지 캐시(12/2 사진)를 피하려고 이름을 바꿨다(#637)
-const TEST_RECEIPT_URL = "/images/test/test-receipt-round2.jpg";
-
 /** 사진은 등록 전까지 메모리로만 유지한다. */
 export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
   const [capture, setCapture] = useReducer(
@@ -40,8 +35,6 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
   );
   const cameraRef = useRef<HTMLInputElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
-  // 테스트 영수증을 받는 중인지. 빠르게 두 번 눌러도 한 번만 첨부한다(#480)
-  const attachingRef = useRef(false);
   const [preparingPhoto, setPreparingPhoto] = useState<ScanMethod | null>(null);
   const pendingSelection = useRef<AbortController | null>(null);
   // Suspense 안의 경로 감시 컴포넌트가 다시 마운트돼도 마지막 경로는 유지한다.
@@ -93,35 +86,8 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  /**
-   * 1·2차 테스트 중에는 카메라·앨범을 열지 않고 테스트 영수증을 첨부한 것처럼 등록하기 화면으로 보낸다(#480).
-   * 스캔 방식은 누른 버튼을 따른다. 이미지를 받지 못하면 오류 토스트를 띄운다. 받은 뒤에는 누른 직후가 아니라서
-   * iOS Safari가 카메라·앨범을 열어 주지 않으므로 대신 열지 않는다.
-   */
-  async function attachTestReceipt(scanMethod: ScanMethod) {
-    if (attachingRef.current) return;
-    attachingRef.current = true;
-    try {
-      const response = await fetch(TEST_RECEIPT_URL);
-      if (!response.ok) throw new Error(`Test receipt ${response.status}`);
-      const blob = await response.blob();
-      const image = new File([blob], "test-receipt.jpg", { type: blob.type || "image/jpeg" });
-      setCapture({ image, scanMethod });
-      router.push(RECEIPT_REGISTER_PATH);
-    } catch {
-      toast.show(ERROR_MESSAGES.CAMERA_UNAVAILABLE);
-    } finally {
-      attachingRef.current = false;
-    }
-  }
-
   function startCapture(scanMethod: ScanMethod) {
     if (pendingSelection.current) return;
-    // 이 탭에서 /test로 들어온 테스트 중일 때만. 테스트 세션만 보면 /test를 써 본 브라우저의 일반 계정에도 적용된다(#480 리뷰)
-    if (isTestingInThisTab()) {
-      void attachTestReceipt(scanMethod);
-      return;
-    }
     openInput(scanMethod === "camera" ? cameraRef.current : uploadRef.current);
   }
 
