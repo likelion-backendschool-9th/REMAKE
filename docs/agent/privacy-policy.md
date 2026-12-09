@@ -14,7 +14,7 @@ The Service processes only the minimum personal information needed for the purpo
 | Category | Items | Purpose |
 | --- | --- | --- |
 | Sign-up and login (required) | Social login provider (Kakao, Naver, Google), the member's unique ID from the provider, email address (Kakao, Google) | Identify members, keep login, send the verification code for account deletion |
-| Service settings (required) | Household size, ingredients to exclude from recipes (chosen from 19 allergens), ingredient supplement and notification settings, last chosen meal purpose | Used in recipe and meal-plan generation |
+| Service settings (required) | Household size, ingredients to exclude from recipes (chosen from 19 allergens), ingredient supplement setting, last chosen meal purpose | Used in recipe and meal-plan generation |
 | Entered while using the Service | Fridge ingredients (name, category, storage, amount, expiry date, price), used/discarded records, recipes, meal plans, cart, saved recipes, notifications | Fridge management, AI recipe and meal-plan generation, expiry notifications |
 | Receipt registration (optional feature) | Receipt photo; store (branch), purchase date and time, receipt number, food items, and amounts read from it | Automatic fridge registration, monthly spending and patterns, duplicate receipt check |
 | Sharing space (optional feature) | Title and cooking photo of shared recipes, report history | Posting shared recipes (author info is not shown to other users), handling reports, weekly popular recipe rewards |
@@ -57,7 +57,7 @@ The Service does not provide users' personal information to third parties, excep
 
 ## Article 5. User rights
 
-- Users can change household size, excluded ingredients, and notification settings in Settings at any time, and delete fridge ingredients, receipts, and saved recipes.
+- Users can change household size, excluded ingredients, and the ingredient supplement setting in Account at any time, and delete fridge ingredients, receipts, and saved recipes.
 - Users can delete the account at any time in Settings > Delete account (identity check by email code for Kakao and Google, by re-login for Naver).
 - For other requests to view, correct, delete, or suspend processing of personal information, contact the address below; requests are handled without delay.
 

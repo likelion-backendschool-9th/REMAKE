@@ -51,13 +51,13 @@ v3에서 사라진 것: `/user/settings`, `/user/account/withdrawal/start·verif
 
 | ID | 화면·API | 전제 | 행동·입력 | 기대 결과 | 방법 | 근거 | 우선 | 연결 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AUTH-29 | setting_main · 5 | 가구원 3, 제외 재료 2, 토글 기본값 | 설정 열기 | 계정 카드(로그인 제공자·가구원·알레르기 개수), `plan`, `recipeSupplementEnabled`·`notificationEnabled`, `lastMealPurpose`, `onboardingCompleted`. 한 번의 요청으로 온다 | A, E | 확정 | P0 | #98 |
-| AUTH-30 | 5 | 신규 가입 직후 | 조회 | 토글 기본값을 정의서에서 확인한다(재료 보충·알림 받기 기본값) | A | 확인 | P1 | |
+| AUTH-29 | setting_main · 5 | 가구원 3, 제외 재료 2, 토글 기본값 | 설정 열기 | 계정 카드(로그인 제공자·가구원·알레르기 개수), `plan`, `recipeSupplementEnabled`, `lastMealPurpose`, `onboardingCompleted`. 한 번의 요청으로 온다 | A, E | 확정 | P0 | #98 |
+| AUTH-30 | 5 | 신규 가입 직후 | 조회 | 토글 기본값을 정의서에서 확인한다(재료 보충 기본값) | A | 확인 | P1 | |
 | AUTH-31 | setting_household · 6 | | 가구원 수를 5로 변경 | 200(5와 같은 모양). **이후의** 빠른 레시피·식단표 인원 기본값이 5가 된다(이미 만든 레시피는 그대로) | A, E | 확정 | P0 | AI-09, E14 |
-| AUTH-32 | 6 | | 바꾼 항목만 보냄(`{notificationEnabled:false}`) | 보내지 않은 항목은 그대로. 빈 본문 `{}`·모든 필드 누락의 동작 확인 | A | 확정/확인 | P1 | |
+| AUTH-32 | 6 | | 바꾼 항목만 보냄(`{recipeSupplementEnabled:true}`) | 보내지 않은 항목은 그대로. 빈 본문 `{}`·모든 필드 누락의 동작 확인. 없앤 `notificationEnabled`를 보내도 무시하고 200 | A | 확정/확인 | P1 | |
 | AUTH-33 | 6 | | `householdSize` 0·51·소수 | 400 `INVALID_INPUT` | A | 확정 | P1 | |
 | AUTH-34 | 6 | 재료 보충 ON → OFF | 토글 | 이후 레시피 생성에서 냉장고 재료만 쓴다(AI-10). 이벤트 `setting_changed`(`setting_key`·`new_value_bool`) | A, E, V | 확정 | P0 | E14 |
-| AUTH-35 | 6 | 알림 받기 ON → OFF | 토글 | 다음 오전 9시 작업부터 소비기한 알림을 만들지 않는다(NOTI-08). 식단표 알림은 계속 | A, B | 확정 | P0 | NOTI-08 |
+| AUTH-35 | 5 | 계정 화면 | 열기 | 알림 받기 토글이 없다. 응답에 `notificationEnabled`가 없다(PR #702 리뷰, 12/9 설정 없앰) | A, E | 확정 | P1 | NOTI-08 |
 | AUTH-36 | setting_allergy · 8 | | 제외 재료를 칩 5개로 통째로 저장 | 200 `{allergenCodes}`. 이전 값은 사라진다(통째 교체) | A, E | 확정 | P0 | E15 |
 | AUTH-37 | 8 | 제외 재료 3개 있음 | 0개로 저장(모두 해제) | 0개도 저장된다(설정에서 모두 해제 가능). 화면의 완료 버튼도 활성. 커스텀 레시피 알레르기 화면은 0개면 비활성(다른 화면) | A, E | 확정 | P0 | |
 | AUTH-38 | 7 | | 제외 재료 조회 | 내가 고른 코드만. 다른 사용자의 것은 안 보인다 | A | 확정 | P0 | |
