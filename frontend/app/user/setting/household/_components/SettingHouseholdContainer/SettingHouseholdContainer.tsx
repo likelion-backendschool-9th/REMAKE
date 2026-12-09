@@ -10,6 +10,7 @@ import { useResetOnHide } from "@/hooks/useResetOnHide";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
+import { replaceBack } from "@/lib/nav-transition";
 import { SETTINGS_HREF } from "@/lib/navigation";
 import { useUpdateProfileMutation } from "@/lib/queries/profile";
 
@@ -66,7 +67,7 @@ export function SettingHouseholdContainer({
         onSuccess: () => {
           track("setting_changed", { setting_key: "household_size" });
           resetAfterLeave();
-          router.replace(SETTINGS_HREF);
+          replaceBack(router, SETTINGS_HREF);
         },
         onError: (error) => {
           trackErrorShown(error);

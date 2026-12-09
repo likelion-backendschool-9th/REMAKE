@@ -52,7 +52,6 @@ import com.remake.mealplan.adapter.out.ai.GeminiMealPlanAdapter;
 import com.remake.notification.application.port.out.LoadNotificationPort;
 import com.remake.share.application.port.in.CheckUserSanctionUseCase;
 import com.remake.share.application.service.AccountBanStatusCache;
-import com.remake.mealplan.application.port.out.MealPlanJobQueuePort;
 import com.remake.receipt.adapter.out.ocr.GeminiReceiptTextAdapter;
 import com.remake.receipt.application.port.out.ReceiptImageStoragePort;
 import com.remake.recipe.adapter.out.ai.GeminiRecipeAdapter;
@@ -160,13 +159,10 @@ public abstract class IntegrationTestSupport {
 	@MockitoBean
 	protected GeminiRecipeAdapter geminiRecipeAdapter;
 
-	// 식단표 AI. 실제 Gemini를 부르지 않는다. 테스트마다 만들 칸·예외를 stub한다. stub하지 않으면 빈 목록(칸 빠짐 = AI_INVALID_RESPONSE)이다.
+	// 식단표 조리법 AI(#707). 실제 Gemini를 부르지 않는다. 테스트마다 writePlan·writeSlot의 조리법·예외를 stub한다.
+	// stub하지 않으면 빈 목록(모든 칸이 빠짐 → 다시 물어도 빠져 AI_INVALID_RESPONSE)이다. 요리는 실제 요리 목록에서 서버가 고른다.
 	@MockitoBean
 	protected GeminiMealPlanAdapter mealPlanAiAdapter;
-
-	// 식단표 작업 대기열 상태. 진짜 구현을 그대로 쓰되, 짧은 식단표 다시 만들기 테스트가 "기다리는 작업 있음"을 끼워 넣는다(#511).
-	@MockitoSpyBean
-	protected MealPlanJobQueuePort mealPlanJobQueue;
 
 	// 계정 삭제 인증번호 메일. 실제 SMTP를 쓰지 않고 테스트가 평문 번호를 가로챈다.
 	// (MockedAdapterWiringTest가 구체 어댑터 생성자를 검사하므로 포트가 아니라 어댑터를 바꾼다.)

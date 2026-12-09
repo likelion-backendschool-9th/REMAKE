@@ -19,7 +19,7 @@ import com.remake.recipe.domain.RecipeSource;
 import com.remake.recipe.domain.RecipeUnit;
 import com.remake.support.IntegrationTestSupport;
 
-// 공유 목록·랭킹(API 49·50)용 재료 요약 일괄 읽기
+// 공유 목록·랭킹(API 49·50)과 내 공유 글 목록(#701)용 재료 요약 일괄 읽기
 class RecipeIngredientSummariesTest extends IntegrationTestSupport {
 
 	@Autowired
@@ -52,5 +52,22 @@ class RecipeIngredientSummariesTest extends IntegrationTestSupport {
 	@Test
 	void 빈_목록이면_빈_결과다() {
 		assertThat(getRecipeIngredientSummariesUseCase.getIngredientSummaries(List.of())).isEmpty();
+		assertThat(getRecipeIngredientSummariesUseCase.getOwnIngredientSummaries(1L, List.of())).isEmpty();
+	}
+
+	@Test
+	void 내_레시피_요약만_돌려주고_남의_레시피와_없는_id는_뺀다() {
+		Long me = createUser();
+		Long five = recipe(me, "닭가슴살", "청상추", "계란", "물", "소금");
+		Long one = recipe(me, "양파");
+		Long others = recipe(createUser(), "버섯", "두부");
+
+		// 내 공유 글 목록(#701)용 소유자 기준 조회: 남의 비공개 레시피 재료가 나가지 않는다
+		Map<Long, IngredientSummary> summaries = getRecipeIngredientSummariesUseCase
+				.getOwnIngredientSummaries(me, List.of(one, others, five, 999999L));
+
+		assertThat(summaries).containsOnlyKeys(five, one);
+		assertThat(summaries.get(five)).isEqualTo(new IngredientSummary("닭가슴살 · 청상추 · 계란", 2));
+		assertThat(summaries.get(one)).isEqualTo(new IngredientSummary("양파", 0));
 	}
 }

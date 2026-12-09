@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -111,7 +112,7 @@ class MealPlanAbandonedJobServiceTest extends IntegrationTestSupport {
 		MealPlanGenerationJob lateJob = new MealPlanGenerationJob(planId, userId, 5, false, accepted,
 				accepted.plusSeconds(120));
 
-		resultWriter.complete(lateJob, List.of(), 1, 0, List.of(), List.of());
+		resultWriter.complete(lateJob, List.of(), 1, 0, List.of(), UnaryOperator.identity());
 
 		assertThat(planStatus(planId)).isEqualTo("FAILED");
 		assertThat(count("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'MEAL_PLAN_COMPLETED'",

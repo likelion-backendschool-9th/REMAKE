@@ -19,6 +19,7 @@ import { clearCustomBasket, readCustomBasket, setCustomBasket } from "@/lib/cust
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { formatDDay } from "@/lib/format";
+import { pushForward } from "@/lib/nav-transition";
 import { useIngredientsQuery } from "@/lib/queries/ingredients";
 import {
   useExcludedIngredientsQuery,
@@ -151,7 +152,7 @@ export function CustomRecipeContainer({
   if (shouldFetch && (profileQuery.isError || ingredientsQuery.isError)) {
     return (
       <>
-        <SubHeader title="커스텀 레시피" />
+        <SubHeader title="커스텀 레시피" backHref="/user/recipe/saved-recipes" />
         <main className={styles.main}>
           <ResultState
             variant="error"
@@ -176,7 +177,7 @@ export function CustomRecipeContainer({
 
   return (
     <>
-      <SubHeader title="커스텀 레시피" />
+      <SubHeader title="커스텀 레시피" backHref="/user/recipe/saved-recipes" />
       <main className={styles.main} aria-busy="true">
         <Skeleton width="100%" height="34rem" radius="0.75rem" />
       </main>
@@ -307,7 +308,7 @@ function CustomRecipeForm({
           markRecipeQuotaNotice(data.id);
           // 담아 둔 재료로 레시피를 만들었으니 바구니를 비운다
           clearCustomBasket();
-          router.push(recipeResultPath(data.id));
+          pushForward(router, recipeResultPath(data.id));
         },
         onError: (error) => {
           if (!mountedRef.current || attemptRef.current !== attempt) return;
@@ -413,7 +414,7 @@ function CustomRecipeForm({
 
       {/* 생성 중·실패 화면에서도 입력값이 남도록 폼은 지우지 않고 숨긴다 */}
       <div hidden={showStatus} className={styles.form}>
-        <SubHeader title="커스텀 레시피" />
+        <SubHeader title="커스텀 레시피" backHref="/user/recipe/saved-recipes" />
         <main className={styles.main}>
           <div className={styles.card}>
             <SettingRow

@@ -21,6 +21,7 @@ import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { type ClientEventProperties, track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
 import { reloadOnImportError } from "@/lib/lazy-import";
+import { pushBack, pushForward, replaceBack } from "@/lib/nav-transition";
 import { CART_REMOVED_TOAST } from "@/lib/queries/cart";
 import { useProfileQuery } from "@/lib/queries/profile";
 import { recipeKeys, useRecipeDetailQuery, useUnsaveRecipeMutation } from "@/lib/queries/recipes";
@@ -199,11 +200,11 @@ export function RecipeDetailContainer({
     if (!effectiveRecipe) return;
     if (action === "SHARE") {
       reader.stop();
-      router.push(`${SHARED_RECIPES_PATH}/new?recipeId=${effectiveRecipe.id}`);
+      pushForward(router, `${SHARED_RECIPES_PATH}/new?recipeId=${effectiveRecipe.id}`);
       return;
     }
     if (!live) {
-      router.push(RECIPE_HOME_PATH);
+      pushBack(router, RECIPE_HOME_PATH);
       return;
     }
     if (unsaveMutation.isPending) return;
@@ -220,14 +221,14 @@ export function RecipeDetailContainer({
             "success",
             RECIPE_HOME_PATH,
           );
-          router.replace(RECIPE_HOME_PATH);
+          replaceBack(router, RECIPE_HOME_PATH);
         },
         onError: (error) => {
           if (isApiError(error) && error.code === "SAVED_RECIPE_NOT_FOUND") {
             // 이미 저장 목록에서 빠진 상태(멱등)라 성공과 같이 기록하고 목록으로 돌아간다
             reader.stop();
             track("recipe_unsaved", { save_source: "own" });
-            if (mountedRef.current) router.replace(RECIPE_HOME_PATH);
+            if (mountedRef.current) replaceBack(router, RECIPE_HOME_PATH);
             return;
           }
           if (!mountedRef.current) return;
@@ -235,7 +236,7 @@ export function RecipeDetailContainer({
           toast.show(getErrorMessage(error));
           if (isApiError(error) && error.code === "RECIPE_NOT_FOUND") {
             reader.stop();
-            router.replace(RECIPE_HOME_PATH);
+            replaceBack(router, RECIPE_HOME_PATH);
           }
         },
       },
@@ -251,7 +252,7 @@ export function RecipeDetailContainer({
   if (live && !recipe && (isInvalidId || detailQuery.isError)) {
     return (
       <>
-        <SubHeader onBack={() => router.push(RECIPE_HOME_PATH)} />
+        <SubHeader backHref={RECIPE_HOME_PATH} />
         <main className={styles.state}>
           <ResultState
             variant="error"
@@ -266,7 +267,7 @@ export function RecipeDetailContainer({
                 {!isInvalidId && !isNotFoundError && (
                   <Button onClick={() => void detailQuery.refetch()}>다시 시도</Button>
                 )}
-                <TextButton tone="neutral" onClick={() => router.push(RECIPE_HOME_PATH)}>
+                <TextButton tone="neutral" onClick={() => pushBack(router, RECIPE_HOME_PATH)}>
                   레시피 홈으로
                 </TextButton>
               </div>
@@ -322,7 +323,7 @@ export function RecipeDetailContainer({
             onClick={() => {
               if (!cookHref) return;
               reader.stop();
-              router.push(cookHref);
+              pushForward(router, cookHref);
             }}
           >
             요리 완료

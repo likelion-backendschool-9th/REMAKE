@@ -10,6 +10,7 @@ import type { AllergenCode } from "@/lib/allergens";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
+import { replaceBack } from "@/lib/nav-transition";
 import { SETTINGS_HREF } from "@/lib/navigation";
 import {
   useExcludedIngredientsQuery,
@@ -102,7 +103,7 @@ function ExcludedIngredientsForm({
         onSuccess: () => {
           track("excluded_ingredients_updated", { excluded_count: allergenCodes.length });
           resetAfterLeave();
-          router.replace(SETTINGS_HREF);
+          replaceBack(router, SETTINGS_HREF);
         },
         onError: (error) => {
           trackErrorShown(error);

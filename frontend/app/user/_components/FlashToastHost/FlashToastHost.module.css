@@ -10,4 +10,6 @@
   margin: 0 auto;
   padding: 0 var(--layout-gutter);
   pointer-events: none;
+  /* 페이지 푸시 전환 때 flash 토스트 층은 밀리지 않게(#390) */
+  view-transition-name: toast-layer;
 }

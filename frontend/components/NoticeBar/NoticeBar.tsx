@@ -6,6 +6,7 @@ import Link from "next/link";
 import { CountBadge } from "@/components/CountBadge/CountBadge";
 import { cx } from "@/lib/cx";
 import { track } from "@/lib/events";
+import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 
 import styles from "./NoticeBar.module.css";
 
@@ -70,6 +71,9 @@ export function NoticeBar({
   const paused = hoverOrFocus || tabHidden;
   const index = rotate ? tick % lines.length : 0;
   const shown = lines[index] ?? message;
+  // 화면 이동으로 헤더가 다시 마운트될 때 첫 페인트에 slideIn이 돌면 알림 띠가 깜박인다.
+  // 순환으로 tick이 올라간 뒤에만 입장을 쓴다(#390 / PR #720)
+  const animateEnter = rotate && tick > 0;
 
   useEffect(() => {
     if (!rotate || paused) return;
@@ -88,6 +92,7 @@ export function NoticeBar({
       href={href}
       className={cx(styles.bar, className)}
       aria-label={accessibleName}
+      transitionTypes={[...TRANSITION_FORWARD]}
       onClick={() => track("notification_banner_clicked", { unread_count: unreadCount })}
       onMouseEnter={() => setHoverOrFocus(true)}
       onMouseLeave={() => setHoverOrFocus(false)}
@@ -98,7 +103,7 @@ export function NoticeBar({
       <span className={styles.viewport} aria-hidden="true">
         <span
           key={`${index}-${shown}`}
-          className={cx(styles.message, rotate && styles.slideIn)}
+          className={cx(styles.message, animateEnter && styles.slideIn)}
           data-empty={isEmpty || undefined}
         >
           {shown}

@@ -20,6 +20,7 @@ import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
+import { replaceTab } from "@/lib/nav-transition";
 import { useRecipeDetailQuery } from "@/lib/queries/recipes";
 import { usePublishSharedRecipeMutation } from "@/lib/queries/shared-recipes";
 
@@ -190,7 +191,7 @@ export function ShareRecipeContainer({
     requestLock.current = true;
     try {
       const result = await mutation.mutateAsync({ recipeId, title, image });
-      if (mounted.current) router.replace(sharedRecipePath(result.id));
+      if (mounted.current) replaceTab(router, sharedRecipePath(result.id));
     } catch (error) {
       if (mounted.current) showError(error);
     } finally {
@@ -200,7 +201,7 @@ export function ShareRecipeContainer({
 
   return (
     <>
-      <SubHeader title="레시피 공유하기" />
+      <SubHeader title="레시피 공유하기" backHref="/user/recipe/saved-recipes" />
       <main
         className={styles.main}
         aria-busy={mutation.isPending || isProcessingPhoto || (!recipe && !hasError) || undefined}

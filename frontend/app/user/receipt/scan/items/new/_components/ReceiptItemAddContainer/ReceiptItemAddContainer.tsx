@@ -12,6 +12,7 @@ import {
 } from "@/components/IngredientForm/IngredientForm";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { EMPTY_DRAFT, type IngredientDraft, isDraftComplete } from "@/lib/ingredient-form";
+import { replaceBack } from "@/lib/nav-transition";
 import { useIngredientImageResolver, useIngredientUnitResolver } from "@/lib/queries/ingredients";
 
 import { draftToScanItem, RECEIPT_TEXT_SHEET_COPY, SCAN_RESULT_PATH } from "../../../../_lib/scan";
@@ -58,7 +59,7 @@ export function ReceiptItemAddContainer({
       const imageUrl = await resolveImage(item.name, item.categoryCode);
       context?.addItem({ ...item, imageUrl });
     }
-    router.replace(SCAN_RESULT_PATH);
+    replaceBack(router, SCAN_RESULT_PATH);
   };
 
   return (
