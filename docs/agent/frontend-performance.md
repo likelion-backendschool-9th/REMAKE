@@ -179,7 +179,7 @@ Cache with `staleTime` tiers instead. They are the `STALE_TIME` constants in `li
 | --- | --- | --- | --- |
 | 1. Static | Rarely changes, same for everyone | `STALE_TIME.static` (10 min). Invalidate where it changes | Ingredient unit dictionary |
 | 2. Periodic | Shared data that changes on a schedule | `STALE_TIME.periodic` (5 min) | Weekly top recipes |
-| 3. Realtime | Personal data that must be fresh on every open, or an order the server freezes | `STALE_TIME.realtime` (0), often with `gcTime: 0` | Notification list, discarded items, shared recipe detail, ranking |
+| 3. Realtime | Personal data that must be fresh on every open, or an order the server freezes | `STALE_TIME.realtime` (0), often with `gcTime: 0`; ranking uses the default 5-minute `gcTime` (#742) | Notification list, discarded items, shared recipe detail, ranking (#742 exception) |
 | 3. Realtime (short) | Changes often, but two parts of one screen read it | `STALE_TIME.short` (30 s) | Meal-plan calendar |
 | 4. Default | Other personal data, search and filter lists | `STALE_TIME.default` (60 s, the QueryClient default). Put every condition in the queryKey | Fridge, cart, saved recipes, receipts |
 
@@ -190,7 +190,7 @@ Rules:
 - Use `gcTime: 0` in two cases:
   - Lists that must restart from page 0 when reopened (notifications).
   - Details that must not show an earlier success (shared recipe detail).
-- Ranking exception (#742): keep inactive pages for the QueryClient default 5-minute garbage-collection window so a detail round trip preserves loaded rows and Next scroll restoration. Keep `staleTime: 0`, normal revalidation, and removal of known inaccessible posts. Search/sort conditions stay in separate query keys.
+- Ranking exception (#742): keep inactive pages for the QueryClient default 5-minute garbage-collection window so a detail round trip or re-entry from recipe home reuses loaded rows (user decision 2026-12-09). A detail round trip also supports Next scroll restoration; re-entry from home does not guarantee the same scroll position. Start from the first page after cache collection or a full reload. Keep `staleTime: 0`, normal revalidation, and removal of known inaccessible posts. Search/sort conditions stay in separate query keys.
 - Keep personal data only in the in-memory QueryClient. No `localStorage` or IndexedDB persistence, and no service-worker caching.
 - Moving a query to another tier is a policy change. Write the reason in the commit body and in the query's comment.
 
