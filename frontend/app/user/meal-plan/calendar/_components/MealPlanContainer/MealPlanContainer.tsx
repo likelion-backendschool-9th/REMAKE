@@ -285,14 +285,15 @@ function LiveMealPlan({
   }
   // 식단표를 한 번도 만들지 않았으면 빈 화면(피그마 p5-빈 리스트). 응답 전이라도 이 기기에서 마지막으로 본 값이 "없음"이면
   // 빈 화면을 먼저 그린다(알림 진입은 식단표가 있으니 제외). 응답 전후 모두 같은 자리의 같은 컴포넌트라 응답이 와도 다시 그리지 않아
-  // 그림이 올라오는 움직임도 한 번만 보인다
+  // 그림이 올라오는 움직임도 한 번만 보인다. 한 번이라도 받지 못했으면(다시 시도 중) 미리 그리지 않는다. 다시 받는 동안
+  // 상태가 pending으로 돌아가 에러 화면 → 빈 화면 → 에러 화면으로 오가지 않게 한다(PR #705 리뷰)
   const isEmpty = current.data
     ? !current.data.hasAnyMealPlan
-    : focus === null && presenceHint === false;
+    : focus === null && presenceHint === false && current.errorUpdateCount === 0;
   if (isEmpty) {
     return (
       <MealPlanEmpty
-        remaining={quota.data?.mealPlan.remaining ?? 0}
+        remaining={quota.data?.mealPlan.remaining}
         onCreate={() => router.push(MEAL_PLAN_SETUP_PATH)}
       />
     );
@@ -321,9 +322,16 @@ function LiveMealPlan({
 /**
  * 식단표를 한 번도 만들지 않았을 때(피그마 p5-빈 리스트 5782-4702): 문구, 그 아래 식단표 그림, 아래 "식단표 만들기".
  * 화면에 들어오면 그림이 아래에서 위로 스르륵 올라온다. 그림을 다 받은 뒤에 움직여서 느린 네트워크에서도 올라오는 모습이 보인다.
- * 남은 횟수(API 27)를 받기 전에는 0회로 보이고 버튼을 꺼 둔다(MealPlanBody와 같음)
+ * 남은 횟수(API 27)를 받기 전에는 숫자를 비워 두고 버튼은 켜 둔다. 0회가 확인됐을 때만 끈다(PR #705 리뷰).
+ * 횟수가 없는데 받기 전에 눌렀으면 생성 화면이 다시 확인한다
  */
-function MealPlanEmpty({ remaining, onCreate }: { remaining: number; onCreate: () => void }) {
+function MealPlanEmpty({
+  remaining,
+  onCreate,
+}: {
+  remaining: number | undefined;
+  onCreate: () => void;
+}) {
   const [isImageLoaded, setIsImageLoaded] = useState(false);
   return (
     <>
