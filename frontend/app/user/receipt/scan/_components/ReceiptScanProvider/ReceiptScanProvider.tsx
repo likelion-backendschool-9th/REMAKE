@@ -1,7 +1,9 @@
 "use client";
 
-import { type ReactNode, useCallback, useEffect, useReducer, useRef } from "react";
+import { type ReactNode, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+
+import { useQueryClient } from "@tanstack/react-query";
 
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
@@ -10,13 +12,20 @@ import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
 import { UNIT_CHANGED_REENTER_MESSAGE } from "@/lib/ingredient-form";
 import { pushForward, replaceBack } from "@/lib/nav-transition";
-import { useFreshIngredientUnitResolver } from "@/lib/queries/ingredients";
+import {
+  fetchIngredientCategories,
+  ingredientKeys,
+  useFreshIngredientUnitResolver,
+} from "@/lib/queries/ingredients";
 
 import { type ReceiptCapture, useScanCapture } from "../../_lib/capture";
 import { useReceiptRegistrationMutation, useReceiptScanMutation } from "../../_lib/queries";
 import { receiptItemFieldError, receiptRegisteredMessage } from "../../_lib/registration";
 import {
   applyScanInfoEdit,
+  applyScanItemEdit,
+  RECEIPT_INFO_UPDATING_MESSAGE,
+  ReceiptExpiryEstimationError,
   type ScanInfoEdit,
   type ScanItem,
   scanItemEditHref,
@@ -62,6 +71,9 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const resolveFreshUnit = useFreshIngredientUnitResolver();
   const submitting = useRef(false);
+  const updatingInfo = useRef(false);
+  const [isUpdatingInfo, setUpdatingInfo] = useState(false);
+  const queryClient = useQueryClient();
   const handlingItemError = useRef(false);
   const [isSubmitting, setSubmitting] = useReducer(
     (_previous: boolean, next: boolean) => next,
@@ -170,7 +182,11 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
         ...current.result,
         items: current.result.items.map((old, position) =>
           position === index
-            ? { ...old, ...item, confirmedUnit: item.unit, requiresQuantityConfirmation: false }
+            ? {
+                ...applyScanItemEdit(old, item),
+                confirmedUnit: item.unit,
+                requiresQuantityConfirmation: false,
+              }
             : old,
         ),
       },
@@ -209,7 +225,12 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
         ...current.result,
         items: [
           ...current.result.items,
-          { ...item, confirmedUnit: item.unit, requiresQuantityConfirmation: false },
+          {
+            ...item,
+            expirationDateOverridden: true,
+            confirmedUnit: item.unit,
+            requiresQuantityConfirmation: false,
+          },
         ],
       },
     };
@@ -218,16 +239,53 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
     setSession(next);
   };
 
-  const editInfo = (info: ScanInfoEdit) => {
+  const editInfo = async (info: ScanInfoEdit) => {
     if (submitting.current || !current) return;
-    const next: Session = { ...current, result: applyScanInfoEdit(current.result, info) };
-    latestSession.current = next;
-    setSession(next);
+    if (updatingInfo.current) {
+      // 버튼 비활성화가 반영되기 전 중복 입력도 안내 없이 버리지 않는다.
+      toast.show(RECEIPT_INFO_UPDATING_MESSAGE);
+      return;
+    }
+    updatingInfo.current = true;
+    setUpdatingInfo(true);
+    try {
+      const shouldRecalculate =
+        "purchasedOn" in info &&
+        info.purchasedOn !== current.result.purchasedOn &&
+        current.result.items.some((item) => item.expirationDateOverridden === false);
+      const categories = shouldRecalculate ? await fetchIngredientCategories(queryClient) : [];
+      // 참조 데이터 요청 중 화면을 떠났거나 재스캔했다면 지난 결과를 되살리지 않는다.
+      const active = latestSession.current;
+      if (!active || active.capture !== current.capture) return;
+      const next: Session = {
+        ...active,
+        result: applyScanInfoEdit(active.result, info, categories),
+      };
+      latestSession.current = next;
+      setSession(next);
+    } catch (error) {
+      if (error instanceof ReceiptExpiryEstimationError) {
+        // 불완전한 기준 데이터가 캐시돼도 다음 입력에서는 서버에 다시 확인한다.
+        await queryClient.invalidateQueries({ queryKey: ingredientKeys.categories(), exact: true });
+        trackErrorShown(error);
+        toast.show(error.message);
+      } else showError(error);
+    } finally {
+      updatingInfo.current = false;
+      setUpdatingInfo(false);
+    }
   };
 
   const register = () => {
     const start = editableStart.current;
-    if (!current || !payload || submitting.current || start?.capture !== current.capture) return;
+    if (
+      !current ||
+      !payload ||
+      submitting.current ||
+      updatingInfo.current ||
+      start?.capture !== current.capture
+    )
+      return;
     submitting.current = true;
     setSubmitting(true);
     registrationMutation.mutate(
@@ -328,7 +386,7 @@ export function ReceiptScanProvider({ children }: { children: ReactNode }) {
                 addedItemCount: current.originalIndices.filter((index) => index === null).length,
               }
             : null,
-        isSubmitting,
+        isSubmitting: isSubmitting || isUpdatingInfo,
         register,
         editItem,
         deleteItem,

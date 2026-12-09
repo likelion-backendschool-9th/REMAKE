@@ -15,7 +15,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { ERROR_MESSAGES } from "@/lib/error-messages";
-import { pushForward } from "@/lib/nav-transition";
+import { pushForward, TRANSITION_FORWARD } from "@/lib/nav-transition";
 import { isTestingInThisTab } from "@/lib/test-session";
 
 import { type ReceiptCapture, ReceiptCaptureContext, type ScanMethod } from "../../_lib/capture";
@@ -144,10 +144,15 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
       if (selection.signal.aborted) return;
       setCapture({ image: preparedImage, scanMethod });
       // 앨범에서 고른 사진은 등록하기 화면에서 확인한다(#467). 카메라로 찍은 사진은 바로 결과로 간다.
-      pushForward(
-        router,
-        scanMethod === "upload" ? RECEIPT_REGISTER_PATH : RECEIPT_SCAN_RESULT_PATH,
-      );
+      // 결과(실패) 화면의 "갤러리에서 고르기"는 결과 화면 기록을 등록하기로 바꾼다. push면 등록하기에서 기기 뒤로 가기로
+      // 결과 화면이 다시 열려 확인 없이 분석이 시작된다(PR #715 리뷰)
+      if (scanMethod === "camera") {
+        pushForward(router, RECEIPT_SCAN_RESULT_PATH);
+      } else if (previousPathRef.current === RECEIPT_SCAN_RESULT_PATH) {
+        router.replace(RECEIPT_REGISTER_PATH, { transitionTypes: [...TRANSITION_FORWARD] });
+      } else {
+        pushForward(router, RECEIPT_REGISTER_PATH);
+      }
     } finally {
       if (pendingSelection.current === selection) {
         pendingSelection.current = null;

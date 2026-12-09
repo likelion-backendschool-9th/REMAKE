@@ -33,7 +33,7 @@ public class UserProfileController {
 		return ProfileResponse.from(getProfileUseCase.getProfile(userId));
 	}
 
-	@Operation(summary = "프로필 부분 수정", description = "가구원 수·레시피 재료 보충·알림 받기 중 보낸 값만 바꾼다.")
+	@Operation(summary = "프로필 부분 수정", description = "가구원 수·레시피 재료 보충 중 보낸 값만 바꾼다.")
 	@PatchMapping
 	public ProfileResponse updateProfile(@LoginUserId Long userId, @Valid @RequestBody UpdateProfileRequest request) {
 		return ProfileResponse.from(updateProfileUseCase.updateProfile(request.toCommand(userId)));

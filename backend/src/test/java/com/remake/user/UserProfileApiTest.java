@@ -39,7 +39,7 @@ class UserProfileApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.householdSize").doesNotExist())
 				.andExpect(jsonPath("$.excludedIngredientCount").value(0))
 				.andExpect(jsonPath("$.recipeSupplementEnabled").value(false))
-				.andExpect(jsonPath("$.notificationEnabled").value(true))
+				.andExpect(jsonPath("$.notificationEnabled").doesNotExist())
 				.andExpect(jsonPath("$.onboardingCompleted").value(false));
 
 		mockMvc.perform(asMe(put("/api/v1/user/onboarding"))
@@ -191,14 +191,17 @@ class UserProfileApiTest extends IntegrationTestSupport {
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
 
-		// 정수와 null(보내지 않은 것과 같음)은 지금처럼 받는다
+		// 정수와 null(보내지 않은 것과 같음)은 지금처럼 받는다. 없앤 notificationEnabled(PR #702 리뷰)는 모르는 필드로 무시한다
 		mockMvc.perform(asMe(patch("/api/v1/user/profile"))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
 								{ "householdSize": null, "notificationEnabled": false }
 								"""))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.householdSize").value(2));
+				.andExpect(jsonPath("$.householdSize").value(2))
+				.andExpect(jsonPath("$.notificationEnabled").doesNotExist());
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT notification_enabled FROM users WHERE id = ?", Boolean.class, me)).isTrue();
 		mockMvc.perform(asMe(patch("/api/v1/user/profile"))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -225,8 +228,7 @@ class UserProfileApiTest extends IntegrationTestSupport {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.role").value("USER"))
 				.andExpect(jsonPath("$.householdSize").value(2))
-				.andExpect(jsonPath("$.recipeSupplementEnabled").value(true))
-				.andExpect(jsonPath("$.notificationEnabled").value(true));
+				.andExpect(jsonPath("$.recipeSupplementEnabled").value(true));
 
 		mockMvc.perform(asMe(put("/api/v1/user/excluded-ingredients"))
 						.contentType(MediaType.APPLICATION_JSON)
@@ -260,10 +262,10 @@ class UserProfileApiTest extends IntegrationTestSupport {
 		mockMvc.perform(asMe(patch("/api/v1/user/profile"))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
-								{ "notificationEnabled": false }
+								{ "recipeSupplementEnabled": true }
 								"""))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.role").value("ADMIN"))
-				.andExpect(jsonPath("$.notificationEnabled").value(false));
+				.andExpect(jsonPath("$.recipeSupplementEnabled").value(true));
 	}
 }

@@ -1,0 +1,94 @@
+/* 피그마 About us(6602:7254): 흰 바탕, 본문 여백 위 8·옆 16, 묶음 간격 space/30.
+   아래는 고정 영역(BottomBar)이 알려 준 높이 + 40. 알리기 전에는 버튼 53 + 여백 12·24 */
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-30);
+  padding: var(--space-8) var(--layout-gutter)
+    calc(var(--bottom-bar-height, calc(5.5625rem + env(safe-area-inset-bottom))) + 2.5rem);
+  background: var(--color-bg-surface);
+}
+
+/* 오픈 그래프 이미지(1200×630)를 폭에 맞춰 줄인다. radius/lg */
+.hero {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1200 / 630;
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-subtle);
+}
+
+.heroImage {
+  object-fit: cover;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+/* 묶음 제목: Remake/header, text/strong. 팀원 수는 text/primary */
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  color: var(--color-text-strong);
+  font: var(--font-header);
+}
+
+.count {
+  color: var(--color-text-primary);
+}
+
+.description {
+  color: var(--color-text-body);
+  font: var(--font-content-regular);
+}
+
+/* 주요 기능: bg/primary-subtle, radius/lg, 여백 16, 줄 간격 12. 체크 20은 text/primary */
+.features {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-primary-subtle);
+  list-style: none;
+}
+
+.feature {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  color: var(--color-text-body);
+  font: var(--font-content);
+}
+
+.check {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-text-primary);
+}
+
+.members {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: 0;
+  list-style: none;
+}
+
+/* 화면에는 안 보이고 스크린 리더만 읽는 문구("7명") */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -5,8 +5,7 @@ public interface UpdateProfileUseCase {
 	record Command(
 			Long userId,
 			Integer householdSize,
-			Boolean recipeSupplementEnabled,
-			Boolean notificationEnabled) {
+			Boolean recipeSupplementEnabled) {
 	}
 
 	GetProfileUseCase.Profile updateProfile(Command command);

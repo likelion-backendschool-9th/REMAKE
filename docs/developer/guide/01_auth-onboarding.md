@@ -4,7 +4,7 @@
 
 ## 범위
 
-스플래시, 소셜 로그인(카카오·네이버·구글), 온보딩(가구원 수 → 제외 재료), 설정(가구원 수·알레르기·재료 보충·알림 받기·로그아웃·계정 삭제), 토큰 발급·재발급, 구독(토스페이먼츠 카드 자동결제). 이벤트 수집 모듈과 수집 API도 이 담당이에요([08](08_event-tracking.md)).
+스플래시, 소셜 로그인(카카오·네이버·구글), 온보딩(가구원 수 → 제외 재료), 설정(가구원 수·알레르기·재료 보충·로그아웃·계정 삭제), 토큰 발급·재발급, 구독(토스페이먼츠 카드 자동결제). 이벤트 수집 모듈과 수집 API도 이 담당이에요([08](08_event-tracking.md)).
 
 ## 화면
 
@@ -44,7 +44,7 @@
 | 가구원 수 | 1~50명 숫자만. 입력 전 버튼 비활성. "정확한 인원수에 따라 레시피의 정확도가 올라가요" | 확정 |
 | 가구원 수 쓰임 | 빠른 레시피 인원은 가구원 수 | 확정 |
 | 설정 수정 | 가구원 수·제외 재료·토글 2개는 설정에서 언제든 바꿈. 바꾼 값은 이후 생성에 반영 | 확정 |
-| 설정 화면 | 계정 카드(로그인 제공자·가구원·알레르기 개수), 프리미엄 이용권, 가구원 수, 알레르기 관리, 재료 보충 토글, 알림 받기 토글, 로그아웃, 계정 삭제 | 확정(피그마) |
+| 설정 화면 | 계정 카드(로그인 제공자·가구원·알레르기 개수), 프리미엄 이용권, 가구원 수, 알레르기 관리, 재료 보충 토글, 로그아웃, 계정 삭제. 알림 받기 토글은 피그마 12/8에서 빠졌고 설정 자체를 없앰(PR #702 리뷰, 12/9) | 확정(피그마) |
 | 건강 상태 | 질환 등 건강 정보는 받지 않음 | 확정 |
 | 로그인 실패 | 소셜 인증 실패는 OAUTH_FAILED(401), 공통 토스트. 사용자가 취소한 것은 실패로 세지 않음 | 확정 |
 | 계정 연결 | 제공자를 바꿔 로그인하면 다른 계정(자동 합치기 없음) | 제안 |
@@ -82,8 +82,8 @@
 | 2 | POST | `/public/auth/refresh` | 리프레시 쿠키로 액세스 쿠키 재발급 | `본문 없음(리프레시 쿠키)` | `204` | refresh_tokens |
 | 3 | POST | `/user/auth/logout` | 리프레시 토큰 행 삭제 + 두 쿠키 삭제 | `본문 없음` | `204` | refresh_tokens |
 | 4 | PUT | `/user/onboarding` | 온보딩 저장. p1.2 완료 때 두 화면 값을 한 번에 보냄. 알레르기는 0개여도 됨(11/21 결정) | `{ householdSize(1~50), allergenCodes: [] }` | `204` | users, user_excluded_ingredients |
-| 5 | GET | `/user/profile` | 설정 화면 값 한 번에. `role`(USER/ADMIN)로 프론트가 어드민 진입을 판단(11/26) | `-` | `200 { provider, role, plan, householdSize, excludedIngredientCount, recipeSupplementEnabled, notificationEnabled, lastMealPurpose, onboardingCompleted }` | users, user_excluded_ingredients |
-| 6 | PATCH | `/user/profile` | 가구원 수·레시피 재료 보충·알림 받기 중 바꾼 것만 보냄 | `{ householdSize?(1~50), recipeSupplementEnabled?, notificationEnabled? }` | `200 (GET /user/profile과 같은 모양)` | users |
+| 5 | GET | `/user/profile` | 설정 화면 값 한 번에. `role`(USER/ADMIN)로 프론트가 어드민 진입을 판단(11/26) | `-` | `200 { provider, role, plan, householdSize, excludedIngredientCount, recipeSupplementEnabled, lastMealPurpose, onboardingCompleted }` | users, user_excluded_ingredients |
+| 6 | PATCH | `/user/profile` | 가구원 수·레시피 재료 보충 중 바꾼 것만 보냄. 예전 화면이 보내는 `notificationEnabled`는 무시 | `{ householdSize?(1~50), recipeSupplementEnabled? }` | `200 (GET /user/profile과 같은 모양)` | users |
 | 7 | GET | `/user/excluded-ingredients` | 내가 고른 제외 재료 코드 | `-` | `200 { allergenCodes: [] }` | user_excluded_ingredients |
 | 8 | PUT | `/user/excluded-ingredients` | 제외 재료를 통째로 바꿈. 0개여도 저장(11/22 답: 설정에서도 완료 버튼 활성) | `{ allergenCodes: [] (0개 가능) }` | `200 { allergenCodes }` | user_excluded_ingredients |
 | 9 | POST | `/user/account/deletion-code` | 카카오·구글 회원의 이메일로 인증번호 6자리 발송(5분 유효). 재전송도 같은 API | `본문 없음` | `201 { expiresAt }` | account_deletion_requests |
@@ -143,7 +143,7 @@
 | E11 | `signup_completed` | 처음 로그인해 계정이 만들어졌을 때(가입) | provider | BE | P0 | 1 소셜 로그인 |
 | E12 | `onboarding_step_completed` | 온보딩 한 단계에서 다음·완료를 눌렀을 때 | onboarding_step | FE | P0 | 56 POST /user/events(프론트 전송) |
 | E13 | `onboarding_completed` | 온보딩 값이 저장됐을 때 | excluded_count | BE | P0 | 4 온보딩 저장 |
-| E14 | `setting_changed` | 설정 값을 바꿔 저장했을 때(가구원 수·레시피 재료 보충·알림 받기) | setting_key, new_value_bool | FE | P1 | 56 POST /user/events(프론트 전송) |
+| E14 | `setting_changed` | 설정 값을 바꿔 저장했을 때(가구원 수·레시피 재료 보충) | setting_key, new_value_bool | FE | P1 | 56 POST /user/events(프론트 전송) |
 | E15 | `excluded_ingredients_updated` | 설정에서 제외 재료(알레르기)를 저장했을 때 | excluded_count | FE | P1 | 56 POST /user/events(프론트 전송) |
 | E16 | `logout_confirmed` | 로그아웃 모달에서 로그아웃을 눌렀을 때 | 공통 속성만 | FE | P1 | 56 POST /user/events(프론트 전송) |
 | E17 | `account_deletion_requested` | 계정 삭제 요청이 서버에 도착했을 때(인증번호 확인·재인증 전) | provider, deletion_method | BE | P1 | 10 계정 삭제 |

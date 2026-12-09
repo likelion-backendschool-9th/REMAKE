@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function SubscriptionPage() {
   return (
     <PageTransition>
-      <SubscriptionContainer />
+      <SubscriptionContainer live />
     </PageTransition>
   );
 }

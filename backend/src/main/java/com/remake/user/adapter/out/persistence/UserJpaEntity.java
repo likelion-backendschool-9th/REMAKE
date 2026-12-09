@@ -57,9 +57,6 @@ class UserJpaEntity extends BaseTimeEntity {
 	@Column(name = "recipe_supplement_enabled", nullable = false)
 	private boolean recipeSupplementEnabled;
 
-	@Column(name = "notification_enabled", nullable = false)
-	private boolean notificationEnabled;
-
 	@Column(name = "last_meal_purpose", length = 50)
 	private String lastMealPurpose;
 
@@ -82,13 +79,12 @@ class UserJpaEntity extends BaseTimeEntity {
 		this.householdSize = user.householdSize();
 		this.onboardingCompleted = user.onboardingCompleted();
 		this.recipeSupplementEnabled = user.recipeSupplementEnabled();
-		this.notificationEnabled = user.notificationEnabled();
 		this.lastMealPurpose = user.lastMealPurpose();
 		this.deletedAt = user.deletedAt();
 	}
 
 	User toDomain() {
 		return new User(id, provider, providerUserId, email, role, plan, householdSize, onboardingCompleted,
-				recipeSupplementEnabled, notificationEnabled, lastMealPurpose, deletedAt, getCreatedAt());
+				recipeSupplementEnabled, lastMealPurpose, deletedAt, getCreatedAt());
 	}
 }

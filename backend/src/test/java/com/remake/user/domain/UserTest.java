@@ -31,17 +31,16 @@ class UserTest {
 
 		assertThatThrownBy(() -> user.completeOnboarding(0)).isInstanceOf(IllegalArgumentException.class);
 		assertThatThrownBy(() -> user.completeOnboarding(51)).isInstanceOf(IllegalArgumentException.class);
-		assertThatThrownBy(() -> user.updateProfile(0, null, null)).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> user.updateProfile(0, null)).isInstanceOf(IllegalArgumentException.class);
 	}
 
 	@Test
 	void 설정은_보낸_필드만_바꾼다() {
 		User user = User.signUp(AuthProvider.NAVER, "p1", null).withId(1L).completeOnboarding(2);
 
-		User updated = user.updateProfile(null, true, null);
+		User updated = user.updateProfile(null, true);
 
 		assertThat(updated.householdSize()).isEqualTo(2);
 		assertThat(updated.recipeSupplementEnabled()).isTrue();
-		assertThat(updated.notificationEnabled()).isTrue();
 	}
 }

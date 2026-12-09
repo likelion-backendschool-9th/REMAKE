@@ -129,12 +129,14 @@ function WeeklyTopContent({
                     <span className={styles.srOnly}>{item.rank}위</span>
                   </span>
                 </span>
-                <span className={styles.name}>{item.title}</span>
-                <IngredientSummary
-                  className={styles.ingredients}
-                  summary={item.ingredientSummary}
-                  extraCount={item.extraIngredientCount}
-                />
+                <span className={styles.text}>
+                  <span className={styles.name}>{item.title}</span>
+                  <IngredientSummary
+                    className={styles.ingredients}
+                    summary={item.ingredientSummary}
+                    extraCount={item.extraIngredientCount}
+                  />
+                </span>
               </Link>
             </li>
           ))}
