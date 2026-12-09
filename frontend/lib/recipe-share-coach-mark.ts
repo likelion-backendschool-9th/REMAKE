@@ -1,4 +1,9 @@
 // #703: 대상 판별과 일회성 상태. UI·테스트 로그인 세션·기존 사용 가이드와 독립적이다.
+// COACH_MARK_EVERY_VISIT(lib/coach-mark)이면 본 기록을 보지도 남기지도 않아 상세를 열 때마다 뜬다.
+import { COACH_MARK_EVERY_VISIT } from "./coach-mark";
+
+export { COACH_MARK_EVERY_VISIT };
+
 type Viewer = { userId: number; provider: string };
 
 // #726: 전체 로그인 계정에 적용한다. 기존 이력을 보존하도록 키 버전은 유지한다.
@@ -22,7 +27,9 @@ const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 
 function canPersistUnseen(userId: number): boolean {
-  if (shownInTab.has(userId) || typeof window === "undefined") return false;
+  if (typeof window === "undefined") return false;
+  if (COACH_MARK_EVERY_VISIT) return true;
+  if (shownInTab.has(userId)) return false;
   try {
     return window.localStorage.getItem(recipeShareCoachStorageKey(userId)) === null;
   } catch {
@@ -65,6 +72,11 @@ export function releaseRecipeShareCoach(token: symbol) {
 /** 실제 배치·그리기를 확인한 뒤 기록한다. 저장 실패 시에도 같은 탭에서는 반복하지 않는다. */
 export function markRecipeShareCoachDisplayed(request: Request, token: symbol): boolean {
   if (pending !== request || owner !== token) return false;
+  if (COACH_MARK_EVERY_VISIT) {
+    pending = null;
+    notify();
+    return true;
+  }
   shownInTab.add(request.userId);
   try {
     window.localStorage.setItem(recipeShareCoachStorageKey(request.userId), "shown");
