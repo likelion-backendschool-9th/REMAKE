@@ -10,6 +10,13 @@
   height: 3.5rem;
   padding: 0 var(--space-6);
   background: var(--color-bg-surface);
+  /* 페이지 푸시 전환 때 서브 헤더는 밀리지 않게(#390) */
+  view-transition-name: sub-header;
+}
+
+/* 드로워 등 화면 위 레이어 — 같은 이름이 두 개면 그 이동의 전환이 건너뛰어짐 */
+.headerPlain {
+  view-transition-name: none;
 }
 
 .title {

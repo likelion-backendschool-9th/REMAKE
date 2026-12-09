@@ -25,6 +25,7 @@ import {
   toDraft,
 } from "@/lib/ingredient-form";
 import { getIngredientImage } from "@/lib/ingredients";
+import { replaceBack } from "@/lib/nav-transition";
 import { useIngredientImageResolver, useIngredientUnitResolver } from "@/lib/queries/ingredients";
 
 import {
@@ -118,14 +119,14 @@ function ReceiptItemEditBody({
         next.name === item.name ? item.imageUrl : await resolveImage(next.name, next.categoryCode);
       context?.editItem(index, { ...next, imageUrl });
     }
-    router.replace(SCAN_RESULT_PATH);
+    replaceBack(router, SCAN_RESULT_PATH);
   };
 
   const handleDelete = () => {
     // 다른 화면으로 가기 전에 먼저 닫는다(blueprint §7.1)
     setIsDeleteOpen(false);
     if (live) context?.deleteItem(index);
-    router.replace(SCAN_RESULT_PATH);
+    replaceBack(router, SCAN_RESULT_PATH);
   };
 
   return (

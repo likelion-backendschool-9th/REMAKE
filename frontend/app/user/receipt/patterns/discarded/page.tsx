@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
+
 import { DiscardedContainer } from "./_components/DiscardedContainer/DiscardedContainer";
 
 export const metadata: Metadata = {
@@ -13,9 +15,11 @@ type DiscardedPageProps = { searchParams: Promise<{ month?: string | string[] }>
 /** p3.4.1 이번 달 버린 식재료. cacheComponents에서는 searchParams를 Suspense 안에서 읽는다(불러오는 중 모양이 fallback) */
 export default function DiscardedPage({ searchParams }: DiscardedPageProps) {
   return (
-    <Suspense fallback={<DiscardedContainer live />}>
-      <DiscardedContent searchParams={searchParams} />
-    </Suspense>
+    <PageTransition>
+      <Suspense fallback={<DiscardedContainer live />}>
+        <DiscardedContent searchParams={searchParams} />
+      </Suspense>
+    </PageTransition>
   );
 }
 

@@ -16,6 +16,7 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track } from "@/lib/events";
 import { formatFullDate, formatWon } from "@/lib/format";
 import { formatAmount, getIngredientImage, getStorage } from "@/lib/ingredients";
+import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 import { useExpenseDailyItemsQuery, useExpensePatternQuery } from "@/lib/queries/expenses";
 
 import {
@@ -64,7 +65,7 @@ export function PatternsContainer({
 
   return (
     <>
-      <SubHeader title="나의 소비" />
+      <SubHeader title="나의 소비" backHref="/user/receipt/receipts" />
       {today ? (
         <PatternsBody live={live} pattern={pattern} dayItems={dayItems} today={today} />
       ) : (
@@ -157,7 +158,11 @@ function PatternsBody({
         <section className={styles.summary} aria-label={`${monthNumber}월 소비`}>
           <div className={styles.summaryText}>
             {/* 버린 식비를 누르면 이번 달 버린 식재료(p3.4.1). 누를 수 있어 파랑(blueprint §6) */}
-            <Link href={`${DISCARDED_PATH}?month=${month}`} className={styles.discarded}>
+            <Link
+              href={`${DISCARDED_PATH}?month=${month}`}
+              className={styles.discarded}
+              transitionTypes={[...TRANSITION_FORWARD]}
+            >
               {monthNumber}월 버린 식비 {formatWon(data.discardedAmount)}
             </Link>
             <p className={styles.total}>{formatWon(data.totalAmount)} 지출</p>

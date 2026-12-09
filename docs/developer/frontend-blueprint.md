@@ -21,26 +21,26 @@
 
 ## 2. 기술 스택
 
-| 영역            | 기술                                                                             | 쓰는 이유                                                                                                                                                                                               |
-| --------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 프레임워크      | Next.js (App Router) + TypeScript                                                | 라우트별 화면 분리, 화면만 담당                                                                                                                                                                         |
-| 패키지 매니저   | pnpm                                                                             | 빠른 설치, lockfile로 7명 의존성 버전 통일                                                                                                                                                              |
-| 스타일          | CSS Modules + CSS 변수                                                           | 별도 라이브러리 없이 컴포넌트 단위 스타일, 디자인 토큰 공유                                                                                                                                             |
-| 서버 데이터     | TanStack Query                                                                   | 서버 데이터 캐싱·다시 불러오기                                                                                                                                                                          |
-| 클라이언트 상태 | Zustand                                                                          | 로그인 정보 등 최소한만                                                                                                                                                                                 |
-| URL 상태        | nuqs                                                                             | 필터·탭·정렬·월 선택을 URL에 저장                                                                                                                                                                       |
-| API 연동        | openapi-typescript + openapi-fetch                                               | Spring OpenAPI에서 타입 자동 생성, 타입 안전한 호출                                                                                                                                                     |
-| 폼              | React Hook Form + Zod                                                            | 온보딩, 커스텀 레시피 입력, 재료 수정 검증                                                                                                                                                              |
-| 날짜            | dayjs                                                                            | 날짜 표시, 식단표 달력                                                                                                                                                                                  |
-| 아이콘          | @solar-icons/react (Solar)                                                       | 트리 셰이킹되는 React 컴포넌트, 오프라인에서도 동작                                                                                                                                                     |
-| 폰트            | Pretendard(`pretendard` 패키지, dynamic subset) + GmarketSans(`next/font/local`) | Pretendard: 한글 UI 폰트, 화면에 나온 글자 묶음만 받음. 거의 모든 화면이 쓰는 묶음은 미리 받음. GmarketSans: 로고 글자와 전체 화면 실패 안내의 영문 제목, 로고 글자만 남긴 파일                                                      |
-| 스크롤바        | OverlayScrollbars                                                                | 내용 위에 겹쳐 그리는 문서 스크롤바: 자리를 차지하지 않아 시트가 스크롤을 막아도 가운데 화면이 움직이지 않고, 스크롤할 때만 보임. 기본 스크롤바가 겹쳐 그려지는 폰에서는 브라우저 스크롤바를 씀         |
+| 영역            | 기술                                                                             | 쓰는 이유                                                                                                                                                                                                                                                                                                            |
+| --------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 프레임워크      | Next.js (App Router) + TypeScript                                                | 라우트별 화면 분리, 화면만 담당                                                                                                                                                                                                                                                                                      |
+| 패키지 매니저   | pnpm                                                                             | 빠른 설치, lockfile로 7명 의존성 버전 통일                                                                                                                                                                                                                                                                           |
+| 스타일          | CSS Modules + CSS 변수                                                           | 별도 라이브러리 없이 컴포넌트 단위 스타일, 디자인 토큰 공유                                                                                                                                                                                                                                                          |
+| 서버 데이터     | TanStack Query                                                                   | 서버 데이터 캐싱·다시 불러오기                                                                                                                                                                                                                                                                                       |
+| 클라이언트 상태 | Zustand                                                                          | 로그인 정보 등 최소한만                                                                                                                                                                                                                                                                                              |
+| URL 상태        | nuqs                                                                             | 필터·탭·정렬·월 선택을 URL에 저장                                                                                                                                                                                                                                                                                    |
+| API 연동        | openapi-typescript + openapi-fetch                                               | Spring OpenAPI에서 타입 자동 생성, 타입 안전한 호출                                                                                                                                                                                                                                                                  |
+| 폼              | React Hook Form + Zod                                                            | 온보딩, 커스텀 레시피 입력, 재료 수정 검증                                                                                                                                                                                                                                                                           |
+| 날짜            | dayjs                                                                            | 날짜 표시, 식단표 달력                                                                                                                                                                                                                                                                                               |
+| 아이콘          | @solar-icons/react (Solar)                                                       | 트리 셰이킹되는 React 컴포넌트, 오프라인에서도 동작                                                                                                                                                                                                                                                                  |
+| 폰트            | Pretendard(`pretendard` 패키지, dynamic subset) + GmarketSans(`next/font/local`) | Pretendard: 한글 UI 폰트, 화면에 나온 글자 묶음만 받음. 거의 모든 화면이 쓰는 묶음은 미리 받음. GmarketSans: 로고 글자와 전체 화면 실패 안내의 영문 제목, 로고 글자만 남긴 파일                                                                                                                                      |
+| 스크롤바        | OverlayScrollbars                                                                | 내용 위에 겹쳐 그리는 문서 스크롤바: 자리를 차지하지 않아 시트가 스크롤을 막아도 가운데 화면이 움직이지 않고, 스크롤할 때만 보임. 기본 스크롤바가 겹쳐 그려지는 폰에서는 브라우저 스크롤바를 씀                                                                                                                      |
 | 부드러운 스크롤 | Lenis                                                                            | 마우스 휠과 터치 모두 문서 스크롤을 부드럽게 이어 줌(`lib/smooth-scroll.ts`, `syncTouch`). 두 손가락 확대와 확대한 화면 밀기는 기본 동작 그대로, 화면 안 스크롤 상자는 기본 스크롤(`allowNestedScroll`). 화면 전체를 덮는 드로워는 스크롤 상자에 Lenis를 따로 붙임(`OverlayScroll smooth`, `initNestedSmoothScroll`) |
-| PWA             | Serwist                                                                          | 서비스 워커, 오프라인 화면. 알림은 앱 안에서만(기기 푸시 없음)                                                                                                                                          |
-| 스토어 배포     | PWABuilder (TWA)                                                                 | 안드로이드 앱 패키지 생성                                                                                                                                                                               |
-| 웹 배포         | `output: "standalone"` + nginx                                                   | Node 서버를 nginx 뒤에서 실행                                                                                                                                                                           |
-| 코드 품질       | ESLint + Prettier, Husky + lint-staged                                           | 7명 코드 스타일 통일, 커밋 전 자동 검사                                                                                                                                                                 |
-| API 목업        | MSW                                                                              | 백엔드 완성 전 더미 응답으로 화면 개발                                                                                                                                                                  |
+| PWA             | Serwist                                                                          | 서비스 워커, 오프라인 화면. 알림은 앱 안에서만(기기 푸시 없음)                                                                                                                                                                                                                                                       |
+| 스토어 배포     | PWABuilder (TWA)                                                                 | 안드로이드 앱 패키지 생성                                                                                                                                                                                                                                                                                            |
+| 웹 배포         | `output: "standalone"` + nginx                                                   | Node 서버를 nginx 뒤에서 실행                                                                                                                                                                                                                                                                                        |
+| 코드 품질       | ESLint + Prettier, Husky + lint-staged                                           | 7명 코드 스타일 통일, 커밋 전 자동 검사                                                                                                                                                                                                                                                                              |
+| API 목업        | MSW                                                                              | 백엔드 완성 전 더미 응답으로 화면 개발                                                                                                                                                                                                                                                                               |
 
 공유 사진 전처리(#329, 사용자 승인 의존성)는 브라우저 Canvas로 축소·압축하며, 브라우저가 HEIC를 직접 읽지 못할 때만 `heic-to/csp`를 동적으로 불러와요. 처리는 기기 안에서 수행합니다. 결과는 최대 5MiB의 JPEG/PNG/WebP이며 원본 HEIC는 전송하지 않아요. 긴 변 2000px·품질 0.8은 구현 시작값으로, 새로운 서버 제한이 아닙니다. 투명도를 유지하고 작은 이미지는 확대하지 않아요. `heic-to`는 LGPL-3.0으로 배포되므로 패키지의 라이선스를 유지합니다.
 
@@ -143,49 +143,49 @@ components/Button/
 - 온보딩은 첫 로그인 직후 필수입니다. 건너뛰기 버튼은 없습니다. 가구원 수는 입력해야 넘어가고, 알레르기는 0개여도 됩니다.
 - 사용 가이드(코치 마크, 피그마 "추가 화면" > 코치 마크, WBS 라우트 목록에는 없음): 온보딩을 마친 직후(API 4 성공) 냉장고 위에 한 번 뜹니다. 따로 라우트를 두지 않습니다. `AllergiesContainer`가 메모리 신호(`lib/coach-mark.ts`)를 켜고, `app/user/layout.tsx`에 둔 `app/user/_components/CoachMarkHost`가 냉장고(`HOME_PATH`)에 도착하면 `CoachMark`를 엽니다. 닫으면 신호를 지웁니다. 브라우저 저장소에는 남기지 않으므로, 가이드를 보던 중 새로고침하거나 앱을 다시 열면 다시 나오지 않습니다. 순서는 시작 → 냉장고 → 영수증 → 레시피입니다. 좌우로 밀어 넘기고(마우스로 끌기, ← → 키도 됨), 시작 화면은 4초 뒤 냉장고 화면으로 저절로 넘어갑니다(처음 한 번만). 시작 화면의 커서는 2초마다 왼쪽으로 미끄러집니다. 냉장고·영수증·레시피 화면은 보일 때마다 번호 안내가 번호 순서대로 아래에서 올라오고, 1.8초 안에 모두 올라옵니다. 오른쪽 위 X·뒤로 가기·Esc로 닫습니다. 맨 위 스텝 바(피그마 "스탭 바")는 냉장고·영수증·레시피 3칸입니다(시작 화면은 칸이 없어 그 화면에서는 모두 비어 있음. 피그마 프레임은 4칸이지만 팀에서 3칸으로 정함). 지금 화면까지의 칸을 채웁니다. 그 화면에 오면 칸이 왼쪽에서 오른쪽으로 차오르고, 앞 화면으로 돌아가면 다시 비워집니다. 딤 아래 앱 화면은 피그마 코치 마크 프레임이 아니라 dev의 실제 냉장고·영수증·레시피 화면을 따릅니다. `CoachMarkScenes`가 실제 `MainHeader`와 `FridgeContainer`·`ReceiptsContainer`·`RecipesContainer`와 같은 레이아웃 값으로 그립니다(데이터는 보여 주기용). 이 화면들의 레이아웃을 바꾸면 `CoachMarkScenes`도 함께 맞춥니다. 번호 묶음(강조 영역 + 연결선 + 안내)은 피그마 프레임의 상대 배치를 유지한 채, 그 화면에서 대상이 있는 자리(`data-coach-anchor`, 가이드가 열리거나 크기가 바뀔 때 잼)로 위아래로 옮겨 붙습니다. 실제 화면처럼 반응형입니다(폭 최대 480, 크기는 그대로). 폭이 있는 강조 영역은 좌우 16을 두고 늘어나고, 오른쪽에 있는 부분(더하기 버튼·빠른 이동 버튼·닫기)은 오른쪽에 붙습니다. 화면 높이가 770보다 낮을 때만 가이드 전체를 줄입니다. 빠른 이동 버튼은 아직 실제 냉장고에 없어 화면 아래 끝 기준으로 둡니다. 연결선은 피그마 SVG(`public/images/coach-mark/`)입니다. 미리보기: `/dev/p1/coach-mark`.
 
-| 라우트                                       | 화면(피그마)                      | 비고                                                                       |
-| -------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------- |
-| `/`                                          | 스플래시                          | 로그인 여부를 보고 로그인 또는 냉장고로                                    |
-| `/public/auth/login`                         | p1 로그인                         | 카카오·네이버·구글, "최근 로그인" 말풍선, 이용 약관·개인정보 처리방침 링크 |
-| `/public/legal/terms-of-service`             | 이용 약관                         | 로그인 없이 여는 공개 페이지. 구글 로그인 동의 화면에 넣는 주소            |
-| `/public/legal/privacy-policy`               | 개인정보 처리방침                 | 로그인 없이 여는 공개 페이지. 구글 로그인 동의 화면에 넣는 주소            |
-| `/public/about/team`                         | About us (WBS 밖)                 | 로그인 없이 여는 공개 페이지. 프로젝트 소개, 팀원 카드, 저장소 링크        |
-| `/public/auth/callback/[provider]`           | (화면 없음)                       | 소셜 인증 되돌아오는 주소. API 1(로그인) 또는 API 10(네이버 재인증) 호출. 기다리는 화면: §3.1 2번 |
-| `/user/onboarding/household`                 | p1.1 가구원 수                    | 1~50, 숫자만. 입력 전 "다음" 비활성. 온보딩을 마친 회원은 냉장고로(#443)   |
-| `/user/onboarding/allergies`                 | p1.2 알레르기 선택                | 칩 19개, 0개 가능. 온보딩 값 두 개를 한 번에 저장(API 4). 온보딩을 마친 회원은 냉장고로(#443) |
-| `/user/setting/profile`                      | p1.3 계정(예전 설정)              | 레시피 수, 나의 레시피 행. 알림 받기 없음(12/8). 모달·사이트맵 드로워 안   |
-| `/user/setting/household`                    | p1.3.1 가구원 설정                |                                                                            |
-| `/user/setting/excluded-ingredients`         | p1.3.2 알레르기 재료 제외         | 0개 가능                                                                   |
-| `/user/setting/subscription`                 | p1.3.4 구독 관리(구독 전·구독 중) | 토스페이먼츠 카드 등록                                                     |
-| `/user/setting/subscription/billing-success` | (화면 없음)                       | 토스가 돌려보내는 주소. 구독 시작(API 59) 후 구독 관리로                   |
-| `/user/setting/subscription/billing-fail`    | (화면 없음)                       | 토스 실패·취소 때 돌아오는 주소. 토스트 후 구독 관리로                     |
-| `/user/setting/account-deletion`             | p1.3.3 이메일 인증번호            | 카카오·구글만. 네이버는 재인증                                             |
-| `/user/recipe/my-recipes`                    | p1.3.6 나의 레시피                | 탭 전체·공유·즐겨찾기(`?tab=`), 정렬 시트(`?sort=`). `/user/recipe` 아래   |
-| `/user/fridge/ingredients`                   | p2 냉장고(인덱스)                 | 상태 카드, 위치·종류 시트, 재료 담기·사용 여부 시트                                  |
-| `/user/fridge/ingredients/new`               | p2.2 재료 추가                    |                                                                            |
-| `/user/fridge/ingredients/[id]/edit`         | p2.1 재료 수정                    | 값 변경 시트, 삭제 아이콘                                                  |
-| `/user/receipt/receipts`                     | p3 영수증                         | 월 선택, 주차 묶음                                                         |
-| `/user/receipt/receipts/[id]`                | p3.2 영수증 상세                  | 삭제 모달이 이 화면 안                                                     |
-| `/user/receipt/scan`                         | p3.1 카메라·이미지 업로드         | 파일 입력으로 기본 카메라 앱, 앱 안 카메라 없음(domain-rules 3)            |
-| `/user/receipt/scan/register`                | 영수증 등록하기(테스트, #467)     | 첨부하기로 고른 사진, 탭하면 크게 보기. 사진이 없으면 목록으로             |
+| 라우트                                       | 화면(피그마)                      | 비고                                                                                                     |
+| -------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `/`                                          | 스플래시                          | 로그인 여부를 보고 로그인 또는 냉장고로                                                                  |
+| `/public/auth/login`                         | p1 로그인                         | 카카오·네이버·구글, "최근 로그인" 말풍선, 이용 약관·개인정보 처리방침 링크                               |
+| `/public/legal/terms-of-service`             | 이용 약관                         | 로그인 없이 여는 공개 페이지. 구글 로그인 동의 화면에 넣는 주소                                          |
+| `/public/legal/privacy-policy`               | 개인정보 처리방침                 | 로그인 없이 여는 공개 페이지. 구글 로그인 동의 화면에 넣는 주소                                          |
+| `/public/about/team`                         | About us (WBS 밖)                 | 로그인 없이 여는 공개 페이지. 프로젝트 소개, 팀원 카드, 저장소 링크                                      |
+| `/public/auth/callback/[provider]`           | (화면 없음)                       | 소셜 인증 되돌아오는 주소. API 1(로그인) 또는 API 10(네이버 재인증) 호출. 기다리는 화면: §3.1 2번        |
+| `/user/onboarding/household`                 | p1.1 가구원 수                    | 1~50, 숫자만. 입력 전 "다음" 비활성. 온보딩을 마친 회원은 냉장고로(#443)                                 |
+| `/user/onboarding/allergies`                 | p1.2 알레르기 선택                | 칩 19개, 0개 가능. 온보딩 값 두 개를 한 번에 저장(API 4). 온보딩을 마친 회원은 냉장고로(#443)            |
+| `/user/setting/profile`                      | p1.3 계정(예전 설정)              | 레시피 수, 나의 레시피 행. 알림 받기 없음(12/8). 모달·사이트맵 드로워 안                                 |
+| `/user/setting/household`                    | p1.3.1 가구원 설정                |                                                                                                          |
+| `/user/setting/excluded-ingredients`         | p1.3.2 알레르기 재료 제외         | 0개 가능                                                                                                 |
+| `/user/setting/subscription`                 | p1.3.4 구독 관리(구독 전·구독 중) | 토스페이먼츠 카드 등록                                                                                   |
+| `/user/setting/subscription/billing-success` | (화면 없음)                       | 토스가 돌려보내는 주소. 구독 시작(API 59) 후 구독 관리로                                                 |
+| `/user/setting/subscription/billing-fail`    | (화면 없음)                       | 토스 실패·취소 때 돌아오는 주소. 토스트 후 구독 관리로                                                   |
+| `/user/setting/account-deletion`             | p1.3.3 이메일 인증번호            | 카카오·구글만. 네이버는 재인증                                                                           |
+| `/user/recipe/my-recipes`                    | p1.3.6 나의 레시피                | 탭 전체·공유·즐겨찾기(`?tab=`), 정렬 시트(`?sort=`). `/user/recipe` 아래                                 |
+| `/user/fridge/ingredients`                   | p2 냉장고(인덱스)                 | 상태 카드, 위치·종류 시트, 재료 담기·사용 여부 시트                                                      |
+| `/user/fridge/ingredients/new`               | p2.2 재료 추가                    |                                                                                                          |
+| `/user/fridge/ingredients/[id]/edit`         | p2.1 재료 수정                    | 값 변경 시트, 삭제 아이콘                                                                                |
+| `/user/receipt/receipts`                     | p3 영수증                         | 월 선택, 주차 묶음                                                                                       |
+| `/user/receipt/receipts/[id]`                | p3.2 영수증 상세                  | 삭제 모달이 이 화면 안                                                                                   |
+| `/user/receipt/scan`                         | p3.1 카메라·이미지 업로드         | 파일 입력으로 기본 카메라 앱, 앱 안 카메라 없음(domain-rules 3)                                          |
+| `/user/receipt/scan/register`                | 영수증 등록하기(테스트, #467)     | 첨부하기로 고른 사진, 탭하면 크게 보기. 사진이 없으면 목록으로                                           |
 | `/user/receipt/scan/result`                  | p3.3 OCR 결과                     | 기다리는 동안 스켈레톤. OCR 실패는 이 주소 안의 상태(피그마 p3.3-요청 실패, 오류 `code`마다 문구가 다름) |
-| `/user/receipt/scan/items/new`               | p3.3.2 OCR 재료 추가              |                                                                            |
-| `/user/receipt/scan/items/[index]/edit`      | p3.3.1 OCR 재료 수정              | 고친 값은 등록할 때까지 화면 상태로만 둠                                   |
-| `/user/receipt/patterns`                     | p3.4 나의 소비                    |                                                                            |
-| `/user/receipt/patterns/discarded`           | p3.4.1 이번 달 버린 식재료        | p3.4 "N월 버린 식비"를 누르면 들어옴. `?month=2026-11`                     |
-| `/user/recipe/saved-recipes`                 | p4.1 레시피(메인)                 | 금주 TOP 3, 저장 목록, 빠른 생성 모달·횟수 소진 스낵바가 이 화면 안       |
-| `/user/recipe/custom`                        | p4.1.2 커스텀 레시피              | 선택식만, 자유 입력 없음                                                   |
-| `/user/recipe/results/[id]`                  | p4.1.3 생성 결과                  | 로딩·실패·횟수 소진은 이 주소 안의 상태                                    |
-| `/user/recipe/recipes/[id]`                  | p4.1.1 레시피 상세                |                                                                            |
-| `/user/recipe/recipes/[id]/cook`             | p4.1.1.2 요리 완료 재료 차감      |                                                                            |
-| `/user/recipe/shared-recipes`                | p4.1.4 금주의 인기 레시피         | 랭킹, 검색                                                                 |
-| `/user/recipe/shared-recipes/new`            | p4.1.1.1 레시피 공유 작성         |                                                                            |
-| `/user/recipe/shared-recipes/[id]`           | p4.1.4.1 공유 레시피 상세         | 신고 시트. 작성자(`canDelete`)는 p4.1.4.2 메뉴(삭제·수정), 저장 바 없음    |
-| `/user/recipe/shared-recipes/[id]/edit`      | p4.1.4.2.1 내 공유 레시피 수정    | 제목·사진만. 작성자 삭제·수정 API 연동(#299)                               |
-| `/user/meal-plan/calendar`                   | p5 식단표                         | 빈 화면, 월 달력, 날짜 시트, ⋮ 시트(삭제·교체), 횟수 소진 스낵바           |
-| `/user/meal-plan/meal-plans/new`             | p5 식단표 생성 설정               | 겹침 모달이 이 화면 안. 횟수 0이면 버튼 꺼짐(소진은 p5에서 알림). 비동기(§5) |
-| `/user/notification/notifications`           | p6 알림                           |                                                                            |
-| `/user/cart/cart-items`                      | p7 장바구니                       | 삭제 모드, 레시피 리스트 펼치기("냉장고 추가", #559). 수량 시트 없음(#513) |
+| `/user/receipt/scan/items/new`               | p3.3.2 OCR 재료 추가              |                                                                                                          |
+| `/user/receipt/scan/items/[index]/edit`      | p3.3.1 OCR 재료 수정              | 고친 값은 등록할 때까지 화면 상태로만 둠                                                                 |
+| `/user/receipt/patterns`                     | p3.4 나의 소비                    |                                                                                                          |
+| `/user/receipt/patterns/discarded`           | p3.4.1 이번 달 버린 식재료        | p3.4 "N월 버린 식비"를 누르면 들어옴. `?month=2026-11`                                                   |
+| `/user/recipe/saved-recipes`                 | p4.1 레시피(메인)                 | 금주 TOP 3, 저장 목록, 빠른 생성 모달·횟수 소진 스낵바가 이 화면 안                                      |
+| `/user/recipe/custom`                        | p4.1.2 커스텀 레시피              | 선택식만, 자유 입력 없음                                                                                 |
+| `/user/recipe/results/[id]`                  | p4.1.3 생성 결과                  | 로딩·실패·횟수 소진은 이 주소 안의 상태                                                                  |
+| `/user/recipe/recipes/[id]`                  | p4.1.1 레시피 상세                |                                                                                                          |
+| `/user/recipe/recipes/[id]/cook`             | p4.1.1.2 요리 완료 재료 차감      |                                                                                                          |
+| `/user/recipe/shared-recipes`                | p4.1.4 금주의 인기 레시피         | 랭킹, 검색                                                                                               |
+| `/user/recipe/shared-recipes/new`            | p4.1.1.1 레시피 공유 작성         |                                                                                                          |
+| `/user/recipe/shared-recipes/[id]`           | p4.1.4.1 공유 레시피 상세         | 신고 시트. 작성자(`canDelete`)는 p4.1.4.2 메뉴(삭제·수정), 저장 바 없음                                  |
+| `/user/recipe/shared-recipes/[id]/edit`      | p4.1.4.2.1 내 공유 레시피 수정    | 제목·사진만. 작성자 삭제·수정 API 연동(#299)                                                             |
+| `/user/meal-plan/calendar`                   | p5 식단표                         | 빈 화면, 월 달력, 날짜 시트, ⋮ 시트(삭제·교체), 횟수 소진 스낵바                                         |
+| `/user/meal-plan/meal-plans/new`             | p5 식단표 생성 설정               | 겹침 모달이 이 화면 안. 횟수 0이면 버튼 꺼짐(소진은 p5에서 알림). 비동기(§5)                             |
+| `/user/notification/notifications`           | p6 알림                           |                                                                                                          |
+| `/user/cart/cart-items`                      | p7 장바구니                       | 삭제 모드, 레시피 리스트 펼치기("냉장고 추가", #559). 수량 시트 없음(#513)                               |
 
 아직 위치가 정해지지 않은 화면(화면 대기): 이번 달 버린 식재료 금액, 레시피 추천 여부.
 
@@ -229,17 +229,17 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
 - **API 클라이언트**: 모든 호출은 `lib/api/client.ts`를 거칩니다. 쿠키를 함께 보냅니다(`credentials: "include"`). 타임아웃은 `AbortSignal.timeout`으로 겁니다. 개발 중에는 넉넉하게 기본 30초, OCR 60초, AI 레시피 생성 120초로 둡니다. 프론트 타임아웃은 백엔드 제한(위 참고)보다 길어야 합니다. 그래야 프론트가 먼저 끊지 않고 서버의 `OCR_TIMEOUT`·`AI_TIMEOUT` 응답을 화면에서 처리할 수 있습니다. 최종 값은 개발 막바지에 #122에서 정합니다.
 - **재시도**: GET만 1회 재시도합니다. POST·PUT·PATCH·DELETE는 재시도하지 않습니다. TanStack Query는 기본으로 3회 재시도하므로 query는 1, mutation은 0으로 설정합니다.
 - **캐싱**: 서버 데이터는 브라우저에서 받으므로 Next fetch 캐시(`force-cache`, `revalidate`, `revalidateTag`)는 적용되지 않습니다. `staleTime`은 숫자 대신 `lib/queries/cache-policy.ts`의 `STALE_TIME` 단계로 정합니다.
-  - `static`(10분): 거의 안 바뀌는 공용 데이터.
-  - `periodic`(5분): 정해진 주기로 바뀌는 공용 데이터.
-  - `realtime`(0): 열 때마다 최신이어야 하는 개인 데이터. 한 화면의 두 곳이 같이 읽으면 `short`(30초).
-  - `default`(60초): 검색·필터 목록을 포함한 나머지 전부.
-  - 변경 요청은 모두 영향받는 키에 `invalidateQueries`를 합니다. 자세한 내용: [frontend-performance](./frontend-performance.md) §3.
+    - `static`(10분): 거의 안 바뀌는 공용 데이터.
+    - `periodic`(5분): 정해진 주기로 바뀌는 공용 데이터.
+    - `realtime`(0): 열 때마다 최신이어야 하는 개인 데이터. 한 화면의 두 곳이 같이 읽으면 `short`(30초).
+    - `default`(60초): 검색·필터 목록을 포함한 나머지 전부.
+    - 변경 요청은 모두 영향받는 키에 `invalidateQueries`를 합니다. 자세한 내용: [frontend-performance](./frontend-performance.md) §3.
 - **페이지 목록(무한 스크롤)**: `?page=&size=`에 `{ content, page, hasNext }`로 답하는 API(저장 레시피, 알림, 어드민 목록)는 `useInfiniteQuery`에 `lib/api/paging.ts`의 `initialPageParam: FIRST_PAGE`, `getNextPageParam`, `PAGE_SIZE`를 넣고, `select`에서 `flattenPages`로 페이지를 이어 붙이며(페이지 사이에 같은 id가 다시 오면 처음 것만 남김), 첫 페이지를 받은 뒤 목록 아래에 `<LoadMore query={query} />`(`components/LoadMore`)를 둡니다. `LoadMore`는 목록 끝이 화면에서 200px 안으로 들어오면 다음 페이지를 받고(`hooks/useInfiniteScroll.ts`, IntersectionObserver), 받는 동안 공용 `Spinner`(`components/Spinner`, 24px)를 살짝 튀어 오르듯 보이며, 다음 페이지가 실패하면 문구와 "다시 불러오기"를 보이고(자동으로 되풀이하지 않음), 마지막 페이지면 아무것도 그리지 않습니다. Lenis가 터치 스크롤을 맡아서(`lib/smooth-scroll`, `syncTouch`) 브라우저 기본 바운스가 나오지 않으므로, 다음 페이지가 남아 있을 때 터치 화면에서 목록 끝을 넘어 더 당기면 화면 내용(`main`)이 고무줄처럼 저항을 받으며 올라오고 스피너가 커지며 나타납니다. 손을 떼면 튕기며 돌아오고, 충분히 당겼으면 다음 페이지를 받습니다(`components/LoadMore/usePullToLoad.ts`. 움직임 줄이기 설정이면 없고, 마우스 휠에는 효과가 없음). 문서가 실제로 스크롤될 때만 당깁니다(`document.documentElement.scrollHeight > window.innerHeight`). 어드민 목록은 `OverlayScroll` 안에서 스크롤되어 창이 움직이지 않으므로 당기기를 하지 않습니다. 이미 다 받은 목록을 나눠 그리는 경우(예: 버린 식재료, #561: 50줄씩)는 쿼리 모양의 값을 `LoadMore`에 넘기고, 줄을 더 붙이기 전에 스피너를 0.4초 보입니다. 이후 받기가 실패해도 이미 보인 페이지는 그대로 두고, 화면 전체 오류는 캐시 데이터가 없을 때만 보입니다(`isError && data === undefined`). 다시 열 때마다 0페이지부터 받으려는 목록(예: 알림, `staleTime: 0`)은 `gcTime: 0`으로 두어 화면이 없어지면 캐시를 바로 지우고, 다시 열 때 첫 페이지만 받게 합니다(`resetQueries`를 unmount cleanup에서 부르면 관찰자가 남은 채로 첫 페이지를 다시 받으니 쓰지 않습니다). 예: `app/user/notification/notifications`.
 - **에러**: 백엔드 에러 `code`를 사용자 문구로 바꾸는 표는 `lib/error-messages.ts` 하나로 관리합니다(§10 에러). 처음 불러오기가 `CLIENT_TIMEOUT`(1번 다시 보낸 뒤에도, 프록시 504 포함)으로 끝난 조회는 최상위 `app/error.tsx`로 던져져(`lib/query-client.ts`의 `throwOnError`) 타임아웃 화면을 보입니다. 이미 받은 값이 있는 조회는 그 값을 그대로 보입니다. 타임아웃 화면이 뜨면 `app/error.tsx`가 `useQueryErrorResetBoundary().reset()`을 부릅니다. 그러지 않으면 TanStack Query가 던진 조회를 다시 마운트돼도 부르지 않고(`retryOnMount=false`) 다시 던져서, 이전 화면으로 갔다가 그 조회를 쓰는 화면(예: `/user` 레이아웃의 알림 요약)에 다시 들어오면 요청 없이 타임아웃 화면이 다시 뜹니다. 변경 요청은 화면마다 따로 안내합니다(OCR·레시피 생성은 각자의 실패 화면).
 - **낙관적 업데이트**: 한 번 눌러 결과를 미리 알 수 있는 토글(저장, 즐겨찾기, 하트, 읽음)은 `onMutate`에서 (`cancelQueries` 뒤) 캐시를 바꾸고, `onError`에서 바꾼 항목만 되돌리고, `onSuccess`에서 서버 값을 반영한 뒤 무효화합니다. 서버가 정하는 결과, 삭제, 화면을 떠나는 동작에는 쓰지 않습니다. Server Actions나 `useOptimistic`은 쓰지 않습니다. 자세한 내용: [frontend-performance](./frontend-performance.md) §2.
 - **중복 제출과 호출 제한**(#444): POST·PUT·PATCH·DELETE를 보내는 버튼(저장·삭제·결제·생성·신고)은 요청이 끝날 때까지 누르지 못하게 합니다. `Button`에 `isLoading` 또는 `disabled={mutation.isPending}`을 넘기고(`isLoading`도 버튼을 막습니다), 한 번 누르면 여러 단계가 이어지는 경우는 ref로 핸들러를 막습니다. 아직 API를 붙이지 않은 화면은 붙일 때 같이 넣습니다. 서버도 1분 호출 수를 제한하고(공개 API IP당 20회, 로그인 API 회원당 120회, AI·OCR API 회원당 5회. `backend/src/main/resources/application.yml`의 `remake.rate-limit`), 넘으면 `429 RATE_LIMITED`와 `Retry-After`(초)를 돌려줍니다. 다른 에러처럼 `getErrorMessage`로 보여 주고("잠시 후 다시 시도해 주세요"), 자동으로 다시 보내지 않습니다.
 - **로그인 풀림·인증 실패 처리** (상태 코드가 아니라 `code`로 판단합니다. [`errors.md`](../agent/spec/errors.md), 영문):
-    - `TOKEN_EXPIRED`(30분이 지나 액세스 쿠키 만료): `POST /api/v1/public/auth/refresh`(API 2)를 한 번 부르고, 원래 요청을 한 번 다시 보냅니다. 사용자에게는 아무것도 보여 주지 않습니다. 여러 요청이 함께 만료되면 재발급은 한 번만 하고 나머지는 그 결과를 기다립니다.
+    - `TOKEN_EXPIRED`(쿠키 안의 액세스 토큰이 30분이 지나 만료. 액세스 쿠키 자체는 리프레시 쿠키와 같은 14일 동안 남아 있어서, 만료된 요청이 `UNAUTHORIZED`가 아니라 이 경로로 옵니다. #691): `POST /api/v1/public/auth/refresh`(API 2)를 한 번 부르고, 원래 요청을 한 번 다시 보냅니다. 사용자에게는 아무것도 보여 주지 않습니다. 여러 요청이 함께 만료되면 재발급은 한 번만 하고 나머지는 그 결과를 기다립니다.
     - `REFRESH_TOKEN_INVALID`(재발급 실패: 14일이 지났거나 지워졌거나 위조된 리프레시 토큰)와 `UNAUTHORIZED`(액세스 쿠키가 없거나 위조됨): TanStack Query 캐시를 비우고 `/public/auth/login`으로 보낸 뒤, 로그인하면 원래 주소로 돌아갑니다. 이 처리는 `lib/auth/login-redirect.ts`가 하고 `providers/app-providers.tsx`에서 등록합니다. 원래 주소는 `?next=`에 담고, `/user`·`/admin` 경로일 때만 따릅니다. `/user`·`/admin` 화면에서만 보냅니다. 스플래시(`/`)는 API 5로 직접 확인해 로그인·온보딩·냉장고로 이동합니다.
     - `ACCOUNT_SUSPENDED`(보호 API·refresh·스플래시 프로필의 403, `AccountBanFilter` 등, #548): TanStack Query 캐시를 비우고, 로그아웃 이벤트 없이 쿠키·API 응답 캐시만 지우며(`lib/auth/logout.ts`의 `clearSessionBestEffort`, `reportAuthFailure: false`로 정지 처리가 다시 돌지 않게 함), **`?next=` 없이** `/public/auth/login?suspended=1`로 보냅니다. 정지 중에는 보호 화면으로 돌아가도 막히기 때문입니다. 로그인 화면은 정지 안내 토스트를 한 번 띄운 뒤 주소에서 `suspended`를 뺍니다. `/user`·`/admin`만 공용 리다이렉트를 쓰고, 스플래시(`/`)는 프로필 호출에서 `reportAuthFailure`를 끄고 직접 처리해 이동이 겹치지 않게 합니다. `SHARE_SUSPENDED`·`FORBIDDEN`은 로그인 풀림으로 보지 않습니다.
     - 이 처리는 `lib/api/client.ts`(`createApiFetch` / `setAuthFailureHandler`) 한 곳에서 합니다. 화면에서는 이 코드들을 다루지 않습니다.
@@ -343,8 +343,17 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
 - `CloseWatcher`가 없는 브라우저(사파리, 파이어폭스)는 Esc로 닫습니다. 뒤로가기(iOS 밀어서 뒤로)는 평소처럼 이전 화면으로 갑니다.
 - 시트가 열린 화면이 숨겨지면(시트 안에서 다른 화면으로 이동, 뒤로가기) 시트를 닫습니다. `cacheComponents`라 이전 화면은 상태를 가진 채 남아 있어서, 닫지 않으면 돌아왔을 때 시트가 열린 채 보입니다.
 - 시트·모달이 열려 있는 동안 뒤 화면은 스크롤되지 않습니다. `useDialogLayer`가 `lib/page-scrollbar.ts`의 `setPageScrollLocked`로 막고, 이 함수는 `body`에 붙인 OverlayScrollbars(`AppProviders`에서 만듦)의 overflow 옵션을 바꿉니다. 이 스크롤바는 자리를 차지하지 않아서, 막으면서 스크롤바가 사라져도 가운데 화면이 좌우로 움직이지 않습니다. 기본 스크롤바가 원래 겹쳐 그려지는 곳(폰)에서는 이 인스턴스를 만들지 않고(`cancel.nativeScrollbarsOverlaid`), `setPageScrollLocked`가 대신 `html`에 `overflow: hidden`을 줍니다. 거기서는 기본 스크롤바도 자리를 차지하지 않습니다. 폰에서도 만들었더니 우리 스크롤바와 브라우저가 그리는 스크롤바(예: 삼성 인터넷의 맨 위로 버튼을 누른 뒤)가 두 개 보였습니다. 막는 동안에는 같은 함수가 Lenis(`lib/smooth-scroll.ts`)도 멈춥니다. `html`이나 `body`에 직접 `overflow: hidden`을 줘서 막지 않습니다.
-- `onClose`에는 닫힌 상태만 반영합니다. 화면이 숨겨질 때도 불리기 때문입니다. 취소 기록 같은 다른 동작은 넣지 않고 취소 버튼의 처리 함수에 넣습니다. 확인 뒤 다른 화면으로 갈 때는 먼저 닫고 이동합니다.
+- `onClose`에는 닫힌 상태만 반영합니다. 화면이 숨겨질 때도 불리기 때문입니다. 취소 기록 같은 다른 동작은 넣지 않고 취소 버튼용 처리 함수에 넣습니다. 확인 뒤 다른 화면으로 갈 때는 먼저 닫고 이동합니다.
 - 시트가 겹쳐 열려 있으면 가장 위의 것만 닫습니다.
+
+### 7.2 페이지 푸시 전환 (#390)
+
+- `/user/**` 화면 이동은 React `<ViewTransition>`과 Next `transitionTypes`를 씁니다. 별도 애니메이션 라이브러리는 없습니다.
+- `/user/**/page.tsx`마다 `components/PageTransition`으로 감쌉니다(layout과 `/user/template`은 목록→상세처럼 같은 영역 안 이동에서 remount되지 않아 enter/exit가 빠짐).
+- 방향 태그(`lib/nav-transition.ts`): `nav-forward`(더 깊은 화면), `nav-back`(명시적 부모 `pushBack`/`replaceBack`), `nav-tab`(상단 탭·리다이렉트성 `replace`). 타입이 없는 이동(`router.back()`, OS·브라우저 뒤로)은 슬라이드하지 않습니다 — `history.back()`은 `transitionTypes`를 받지 못합니다(Next 문서).
+- `SubHeader`의 `backHref`는 이 탭에 이전 기록이 없을 때만 쓰는 `useGoBack` fallback입니다(`replaceBack` + `nav-back`). 기록이 있으면 ←는 기기 뒤로 가기와 같이 `router.back()`입니다. ←에 `Link`/`push`를 쓰지 않습니다(기록이 쌓임).
+- 고정 UI는 그대로 둡니다: `MainHeader` / `SubHeader` / `BottomBar` / flash 토스트 호스트에 `view-transition-name`, `app/globals.css`에서 그룹 애니메이션을 끕니다. 드로워는 `SubHeader`에 `shareTransitionName={false}`를 넘겨 이름이 겹치지 않게 합니다.
+- `prefers-reduced-motion`이면 움직임을 끕니다. 미지원 브라우저는 애니메이션 없이 이동합니다.
 
 ## 8. 개발 흐름
 
@@ -435,7 +444,6 @@ TypeScript는 `strict` 모드이고 `any`는 쓰지 않습니다(ESLint로 막�
 ### 인기순 저장 0건 글 노출(#567)
 
 인기순은 순위가 있는 TOP 100 뒤에 저장 0건 공개 글을 최신순으로 표시하며 rank/rankChange는 null(“—”)이에요. 서버 순서를 유지하고 순위/무순위 구간의 nextCursor를 따라가며 100위에서 임의 종료하거나 프론트에서 순위를 매기지 않아요. TOP 3와 보상은 유효 저장 기준을 유지해요. 빈 목록은 “표시할 공유 레시피가 없어요”, 빈 TOP 3는 “이번 주 순위에 오른 레시피가 아직 없어요”로 표시해요. 두 구간 모두 기존 LoadMore와 상세 링크를 사용해요.
-
 
 ## 레시피 공유하기 코치 마크 (#703, #726)
 

@@ -152,7 +152,7 @@ export function SubscriptionContainer({
 
   return (
     <>
-      <SubHeader title="구독 관리" />
+      <SubHeader title="구독 관리" backHref="/user/setting/profile" />
       <main className={styles.main}>
         <section
           className={styles.section}

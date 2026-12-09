@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
+
 import { NotificationsScreen } from "./_components/NotificationsScreen/NotificationsScreen";
 
 export const metadata: Metadata = {
@@ -9,5 +11,9 @@ export const metadata: Metadata = {
 
 /** p6 알림 */
 export default function NotificationsPage() {
-  return <NotificationsScreen />;
+  return (
+    <PageTransition>
+      <NotificationsScreen />
+    </PageTransition>
+  );
 }

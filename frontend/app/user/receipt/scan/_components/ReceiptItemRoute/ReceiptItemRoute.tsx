@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
+import { replaceBack } from "@/lib/nav-transition";
+
 import { SCAN_PATH, SCAN_RESULT_PATH } from "../../_lib/scan";
 import { useReceiptScan } from "../../_lib/scan-state";
 
@@ -14,7 +16,7 @@ export function useReceiptItemRoute(index?: number) {
     result !== null &&
     (index === undefined || (Number.isInteger(index) && index >= 0 && index < result.items.length));
   useEffect(() => {
-    if (!valid) router.replace(result ? SCAN_RESULT_PATH : SCAN_PATH);
+    if (!valid) replaceBack(router, result ? SCAN_RESULT_PATH : SCAN_PATH);
   }, [valid, result, router]);
   return valid ? result : null;
 }
