@@ -26,6 +26,7 @@ import { env } from "@/lib/env";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
+import { PRIVACY_POLICY_PATH, TERMS_OF_SERVICE_PATH } from "@/lib/legal/paths";
 import { pushForward, TRANSITION_FORWARD } from "@/lib/nav-transition";
 import { ABOUT_US_HREF, MY_RECIPES_HREF, SETTINGS_HREF, SUBSCRIPTION_HREF } from "@/lib/navigation";
 import { useProfileQuery, useUpdateProfileMutation } from "@/lib/queries/profile";
@@ -66,7 +67,7 @@ type SettingContainerProps = {
 
 /**
  * p1.3 계정(피그마 프레임 이름 p1.3-설정, 12/8 화면 이름을 계정으로 바꿈). 계정 카드(로그인 방법·레시피·가구원·알레르기),
- * 프리미엄 이용권, 행(나의 레시피·가구원 수·알레르기 관리·레시피 재료 보충 여부·사이트맵·로그아웃·계정 삭제),
+ * 프리미엄 이용권, 행(나의 레시피·가구원 수·알레르기 관리·레시피 재료 보충 여부·사이트맵·이용 약관·개인정보 처리방침·로그아웃·계정 삭제),
  * 맨 아래 "Remake about us"(누르면 About us 팀 소개)와 그 아래 앱 버전(package.json version, 빌드 때 넣음).
  * 레시피 수는 저장 목록(API 33 전체 보기)의 totalCount이고, "나의 레시피"를 누르면 나의 레시피(p1.3.6)로 간다.
  * 프리미엄 이용권 오른쪽은 기본 회원 "구독하기", 구독 중(plan PREMIUM, 피그마 6419:7553) "해지하기"이고 둘 다 구독 화면으로 간다.
@@ -307,6 +308,19 @@ export function SettingContainer({
             label="사이트맵"
             showValue={false}
             onClick={() => setIsSitemapOpen(true)}
+            className={styles.row}
+          />
+          {/* 공개 약관 페이지로 간다. 뒤로 가기는 이 화면으로 돌아온다(LegalPageContainer) */}
+          <SettingRow
+            label="이용 약관"
+            showValue={false}
+            href={TERMS_OF_SERVICE_PATH}
+            className={styles.row}
+          />
+          <SettingRow
+            label="개인정보 처리방침"
+            showValue={false}
+            href={PRIVACY_POLICY_PATH}
             className={styles.row}
           />
           <SettingRow
