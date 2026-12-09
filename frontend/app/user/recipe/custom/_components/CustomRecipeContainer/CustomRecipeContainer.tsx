@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { useIngredientsQuery } from "@/api/ingredients";
 import {
   useExcludedIngredientsQuery,
   useProfileQuery,
@@ -20,6 +19,7 @@ import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { Stepper } from "@/components/Stepper/Stepper";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { Toast } from "@/components/Toast/Toast";
+import { useIngredientsQuery } from "@/hooks/ingredients";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { type AllergenCode, ALLERGENS } from "@/lib/allergens";
 import { clearCustomBasket, readCustomBasket, setCustomBasket } from "@/lib/custom-recipe-basket";

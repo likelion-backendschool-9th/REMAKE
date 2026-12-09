@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 
 import { TrashBinTrashIcon } from "@solar-icons/react/linear";
 
-import { useIngredientImageResolver, useIngredientUnitResolver } from "@/api/ingredients";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
@@ -18,6 +17,7 @@ import {
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
+import { useIngredientImageResolver, useIngredientUnitResolver } from "@/hooks/ingredients";
 import {
   describeIngredient,
   type IngredientDraft,

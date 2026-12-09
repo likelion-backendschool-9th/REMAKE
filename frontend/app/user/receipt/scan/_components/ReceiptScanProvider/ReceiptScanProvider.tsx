@@ -5,12 +5,9 @@ import { useRouter } from "next/navigation";
 
 import { useQueryClient } from "@tanstack/react-query";
 
-import {
-  fetchIngredientCategories,
-  ingredientKeys,
-  useFreshIngredientUnitResolver,
-} from "@/api/ingredients";
+import { fetchIngredientCategories, ingredientKeys } from "@/api/ingredients";
 import { Toast } from "@/components/Toast/Toast";
+import { useFreshIngredientUnitResolver } from "@/hooks/ingredients";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";

@@ -3,7 +3,6 @@
 import { useContext, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { useIngredientImageResolver, useIngredientUnitResolver } from "@/api/ingredients";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import {
@@ -12,6 +11,7 @@ import {
   type IngredientSheet,
 } from "@/components/IngredientForm/IngredientForm";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
+import { useIngredientImageResolver, useIngredientUnitResolver } from "@/hooks/ingredients";
 import { EMPTY_DRAFT, type IngredientDraft, isDraftComplete } from "@/lib/ingredient-form";
 import { replaceBack } from "@/lib/nav-transition";
 
