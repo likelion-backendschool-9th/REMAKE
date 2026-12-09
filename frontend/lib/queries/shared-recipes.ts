@@ -173,7 +173,8 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
       return lastPage.nextCursor === null ? undefined : { cursor: lastPage.nextCursor };
     },
     staleTime: STALE_TIME.realtime,
-    gcTime: 0,
+    // 상세를 보는 동안에도 추가 조회한 페이지를 기본 gcTime(5분) 동안 보관한다(#742).
+    // 복귀 시 목록 높이를 유지해 Next가 스크롤을 복원하게 하고, staleTime=0 재조회·무효화는 유지한다.
     // 화면이 보이는 동안만 10분마다 다시 받는다(백그라운드에서는 멈추고 복귀 시 다시 받는다).
     // 무한 쿼리 다시 받기는 빈 cursor로 새 첫 조회를 한 뒤 새 nextCursor로 펼쳐 둔 페이지 수만큼 다시 받으므로
     // 이전 조회의 행·커서와 섞이지 않고 펼친 길이는 유지된다.
