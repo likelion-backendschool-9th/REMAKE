@@ -5,7 +5,7 @@ import Image from "next/image";
 import { CheckIcon } from "@solar-icons/react/linear";
 
 import { BottomBar } from "@/components/BottomBar/BottomBar";
-import { ButtonLink } from "@/components/Button/ButtonLink";
+import { Button } from "@/components/Button/Button";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { useGoBack } from "@/hooks/useGoBack";
 
@@ -73,9 +73,9 @@ export function AboutTeamContainer() {
         </section>
       </main>
       <BottomBar>
-        <ButtonLink href={REPO_URL} target="_blank">
+        <Button href={REPO_URL} target="_blank">
           GitHub 이동하기
-        </ButtonLink>
+        </Button>
       </BottomBar>
     </>
   );
