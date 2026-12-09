@@ -32,7 +32,7 @@ class MealPlanCombinationRulesJsonAdapter implements LoadMealPlanCombinationRule
 
 	MealPlanCombinationRulesJsonAdapter(JsonMapper jsonMapper) {
 		this.rules = read(jsonMapper, RESOURCE);
-		log.info("식단표 조합 검사 기준을 읽음: 주의 재료 {}개", rules.partners().size());
+		log.info("식단표 재료 사전을 읽음: 사전 이름 {}개", rules.catalog().size());
 	}
 
 	@Override
@@ -45,10 +45,10 @@ class MealPlanCombinationRulesJsonAdapter implements LoadMealPlanCombinationRule
 		try (InputStream in = new ClassPathResource(resource).getInputStream()) {
 			json = jsonMapper.readValue(in, RulesJson.class);
 		} catch (IOException | JacksonException e) {
-			throw new IllegalStateException("식단표 조합 검사 기준 파일을 읽을 수 없습니다: " + resource, e);
+			throw new IllegalStateException("식단표 재료 사전 파일을 읽을 수 없습니다: " + resource, e);
 		}
-		if (json.catalog() == null || json.partners() == null || json.partners().isEmpty()) {
-			throw new IllegalStateException("식단표 조합 검사 기준 파일이 비어 있습니다: " + resource);
+		if (json.catalog() == null || json.catalog().isEmpty()) {
+			throw new IllegalStateException("식단표 재료 사전 파일이 비어 있습니다: " + resource);
 		}
 		Map<String, IngredientCategoryCode> catalog = new LinkedHashMap<>();
 		json.catalog().forEach((name, code) -> catalog.put(name, IngredientCategoryCode.valueOf(code)));
@@ -56,18 +56,14 @@ class MealPlanCombinationRulesJsonAdapter implements LoadMealPlanCombinationRule
 		json.aliases().forEach((name, alias) -> aliases.put(name, new MealPlanCombinationRules.Alias(
 				alias.catalogName(),
 				alias.categoryCode() == null ? null : IngredientCategoryCode.valueOf(alias.categoryCode()))));
-		Map<String, Set<String>> partners = new LinkedHashMap<>();
-		json.partners().forEach((name, list) -> partners.put(name, Set.copyOf(list)));
 		return new MealPlanCombinationRules(catalog, json.synonyms(), aliases, json.groups(),
-				Set.copyOf(json.skippedNames()), Set.copyOf(json.dishNames()), json.titleOnlyTerms(),
-				Set.copyOf(json.stapleGroups()), Set.copyOf(json.breakfast()), Set.copyOf(json.excludedFromAi()), partners);
+				Set.copyOf(json.skippedNames()));
 	}
 
+	/** 파일에서 구조2가 쓰는 필드만 읽는다(조합 검사·이름 고치기·AI 입력 거르기 필드는 파일에 남아 있어도 읽지 않음, #707 K5). */
 	record RulesJson(String source, int recipeCount, LinkedHashMap<String, String> catalog,
 			Map<String, String> synonyms, Map<String, AliasJson> aliases, Map<String, String> groups,
-			List<String> skippedNames, List<String> dishNames, List<String> titleOnlyTerms, List<String> stapleGroups,
-			List<String> breakfast, List<String> excludedFromAi,
-			Map<String, List<String>> partners) {
+			List<String> skippedNames) {
 	}
 
 	record AliasJson(String catalogName, String categoryCode) {
