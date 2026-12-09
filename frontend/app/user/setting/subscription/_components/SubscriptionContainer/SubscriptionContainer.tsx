@@ -82,8 +82,13 @@ export function SubscriptionContainer({
             <div className={styles.infoRow}>
               <dt className={styles.infoLabel}>다음 결제일</dt>
               <dd className={styles.infoValue}>
+                {/* 구독 전에는 API 57이 "오늘 구독하면 다음 결제일"을 주지만 피그마(12/8)대로 결제 전이라고만 보인다 */}
                 {subscription ? (
-                  formatFullDate(subscription.nextBillingDate)
+                  isSubscribed ? (
+                    formatFullDate(subscription.nextBillingDate)
+                  ) : (
+                    "결제하지 않았어요"
+                  )
                 ) : (
                   <Skeleton width="6rem" height="1.25rem" />
                 )}
@@ -111,12 +116,7 @@ export function SubscriptionContainer({
               <li key={benefit.label} className={styles.benefit}>
                 <div className={styles.benefitHead}>
                   <span className={styles.benefitImage}>
-                    <Image
-                      src={benefit.image}
-                      alt=""
-                      width={benefit.imageSize}
-                      height={benefit.imageSize}
-                    />
+                    <Image src={benefit.image} alt="" width={50} height={50} />
                   </span>
                   <p className={styles.benefitName}>
                     {benefit.label}

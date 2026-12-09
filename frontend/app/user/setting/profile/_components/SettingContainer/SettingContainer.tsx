@@ -25,8 +25,9 @@ import { logout } from "@/lib/auth/logout";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
-import { SETTINGS_HREF } from "@/lib/navigation";
+import { MY_RECIPES_HREF, SETTINGS_HREF, SUBSCRIPTION_HREF } from "@/lib/navigation";
 import { useProfileQuery, useUpdateProfileMutation } from "@/lib/queries/profile";
+import { useSavedRecipesInfiniteQuery } from "@/lib/queries/recipes";
 import {
   getTestSession,
   hasTestSession,
@@ -37,6 +38,7 @@ import {
 import {
   formatExcludedCount,
   formatHouseholdSize,
+  formatRecipeCount,
   type Profile,
   PROVIDER_LABEL,
 } from "../../_lib/profile";
@@ -46,10 +48,9 @@ import styles from "./SettingContainer.module.css";
 
 type SettingModal = "logout" | "delete";
 
-/** 토글 두 개. API 6 필드 이름과 E14 setting_key */
+/** 토글(레시피 재료 보충 여부). API 6 필드 이름과 E14 setting_key. 알림 받기는 피그마 12/8에서 빠졌다(설정 자체를 없앰, PR #702 리뷰) */
 const TOGGLES = {
   recipeSupplementEnabled: "recipe_supplement",
-  notificationEnabled: "notification",
 } as const;
 
 type ToggleField = keyof typeof TOGGLES;
@@ -59,6 +60,8 @@ type SettingContainerProps = {
   live?: boolean;
   /** 미리보기 값. 없으면 불러오는 중으로 그린다(live면 쓰지 않는다) */
   profile?: Profile;
+  /** 미리보기 레시피 수. 없으면 불러오는 중(live는 API 33 totalCount) */
+  recipeCount?: number;
   /** 처음부터 열어 둘 모달. 미리보기용, 기본 닫힘 */
   initialModal?: SettingModal | null;
   /** 사이트맵 드로워를 처음부터 열어 둔다. 미리보기용, 기본 닫힘 */
@@ -66,18 +69,22 @@ type SettingContainerProps = {
 };
 
 /**
- * p1.3 설정. 계정 카드, 프리미엄 이용권, 설정 행(가구원 수·알레르기 관리·토글 2개·사이트맵·로그아웃·계정 삭제),
+ * p1.3 계정(피그마 프레임 이름 p1.3-설정, 12/8 화면 이름을 계정으로 바꿈). 계정 카드(로그인 방법·레시피·가구원·알레르기),
+ * 프리미엄 이용권, 행(나의 레시피·가구원 수·알레르기 관리·레시피 재료 보충 여부·사이트맵·로그아웃·계정 삭제),
  * 맨 아래 "Remake about us"(연결할 화면이 아직 없어 글자만, 2026-12-05 결정).
+ * 레시피 수는 저장 목록(API 33 전체 보기)의 totalCount이고, "나의 레시피"를 누르면 나의 레시피(p1.3.6)로 간다.
  * 프리미엄 이용권 오른쪽은 기본 회원 "구독하기", 구독 중(plan PREMIUM, 피그마 6419:7553) "해지하기"이고 둘 다 구독 화면으로 간다.
  * 상태: 불러오는 중 / 기본(p1.3-설정) / 불러오기 실패 / 로그아웃 모달(p1.3-설정-로그아웃) / 계정 삭제 모달(p1.3-설정-계정 삭제)
  * / 사이트맵 드로워(p1.3-사이트맵 드로워).
  * 값은 API 5, 토글은 API 6으로 바로 저장하고 E14 setting_changed를 보낸다(#97). 저장 중에는 누른 값을 먼저 보여 준다.
+ * 알림 받기 토글은 피그마 12/8에서 빠졌다. 모든 회원이 알림을 받는다(PR #702 리뷰).
  * 테스트 계정(provider TEST)은 계정 카드에 이 기기의 테스트 아이디를 보여 준다(테스트가 끝나면 /test와 함께 지운다).
  * 계정 삭제(#98): 카카오·구글은 인증번호(API 9)를 보낸 뒤 인증번호 화면으로, 네이버는 재인증 화면으로 보낸다.
  */
 export function SettingContainer({
   live = false,
   profile: previewProfile,
+  recipeCount: previewRecipeCount,
   initialModal = null,
   initialSitemapOpen = false,
 }: SettingContainerProps) {
@@ -89,6 +96,11 @@ export function SettingContainer({
   // 미리보기에서 누른 토글 값. 실제 화면은 서버 값을 쓴다
   const [previewToggles, setPreviewToggles] = useState<Partial<Record<ToggleField, boolean>>>({});
   const query = useProfileQuery({ enabled: live });
+  // 레시피 수는 나의 레시피·레시피 홈 기본 보기와 같은 캐시(전체·최신 저장순 첫 페이지)에서 읽는다
+  const recipesQuery = useSavedRecipesInfiniteQuery(
+    { filter: "ALL", sort: "SAVED_DESC" },
+    { enabled: live },
+  );
   const updateProfile = useUpdateProfileMutation();
   const testSession = useSyncExternalStore(subscribeTestSession, getTestSession, () => null);
   // 모달은 주소가 없는 화면이라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
@@ -96,6 +108,7 @@ export function SettingContainer({
   useScreen("account_delete_modal", modal === "delete");
 
   const profile: Profile | undefined = live ? query.data : previewProfile;
+  const recipeCount = live ? recipesQuery.data?.pages[0]?.totalCount : previewRecipeCount;
 
   const closeModal = () => setModal(null);
 
@@ -180,11 +193,11 @@ export function SettingContainer({
   if (live && query.isError && !query.data) {
     return (
       <>
-        <SubHeader title="설정" />
+        <SubHeader title="계정" />
         <main className={styles.state}>
           <ResultState
             variant="error"
-            title="설정을 불러오지 못했어요"
+            title="계정 정보를 불러오지 못했어요"
             description={getErrorMessage(query.error)}
             action={<Button onClick={() => void query.refetch()}>다시 시도</Button>}
           />
@@ -199,10 +212,11 @@ export function SettingContainer({
       : profile && PROVIDER_LABEL[profile.provider];
   const householdLabel = profile && formatHouseholdSize(profile.householdSize);
   const excludedLabel = profile && formatExcludedCount(profile.excludedIngredientCount);
+  const recipeLabel = recipeCount === undefined ? undefined : formatRecipeCount(recipeCount);
 
   return (
     <>
-      <SubHeader title="설정" />
+      <SubHeader title="계정" />
       <main className={styles.main}>
         <section
           className={styles.account}
@@ -220,6 +234,16 @@ export function SettingContainer({
             )}
             <dl className={styles.accountList}>
               <div className={styles.accountRow}>
+                <dt className={styles.accountLabel}>레시피</dt>
+                <dd className={styles.accountValue}>
+                  {/* 레시피 수를 못 받으면(목록 오류) 빈칸으로 둔다. 다시 받기는 나의 레시피 화면에서 한다 */}
+                  {recipeLabel ??
+                    (live && recipesQuery.isError ? null : (
+                      <Skeleton width="2rem" height="1.25rem" />
+                    ))}
+                </dd>
+              </div>
+              <div className={styles.accountRow}>
                 <dt className={styles.accountLabel}>가구원</dt>
                 <dd className={styles.accountValue}>
                   {profile ? householdLabel : <Skeleton width="2rem" height="1.25rem" />}
@@ -235,7 +259,7 @@ export function SettingContainer({
           </div>
         </section>
 
-        <Link href="/user/setting/subscription" className={styles.premium}>
+        <Link href={SUBSCRIPTION_HREF} className={styles.premium}>
           <span className={styles.premiumIcon} aria-hidden="true">
             <Image src="/images/premium-sparkle.svg" alt="" width={18} height={18} />
           </span>
@@ -253,19 +277,29 @@ export function SettingContainer({
 
         <div className={styles.rows}>
           <SettingRow
+            label="나의 레시피"
+            value={recipeLabel}
+            placeholder=""
+            href={MY_RECIPES_HREF}
+            className={styles.row}
+          />
+          <SettingRow
             label="가구원 수"
             value={householdLabel}
             placeholder=""
             href="/user/setting/household"
+            className={styles.row}
           />
           <SettingRow
             label="알레르기 관리"
             value={excludedLabel}
             placeholder=""
             href="/user/setting/excluded-ingredients"
+            className={styles.row}
           />
           <SettingRow
             label="레시피 재료 보충 여부"
+            className={styles.row}
             control={(labelId) => (
               <Switch
                 aria-labelledby={labelId}
@@ -273,23 +307,28 @@ export function SettingContainer({
                 // 값을 받기 전이나 저장 중에는 누르지 못한다(요청이 겹치지 않게)
                 disabled={(live && !profile) || updateProfile.isPending}
                 onCheckedChange={(value) => changeToggle("recipeSupplementEnabled", value)}
+                className={styles.switch}
               />
             )}
           />
           <SettingRow
-            label="알림 받기"
-            control={(labelId) => (
-              <Switch
-                aria-labelledby={labelId}
-                checked={toggleValue("notificationEnabled")}
-                disabled={(live && !profile) || updateProfile.isPending}
-                onCheckedChange={(value) => changeToggle("notificationEnabled", value)}
-              />
-            )}
+            label="사이트맵"
+            showValue={false}
+            onClick={() => setIsSitemapOpen(true)}
+            className={styles.row}
           />
-          <SettingRow label="사이트맵" showValue={false} onClick={() => setIsSitemapOpen(true)} />
-          <SettingRow label="로그아웃" showValue={false} onClick={() => setModal("logout")} />
-          <SettingRow label="계정 삭제" showValue={false} onClick={() => setModal("delete")} />
+          <SettingRow
+            label="로그아웃"
+            showValue={false}
+            onClick={() => setModal("logout")}
+            className={styles.row}
+          />
+          <SettingRow
+            label="계정 삭제"
+            showValue={false}
+            onClick={() => setModal("delete")}
+            className={styles.row}
+          />
           <p className={styles.about}>Remake about us</p>
         </div>
       </main>

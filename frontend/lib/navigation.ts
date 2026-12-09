@@ -17,3 +17,5 @@ export const SETTINGS_HREF = "/user/setting/profile";
 export const NOTIFICATIONS_HREF = "/user/notification/notifications";
 /** 프리미엄 안내·구독(p1.3.4). 횟수 소진 안내의 "구독 하기"가 이리로 간다 */
 export const SUBSCRIPTION_HREF = "/user/setting/subscription";
+/** 나의 레시피(p1.3.6). 계정 화면의 "나의 레시피"가 이리로 간다. 레시피 목록 부품을 같이 쓰려고 레시피 영역 아래에 둔다 */
+export const MY_RECIPES_HREF = "/user/recipe/my-recipes";

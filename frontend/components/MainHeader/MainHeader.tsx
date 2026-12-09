@@ -48,7 +48,7 @@ export function MainHeader({
         ) : (
           <Logo />
         )}
-        <IconButton icon={<SettingsIcon />} label="설정" href={settingsHref} />
+        <IconButton icon={<SettingsIcon />} label="계정" href={settingsHref} />
       </div>
       {isNoticeLoading ? (
         <div className={styles.noticeRow}>

@@ -201,11 +201,15 @@ export function useMySharedRecipesQuery(options?: {
           signal,
         }),
       ),
+    // 사진은 나의 레시피(설정) 공유 탭 카드에서 그린다. 운영자가 숨긴 글은 imageUrl이 null이다
     select: (data) => ({
       totalCount: data.pages[0]?.totalElements ?? 0,
       content: flattenPages(
         data.pages,
-        (page) => page.content,
+        (page) =>
+          page.content.map((item) =>
+            item.imageUrl ? { ...item, imageUrl: sharedPhotoUrl(item.imageUrl) } : item,
+          ),
         (item) => item.id,
       ),
     }),

@@ -1,10 +1,10 @@
-/* 피그마 p1.3-설정: 내용 위치 화면 위 71(서브 헤더 56 + 15), 폭 328(옆 여백 16), 묶음 사이 간격 20 */
+/* 피그마 p1.3-설정(12/8 계정): 헤더 영역(60) 아래 5에 내용, 폭 328(옆 여백 16), 묶음 사이 간격 20 */
 .main {
   display: flex;
   flex-direction: column;
   gap: var(--space-20);
   width: 100%;
-  padding: 0.9375rem var(--layout-gutter) calc(var(--space-24) + env(safe-area-inset-bottom));
+  padding: 0.3125rem var(--layout-gutter) calc(var(--space-24) + env(safe-area-inset-bottom));
 }
 
 /* 계정 카드: bg/surface, border/default, radius 12, 여백 15/15/20, 제목-내용 간격 30, 줄 간격 10 */
@@ -98,15 +98,38 @@
   color: var(--color-icon-sub);
 }
 
-/* 설정 행 묶음: 행끼리는 간격 없이 붙고 아래 선으로 나뉜다(피그마 p1.3) */
+/* 행 묶음(피그마 12/8): 행 높이 35(글자 20 + 아래 15)에 아래 선 border/default, 다음 행은 선 아래 15.
+   첫 행은 프리미엄 이용권 아래 20(묶음 사이 간격)에 바로 글자가 온다 */
 .rows {
   display: flex;
   flex-direction: column;
 }
 
+/* 공용 설정형 행(여백 16/4, 화살표 16)을 이 화면 값으로 덮는다: 옆 여백 0, 값-화살표 5, 화살표 20, 값 text/body.
+   공용 행 규칙보다 앞서도록 부모 클래스를 붙인다 */
+.rows .row {
+  gap: 0.3125rem;
+  padding: 0.9375rem 0;
+  border-bottom-color: var(--color-border-default);
+}
+
+.rows .row:first-child {
+  padding-top: 0;
+}
+
+.rows .row svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* 토글은 오른쪽 화살표 그림 끝(칸 오른쪽에서 8)에 맞춘다(피그마 on/off 버튼 x 288 + 32) */
+.rows .switch {
+  margin-right: 0.5rem;
+}
+
 /* 맨 아래 "Remake about us": 선·화살표 없는 행, Remake/content·text/assist. 연결할 화면이 정해지기 전까지 글자만 */
 .about {
-  padding: var(--space-16) var(--space-4);
+  padding: 1.0625rem 0 0.75rem; /* 선 아래 15 + 글자 위 2 */
   color: var(--color-text-assist);
   font: var(--font-content);
 }
