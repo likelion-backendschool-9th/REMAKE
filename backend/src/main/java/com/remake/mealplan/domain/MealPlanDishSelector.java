@@ -337,7 +337,8 @@ public final class MealPlanDishSelector {
 	/**
 	 * 이름이 맞는 냉장고 줄 중 1인분 × 인원 양을 배정할 수 있는 첫 줄. 기본이 아닌 양념은 기한만 본다.
 	 * <ul>
-	 * <li>이름이 같은 줄을 기한이 빠른 순으로 먼저 다 보고, 없을 때만 포함으로 맞는 줄(같은 카테고리·막는 짝 아님)을 본다(#707 A2)</li>
+	 * <li>이름이 같은 줄을 기한이 빠른 순으로 먼저 다 보고, 그다음 부위 무리로 맞는 줄(삼겹살 → 돼지고기, 같은 카테고리, #746), 마지막에
+	 * 포함으로 맞는 줄(같은 카테고리·막는 짝 아님)을 본다(#707 A2)</li>
 	 * <li>양념(SEASONING) 줄은 요리 재료 자체가 양념일 때만 붙인다. 소고기에 쇠고기다시다, 토마토에 토마토소스가 "약간"으로 붙지 않게(#707 A1)</li>
 	 * </ul>
 	 */
@@ -345,8 +346,10 @@ public final class MealPlanDishSelector {
 			Serving serving, AllergenIngredients allergens) {
 		boolean seasoningIngredient = names.categoryOf(name).filter(code -> code == IngredientCategoryCode.SEASONING)
 				.isPresent();
-		List<FridgeStock> ordered = new ArrayList<>();
+		Set<FridgeStock> ordered = new LinkedHashSet<>();
 		usable.stream().filter(stock -> names.sameName(name, stock.name())).forEach(ordered::add);
+		usable.stream().filter(stock -> names.inPartGroup(name, stock.name(), stock.categoryCode()))
+				.forEach(ordered::add);
 		usable.stream().filter(stock -> names.contains(name, stock.name(), stock.categoryCode())).forEach(ordered::add);
 		for (FridgeStock stock : ordered) {
 			if (allergens.matches(stock.name())) {

@@ -55,7 +55,10 @@ class MealPlanDishSelectorTest {
 		catalog.put("계란장조림", IngredientCategoryCode.SIDE_DISH);
 		catalog.put("배추", IngredientCategoryCode.VEGETABLE);
 		catalog.put("양배추", IngredientCategoryCode.VEGETABLE);
-		return new MealPlanCombinationRules(catalog, Map.of("소고기", "쇠고기"), Map.of(), Map.of(), Set.of());
+		// 무리: 고기 부위(돼지고기)와, 쓰지 않는 무리(김치 ↔ 깍두기, #746)
+		Map<String, String> groups = Map.of("돼지고기", "돼지고기", "삼겹살", "돼지고기", "목살", "돼지고기", "김치", "김치",
+				"깍두기", "김치");
+		return new MealPlanCombinationRules(catalog, Map.of("소고기", "쇠고기"), Map.of(), groups, Set.of());
 	}
 
 	private static MealPlanDish dish(String key, String name, String code, int minutes, Set<MealType> meals,
@@ -470,6 +473,37 @@ class MealPlanDishSelectorTest {
 		// 양배추는 같은 채소지만 배추와 다른 재료(막는 짝)
 		assertThat(selector(napaCabbage).selectPlan(schedule(1, LUNCH), ledger(greenOnion,
 				stock(2L, "양배추", "1", IngredientUnit.EA, 5, IngredientCategoryCode.VEGETABLE)),
+				request(MealPurpose.BALANCED, 1)).days()).isZero();
+	}
+
+	@Test
+	void 냉장고_부위_이름은_무리의_넓은_이름_요리_재료에_붙는다() {
+		// 요리의 돼지고기를 냉장고 삼겹살로 채운다. 줄 이름은 냉장고 이름, 양은 고기 1인분 100g × 2인분(#746)
+		PlanResult result = selector(JEYUK, KIMCHI_STEW).selectPlan(schedule(1, LUNCH),
+				ledger(stock(1L, "삼겹살", "500", IngredientUnit.G, 5, IngredientCategoryCode.MEAT)),
+				request(MealPurpose.BALANCED, 2));
+
+		assertThat(result.days()).isEqualTo(1);
+		Selected lunch = result.selected().getFirst();
+		assertThat(lunch.dish().name()).isEqualTo("제육볶음");
+		assertThat(line(lunch, "삼겹살")).satisfies(i -> {
+			assertThat(i.fridgeIngredientId()).isEqualTo(1L);
+			assertThat(i.amount()).isEqualByComparingTo("200");
+		});
+	}
+
+	@Test
+	void 이름이_같은_줄을_부위_무리_줄보다_먼저_쓰고_고기가_아닌_무리는_쓰지_않는다() {
+		// 기한이 빠른 목살보다 이름이 같은 돼지고기를 먼저 쓴다
+		Selected lunch = selector(JEYUK).selectPlan(schedule(1, LUNCH),
+				ledger(stock(1L, "목살", "500", IngredientUnit.G, 1, IngredientCategoryCode.MEAT),
+						stock(2L, "돼지고기", "500", IngredientUnit.G, 9, IngredientCategoryCode.MEAT)),
+				request(MealPurpose.BALANCED, 1)).selected().getFirst();
+		assertThat(line(lunch, "돼지고기").fridgeIngredientId()).isEqualTo(2L);
+
+		// 김치 무리는 쓰지 않아 깍두기로 김치찌개를 만들지 않는다
+		assertThat(selector(KIMCHI_STEW).selectPlan(schedule(1, LUNCH),
+				ledger(stock(3L, "깍두기", "500", IngredientUnit.G, 9, IngredientCategoryCode.SIDE_DISH)),
 				request(MealPurpose.BALANCED, 1)).days()).isZero();
 	}
 }
