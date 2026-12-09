@@ -9,6 +9,7 @@ import { NoticeBar } from "@/components/NoticeBar/NoticeBar";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { type TopTab, TopTabs } from "@/components/TopTabs/TopTabs";
 import { cx } from "@/lib/cx";
+import { TRANSITION_FORWARD, TRANSITION_TAB } from "@/lib/nav-transition";
 
 import styles from "./MainHeader.module.css";
 
@@ -42,13 +43,23 @@ export function MainHeader({
     <header className={cx(styles.header, className)}>
       <div className={styles.logoRow}>
         {homeHref ? (
-          <Link href={homeHref} className={styles.logoLink} aria-label="REMAKE 냉장고로 이동">
+          <Link
+            href={homeHref}
+            className={styles.logoLink}
+            aria-label="REMAKE 냉장고로 이동"
+            transitionTypes={[...TRANSITION_TAB]}
+          >
             <Logo />
           </Link>
         ) : (
           <Logo />
         )}
-        <IconButton icon={<SettingsIcon />} label="계정" href={settingsHref} />
+        <IconButton
+          icon={<SettingsIcon />}
+          label="계정"
+          href={settingsHref}
+          transitionTypes={[...TRANSITION_FORWARD]}
+        />
       </div>
       {isNoticeLoading ? (
         <div className={styles.noticeRow}>

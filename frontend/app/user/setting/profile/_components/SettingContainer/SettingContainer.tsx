@@ -25,6 +25,7 @@ import { logout } from "@/lib/auth/logout";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
+import { pushForward, TRANSITION_FORWARD } from "@/lib/nav-transition";
 import { MY_RECIPES_HREF, SETTINGS_HREF, SUBSCRIPTION_HREF } from "@/lib/navigation";
 import { useProfileQuery, useUpdateProfileMutation } from "@/lib/queries/profile";
 import { useSavedRecipesInfiniteQuery } from "@/lib/queries/recipes";
@@ -148,7 +149,7 @@ export function SettingContainer({
     if (!live) {
       // 다른 화면으로 가기 전에 먼저 닫는다(blueprint §7.1)
       closeModal();
-      router.push(ACCOUNT_DELETION_PATH);
+      pushForward(router, ACCOUNT_DELETION_PATH);
       return;
     }
     if (!profile || isStartingDeletion) return;
@@ -176,7 +177,7 @@ export function SettingContainer({
       return;
     }
     closeModal();
-    router.push(ACCOUNT_DELETION_PATH);
+    pushForward(router, ACCOUNT_DELETION_PATH);
   };
 
   if (live && query.isError && !query.data) {
@@ -245,7 +246,11 @@ export function SettingContainer({
           </div>
         </section>
 
-        <Link href={SUBSCRIPTION_HREF} className={styles.premium}>
+        <Link
+          href={SUBSCRIPTION_HREF}
+          className={styles.premium}
+          transitionTypes={[...TRANSITION_FORWARD]}
+        >
           <span className={styles.premiumIcon} aria-hidden="true">
             <Image src="/images/premium-sparkle.svg" alt="" width={18} height={18} />
           </span>

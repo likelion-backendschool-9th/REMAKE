@@ -20,6 +20,7 @@ import { LOGIN_PATH } from "@/lib/auth/login-redirect";
 import { getErrorMessageByCode } from "@/lib/error-messages";
 import { trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
+import { replaceTab } from "@/lib/nav-transition";
 
 import { QuestionLayout } from "../../../../_components/QuestionLayout/QuestionLayout";
 import { CODE_LENGTH, DeletionCodeInput } from "../DeletionCodeInput/DeletionCodeInput";
@@ -138,7 +139,7 @@ export function AccountDeletionContainer({
     // 지운 계정의 화면 값이 남지 않게 캐시를 비우고, 뒤로 가기로 돌아오지 않게 바꿔 끼운다
     queryClient.clear();
     showFlashToast(ACCOUNT_DELETED_MESSAGE, "success", LOGIN_PATH);
-    router.replace(LOGIN_PATH);
+    replaceTab(router, LOGIN_PATH);
   };
 
   return (

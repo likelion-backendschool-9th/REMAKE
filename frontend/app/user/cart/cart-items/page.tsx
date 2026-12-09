@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
+
 import { CartContainer } from "./_components/CartContainer/CartContainer";
 
 export const metadata: Metadata = {
@@ -9,5 +11,9 @@ export const metadata: Metadata = {
 
 /** p7 장바구니 */
 export default function CartPage() {
-  return <CartContainer />;
+  return (
+    <PageTransition>
+      <CartContainer />
+    </PageTransition>
+  );
 }

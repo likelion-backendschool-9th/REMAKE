@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
+
 import { RecipesContainer } from "./_components/RecipesContainer/RecipesContainer";
 
 export const metadata: Metadata = {
@@ -11,8 +13,10 @@ export const metadata: Metadata = {
 /** p4.1 레시피. nuqs(useSearchParams)를 쓰므로 Suspense 안에서 live 컨테이너를 그린다 */
 export default function SavedRecipesPage() {
   return (
-    <Suspense fallback={<RecipesContainer />}>
-      <RecipesContainer live />
-    </Suspense>
+    <PageTransition>
+      <Suspense fallback={<RecipesContainer />}>
+        <RecipesContainer live />
+      </Suspense>
+    </PageTransition>
   );
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import type { ExpiryStatus } from "@/components/ExpiryLabel/ExpiryLabel";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
+import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 
 import { ExpirySummary } from "../ExpirySummary/ExpirySummary";
 
@@ -85,7 +86,11 @@ export function FridgeHero({
             </h1>
           )}
         </div>
-        <Link href="/user/recipe/saved-recipes" className={styles.recipeLink}>
+        <Link
+          href="/user/recipe/saved-recipes"
+          className={styles.recipeLink}
+          transitionTypes={[...TRANSITION_FORWARD]}
+        >
           AI를 사용해 레시피 생성하기
         </Link>
       </div>

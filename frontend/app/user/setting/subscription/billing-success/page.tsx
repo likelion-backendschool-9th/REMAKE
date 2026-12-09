@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
+
 import { BillingSuccessRedirect } from "./_components/BillingSuccessRedirect/BillingSuccessRedirect";
 
 export const metadata: Metadata = {
@@ -21,9 +23,11 @@ type Props = {
  */
 export default function BillingSuccessPage(props: Props) {
   return (
-    <Suspense fallback={<BillingSuccessRedirect />}>
-      <Content {...props} />
-    </Suspense>
+    <PageTransition>
+      <Suspense fallback={<BillingSuccessRedirect />}>
+        <Content {...props} />
+      </Suspense>
+    </PageTransition>
   );
 }
 

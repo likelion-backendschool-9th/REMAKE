@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
+
 import { ReceiptsContainer } from "./_components/ReceiptsContainer/ReceiptsContainer";
 
 export const metadata: Metadata = {
@@ -9,5 +11,9 @@ export const metadata: Metadata = {
 
 /** p3 영수증 */
 export default function ReceiptsPage() {
-  return <ReceiptsContainer live />;
+  return (
+    <PageTransition>
+      <ReceiptsContainer live />
+    </PageTransition>
+  );
 }

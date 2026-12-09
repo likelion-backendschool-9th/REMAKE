@@ -22,6 +22,7 @@ import { isApiError } from "@/lib/api/errors";
 import { buildFridgeAfterCookHref, type CookCompletePayload } from "@/lib/cook-feedback";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
+import { pushBack, replaceBack } from "@/lib/nav-transition";
 import {
   type CookRequestBody,
   type CookRequestItemData,
@@ -206,14 +207,14 @@ export function CookContainer({
             onCookSuccess(payload);
             return;
           }
-          router.replace(buildFridgeAfterCookHref(recipeId));
+          replaceBack(router, buildFridgeAfterCookHref(recipeId));
         },
         onError: (error) => {
           if (!mountedRef.current) return;
           trackErrorShown(error);
           toast.show(getErrorMessage(error));
           if (isApiError(error) && error.code === "RECIPE_NOT_FOUND") {
-            router.replace(RECIPE_HOME_PATH);
+            replaceBack(router, RECIPE_HOME_PATH);
           }
         },
       },
@@ -229,7 +230,7 @@ export function CookContainer({
   if (live && !preview && (isInvalidId || previewQuery.isError)) {
     return (
       <>
-        <SubHeader onBack={() => router.push(RECIPE_HOME_PATH)} />
+        <SubHeader backHref={RECIPE_HOME_PATH} />
         <main className={styles.state}>
           <ResultState
             variant="error"
@@ -244,7 +245,7 @@ export function CookContainer({
                 {!isInvalidId && !isNotFoundError && (
                   <Button onClick={() => void previewQuery.refetch()}>다시 시도</Button>
                 )}
-                <TextButton tone="neutral" onClick={() => router.push(RECIPE_HOME_PATH)}>
+                <TextButton tone="neutral" onClick={() => pushBack(router, RECIPE_HOME_PATH)}>
                   레시피 홈으로
                 </TextButton>
               </div>

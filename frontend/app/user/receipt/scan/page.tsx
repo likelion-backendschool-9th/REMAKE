@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
+
 import { ReceiptScanContainer } from "./_components/ReceiptScanContainer/ReceiptScanContainer";
 
 export const metadata: Metadata = {
@@ -8,5 +10,9 @@ export const metadata: Metadata = {
 };
 
 export default function ReceiptScanPage() {
-  return <ReceiptScanContainer />;
+  return (
+    <PageTransition>
+      <ReceiptScanContainer />
+    </PageTransition>
+  );
 }

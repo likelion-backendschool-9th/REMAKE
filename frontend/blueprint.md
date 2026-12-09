@@ -346,6 +346,15 @@ Refer to the [Google SEO Starter Guide](https://developers.google.com/search/doc
 - `onClose` only sets the closed state; it is also called when the screen is hidden. Do not put other actions (such as recording a cancel event) in it; put them in the cancel button's handler. To navigate after confirming, close the sheet first, then navigate.
 - When sheets are stacked, close only the topmost one.
 
+### 7.2 Page push transitions (#390)
+
+- `/user/**` navigations use React `<ViewTransition>` with Next `transitionTypes`. No extra animation library.
+- Wrap each `/user/**/page.tsx` with `components/PageTransition` (layouts and `/user/template` do not remount on same-area navigations like list → detail, so enter/exit would not run there).
+- Direction tags (`lib/nav-transition.ts`): `nav-forward` (deeper), `nav-back` (explicit parent `pushBack`/`replaceBack`), `nav-tab` (top tabs and redirect-style `replace`). Untyped navigations (`router.back()`, OS/browser back) do not slide — `history.back()` cannot take `transitionTypes` (Next docs).
+- `SubHeader` `backHref` is only a fallback for `useGoBack` when this tab has no history (`replaceBack` + `nav-back`). With history, ← uses `router.back()` like the device back button. Do not `Link`/`push` for ← (that stacks history).
+- Fixed chrome stays put: `MainHeader` / `SubHeader` / `BottomBar` / flash toast host use `view-transition-name`; CSS in `app/globals.css` disables their group animation. Drawers pass `shareTransitionName={false}` on `SubHeader` so the name is not duplicated.
+- Respect `prefers-reduced-motion` (durations off). Unsupported browsers skip animation and still navigate.
+
 ## 8. Development flow
 
 1. If a backend API does not exist yet, write dummy responses in `mocks/handlers.ts` first and build the screen against them.
