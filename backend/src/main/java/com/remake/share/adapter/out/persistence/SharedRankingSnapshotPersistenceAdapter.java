@@ -23,8 +23,8 @@ class SharedRankingSnapshotPersistenceAdapter implements SharedRankingSnapshotPo
 	@Override
 	public void save(Snapshot snapshot, List<Row> rows) {
 		jdbc.update("""
-				INSERT INTO shared_ranking_snapshots (id, user_id, query_hash, week_start, created_at)
-				VALUES (:id, :user, :query, :week, :created)
+				INSERT INTO shared_ranking_snapshots (id, user_id, query_hash, week_start, created_at, comparison_version)
+				VALUES (:id, :user, :query, :week, :created, 1)
 				""", Map.of("id", snapshot.id(), "user", snapshot.userId(), "query", snapshot.queryHash(),
 				"week", snapshot.weekStart(), "created", snapshot.createdAt()));
 		var params = rows.stream().map(row -> new MapSqlParameterSource("snapshot", snapshot.id())
@@ -42,7 +42,7 @@ class SharedRankingSnapshotPersistenceAdapter implements SharedRankingSnapshotPo
 	public Optional<Snapshot> find(UUID id, Long userId, String queryHash, LocalDateTime cutoff) {
 		return jdbc.query("""
 				SELECT * FROM shared_ranking_snapshots
-				WHERE id = :id AND user_id = :user AND query_hash = :query AND created_at > :cutoff
+				WHERE id = :id AND user_id = :user AND query_hash = :query AND created_at > :cutoff AND comparison_version = 1
 				""", Map.of("id", id, "user", userId, "query", queryHash, "cutoff", cutoff),
 				(rs, n) -> new Snapshot(id, userId, queryHash,
 						rs.getObject("week_start", LocalDateTime.class), rs.getObject("created_at", LocalDateTime.class)))

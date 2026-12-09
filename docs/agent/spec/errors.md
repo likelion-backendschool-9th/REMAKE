@@ -183,7 +183,7 @@ Every `user` and `admin` API can also return the common codes (`UNAUTHORIZED`, `
 | 47 | `POST /user/cart-items/move-to-fridge` | INVALID_INPUT, CART_ITEM_NOT_FOUND |
 | 48 | `POST /user/cart-items/delete` | INVALID_INPUT, CART_ITEM_NOT_FOUND |
 | 49 | `GET /user/shared-recipes/weekly-top` | common only |
-| 50 | `GET /user/shared-recipes/ranking` | INVALID_INPUT (invalid sort/page/size; malformed, wrong-sort or wrong-search cursor; page > 0 with cursor; popular cursor also rejects wrong owner or age >= 24 hours. Latest has no user binding or expiry) |
+| 50 | `GET /user/shared-recipes/ranking` | INVALID_INPUT (invalid sort/page/size; malformed, wrong-sort or wrong-search cursor; page > 0 with cursor; popular cursor also rejects wrong owner, previous week, old comparison version or age >= 24 hours. Latest has no user binding or expiry) |
 | 51 | `POST /user/shared-recipes` | INVALID_INPUT, FILE_TOO_LARGE, UNSUPPORTED_FILE_TYPE, RECIPE_NOT_FOUND, RECIPE_NOT_SHAREABLE, ALREADY_SHARED, PHOTO_REQUIRED, SHARE_SUSPENDED, ACCOUNT_SUSPENDED |
 | 52 | `GET /user/shared-recipes/{id}` | SHARED_RECIPE_NOT_FOUND, FORBIDDEN (owner HIDDEN after #464 activation) |
 | 53 | `PUT /user/shared-recipes/{id}/save` | INVALID_INPUT (other invalid cart input; missing category alone is filtered by the save service and no longer fails the save, #301/#535), SHARED_RECIPE_NOT_FOUND |
@@ -235,7 +235,7 @@ No data returns 200 with empty values; the screen draws its empty state.
 | 33 `GET /user/saved-recipes` | 0 saved or 0 after filter | `content: []` |
 | 49 `GET /user/shared-recipes/weekly-top` | Fewer than 3 saved shared recipes this week | 0-2 items |
 | 50 `GET /user/shared-recipes/ranking` | 0 search results | `content: []` |
-| 50 `GET /user/shared-recipes/ranking` | No last-week rank (first week, new recipe) | `rankChange: null` ("—") |
+| 50 `GET /user/shared-recipes/ranking` | No current-hour baseline rank (missed capture, new recipe), or unchanged rank | `rankChange: null` ("—") |
 | 31 `GET /user/recipes/{id}/cook-preview` | None of the recipe's ingredients are in my fridge | `items: []` |
 | 39 `GET /user/meal-plans/calendar` | No plans | `periods: []`, `datesWithMeals: []` |
 | 40 `GET /user/meal-plans/days/{date}` | No meals that day | `slots: []` |

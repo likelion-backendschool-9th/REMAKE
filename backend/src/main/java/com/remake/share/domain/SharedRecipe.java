@@ -2,7 +2,6 @@ package com.remake.share.domain;
 
 import java.time.Clock;
 import java.time.DayOfWeek;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
@@ -29,7 +28,11 @@ public record SharedRecipe(Long id, Long recipeId, String title, String imageKey
 
 	/** 같은 원본의 공개/숨김 글은 KST 월요일 0시 시작 주 안에 하나만 허용한다. 삭제 후 재공유는 가능하다(#564). 게시(51)와 상세의 shareable(30)이 같이 쓴다. */
 	public static LocalDateTime weekStart(Clock clock) {
-		return LocalDate.now(clock.withZone(KST))
-				.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay();
+		return weekStart(LocalDateTime.now(clock.withZone(KST)));
+	}
+
+	/** 한 번 읽은 KST 시각으로 계산해 처리 중 주 경계에서 시계를 다시 읽지 않는다. */
+	public static LocalDateTime weekStart(LocalDateTime kstTime) {
+		return kstTime.toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay();
 	}
 }

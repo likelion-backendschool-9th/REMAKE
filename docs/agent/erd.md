@@ -4,14 +4,14 @@
 
 2026-11-22 · 이준호. Source: Notion "ERD v4" (Figma-based, with a screen-evidence column). This file carries the same content for development; see the source for the Figma node evidence.
 
-- Tables documented here: **37** — the previous 34, two internal popular-ranking paging tables from #398, and the ingredient volume weight table from #610. The original planning ERD has 26 tables; the inventory below includes subsequent additions.
+- Tables documented here: **39** — the previous 37 and two hourly rank baseline tables from #729. The original planning ERD has 26 tables; the inventory below includes subsequent additions.
 - 11/26, from the Figma "운영자 페이지" (operator page): added `user_sanctions`, report handling results (`result`, `handled_by`, `handled_at`), operator quota adjustments (`grant_type`, `reason`, `admin_id`), and the shared post status `DELETED`. The planning ERD counts 26 tables, 219 columns, and 42 relationships; it numbers `user_sanctions` 26, while this file keeps the repo numbering (30).
 - Notifications are in-app only (no device push).
 
 ## Common rules
 
 - **Types**: amounts `numeric(10,3)`, money `bigint` (KRW), time `timestamp` (Korea time, Java `LocalDateTime`), JSON `jsonb`.
-- **Time columns**: every row the app creates has `created_at` (`BaseCreatedEntity`). Only tables whose values change also have `updated_at` (`BaseTimeEntity`). The server `Clock` sets times; do not use `DEFAULT now()`. Exceptions: the internal shared-photo deletion queue uses `requested_at` rather than auditing columns (section 31); immutable ranking snapshot items have no time columns (section 36). Internal JDBC snapshot sessions store Clock-based `created_at` explicitly without a JPA base entity (section 35).
+- **Time columns**: every row the app creates has `created_at` (`BaseCreatedEntity`). Only tables whose values change also have `updated_at` (`BaseTimeEntity`). The server `Clock` sets times; do not use `DEFAULT now()`. Exceptions: the internal shared-photo deletion queue uses `requested_at` rather than auditing columns (section 31); immutable ranking snapshot items have no time columns (section 36); hourly rank items use baseline_at as their batch key without auditing columns (section 39). Internal JDBC snapshot sessions store Clock-based `created_at` explicitly without a JPA base entity (section 35).
 - **Reference data**: `ingredient_categories`, `ingredient_catalog` and `ingredient_volume_weights` are inserted only by Flyway migrations. Never edit a merged migration file; add a new numbered one.
   - Exception (#288): the meal-plan ingredient combination check data is not a table. `scripts/mfds/build_combination_check.py` builds it from the MFDS cooking recipe DB and writes `backend/src/main/resources/mfds/combination-check.json`; the backend reads the file at startup (a missing or broken file stops startup). The lists (caution, breakfast, groups, name fixes) are still being tuned before the deadline, and each change would otherwise need a new migration. The file also carries a copy of the `ingredient_catalog` names and categories (read from V5) so meal plans can match names without another feature's port; rerun the script when the catalog migration changes.
 - **Code values**: Appendix C. Enum names equal the code values.
@@ -41,7 +41,7 @@
 | 19 | `cart_items` | Cart | Missing ingredients (added automatically by saving a shared recipe, saving my recipe with supplemented ingredients, and meal-plan generation) | 7 sharing/cart | 최유리 | 10 |
 | 20 | `shared_recipes` | Shared recipes | Posts in the shared space (fully anonymous) | 7 sharing/cart | 최유리 | 9 |
 | 21 | `shared_recipe_reports` | Shared recipe reports | One report and the operator's handling result | 7 sharing/cart | 최유리 | 9 |
-| 22 | `shared_recipe_weekly_ranks` | Weekly ranking records | Last week's final ranks (for rank change arrows) | 7 sharing/cart | 최유리 | 6 |
+| 22 | `shared_recipe_weekly_ranks` | Weekly ranking records | Weekly final ranks for reward history | 7 sharing/cart | 최유리 | 6 |
 | 23 | `generation_quota_grants` | Reward generation grants | Extra recipe generations from the weekly top 1-3 reward and from operator adjustments | 7 sharing/cart | 최유리 | 12 |
 | 24 | `notifications` | Notifications | One notification for a member | 6 notifications | 이상호 | 8 |
 | 25 | `events` | Events | Raw behavior events (frontend and server). Names and properties in `spec/events.md` | common (events) | 이준호 | 12 |
@@ -54,9 +54,11 @@
 | 32 | `test_satisfaction_scores` | Test satisfaction scores | 1-5 score per question code for the 1st and 2nd usability tests. Test accounts only (#441). Record only since #717: the API was removed and the app no longer writes it | 1 login/settings | 김재연 | 7 |
 | 33 | `test_satisfaction_reviews` | Test satisfaction reviews | One short free-text review per task (recipe, receipt, meal) for the 1st and 2nd usability tests. Test accounts only (#441). Record only since #717: the API was removed and the app no longer writes it | 1 login/settings | 김재연 | 7 |
 | 34 | `test_bug_reports` | Test bug reports | Bug reports testers send from the screen during the 1st and 2nd usability tests (severity, page, text). Test accounts only (#460). Record only since #717: the API was removed and the app no longer writes it | 1 login/settings | 김재연 | 7 |
-| 35  | `shared_ranking_snapshots`         | Popular paging sessions          | Frozen week and search fingerprint, 24-hour retention                                                                                           | 7 sharing        | —      | 5       |
+| 35  | `shared_ranking_snapshots`         | Popular paging sessions          | Frozen week and search fingerprint; reject at week rollover or 24 hours                                                                                           | 7 sharing        | —      | 6 |
 | 36  | `shared_ranking_snapshot_items`    | Frozen popular order             | IDs and ranks without copied content                                                                                                            | 7 sharing        | —      | 4       |
 | 37 | `ingredient_volume_weights` | Ingredient volume weights | Grams per ml for catalog ingredients, used to convert TBSP/TSP/CUP/ml ↔ g/kg as an approximation (#610). Used only inside the server | 2 fridge | 김재연 | 3 |
+| 38 | `shared_recipe_hourly_rank_batches` | Hourly comparison captures | Global, idempotent hour capture marker | 7 sharing | 최유리 | 2 |
+| 39 | `shared_recipe_hourly_rank_items` | Hourly baseline ranks | Current-hour TOP 100 comparison | 7 sharing | 최유리 | 3 |
 
 ## ERD diagram
 
@@ -115,6 +117,8 @@ erDiagram
   users ||--o{ shared_ranking_snapshots : "user_id"
   shared_ranking_snapshots ||--o{ shared_ranking_snapshot_items : "snapshot_id"
   shared_recipes ||--o{ shared_ranking_snapshot_items : "shared_recipe_id"
+  shared_recipe_hourly_rank_batches ||--o{ shared_recipe_hourly_rank_items : "baseline_at"
+  shared_recipes ||--o{ shared_recipe_hourly_rank_items : "shared_recipe_id"
   users ||--o{ user_sanctions : "user_id"
   users ||--o{ user_sanctions : "admin_id"
   shared_recipes ||--o{ user_sanctions : "shared_recipe_id"
@@ -426,6 +430,7 @@ erDiagram
     varchar query_hash
     timestamp week_start
     timestamp created_at
+    integer comparison_version
   }
   shared_ranking_snapshot_items {
     uuid snapshot_id PK,FK
@@ -437,6 +442,16 @@ erDiagram
         varchar image_key PK
         timestamp requested_at
     }
+  shared_recipe_hourly_rank_batches {
+    timestamp baseline_at PK
+    timestamp created_at
+  }
+  shared_recipe_hourly_rank_items {
+    timestamp baseline_at PK,FK
+    bigint shared_recipe_id PK,FK
+    integer rank_no
+  }
+
 ```
 
 ## Table columns
@@ -820,7 +835,7 @@ One report and the operator's handling result. Owner 최유리 (7 sharing/cart).
 
 ### 22. `shared_recipe_weekly_ranks` (Weekly ranking records)
 
-Last week's final ranking (for the rank change arrows). Owner 최유리 (7 sharing/cart).
+Weekly final ranking for reward history. Public rank changes use hourly baselines (#729). Owner 최유리 (7 sharing/cart).
 
 | Column | Type | Key | Ref | Null | Default | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -831,7 +846,7 @@ Last week's final ranking (for the rank change arrows). Owner 최유리 (7 shari
 | `save_count` | int |  |  | no |  | Saves received that week |
 | `created_at` | timestamp |  |  | no |  | Stored time (weekly batch) |
 
-- #297: author deletion preserves these final rows, including original `rank_no` and `save_count`. Never rerank historical weeks or promote lower ranks. Public reads must omit DELETED posts; the existing public ranking uses history only to compare VISIBLE posts with their unchanged previous rank. There is no dedicated public historical-ranking endpoint.
+- #297: author deletion preserves these final rows, including original `rank_no` and `save_count`. Never rerank historical weeks or promote lower ranks. Public reads must omit DELETED posts; public rank changes use hourly baselines, independently of these preserved weekly final records. There is no dedicated public historical-ranking endpoint.
 
 ### 23. `generation_quota_grants` (Reward generation grants)
 
@@ -1042,6 +1057,7 @@ V43, snapshot paging implementation for #398 / PR #523. Work was requested on 20
 | query_hash | varchar(64) | NOT NULL, SHA-256 of the stripped search string; no original text |
 | week_start | timestamp   | NOT NULL, first query's KST week start                            |
 | created_at | timestamp   | NOT NULL, injected Clock; expires after 24 hours                  |
+| comparison_version | integer | NOT NULL, default 0; new hourly sessions write 1; reject 0 |
 
 Index: `created_at`. Create only when another page exists. Bind cursors to the owner and search fingerprint. Reject expired sessions with INVALID_INPUT, and delete them hourly at minute 15 (KST), cascading items. Concurrent cleanup is idempotent. Store in PostgreSQL so sessions survive backend restarts and slot switches.
 
@@ -1054,7 +1070,7 @@ Index: `created_at`. Create only when another page exists. Bind cursors to the o
 | snapshot_id      | uuid    | NOT NULL, FK shared_ranking_snapshots(id), ON DELETE CASCADE |
 | shared_recipe_id | bigint  | NOT NULL, FK shared_recipes(id), ON DELETE CASCADE           |
 | rank_no          | integer | NOT NULL, 1..100, global rank from the first query           |
-| previous_rank    | integer | Nullable, previous week's rank at first query                |
+| previous_rank    | integer | Nullable, current-hour baseline rank at first query                |
 
 PK `(snapshot_id, rank_no)`; UNIQUE `(snapshot_id, shared_recipe_id)`. These are immutable session members, without auditing columns (like join rows). Read strictly after the cursor's frozen rank and join current VISIBLE posts; skip hidden/deleted rows and fill from later members. Do not reapply save eligibility or title search to an existing snapshot. Titles, image keys and recipe content are never copied. Latest paging uses a stateless created_at/id cursor and creates no snapshot rows.
 
@@ -1071,6 +1087,24 @@ V48. Internal reference data: one "grams per ml" value per catalog ingredient, d
 - Values are inserted and changed only by new Flyway migrations. No version column, no time columns (reference data). Cart amounts that were already saved do not change when a value changes.
 - First values (V48): 고춧가루 0.5, 다진마늘 0.8. Sources: the #588 comment table (average of public measuring tables, 15 ml tablespoon).
 - Lookup: `GetIngredientVolumeWeightUseCase` (ingredient feature) finds the value by a name equal to a catalog name (stripped; no partial or similar match). No row means no conversion. Conversion rules: `UnitConversion.convertWithGramsPerMl` ([`backend-convention.md`](backend-convention.md)).
+
+### 38. `shared_recipe_hourly_rank_batches` (Hourly comparison captures, #729)
+
+| Column | Type | Constraints / meaning |
+| --- | --- | --- |
+| baseline_at | timestamp | PK, target KST hour boundary |
+| created_at | timestamp | NOT NULL, actual capture time from Clock |
+
+### 39. `shared_recipe_hourly_rank_items` (Hourly baseline ranks, #729)
+
+| Column | Type | Constraints / meaning |
+| --- | --- | --- |
+| baseline_at | timestamp | NOT NULL, FK hourly batches, ON DELETE CASCADE |
+| shared_recipe_id | bigint | NOT NULL, FK shared_recipes(id), ON DELETE CASCADE |
+| rank_no | integer | NOT NULL, 1–100 |
+
+PK (baseline_at, shared_recipe_id); UNIQUE (baseline_at, rank_no). Reuse current popular eligibility/order before any title filter. Each KST hour captures global TOP 100 in one transaction with its batch, including an empty batch. Unique batch claims prevent duplicate/concurrent overwrite. Read only the exact current-hour baseline; missing/equal/new/unranked values produce null changes. There is no older-hour or previous-week fallback. Captures use saves retained at execution through the target hour; unsaves/status changes cannot be historically reconstructed. Do not backfill missed hours at startup or first read. Delete batches older than 24 hours during capture (FK cascade). These JDBC tables do not extend JPA base entities. Weekly rewards/final ranks do not read them.
+
 
 ## Relationships
 
@@ -1132,6 +1166,8 @@ V48. Internal reference data: one "grams per ml" value per catalog ingredient, d
 | `users` | `shared_ranking_snapshots` | user_id | 1:N | no | CASCADE |
 | `shared_ranking_snapshots` | `shared_ranking_snapshot_items` | snapshot_id | 1:N | no | CASCADE |
 | `shared_recipes` | `shared_ranking_snapshot_items` | shared_recipe_id | 1:N | no | CASCADE |
+| `shared_recipe_hourly_rank_batches` | `shared_recipe_hourly_rank_items` | baseline_at | 1:N | no | CASCADE |
+| `shared_recipes` | `shared_recipe_hourly_rank_items` | shared_recipe_id | 1:N | no | CASCADE |
 
 
 ## Screen values computed instead of stored
@@ -1149,7 +1185,7 @@ These values appear on screens but have no column. They are computed from the so
 | p1.3 settings | N allergies | Count of `user_excluded_ingredients` |
 | p4.1 recipes | N saved recipes, "ready now" filter | Count of `saved_recipes`; compare `recipe_ingredients.name` with my `ingredients.name` |
 | p4.1.4.1 shared detail | Heart (save) count, red-bordered ingredients (ones I do not have) | Count of `saved_recipes` by `shared_recipe_id`; name comparison |
-| p4.1, p4.1.4 | Weekly TOP 3, popular rank, rank change arrows | Count of this week's `saved_recipes.saved_at` + `shared_recipe_weekly_ranks` (last week) |
+| p4.1, p4.1.4 | Weekly TOP 3, popular rank, rank change arrows | Count of this week's `saved_recipes.saved_at` + current-hour `shared_recipe_hourly_rank_items` baseline (#729) |
 | p4.1.1 kebab sheet | "Share" disabled | Whether a `shared_recipes` row with the same `recipe_id` exists this week |
 | p4.1 modal, p4.1.3, p5 | Remaining recipe generations (today), remaining meal plans (this month) | Count of `usage_logs` + `users.plan` limits + `generation_quota_grants.remaining` |
 | Common header | Notification banner text, red count, unread fade texts | Latest `notifications.message`, count with empty `read_at`, up to 5 newest unread messages |
