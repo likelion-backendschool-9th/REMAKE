@@ -37,7 +37,7 @@ import {
 } from "../../../../../_lib/scan";
 import { ReceiptScanContext } from "../../../../../_lib/scan-state";
 
-import styles from "./ReceiptItemEditContainer.module.css";
+import styles from "./receiptItemEditContainer.module.css";
 
 type ReceiptItemEditContainerProps = {
   /** 고칠 OCR 품목(화면 상태). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */

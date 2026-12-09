@@ -13,7 +13,7 @@ import { formatAmount, getIngredientImage, getStorage } from "@/lib/ingredients"
 
 import { isPickableIngredient, type PickableIngredient } from "../../_lib/custom-recipe";
 
-import styles from "./IngredientPickerDrawer.module.css";
+import styles from "./ingredientPickerDrawer.module.css";
 
 type IngredientPickerDrawerProps = {
   isOpen: boolean;

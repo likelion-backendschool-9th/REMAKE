@@ -35,7 +35,7 @@ import { RECIPE_HOME_PATH } from "../../../../../_lib/recipe";
 import { type CookItem, type CookPreview, formatCookAmount, toCookPreview } from "../../_lib/cook";
 import { CookAmountSheet } from "../CookAmountSheet/CookAmountSheet";
 
-import styles from "./CookContainer.module.css";
+import styles from "./cookContainer.module.css";
 
 type CookContainerProps = {
   /** 차감할 재료(API 31). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-import styles from "./ReadingIndicator.module.css";
+import styles from "./readingIndicator.module.css";
 
 /**
  * 소리 막대 5개. rest는 피그마 정지 화면 높이(px)로, 움직임 줄이기 설정이면 이 모양으로 멈춘다.

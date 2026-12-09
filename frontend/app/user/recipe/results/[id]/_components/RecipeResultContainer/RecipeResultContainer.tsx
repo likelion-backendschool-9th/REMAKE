@@ -46,7 +46,7 @@ import { useUnsavedLeaveNotice } from "../../_hooks/useUnsavedLeaveNotice";
 import { type RecipeResult, toRecipeResult } from "../../_lib/recipe-result";
 import { BookmarkIcon } from "../BookmarkIcon/BookmarkIcon";
 
-import styles from "./RecipeResultContainer.module.css";
+import styles from "./recipeResultContainer.module.css";
 
 type ResultToast = { variant: "default" | "success" | "error"; message: string };
 type UnsavedAction = "cook" | "regenerate";

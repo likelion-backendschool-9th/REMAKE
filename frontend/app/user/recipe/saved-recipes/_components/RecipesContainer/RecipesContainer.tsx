@@ -42,7 +42,7 @@ import {
 import { SavedRecipeSection } from "../SavedRecipeSection/SavedRecipeSection";
 import { WeeklyTopSection } from "../WeeklyTopSection/WeeklyTopSection";
 
-import styles from "./RecipesContainer.module.css";
+import styles from "./recipesContainer.module.css";
 
 type RecipesContainerProps = {
   /** 금주의 레시피(API 49). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */

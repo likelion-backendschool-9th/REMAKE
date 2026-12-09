@@ -18,7 +18,7 @@ import { replaceBack } from "@/lib/nav-transition";
 import { draftToScanItem, RECEIPT_TEXT_SHEET_COPY, SCAN_RESULT_PATH } from "../../../../_lib/scan";
 import { ReceiptScanContext } from "../../../../_lib/scan-state";
 
-import styles from "./ReceiptItemAddContainer.module.css";
+import styles from "./receiptItemAddContainer.module.css";
 
 type ReceiptItemAddContainerProps = {
   /** 불러오는 중(OCR 결과 화면 상태를 아직 못 읽음). 미리보기용 */

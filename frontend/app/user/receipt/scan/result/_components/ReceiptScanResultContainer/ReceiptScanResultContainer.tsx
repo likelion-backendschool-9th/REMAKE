@@ -15,7 +15,7 @@ import { useReceiptScan } from "../../../_lib/scan-state";
 import { ReceiptResultContainer } from "../ReceiptResultContainer/ReceiptResultContainer";
 import { ReceiptScanFailure } from "../ReceiptScanFailure/ReceiptScanFailure";
 
-import styles from "./ReceiptScanResultContainer.module.css";
+import styles from "./receiptScanResultContainer.module.css";
 
 const RECEIPTS_PATH = "/user/receipt/receipts";
 

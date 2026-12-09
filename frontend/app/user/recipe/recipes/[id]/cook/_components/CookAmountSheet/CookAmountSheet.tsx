@@ -18,7 +18,7 @@ import { formatAmount, FRIDGE_UNITS } from "@/lib/ingredients";
 
 import type { CookItem } from "../../_lib/cook";
 
-import styles from "./CookAmountSheet.module.css";
+import styles from "./cookAmountSheet.module.css";
 
 type CookAmountSheetProps = {
   /** 양을 고칠 재료. 없으면 닫힘 */

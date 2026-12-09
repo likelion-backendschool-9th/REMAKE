@@ -26,7 +26,7 @@ import {
   type SavedRecipeRow,
 } from "../../_lib/saved-recipes";
 
-import styles from "./SavedRecipeSection.module.css";
+import styles from "./savedRecipeSection.module.css";
 
 const SORT_OPTIONS = SAVED_LIST_SORT_VALUES.map((value) => ({
   value,

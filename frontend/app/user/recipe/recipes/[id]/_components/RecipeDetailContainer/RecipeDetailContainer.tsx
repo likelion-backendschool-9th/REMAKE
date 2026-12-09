@@ -34,7 +34,7 @@ import { RECIPE_HOME_PATH, recipePath, SHARED_RECIPES_PATH } from "../../../../_
 import { useRecipeShareCoach } from "../../_hooks/useRecipeShareCoach";
 import { type RecipeDetail, toRecipeDetail } from "../../_lib/recipe-detail";
 
-import styles from "./RecipeDetailContainer.module.css";
+import styles from "./recipeDetailContainer.module.css";
 
 const RecipeShareCoachSheet = dynamic(
   reloadOnImportError(() =>

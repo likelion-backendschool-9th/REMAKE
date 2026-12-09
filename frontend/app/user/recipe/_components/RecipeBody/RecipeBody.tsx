@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/Skeleton/Skeleton";
 
 import { formatRecipeAmount, type RecipeContent, recipeMeta } from "../../_lib/recipe";
 
-import styles from "./RecipeBody.module.css";
+import styles from "./recipeBody.module.css";
 
 type RecipeBodyProps = {
   /** 레시피 본문. 없으면 불러오는 중(피그마 p4.1.1-레시피 상세-스켈레톤) */

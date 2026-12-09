@@ -46,7 +46,7 @@ import {
 import { AllergenDrawer } from "../AllergenDrawer/AllergenDrawer";
 import { IngredientPickerDrawer } from "../IngredientPickerDrawer/IngredientPickerDrawer";
 
-import styles from "./CustomRecipeContainer.module.css";
+import styles from "./customRecipeContainer.module.css";
 
 /** 한 가지만 고르는 옵션 시트(맛·시간·도구·방식·유형). 순서·제목은 피그마 p4.1.2 */
 const OPTION_SHEETS = [

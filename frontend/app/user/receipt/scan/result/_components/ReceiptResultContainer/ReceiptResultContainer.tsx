@@ -36,7 +36,7 @@ import {
 } from "../../../_lib/scan";
 import { ReceiptInfoSheet } from "../ReceiptInfoSheet/ReceiptInfoSheet";
 
-import styles from "./ReceiptResultContainer.module.css";
+import styles from "./receiptResultContainer.module.css";
 
 type ReceiptResultContainerProps = {
   /** OCR 결과(API 20). 없으면 분석 중(최대 30초). 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */

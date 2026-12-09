@@ -55,7 +55,7 @@ import {
   type MySharedRecipeCardList,
 } from "../../_lib/my-recipes";
 
-import styles from "./MyRecipesContainer.module.css";
+import styles from "./myRecipesContainer.module.css";
 
 const SORT_OPTIONS = SAVED_LIST_SORT_VALUES.map((value) => ({
   value,
