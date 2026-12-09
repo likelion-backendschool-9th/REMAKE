@@ -1,13 +1,9 @@
 "use client";
 
-import { useRef } from "react";
-
 import { LoadMore } from "@/components/LoadMore/LoadMore";
-import { getErrorMessage } from "@/lib/error-messages";
-import { showFlashToast } from "@/lib/flash-toast";
 
-import { useMarkNotificationReadMutation, useNotificationListQuery } from "../../_lib/queries";
 import { NotificationsContainer } from "../NotificationsContainer/NotificationsContainer";
+import { useNotificationsScreen } from "./hook";
 
 /**
  * 알림 화면 실제 연결: 목록을 API 44에서 페이지 단위로 받아 컨테이너에 넘긴다. 열람 이벤트(E68)는 쿼리에서 보낸다.
@@ -15,30 +11,16 @@ import { NotificationsContainer } from "../NotificationsContainer/NotificationsC
  * 다음 페이지·재조회가 실패해도 캐시에 받은 목록이 있으면 그대로 둔다(data === undefined일 때만 오류 화면).
  */
 export function NotificationsScreen() {
-  const query = useNotificationListQuery();
-  const { mutateAsync: markRead } = useMarkNotificationReadMutation();
-  const pending = useRef(new Set<number>());
-
-  async function openUnreadNotification(id: number) {
-    if (pending.current.has(id)) return;
-    pending.current.add(id);
-    try {
-      await markRead(id);
-    } catch {
-      showFlashToast("알림을 읽음 처리하지 못했어요. 다시 시도해 주세요.", "error");
-    } finally {
-      pending.current.delete(id);
-    }
-  }
+  const screen = useNotificationsScreen();
 
   return (
     <NotificationsContainer
-      notifications={query.data}
-      isError={query.isError && query.data === undefined}
-      errorMessage={getErrorMessage(query.error)}
-      onRetry={() => void query.refetch()}
-      onOpenUnread={openUnreadNotification}
-      footer={<LoadMore query={query} errorMessage="알림을 더 불러오지 못했어요" />}
+      notifications={screen.notifications}
+      isError={screen.isError}
+      errorMessage={screen.errorMessage}
+      onRetry={screen.retry}
+      onOpenUnread={(id) => void screen.openUnread(id)}
+      footer={<LoadMore query={screen.query} errorMessage="알림을 더 불러오지 못했어요" />}
     />
   );
 }

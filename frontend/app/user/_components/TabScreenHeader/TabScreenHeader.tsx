@@ -2,10 +2,11 @@
 
 import type { ComponentProps } from "react";
 
-import { useNoticeBarQuery } from "@/api/notifications";
 import { MainHeader } from "@/components/MainHeader/MainHeader";
 import type { NoticeBar } from "@/components/NoticeBar/NoticeBar";
 import { FRIDGE_HREF, MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
+
+import { useNoticeBarQuery } from "./hook";
 
 /** 미리보기가 직접 넘기는 알림 띠 값. 알림 화면 주소는 이 헤더가 붙인다 */
 export type TabScreenNotice = Omit<ComponentProps<typeof NoticeBar>, "href" | "className">;

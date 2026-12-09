@@ -1,5 +1,5 @@
 // 알림 화면(p6) 값. 모양은 API 44(GET /user/notifications) 응답 content 한 줄을 따랐다.
-// 화면은 _lib/queries.ts에서 API 44 응답을 20개씩 이어 받는다.
+// 화면은 NotificationsScreen/hook.ts에서 API 44 응답을 20개씩 이어 받는다.
 
 import type { components } from "@/api/schema";
 import { dayjs } from "@/lib/dayjs";
