@@ -85,14 +85,15 @@ class ExpirySoonNotificationOnSaveTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 알림을_끈_회원은_만들지_않는다() throws Exception {
+	void 예전에_알림을_끈_값이_남은_회원도_만든다() throws Exception {
+		// 알림 받기 설정을 없앴다(PR #702 리뷰). 남아 있는 false 값은 읽지 않는다
 		jdbcTemplate.update("UPDATE users SET notification_enabled = false WHERE id = ?", me);
 
-		add("두부", "BEAN_TOFU", TODAY.plusDays(1));
+		Long id = add("두부", "BEAN_TOFU", TODAY.plusDays(1));
 		awaitEventWrites();
 
-		assertThat(expirySoon(me)).isEmpty();
-		assertThat(sentEvents(me)).isEmpty();
+		assertThat(expirySoon(me)).containsExactly(id);
+		assertThat(sentEvents(me)).hasSize(1);
 	}
 
 	@Test

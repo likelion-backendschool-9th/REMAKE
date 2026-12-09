@@ -21,6 +21,7 @@ class RecipeExpiringNotificationBatchTest extends IntegrationTestSupport {
 
 	private Long onUser;
 	private Long offUser;
+	private Long withdrawnUser;
 
 	@Autowired
 	RunExpiryNotificationBatchUseCase runExpiryNotificationBatchUseCase;
@@ -29,17 +30,21 @@ class RecipeExpiringNotificationBatchTest extends IntegrationTestSupport {
 	void setUp() {
 		onUser = createUser();
 		offUser = createUser();
+		// 알림 받기 설정을 없애기 전(PR #702 리뷰)에 끈 값이 남은 회원. 서버는 이 값을 읽지 않는다
 		jdbcTemplate.update("UPDATE users SET notification_enabled = false WHERE id = ?", offUser);
+		withdrawnUser = createUser();
 	}
 
 	@Test
-	void 내일_빠지는_저장하지_않은_레시피가_있으면_묶음_알림을_만들고_끈_회원은_제외한다() {
+	void 내일_빠지는_저장하지_않은_레시피가_있으면_묶음_알림을_만들고_예전에_끈_회원도_받고_탈퇴_회원은_제외한다() {
 		createUnsavedRecipe(onUser, "QUICK", TODAY.minusDays(2).atTime(10, 0));
 		createUnsavedRecipe(onUser, "CUSTOM", TODAY.minusDays(2).atTime(12, 0));
 		createUnsavedRecipe(onUser, "MEAL_PLAN", TODAY.minusDays(2).atTime(11, 0));
 		Long savedId = createUnsavedRecipe(onUser, "QUICK", TODAY.minusDays(2).atTime(9, 0));
 		saveRecipe(onUser, savedId);
 		createUnsavedRecipe(offUser, "QUICK", TODAY.minusDays(2).atTime(10, 0));
+		createUnsavedRecipe(withdrawnUser, "QUICK", TODAY.minusDays(2).atTime(10, 0));
+		jdbcTemplate.update("UPDATE users SET deleted_at = now() WHERE id = ?", withdrawnUser);
 		createUnsavedRecipe(onUser, "QUICK", TODAY.minusDays(1).atTime(10, 0));
 
 		runExpiryNotificationBatchUseCase.runExpiryNotificationBatch();
@@ -54,7 +59,12 @@ class RecipeExpiringNotificationBatchTest extends IntegrationTestSupport {
 		Integer offCount = jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'RECIPE_EXPIRING'",
 				Integer.class, offUser);
-		assertThat(offCount).isZero();
+		assertThat(offCount).isEqualTo(1);
+
+		Integer withdrawnCount = jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'RECIPE_EXPIRING'",
+				Integer.class, withdrawnUser);
+		assertThat(withdrawnCount).isZero();
 
 		Integer sent = jdbcTemplate.queryForObject("""
 				SELECT COUNT(*) FROM events

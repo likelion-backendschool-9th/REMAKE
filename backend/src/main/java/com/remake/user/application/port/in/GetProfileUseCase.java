@@ -14,7 +14,6 @@ public interface GetProfileUseCase {
 			Integer householdSize,
 			int excludedIngredientCount,
 			boolean recipeSupplementEnabled,
-			boolean notificationEnabled,
 			String lastMealPurpose,
 			boolean onboardingCompleted) {
 	}

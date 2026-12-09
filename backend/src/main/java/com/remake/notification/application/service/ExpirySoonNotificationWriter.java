@@ -37,14 +37,13 @@ class ExpirySoonNotificationWriter {
 	private final EventTracker eventTracker;
 	private final Clock clock;
 
-	/** 만들었으면 true. 알림을 끈 회원이거나 오늘 알림이 이미 있으면(동시에 다른 쪽이 먼저 만든 경우 포함) false */
+	/** 만들었으면 true. 탈퇴한 회원이거나 오늘 알림이 이미 있으면(동시에 다른 쪽이 먼저 만든 경우 포함) false */
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
 	public boolean createIfAbsent(ExpiringIngredient item, boolean seed) {
-		boolean enabled = getUserUseCase.getUser(item.userId())
-				.filter(User::isActive)
-				.map(User::notificationEnabled)
+		boolean active = getUserUseCase.getUser(item.userId())
+				.map(User::isActive)
 				.orElse(false);
-		if (!enabled) {
+		if (!active) {
 			return false;
 		}
 		if (loadNotificationPort.existsExpirySoonOnDate(item.userId(), item.ingredientId(), LocalDate.now(clock))) {
