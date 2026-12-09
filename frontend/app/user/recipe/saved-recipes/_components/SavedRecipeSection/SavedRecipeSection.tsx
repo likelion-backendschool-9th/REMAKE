@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
@@ -14,17 +14,15 @@ import { FavoriteStar, RecipeListRow } from "../../../_components/RecipeListRow/
 import { recipePath, sharedRecipePath } from "../../../_lib/recipe";
 import {
   type FavoriteTarget,
-  type MySharedRecipeList,
   type MySharedRecipeRow,
   SAVED_LIST_FILTER_LABEL,
   SAVED_LIST_FILTER_VALUES,
   SAVED_LIST_SORT_LABEL,
   SAVED_LIST_SORT_VALUES,
   type SavedListFilter,
-  type SavedListSort,
-  type SavedRecipeList,
   type SavedRecipeRow,
 } from "../../_lib/saved-recipes";
+import { type SavedRecipeSectionOptions, useSavedRecipeSection } from "./hook";
 
 import styles from "./savedRecipeSection.module.css";
 
@@ -33,37 +31,14 @@ const SORT_OPTIONS = SAVED_LIST_SORT_VALUES.map((value) => ({
   label: SAVED_LIST_SORT_LABEL[value],
 }));
 
-type ListSheet = "filter" | "sort";
-
-type SavedRecipeSectionProps = {
-  /** 저장한 레시피(API 33). 없으면 불러오는 중 */
-  list?: SavedRecipeList;
-  /** 내가 공유한 글(GET /user/shared-recipes/mine). "공유한 글" 필터에서만 쓴다. 없으면 불러오는 중 */
-  sharedList?: MySharedRecipeList;
-  /** live 모드에서 제어하는 필터(URL ?filter=). 없으면 미리보기용 로컬 상태를 쓴다 */
-  filter?: SavedListFilter;
-  /** live 모드에서 제어하는 정렬(URL ?sort=) */
-  sort?: SavedListSort;
-  onFilterChange?: (filter: SavedListFilter) => void;
-  onSortChange?: (sort: SavedListSort) => void;
+type SavedRecipeSectionProps = SavedRecipeSectionOptions & {
   /** 필터 시트에 보일 항목. 기본은 4개 모두 */
   filterOptions?: readonly SavedListFilter[];
-  /** live 모드 즐겨찾기 토글(API 36·37). 공유한 글 줄은 원본 레시피를 넘긴다 */
-  onToggleFavorite?: (target: FavoriteTarget) => void;
   /** 즐겨찾기 요청 중인 레시피 id 집합(행별 중복 클릭 방지) */
   pendingFavoriteIds?: ReadonlySet<number>;
   /** 목록 조회 실패 문구 */
   errorMessage?: string | null;
   onRetry?: () => void;
-  /** 추가 페이지 로드(무한 스크롤) */
-  hasNextPage?: boolean;
-  isFetchingNextPage?: boolean;
-  onLoadMore?: () => void;
-  /** 처음 필터·정렬. 미리보기용 */
-  initialFilter?: SavedListFilter;
-  initialSort?: SavedListSort;
-  /** 처음부터 필터 또는 정렬 시트를 열어 둔다. 미리보기용(p4.1-레시피-레시피 필터·정렬) */
-  initialSheet?: ListSheet;
 };
 
 /**
@@ -77,77 +52,31 @@ type SavedRecipeSectionProps = {
  * 공유한 글 줄의 별은 원본 레시피의 즐겨찾기다. 원본을 저장 목록에 두지 않은 글은 회색 별이고, 누르면 저장과 함께 즐겨찾기된다(#671).
  */
 export function SavedRecipeSection({
-  list,
-  sharedList,
-  filter,
-  sort,
-  onFilterChange,
-  onSortChange,
   filterOptions = SAVED_LIST_FILTER_VALUES,
-  onToggleFavorite,
   pendingFavoriteIds,
   errorMessage = null,
   onRetry,
-  hasNextPage = false,
-  isFetchingNextPage = false,
-  onLoadMore,
-  initialFilter = "ALL",
-  initialSort = "SAVED_DESC",
-  initialSheet,
+  ...options
 }: SavedRecipeSectionProps) {
-  const [localFilter, setLocalFilter] = useState<SavedListFilter>(initialFilter);
-  const [localSort, setLocalSort] = useState<SavedListSort>(initialSort);
-  const [openSheet, setOpenSheet] = useState<ListSheet | null>(initialSheet ?? null);
-  const [favoriteOverrides, setFavoriteOverrides] = useState<ReadonlyMap<number, boolean>>(
-    () => new Map(),
-  );
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const onLoadMoreRef = useRef(onLoadMore);
-  const hasLoadMore = onLoadMore !== undefined;
-
-  useEffect(() => {
-    onLoadMoreRef.current = onLoadMore;
-  }, [onLoadMore]);
-
-  const isLiveControlled = onFilterChange !== undefined;
-  const activeFilter = filter ?? localFilter;
-  const activeSort = sort ?? localSort;
-  const isShared = activeFilter === "SHARED";
-
-  const isFavorite = (target: FavoriteTarget) =>
-    isLiveControlled
-      ? target.favorite
-      : (favoriteOverrides.get(target.recipeId) ?? target.favorite);
-
-  // live 모드에서는 서버가 필터·정렬대로 내려준 목록(공유한 글은 SHARED_DESC·SHARED_ASC, #681)을 그대로 쓴다. 미리보기는 샘플을 여기서 거르고 뒤집는다
-  const savedRows = isLiveControlled
-    ? (list?.content ?? [])
-    : previewRows(list?.content ?? [], activeFilter, activeSort, isFavorite);
-  const sharedRows =
-    isLiveControlled || activeSort !== "SAVED_ASC"
-      ? (sharedList?.content ?? [])
-      : [...(sharedList?.content ?? [])].reverse();
-  const isLoaded = isShared ? sharedList !== undefined : list !== undefined;
-  const rowCount = isShared ? sharedRows.length : savedRows.length;
-  const hasChips = activeSort !== "SAVED_DESC" || activeFilter !== "ALL";
-
-  const handleFilterChange = (next: SavedListFilter) => {
-    if (onFilterChange) onFilterChange(next);
-    else setLocalFilter(next);
-  };
-
-  const handleSortChange = (next: SavedListSort) => {
-    if (onSortChange) onSortChange(next);
-    else setLocalSort(next);
-  };
-
-  const handleToggleFavorite = (target: FavoriteTarget) => {
-    if (onToggleFavorite) {
-      onToggleFavorite(target);
-      return;
-    }
-    setFavoriteOverrides((prev) => new Map(prev).set(target.recipeId, !isFavorite(target)));
-  };
+  const { list, hasNextPage = false, isFetchingNextPage = false } = options;
+  // ref는 따로 꺼낸다. 한 객체로 받으면 react-hooks/refs가 렌더 중 ref 접근으로 본다
+  const {
+    sentinelRef,
+    activeFilter,
+    activeSort,
+    isShared,
+    isFavorite,
+    savedRows,
+    sharedRows,
+    isLoaded,
+    rowCount,
+    hasChips,
+    openSheet,
+    setOpenSheet,
+    handleFilterChange,
+    handleSortChange,
+    handleToggleFavorite,
+  } = useSavedRecipeSection(options);
 
   const renderStar = (target: FavoriteTarget, title: string) => (
     <FavoriteStar
@@ -157,20 +86,6 @@ export function SavedRecipeSection({
       onToggle={() => handleToggleFavorite(target)}
     />
   );
-
-  useEffect(() => {
-    if (!hasNextPage || isFetchingNextPage || !hasLoadMore) return;
-    const target = sentinelRef.current;
-    if (!target || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) onLoadMoreRef.current?.();
-      },
-      { rootMargin: "120px" },
-    );
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, hasLoadMore]);
 
   return (
     <>
@@ -359,20 +274,4 @@ function emptyMessage(filter: SavedListFilter, totalCount: number): string {
   if (filter === "UNSAVED") return "저장하지 않은 레시피가 없어요";
   if (totalCount === 0) return "레시피를 추가해 주세요";
   return filter === "FAVORITE" ? "즐겨찾기한 레시피가 없어요" : "조건에 맞는 레시피가 없어요";
-}
-
-/** 미리보기 샘플을 필터·정렬대로 거르고 뒤집는다(샘플은 최신 저장순) */
-function previewRows(
-  rows: SavedRecipeRow[],
-  filter: SavedListFilter,
-  sort: SavedListSort,
-  isFavorite: (target: FavoriteTarget) => boolean,
-): SavedRecipeRow[] {
-  const filtered =
-    filter === "FAVORITE"
-      ? rows.filter(isFavorite)
-      : filter === "UNSAVED"
-        ? rows.filter((row) => !row.saved)
-        : rows;
-  return sort === "SAVED_ASC" ? [...filtered].reverse() : filtered;
 }
