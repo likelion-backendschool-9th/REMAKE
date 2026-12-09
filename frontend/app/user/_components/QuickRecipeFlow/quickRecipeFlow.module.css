@@ -21,7 +21,7 @@
   outline: 0;
 }
 
-/* 레시피 홈의 토스트 자리와 같다(RecipesContainer.module.css .toastArea) */
+/* 레시피 홈의 토스트 자리와 같다(recipesContainer.module.css .toastArea) */
 .toastArea {
   position: fixed;
   right: 0;

@@ -21,7 +21,7 @@ import {
   type SocialCallbackParams,
 } from "../../../../_lib/social-auth";
 
-import styles from "./OAuthCallbackContainer.module.css";
+import styles from "./oAuthCallbackContainer.module.css";
 
 type OAuthCallbackContainerProps = {
   /** 주소의 제공자. kakao·naver·google이 아니면 null */

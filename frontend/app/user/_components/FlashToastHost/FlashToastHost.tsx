@@ -7,7 +7,7 @@ import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { hasFlashToast, subscribeFlashToast, takeFlashToast } from "@/lib/flash-toast";
 
-import styles from "./FlashToastHost.module.css";
+import styles from "./flashToastHost.module.css";
 
 type Shown = { message: string; variant: "default" | "success" | "error" };
 

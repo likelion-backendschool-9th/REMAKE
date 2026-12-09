@@ -13,7 +13,7 @@ import { useQuickRecipeGeneration } from "../../_hooks/useQuickRecipeGeneration"
 import { QuickRecipeConfirmModal } from "../QuickRecipeConfirmModal/QuickRecipeConfirmModal";
 import { RecipeGenerationStatus } from "../RecipeGenerationStatus/RecipeGenerationStatus";
 
-import styles from "./QuickRecipeFlow.module.css";
+import styles from "./quickRecipeFlow.module.css";
 
 type QuickRecipeFlowProps = {
   /** false면 확인을 눌러도 요청 없이 닫는다(미리보기 app/dev) */

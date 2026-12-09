@@ -15,7 +15,7 @@ import { SETTINGS_HREF, SUBSCRIPTION_HREF } from "@/lib/navigation";
 
 import { useHideQuickActionFab } from "../QuickActionFab/useHideQuickActionFab";
 
-import styles from "./RecipeGenerationStatus.module.css";
+import styles from "./recipeGenerationStatus.module.css";
 
 /** 프리미엄의 하루 레시피 생성 횟수(errors.md GENERATION_LIMIT_EXCEEDED: 기본 2, 프리미엄 4) */
 const PREMIUM_DAILY_RECIPES = 4;

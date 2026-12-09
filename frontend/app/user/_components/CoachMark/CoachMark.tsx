@@ -21,7 +21,7 @@ import { useIsClient } from "@/hooks/useIsClient";
 import { CoachMarkScene } from "./CoachMarkScenes";
 import { COACH_MARK_SLIDES } from "./CoachMarkSlides";
 
-import styles from "./CoachMark.module.css";
+import styles from "./coachMark.module.css";
 
 /**
  * 화면이 이보다 낮으면 화면 전체를 그만큼 줄인다. 안내가 가장 아래로 내려오는 곳(냉장고 "빠른 이동" 765)까지는 꼭 보이게 한다.

@@ -52,7 +52,7 @@ import {
   withConfirmedUnit,
 } from "../../_lib/update-body";
 
-import styles from "./EditIngredientContainer.module.css";
+import styles from "./editIngredientContainer.module.css";
 
 const LIST_PATH = "/user/fridge/ingredients";
 

@@ -14,7 +14,7 @@ import { AdminLoadError } from "../../../../_components/AdminLoadError/AdminLoad
 import { AdminPageHeader } from "../../../../_components/AdminPageHeader/AdminPageHeader";
 import type { RewardHistory, WeeklyReward, WeeklyRewardsData } from "../../_lib/weekly-rewards";
 
-import styles from "./WeeklyRewardsContainer.module.css";
+import styles from "./weeklyRewardsContainer.module.css";
 
 type WeeklyRewardsContainerProps = {
   /** API 연동: 확정된 주 시작일 목록 */

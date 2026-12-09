@@ -26,7 +26,7 @@ import {
   RECIPE_QUOTA_EXHAUSTED_SNACKBAR,
 } from "../../_lib/recipe-generation";
 
-import styles from "./QuickActionFab.module.css";
+import styles from "./quickActionFab.module.css";
 
 // "레시피"를 눌렀을 때만 쓰는 확인 모달·생성 흐름이라 탭 화면 첫 로딩에 싣지 않는다(#537)
 const loadQuickRecipeFlow = () =>

@@ -18,7 +18,7 @@ import {
   UNSAVED_RECIPE_LEAVE_MESSAGE,
 } from "../../_lib/unsaved-recipe-notice";
 
-import styles from "./UnsavedRecipeSnackbar.module.css";
+import styles from "./unsavedRecipeSnackbar.module.css";
 
 type SaveResultToast = { variant: "success" | "error"; message: string };
 

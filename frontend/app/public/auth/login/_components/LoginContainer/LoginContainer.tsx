@@ -24,7 +24,7 @@ import { TERMS_OF_SERVICE } from "@/lib/legal/terms-of-service";
 
 import { startSocialLogin } from "../../../_lib/social-auth";
 
-import styles from "./LoginContainer.module.css";
+import styles from "./loginContainer.module.css";
 
 type LoginToast = {
   message: string;
