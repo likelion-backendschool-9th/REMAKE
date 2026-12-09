@@ -468,6 +468,14 @@ export function RecipeResultContainer({
       <SubHeader
         title={effectiveRecipe?.title}
         isTitleLoading={!effectiveRecipe}
+        onBack={() => {
+          // 다른 탭에서 커스텀 생성을 시작했어도 완료 후에는 레시피 탭으로 돌아간다.
+          if (recipeId !== null && getRecipeMode(recipeId) === "custom") {
+            router.replace(RECIPE_HOME_PATH);
+          } else {
+            router.back();
+          }
+        }}
         right={
           <IconButton
             icon={<BookmarkIcon filled={saved} />}

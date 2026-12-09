@@ -307,7 +307,8 @@ function CustomRecipeForm({
           markRecipeQuotaNotice(data.id);
           // 담아 둔 재료로 레시피를 만들었으니 바구니를 비운다
           clearCustomBasket();
-          router.push(recipeResultPath(data.id));
+          // 완료한 선택 화면은 뒤로 가기로 다시 열리지 않도록 결과 화면으로 교체한다.
+          router.replace(recipeResultPath(data.id));
         },
         onError: (error) => {
           if (!mountedRef.current || attemptRef.current !== attempt) return;
