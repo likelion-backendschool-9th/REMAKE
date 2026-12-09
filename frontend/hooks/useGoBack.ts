@@ -6,15 +6,15 @@ import { useRouter } from "next/navigation";
 import { replaceBack } from "@/lib/nav-transition";
 
 /**
- * 이전(부모) 화면으로 돌아가는 함수를 돌려준다.
- * Issue #390: 상단 ←는 반대 방향 슬라이드(`nav-back`)가 있어야 한다.
- * `router.back()`/`history.back()`은 `transitionTypes`를 받지 않으므로(Next 문서),
- * 부모 주소로 `replaceBack`한다. `Link`/`push`가 아니라서 기록을 새로 쌓지 않는다.
- * 브라우저·OS 뒤로 가기는 여전히 타입이 없어 슬라이드하지 않는다.
+ * 이전 화면으로 돌아가는 함수를 돌려준다.
+ * 이 탭에 이전 기록이 있으면 `router.back()`(기기 뒤로 가기와 같음, transitionTypes 불가 → 슬라이드 없음).
+ * 기록이 없을 때만(주소로 바로 들어옴) fallbackHref로 `replaceBack`해 `nav-back` 슬라이드한다(#390, PR #720 리뷰).
+ * SubHeader ←는 이 훅을 쓰고, 고정 부모로 Link/`push`하지 않는다(기록·도착지 유지).
  */
 export function useGoBack(fallbackHref: string) {
   const router = useRouter();
   return useCallback(() => {
-    replaceBack(router, fallbackHref);
+    if (window.history.length > 1) router.back();
+    else replaceBack(router, fallbackHref);
   }, [router, fallbackHref]);
 }

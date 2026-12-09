@@ -350,8 +350,8 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
 
 - `/user/**` 화면 이동은 React `<ViewTransition>`과 Next `transitionTypes`를 씁니다. 별도 애니메이션 라이브러리는 없습니다.
 - `/user/**/page.tsx`마다 `components/PageTransition`으로 감쌉니다(layout과 `/user/template`은 목록→상세처럼 같은 영역 안 이동에서 remount되지 않아 enter/exit가 빠짐).
-- 방향 태그(`lib/nav-transition.ts`): `nav-forward`(더 깊은 화면), `nav-back`(부모로 `pushBack`/`replaceBack`), `nav-tab`(상단 탭·리다이렉트성 `replace`). 타입이 없는 이동(`router.back()`, OS·브라우저 뒤로)은 슬라이드하지 않습니다 — `history.back()`은 `transitionTypes`를 받지 못합니다(Next 문서).
-- `SubHeader`의 `backHref`는 그 부모로 `replaceBack`합니다(`nav-back` 슬라이드, #390). ←에 `Link`/`push`를 쓰지 않습니다(기록이 쌓임). OS·브라우저 뒤로 가기는 타입 없이 둡니다.
+- 방향 태그(`lib/nav-transition.ts`): `nav-forward`(더 깊은 화면), `nav-back`(명시적 부모 `pushBack`/`replaceBack`), `nav-tab`(상단 탭·리다이렉트성 `replace`). 타입이 없는 이동(`router.back()`, OS·브라우저 뒤로)은 슬라이드하지 않습니다 — `history.back()`은 `transitionTypes`를 받지 못합니다(Next 문서).
+- `SubHeader`의 `backHref`는 이 탭에 이전 기록이 없을 때만 쓰는 `useGoBack` fallback입니다(`replaceBack` + `nav-back`). 기록이 있으면 ←는 기기 뒤로 가기와 같이 `router.back()`입니다. ←에 `Link`/`push`를 쓰지 않습니다(기록이 쌓임).
 - 고정 UI는 그대로 둡니다: `MainHeader` / `SubHeader` / `BottomBar` / flash 토스트 호스트에 `view-transition-name`, `app/globals.css`에서 그룹 애니메이션을 끕니다. 드로워는 `SubHeader`에 `shareTransitionName={false}`를 넘겨 이름이 겹치지 않게 합니다.
 - `prefers-reduced-motion`이면 움직임을 끕니다. 미지원 브라우저는 애니메이션 없이 이동합니다.
 

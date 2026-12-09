@@ -16,13 +16,13 @@ type SubHeaderProps = {
   /** 화면 제목. 화면의 h1이 된다. 없으면 제목 칸을 비운다. */
   title?: string;
   /**
-   * 뒤로 가기 동작. 기본은 router.back()(타입이 없어 슬라이드 없음).
+   * 뒤로 가기 동작. 기본은 router.back()(이 탭에 기록이 있을 때, 슬라이드 없음).
    * onBack과 backHref가 같이 있으면 onBack이 이긴다(완료 후 특수 처리 등).
    */
   onBack?: () => void;
   /**
-   * 돌아갈 부모 주소. ←는 이 주소로 `replaceBack`(`nav-back` 슬라이드, #390).
-   * `Link`/`push`가 아니라서 기록을 새로 쌓지 않는다. onBack이 있으면 onBack이 이긴다.
+   * 돌아갈 부모 주소(fallback). ←는 history.back()이고, 이 탭에 이전 기록이 없을 때만
+   * 이 주소로 replaceBack한다(`useGoBack`, #390). Link/`push`가 아니라서 들어온 경로·기록을 지킨다.
    */
   backHref?: string;
   /**
