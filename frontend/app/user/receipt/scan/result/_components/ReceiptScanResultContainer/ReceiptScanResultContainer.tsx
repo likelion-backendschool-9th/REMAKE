@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/Button/Button";
@@ -27,17 +27,21 @@ export function ReceiptScanResultContainer() {
   const router = useRouter();
   // 테스트 중에는 테스트 영수증만 쓰므로 다시 찍기 대신 영수증 목록으로 보낸다(#480). 목록에서 다시 누르면 테스트 영수증이 첨부된다
   const isTesting = useHasTestSession();
-  const loading = capture !== null && (scan.status === "idle" || scan.status === "pending");
   // 실패 화면의 "갤러리에서 고르기"로 사진을 고르는 중인지. 앨범 사진은 등록하기 화면에서 확인한 뒤 분석하므로(#467),
-  // 고른 사진이 이 화면을 떠나기 전에 들어와도 바로 분석하지 않는다. 등록하기에서 돌아오면 새로 마운트돼 다시 false다
-  const pickingFromGalleryRef = useRef(false);
+  // 고른 사진이 이 화면을 떠나기 전에 들어와도 바로 분석하지 않는다. 로딩 조건에도 넣어, 등록하기로 넘어가기 전 한 번 더
+  // 그려질 때 OCR 스켈레톤과 receipt_loading 화면 진입 이벤트가 나가지 않게 한다(PR #715 리뷰). state라 그때 다시 그린다
+  const [pickingFromGallery, setPickingFromGallery] = useState(false);
+  const loading =
+    capture !== null &&
+    !pickingFromGallery &&
+    (scan.status === "idle" || scan.status === "pending");
 
   useScreen("receipt_loading", loading);
   useScreen("receipt_scan_error", capture !== null && scan.status === "error");
 
   useEffect(() => {
-    if (capture && !pickingFromGalleryRef.current) startScan(capture);
-  }, [capture, startScan]);
+    if (capture && !pickingFromGallery) startScan(capture);
+  }, [capture, pickingFromGallery, startScan]);
 
   useEffect(() => {
     if (capture && result && !loading) markResultEditable();
@@ -65,7 +69,7 @@ export function ReceiptScanResultContainer() {
     ? undefined
     : {
         onClick: () => {
-          pickingFromGalleryRef.current = true;
+          setPickingFromGallery(true);
           openUpload();
         },
         disabled: preparingPhoto !== null,
