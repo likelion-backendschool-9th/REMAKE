@@ -19,6 +19,8 @@ import com.remake.ingredient.domain.IngredientCategoryCode;
  * <li>AI 줄마다 이름이 맞는 냉장고 줄(이름이 같은 줄 먼저, 없으면 같은 카테고리에서 포함으로 맞는 줄, 각각 기한이 빠른 순,
  * #707 A2)에 장부로 배정해 본다. 양을 그 냉장고 단위로 바꿀 수 없거나 모자라면 연결하지 않는다(양이 있으면 장바구니에 담긴다).
  * 꼬집·약간은 기한만 본다.</li>
+ * <li>이름이 제외 재료(알레르기)에 걸리는 냉장고 줄(예: 대두 → 대두식용유)에는 잇지 않고 pantry로도 세지 않는다. 고르기 link와 같은
+ * 규칙(#707 B2)</li>
  * <li>날은 자르지 않는다.</li>
  * </ul>
  */
@@ -39,7 +41,7 @@ public final class MealPlanSeasonings {
 	}
 
 	public Applied apply(LocalDate slotDate, List<SlotIngredient> ingredients, List<SlotIngredient> seasonings,
-			StockLedger ledger) {
+			StockLedger ledger, AllergenIngredients allergens) {
 		Map<String, SlotIngredient> byName = new LinkedHashMap<>();
 		for (SlotIngredient seasoning : seasonings) {
 			if (names.isBasicSeasoning(seasoning.name())) {
@@ -55,7 +57,7 @@ public final class MealPlanSeasonings {
 			}
 		}
 		StockLedger current = ledger;
-		List<FridgeStock> usable = ledger.usableOn(slotDate);
+		List<FridgeStock> usable = usableStocks(ledger.usableOn(slotDate), allergens);
 		for (Map.Entry<String, SlotIngredient> entry : byName.entrySet()) {
 			SlotIngredient ai = entry.getValue();
 			SlotIngredient line = new SlotIngredient(null, entry.getKey(), ai.amount(), ai.unit(),
@@ -79,14 +81,25 @@ public final class MealPlanSeasonings {
 		return new Applied(result, current);
 	}
 
-	/** 냉장고에 있는 기본 양념의 기준 이름(BASIC_SEASONINGS 순서). 조리법 AI의 pantry로 보낸다("가진 양념을 먼저 쓴다"). */
-	public List<String> pantry(List<FridgeStock> stocks) {
+	/**
+	 * 냉장고에 있는 기본 양념의 기준 이름(BASIC_SEASONINGS 순서). 조리법 AI의 pantry로 보낸다("가진 양념을 먼저 쓴다").
+	 * 알레르기에 걸리는 양념(예: 대두 → 간장)과 걸리는 냉장고 줄(예: 대두식용유)은 세지 않는다. 걸리는 양념이 avoid와 pantry에 같이
+	 * 들어가면 지시문 3번(pantry 먼저)과 9번(avoid 안 씀)이 부딪힌다(#707 A3·B2).
+	 */
+	public List<String> pantry(List<FridgeStock> stocks, AllergenIngredients allergens) {
+		List<FridgeStock> usable = usableStocks(stocks, allergens);
 		Set<String> pantry = new LinkedHashSet<>();
 		for (String seasoning : MealPlanIngredientNames.BASIC_SEASONINGS) {
-			if (stocks.stream().anyMatch(stock -> names.matches(seasoning, stock.name(), stock.categoryCode()))) {
+			if (!allergens.matches(seasoning) && usable.stream()
+					.anyMatch(stock -> names.matches(seasoning, stock.name(), stock.categoryCode()))) {
 				pantry.add(seasoning);
 			}
 		}
 		return List.copyOf(pantry);
+	}
+
+	/** 이름이 제외 재료에 걸리지 않는 냉장고 줄만(순서 그대로). */
+	private static List<FridgeStock> usableStocks(List<FridgeStock> stocks, AllergenIngredients allergens) {
+		return stocks.stream().filter(stock -> !allergens.matches(stock.name())).toList();
 	}
 }

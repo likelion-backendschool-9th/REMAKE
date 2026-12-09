@@ -242,7 +242,7 @@ class MealPlanComposerTest {
 				new SlotIngredient(null, "간장", new BigDecimal("2"), RecipeUnit.TBSP));
 
 		Assembled assembled = MealPlanComposer.assemble(kit, selected,
-				Map.of(new MealSlotKey(TODAY, MealType.LUNCH), written), afterSelect);
+				Map.of(new MealSlotKey(TODAY, MealType.LUNCH), written), afterSelect, AllergenIngredients.of(List.of()));
 
 		GeneratedMealSlot slot = assembled.slots().getFirst();
 		assertThat(slot.title()).isEqualTo("제육볶음");
@@ -257,7 +257,8 @@ class MealPlanComposerTest {
 		assertThat(MealPlanComposer.shortageCount(assembled.slots())).isEqualTo(1);
 		assertThat(assembled.ledger().available()).filteredOn(s -> s.ingredientId() == 2L).singleElement()
 				.satisfies(s -> assertThat(s.amount()).isEqualByComparingTo("470"));
-		assertThatThrownBy(() -> MealPlanComposer.assemble(kit, selected, Map.of(), afterSelect))
+		assertThatThrownBy(() -> MealPlanComposer.assemble(kit, selected, Map.of(), afterSelect,
+				AllergenIngredients.of(List.of())))
 				.isInstanceOf(IllegalArgumentException.class);
 	}
 

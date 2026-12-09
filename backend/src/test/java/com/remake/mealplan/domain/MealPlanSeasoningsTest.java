@@ -14,6 +14,7 @@ import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.mealplan.domain.MealPlanSeasonings.Applied;
 import com.remake.recipe.domain.RecipeUnit;
+import com.remake.user.domain.AllergenCode;
 
 class MealPlanSeasoningsTest {
 
@@ -22,9 +23,11 @@ class MealPlanSeasoningsTest {
 	private static final Map<String, IngredientCategoryCode> SEASONING_CATALOG = Map.of("소금",
 			IngredientCategoryCode.SEASONING, "설탕", IngredientCategoryCode.SEASONING, "간장",
 			IngredientCategoryCode.SEASONING, "고추장", IngredientCategoryCode.SEASONING, "참기름",
-			IngredientCategoryCode.SEASONING);
+			IngredientCategoryCode.SEASONING, "식용유", IngredientCategoryCode.SEASONING);
 	private static final MealPlanSeasonings SEASONINGS = new MealPlanSeasonings(new MealPlanIngredientNames(
 			new MealPlanCombinationRules(SEASONING_CATALOG, Map.of(), Map.of(), Map.of(), Set.of())));
+	private static final AllergenIngredients NONE = AllergenIngredients.of(List.of());
+	private static final AllergenIngredients SOY = AllergenIngredients.of(List.of(AllergenCode.SOYBEAN));
 
 	private static FridgeStock stock(long id, String name, String amount, IngredientUnit unit, int expiresInDays,
 			BigDecimal gramsPerMl) {
@@ -51,7 +54,7 @@ class MealPlanSeasoningsTest {
 				TODAY);
 
 		Applied applied = SEASONINGS.apply(TODAY, List.of(PORK, SOY_TO_TASTE), List.of(ai("간장", "2", RecipeUnit.TBSP)),
-				ledger);
+				ledger, NONE);
 
 		assertThat(applied.ingredients()).hasSize(2);
 		assertThat(line(applied, "간장")).satisfies(i -> {
@@ -71,7 +74,7 @@ class MealPlanSeasoningsTest {
 				stock(2L, "설탕", "10", IngredientUnit.G, 90, new BigDecimal("0.85"))), List.of(), TODAY);
 
 		Applied applied = SEASONINGS.apply(TODAY, List.of(PORK), List.of(ai("소금", "0.5", RecipeUnit.TSP),
-				ai("설탕", "2", RecipeUnit.TBSP), ai("고추장", "1", RecipeUnit.TBSP)), ledger);
+				ai("설탕", "2", RecipeUnit.TBSP), ai("고추장", "1", RecipeUnit.TBSP)), ledger, NONE);
 
 		assertThat(applied.ingredients()).filteredOn(SlotIngredient::isShortage).extracting(SlotIngredient::name)
 				.containsExactly("소금", "설탕", "고추장");
@@ -85,7 +88,7 @@ class MealPlanSeasoningsTest {
 				TODAY);
 
 		Applied applied = SEASONINGS.apply(TODAY, List.of(PORK, SOY_TO_TASTE), List.of(ai("소금", null, RecipeUnit.PINCH),
-				ai("굴소스", "1", RecipeUnit.TBSP), ai("소금", "1", RecipeUnit.TSP)), ledger);
+				ai("굴소스", "1", RecipeUnit.TBSP), ai("소금", "1", RecipeUnit.TSP)), ledger, NONE);
 
 		assertThat(applied.ingredients()).extracting(SlotIngredient::name).containsExactly("돼지고기", "간장", "소금");
 		assertThat(line(applied, "소금")).satisfies(i -> {
@@ -102,7 +105,7 @@ class MealPlanSeasoningsTest {
 				stock(2L, "국간장", "100", IngredientUnit.ML, 90, null),
 				stock(3L, "굴소스", "100", IngredientUnit.G, 90, null));
 
-		assertThat(SEASONINGS.pantry(stocks)).containsExactly("간장", "참기름");
+		assertThat(SEASONINGS.pantry(stocks, NONE)).containsExactly("간장", "참기름");
 	}
 
 	@Test
@@ -111,9 +114,41 @@ class MealPlanSeasoningsTest {
 		StockLedger ledger = StockLedger.of(List.of(stock(1L, "초고추장", "300", IngredientUnit.G, 90,
 				new BigDecimal("1.25"))), List.of(), TODAY);
 
-		Applied applied = SEASONINGS.apply(TODAY, List.of(PORK), List.of(ai("고추장", "1", RecipeUnit.TBSP)), ledger);
+		Applied applied = SEASONINGS.apply(TODAY, List.of(PORK), List.of(ai("고추장", "1", RecipeUnit.TBSP)), ledger,
+				NONE);
 
 		assertThat(line(applied, "고추장").usesFridge()).isFalse();
-		assertThat(SEASONINGS.pantry(List.of(stock(1L, "초고추장", "300", IngredientUnit.G, 90, null)))).isEmpty();
+		assertThat(SEASONINGS.pantry(List.of(stock(1L, "초고추장", "300", IngredientUnit.G, 90, null)), NONE)).isEmpty();
+	}
+
+	@Test
+	void 이름이_제외_재료에_걸리는_냉장고_줄에는_양념을_잇지_않고_pantry로도_세지_않는다() {
+		// 대두 알레르기: 냉장고에 대두식용유만 있으면 AI 식용유는 잇지 않아 장바구니로 가고, pantry에도 식용유가 없다(#707 B2)
+		FridgeStock soyOil = stock(1L, "대두식용유", "900", IngredientUnit.ML, 90, null);
+		StockLedger onlySoyOil = StockLedger.of(List.of(soyOil), List.of(), TODAY);
+
+		Applied applied = SEASONINGS.apply(TODAY, List.of(PORK), List.of(ai("식용유", "1", RecipeUnit.TBSP)), onlySoyOil,
+				SOY);
+
+		assertThat(line(applied, "식용유")).satisfies(i -> {
+			assertThat(i.usesFridge()).isFalse();
+			assertThat(i.isShortage()).isTrue();
+		});
+		assertThat(applied.ledger().available()).singleElement()
+				.satisfies(s -> assertThat(s.amount()).isEqualByComparingTo("900"));
+		assertThat(SEASONINGS.pantry(List.of(soyOil), SOY)).isEmpty();
+		// 알레르기가 없으면 지금처럼 대두식용유에 잇는다
+		assertThat(line(SEASONINGS.apply(TODAY, List.of(PORK), List.of(ai("식용유", "1", RecipeUnit.TBSP)), onlySoyOil,
+				NONE), "식용유").fridgeIngredientId()).isEqualTo(1L);
+		assertThat(SEASONINGS.pantry(List.of(soyOil), NONE)).containsExactly("식용유");
+
+		// 걸리지 않는 식용유 줄도 있으면 그쪽에 잇는다
+		FridgeStock oil = stock(2L, "식용유", "500", IngredientUnit.ML, 120, null);
+		Applied withOil = SEASONINGS.apply(TODAY, List.of(PORK), List.of(ai("식용유", "1", RecipeUnit.TBSP)),
+				StockLedger.of(List.of(soyOil, oil), List.of(), TODAY), SOY);
+		assertThat(line(withOil, "식용유").fridgeIngredientId()).isEqualTo(2L);
+		assertThat(SEASONINGS.pantry(List.of(soyOil, oil), SOY)).containsExactly("식용유");
+		// 양념 이름 자체가 걸리면(대두 → 간장) 냉장고에 있어도 pantry에 넣지 않는다
+		assertThat(SEASONINGS.pantry(List.of(stock(3L, "간장", "500", IngredientUnit.ML, 90, null)), SOY)).isEmpty();
 	}
 }

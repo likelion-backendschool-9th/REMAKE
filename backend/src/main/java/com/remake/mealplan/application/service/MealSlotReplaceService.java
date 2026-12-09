@@ -233,7 +233,8 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 				slot.slotDate(), List.of(result.selected()), allergens, usable);
 		Map<MealSlotKey, MealSteps> steps = writeSteps(slot.id(), stepsRequest, allergens);
 		return new Composed(
-				MealPlanComposer.assemble(kit, List.of(result.selected()), steps, result.ledger()).slots().getFirst(),
+				MealPlanComposer.assemble(kit, List.of(result.selected()), steps, result.ledger(), allergens).slots()
+						.getFirst(),
 				kit.cartLine());
 	}
 

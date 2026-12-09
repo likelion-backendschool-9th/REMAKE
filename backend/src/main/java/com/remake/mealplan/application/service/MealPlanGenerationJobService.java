@@ -187,7 +187,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 			MealStepsRequest stepsRequest = MealPlanComposer.stepsRequest(kit, plan.purpose(), plan.servings(),
 					plan.startDate(), picked.selected(), allergens, usable);
 			assembled = MealPlanComposer.assemble(kit, picked.selected(), writeSteps(job, stepsRequest, allergens),
-					picked.ledger());
+					picked.ledger(), allergens);
 		}
 		// 제한 시각이 지난 뒤 온 답은 저장하지 않는다(타이머가 이미 실패 처리했거나 곧 한다)
 		if (!clock.instant().isBefore(job.deadline())) {

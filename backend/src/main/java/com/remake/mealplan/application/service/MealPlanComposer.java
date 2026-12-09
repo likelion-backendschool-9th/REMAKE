@@ -176,7 +176,7 @@ class MealPlanComposer {
 	 * 고른 칸들의 조리법 AI 요청.
 	 *
 	 * @param startDate 1일째(생성은 식단표 시작일, 교체는 그 칸 날짜)
-	 * @param fridge    pantry(냉장고에 있는 기본 양념, 알레르기에 걸리는 것은 뺌)를 정할 냉장고 재료
+	 * @param fridge    pantry(냉장고에 있는 기본 양념. 알레르기에 걸리는 양념·냉장고 줄은 MealPlanSeasonings.pantry가 뺌)를 정할 냉장고 재료
 	 */
 	static MealStepsRequest stepsRequest(Kit kit, MealPurpose purpose, int servings, LocalDate startDate,
 			List<Selected> selected, AllergenIngredients allergens, List<FridgeStock> fridge) {
@@ -184,11 +184,8 @@ class MealPlanComposer {
 				.map(s -> new Slot(s.date(), s.mealType(), s.dish().name().strip(), s.dish().minutes(),
 						s.ingredients()))
 				.toList();
-		// 알레르기에 걸리는 양념은 pantry에서 뺀다. avoid와 pantry에 같이 들어가면 지시문 3번(pantry 먼저)과 9번(avoid 안 씀)이
-		// 부딪혀 그 칸이 빠진 칸이 된다(#707 A3)
-		List<String> pantry = kit.seasonings().pantry(fridge).stream().filter(name -> !allergens.matches(name)).toList();
-		return new MealStepsRequest(purpose, servings, startDate, slots, allergens.names(), pantry,
-				allowedSeasonings(allergens));
+		return new MealStepsRequest(purpose, servings, startDate, slots, allergens.names(),
+				kit.seasonings().pantry(fridge, allergens), allowedSeasonings(allergens));
 	}
 
 	/**
@@ -293,9 +290,11 @@ class MealPlanComposer {
 	/**
 	 * 고른 칸에 조리법을 합쳐 저장할 칸으로 만든다(고른 순서 그대로). 양념은 칸 순서대로 장부에 배정한다.
 	 *
-	 * @param steps 모든 고른 칸의 조리법(usableSteps 결과). 빠진 칸이 있으면 IllegalArgumentException(부르는 쪽이 먼저 확인)
+	 * @param steps     모든 고른 칸의 조리법(usableSteps 결과). 빠진 칸이 있으면 IllegalArgumentException(부르는 쪽이 먼저 확인)
+	 * @param allergens 제외 재료. 양념을 이을 때 이름이 걸리는 냉장고 줄은 쓰지 않는다(#707 B2)
 	 */
-	static Assembled assemble(Kit kit, List<Selected> selected, Map<MealSlotKey, MealSteps> steps, StockLedger ledger) {
+	static Assembled assemble(Kit kit, List<Selected> selected, Map<MealSlotKey, MealSteps> steps, StockLedger ledger,
+			AllergenIngredients allergens) {
 		StockLedger current = ledger;
 		List<GeneratedMealSlot> slots = new ArrayList<>(selected.size());
 		for (Selected s : selected) {
@@ -304,7 +303,7 @@ class MealPlanComposer {
 				throw new IllegalArgumentException("조리법이 없는 칸이 있습니다: " + s.date() + " " + s.mealType());
 			}
 			MealPlanSeasonings.Applied applied = kit.seasonings().apply(s.date(), s.ingredients(),
-					written.seasonings(), current);
+					written.seasonings(), current, allergens);
 			current = applied.ledger();
 			slots.add(new GeneratedMealSlot(s.date(), s.mealType(), s.dish().name().strip(), s.dish().minutes(),
 					written.tips(), applied.ingredients(), written.steps()));

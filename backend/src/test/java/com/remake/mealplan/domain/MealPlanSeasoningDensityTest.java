@@ -57,7 +57,8 @@ class MealPlanSeasoningDensityTest {
 		MealPlanSeasonings seasonings = new MealPlanSeasonings(NAMES);
 
 		MealPlanSeasonings.Applied applied = seasonings.apply(DAY, List.of(),
-				List.of(new SlotIngredient(null, "소금", new BigDecimal("0.5"), RecipeUnit.TSP)), ledger);
+				List.of(new SlotIngredient(null, "소금", new BigDecimal("0.5"), RecipeUnit.TSP)), ledger,
+				AllergenIngredients.of(List.of()));
 
 		// 0.5작은술 = 2.5ml × 1.0 = 2.5g
 		assertThat(applied.ingredients().getFirst().fridgeIngredientId()).isEqualTo(1L);
