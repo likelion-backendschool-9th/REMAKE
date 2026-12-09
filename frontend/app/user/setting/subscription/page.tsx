@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 
 /** p1.3.4 구독 관리 */
 export default function SubscriptionPage() {
-  return <SubscriptionContainer />;
+  return <SubscriptionContainer live />;
 }
