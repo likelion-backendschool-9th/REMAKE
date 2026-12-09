@@ -1,8 +1,8 @@
 // #703: 대상 판별과 일회성 상태. UI·테스트 로그인 세션·기존 사용 가이드와 독립적이다.
 type Viewer = { userId: number; provider: string };
 
-// 전체 적용 시 이 설정만 "all"로 바꾼다. 기록 키의 버전은 유지해야 재노출되지 않는다.
-export const RECIPE_SHARE_COACH_AUDIENCE: "tester10" | "all" = "tester10";
+// #726: 전체 로그인 계정에 적용한다. 기존 이력을 보존하도록 키 버전은 유지한다.
+export const RECIPE_SHARE_COACH_AUDIENCE: "tester10" | "all" = "all";
 export const recipeShareCoachStorageKey = (userId: number) =>
   `remake:recipe-share-coach:v1:user:${userId}`;
 
