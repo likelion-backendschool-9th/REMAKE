@@ -1,20 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
 import { AltArrowDownIcon } from "@solar-icons/react/linear";
 
-import { useReceiptMonthQuery } from "@/api/receipts";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { useLiquidGlass } from "@/components/LiquidGlass/useLiquidGlass";
 import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { useIsClient } from "@/hooks/useIsClient";
-import { todayInKst } from "@/lib/dayjs";
 import { getErrorMessage } from "@/lib/error-messages";
-import { track } from "@/lib/events";
 import { formatDateRange, formatNumber, formatWon } from "@/lib/format";
 import type { GlassEffect } from "@/lib/liquid-glass";
 import { TRANSITION_FORWARD } from "@/lib/nav-transition";
@@ -26,12 +22,10 @@ import {
   averageDiffParts,
   formatPurchaseDay,
   formatReceiptMonthLabel,
-  monthOffset,
   type ReceiptMonth,
-  recentMonths,
-  toReceiptMonth,
 } from "../../_lib/receipts";
 import { ReceiptMonthSheet } from "../ReceiptMonthSheet/ReceiptMonthSheet";
+import { useLiveReceiptMonthView, useReceiptMonthSelection } from "./hook";
 
 import styles from "./receiptsContainer.module.css";
 
@@ -196,95 +190,71 @@ function ListBodySkeleton() {
 /** 미리보기(app/dev): 받아 둔 한 달 값만 그린다. 다른 달을 고르면 그 달은 빈 목록이다 */
 function PreviewReceiptMonthView({
   receiptMonth,
-  today: todayProp,
+  today,
   initialMonthSheetOpen,
 }: {
   receiptMonth: ReceiptMonth;
   today?: string;
   initialMonthSheetOpen: boolean;
 }) {
-  const [today] = useState(() => todayProp ?? todayInKst());
-  const [month, setMonth] = useState(receiptMonth.month);
-  const [isMonthSheetOpen, setIsMonthSheetOpen] = useState(initialMonthSheetOpen);
+  const view = useReceiptMonthSelection({
+    today,
+    initialMonth: receiptMonth.month,
+    initialMonthSheetOpen,
+  });
 
   return (
     <>
       <ReceiptMonthPanel
-        month={month}
-        data={month === receiptMonth.month ? receiptMonth : null}
-        onOpenMonthSheet={() => setIsMonthSheetOpen(true)}
+        month={view.month}
+        data={view.month === receiptMonth.month ? receiptMonth : null}
+        onOpenMonthSheet={view.openMonthSheet}
       />
       {/* 피그마 p3-영수증-날짜 선택 */}
-      {isMonthSheetOpen && (
+      {view.isMonthSheetOpen && (
         <ReceiptMonthSheet
-          month={month}
-          months={recentMonths(today)}
-          onClose={() => setIsMonthSheetOpen(false)}
-          onConfirm={(value) => {
-            setMonth(value);
-            setIsMonthSheetOpen(false);
-          }}
+          month={view.month}
+          months={view.months}
+          onClose={view.closeMonthSheet}
+          onConfirm={view.confirmMonth}
         />
       )}
     </>
   );
 }
 
-/**
- * 실제 화면의 목록. 이번 달부터 시작해 고른 달을 그때그때 받는다(API 22). 달이 바뀌면 쿼리 키가 달라
- * 이전 달 값이 새 달에 섞이지 않고, 새 값이 올 때까지 그 자리만 회색으로 둔다.
- * 오늘은 서버와 같은 KST 날짜로 센다.
- */
+/** 실제 화면의 목록. 고른 달을 그때그때 받는다(API 22, useLiveReceiptMonthView) */
 function LiveReceiptMonthView({
-  today: todayProp,
+  today,
   initialMonthSheetOpen,
 }: {
   today?: string;
   initialMonthSheetOpen: boolean;
 }) {
-  const [today] = useState(() => todayProp ?? todayInKst());
-  const [month, setMonth] = useState(() => today.slice(0, 7));
-  const [isMonthSheetOpen, setIsMonthSheetOpen] = useState(initialMonthSheetOpen);
-  const query = useReceiptMonthQuery(month);
-  const data = query.data ? toReceiptMonth(query.data) : undefined;
-
-  // E35: 화면이 열리거나 달을 바꿨을 때 그 달 값이 오면 한 번(같은 달을 다시 받아도 다시 보내지 않음)
-  const trackedMonth = useRef<string | null>(null);
-  useEffect(() => {
-    if (!data || trackedMonth.current === month) return;
-    trackedMonth.current = month;
-    track("receipt_list_viewed", {
-      month_offset: monthOffset(month, today),
-      has_comparison: data.averageDiffAmount !== null,
-    });
-  }, [data, month, today]);
+  const view = useLiveReceiptMonthView({ today, initialMonthSheetOpen });
 
   return (
     <>
       <ReceiptMonthPanel
-        month={month}
-        data={data}
-        isError={query.isError && !data}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        onOpenMonthSheet={() => setIsMonthSheetOpen(true)}
+        month={view.month}
+        data={view.data}
+        isError={view.isError}
+        error={view.error}
+        onRetry={view.retry}
+        onOpenMonthSheet={view.openMonthSheet}
       />
       {/* 피그마 p3-영수증-날짜 선택 */}
-      {isMonthSheetOpen && (
+      {view.isMonthSheetOpen && (
         <ReceiptMonthSheet
-          month={month}
-          months={recentMonths(today)}
-          onClose={() => setIsMonthSheetOpen(false)}
-          onConfirm={(value) => {
-            setMonth(value);
-            setIsMonthSheetOpen(false);
-          }}
+          month={view.month}
+          months={view.months}
+          onClose={view.closeMonthSheet}
+          onConfirm={view.confirmMonth}
         />
       )}
     </>
   );
 }
-
 /**
  * 고른 달의 월 버튼·합계·평균 차이와 주차별 영수증. data가 undefined면 불러오는 중, null이면 그 달 값이 없는 것(빈 목록).
  * isError면 목록 자리에 오류와 다시 시도를 보이고 월 버튼은 남겨 다른 달을 고를 수 있게 한다.
