@@ -52,6 +52,15 @@ export const ingredientKeys = {
     [...ingredientKeys.units(), name, categoryCode ?? null] as const,
 };
 
+/** 카테고리 기본 보관 기간은 서버의 기준 데이터를 캐시해 사용한다. */
+export function fetchIngredientCategories(queryClient: QueryClient) {
+  return queryClient.fetchQuery({
+    queryKey: [...ingredientKeys.all, "categories"],
+    staleTime: STALE_TIME.static,
+    queryFn: async () => unwrap(await api.GET("/api/v1/user/ingredient-categories")),
+  });
+}
+
 type QueryOptions = { enabled?: boolean };
 
 /** 냉장고 재료 목록(API 12). 소비기한이 빠른 순이며 페이징이 없다. 거르기를 바꿀 때 이전 목록을 잠시 그대로 보인다 */

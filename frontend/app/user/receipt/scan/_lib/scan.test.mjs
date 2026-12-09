@@ -85,3 +85,95 @@ test("정상 D-day 경계를 유지한다", () => {
   assert.equal(api.getExpiry("2026-12-12", "2026-12-09").status, "SOON");
   assert.equal(api.getExpiry("2026-12-13", "2026-12-09").status, "OK");
 });
+
+const categories = [
+  { code: "SEASONING", defaultShelfLifeDays: 180 },
+  { code: "MEAT", defaultShelfLifeDays: 3 },
+];
+function undatedReceipt() {
+  return api.scanResponseToResult({
+    storeName: "알뜰마트",
+    purchasedOn: null,
+    items: [
+      { ...item, name: "간장", categoryCode: "SEASONING", expirationDate: "2027-06-07" },
+      { ...item, name: "돼지고기", categoryCode: "MEAT", expirationDate: "2026-12-12" },
+      { ...item, name: "삼겹살", categoryCode: "MEAT", expirationDate: "2026-12-12" },
+    ],
+  });
+}
+
+test("구매일을 오늘로 입력하면 추정 날짜와 D-day가 그대로다", () => {
+  const result = undatedReceipt();
+  const next = api.applyScanInfoEdit(
+    result,
+    { purchasedOn: "2026-12-09", purchasedTime: "12:12" },
+    categories,
+  );
+  assert.deepEqual(
+    next.items.map((x) => x.expirationDate),
+    result.items.map((x) => x.expirationDate),
+  );
+  assert.equal(api.getExpiry(next.items[1].expirationDate, "2026-12-09").text, "D-3");
+});
+
+test("누락 구매일 입력과 반복 변경은 서버의 카테고리 보관 기간으로 다시 추정한다", () => {
+  const result = undatedReceipt();
+  const next = api.applyScanInfoEdit(
+    result,
+    { purchasedOn: "2026-12-07", purchasedTime: null },
+    categories,
+  );
+  assert.deepEqual(
+    next.items.map((x) => x.expirationDate),
+    ["2027-06-05", "2026-12-10", "2026-12-10"],
+  );
+  assert.equal(api.getExpiry(next.items[1].expirationDate, "2026-12-09").text, "D-1");
+  const earlier = api.applyScanInfoEdit(
+    next,
+    { purchasedOn: "2026-12-01", purchasedTime: null },
+    categories,
+  );
+  assert.equal(earlier.items[1].expirationDate, "2026-12-04");
+  assert.equal(api.getExpiry(earlier.items[1].expirationDate, "2026-12-09").text, "폐기-5");
+  assert.equal(api.toReceiptPayload(earlier).items[1].expirationDate, "2026-12-04");
+  assert.equal(result.items[1].expirationDate, "2026-12-12");
+});
+
+test("소비기한 직접 수정·직접 추가는 보존하고 수량만 수정한 품목은 재추정한다", () => {
+  const result = undatedReceipt();
+  result.items[0] = api.applyScanItemEdit(result.items[0], {
+    ...result.items[0],
+    expirationDate: "2027-12-01",
+  });
+  result.items[0] = api.applyScanItemEdit(result.items[0], { ...result.items[0], price: 4000 });
+  result.items[1] = api.applyScanItemEdit(result.items[1], { ...result.items[1], amount: 600 });
+  result.items.push({ ...item, expirationDate: "2026-12-20", expirationDateOverridden: true });
+  const next = api.applyScanInfoEdit(
+    result,
+    { purchasedOn: "2026-12-07", purchasedTime: null },
+    categories,
+  );
+  assert.deepEqual(
+    next.items.map((x) => x.expirationDate),
+    ["2027-12-01", "2026-12-10", "2026-12-10", "2026-12-20"],
+  );
+  const payload = api.toReceiptPayload(next);
+  assert.ok(payload);
+  assert.equal("expirationDateOverridden" in payload.items[0], false);
+});
+
+test("매장명·시각만 고치면 날짜를 재계산하지 않고 정책 조회 실패는 숨기지 않는다", () => {
+  const result = undatedReceipt();
+  const named = api.applyScanInfoEdit(result, { storeName: "수정 마트" });
+  assert.equal(named.items, result.items);
+  const dated = api.applyScanInfoEdit(
+    result,
+    { purchasedOn: "2026-12-09", purchasedTime: null },
+    categories,
+  );
+  const timed = api.applyScanInfoEdit(dated, { purchasedOn: "2026-12-09", purchasedTime: "14:30" });
+  assert.equal(timed.items, dated.items);
+  assert.throws(() =>
+    api.applyScanInfoEdit(result, { purchasedOn: "2026-12-07", purchasedTime: null }),
+  );
+});

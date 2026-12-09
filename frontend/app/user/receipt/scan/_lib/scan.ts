@@ -37,6 +37,8 @@ export type ScanItem = {
   price: number | null;
   /** 카테고리 기본 보관 기간으로 추정한 소비기한. 응답이 누락·비정상이면 null로 두고 확인받는다 */
   expirationDate: string | null;
+  /** 등록 전 메모리 전용. 직접 고친 날짜와 직접 추가한 품목은 구매일 변경으로 덮지 않는다 */
+  expirationDateOverridden?: boolean;
 };
 
 export type ScanResult = {
@@ -75,6 +77,7 @@ export function scanResponseToResult(response: ReceiptScanResponse): ScanResult 
       ...item,
       amount: item.amount ?? null,
       expirationDate: isDateOnly(item.expirationDate) ? item.expirationDate : null,
+      expirationDateOverridden: false,
       requiresQuantityConfirmation:
         item.requiresQuantityConfirmation === true || item.amount == null,
       ...(item.amount != null && { confirmedUnit: item.unit }),
@@ -153,8 +156,50 @@ export type ScanInfoEdit =
   { storeName: string } | { purchasedOn: string; purchasedTime: string | null };
 
 /** 매장명·구매일 수정을 결과에 반영한다. 매장 코드(배지)는 OCR 값을 그대로 두고, 고칠 수 있는 칸(ocrMissing)도 그대로 둔다 */
-export function applyScanInfoEdit(result: ScanResult, info: ScanInfoEdit): ScanResult {
-  return { ...result, ...info };
+export function applyScanInfoEdit(
+  result: ScanResult,
+  info: ScanInfoEdit,
+  categories: readonly Pick<
+    components["schemas"]["IngredientCategoryResponse"],
+    "code" | "defaultShelfLifeDays"
+  >[] = [],
+): ScanResult {
+  if (
+    !("purchasedOn" in info) ||
+    info.purchasedOn === result.purchasedOn ||
+    !isDateOnly(info.purchasedOn)
+  )
+    return { ...result, ...info };
+  const shelfLife = new Map(
+    categories.map((category) => [category.code, category.defaultShelfLifeDays]),
+  );
+  return {
+    ...result,
+    ...info,
+    items: result.items.map((item) => {
+      // 직접 추가한 품목·기존 미리보기 값은 출처가 없으므로 자동 추정으로 취급하지 않는다.
+      if (item.expirationDateOverridden !== false) return item;
+      const days = shelfLife.get(item.categoryCode);
+      if (days === undefined || !Number.isInteger(days) || days < 0)
+        throw new Error("소비기한 보관 기간을 확인할 수 없어요");
+      return {
+        ...item,
+        expirationDate: dayjs(info.purchasedOn).add(days, "day").format("YYYY-MM-DD"),
+      };
+    }),
+  };
+}
+
+/** 다른 입력만 고쳤다면 추정 상태를 유지하고 직접 바꾼 소비기한은 이후 재계산에서 제외한다. */
+export function applyScanItemEdit(original: ScanItem, edited: ScanItem): ScanItem {
+  return {
+    ...original,
+    ...edited,
+    expirationDateOverridden:
+      original.expirationDateOverridden === true ||
+      edited.expirationDateOverridden === true ||
+      original.expirationDate !== edited.expirationDate,
+  };
 }
 
 /** 매장명 직접 입력 최대 글자 수(#321). 서버는 빈 값만 막는다 */
