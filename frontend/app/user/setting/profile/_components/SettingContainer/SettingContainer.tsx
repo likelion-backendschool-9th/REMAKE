@@ -48,7 +48,7 @@ import styles from "./SettingContainer.module.css";
 
 type SettingModal = "logout" | "delete";
 
-/** 토글(레시피 재료 보충 여부). API 6 필드 이름과 E14 setting_key. 알림 받기는 동작하지 않아 뺐다(피그마 12/8) */
+/** 토글(레시피 재료 보충 여부). API 6 필드 이름과 E14 setting_key. 알림 받기는 피그마 12/8에서 빠졌다(설정 자체를 없앰, PR #702 리뷰) */
 const TOGGLES = {
   recipeSupplementEnabled: "recipe_supplement",
 } as const;
@@ -77,7 +77,7 @@ type SettingContainerProps = {
  * 상태: 불러오는 중 / 기본(p1.3-설정) / 불러오기 실패 / 로그아웃 모달(p1.3-설정-로그아웃) / 계정 삭제 모달(p1.3-설정-계정 삭제)
  * / 사이트맵 드로워(p1.3-사이트맵 드로워).
  * 값은 API 5, 토글은 API 6으로 바로 저장하고 E14 setting_changed를 보낸다(#97). 저장 중에는 누른 값을 먼저 보여 준다.
- * 알림 받기 토글은 동작하지 않아 뺐다(피그마 12/8).
+ * 알림 받기 토글은 피그마 12/8에서 빠졌다. 모든 회원이 알림을 받는다(PR #702 리뷰).
  * 테스트 계정(provider TEST)은 계정 카드에 이 기기의 테스트 아이디를 보여 준다(테스트가 끝나면 /test와 함께 지운다).
  * 계정 삭제(#98): 카카오·구글은 인증번호(API 9)를 보낸 뒤 인증번호 화면으로, 네이버는 재인증 화면으로 보낸다.
  */
