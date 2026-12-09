@@ -34,5 +34,7 @@
 }
 
 .noticeRow {
+  /* 스켈레톤↔알림 띠 전환·VT 때 높이(38)가 무너지지 않게 자리를 고정한다(#390) */
+  min-height: 2.375rem;
   padding: 0 var(--space-16);
 }

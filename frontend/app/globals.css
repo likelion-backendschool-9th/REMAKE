@@ -193,17 +193,21 @@ a {
   animation: none;
   z-index: 100;
 }
+/* old를 display:none 하면 스냅샷이 비어 알림 띠·헤더가 탭 이동마다 깜박인다.
+   투명만 두고 new를 겹쳐 그려 고정 영역을 유지한다(#390 / PR #720). */
 ::view-transition-old(site-header),
 ::view-transition-old(sub-header),
 ::view-transition-old(bottom-bar),
 ::view-transition-old(toast-layer) {
-  display: none;
+  animation: none;
+  opacity: 0;
 }
 ::view-transition-new(site-header),
 ::view-transition-new(sub-header),
 ::view-transition-new(bottom-bar),
 ::view-transition-new(toast-layer) {
   animation: none;
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
