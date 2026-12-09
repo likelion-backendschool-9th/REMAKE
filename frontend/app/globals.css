@@ -121,8 +121,9 @@ a {
 :root {
   --nav-vt-exit: 150ms;
   --nav-vt-enter: 210ms;
-  --nav-vt-move: 400ms;
-  --nav-vt-slide: 60px;
+  --nav-vt-move: 420ms;
+  /* 화면 폭만큼 밀어야 노트북에서도 푸시가 보인다(60px는 페이드처럼 보임) */
+  --nav-vt-slide: 100%;
 }
 
 /* 전환 중에도 클릭이 살아 페이지에 닿게 한다 */
