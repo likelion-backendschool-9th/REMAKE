@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
 import type { ClientEventProperties } from "@/lib/events";
 
 import { RecipeDetailContainer } from "./_components/RecipeDetailContainer/RecipeDetailContainer";
@@ -25,9 +26,11 @@ function parsePositiveInt(raw: string | string[] | undefined): number | null {
 /** p4.1.1 레시피 상세. cacheComponents에서는 params·searchParams를 Suspense 안에서 읽는다(스켈레톤이 fallback) */
 export default function RecipeDetailPage({ params, searchParams }: RecipeDetailPageProps) {
   return (
-    <Suspense fallback={<RecipeDetailContainer />}>
-      <RecipeDetailContent params={params} searchParams={searchParams} />
-    </Suspense>
+    <PageTransition>
+      <Suspense fallback={<RecipeDetailContainer />}>
+        <RecipeDetailContent params={params} searchParams={searchParams} />
+      </Suspense>
+    </PageTransition>
   );
 }
 

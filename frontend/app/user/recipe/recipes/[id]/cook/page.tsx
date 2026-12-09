@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
+
 import { CookContainer } from "./_components/CookContainer/CookContainer";
 
 export const metadata: Metadata = {
@@ -21,9 +23,11 @@ function parsePositiveInt(raw: string | string[] | undefined): number | null {
 /** p4.1.1.2 레시피 사용 후 재료 차감. cacheComponents에서는 params·searchParams를 Suspense 안에서 읽는다(스켈레톤이 fallback) */
 export default function CookPage({ params, searchParams }: CookPageProps) {
   return (
-    <Suspense fallback={<CookContainer />}>
-      <CookContent params={params} searchParams={searchParams} />
-    </Suspense>
+    <PageTransition>
+      <Suspense fallback={<CookContainer />}>
+        <CookContent params={params} searchParams={searchParams} />
+      </Suspense>
+    </PageTransition>
   );
 }
 

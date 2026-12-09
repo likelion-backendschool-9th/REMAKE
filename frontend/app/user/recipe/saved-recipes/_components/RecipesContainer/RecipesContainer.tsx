@@ -14,6 +14,7 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import type { GlassEffect } from "@/lib/liquid-glass";
+import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 import { useSavedRecipesInfiniteQuery } from "@/lib/queries/recipes";
 import { type MySharedRecipeSort, useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
@@ -22,9 +23,10 @@ import { QuickRecipeConfirmModal } from "../../../../_components/QuickRecipeConf
 import { RecipeGenerationStatus } from "../../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
 import { TabScreenHeader } from "../../../../_components/TabScreenHeader/TabScreenHeader";
 import { useQuickRecipeGeneration } from "../../../../_hooks/useQuickRecipeGeneration";
+import { customRecipeEntryPath } from "../../../../_lib/recipe-generation";
 import { RecipeQuotaSnackbar } from "../../../_components/RecipeQuotaSnackbar/RecipeQuotaSnackbar";
 import { useFavoriteToggle } from "../../../_hooks/useFavoriteToggle";
-import { CUSTOM_RECIPE_PATH, RECIPE_HOME_PATH } from "../../../_lib/recipe";
+import { RECIPE_HOME_PATH } from "../../../_lib/recipe";
 import {
   type MySharedRecipeList,
   SAVED_LIST_FILTER_VALUES,
@@ -163,10 +165,11 @@ export function RecipesContainer({
               />
             </button>
             <Link
-              href={CUSTOM_RECIPE_PATH}
+              href={customRecipeEntryPath(RECIPE_HOME_PATH)}
               className={styles.generator}
               data-kind="custom"
               aria-disabled={isQuotaExhausted || undefined}
+              transitionTypes={[...TRANSITION_FORWARD]}
               onClick={(event) => {
                 if (!isQuotaExhausted) return;
                 event.preventDefault();

@@ -19,6 +19,7 @@ import {
   UNIT_CHANGED_CHECK_MESSAGE,
   UNIT_CHANGED_REENTER_MESSAGE,
 } from "@/lib/ingredient-form";
+import { replaceBack } from "@/lib/nav-transition";
 import {
   type CreateIngredientBody,
   useCreateIngredientMutation,
@@ -129,7 +130,7 @@ export function AddIngredientContainer({
     createMutation.mutate(body, {
       onSuccess: () => {
         shouldReset.current = true;
-        router.replace(LIST_PATH);
+        replaceBack(router, LIST_PATH);
       },
       onError: (error) => {
         if (!isUnitChangedError(error)) {
@@ -148,7 +149,7 @@ export function AddIngredientContainer({
 
   return (
     <>
-      <SubHeader title="재료 추가" />
+      <SubHeader title="재료 추가" backHref="/user/fridge/ingredients" />
       <main className={styles.main}>
         {/* 단위를 다시 받는 동안은 입력을 막는다(#607 리뷰) */}
         <fieldset

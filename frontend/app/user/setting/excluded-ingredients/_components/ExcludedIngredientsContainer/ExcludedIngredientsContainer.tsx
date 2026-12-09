@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/Button/Button";
 import { ResultState } from "@/components/ResultState/ResultState";
+import { useResetOnHide } from "@/hooks/useResetOnHide";
 import type { AllergenCode } from "@/lib/allergens";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
+import { replaceBack } from "@/lib/nav-transition";
 import { SETTINGS_HREF } from "@/lib/navigation";
 import {
   useExcludedIngredientsQuery,
@@ -36,6 +38,8 @@ type ExcludedIngredientsContainerProps = {
  * p1.3.2 알레르기 재료 제외. 지금 값을 고친 뒤 "N개의 재료 제외"로 통째 저장한다. 0개여도 저장할 수 있다(정책).
  * 상태: 불러오는 중 / N개 선택(p1.3.2-알러지 재료 제외) / 0개 / 불러오기 실패.
  * 지금 값은 API 7(GET /user/excluded-ingredients), 저장은 API 8(PUT)이고, 성공하면 E15를 보내고 설정으로 돌아간다(#97).
+ * 떠난 화면은 숨겨진 채 남으므로(cacheComponents의 Activity), 저장에 성공했으면 숨겨질 때 저장 상태를 지우고 선택을 저장된 값으로
+ * 맞춘다. 그러지 않으면 다시 들어왔을 때 성공 상태가 남아 버튼이 로딩으로 굳는다(#710).
  */
 export function ExcludedIngredientsContainer({
   defaultSelected = [],
@@ -84,6 +88,11 @@ function ExcludedIngredientsForm({
   const [selected, setSelected] = useState<ReadonlySet<AllergenCode>>(
     () => new Set(initialSelected),
   );
+  // initialSelected는 저장 응답으로 바뀐 API 7 캐시 값이다
+  const resetAfterLeave = useResetOnHide(() => {
+    replaceExcluded.reset();
+    setSelected(new Set(initialSelected));
+  });
 
   const handleSave = () => {
     if (!live) return;
@@ -93,7 +102,8 @@ function ExcludedIngredientsForm({
       {
         onSuccess: () => {
           track("excluded_ingredients_updated", { excluded_count: allergenCodes.length });
-          router.replace(SETTINGS_HREF);
+          resetAfterLeave();
+          replaceBack(router, SETTINGS_HREF);
         },
         onError: (error) => {
           trackErrorShown(error);

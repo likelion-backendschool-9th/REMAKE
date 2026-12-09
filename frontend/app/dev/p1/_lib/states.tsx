@@ -285,6 +285,12 @@ export const P1_STATES: PreviewState[] = [
     render: () => <SubscriptionContainer subscription={SAMPLE_SUBSCRIPTION} />,
   },
   {
+    slug: "subscription-notice",
+    label: "p1.3.4-구독하기-유의사항 펼침",
+    route: "/user/setting/subscription",
+    render: () => <SubscriptionContainer subscription={SAMPLE_SUBSCRIPTION} initialOpenNotice />,
+  },
+  {
     slug: "subscription-loading",
     label: "p1.3.4-구독 관리 (불러오는 중, 실제 라우트 처음 상태)",
     route: "/user/setting/subscription",
@@ -304,21 +310,46 @@ export const P1_STATES: PreviewState[] = [
   },
   {
     slug: "subscription-active",
-    label: "p1.3.4-구독 해지 (구독 중)",
+    label: "p1.3.4-해지하기 (구독 중)",
     route: "/user/setting/subscription",
     render: () => (
       <SubscriptionContainer
-        subscription={{ status: "ACTIVE", price: 9900, nextBillingDate: "2026-12-22" }}
+        subscription={{
+          status: "ACTIVE",
+          price: 9900,
+          nextBillingDate: "2026-12-22",
+          currentPeriodEnd: null,
+        }}
+      />
+    ),
+  },
+  {
+    slug: "subscription-cancel-scheduled",
+    label: "p1.3.4-해지하기 (해지 예약, 피그마 없음)",
+    route: "/user/setting/subscription",
+    render: () => (
+      <SubscriptionContainer
+        subscription={{
+          status: "CANCELED",
+          price: 9900,
+          nextBillingDate: "2026-12-22",
+          currentPeriodEnd: "2026-12-21",
+        }}
       />
     ),
   },
   {
     slug: "subscription-cancel",
-    label: "p1.3.4-구독 해지 모달",
+    label: "p1.3.4-해지하기-모달",
     route: "/user/setting/subscription",
     render: () => (
       <SubscriptionContainer
-        subscription={{ status: "ACTIVE", price: 9900, nextBillingDate: "2026-12-22" }}
+        subscription={{
+          status: "ACTIVE",
+          price: 9900,
+          nextBillingDate: "2026-12-22",
+          currentPeriodEnd: null,
+        }}
         initialOpenCancel
       />
     ),

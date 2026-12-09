@@ -7,6 +7,7 @@ import { Button } from "@/components/Button/Button";
 import { ResultState } from "@/components/ResultState/ResultState";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { useScreen } from "@/hooks/useScreen";
+import { replaceBack } from "@/lib/nav-transition";
 
 import { useScanCapture } from "../../../_lib/capture";
 import { SCAN_PATH } from "../../../_lib/scan";
@@ -56,8 +57,8 @@ export function ReceiptScanResultContainer() {
       />
     );
 
-  const backToList = () => router.replace(RECEIPTS_PATH);
-  const retakeAction = { label: "영수증 다시 찍기", onClick: () => router.replace(SCAN_PATH) };
+  const backToList = () => replaceBack(router, RECEIPTS_PATH);
+  const retakeAction = { label: "영수증 다시 찍기", onClick: () => replaceBack(router, SCAN_PATH) };
 
   const galleryAction = {
     onClick: () => {

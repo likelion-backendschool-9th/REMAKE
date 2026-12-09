@@ -19,3 +19,5 @@ export const NOTIFICATIONS_HREF = "/user/notification/notifications";
 export const SUBSCRIPTION_HREF = "/user/setting/subscription";
 /** 나의 레시피(p1.3.6). 계정 화면의 "나의 레시피"가 이리로 간다. 레시피 목록 부품을 같이 쓰려고 레시피 영역 아래에 둔다 */
 export const MY_RECIPES_HREF = "/user/recipe/my-recipes";
+/** About us 팀 소개(공개 페이지). 계정 화면 맨 아래 "Remake about us"가 이리로 간다 */
+export const ABOUT_US_HREF = "/public/about/team";

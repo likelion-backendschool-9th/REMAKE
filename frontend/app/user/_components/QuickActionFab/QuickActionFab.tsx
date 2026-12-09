@@ -21,7 +21,10 @@ import type { GlassEffect } from "@/lib/liquid-glass";
 import { MAIN_TABS } from "@/lib/navigation";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
-import { RECIPE_QUOTA_EXHAUSTED_SNACKBAR } from "../../_lib/recipe-generation";
+import {
+  customRecipeEntryPath,
+  RECIPE_QUOTA_EXHAUSTED_SNACKBAR,
+} from "../../_lib/recipe-generation";
 
 import styles from "./QuickActionFab.module.css";
 
@@ -203,7 +206,11 @@ function QuickActionMenu({
             style={{ "--order": order, "--count": QUICK_ACTIONS.length } as CSSProperties}
           >
             <QuickActionItem
-              action={action}
+              action={
+                "href" in action && action.href === "/user/recipe/custom"
+                  ? { ...action, href: customRecipeEntryPath(pathname) }
+                  : action
+              }
               isGlassEnabled={isGlassArmed}
               onSelect={() => {
                 setOpenedAt(null);
@@ -267,7 +274,14 @@ function QuickActionItem({
     );
   }
   return (
-    <Link ref={ref} href={action.href} className={className} style={style} onClick={onSelect}>
+    <Link
+      ref={ref}
+      href={action.href}
+      className={className}
+      style={style}
+      onClick={onSelect}
+      transitionTypes={["nav-forward"]}
+    >
       {content}
     </Link>
   );

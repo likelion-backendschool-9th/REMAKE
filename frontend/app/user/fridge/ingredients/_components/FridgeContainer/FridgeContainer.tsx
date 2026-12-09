@@ -36,6 +36,7 @@ import {
   type StorageCode,
   STORAGES,
 } from "@/lib/ingredients";
+import { pushForward } from "@/lib/nav-transition";
 import {
   type FridgeIngredientItem,
   useConsumeIngredientMutation,
@@ -499,7 +500,7 @@ export function FridgeContainer({
               label: "레시피 만들기",
               onClick: () => {
                 basketSnackbar.dismiss();
-                router.push(CUSTOM_RECIPE_HREF);
+                pushForward(router, CUSTOM_RECIPE_HREF);
               },
             }}
             isLeaving={basketSnackbar.isLeaving}

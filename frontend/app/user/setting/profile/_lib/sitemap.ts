@@ -1,8 +1,9 @@
 // 계정(예전 이름 설정) > 사이트맵 드로워(피그마 p1.3-사이트맵 드로워 6408:6278)의 목록. 주소는 blueprint §4 화면 표를 따른다.
-// "Remake about us"는 연결할 화면이 아직 없어 넣지 않았다(2026-12-05 결정, 주소가 정해지면 안내 묶음에 추가).
+// "Remake about us"(About us 팀 소개)는 안내 묶음 맨 아래에 둔다(2026-12-05 결정대로 주소가 정해져 추가).
 
 import { PRIVACY_POLICY_PATH, TERMS_OF_SERVICE_PATH } from "@/lib/legal/paths";
 import {
+  ABOUT_US_HREF,
   MY_RECIPES_HREF,
   NOTIFICATIONS_HREF,
   SETTINGS_HREF,
@@ -70,6 +71,7 @@ export const SITEMAP: readonly SitemapEntry[] = [
     links: [
       { label: "이용약관", href: TERMS_OF_SERVICE_PATH },
       { label: "개인정보 처리방침", href: PRIVACY_POLICY_PATH },
+      { label: "Remake about us", href: ABOUT_US_HREF },
     ],
   },
 ];

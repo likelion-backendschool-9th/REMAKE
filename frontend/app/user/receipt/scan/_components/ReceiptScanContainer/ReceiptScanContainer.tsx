@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/Button/Button";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
+import { replaceBack } from "@/lib/nav-transition";
 
 import { useScanCapture } from "../../_lib/capture";
 
@@ -17,7 +18,7 @@ export function ReceiptScanContainer() {
   return (
     <>
       {/* 직접 접속하거나 결과에서 재촬영한 경우에도 영수증 목록으로 돌아간다. */}
-      <SubHeader title="영수증 촬영" onBack={() => router.replace("/user/receipt/receipts")} />
+      <SubHeader title="영수증 촬영" onBack={() => replaceBack(router, "/user/receipt/receipts")} />
       <main className={styles.main}>
         <p className={styles.description}>영수증을 찍거나 앨범에서 사진을 골라 주세요.</p>
         <div className={styles.actions}>

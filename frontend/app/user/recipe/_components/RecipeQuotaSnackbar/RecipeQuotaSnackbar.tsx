@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 
 import { Snackbar } from "@/components/Snackbar/Snackbar";
 import type { useTimedToast } from "@/hooks/useTimedToast";
+import { pushForward } from "@/lib/nav-transition";
 import { SUBSCRIPTION_HREF } from "@/lib/navigation";
 
 import { RECIPE_QUOTA_EXHAUSTED_SNACKBAR } from "../../../_lib/recipe-generation";
@@ -37,7 +38,7 @@ export function RecipeQuotaSnackbar({ snackbar, isPremium, className }: RecipeQu
                   label: "구독하기",
                   onClick: () => {
                     snackbar.dismiss();
-                    router.push(SUBSCRIPTION_HREF);
+                    pushForward(router, SUBSCRIPTION_HREF);
                   },
                 }
           }

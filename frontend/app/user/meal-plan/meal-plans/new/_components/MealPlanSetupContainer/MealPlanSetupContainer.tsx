@@ -25,6 +25,7 @@ import { dayjs, todayInKst } from "@/lib/dayjs";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
+import { pushBack } from "@/lib/nav-transition";
 import { useGenerateMealPlanMutation } from "@/lib/queries/meal-plans";
 import { useProfileQuery } from "@/lib/queries/profile";
 import { usageQuotaKeys, useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
@@ -105,7 +106,7 @@ export function MealPlanSetupContainer({
 
   return (
     <>
-      <SubHeader title="식단표 생성" />
+      <SubHeader title="식단표 생성" backHref="/user/meal-plan/calendar" />
       {defaults ? (
         <MealPlanSetupBody defaults={defaults} live={live} {...rest} />
       ) : isLoadError ? (
@@ -184,7 +185,7 @@ function MealPlanSetupBody({
     if (!live) {
       // 미리보기: 요청 없이 접수된 것처럼 냉장고로 간다
       setIsOverlapOpen(false);
-      router.push(FRIDGE_PATH);
+      pushBack(router, FRIDGE_PATH);
       return;
     }
     if (generate.isPending) return;
@@ -204,7 +205,7 @@ function MealPlanSetupBody({
           setIsOverlapOpen(false);
           // 202는 접수일 뿐이다. 완성·실패는 알림으로 온다
           showFlashToast(ACCEPTED_TOAST);
-          router.push(FRIDGE_PATH);
+          pushBack(router, FRIDGE_PATH);
         },
         onError: (error) => {
           if (isApiError(error) && error.code === "MEAL_PLAN_OVERLAP") {

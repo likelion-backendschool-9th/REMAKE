@@ -7,6 +7,7 @@ import { useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/Button/Button";
 import { track } from "@/lib/events";
+import { pushForward } from "@/lib/nav-transition";
 
 import { HouseholdSizeField } from "../../../../_components/HouseholdSizeField/HouseholdSizeField";
 import { QuestionLayout } from "../../../../_components/QuestionLayout/QuestionLayout";
@@ -49,7 +50,7 @@ export function HouseholdContainer({
       saveHouseholdDraft(Number(householdSize));
       track("onboarding_step_completed", { onboarding_step: "household" });
     }
-    router.push("/user/onboarding/allergies");
+    pushForward(router, "/user/onboarding/allergies");
   };
 
   if (!ready) return null;

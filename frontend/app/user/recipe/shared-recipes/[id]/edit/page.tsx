@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
+
 import { EditSharedRecipeContainer } from "./_components/EditSharedRecipeContainer/EditSharedRecipeContainer";
 
 export const metadata: Metadata = {
@@ -12,9 +14,11 @@ type Props = { params: Promise<{ id: string }> };
 
 export default function EditSharedRecipePage(props: Props) {
   return (
-    <Suspense fallback={<EditSharedRecipeContainer />}>
-      <Content {...props} />
-    </Suspense>
+    <PageTransition>
+      <Suspense fallback={<EditSharedRecipeContainer />}>
+        <Content {...props} />
+      </Suspense>
+    </PageTransition>
   );
 }
 

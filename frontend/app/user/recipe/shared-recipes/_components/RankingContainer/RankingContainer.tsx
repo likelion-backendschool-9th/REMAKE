@@ -3,7 +3,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 
@@ -21,6 +20,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { dayjs } from "@/lib/dayjs";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
+import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 import { useSharedRankingQuery } from "@/lib/queries/shared-recipes";
 
 import { IngredientSummary } from "../../../_components/IngredientSummary/IngredientSummary";
@@ -187,10 +187,9 @@ function RankingView({
   initialSortOpen?: boolean;
 }) {
   const [isSortOpen, setIsSortOpen] = useState(initialSortOpen);
-  const router = useRouter();
   return (
     <>
-      <SubHeader onBack={() => router.push(RECIPE_HOME_PATH)} />
+      <SubHeader backHref={RECIPE_HOME_PATH} />
       <main className={styles.main}>
         <div className={styles.heading}>
           <div className={styles.titleBlock}>
@@ -295,6 +294,7 @@ function RankingList({
               rank: item.rank,
             })}
             className={styles.row}
+            transitionTypes={[...TRANSITION_FORWARD]}
           >
             <RankCell item={item} />
             <span className={styles.photo}>

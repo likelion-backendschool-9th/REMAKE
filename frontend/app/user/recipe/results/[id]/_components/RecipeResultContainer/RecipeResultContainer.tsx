@@ -17,6 +17,7 @@ import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
+import { pushBack, pushForward } from "@/lib/nav-transition";
 import { CART_REMOVED_TOAST } from "@/lib/queries/cart";
 import { useProfileQuery } from "@/lib/queries/profile";
 import {
@@ -310,7 +311,7 @@ export function RecipeResultContainer({
           setIsRegenerating(false);
           // 새 결과 화면에서 남은 횟수 토스트(0회면 스낵바)를 한 번 띄운다
           markRecipeQuotaNotice(data.id);
-          router.push(recipeResultPath(data.id));
+          pushForward(router, recipeResultPath(data.id));
         },
         onError: (error) => {
           // 실패한 생성은 횟수를 차감하지 않으므로 횟수 캐시는 건드리지 않는다
@@ -340,7 +341,7 @@ export function RecipeResultContainer({
   const goToCook = () => {
     if (!effectiveRecipe) return;
     reader.stop();
-    router.push(`${recipePath(effectiveRecipe.id)}/cook`);
+    pushForward(router, `${recipePath(effectiveRecipe.id)}/cook`);
   };
 
   const handleCookClick = () => {
@@ -437,7 +438,7 @@ export function RecipeResultContainer({
   if (live && !recipe && (isInvalidId || detailQuery.isError)) {
     return (
       <>
-        <SubHeader onBack={() => router.push(RECIPE_HOME_PATH)} />
+        <SubHeader backHref={RECIPE_HOME_PATH} />
         <main className={styles.state}>
           <ResultState
             variant="error"
@@ -452,7 +453,7 @@ export function RecipeResultContainer({
                 {!isInvalidId && !isNotFoundError && (
                   <Button onClick={() => void detailQuery.refetch()}>다시 시도</Button>
                 )}
-                <TextButton tone="neutral" onClick={() => router.push(RECIPE_HOME_PATH)}>
+                <TextButton tone="neutral" onClick={() => pushBack(router, RECIPE_HOME_PATH)}>
                   레시피 홈으로
                 </TextButton>
               </div>
@@ -468,14 +469,7 @@ export function RecipeResultContainer({
       <SubHeader
         title={effectiveRecipe?.title}
         isTitleLoading={!effectiveRecipe}
-        onBack={() => {
-          // 다른 탭에서 커스텀 생성을 시작했어도 완료 후에는 레시피 탭으로 돌아간다.
-          if (recipeId !== null && getRecipeMode(recipeId) === "custom") {
-            router.replace(RECIPE_HOME_PATH);
-          } else {
-            router.back();
-          }
-        }}
+        backHref={RECIPE_HOME_PATH}
         right={
           <IconButton
             icon={<BookmarkIcon filled={saved} />}

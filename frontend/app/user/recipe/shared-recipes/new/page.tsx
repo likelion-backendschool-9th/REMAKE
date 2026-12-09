@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
+
 import { ShareRecipeContainer } from "./_components/ShareRecipeContainer/ShareRecipeContainer";
 
 export const metadata: Metadata = {
@@ -12,9 +14,11 @@ type Props = { searchParams: Promise<{ recipeId?: string | string[] }> };
 
 export default function ShareRecipePage({ searchParams }: Props) {
   return (
-    <Suspense fallback={<ShareRecipeContainer />}>
-      <Content searchParams={searchParams} />
-    </Suspense>
+    <PageTransition>
+      <Suspense fallback={<ShareRecipeContainer />}>
+        <Content searchParams={searchParams} />
+      </Suspense>
+    </PageTransition>
   );
 }
 

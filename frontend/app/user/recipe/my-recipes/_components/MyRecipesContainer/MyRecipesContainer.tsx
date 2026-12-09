@@ -26,6 +26,7 @@ import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
+import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 import { useSavedRecipesInfiniteQuery } from "@/lib/queries/recipes";
 import { useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
 
@@ -312,7 +313,7 @@ function MyRecipesView({
 
   return (
     <>
-      <SubHeader title="나의 레시피" />
+      <SubHeader title="나의 레시피" backHref="/user/setting/profile" />
       <main className={styles.main}>
         <div
           role="tablist"
@@ -445,7 +446,11 @@ function SharedCard({ card }: { card: MySharedRecipeCard }) {
   const isHidden = card.status === "HIDDEN";
   return (
     <li className={styles.cardItem}>
-      <Link href={sharedRecipePath(card.id)} className={styles.card}>
+      <Link
+        href={sharedRecipePath(card.id)}
+        className={styles.card}
+        transitionTypes={[...TRANSITION_FORWARD]}
+      >
         <span className={styles.photo}>
           {card.imageUrl && (
             // 공유 사진 API는 로그인 쿠키가 필요해 Next 이미지 최적화(서버에서 받아 옴)를 거치지 않는다

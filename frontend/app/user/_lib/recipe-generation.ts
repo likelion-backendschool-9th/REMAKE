@@ -6,6 +6,13 @@ export function recipeResultPath(recipeId: number): string {
   return `/user/recipe/results/${recipeId}`;
 }
 
+/** 레시피 홈에서 들어온 경우에만 생성 완료 후 기존 홈 기록을 재사용한다. */
+export function customRecipeEntryPath(fromPath: string): string {
+  return fromPath === "/user/recipe/saved-recipes"
+    ? "/user/recipe/custom?from=recipe-home"
+    : "/user/recipe/custom";
+}
+
 // 레시피 생성·다시 받기로 하루 횟수를 쓴 직후, 옮겨 간 결과 화면(p4.1.3)에서 남은 횟수를 한 번 알린다(#322).
 // 남은 횟수는 화면에서 빼지 않고, 성공 뒤 다시 받은 API 27 값을 쓴다(blueprint §2 "프론트는 보여 주기만").
 // 빠른 생성(p4.1)·커스텀 생성(p4.1.2)·다시 받기가 성공하면 mark → 결과 화면이 새 값을 받은 뒤 take.
