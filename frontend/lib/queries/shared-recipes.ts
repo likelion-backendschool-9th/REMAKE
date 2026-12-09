@@ -15,7 +15,7 @@ import { isApiError } from "@/lib/api/errors";
 import { FIRST_PAGE, flattenPages, getNextPageParam, PAGE_SIZE } from "@/lib/api/paging";
 import type { components } from "@/lib/api/schema";
 import { env } from "@/lib/env";
-import { weekStartDate } from "@/lib/kst-week";
+import { scheduleServerWeekRecheck, weekStartDate } from "@/lib/kst-week";
 
 import { STALE_TIME } from "./cache-policy";
 import { cartKeys } from "./cart";
@@ -83,17 +83,53 @@ function removePreviousWeekQueries(queryClient: QueryClient, week: string) {
   }
 }
 
-/**
- * 주가 바뀌면 이전 주 캐시를 버린다. TOP 3·랭킹 훅이 부른다.
- * TOP 3 응답에는 주차가 없어, 열린 화면에서 주가 바뀐 경우 잠시 뒤 한 번 더 받아 기기 시계가 서버보다 조금 빠른 경우를 덮는다.
- */
+/** 주가 바뀌면 이전 주 캐시를 버린다. TOP 3·랭킹 훅이 부른다. */
 function useSharedRankingWeek(): string | null {
   const queryClient = useQueryClient();
   const week = useKstWeek();
+  useEffect(() => {
+    if (week) removePreviousWeekQueries(queryClient, week);
+  }, [queryClient, week]);
+  return week;
+}
+
+/**
+ * 서버가 아직 지난 주를 돌려준 쿼리 키를 30초 뒤 한 번 다시 받는다(scheduleServerWeekRecheck).
+ * 키별로 세고, 타이머가 실제로 돌았을 때만 끝난 것으로 적는다(PR #745 리뷰).
+ */
+function useServerWeekRecheck(
+  key: string,
+  week: string | null,
+  serverWeek: string | undefined,
+  refetch: () => unknown,
+) {
+  const done = useRef(new Set<string>());
+  const latestRefetch = useRef(refetch);
+  useEffect(() => {
+    latestRefetch.current = refetch;
+  });
+  useEffect(
+    () =>
+      scheduleServerWeekRecheck(
+        done.current,
+        { key, week, serverWeek },
+        () => void latestRefetch.current(),
+        SERVER_WEEK_RECHECK_MS,
+      ),
+    [key, week, serverWeek],
+  );
+}
+
+/**
+ * 금주의 TOP 3. 주 안에서는 5분 동안 다시 받지 않고, 주가 바뀌면 새 키로 처음부터 받는다.
+ * TOP 3 응답에는 주차가 없어, 열린 화면에서 주가 바뀌면 30초 뒤 한 번 더 받아 기기 시계가 서버보다 조금 빠른 경우를 덮는다.
+ */
+export function useWeeklyTopQuery() {
+  const queryClient = useQueryClient();
+  const week = useSharedRankingWeek();
   const previousWeek = useRef(week);
   useEffect(() => {
     if (!week) return;
-    removePreviousWeekQueries(queryClient, week);
     const changed = previousWeek.current !== null && previousWeek.current !== week;
     previousWeek.current = week;
     if (!changed) return;
@@ -103,30 +139,6 @@ function useSharedRankingWeek(): string | null {
     );
     return () => clearTimeout(timer);
   }, [queryClient, week]);
-  return week;
-}
-
-/**
- * 서버가 아직 지난 주를 돌려주면(기기 시계가 서버보다 빠른 월요일 0시 직후) 잠시 뒤 한 번 다시 받는다.
- * 같은 주·같은 키에서는 한 번만 다시 받아 시계가 크게 틀린 기기에서 반복 요청하지 않는다.
- */
-function useServerWeekRecheck(
-  week: string | null,
-  serverWeek: string | undefined,
-  refetch: () => unknown,
-) {
-  const rechecked = useRef<string | null>(null);
-  useEffect(() => {
-    if (!week || !serverWeek || serverWeek >= week || rechecked.current === week) return;
-    rechecked.current = week;
-    const timer = setTimeout(() => void refetch(), SERVER_WEEK_RECHECK_MS);
-    return () => clearTimeout(timer);
-  }, [week, serverWeek, refetch]);
-}
-
-/** 금주의 TOP 3. 주 안에서는 5분 동안 다시 받지 않고, 주가 바뀌면 새 키로 처음부터 받는다. */
-export function useWeeklyTopQuery() {
-  const week = useSharedRankingWeek();
   return useQuery({
     queryKey: sharedRecipeKeys.weeklyTop(week),
     enabled: week !== null,
@@ -182,8 +194,9 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
       ),
     select: (data) => ({
       weekLabel: data.pages[0].weekLabel,
-      weekStart: data.pages[0].weekStart,
-      rankingAt: data.pages[0].rankingAt,
+      // 구 BE 응답에는 없을 수 있다(nextCursor 누락 fallback과 같은 독립 배포 호환)
+      weekStart: (data.pages[0].weekStart as string | undefined) ?? null,
+      rankingAt: (data.pages[0].rankingAt as string | undefined) ?? null,
       rankBaselineAt: data.pages[0].rankBaselineAt ?? null,
       content: flattenPages(
         data.pages,
@@ -198,9 +211,15 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
       ),
     }),
   });
-  const serverWeek = query.data ? weekStartDate(query.data.weekStart) : undefined;
-  const { refetch } = query;
-  useServerWeekRecheck(week, serverWeek, refetch);
+  // 구 BE(독립 배포 중 nextCursor가 없는 버전)는 weekStart도 없다. 그때는 재확인하지 않는다
+  const weekStart = query.data?.weekStart;
+  const serverWeek = weekStart ? weekStartDate(weekStart) : undefined;
+  useServerWeekRecheck(
+    JSON.stringify(sharedRecipeKeys.ranking(sort, q, week)),
+    week,
+    serverWeek,
+    query.refetch,
+  );
   // 이전 주·만료 커서는 INVALID_INPUT(#729). 처음부터 다시 받는다(기존 행과 합치지 않음).
   const needsRestart =
     query.isFetchNextPageError && isApiError(query.error) && query.error.code === "INVALID_INPUT";
