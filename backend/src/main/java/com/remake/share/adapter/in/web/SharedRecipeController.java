@@ -58,7 +58,7 @@ public class SharedRecipeController {
 	private final SaveSharedRecipeUseCase saveSharedRecipe;
 	private final GetSharedRecipeRankingUseCase rankings;
 
-	@Operation(summary = "내 공유 글 목록", description = "본인의 공개·숨김 글을 공유 시각 기준(기본 SHARED_DESC, 오래된 순 SHARED_ASC)으로 반환합니다. 삭제 글은 제외합니다. 숨김 정책 시행 후 HIDDEN은 title/imageUrl=null, canDelete/canEdit=false입니다.")
+	@Operation(summary = "내 공유 글 목록", description = "본인의 공개·숨김 글을 공유 시각 기준(기본 SHARED_DESC, 오래된 순 SHARED_ASC)으로 반환합니다. 삭제 글은 제외합니다. ingredientSummary는 원본 레시피 재료 앞 3개 이름을 \" · \"로 이은 요약, extraIngredientCount는 나머지 재료 수(0 이상)로 저장 목록·랭킹과 같은 규칙입니다. 숨김 정책 시행 후 HIDDEN은 title/imageUrl/ingredientSummary/extraIngredientCount=null, canDelete/canEdit=false입니다.")
 	@GetMapping("/mine")
 	public PageResponse<GetMySharedRecipesUseCase.Item> mine(@LoginUserId Long userId,
 			@RequestParam(defaultValue = "SHARED_DESC") MySharedRecipeSort sort,

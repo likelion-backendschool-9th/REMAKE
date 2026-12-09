@@ -53,10 +53,14 @@ class SharedRecipeDeletionApiTest extends IntegrationTestSupport {
 	private static final String ROOT = "/api/v1/user/shared-recipes";
 
 	private Long recipe(Long user) {
+		return recipe(user, "양파");
+	}
+
+	private Long recipe(Long user, String... ingredientNames) {
+		var ingredients = java.util.Arrays.stream(ingredientNames).map(name -> new RecipeIngredient(null, name,
+				BigDecimal.ONE, RecipeUnit.EA, IngredientCategoryCode.VEGETABLE)).toList();
 		return transactionTemplate.execute(tx -> recipes.save(Recipe.create(user, RecipeSource.QUICK,
-				"원본", 1, 10, null, null,
-				List.of(new RecipeIngredient(null, "양파", BigDecimal.ONE, RecipeUnit.EA, IngredientCategoryCode.VEGETABLE)),
-				List.of("익힌다"))).id());
+				"원본", 1, 10, null, null, ingredients, List.of("익힌다"))).id());
 	}
 
 	private Long post(Long user, Long recipe) {
@@ -118,6 +122,38 @@ class SharedRecipeDeletionApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.content[?(@.id == " + plainPost + ")].favorite").value(false))
 				.andExpect(jsonPath("$.content[?(@.id == " + unsavedPost + ")].recipeId").value(unsavedRecipe.intValue()))
 				.andExpect(jsonPath("$.content[?(@.id == " + unsavedPost + ")].favorite").value((Object) null));
+	}
+
+	@Test
+	void 목록은_원본_재료_앞3개_요약과_나머지_재료수를_준다() throws Exception {
+		Long user = createUser();
+		Long one = post(user, recipe(user, "양파"));
+		Long three = post(user, recipe(user, "양파", "당근", "감자"));
+		Long five = post(user, recipe(user, "미역", "냉동 만두", "두부", "대파", "물"));
+		// 3개 이하는 나머지 0, 4개 이상은 앞 3개만 " · "로 잇고 나머지 수를 준다(저장 목록·랭킹과 같은 규칙)
+		mockMvc.perform(get(ROOT + "/mine").requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[?(@.id == " + one + ")].ingredientSummary").value("양파"))
+				.andExpect(jsonPath("$.content[?(@.id == " + one + ")].extraIngredientCount").value(0))
+				.andExpect(jsonPath("$.content[?(@.id == " + three + ")].ingredientSummary").value("양파 · 당근 · 감자"))
+				.andExpect(jsonPath("$.content[?(@.id == " + three + ")].extraIngredientCount").value(0))
+				.andExpect(jsonPath("$.content[?(@.id == " + five + ")].ingredientSummary").value("미역 · 냉동 만두 · 두부"))
+				.andExpect(jsonPath("$.content[?(@.id == " + five + ")].extraIngredientCount").value(2));
+	}
+
+	@Test
+	void 숨김글은_제목처럼_재료요약과_나머지수도_null이다() throws Exception {
+		Long user = createUser();
+		Long shown = post(user, recipe(user, "양파", "당근", "감자", "대파"));
+		Long hidden = post(user, recipe(user, "미역", "두부"));
+		jdbcTemplate.update("UPDATE shared_recipes SET status = 'HIDDEN' WHERE id = ?", hidden);
+		mockMvc.perform(get(ROOT + "/mine").requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, user))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[?(@.id == " + hidden + ")].title").value((Object) null))
+				.andExpect(jsonPath("$.content[?(@.id == " + hidden + ")].ingredientSummary").value((Object) null))
+				.andExpect(jsonPath("$.content[?(@.id == " + hidden + ")].extraIngredientCount").value((Object) null))
+				.andExpect(jsonPath("$.content[?(@.id == " + shown + ")].ingredientSummary").value("양파 · 당근 · 감자"))
+				.andExpect(jsonPath("$.content[?(@.id == " + shown + ")].extraIngredientCount").value(1));
 	}
 
 	@Test
