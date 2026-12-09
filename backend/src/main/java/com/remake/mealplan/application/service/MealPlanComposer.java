@@ -56,7 +56,7 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * 식단표 생성(MealPlanGenerationJobService)과 칸 교체(MealSlotReplaceService)가 같이 쓰는 구조2 단계(#707).
  * <ol>
- * <li>고르기 준비({@link #prepare}): 후보(요리 목록 + 공유 레시피), 이름 규칙(사전 + 요리 목록의 사전 밖 재료 카테고리 표),
+ * <li>고르기 준비({@link #prepare}): 후보(요리 목록), 이름 규칙(사전 + 요리 목록의 사전 밖 재료 카테고리 표),
  * 1인분 양, 살 재료 단위를 모아 고르기를 만든다</li>
  * <li>이미 정해진 칸({@link #knownMeals}): 저장된 칸의 레시피 제목·재료 이름을 반복 비교용으로 읽는다</li>
  * <li>조리법 AI 요청({@link #stepsRequest}, {@link #only}): 고른 칸을 AI에 보낼 모양으로. 다시 부를 때는 빠진 칸만</li>
@@ -74,7 +74,6 @@ class MealPlanComposer {
 
 	private final LoadMealPlanDishesPort dishesPort;
 	private final LoadMealPlanCombinationRulesPort combinationRulesPort;
-	private final MealPlanDishCandidates dishCandidates;
 	private final MealPlanPurchaseUnitsResolver purchaseUnitsResolver;
 	private final GetRecipeListItemsUseCase getRecipeListItemsUseCase;
 	private final GetRecipeIngredientsUseCase getRecipeIngredientsUseCase;
@@ -104,13 +103,11 @@ class MealPlanComposer {
 		}
 	}
 
-	/**
-	 * @param usable 이번에 쓸 수 있는 냉장고 재료(공유 후보를 냉장고와 겹치는 것으로 거를 때 쓴다)
-	 */
-	Kit prepare(List<FridgeStock> usable) {
+	/** 한 번의 생성·교체에 쓸 고르기 도구를 만든다. 후보는 요리 목록뿐이다(공유 레시피 연결은 후속 이슈). */
+	Kit prepare() {
 		MealPlanIngredientNames names = new MealPlanIngredientNames(combinationRulesPort.load(),
 				dishesPort.ingredientCategories());
-		List<MealPlanDish> candidates = dishCandidates.load(usable);
+		List<MealPlanDish> candidates = dishesPort.load();
 		Set<String> ingredientNames = new LinkedHashSet<>(MealPlanIngredientNames.BASIC_SEASONINGS);
 		candidates.forEach(dish -> {
 			ingredientNames.addAll(dish.required());

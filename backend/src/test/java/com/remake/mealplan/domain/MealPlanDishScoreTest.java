@@ -16,22 +16,22 @@ class MealPlanDishScoreTest {
 	private static final LocalDate DAY = LocalDate.of(2026, 3, 4);
 
 	private static Facts facts(int vegetables, int proteins, int minutes, MealType mealType, int fridgeUsed,
-			double urgency, int newBuys, double repetition, int saveCount) {
-		return new Facts(vegetables, proteins, minutes, mealType, fridgeUsed, urgency, newBuys, repetition, saveCount);
+			double urgency, int newBuys, double repetition) {
+		return new Facts(vegetables, proteins, minutes, mealType, fridgeUsed, urgency, newBuys, repetition);
 	}
 
 	@Test
 	void 균형은_재고_점수와_반복_감점만_본다() {
 		// F 2/4 + U 0.5 − B 1/3 − 2 × R 0.5
 		double score = MealPlanDishScore.score(MealPurpose.BALANCED,
-				facts(3, 2, 10, MealType.LUNCH, 2, 0.5, 1, 0.5, 0));
+				facts(3, 2, 10, MealType.LUNCH, 2, 0.5, 1, 0.5));
 
 		assertThat(score).isCloseTo(0.5 + 0.5 - 1 / 3.0 - 1, within(1e-9));
 	}
 
 	@Test
 	void 목적마다_계수가_바뀌고_기호는_0에서_1로_자른다() {
-		Facts f = facts(5, 3, 0, MealType.BREAKFAST, 6, 0, 5, 2, 0);
+		Facts f = facts(5, 3, 0, MealType.BREAKFAST, 6, 0, 5, 2);
 
 		// V·P·T·F·B·R 모두 최대값 1
 		assertThat(MealPlanDishScore.score(MealPurpose.DIET, f)).isCloseTo(2 + 1 - 1 - 2, within(1e-9));
@@ -42,21 +42,13 @@ class MealPlanDishScoreTest {
 
 	@Test
 	void 단백질은_한_가지면_절반이고_간편_시간은_끼니마다_기준이_다르다() {
-		assertThat(MealPlanDishScore.score(MealPurpose.HIGH_PROTEIN, facts(0, 1, 0, MealType.LUNCH, 0, 0, 0, 0, 0)))
+		assertThat(MealPlanDishScore.score(MealPurpose.HIGH_PROTEIN, facts(0, 1, 0, MealType.LUNCH, 0, 0, 0, 0)))
 				.isCloseTo(1, within(1e-9));
 		// 아침 15분 기준 → 15분이면 T = 0, 점심 20분 기준 → 10분이면 T = 0.5
-		assertThat(MealPlanDishScore.score(MealPurpose.SIMPLE, facts(0, 0, 15, MealType.BREAKFAST, 0, 0, 0, 0, 0)))
+		assertThat(MealPlanDishScore.score(MealPurpose.SIMPLE, facts(0, 0, 15, MealType.BREAKFAST, 0, 0, 0, 0)))
 				.isCloseTo(0, within(1e-9));
-		assertThat(MealPlanDishScore.score(MealPurpose.SIMPLE, facts(0, 0, 10, MealType.DINNER, 0, 0, 0, 0, 0)))
+		assertThat(MealPlanDishScore.score(MealPurpose.SIMPLE, facts(0, 0, 10, MealType.DINNER, 0, 0, 0, 0)))
 				.isCloseTo(1, within(1e-9));
-	}
-
-	@Test
-	void 공유_레시피_가점은_저장_수_10에서_0점5로_찬다() {
-		assertThat(MealPlanDishScore.score(MealPurpose.BALANCED, facts(0, 0, 10, MealType.LUNCH, 0, 0, 0, 0, 4)))
-				.isCloseTo(0.2, within(1e-9));
-		assertThat(MealPlanDishScore.score(MealPurpose.BALANCED, facts(0, 0, 10, MealType.LUNCH, 0, 0, 0, 0, 300)))
-				.isCloseTo(0.5, within(1e-9));
 	}
 
 	@Test
@@ -106,17 +98,4 @@ class MealPlanDishScoreTest {
 				new Profile("고추장찌개", "S01", Set.of()))).isFalse();
 	}
 
-	@Test
-	void 유형을_모르는_공유_레시피끼리는_묶음_유형_부분을_가운데_값으로_본다() {
-		Profile salmon = new Profile("연어 포케", "X99", Set.of("연어"));
-		Profile chicken = new Profile("닭가슴살 부리또", "X99", Set.of("닭가슴살"));
-
-		assertThat(MealPlanDishScore.similarity(salmon, chicken)).isCloseTo(0.3, within(1e-9));
-		assertThat(MealPlanDishScore.similarity(salmon, new Profile("연어덮밥", "X99", Set.of("연어"))))
-				.isCloseTo(0.7, within(1e-9));
-		// 요리 목록 요리와는 묶음 글자가 달라 그 부분이 0
-		assertThat(MealPlanDishScore.similarity(salmon, new Profile("제육덮밥", "R01", Set.of("돼지고기")))).isZero();
-		// 주된 재료까지 같은 X99 두 개는 같은 요리로 거름
-		assertThat(MealPlanDishScore.sameDish(salmon, new Profile("연어 샐러드볼", "X99", Set.of("연어")))).isTrue();
-	}
 }

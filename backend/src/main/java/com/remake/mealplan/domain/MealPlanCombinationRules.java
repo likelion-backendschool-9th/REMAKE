@@ -14,8 +14,8 @@ import com.remake.ingredient.domain.IngredientCategoryCode;
  * 거르기 필드는 파일에 남아 있지만 읽지 않는다).
  * <ul>
  * <li>사전 이름·카테고리·같은 재료 다른 표기: MealPlanIngredientNames(재료 이름 맞추기·카테고리)</li>
- * <li>{@link #isDictionaryName}: 공유 레시피 제목에 사용자가 입력한 재료 이름이 들었는지(#576 규칙, SharedDishEstimator)</li>
- * <li>{@link #keyOf}: 공유 레시피 재료 이름을 사전 이름에 맞추기(SharedDishEstimator)</li>
+ * <li>{@link #isDictionaryName}: 공유 레시피 제목에 사용자가 입력한 재료 이름이 들었는지(#576 규칙). 공유 레시피 연결(후속 이슈)에서 쓴다</li>
+ * <li>{@link #keyOf}: 공유 레시피 재료 이름을 사전 이름에 맞추기. 공유 레시피 연결(후속 이슈)에서 쓴다</li>
  * </ul>
  * 재료 이름은 정리 스크립트와 같은 규칙으로 검사 키에 맞춘다: 4글자 이하 "○○밥"(볶음밥 아님)은 쌀 → 고침표 → 사전 이름과 같음 →
  * 사전 이름(두 글자 이상)이 들어 있으면 가장 긴 것(같은 길이면 이름에서 더 뒤에 있는 것: 당근주스 → 주스) → 같은 재료 다른 표기는 기준 이름 → 무리(김치류·면류 등)는

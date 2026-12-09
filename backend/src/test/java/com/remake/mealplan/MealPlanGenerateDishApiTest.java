@@ -27,7 +27,7 @@ import com.remake.recipe.domain.RecipeUnit;
 import com.remake.support.IntegrationTestSupport;
 
 /**
- * API 38 식단표 생성 중 서버가 요리를 고르는 규칙(#707): 공유 레시피 후보, 반복 비교(Q1), 조리 시간(Q4), AI 양념 배정(Q5).
+ * API 38 식단표 생성 중 서버가 요리를 고르는 규칙(#707): 반복 비교(Q1), 조리 시간(Q4), AI 양념 배정(Q5).
  * 기본 시각 2026-03-04 10:00(서울), 일반 회원은 최대 5일.
  *
  * <p>실제 요리 목록(dishes.json)으로 고르고 조리법 AI만 가짜다. 고르는 요리는 씨앗(식단표 id)에 따라 바뀌므로,
@@ -120,60 +120,6 @@ class MealPlanGenerateDishApiTest extends IntegrationTestSupport {
 
 	private String planStatus(Long mealPlanId) {
 		return jdbcTemplate.queryForObject("SELECT status FROM meal_plans WHERE id = ?", String.class, mealPlanId);
-	}
-
-	// ---- 공유 레시피 후보 ----
-
-	/** 다른 회원이 공유한 공개 레시피(저장 수 saves). */
-	private void sharedRecipe(String title, int cookMinutes, int saves, String... ingredientNames) {
-		Long author = createUser();
-		LocalDateTime now = LocalDateTime.now(clock);
-		Long recipeId = createRecipe(author);
-		jdbcTemplate.update("UPDATE recipes SET title = ?, cook_minutes = ? WHERE id = ?", title, cookMinutes,
-				recipeId);
-		for (int i = 0; i < ingredientNames.length; i++) {
-			jdbcTemplate.update("""
-					INSERT INTO recipe_ingredients (recipe_id, name, amount, unit, sort_order, created_at)
-					VALUES (?, ?, 100, 'G', ?, ?)
-					""", recipeId, ingredientNames[i], i, now);
-		}
-		Long postId = jdbcTemplate.queryForObject("""
-				INSERT INTO shared_recipes (recipe_id, title, image_key, status, created_at, updated_at)
-				VALUES (?, '공유 글 제목', 'dish-test.jpg', 'VISIBLE', ?, ?) RETURNING id
-				""", Long.class, recipeId, now, now);
-		for (int i = 0; i < saves; i++) {
-			jdbcTemplate.update("""
-					INSERT INTO saved_recipes (user_id, recipe_id, shared_recipe_id, saved_at)
-					VALUES (?, ?, ?, ?)
-					""", createUser(), recipeId, postId, now);
-		}
-	}
-
-	@Test
-	void 냉장고와_겹치는_공유_레시피를_요리_후보로_골라_제목과_조리_시간을_그대로_쓴다() throws Exception {
-		// 연근은 사전에는 있지만 요리 목록의 어느 요리에도 없다. 그래서 후보는 공유 레시피 하나뿐이다
-		Long userId = createUser();
-		Long lotusRoot = fridgeItem(userId, "연근", "VEGETABLE", 2000, "G");
-		sharedRecipe("연근조림", 35, 3, "연근", "간장");
-		aiWritesSteps();
-
-		generate(userId, "BALANCED", false);
-
-		Long planId = newestPlanId(userId);
-		assertThat(planStatus(planId)).isEqualTo("COMPLETED");
-		List<Map<String, Object>> slots = slots(planId);
-		assertThat(slots).isNotEmpty().allSatisfy(slot -> assertThat(slot)
-				.containsEntry("title", "연근조림").containsEntry("cook_minutes", 35));
-		// 조리법 AI에도 공유 레시피 제목(공유 글 제목이 아님)과 레시피 조리 시간을 보낸다
-		assertThat(stepsRequest().slots()).isNotEmpty().allSatisfy(slot -> {
-			assertThat(slot.title()).isEqualTo("연근조림");
-			assertThat(slot.minutes()).isEqualTo(35);
-		});
-		// 필수 재료 연근은 냉장고 연근에 이어진다
-		assertThat(jdbcTemplate.queryForList("""
-				SELECT i.ingredient_id FROM meal_plan_slots s JOIN recipe_ingredients i ON i.recipe_id = s.recipe_id
-				WHERE s.meal_plan_id = ? AND i.name = '연근'
-				""", Long.class, planId)).hasSize(slots.size()).containsOnly(lotusRoot);
 	}
 
 	// ---- 반복 비교(Q1) ----

@@ -40,7 +40,7 @@ class MealPlanCombinationRulesJsonAdapterTest {
 
 	/**
 	 * 정리 스크립트(파이썬)와 같은 검사 키인지: 스크립트가 식약처 재료 이름 전부·예시 이름의 검사 키를 test resources에 써 둔다.
-	 * 한쪽 규칙만 고치면 여기서 깨진다. 공유 레시피 재료 맞추기(SharedDishEstimator)가 keyOf를 쓴다.
+	 * 한쪽 규칙만 고치면 여기서 깨진다. 공유 레시피 연결(후속 이슈)에서 keyOf를 쓴다.
 	 */
 	@Test
 	void 정리_스크립트와_검사_키가_같다() throws Exception {

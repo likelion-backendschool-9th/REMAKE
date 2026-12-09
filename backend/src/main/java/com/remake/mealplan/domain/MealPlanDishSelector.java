@@ -222,8 +222,7 @@ public final class MealPlanDishSelector {
 		List<Scored> scored = kept.stream()
 				.map(c -> new Scored(c, MealPlanDishScore.score(request.purpose(),
 						new MealPlanDishScore.Facts(c.dish().vegetables(), c.proteins(), c.dish().minutes(), mealType,
-								c.fridgeUsed(), c.urgency(), c.newBuys().size(), repetition(c.profile(), order, placed),
-								c.dish().saveCount()))))
+								c.fridgeUsed(), c.urgency(), c.newBuys().size(), repetition(c.profile(), order, placed)))))
 				.toList();
 		double best = scored.stream().mapToDouble(Scored::score).max().orElseThrow();
 		List<Scored> band = scored.stream().filter(s -> s.score() >= best - MealPlanDishScore.BAND - 1e-9).toList();

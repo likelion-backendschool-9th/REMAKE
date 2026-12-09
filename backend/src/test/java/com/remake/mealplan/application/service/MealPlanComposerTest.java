@@ -54,7 +54,6 @@ import com.remake.recipe.application.port.in.GetRecipeListItemsUseCase;
 import com.remake.recipe.application.port.in.RecipeIngredientLine;
 import com.remake.recipe.application.port.in.RecipeListItem;
 import com.remake.recipe.domain.RecipeUnit;
-import com.remake.share.application.port.in.GetReferenceSharedRecipesUseCase;
 import com.remake.user.domain.AllergenCode;
 
 class MealPlanComposerTest {
@@ -84,7 +83,6 @@ class MealPlanComposerTest {
 		}
 	};
 	private final MealPlanComposer composer = new MealPlanComposer(dishesPort, rulesPort,
-			new MealPlanDishCandidates(dishesPort, mock(GetReferenceSharedRecipesUseCase.class), rulesPort, false),
 			new MealPlanPurchaseUnitsResolver(unitUseCase), listItemsUseCase, ingredientsUseCase,
 			volumeWeightUseCase);
 
@@ -114,7 +112,7 @@ class MealPlanComposerTest {
 					lookup.name().equals("양파") || lookup.name().equals("냉면") ? IngredientUnit.EA : IngredientUnit.G))
 					.toList();
 		});
-		return composer.prepare(FRIDGE);
+		return composer.prepare();
 	}
 
 	private static Request request(AllergenCode... allergens) {

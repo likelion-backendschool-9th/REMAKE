@@ -46,7 +46,7 @@ public interface MealStepsAiPort {
 	/**
 	 * 서버가 고른 칸 하나.
 	 *
-	 * @param minutes     요리 목록(또는 공유 레시피)의 조리 시간. 칸 조리 시간으로 그대로 쓰고, AI에는 단계 시간 합의 상한으로 보낸다
+	 * @param minutes     요리 목록의 조리 시간. 칸 조리 시간으로 그대로 쓰고, AI에는 단계 시간 합의 상한으로 보낸다
 	 * @param ingredients 쌀·계란·양념("약간") 줄 포함
 	 */
 	record Slot(LocalDate date, MealType mealType, String title, int minutes, List<SlotIngredient> ingredients) {

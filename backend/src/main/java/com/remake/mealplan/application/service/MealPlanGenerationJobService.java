@@ -171,7 +171,7 @@ public class MealPlanGenerationJobService implements RunMealPlanGenerationUseCas
 		AllergenIngredients allergens = AllergenIngredients.of(
 				getUserGenerationPreferencesUseCase.getPreferences(plan.userId()).excludedAllergenCodes());
 
-		Kit kit = composer.prepare(usable);
+		Kit kit = composer.prepare();
 		List<KnownMeal> known = composer.knownMeals(plan.userId(), knownSlots(plan, keptSlots));
 		PlanResult picked = kit.selector().selectPlan(schedule, ledger,
 				new Request(plan.purpose(), plan.servings(), allergens, known, Set.of(), plan.id()));

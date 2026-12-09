@@ -51,19 +51,6 @@ class MealPlanIngredientNamesTest {
 	}
 
 	@Test
-	void 기준_이름이_같거나_2글자_이상_요리_재료_이름이_냉장고_이름에_들어_있으면_같은_재료다() {
-		assertThat(names.matches("양파", " 양파")).isTrue();
-		assertThat(names.matches("계란", "달걀")).isTrue();
-		assertThat(names.matches("돼지고기", "돈육")).isTrue();
-		assertThat(names.matches("버섯", "느타리버섯")).isTrue();
-		// 방향이 있다: 냉장고 이름이 요리 재료 이름에 들어 있는 것은 보지 않는다
-		assertThat(names.matches("느타리버섯", "버섯")).isFalse();
-		// 1글자 이름은 들어 있는지 보지 않는다
-		assertThat(names.matches("파", "대파")).isFalse();
-		assertThat(names.matches("양파", "두부")).isFalse();
-	}
-
-	@Test
 	void 쌀_계란_기본_양념_단백질_재료를_기준_이름으로_가린다() {
 		assertThat(names.isRice(" 쌀")).isTrue();
 		assertThat(names.isRice("현미")).isFalse();
@@ -107,13 +94,6 @@ class MealPlanIngredientNamesTest {
 		assertThat(withTable.categoryOf("양파")).contains(IngredientCategoryCode.VEGETABLE);
 		assertThat(withTable.categoryOf("우리집 소스")).isEmpty();
 		assertThat(names.categoryOf("냉면")).isEmpty();
-	}
-
-	@Test
-	void 사전_이름인지_본다() {
-		assertThat(names.isDictionaryName("양파")).isTrue();
-		assertThat(names.isDictionaryName("돈육")).isTrue();
-		assertThat(names.isDictionaryName("우리집 소스")).isFalse();
 	}
 
 	@Test

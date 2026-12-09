@@ -208,7 +208,7 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 
 	private Composed compose(Long userId, MealPlanSlot slot, MealPlan plan, List<FridgeStock> usable,
 			StockLedger ledger, AllergenIngredients allergens) {
-		Kit kit = composer.prepare(usable);
+		Kit kit = composer.prepare();
 		List<MealPlanSlot> nearby = nearbySlots(userId, slot, plan);
 		List<KnownMeal> known = composer.knownMeals(userId, nearby);
 		Set<String> bought = boughtNames(userId, kit,

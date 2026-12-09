@@ -71,16 +71,6 @@ public final class MealPlanIngredientNames {
 	}
 
 	/**
-	 * 느슨한 맞춤: 기준 이름이 같거나 요리 재료 이름(2글자 이상)이 냉장고 이름에 들어 있음. 카테고리를 보지 않는다.
-	 * 공유 레시피가 냉장고와 겹치는지처럼 대강의 판단에만 쓴다. 냉장고 줄에 재료를 붙일 때는 {@link #matches(String, String, IngredientCategoryCode)}.
-	 */
-	public boolean matches(String dishIngredient, String fridgeName) {
-		String a = canonical(dishIngredient);
-		String b = canonical(fridgeName);
-		return a.equals(b) || (a.length() >= 2 && b.contains(a));
-	}
-
-	/**
 	 * 냉장고 줄에 붙일 수 있는 같은 재료인지: {@link #sameName} 또는 {@link #contains}. 붙일 줄을 찾을 때는 같은 이름 줄을 먼저 다 보고,
 	 * 없을 때만 포함 줄을 본다(#707 A2 ①, 부르는 쪽이 순서를 지킨다).
 	 */
@@ -136,10 +126,5 @@ public final class MealPlanIngredientNames {
 			code = extraCategories.getOrDefault(key, extraCategories.get(name.strip()));
 		}
 		return Optional.ofNullable(code);
-	}
-
-	/** 사전 이름(또는 고침표에 든 이름)인지. 사용자가 입력한 이름이 든 공유 레시피 제목을 거를 때 쓴다(#576 규칙). */
-	public boolean isDictionaryName(String name) {
-		return rules.isDictionaryName(name);
 	}
 }
