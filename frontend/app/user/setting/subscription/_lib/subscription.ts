@@ -26,6 +26,8 @@ export type Subscription = {
   price: number;
   /** "2026-12-22". 구독 전(NONE)이면 화면은 이 값 대신 "첫 결제일: 오늘 (결제 즉시)"를 보인다(피그마 12/9 개선안). 서버 스키마가 nullable이라 null이면 "-" */
   nextBillingDate: string | null;
+  /** 해지 예약(CANCELED)의 혜택 마지막 날(다음 결제일 전날, API 57). 화면 "이용 종료일". 그 밖의 상태는 없거나 null */
+  currentPeriodEnd?: string | null;
 };
 
 /** 마크업 확인용 값(피그마 p1.3.4와 같음). 미리보기(app/dev)에서만 쓴다 */

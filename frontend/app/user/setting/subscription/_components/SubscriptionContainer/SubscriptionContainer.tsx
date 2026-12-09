@@ -91,6 +91,8 @@ export function SubscriptionContainer({
   const subscription = live ? query.data : previewSubscription;
   // 해지 예약(CANCELED) 뒤에도 구독 중과 같은 피그마 구독 해지 화면을 쓴다(#170 결정, 별도 화면 없음)
   const isSubscribed = subscription !== undefined && subscription.status !== "NONE";
+  // 해지 예약은 다음 결제일에 결제 없이 끝난다(결제 약관 3조). 자동 결제·다음 결제일 대신 종료 안내를 보인다
+  const isCancelScheduled = subscription?.status === "CANCELED";
 
   const showApiError = (error: unknown) => {
     trackErrorShown(error);
@@ -168,7 +170,9 @@ export function SubscriptionContainer({
               <div className={styles.brandRow}>
                 <SparkleIcon />
                 <Badge tone="primary">REMAKE 프리미엄</Badge>
-                {isSubscribed && <Badge tone="primary">구독 중</Badge>}
+                {isSubscribed && (
+                  <Badge tone="primary">{isCancelScheduled ? "해지 예약" : "구독 중"}</Badge>
+                )}
               </div>
               <p className={styles.planName}>월간 멤버십</p>
               <p className={styles.planDescription}>
@@ -180,13 +184,24 @@ export function SubscriptionContainer({
             <dl className={styles.info}>
               <div className={styles.infoRow}>
                 <dt className={styles.infoLabel}>결제 주기</dt>
-                <dd className={styles.infoValue}>매월 자동 결제</dd>
+                <dd className={styles.infoValue}>
+                  {isCancelScheduled ? "해지 예약 · 자동 결제 없음" : "매월 자동 결제"}
+                </dd>
               </div>
               <div className={styles.infoRow}>
-                <dt className={styles.infoLabel}>{isSubscribed ? "다음 결제일" : "첫 결제일"}</dt>
+                <dt className={styles.infoLabel}>
+                  {isCancelScheduled ? "이용 종료일" : isSubscribed ? "다음 결제일" : "첫 결제일"}
+                </dt>
                 <dd className={styles.infoValue}>
                   {subscription ? (
-                    isSubscribed ? (
+                    isCancelScheduled ? (
+                      // 혜택은 다음 결제일 전날까지(API 60). 서버가 그 날짜를 currentPeriodEnd로 준다
+                      subscription.currentPeriodEnd ? (
+                        formatFullDate(subscription.currentPeriodEnd)
+                      ) : (
+                        "-"
+                      )
+                    ) : isSubscribed ? (
                       subscription.nextBillingDate ? (
                         formatFullDate(subscription.nextBillingDate)
                       ) : (

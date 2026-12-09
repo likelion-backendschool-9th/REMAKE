@@ -319,6 +319,21 @@ export const P1_STATES: PreviewState[] = [
     ),
   },
   {
+    slug: "subscription-cancel-scheduled",
+    label: "p1.3.4-해지하기 (해지 예약, 피그마 없음)",
+    route: "/user/setting/subscription",
+    render: () => (
+      <SubscriptionContainer
+        subscription={{
+          status: "CANCELED",
+          price: 9900,
+          nextBillingDate: "2026-12-22",
+          currentPeriodEnd: "2026-12-21",
+        }}
+      />
+    ),
+  },
+  {
     slug: "subscription-cancel",
     label: "p1.3.4-해지하기-모달",
     route: "/user/setting/subscription",
