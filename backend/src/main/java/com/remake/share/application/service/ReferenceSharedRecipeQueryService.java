@@ -13,7 +13,6 @@ import com.remake.recipe.domain.RecipeIngredient;
 import com.remake.share.application.port.in.GetReferenceSharedRecipesUseCase;
 import com.remake.share.application.port.in.ReferenceSharedRecipe;
 import com.remake.share.application.port.out.LoadReferenceSharedRecipePort;
-import com.remake.share.application.port.out.LoadReferenceSharedRecipePort.PopularRecipe;
 
 import lombok.RequiredArgsConstructor;
 
@@ -34,21 +33,20 @@ class ReferenceSharedRecipeQueryService implements GetReferenceSharedRecipesUseC
 		if (limit <= 0) {
 			return List.of();
 		}
-		return port.popularRecipes(limit).stream()
+		return port.popularRecipeIds(limit).stream()
 				.map(this::load)
 				.flatMap(Optional::stream)
 				.toList();
 	}
 
-	private Optional<ReferenceSharedRecipe> load(PopularRecipe popular) {
+	private Optional<ReferenceSharedRecipe> load(Long recipeId) {
 		Recipe recipe;
 		try {
-			recipe = recipes.getSharedContent(popular.recipeId());
+			recipe = recipes.getSharedContent(recipeId);
 		} catch (BusinessException e) {
 			return Optional.empty();
 		}
 		List<String> names = recipe.ingredients().stream().map(RecipeIngredient::name).toList();
-		return Optional.of(new ReferenceSharedRecipe(recipe.id(), recipe.title(), names, recipe.cookMinutes(),
-				popular.saveCount()));
+		return Optional.of(new ReferenceSharedRecipe(recipe.id(), recipe.title(), names));
 	}
 }
