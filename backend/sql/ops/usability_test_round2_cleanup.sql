@@ -108,7 +108,7 @@ WHERE user_id IN (SELECT user_id FROM cleanup_users) AND round = (SELECT reset_s
 DELETE FROM test_satisfaction_reviews
 WHERE user_id IN (SELECT user_id FROM cleanup_users) AND round = (SELECT reset_score_round FROM cleanup_params);
 
--- 4. Put back the 15 seed ingredients (same values as TestAccountFridgeSeed; unit and category from the catalog)
+-- 4. Put back the 15 seed ingredients (same values as the former test-account fridge seed, #376, removed in #717; unit and category from the catalog)
 -- Unlike the app seed, no ingredient_added (is_seed=true) event is written. Seed events are excluded from the metrics anyway.
 INSERT INTO ingredients (user_id, category_id, receipt_item_id, name, storage, expiration_date, amount, initial_amount, unit, price, created_at, updated_at)
 SELECT t.user_id, c.category_id, NULL, s.name, s.storage, p.seed_base_date + s.expires_in_days, s.amount, s.amount, c.unit, NULL, LOCALTIMESTAMP, LOCALTIMESTAMP
