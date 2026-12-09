@@ -1,4 +1,4 @@
-// 구독 관리(p1.3.4) 화면 값과 문구. 서버 값은 ./queries.ts(API 57~60), 토스 카드 등록 창은 ./toss-billing.ts(#169).
+// 구독 관리(p1.3.4) 화면 값과 문구. 서버 값은 ../_api/subscription.ts(쿼리 키·응답 변환)와 각 화면의 api.ts(API 57~60), 토스 카드 등록 창은 ./toss-billing.ts(#169).
 
 import { getErrorMessageByCode } from "@/lib/error-messages";
 import { showFlashToast } from "@/lib/flash-toast";
