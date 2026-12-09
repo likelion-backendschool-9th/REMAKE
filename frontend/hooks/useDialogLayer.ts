@@ -16,7 +16,7 @@ import { useBackToClose } from "./useBackToClose";
 let openLayers = 0;
 
 // 시트·모달이 하나라도 열려 있으면 html에 data-dialog-open을 단다.
-// 열린 시트 위에 떠서 버튼을 가리면 안 되는 요소(1·2차 테스트 버튼 등)가 CSS로 숨는다
+// 열린 시트 위에 떠서 버튼을 가리면 안 되는 요소(빠른 사용 버튼 등)가 CSS로 숨는다
 const DIALOG_OPEN_ATTR = "data-dialog-open";
 
 function lockScroll() {

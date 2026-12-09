@@ -14,7 +14,7 @@ export type Profile = Pick<
   | "notificationEnabled"
 >;
 
-/** 계정 카드의 로그인 방법. 테스트 계정은 화면이 이 기기의 테스트 아이디(예: tester01)로 바꿔 보여 준다 */
+/** 계정 카드의 로그인 방법. TEST는 1·2차 사용성 테스트 때 만든 계정이 서버에 남아 있어 둔다(새로 만들지 않음) */
 export const PROVIDER_LABEL: Record<Provider, string> = {
   KAKAO: "카카오 로그인",
   NAVER: "네이버 로그인",

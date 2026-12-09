@@ -9,7 +9,6 @@ import { expenseKeys } from "@/lib/queries/expenses";
 import { ingredientKeys } from "@/lib/queries/ingredients";
 import { notificationKeys } from "@/lib/queries/notifications";
 import { receiptKeys } from "@/lib/queries/receipts";
-import { markTestTaskAuto } from "@/lib/test-session";
 
 import type { ReceiptCapture } from "./capture";
 import {
@@ -69,8 +68,6 @@ export function useReceiptRegistrationMutation(
     onSuccess: async (result, registration) => {
       // 캐시를 갱신하는 동안 화면을 닫아도 저장된 영수증을 E76으로 기록하지 않는다.
       onCommitted(registration);
-      // 사용성 테스트(#453): 재료가 냉장고에 들어가면 영수증 과제를 자동 체크한다. 테스트 중이 아니면 아무 일도 하지 않는다
-      if (result.ingredientCount > 0) markTestTaskAuto("receipt");
       await Promise.allSettled([
         client.invalidateQueries({ queryKey: receiptKeys.lists() }),
         client.invalidateQueries({ queryKey: receiptKeys.detail(result.receiptId) }),

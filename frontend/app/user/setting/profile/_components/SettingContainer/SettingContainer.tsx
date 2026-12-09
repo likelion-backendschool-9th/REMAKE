@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,12 +27,6 @@ import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
 import { SETTINGS_HREF } from "@/lib/navigation";
 import { useProfileQuery, useUpdateProfileMutation } from "@/lib/queries/profile";
-import {
-  getTestSession,
-  hasTestSession,
-  subscribeTestSession,
-  TEST_PATH,
-} from "@/lib/test-session";
 
 import {
   formatExcludedCount,
@@ -72,7 +66,6 @@ type SettingContainerProps = {
  * 상태: 불러오는 중 / 기본(p1.3-설정) / 불러오기 실패 / 로그아웃 모달(p1.3-설정-로그아웃) / 계정 삭제 모달(p1.3-설정-계정 삭제)
  * / 사이트맵 드로워(p1.3-사이트맵 드로워).
  * 값은 API 5, 토글은 API 6으로 바로 저장하고 E14 setting_changed를 보낸다(#97). 저장 중에는 누른 값을 먼저 보여 준다.
- * 테스트 계정(provider TEST)은 계정 카드에 이 기기의 테스트 아이디를 보여 준다(테스트가 끝나면 /test와 함께 지운다).
  * 계정 삭제(#98): 카카오·구글은 인증번호(API 9)를 보낸 뒤 인증번호 화면으로, 네이버는 재인증 화면으로 보낸다.
  */
 export function SettingContainer({
@@ -90,7 +83,6 @@ export function SettingContainer({
   const [previewToggles, setPreviewToggles] = useState<Partial<Record<ToggleField, boolean>>>({});
   const query = useProfileQuery({ enabled: live });
   const updateProfile = useUpdateProfileMutation();
-  const testSession = useSyncExternalStore(subscribeTestSession, getTestSession, () => null);
   // 모달은 주소가 없는 화면이라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
   useScreen("logout_modal", modal === "logout");
   useScreen("account_delete_modal", modal === "delete");
@@ -135,11 +127,8 @@ export function SettingContainer({
       showError(error);
       return;
     }
-    // 이전 계정의 화면 값이 남지 않게 페이지를 새로 연다. 테스트 계정이면 테스트 계정 로그인(/test)으로 간다.
-    // 브라우저의 테스트 표시가 아니라 지금 로그인한 계정으로 정한다(#577, 표시는 /test를 써 본 브라우저에 남는다).
-    // 프로필을 아직 못 불러왔으면(불러오는 중·실패) 테스터가 /test로 돌아가도록 표시로 정한다
-    const isTestAccount = profile ? profile.provider === "TEST" : hasTestSession();
-    window.location.replace(isTestAccount ? TEST_PATH : LOGIN_PATH);
+    // 이전 계정의 화면 값이 남지 않게 페이지를 새로 연다
+    window.location.replace(LOGIN_PATH);
   };
 
   const handleDelete = async () => {
@@ -193,10 +182,7 @@ export function SettingContainer({
     );
   }
 
-  const accountLabel =
-    profile?.provider === "TEST" && testSession
-      ? testSession.loginId
-      : profile && PROVIDER_LABEL[profile.provider];
+  const accountLabel = profile && PROVIDER_LABEL[profile.provider];
   const householdLabel = profile && formatHouseholdSize(profile.householdSize);
   const excludedLabel = profile && formatExcludedCount(profile.excludedIngredientCount);
 
