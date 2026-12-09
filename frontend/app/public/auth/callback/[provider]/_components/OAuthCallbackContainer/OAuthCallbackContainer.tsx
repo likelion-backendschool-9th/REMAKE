@@ -7,8 +7,9 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { Spinner } from "@/components/Spinner/Spinner";
 import { ACCOUNT_DELETED_MESSAGE } from "@/lib/auth/account-deletion";
-import { LOGIN_PATH, loginUrl } from "@/lib/auth/login-redirect";
+import { HOME_PATH, LOGIN_PATH, loginUrl } from "@/lib/auth/login-redirect";
 import type { SocialProvider } from "@/lib/auth/oauth";
+import { requestCoachMark } from "@/lib/coach-mark";
 import { getErrorMessageByCode } from "@/lib/error-messages";
 import { showFlashToast } from "@/lib/flash-toast";
 
@@ -78,6 +79,9 @@ export function OAuthCallbackContainer({
         queryClient.clear();
         // 계정을 지웠으면 로그인 화면에 성공 토스트를 띄운다(#98)
         if (result.accountDeleted) showFlashToast(ACCOUNT_DELETED_MESSAGE, "success", LOGIN_PATH);
+        // 로그인하고 냉장고로 처음 들어가면 사용 가이드를 한 번 띄운다. 온보딩 전 계정은 온보딩 완료에서,
+        // 원래 보던 화면(?next=)으로 돌아가는 재로그인은 띄우지 않는다
+        if (result.path === HOME_PATH) requestCoachMark();
         router.replace(result.path);
         return;
       }
