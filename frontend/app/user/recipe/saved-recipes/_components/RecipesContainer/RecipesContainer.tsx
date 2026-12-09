@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 
 import { ArrowRightIcon } from "@solar-icons/react/linear";
@@ -128,6 +129,14 @@ export function RecipesContainer({
       <TabScreenHeader activeHref={RECIPE_HOME_PATH} notice={notice} />
       <main className={styles.main}>
         <section className={styles.hero} aria-labelledby="recipe-hero-title">
+          {/* 피그마 6589:7012 "영롱한 유리빛 번개 아이콘" 꾸밈 그림. 그라데이션 아래에 깔리고, 카드 바탕이 반투명이라 카드 너머로 비친다 */}
+          <Image
+            src="/images/recipe/generator-bolt.webp"
+            alt=""
+            width={480}
+            height={480}
+            className={styles.heroBolt}
+          />
           <div className={styles.heroBackground} aria-hidden="true">
             <span className={styles.heroGlowLeft} />
             <span className={styles.heroGlowRight} />
@@ -323,7 +332,7 @@ function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: stri
   );
 }
 
-/** 피그마 p4.1-레시피 이동 버튼(5782:3870)의 GLASS: 굴절 0.8, 깊이 20, 빛 -45° 0.8, 분산 0.5, 흐림 4 */
+/** 피그마 p4.1-레시피 이동 버튼(처음 5782:3870, 지금 6589:7023·6589:7030)의 GLASS: 굴절 0.8, 깊이 20, 빛 -45° 0.8, 분산 0.5, 흐림 4 */
 const GENERATOR_ARROW_GLASS: GlassEffect = {
   refraction: 0.8,
   depth: 20,

@@ -108,36 +108,87 @@
   font: var(--font-assist);
 }
 
-/* 빈 화면(피그마 p5-빈 리스트): 헤더 아래 전체 bg/section, 문구는 가운데보다 조금 위 */
+/* 빈 화면(피그마 p5-빈 리스트 5782-4702): 문구·그림 묶음을 헤더와 아래 버튼 영역 사이 가운데에 둔다.
+   바탕은 프레임 그라데이션(#F0F1F3 41.375% → #E8F2FC, 피그마 값, 토큰 없음)을 헤더(152) 아래 영역에 옮긴 값:
+   프레임 331까지 단색이므로 이 영역에서는 (331-152)/648 = 27.6%까지 단색 */
 .emptyMain {
   display: flex;
   flex: 1;
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   min-height: calc(100dvh - 9.5rem);
-  padding-bottom: calc(9rem + env(safe-area-inset-bottom));
-  background: var(--color-bg-section);
+  padding: 0 var(--layout-gutter) calc(9rem + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, #f0f1f3 27.6%, #e8f2fc);
 }
 
+/* 문구(폭 195) 바로 아래 그림(235×235), 가운데 정렬 */
 .empty {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-4);
-  margin-top: 5.25rem;
+  width: 14.6875rem;
+  max-width: 100%;
   text-align: center;
 }
 
-/* "이번 주 식단표가 아직 없어요": Remake/assist·text/primary 계열 */
-.emptyLabel {
-  color: var(--color-text-primary);
-  font: var(--font-assist);
+/* 문구 두 줄 사이 8 */
+.emptyText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  width: 12.1875rem;
+  max-width: 100%;
 }
 
-/* "냉장고 재료를 활용해서 식단을 만들어 드려요": Remake/header·text/strong */
+/* "이번 주 식단표가 아직 없어요": Medium 13, 줄 높이 normal, 자간 0.39, 보라→파랑 글자 그라데이션
+   (피그마 값, 레시피 홈 "소중한 시간을 아낄 수 있도록"과 같은 꾸밈) */
+.emptyLabel {
+  background: linear-gradient(to right, #9a7bff, #7eb0ff);
+  background-clip: text;
+  color: transparent;
+  font: 500 0.8125rem / normal var(--font-family-base);
+  letter-spacing: 0.024375rem;
+}
+
+/* "냉장고 재료를 활용해서 식단을 만들어 드려요": SemiBold 20, 줄 높이 normal, 자간 0.6(피그마 값, 텍스트 스타일 아님)·text/strong */
 .emptyTitle {
   color: var(--color-text-strong);
-  font: var(--font-header);
+  font: 600 1.25rem / normal var(--font-family-base);
+  letter-spacing: 0.0375rem;
+}
+
+/* 식단표 그림: 처음엔 숨겨 두고, 다 받으면(data-loaded) 아래 40에서 위로 올라오며 나타난다.
+   부드럽게 감속하는 곡선(ease-out cubic, 코치마크 rise와 같음) */
+.emptyImage {
+  width: 100%;
+  height: auto;
+  opacity: 0;
+}
+
+.emptyImage[data-loaded] {
+  animation: empty-image-rise 0.8s cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+
+@keyframes empty-image-rise {
+  from {
+    opacity: 0;
+    transform: translateY(2.5rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 움직임 줄이기: 올라오지 않고 바로 보인다 */
+@media (prefers-reduced-motion: reduce) {
+  .emptyImage[data-loaded] {
+    opacity: 1;
+    animation: none;
+  }
 }
 
 /* 삭제·교체 실패, 장바구니 담음 토스트: 접힌 시트 위 16(bottom은 컴포넌트가 재서 넣는다) */
