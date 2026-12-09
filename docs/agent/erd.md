@@ -51,9 +51,9 @@
 | 29 | `shared_recipe_weekly_settlements` | Weekly settlement completion | One completion record per week, including empty weeks; prevents duplicate rank/reward settlement | 7 sharing/cart | 최유리 | 2 |
 | 30 | `user_sanctions` | Sanctions | One row per violation confirmed by report handling (1st-4th sanction) | admin operations | 이상호 | 9 |
 | 31 | `shared_recipe_photo_deletions` | Photo deletion queue | Durable after-commit physical photo cleanup and retries (#296) | 7 sharing/cart | 최유리 | 2 |
-| 32 | `test_satisfaction_scores` | Test satisfaction scores | 1-5 score per question code for the 1st and 2nd usability tests. Test accounts only (#441) | 1 login/settings | 김재연 | 7 |
-| 33 | `test_satisfaction_reviews` | Test satisfaction reviews | One short free-text review per task (recipe, receipt, meal) for the 1st and 2nd usability tests. Test accounts only (#441) | 1 login/settings | 김재연 | 7 |
-| 34 | `test_bug_reports` | Test bug reports | Bug reports testers send from the screen during the 1st and 2nd usability tests (severity, page, text). Test accounts only (#460) | 1 login/settings | 김재연 | 7 |
+| 32 | `test_satisfaction_scores` | Test satisfaction scores | 1-5 score per question code for the 1st and 2nd usability tests. Test accounts only (#441). Record only since #717: the API was removed and the app no longer writes it | 1 login/settings | 김재연 | 7 |
+| 33 | `test_satisfaction_reviews` | Test satisfaction reviews | One short free-text review per task (recipe, receipt, meal) for the 1st and 2nd usability tests. Test accounts only (#441). Record only since #717: the API was removed and the app no longer writes it | 1 login/settings | 김재연 | 7 |
+| 34 | `test_bug_reports` | Test bug reports | Bug reports testers send from the screen during the 1st and 2nd usability tests (severity, page, text). Test accounts only (#460). Record only since #717: the API was removed and the app no longer writes it | 1 login/settings | 김재연 | 7 |
 | 35  | `shared_ranking_snapshots`         | Popular paging sessions          | Frozen week and search fingerprint, 24-hour retention                                                                                           | 7 sharing        | —      | 5       |
 | 36  | `shared_ranking_snapshot_items`    | Frozen popular order             | IDs and ranks without copied content                                                                                                            | 7 sharing        | —      | 4       |
 | 37 | `ingredient_volume_weights` | Ingredient volume weights | Grams per ml for catalog ingredients, used to convert TBSP/TSP/CUP/ml ↔ g/kg as an approximation (#610). Used only inside the server | 2 fridge | 김재연 | 3 |
@@ -450,7 +450,7 @@ Social login members and settings screen values. Owner 이준호 (1 login/settin
 | Column | Type | Key | Ref | Null | Default | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | no |  | ID |
-| `provider` | varchar |  |  | no |  | KAKAO/NAVER/GOOGLE, TEST (QA test accounts, API T1) |
+| `provider` | varchar |  |  | no |  | KAKAO/NAVER/GOOGLE, TEST (accounts from the 1st and 2nd usability tests; kept so existing rows load, never created again since test-account login was removed in #717) |
 | `provider_user_id` | varchar | UK |  | yes |  | Social ID. UK(provider + this). Cleared on withdrawal |
 | `email` | varchar |  |  | yes |  | Address for the Kakao/Google withdrawal code (Kakao requires email consent at login, Google always provides it). May be empty for Naver. Cleared on withdrawal |
 | `role` | varchar |  |  | no | USER | USER/ADMIN. Only ADMIN may use `/api/v1/admin/**` |
@@ -979,13 +979,15 @@ V33 creates this internal queue. There is no public API or created_at column. Af
 
 ### 32. `test_satisfaction_scores` (Test satisfaction scores, #441)
 
+Record only: the save API (T2·T3) was removed in #717 and the app no longer writes this table. The table and rows stay as the 1st and 2nd test results; the rules below describe how the rows were saved.
+
 Scores from the 1st (12/2) and 2nd (12/7) usability tests. Only test accounts (`users.provider = 'TEST'`) can save. One row per account, round, and question. Saving again overwrites the same row. Not an event: it is not sent to `events`.
 
 | Column | Type | Key | Ref | Null | Default | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | no |  | ID |
 | `user_id` | bigint | FK | users | no |  | Test account (ON DELETE CASCADE) |
-| `round` | smallint |  |  | no |  | Round, 1 or 2. The server decides it from the Korea date: before 12/7 is 1, from 12/7 is 2 (`remake.test-account.second-round-start`) |
+| `round` | smallint |  |  | no |  | Round, 1 or 2. The server decides it from the Korea date: before 12/7 is 1, from 12/7 is 2 |
 | `question_code` | varchar(30) | UK |  | no |  | One of 12 codes: `receipt_read`, `receipt_amount`, `receipt_fix`, `receipt_fridge`, `recipe_start`, `recipe_fridge`, `recipe_steps`, `recipe_wait`, `meal_setup`, `meal_notice`, `meal_fit`, `meal_open` |
 | `score` | smallint |  |  | no |  | 1 (not at all) to 5 (very much) |
 | `created_at` | timestamp |  |  | no |  | First saved time |
@@ -994,6 +996,8 @@ Scores from the 1st (12/2) and 2nd (12/7) usability tests. Only test accounts (`
 V37 creates it with `UNIQUE (user_id, round, question_code)` and CHECKs for round (1, 2) and score (1-5). The save query is an upsert (`ON CONFLICT DO UPDATE`), so concurrent requests leave one row. Each account submits once per round: if the round already has any score or review, the save is rejected with `SATISFACTION_ALREADY_SUBMITTED` (409) and nothing is overwritten (the server locks the `users` row before checking, so a double click saves once). The server requires all 12 questions in one request, as the screen does (#494), and rejects a missing question, unknown codes, scores outside 1-5, and duplicate codes with `INVALID_INPUT`. The result SQL is `backend/sql/metrics/usability_test_satisfaction.sql` ([metrics-sql](metrics-sql.md#usability-test-satisfaction-441)).
 
 ### 33. `test_satisfaction_reviews` (Test satisfaction reviews, #441)
+
+Record only since #717, same as `test_satisfaction_scores`.
 
 Short free-text reviews from the 1st (12/2) and 2nd (12/7) usability tests, one per task. Only test accounts can save. One row per account, round, and task; saving again overwrites it, and an empty text deletes the row (no empty rows). The text goes only into this table: not into `events`, and never into an AI prompt. The screen tells testers not to write personal data.
 
@@ -1010,6 +1014,8 @@ Short free-text reviews from the 1st (12/2) and 2nd (12/7) usability tests, one 
 V38 creates it with `UNIQUE (user_id, round, task_key)` and CHECKs for round (1, 2), task, and a non-blank text. The save query is an upsert (`ON CONFLICT DO UPDATE`). Same once-per-round rule as `test_satisfaction_scores`; a blank text is not saved. The text is trimmed at both ends and newlines stay. A text over 500 characters or containing the NUL character (`\u0000`, which PostgreSQL cannot store) is `INVALID_INPUT`. The result SQL is `usability_test_satisfaction.sql` ([metrics-sql](metrics-sql.md#usability-test-satisfaction-441)).
 
 ### 34. `test_bug_reports` (Test bug reports, #460)
+
+Record only: the API (T4) was removed in #717 and the app no longer writes this table. The table and rows stay as the 1st and 2nd test results.
 
 Bug reports testers leave from the screen during the 1st (12/2) and 2nd (12/7) usability tests, so the facilitator can collect them from the DB. Only test accounts can save. Every send adds a row; rows are never updated. The text goes only into this table: not into `events`, and never into an AI prompt. The text is free input and may contain personal data, so do not paste results into issues or chat.
 
@@ -1292,7 +1298,7 @@ In the p1.2 chip order.
 
 | Column | Values |
 | --- | --- |
-| users.provider | KAKAO / NAVER / GOOGLE / TEST QA test account (`tester01`–`tester24`, API T1; `provider_user_id` = login ID) |
+| users.provider | KAKAO / NAVER / GOOGLE / TEST account from the 1st and 2nd usability tests (`provider_user_id` = login ID; no longer created since #717) |
 | users.plan | BASIC / PREMIUM |
 | subscriptions.status | ACTIVE subscribed / CANCELED cancel scheduled / ENDED |
 | subscription_payments.status | DONE / FAILED |

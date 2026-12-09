@@ -5,22 +5,17 @@
 .DESCRIPTION
   - local 모드: remake-perf-postgres 컨테이너에서 perf-user-* 계정과 샘플 ID를 조회하고,
     로컬 JWT_SECRET으로 HS256 ACCESS_TOKEN을 즉시 서명해 Rate Limit 없이 최대 150개 계정을 준비한다.
-  - prod 모드: 운영 서버의 스모크 전용 예비 계정(tester21~tester23)으로 로그인해 쿠키를 추출한다.
-    (공용 운영 서버는 VU 1~3 기준선 스모크 체크에만 사용한다.)
+  - 운영 서버 스모크(prod 모드)는 테스트 계정 로그인(T1)으로 토큰을 받았는데, T1을 지우면서(#717) 함께 지웠다.
 #>
 param(
-    [ValidateSet("local", "prod")]
+    [ValidateSet("local")]
     [string]$Mode = "local",
 
     [int]$Count = 150,
 
     [string]$JwtSecret = "perf-only-jwt-secret-key-at-least-32-bytes-long!",
 
-    [string]$PgContainer = "remake-perf-postgres",
-
-    [string]$ProdBaseUrl = "https://remake.newlecture.com",
-
-    [string]$TestAccountPasscode = $env:TEST_ACCOUNT_PASSCODE
+    [string]$PgContainer = "remake-perf-postgres"
 )
 
 $ErrorActionPreference = "Stop"
@@ -111,47 +106,4 @@ LIMIT $Count;
     $json = $result | ConvertTo-Json -Depth 5
     [System.IO.File]::WriteAllText($OutFile, $json, [System.Text.UTF8Encoding]::new($false))
     Write-Host "[local] 토큰 $($users.Count)개 생성 완료 -> $OutFile"
-}
-else {
-    if ([string]::IsNullOrWhiteSpace($TestAccountPasscode)) {
-        throw "prod 모드에서는 -TestAccountPasscode 또는 TEST_ACCOUNT_PASSCODE 환경 변수가 필요합니다."
-    }
-
-    # 공용 운영 서버는 지표에서 제외되는 스모크 전용 예비 계정(tester21~tester23)만 사용
-    $smokeAccounts = @("tester21", "tester22", "tester23")
-    $users = @()
-
-    foreach ($loginId in $smokeAccounts) {
-        $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-        $body = @{ loginId = $loginId; passcode = $TestAccountPasscode } | ConvertTo-Json -Compress
-        $resp = Invoke-WebRequest `
-            -Uri "$ProdBaseUrl/api/v1/public/auth/test-account" `
-            -Method Post `
-            -ContentType "application/json" `
-            -Body $body `
-            -WebSession $session
-
-        $cookie = $session.Cookies.GetCookies([Uri]$ProdBaseUrl) | Where-Object { $_.Name -eq "ACCESS_TOKEN" } | Select-Object -First 1
-        if (-not $cookie) {
-            throw "$loginId 로그인 응답에서 ACCESS_TOKEN 쿠키를 찾지 못했습니다."
-        }
-        $users += [ordered]@{
-            userId         = 0
-            loginId        = $loginId
-            accessToken    = $cookie.Value
-            ingredientId   = 0
-            recipeId       = 0
-            sharedRecipeId = 0
-            cartItemId     = 0
-        }
-    }
-
-    $result = [ordered]@{
-        mode        = "prod"
-        generatedAt = (Get-Date).ToString("o")
-        users       = $users
-    }
-    $json = $result | ConvertTo-Json -Depth 5
-    [System.IO.File]::WriteAllText($OutFile, $json, [System.Text.UTF8Encoding]::new($false))
-    Write-Host "[prod] 스모크 계정 토큰 $($users.Count)개 생성 완료 -> $OutFile"
 }

@@ -223,7 +223,7 @@ public class IngredientService implements GetIngredientUseCase, UpdateIngredient
 		// 재료 id는 묶음(#614) 대표 id라, 묶음 전체를 고쳐 원본마다 여기를 지나도 알림은 하나만 생긴다
 		if (!saved.expirationDate().equals(expirationBefore)
 				&& ExpiryPolicy.isExpiringSoon(saved.expirationDate(), LocalDate.now(clock))) {
-			expirySoonNotifications.notifyExpirySoonAfterCommit(expirySoonTargets.of(List.of(saved)), false);
+			expirySoonNotifications.notifyExpirySoonAfterCommit(expirySoonTargets.of(List.of(saved)));
 		}
 		return saved;
 	}

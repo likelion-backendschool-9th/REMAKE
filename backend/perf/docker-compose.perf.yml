@@ -71,8 +71,6 @@ services:
       REMAKE_OAUTH_MOCK_ENABLED: "true"
       REMAKE_TOSS_MOCK_ENABLED: "true"
       TOSS_BILLING_KEY_SECRET: perf-only-billing-key-secret-32bytes!
-      TEST_ACCOUNT_LOGIN_ENABLED: "true"
-      TEST_ACCOUNT_PASSCODE: perf-only-test-passcode-16chars
       REMAKE_RATE_LIMIT_ENABLED: ${PERF_RATE_LIMIT_ENABLED:-true}
       SPRING_JPA_SHOW_SQL: ${PERF_SHOW_SQL:-false}
       REMAKE_UPLOAD_ROOT_DIRECTORY: /data/uploads

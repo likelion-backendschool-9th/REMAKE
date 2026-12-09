@@ -13,7 +13,7 @@ v3에서 사라진 것: `/user/settings`, `/user/account/withdrawal/start·verif
 
 | ID | 화면·API | 전제 | 행동·입력 | 기대 결과 | 방법 | 근거 | 우선 | 연결 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AUTH-01 | splash · login | 미로그인 | 앱 첫 진입(`/`) | 스플래시 뒤 로그인 화면(p1)으로. 로그인 상태면 냉장고로 간다. 2차 테스트 동안(#637)은 로그인 화면 대신 `/test`로 간다(#379에서 되돌림) | E | 확정 | P0 | #98 |
+| AUTH-01 | splash · login | 미로그인 | 앱 첫 진입(`/`) | 스플래시 뒤 로그인 화면(p1)으로. 로그인 상태면 냉장고로 간다. | E | 확정 | P0 | #98 |
 | AUTH-02 | login · 1 | 처음 쓰는 카카오 계정 | 카카오 로그인 | 200 `{onboardingCompleted: false}`, 계정이 자동 가입되고 액세스·리프레시 토큰이 **HttpOnly 쿠키**로 설정된다(`Secure; SameSite=Lax`). 응답 본문에 토큰이 없다. 이벤트 `login_succeeded`(`is_new_user` true)와 `signup_completed` | A, E, V | 확정 | P0 | E09, E11 |
 | AUTH-03 | 1 | 같은 계정으로 다시 로그인 | 로그인 | `onboardingCompleted`가 온보딩 완료 여부를 따른다. `signup_completed`는 나가지 않고 `is_new_user` false | A, V | 확정 | P0 | |
 | AUTH-04 | 1 | 네이버·구글 각각 | 로그인 | 세 제공자 모두 로그인·가입된다 | A, E | 확정 | P0 | |

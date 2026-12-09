@@ -40,7 +40,7 @@ com.remake
 | 기능 폴더 | 테이블 |
 |---|---|
 | `user` | users, user_excluded_ingredients, account_deletion_requests |
-| `auth` | refresh_tokens, test_satisfaction_scores, test_satisfaction_reviews, test_bug_reports |
+| `auth` | refresh_tokens (test_satisfaction_scores, test_satisfaction_reviews, test_bug_reports는 #717부터 코드 없이 남긴 기록용 테이블) |
 | `subscription` | subscriptions, subscription_payments |
 | `ingredient` | ingredient_categories, ingredient_catalog, ingredient_volume_weights, ingredients, ingredient_logs |
 | `receipt` | receipts, receipt_items |
@@ -77,7 +77,7 @@ com.remake
 | 패키지 | 담당 범위 | 두지 않는 것 |
 |---|---|---|
 | `global/security` | HTTP 진입 계층의 공통 보안 인프라: Spring Security 설정, JWT 파싱·검증 필터, 계정 정지 차단 필터, `/public` · `/user` · `/admin` 경로 인가 | 도메인 비즈니스 규칙, 토큰 영속화 |
-| `auth` | 로그인과 토큰 수명주기: 소셜 OAuth 로그인, 테스트 계정 로그인, 액세스/리프레시 토큰 발급·갱신·로그아웃 *(사용성 테스트용 설문·버그 신고는 테스트 계정 흐름과 함께 임시로 두고 2차 테스트 후 정리 예정)* | 회원 프로필 설정, 계정 탈퇴 |
+| `auth` | 로그인과 토큰 수명주기: 소셜 OAuth 로그인, 액세스/리프레시 토큰 발급·갱신·로그아웃 | 회원 프로필 설정, 계정 탈퇴 |
 | `user` | 일반 사용자 역할 패키지가 아니라 `users` 테이블을 소유한 회원·계정·프로필 도메인: 회원 프로필, 설정, 온보딩, 제외 알레르기, 계정 탈퇴(이메일 인증·소셜 연결 끊기), 회원 조회/관리 `UseCase`(회원 데이터에 직접 붙는 어드민 회원 API 포함) | 소셜 로그인 흐름, 다중 도메인 운영 집계 |
 | `monitoring` | 운영 모니터링(대시보드·지표·퍼널·이벤트 검색). 여러 도메인의 `UseCase`(신고 `share`, 보상 횟수 `quota`, 이벤트 `event`, 회원 `user`)를 조합해 운영 지표를 집계합니다. 자체 테이블 없음 | 다른 기능의 Repository 직접 참조 |
 

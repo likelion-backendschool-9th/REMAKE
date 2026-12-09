@@ -39,7 +39,7 @@ class ExpirySoonNotificationWriter {
 
 	/** 만들었으면 true. 탈퇴한 회원이거나 오늘 알림이 이미 있으면(동시에 다른 쪽이 먼저 만든 경우 포함) false */
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
-	public boolean createIfAbsent(ExpiringIngredient item, boolean seed) {
+	public boolean createIfAbsent(ExpiringIngredient item) {
 		boolean active = getUserUseCase.getUser(item.userId())
 				.map(User::isActive)
 				.orElse(false);
@@ -59,7 +59,7 @@ class ExpirySoonNotificationWriter {
 				Map.of(
 						"notification_type", NotificationType.EXPIRY_SOON.eventValue(),
 						"batch_count", 1L),
-				seed ? EventTrackCommand.ofSeed(item.userId()) : EventTrackCommand.ofUser(item.userId()));
+				EventTrackCommand.ofUser(item.userId()));
 		return true;
 	}
 }
