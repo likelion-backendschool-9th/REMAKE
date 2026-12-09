@@ -132,7 +132,8 @@ public class AuthService implements SocialLoginUseCase, RefreshAccessTokenUseCas
 			throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
 		}
 		// 로테이션하지 않음: 액세스 쿠키만 다시 발급하고 리프레시 행·쿠키는 유지한다.
-		return new RefreshAccessTokenUseCase.Result(jwtTokenPort.issueAccessToken(user.id(), user.role()));
+		return new RefreshAccessTokenUseCase.Result(jwtTokenPort.issueAccessToken(user.id(), user.role()),
+				stored.expiresAt().atZone(clock.getZone()).toInstant());
 	}
 
 	@Override

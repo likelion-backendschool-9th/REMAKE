@@ -66,7 +66,7 @@ public class AuthController {
 	public void refresh(HttpServletRequest request, HttpServletResponse response) {
 		String refreshToken = AuthCookieFilter.readCookie(request, authProperties.refreshCookieName());
 		RefreshAccessTokenUseCase.Result result = refreshAccessTokenUseCase.refresh(refreshToken);
-		authCookieWriter.writeAccessCookie(response, result.accessToken());
+		authCookieWriter.writeAccessCookie(response, result.accessToken(), result.refreshExpiresAt());
 	}
 
 	@Operation(summary = "로그아웃", description = """
