@@ -396,7 +396,9 @@ function MyRecipesView({
               {rows?.map((row) => (
                 <RecipeListRow
                   key={row.recipeId}
-                  href={row.saved ? recipePath(row.recipeId) : recipeResultPath(row.recipeId)}
+                  href={
+                    row.saved ? recipePath(row.recipeId) : recipeResultPath(row.recipeId, "list")
+                  }
                   title={row.title}
                   isUnsaved={!row.saved}
                   ingredientSummary={row.ingredientSummary}

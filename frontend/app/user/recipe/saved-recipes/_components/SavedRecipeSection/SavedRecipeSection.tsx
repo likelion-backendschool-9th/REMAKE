@@ -331,7 +331,7 @@ function ConditionChip({
 function SavedRow({ row, star }: { row: SavedRecipeRow; star: ReactNode }) {
   return (
     <RecipeListRow
-      href={row.saved ? recipePath(row.recipeId) : recipeResultPath(row.recipeId)}
+      href={row.saved ? recipePath(row.recipeId) : recipeResultPath(row.recipeId, "list")}
       title={row.title}
       isUnsaved={!row.saved}
       ingredientSummary={row.ingredientSummary}

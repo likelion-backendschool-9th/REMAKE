@@ -62,6 +62,8 @@ type RecipeResultContainerProps = {
   remainingCount?: number;
   /** 주소의 레시피 id. 양의 정수가 아니면 null(잘못된 주소). live일 때만 쓴다 */
   recipeId?: number | null;
+  /** 목록에서 다시 연 미저장 레시피는 북마크 저장 성공 후 일반 상세로 전환한다. */
+  openedFromList?: boolean;
   /**
    * 생성·다시 받기 직후처럼 남은 횟수 알림을 처음부터 띄운다. 미리보기용.
    * remainingCount가 1 이상이면 "레시피 생성 N회 남았습니다" 토스트, 0이면 횟수 소진 스낵바
@@ -86,6 +88,7 @@ export function RecipeResultContainer({
   recipe,
   remainingCount,
   recipeId = null,
+  openedFromList = false,
   initialQuotaNotice = false,
   initialUnsavedModal = null,
   live = false,
@@ -235,6 +238,20 @@ export function RecipeResultContainer({
         {
           onSuccess: (data) => {
             if (!mountedRef.current) return;
+            if (openedFromList && data.saved) {
+              reader.stop();
+              const destination = recipePath(effectiveRecipe.id);
+              if (data.cartAddedCount > 0) {
+                showFlashToast(
+                  `부족한 재료 ${data.cartAddedCount}개를 장바구니에 담았어요`,
+                  "success",
+                  destination,
+                );
+              }
+              // 목록 → 미저장 결과를 상세로 대체해 뒤로 가면 목록으로 돌아간다.
+              router.replace(destination);
+              return;
+            }
             if (data.cartAddedCount > 0) {
               toast.show({
                 variant: "success",

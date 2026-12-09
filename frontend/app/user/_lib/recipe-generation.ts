@@ -1,9 +1,9 @@
 // 레시피 생성(빠른·커스텀·다시 받기)이 끝나고 결과 화면(p4.1.3)으로 넘어갈 때 쓰는 것: 결과 주소와 남은 횟수 알림.
 // 빠른 사용 버튼(/user 레이아웃)도 빠른 생성을 하므로 레시피 폴더가 아니라 /user에 둔다.
 
-/** 생성·다시 받기 결과 주소(p4.1.3) */
-export function recipeResultPath(recipeId: number): string {
-  return `/user/recipe/results/${recipeId}`;
+/** 생성·다시 받기 결과 주소(p4.1.3). 목록 재진입은 저장 성공 후 상세 전환을 위해 구분한다. */
+export function recipeResultPath(recipeId: number, origin?: "list"): string {
+  return `/user/recipe/results/${recipeId}${origin === "list" ? "?origin=list" : ""}`;
 }
 
 // 레시피 생성·다시 받기로 하루 횟수를 쓴 직후, 옮겨 간 결과 화면(p4.1.3)에서 남은 횟수를 한 번 알린다(#322).
