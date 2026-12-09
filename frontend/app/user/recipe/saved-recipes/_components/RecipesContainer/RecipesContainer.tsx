@@ -1,58 +1,46 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
 import { ArrowRightIcon } from "@solar-icons/react/linear";
-import { parseAsStringLiteral, useQueryState } from "nuqs";
 
-import { useSavedRecipesInfiniteQuery } from "@/api/recipes";
-import { type MySharedRecipeSort, useMySharedRecipesQuery } from "@/api/shared-recipes";
 import { useLiquidGlass } from "@/components/LiquidGlass/useLiquidGlass";
-import { SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
 import { Toast } from "@/components/Toast/Toast";
-import { useUsageQuotasQuery } from "@/hooks/usage-quotas";
-import { useTimedToast } from "@/hooks/useTimedToast";
-import { getErrorMessage } from "@/lib/error-messages";
-import { track, trackErrorShown } from "@/lib/events";
 import type { GlassEffect } from "@/lib/liquid-glass";
 import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 
 import { QuickRecipeConfirmModal } from "../../../../_components/QuickRecipeConfirmModal/QuickRecipeConfirmModal";
 import { RecipeGenerationStatus } from "../../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
 import { TabScreenHeader } from "../../../../_components/TabScreenHeader/TabScreenHeader";
-import { useQuickRecipeGeneration } from "../../../../_hooks/useQuickRecipeGeneration";
 import { customRecipeEntryPath } from "../../../../_lib/recipe-generation";
 import { RecipeQuotaSnackbar } from "../../../_components/RecipeQuotaSnackbar/RecipeQuotaSnackbar";
-import { useFavoriteToggle } from "../../../_hooks/useFavoriteToggle";
 import { RECIPE_HOME_PATH } from "../../../_lib/recipe";
 import {
   type MySharedRecipeList,
   SAVED_LIST_FILTER_VALUES,
-  SAVED_LIST_SORT_VALUES,
   type SavedListFilter,
   type SavedListSort,
   type SavedRecipeList,
-  toSavedListFilterEventValue,
-  toSavedListSortEventValue,
-  toSavedRecipeList,
   type WeeklyTopItem,
 } from "../../_lib/saved-recipes";
 import { SavedRecipeSection } from "../SavedRecipeSection/SavedRecipeSection";
 import { WeeklyTopSection } from "../WeeklyTopSection/WeeklyTopSection";
+import {
+  type RecipesContainerOptions,
+  useLiveSavedRecipeSection,
+  useRecipesContainer,
+} from "./hook";
 
 import styles from "./recipesContainer.module.css";
 
-type RecipesContainerProps = {
+type RecipesContainerProps = RecipesContainerOptions & {
   /** 금주의 레시피(API 49). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
   weeklyTop?: WeeklyTopItem[];
   /** 저장한 레시피(API 33). 없으면 불러오는 중 */
   savedRecipes?: SavedRecipeList;
   /** 가장 급한 알림 한 줄(API 43). 없으면 알림 띠를 그리지 않는다 */
   notice?: { message: string; unreadCount: number };
-  /** 빠른 레시피 생성 모달을 처음부터 연다. 미리보기용 */
-  initialQuickModalOpen?: boolean;
   /** 저장 목록의 필터 또는 정렬 시트를 처음부터 연다. 미리보기용(p4.1-레시피-레시피 필터·정렬) */
   initialListSheet?: "filter" | "sort";
   /** 저장 목록의 처음 필터·정렬. 미리보기용(p4.1-레시피-공유한 글, 칩) */
@@ -60,16 +48,7 @@ type RecipesContainerProps = {
   initialSavedSort?: SavedListSort;
   /** 내가 공유한 글("공유한 글" 보기). 미리보기용 */
   mySharedRecipes?: MySharedRecipeList;
-  /** 오늘 남은 레시피 생성 횟수. 미리보기용, 실제 화면은 API 27에서 받는다 */
-  remainingRecipes?: number;
-  /** 프리미엄 구독 중인지. 미리보기용, 실제 화면은 API 5 plan */
-  isPremium?: boolean;
-  /** 처음부터 횟수 소진 스낵바를 띄운다. 미리보기용(p4.1-레시피-생성 횟수 소진) */
-  initialQuotaSnackbar?: boolean;
-  /** true면 빠른 생성(API 28)과 프로필(API 5)을 실제로 부른다. 미리보기(app/dev)는 false라 요청을 보내지 않는다 */
-  live?: boolean;
 };
-
 /**
  * p4.1 레시피. 위: 빠른·커스텀 레시피 생성 카드. 가운데: 금주의 레시피 TOP 3(전체 보기 → p4.1.4). 아래: 사용자 레시피
  * (오른쪽 위 레시피 필터·레시피 정렬 시트와 고른 값 칩, 줄을 누르면 레시피 상세).
@@ -80,36 +59,25 @@ export function RecipesContainer({
   weeklyTop,
   savedRecipes,
   notice,
-  initialQuickModalOpen = false,
   initialListSheet,
   initialSavedFilter,
   initialSavedSort,
   mySharedRecipes,
-  remainingRecipes,
-  isPremium: isPremiumPreview = false,
-  initialQuotaSnackbar = false,
-  live = false,
+  ...options
 }: RecipesContainerProps) {
-  const [isQuickModalOpen, setIsQuickModalOpen] = useState(initialQuickModalOpen);
-  const toast = useTimedToast<string>();
-  const quotaSnackbar = useTimedToast<true>(initialQuotaSnackbar || null, SNACKBAR_VISIBLE_MS);
-  // 빠른 생성(API 28)·생성 중·실패 화면. 빠른 사용 버튼의 "레시피"와 같은 훅을 쓴다
-  const generation = useQuickRecipeGeneration({
-    enabled: live,
-    onError: (error) => toast.show(getErrorMessage(error)),
-  });
-
-  // 오늘 남은 생성 횟수(API 27). 받기 전에는 소진으로 보지 않는다(서버가 429로 막으면 소진 화면)
-  const quota = useUsageQuotasQuery({ enabled: live });
-  const remaining = live ? quota.data?.recipe.remaining : remainingRecipes;
-  const isQuotaExhausted = remaining === 0;
-  const isPremium = live ? generation.isPremium : isPremiumPreview;
-
-  /** 횟수를 다 썼으면 생성 카드 대신 스낵바(5초). 토스트와 겹치지 않게 토스트는 내린다 */
-  const showQuotaSnackbar = () => {
-    toast.dismiss();
-    quotaSnackbar.show(true);
-  };
+  const live = options.live ?? false;
+  const {
+    generation,
+    isPremium,
+    isQuotaExhausted,
+    handleQuickClick,
+    handleCustomClick,
+    isQuickModalOpen,
+    closeQuickModal,
+    confirmQuickModal,
+    toast,
+    quotaSnackbar,
+  } = useRecipesContainer(options);
 
   if (generation.status !== "idle") {
     return (
@@ -157,7 +125,7 @@ export function RecipesContainer({
               data-kind="quick"
               aria-haspopup={isQuotaExhausted ? undefined : "dialog"}
               aria-disabled={isQuotaExhausted || undefined}
-              onClick={() => (isQuotaExhausted ? showQuotaSnackbar() : setIsQuickModalOpen(true))}
+              onClick={handleQuickClick}
             >
               <GeneratorText
                 label="빠른 레시피 생성"
@@ -170,11 +138,7 @@ export function RecipesContainer({
               data-kind="custom"
               aria-disabled={isQuotaExhausted || undefined}
               transitionTypes={[...TRANSITION_FORWARD]}
-              onClick={(event) => {
-                if (!isQuotaExhausted) return;
-                event.preventDefault();
-                showQuotaSnackbar();
-              }}
+              onClick={handleCustomClick}
             >
               <GeneratorText
                 label="커스텀 레시피 생성"
@@ -201,11 +165,8 @@ export function RecipesContainer({
       {/* 피그마 p4.1-레시피-빠른 레시피 생성. 미리보기(live=false)에서는 요청 없이 닫기만 한다 */}
       <QuickRecipeConfirmModal
         isOpen={isQuickModalOpen}
-        onClose={() => setIsQuickModalOpen(false)}
-        onConfirm={() => {
-          setIsQuickModalOpen(false);
-          generation.start();
-        }}
+        onClose={closeQuickModal}
+        onConfirm={confirmQuickModal}
       />
 
       <ToastArea message={toast.value} isLeaving={toast.isLeaving} onLeft={toast.remove} />
@@ -248,88 +209,37 @@ function ToastArea({
  * 공유한 글은 정렬 값을 SHARED_DESC·SHARED_ASC로 매핑해 요청한다.
  */
 function LiveSavedRecipeSection({ onErrorToast }: { onErrorToast: (message: string) => void }) {
-  const [listFilter, setListFilter] = useQueryState(
-    "filter",
-    parseAsStringLiteral(SAVED_LIST_FILTER_VALUES).withDefault("ALL"),
-  );
-  const [listSort, setListSort] = useQueryState(
-    "sort",
-    parseAsStringLiteral(SAVED_LIST_SORT_VALUES).withDefault("SAVED_DESC"),
-  );
-  const isShared = listFilter === "SHARED";
-  const isUnsaved = listFilter === "UNSAVED";
-  const filter =
-    listFilter === "FAVORITE" ? "FAVORITE" : listFilter === "UNSAVED" ? "UNSAVED" : "ALL";
-  const sort = listSort;
-  const sharedSort: MySharedRecipeSort = listSort === "SAVED_ASC" ? "SHARED_ASC" : "SHARED_DESC";
-  // 저장 목록 줄과 공유한 글 줄(원본 레시피) 모두 같은 즐겨찾기 API를 쓴다
-  const { pendingFavoriteIds, toggleFavorite } = useFavoriteToggle(onErrorToast);
-  const lastTrackedListKeyRef = useRef<string | null>(null);
-  const lastTrackedErrorRef = useRef<unknown>(null);
-
-  // 제목 옆 "사용자 레시피 N"은 저장 목록(API 33)의 totalCount(필터와 상관없는 전체 개수)라 공유한 글 보기에서도 저장 목록을 받는다.
-  // 공유한 글은 저장 목록의 정렬과 상관없으므로 기본 보기(전체·최신 저장순, 대개 이미 받은 캐시)로 받아,
-  // ?filter=SHARED로 바로 들어오거나 공유한 글에서 정렬을 바꿔도 숫자가 사라지지 않게 한다
-  const savedQuery = useSavedRecipesInfiniteQuery(
-    isShared ? { filter: "ALL", sort: "SAVED_DESC" } : { filter, sort },
-  );
-  const sharedQuery = useMySharedRecipesQuery({ sort: sharedSort, enabled: isShared });
-  const activeQuery = isShared ? sharedQuery : savedQuery;
-
-  const list = useMemo<SavedRecipeList | undefined>(
-    () => (savedQuery.data ? toSavedRecipeList(savedQuery.data.pages) : undefined),
-    [savedQuery.data],
-  );
-
-  // E46 recipe_saved_list_viewed: 처음 목록을 보거나 보기가 바뀌어 서버 결과가 도착했을 때 1회 기록.
-  // 공유한 글·저장하지 않은 글 보기는 events.md list_filter(all|favorite|available) 범위 밖이라 보내지 않는다(#681)
-  useEffect(() => {
-    if (isShared || isUnsaved || !savedQuery.isSuccess || !list) return;
-    const trackedFilter = filter === "FAVORITE" ? "FAVORITE" : "ALL";
-    const key = `${trackedFilter}:${sort}`;
-    if (lastTrackedListKeyRef.current === key) return;
-    lastTrackedListKeyRef.current = key;
-    track("recipe_saved_list_viewed", {
-      saved_count: list.totalCount,
-      list_filter: toSavedListFilterEventValue(trackedFilter),
-      list_sort: toSavedListSortEventValue(sort),
-    });
-  }, [isShared, isUnsaved, savedQuery.isSuccess, list, filter, sort]);
-
-  // E03 error_shown: 목록 조회 오류 화면을 보였을 때 1회 기록
-  const hasActiveData = activeQuery.data !== undefined;
-  useEffect(() => {
-    if (!activeQuery.isError || hasActiveData) return;
-    if (lastTrackedErrorRef.current === activeQuery.error) return;
-    lastTrackedErrorRef.current = activeQuery.error;
-    trackErrorShown(activeQuery.error);
-  }, [activeQuery.isError, activeQuery.error, hasActiveData]);
-
-  const handleLoadMore = () => {
-    if (!activeQuery.hasNextPage || activeQuery.isFetchingNextPage) return;
-    void activeQuery.fetchNextPage().then((result) => {
-      if (result.isError) {
-        trackErrorShown(result.error);
-        onErrorToast(getErrorMessage(result.error));
-      }
-    });
-  };
+  const {
+    list,
+    sharedList,
+    filter,
+    sort,
+    setFilter,
+    setSort,
+    toggleFavorite,
+    pendingFavoriteIds,
+    errorMessage,
+    retry,
+    hasNextPage,
+    isFetchingNextPage,
+    handleLoadMore,
+  } = useLiveSavedRecipeSection(onErrorToast);
 
   return (
     <SavedRecipeSection
       list={list}
-      sharedList={sharedQuery.data}
-      filter={listFilter}
-      sort={listSort}
+      sharedList={sharedList}
+      filter={filter}
+      sort={sort}
       filterOptions={SAVED_LIST_FILTER_VALUES}
-      onFilterChange={(next) => void setListFilter(next === "ALL" ? null : next)}
-      onSortChange={(next) => void setListSort(next === "SAVED_DESC" ? null : next)}
+      onFilterChange={setFilter}
+      onSortChange={setSort}
       onToggleFavorite={toggleFavorite}
       pendingFavoriteIds={pendingFavoriteIds}
-      errorMessage={activeQuery.isError ? getErrorMessage(activeQuery.error) : null}
-      onRetry={() => void activeQuery.refetch()}
-      hasNextPage={Boolean(activeQuery.hasNextPage)}
-      isFetchingNextPage={activeQuery.isFetchingNextPage}
+      errorMessage={errorMessage}
+      onRetry={retry}
+      hasNextPage={hasNextPage}
+      isFetchingNextPage={isFetchingNextPage}
       onLoadMore={handleLoadMore}
     />
   );

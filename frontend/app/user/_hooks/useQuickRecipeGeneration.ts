@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { useGenerateRecipeMutation } from "@/api/recipes";
 import { useProfileQuery } from "@/hooks/profile";
+import { useGenerateRecipeMutation } from "@/hooks/recipes";
 import { track, trackErrorShown } from "@/lib/events";
 import { pushForward } from "@/lib/nav-transition";
 

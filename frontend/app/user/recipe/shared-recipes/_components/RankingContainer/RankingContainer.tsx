@@ -1,12 +1,9 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
-import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
-
-import { useSharedRankingQuery } from "@/api/shared-recipes";
 import { Dropdown } from "@/components/Dropdown/Dropdown";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
@@ -17,10 +14,7 @@ import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { TextButton } from "@/components/TextButton/TextButton";
-import { useDebounce } from "@/hooks/useDebounce";
 import { dayjs } from "@/lib/dayjs";
-import { getErrorMessage } from "@/lib/error-messages";
-import { track, trackErrorShown } from "@/lib/events";
 import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 
 import { IngredientSummary } from "../../../_components/IngredientSummary/IngredientSummary";
@@ -33,21 +27,20 @@ import {
   type RankingPage,
   type RankingSort,
 } from "../../_lib/shared-recipes";
+import {
+  type PreviewRankingOptions,
+  useLiveRankingContainer,
+  usePreviewRankingContainer,
+} from "./hook";
 
 import styles from "./rankingContainer.module.css";
 
 /** 순위를 굵게 보이는 위 칸 수(피그마: 1~3위 굵게) */
 const TOP_RANKS = 3;
 
-type RankingContainerProps = {
+type RankingContainerProps = PreviewRankingOptions & {
   /** 실제 라우트만 API·URL 상태·이벤트를 사용한다. */
   live?: boolean;
-  /** 랭킹(API 50). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
-  ranking?: RankingPage;
-  /** 처음 정렬. 미리보기용(피그마 p4.1.4-최신순), 기본 인기순 */
-  initialSort?: RankingSort;
-  /** 처음 검색어. 미리보기용(피그마 인풋 포커스·검색 결과 없음) */
-  initialQuery?: string;
   /** 지금 시각(최신순 "N분 전"). 미리보기용, 기본은 화면을 연 시각 */
   now?: string;
   /** 처음부터 정렬 시트를 열어 둔다. 미리보기용(p4.1.4-정렬) */
@@ -65,35 +58,8 @@ export function RankingContainer({ live = false, ...props }: RankingContainerPro
 }
 
 function LiveRankingContainer() {
-  const [sort, setSort] = useQueryState(
-    "sort",
-    parseAsStringLiteral(RANKING_SORT_VALUES).withDefault("popular"),
-  );
-  const [query, setQuery] = useQueryState("q", parseAsString.withDefault(""));
-  const typedKeyword = query.trim();
-  const debouncedKeyword = useDebounce(typedKeyword);
-  const keyword = typedKeyword === "" ? "" : debouncedKeyword;
-  const rankingQuery = useSharedRankingQuery(sort, keyword);
-  const trackedKey = useRef<string | null>(null);
-  const trackedError = useRef<unknown>(null);
-
-  useEffect(() => {
-    if (!rankingQuery.data) return;
-    const key = JSON.stringify([sort, keyword]);
-    if (trackedKey.current === key) return;
-    trackedKey.current = key;
-    track("ranking_viewed", {
-      ranking_view: "full",
-      ranking_sort: sort,
-      query_used: keyword !== "",
-    });
-  }, [rankingQuery.data, sort, keyword]);
-
-  useEffect(() => {
-    if (!rankingQuery.error || trackedError.current === rankingQuery.error) return;
-    trackedError.current = rankingQuery.error;
-    trackErrorShown(rankingQuery.error);
-  }, [rankingQuery.error]);
+  const { rankingQuery, sort, query, keyword, setQuery, setSort, errorMessage, retry, restart } =
+    useLiveRankingContainer();
 
   return (
     <RankingView
@@ -101,21 +67,17 @@ function LiveRankingContainer() {
       sort={sort}
       query={query}
       keyword={keyword}
-      onQueryChange={(value) => void setQuery(value)}
-      onSortChange={(value) => void setSort(value)}
-      errorMessage={
-        rankingQuery.isError && !rankingQuery.isFetchNextPageError
-          ? getErrorMessage(rankingQuery.error)
-          : undefined
-      }
-      onRetry={() => void rankingQuery.refetch()}
+      onQueryChange={setQuery}
+      onSortChange={setSort}
+      errorMessage={errorMessage}
+      onRetry={retry}
       isFetching={rankingQuery.isFetching}
       loadMore={
         rankingQuery.data &&
         (rankingQuery.needsRestart ? (
           <div role="status">
             <p>목록을 새로 불러와 주세요.</p>
-            <TextButton tone="neutral" onClick={() => void rankingQuery.restart()}>
+            <TextButton tone="neutral" onClick={restart}>
               처음부터 불러오기
             </TextButton>
           </div>
@@ -128,26 +90,14 @@ function LiveRankingContainer() {
 }
 
 function PreviewRankingContainer({
-  ranking,
-  initialSort = "popular",
-  initialQuery = "",
   now,
   initialSortOpen,
+  ...options
 }: Omit<RankingContainerProps, "live">) {
-  const [sort, setSort] = useState<RankingSort>(initialSort);
-  const [query, setQuery] = useState(initialQuery);
-  const typedKeyword = query.trim();
-  const debouncedKeyword = useDebounce(typedKeyword);
-  const keyword = typedKeyword === "" ? "" : debouncedKeyword;
-  const preview = ranking && {
-    ...ranking,
-    content: keyword
-      ? ranking.content.filter((item) => item.title.toLowerCase().includes(keyword.toLowerCase()))
-      : ranking.content,
-  };
+  const { ranking, sort, query, keyword, setQuery, setSort } = usePreviewRankingContainer(options);
   return (
     <RankingView
-      ranking={preview}
+      ranking={ranking}
       sort={sort}
       query={query}
       keyword={keyword}

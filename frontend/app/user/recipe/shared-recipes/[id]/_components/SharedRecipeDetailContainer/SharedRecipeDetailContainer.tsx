@@ -1,19 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 
 import { HeartIcon, MenuDotsVerticalIcon } from "@solar-icons/react/bold";
 import { FlagIcon } from "@solar-icons/react/outline";
 
-import { CART_REMOVED_TOAST } from "@/api/cart";
-import {
-  useDeleteSharedRecipeMutation,
-  useReportSharedRecipeMutation,
-  useSharedRecipeQuery,
-  useSharedRecipeSaveMutation,
-} from "@/api/shared-recipes";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
@@ -24,15 +15,8 @@ import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SmallButton } from "@/components/SmallButton/SmallButton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { Toast } from "@/components/Toast/Toast";
-import { useScreen } from "@/hooks/useScreen";
-import { useTimedToast } from "@/hooks/useTimedToast";
-import { getErrorMessageByCode } from "@/lib/error-messages";
-import { type ClientEventProperties, track, trackErrorShown } from "@/lib/events";
-import { replaceBack, replaceTab } from "@/lib/nav-transition";
 
 import { RecipeBody } from "../../../../_components/RecipeBody/RecipeBody";
-import { SHARED_RECIPES_PATH, sharedRecipeEditPath } from "../../../../_lib/recipe";
-import { getSharedErrorMessage } from "../../../_lib/shared-feedback";
 import {
   DELETE_SHARED_RECIPE_MESSAGE,
   DELETE_SHARED_RECIPE_TITLE,
@@ -40,37 +24,11 @@ import {
   type OwnerMenuAction,
   REPORT_REASONS,
   type ReportReason,
-  type SharedRecipeDetail,
-  toSharedRecipeDetail,
 } from "../../_lib/shared-recipe-detail";
 import { SaveBurst } from "../SaveBurst/SaveBurst";
+import { type SharedRecipeDetailContainerOptions, useSharedRecipeDetailContainer } from "./hook";
 
 import styles from "./sharedRecipeDetailContainer.module.css";
-
-type SharedRecipeDetailContainerProps = {
-  /** 공유 레시피 상세(API 52). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
-  recipe?: SharedRecipeDetail;
-  sharedRecipeId?: number | null;
-  live?: boolean;
-  viewContext?: Omit<ClientEventProperties["shared_recipe_viewed"], "shared_recipe_id"> | null;
-  /** 신고 시트를 처음부터 연다. 미리보기용 */
-  initialReportOpen?: boolean;
-  /** 부족한 재료 토스트를 처음부터 띄운다(장바구니에 담은 개수). 미리보기용 */
-  initialCartAddedCount?: number;
-  /**
-   * 작성자 메뉴(p4.1.4.2). 미리보기용. 실제 라우트는 API 52 `canDelete`를 쓴다.
-   * 작성자면 신고 대신 "내 공유 레시피" 시트이고, 아래 저장 버튼은 없다.
-   */
-  canDelete?: boolean;
-  /** 미리보기 수정 권한. 실제 라우트는 canEdit를 사용한다. */
-  canEdit?: boolean;
-  /** 작성자 메뉴를 처음부터 연다. 미리보기용(p4.1.4.2-삭제) */
-  initialOwnerMenuOpen?: boolean;
-  /** 미리보기에서 "수정" 다음으로 갈 주소. 실제 라우트는 그 글의 수정 화면으로 간다 */
-  editHref?: string;
-  /** 삭제 확인 뒤 호출. 미리보기용. 실제 라우트는 DELETE API를 쓴다. */
-  onDelete?: () => void;
-};
 
 /**
  * p4.1.4.1 공유 레시피 상세(완전 익명). 서브 헤더(← 제목 + 오른쪽 깃발 신고, 내 글이면 ⋮ "내 공유 레시피"), 사진, 재료 준비(내 냉장고에 없는 재료는 빨간 테두리),
@@ -85,157 +43,32 @@ type SharedRecipeDetailContainerProps = {
  * 상태: 기본 / 신고하기 시트 / 저장(하트 그라데이션, 저장 수 +1) / 저장 시 부족한 재료 토스트 / 스켈레톤(실제 라우트 처음 상태)
  * / 내 공유 레시피 상세 / 내 공유 레시피 상세-삭제.
  */
-export function SharedRecipeDetailContainer({
-  recipe: previewRecipe,
-  sharedRecipeId = null,
-  live = false,
-  viewContext = null,
-  initialReportOpen = false,
-  initialCartAddedCount,
-  canDelete: previewCanDelete = false,
-  canEdit: previewCanEdit = previewCanDelete,
-  initialOwnerMenuOpen = false,
-  editHref,
-  onDelete,
-}: SharedRecipeDetailContainerProps) {
-  const router = useRouter();
-  const query = useSharedRecipeQuery(sharedRecipeId, { enabled: live });
-  const error = live && (sharedRecipeId === null || query.isError);
-  const recipe = live
-    ? !error && query.data
-      ? toSharedRecipeDetail(query.data)
-      : undefined
-    : previewRecipe;
-  const saveMutation = useSharedRecipeSaveMutation(sharedRecipeId ?? 0);
-  const reportMutation = useReportSharedRecipeMutation(sharedRecipeId ?? 0);
-  const deleteMutation = useDeleteSharedRecipeMutation();
-  const busy = saveMutation.isPending || reportMutation.isPending || deleteMutation.isPending;
-  const requestLock = useRef(false);
-  const [isReportOpen, setIsReportOpen] = useState(initialReportOpen);
-  const [isOwnerMenuOpen, setIsOwnerMenuOpen] = useState(initialOwnerMenuOpen);
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const canDelete = live ? Boolean(recipe && query.data?.canDelete === true) : previewCanDelete;
-  const canEdit = live ? Boolean(recipe && query.data?.canEdit === true) : previewCanEdit;
-  useScreen("shared_report", live && isReportOpen);
-  const [savedOverride, setSavedOverride] = useState<boolean | null>(null);
-  /** 하트 버스트. 저장할 때마다 숫자를 바꿔 처음부터 다시 그린다. null이면 없음 */
-  const [burstKey, setBurstKey] = useState<number | null>(null);
-  const playBurst = () => setBurstKey((key) => (key ?? 0) + 1);
-  const toast = useTimedToast<{ variant: "success" | "error"; message: string }>(
-    initialCartAddedCount
-      ? {
-          variant: "success",
-          message: `부족한 재료 ${initialCartAddedCount}개를 장바구니에 담았어요`,
-        }
-      : null,
-  );
-  const saved = live ? (recipe?.saved ?? false) : (savedOverride ?? recipe?.saved ?? false);
-  const saveCount = recipe
-    ? live
-      ? recipe.saveCount
-      : recipe.saveCount + (saved === recipe.saved ? 0 : saved ? 1 : -1)
-    : 0;
-  const viewed = useRef(false);
-  useEffect(() => {
-    if (!live || !query.data || !viewContext || viewed.current) return;
-    viewed.current = true;
-    track("shared_recipe_viewed", { shared_recipe_id: query.data.id, ...viewContext });
-  }, [live, query.data, viewContext]);
-  useEffect(() => {
-    if (live && query.error) trackErrorShown(query.error);
-  }, [live, query.error]);
-
-  const showError = (failure: unknown) => {
-    trackErrorShown(failure);
-    toast.show({ variant: "error", message: getSharedErrorMessage(failure) });
-  };
-  const toggleSave = async () => {
-    if (!recipe || busy || requestLock.current) return;
-    if (!live) {
-      setSavedOverride(!saved);
-      if (saved) {
-        toast.dismiss();
-        setBurstKey(null);
-      } else playBurst();
-      return;
-    }
-    requestLock.current = true;
-    try {
-      const result = await saveMutation.mutateAsync(!saved);
-      if (saved) {
-        setBurstKey(null);
-        track("recipe_unsaved", { save_source: "shared" });
-        if (result.cartRemovedCount > 0)
-          toast.show({ variant: "success", message: CART_REMOVED_TOAST });
-        else toast.dismiss();
-      } else {
-        // 실패한 저장을 축하하지 않도록 서버가 저장을 마친 뒤 띄운다
-        playBurst();
-        if (result.cartAddedCount > 0) {
-          toast.show({
-            variant: "success",
-            message: `부족한 재료 ${result.cartAddedCount}개를 장바구니에 담았어요`,
-          });
-        }
-      }
-    } catch (failure) {
-      showError(failure);
-    } finally {
-      requestLock.current = false;
-    }
-  };
-
-  const handleOwnerConfirm = ([action]: OwnerMenuAction[]) => {
-    if (!action || busy || !recipe) return;
-    if ((action === "edit" && !canEdit) || (action === "delete" && !canDelete)) return;
-    setIsOwnerMenuOpen(false);
-    if (action === "delete") {
-      setIsDeleteOpen(true);
-      return;
-    }
-    const nextHref =
-      live && sharedRecipeId !== null ? sharedRecipeEditPath(sharedRecipeId) : editHref;
-    // 상세와 수정은 같은 방문 기록을 쓴다. 저장 후 상세로 돌아와도 이전 상세가 쌓이지 않는다.
-    if (nextHref) replaceTab(router, nextHref);
-  };
-
-  const handleDeleteConfirm = async () => {
-    if (!canDelete || !recipe || busy) return;
-    if (live) {
-      if (sharedRecipeId === null || requestLock.current) return;
-      requestLock.current = true;
-      setIsDeleteOpen(false);
-      try {
-        await deleteMutation.mutateAsync(sharedRecipeId);
-        replaceBack(router, SHARED_RECIPES_PATH);
-      } catch (failure) {
-        showError(failure);
-      } finally {
-        requestLock.current = false;
-      }
-      return;
-    }
-    setIsDeleteOpen(false);
-    onDelete?.();
-  };
-
-  const handleReport = async ([reason]: ReportReason[]) => {
-    if (!reason || busy || requestLock.current) return;
-    if (!live) {
-      setIsReportOpen(false);
-      return;
-    }
-    requestLock.current = true;
-    try {
-      await reportMutation.mutateAsync(reason);
-      setIsReportOpen(false);
-      toast.show({ variant: "success", message: "신고가 접수됐어요" });
-    } catch (failure) {
-      showError(failure);
-    } finally {
-      requestLock.current = false;
-    }
-  };
+export function SharedRecipeDetailContainer(props: SharedRecipeDetailContainerOptions) {
+  const {
+    recipe,
+    loadError,
+    canDelete,
+    canEdit,
+    busy,
+    saved,
+    saveCount,
+    toggleSave,
+    openMenu,
+    isOwnerMenuOpen,
+    closeOwnerMenu,
+    handleOwnerConfirm,
+    isReportOpen,
+    closeReport,
+    handleReport,
+    isDeleteOpen,
+    closeDelete,
+    handleDeleteConfirm,
+    isDeleting,
+    burstKey,
+    clearBurst,
+    toast,
+  } = useSharedRecipeDetailContainer(props);
+  const error = loadError !== null;
 
   return (
     <>
@@ -251,10 +84,7 @@ export function SharedRecipeDetailContainer({
               label={canDelete ? "내 공유 레시피" : "신고하기"}
               aria-haspopup="dialog"
               disabled={!recipe || busy}
-              onClick={() => {
-                if (canDelete) setIsOwnerMenuOpen(true);
-                else setIsReportOpen(true);
-              }}
+              onClick={openMenu}
             />
           ) : undefined
         }
@@ -265,23 +95,17 @@ export function SharedRecipeDetailContainer({
         data-owner={canDelete || undefined}
         aria-busy={busy || (!recipe && !error) || undefined}
       >
-        {error ? (
+        {loadError ? (
           <EmptyState>
-            <span role="alert">
-              {sharedRecipeId === null
-                ? getErrorMessageByCode("SHARED_RECIPE_NOT_FOUND")
-                : getSharedErrorMessage(query.error)}
-            </span>
+            <span role="alert">{loadError.message}</span>
             <br />
-            {sharedRecipeId !== null && !query.isHidden && (
-              <SmallButton onClick={() => void query.refetch()} disabled={query.isFetching}>
+            {loadError.retry && (
+              <SmallButton onClick={loadError.retry} disabled={loadError.isRetrying}>
                 다시 시도
               </SmallButton>
             )}
-            {query.isHidden && (
-              <SmallButton onClick={() => replaceBack(router, SHARED_RECIPES_PATH)}>
-                공유 레시피로 돌아가기
-              </SmallButton>
+            {loadError.backToList && (
+              <SmallButton onClick={loadError.backToList}>공유 레시피로 돌아가기</SmallButton>
             )}
           </EmptyState>
         ) : (
@@ -349,7 +173,7 @@ export function SharedRecipeDetailContainer({
         </BottomBar>
       )}
 
-      {burstKey !== null && <SaveBurst key={burstKey} onDone={() => setBurstKey(null)} />}
+      {burstKey !== null && <SaveBurst key={burstKey} onDone={clearBurst} />}
 
       {/* 문구를 바꿔 끼우면 읽히도록 항상 그려 두는 영역(blueprint §6.3) */}
       <div className={styles.toastArea} role="status" aria-live="polite">
@@ -364,7 +188,7 @@ export function SharedRecipeDetailContainer({
         <SelectSheet<OwnerMenuAction>
           isOpen={isOwnerMenuOpen}
           disabled={busy}
-          onClose={() => setIsOwnerMenuOpen(false)}
+          onClose={closeOwnerMenu}
           title="내 공유 레시피"
           options={OWNER_MENU_ACTIONS.map((option) => ({
             ...option,
@@ -378,7 +202,7 @@ export function SharedRecipeDetailContainer({
         <SelectSheet<ReportReason>
           isOpen={isReportOpen && Boolean(recipe) && !error}
           disabled={busy}
-          onClose={() => setIsReportOpen(false)}
+          onClose={closeReport}
           title="레시피 신고하기"
           options={REPORT_REASONS}
           defaultValues={[]}
@@ -390,13 +214,13 @@ export function SharedRecipeDetailContainer({
 
       <ConfirmModal
         isOpen={isDeleteOpen && canDelete && Boolean(recipe) && !error}
-        onClose={() => setIsDeleteOpen(false)}
+        onClose={closeDelete}
         onConfirm={() => void handleDeleteConfirm()}
         title={DELETE_SHARED_RECIPE_TITLE}
         message={DELETE_SHARED_RECIPE_MESSAGE}
         confirmLabel="삭제하기"
         tone="danger"
-        isPending={deleteMutation.isPending}
+        isPending={isDeleting}
       />
     </>
   );

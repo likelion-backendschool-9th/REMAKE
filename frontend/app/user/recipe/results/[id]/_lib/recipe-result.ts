@@ -1,5 +1,5 @@
 // 레시피 생성 결과(p4.1.3) 값. API 28·29 응답은 상세(API 30)와 같은 모양이다.
-// 생성·다시 받기 응답은 app/_api/recipes.ts가 상세 캐시에 넣고 이 주소로 이동한다.
+// 생성(app/_hooks/recipes.ts)·다시 받기(RecipeResultContainer/hook.ts) 응답은 상세 캐시에 넣고 이 주소로 이동한다.
 
 import type { RecipeDetailData } from "@/api/recipes";
 

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { useToggleFavoriteMutation } from "@/api/recipes";
+import { useToggleFavoriteMutation } from "@/hooks/recipes";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 

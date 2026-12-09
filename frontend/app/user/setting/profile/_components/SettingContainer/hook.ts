@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { useSavedRecipesInfiniteQuery } from "@/api/recipes";
 import { useProfileQuery, useUpdateProfileMutation } from "@/hooks/profile";
+import { useSavedRecipesInfiniteQuery } from "@/hooks/recipes";
 import { useScreen } from "@/hooks/useScreen";
 import {
   ACCOUNT_DELETION_PATH,
