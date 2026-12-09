@@ -314,7 +314,12 @@ export const P1_STATES: PreviewState[] = [
     route: "/user/setting/subscription",
     render: () => (
       <SubscriptionContainer
-        subscription={{ status: "ACTIVE", price: 9900, nextBillingDate: "2026-12-22" }}
+        subscription={{
+          status: "ACTIVE",
+          price: 9900,
+          nextBillingDate: "2026-12-22",
+          currentPeriodEnd: null,
+        }}
       />
     ),
   },
@@ -339,7 +344,12 @@ export const P1_STATES: PreviewState[] = [
     route: "/user/setting/subscription",
     render: () => (
       <SubscriptionContainer
-        subscription={{ status: "ACTIVE", price: 9900, nextBillingDate: "2026-12-22" }}
+        subscription={{
+          status: "ACTIVE",
+          price: 9900,
+          nextBillingDate: "2026-12-22",
+          currentPeriodEnd: null,
+        }}
         initialOpenCancel
       />
     ),
