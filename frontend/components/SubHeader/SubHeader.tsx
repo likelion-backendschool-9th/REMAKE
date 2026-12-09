@@ -8,6 +8,7 @@ import { ArrowLeftIcon } from "@solar-icons/react/linear";
 import { IconButton } from "@/components/IconButton/IconButton";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { useGoBack } from "@/hooks/useGoBack";
+import { HOME_PATH } from "@/lib/auth/login-redirect";
 import { cx } from "@/lib/cx";
 
 import styles from "./SubHeader.module.css";
@@ -59,7 +60,7 @@ export function SubHeader({
 }: SubHeaderProps) {
   const router = useRouter();
   // hooks는 조건부 호출 불가 — backHref가 없어도 같은 경로로 두되, 쓸 때만 호출한다
-  const goBackWithFallback = useGoBack(backHref ?? "/user/fridge/ingredients");
+  const goBackWithFallback = useGoBack(backHref ?? HOME_PATH);
 
   const handleBack =
     onBack ??
