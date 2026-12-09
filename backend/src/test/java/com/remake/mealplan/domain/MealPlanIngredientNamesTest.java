@@ -123,7 +123,7 @@ class MealPlanIngredientNamesTest {
 		catalog.put("새우", IngredientCategoryCode.SEAFOOD);
 		catalog.put("김치", IngredientCategoryCode.SIDE_DISH);
 		Map<String, String> groups = new LinkedHashMap<>();
-		List.of("돼지고기", "삼겹살", "목살", "다짐육").forEach(n -> groups.put(n, "돼지고기"));
+		List.of("돼지고기", "삼겹살", "목살", "다짐육", "돼지갈비").forEach(n -> groups.put(n, "돼지고기"));
 		List.of("쇠고기", "한우", "차돌박이", "다진 소고기", "불고기", "소불고기").forEach(n -> groups.put(n, "쇠고기"));
 		List.of("닭고기", "닭가슴살", "닭다리").forEach(n -> groups.put(n, "닭고기"));
 		List.of("새우", "대하").forEach(n -> groups.put(n, "새우"));
@@ -164,17 +164,48 @@ class MealPlanIngredientNamesTest {
 		// 카테고리가 다르거나 모르면 맞지 않음(가공품·반찬)
 		assertThat(names.inPartGroup("닭고기", "닭가슴살", IngredientCategoryCode.PROCESSED)).isFalse();
 		assertThat(names.inPartGroup("돼지고기", "삼겹살", null)).isFalse();
-		// 두 무리 이름이 함께 들어 있으면 정하지 않음
-		assertThat(names.inPartGroup("돼지고기", "소고기 다짐육", meat)).isFalse();
-		assertThat(names.inPartGroup("소고기", "소고기 다짐육", meat)).isFalse();
-		// 양념된 고기(불고기)는 무리에 있어도 붙지 않음. 한우처럼 다른 무리 이름이 함께 있어도 마찬가지(담당 결정)
+		// 양념된 고기(불고기·양념)와 뼈(사골·뼈)는 무리에 있어도 붙지 않음(담당 결정, #746 리뷰)
 		assertThat(names.inPartGroup("소고기", "불고기", meat)).isFalse();
 		assertThat(names.inPartGroup("소고기", "소불고기", meat)).isFalse();
 		assertThat(names.inPartGroup("소고기", "한우 불고기", meat)).isFalse();
+		assertThat(names.inPartGroup("돼지고기", "양념돼지갈비", meat)).isFalse();
+		assertThat(names.inPartGroup("소고기", "한우사골", meat)).isFalse();
+		assertThat(names.inPartGroup("돼지고기", "돼지 등뼈", meat)).isFalse();
 		// 김치 무리(깍두기)는 쓰지 않음
 		assertThat(names.inPartGroup("김치", "깍두기", IngredientCategoryCode.SIDE_DISH)).isFalse();
 		// 이름이 같으면 무리가 아니라 같은 이름으로 본다
 		assertThat(names.inPartGroup("돼지고기", "돼지고기", meat)).isFalse();
 		assertThat(names.sameName("돼지고기", "돼지고기")).isTrue();
+	}
+
+	@Test
+	void 동물_없는_부위는_이름이_같을_때만_돼지고기이고_동물_이름이_붙으면_그_동물_무리다() {
+		MealPlanIngredientNames names = grouped();
+		IngredientCategoryCode meat = IngredientCategoryCode.MEAT;
+
+		// 사전대로 이름이 같으면 돼지고기, 돼지가 붙어도 돼지고기
+		assertThat(names.inPartGroup("돼지고기", "다짐육", meat)).isTrue();
+		assertThat(names.inPartGroup("돼지고기", "목살", meat)).isTrue();
+		assertThat(names.inPartGroup("돼지고기", "돼지 다짐육", meat)).isTrue();
+		assertThat(names.inPartGroup("돼지고기", "돼지목살", meat)).isTrue();
+		// 다른 동물이 붙으면 돼지고기가 아님(#746 리뷰: 소 다짐육으로 제육볶음이 나왔음)
+		for (String name : List.of("소 다짐육", "소다짐육", "한우 다짐육", "소고기 다짐육", "닭 다짐육", "오리 다짐육", "닭목살",
+				"오리목살", "소목살", "국내산 다짐육")) {
+			assertThat(names.inPartGroup("돼지고기", name, meat)).as(name).isFalse();
+		}
+		// 그 동물의 무리로 붙음
+		for (String name : List.of("소 다짐육", "소다짐육", "한우 다짐육", "소고기 다짐육", "국내산 한우 다짐육", "소목살")) {
+			assertThat(names.inPartGroup("소고기", name, meat)).as(name).isTrue();
+		}
+		assertThat(names.inPartGroup("닭고기", "닭 다짐육", meat)).isTrue();
+		assertThat(names.inPartGroup("닭고기", "닭목살", meat)).isTrue();
+		// 무리가 없는 동물은 어느 무리도 아님
+		assertThat(names.inPartGroup("닭고기", "오리목살", meat)).isFalse();
+		assertThat(names.inPartGroup("소고기", "오리 다짐육", meat)).isFalse();
+		// 포함으로 찾은 무리와 다른 동물 이름이 있으면 정하지 않음
+		assertThat(names.inPartGroup("돼지고기", "오리 삼겹살", meat)).isFalse();
+		assertThat(names.inPartGroup("돼지고기", "닭 삼겹살", meat)).isFalse();
+		// 한 글자 소는 다른 낱말에 흔해 포함 검사에서 보지 않음(소금에 절인 삼겹살 같은 이름도 돼지고기)
+		assertThat(names.inPartGroup("돼지고기", "소금삼겹살", meat)).isTrue();
 	}
 }

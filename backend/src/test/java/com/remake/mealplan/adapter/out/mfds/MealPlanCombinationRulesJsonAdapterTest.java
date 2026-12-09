@@ -74,9 +74,20 @@ class MealPlanCombinationRulesJsonAdapterTest {
 			soft.assertThat(names.matches("닭고기", part, meat)).as(part).isTrue();
 		}
 		soft.assertThat(names.matches("새우", "대하", IngredientCategoryCode.SEAFOOD)).isTrue();
-		// 양념된 고기, 고기가 아닌 무리는 붙지 않음
+		// 동물 없는 부위에 다른 동물이 붙으면 그 동물 무리(#746 리뷰)
+		for (String name : List.of("소 다짐육", "소다짐육", "닭 다짐육", "오리 다짐육", "닭목살", "오리목살", "소목살")) {
+			soft.assertThat(names.matches("돼지고기", name, meat)).as(name).isFalse();
+		}
+		for (String name : List.of("소 다짐육", "한우 다짐육", "소고기 다짐육", "소목살")) {
+			soft.assertThat(names.matches("소고기", name, meat)).as(name).isTrue();
+		}
+		soft.assertThat(names.matches("닭고기", "닭 다짐육", meat)).isTrue();
+		soft.assertThat(names.matches("닭고기", "닭목살", meat)).isTrue();
+		// 양념된 고기·뼈, 고기가 아닌 무리는 붙지 않음
 		soft.assertThat(names.matches("소고기", "불고기", meat)).isFalse();
 		soft.assertThat(names.matches("소고기", "소불고기", meat)).isFalse();
+		soft.assertThat(names.matches("돼지고기", "양념돼지갈비", meat)).isFalse();
+		soft.assertThat(names.matches("소고기", "한우사골", meat)).isFalse();
 		soft.assertThat(names.matches("김치", "깍두기", IngredientCategoryCode.SIDE_DISH)).isFalse();
 		soft.assertThat(names.matches("국수", "라면", IngredientCategoryCode.GRAIN)).isFalse();
 		soft.assertAll();
