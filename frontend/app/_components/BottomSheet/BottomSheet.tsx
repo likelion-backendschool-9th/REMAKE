@@ -8,7 +8,7 @@ import { useDialogLayer } from "@/hooks/useDialogLayer";
 import { useIsClient } from "@/hooks/useIsClient";
 import { cx } from "@/lib/cx";
 
-import styles from "./BottomSheet.module.css";
+import styles from "./bottomSheet.module.css";
 
 type BottomSheetProps = {
   isOpen: boolean;

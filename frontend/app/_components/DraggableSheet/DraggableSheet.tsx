@@ -5,7 +5,7 @@ import { type PointerEvent, type ReactNode, useRef, useState } from "react";
 import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
 import { cx } from "@/lib/cx";
 
-import styles from "./DraggableSheet.module.css";
+import styles from "./draggableSheet.module.css";
 
 type DraggableSheetProps = {
   /** 접혔을 때 보이는 높이(CSS 길이). 예: "40dvh" */

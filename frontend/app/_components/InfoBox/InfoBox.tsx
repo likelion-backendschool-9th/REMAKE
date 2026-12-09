@@ -4,7 +4,7 @@ import { InfoCircleIcon } from "@solar-icons/react/linear";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./InfoBox.module.css";
+import styles from "./infoBox.module.css";
 
 type InfoBoxProps = {
   /**

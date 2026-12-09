@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { reportBottomBarHeight } from "@/lib/bottom-bar-inset";
 import { cx } from "@/lib/cx";
 
-import styles from "./BottomBar.module.css";
+import styles from "./bottomBar.module.css";
 
 type BottomBarProps = {
   /** 버튼 위 안내(예: "이번 달에 남은 식단표 생성 1회") */

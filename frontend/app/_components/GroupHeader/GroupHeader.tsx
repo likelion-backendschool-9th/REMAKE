@@ -1,6 +1,6 @@
 import { cx } from "@/lib/cx";
 
-import styles from "./GroupHeader.module.css";
+import styles from "./groupHeader.module.css";
 
 type GroupHeaderProps = {
   /** 예: "11월 4주차", "오늘" */

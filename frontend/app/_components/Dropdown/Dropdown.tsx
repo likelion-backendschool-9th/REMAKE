@@ -4,7 +4,7 @@ import { AltArrowDownIcon } from "@solar-icons/react/linear";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./Dropdown.module.css";
+import styles from "./dropdown.module.css";
 
 type DropdownProps = {
   /** 피그마 크기: 작게(정렬) / 크게(기간) */

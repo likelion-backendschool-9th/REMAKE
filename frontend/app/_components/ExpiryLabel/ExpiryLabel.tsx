@@ -1,6 +1,6 @@
 import { cx } from "@/lib/cx";
 
-import styles from "./ExpiryLabel.module.css";
+import styles from "./expiryLabel.module.css";
 
 /** 서버가 주는 소비기한 상태(domain-rules: DANGER=지남·D-DAY, SOON=D-1~D-3, OK=그 외) */
 export type ExpiryStatus = "DANGER" | "SOON" | "OK";

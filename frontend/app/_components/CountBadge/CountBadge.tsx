@@ -1,6 +1,6 @@
 import { cx } from "@/lib/cx";
 
-import styles from "./CountBadge.module.css";
+import styles from "./countBadge.module.css";
 
 type CountBadgeProps = {
   count: number;

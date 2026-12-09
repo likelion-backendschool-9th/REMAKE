@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./Badge.module.css";
+import styles from "./badge.module.css";
 
 export type BadgeTone = "danger" | "warning" | "safe" | "primary" | "neutral";
 

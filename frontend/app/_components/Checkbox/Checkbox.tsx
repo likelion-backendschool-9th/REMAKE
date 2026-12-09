@@ -4,7 +4,7 @@ import { CheckIcon } from "@solar-icons/react/linear";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./Checkbox.module.css";
+import styles from "./checkbox.module.css";
 
 type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "type"> & {
   /** 선택 색: 기본 파랑, 위험=빨강(장바구니 삭제 모드) */

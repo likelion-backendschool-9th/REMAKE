@@ -17,7 +17,7 @@ import {
 } from "@/lib/amount-input";
 import { formatAmountConversion, FRIDGE_UNITS, type FridgeUnit } from "@/lib/ingredients";
 
-import styles from "./IngredientAmountSheet.module.css";
+import styles from "./ingredientAmountSheet.module.css";
 
 type IngredientAmountSheetProps = {
   /** 시트에 미리 넣을 수량. 0이면 빈 칸 */

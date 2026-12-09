@@ -2,7 +2,7 @@ import type { AnchorHTMLAttributes, ButtonHTMLAttributes } from "react";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./Button.module.css";
+import styles from "./button.module.css";
 
 type CommonProps = {
   /** 피그마 색: 기본=primary, 위험=danger(계정 삭제·신고·구독 해지) */

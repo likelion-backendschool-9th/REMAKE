@@ -8,7 +8,7 @@ import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { useDialogLayer } from "@/hooks/useDialogLayer";
 import { useIsClient } from "@/hooks/useIsClient";
 
-import styles from "./Drawer.module.css";
+import styles from "./drawer.module.css";
 
 type DrawerProps = {
   isOpen: boolean;

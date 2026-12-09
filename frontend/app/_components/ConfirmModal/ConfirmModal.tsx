@@ -9,7 +9,7 @@ import { IconButton } from "@/components/IconButton/IconButton";
 import { useDialogLayer } from "@/hooks/useDialogLayer";
 import { useIsClient } from "@/hooks/useIsClient";
 
-import styles from "./ConfirmModal.module.css";
+import styles from "./confirmModal.module.css";
 
 type ConfirmModalProps = {
   isOpen: boolean;

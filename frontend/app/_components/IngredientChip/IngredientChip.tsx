@@ -1,6 +1,6 @@
 import { cx } from "@/lib/cx";
 
-import styles from "./IngredientChip.module.css";
+import styles from "./ingredientChip.module.css";
 
 type IngredientChipProps = {
   name: string;

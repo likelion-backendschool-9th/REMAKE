@@ -8,7 +8,7 @@ import { Button } from "@/components/Button/Button";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { TextButton } from "@/components/TextButton/TextButton";
 
-import styles from "./FailurePage.module.css";
+import styles from "./failurePage.module.css";
 
 type FailurePageProps = {
   /** 그림 위 큰 회색 영문(피그마 "404 Error"·"Time out"·"Failed"). 꾸밈이라 읽지 않는다 */

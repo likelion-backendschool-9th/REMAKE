@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./IconButton.module.css";
+import styles from "./iconButton.module.css";
 
 type IconButtonProps = {
   /**

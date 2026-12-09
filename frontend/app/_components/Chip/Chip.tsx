@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from "react";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./Chip.module.css";
+import styles from "./chip.module.css";
 
 type ChipProps = {
   isSelected: boolean;
