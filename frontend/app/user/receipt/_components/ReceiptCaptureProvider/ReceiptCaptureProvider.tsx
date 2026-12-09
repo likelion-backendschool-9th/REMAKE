@@ -15,15 +15,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { ERROR_MESSAGES } from "@/lib/error-messages";
-import { pushForward, TRANSITION_FORWARD } from "@/lib/nav-transition";
+import { pushForward } from "@/lib/nav-transition";
 
 import { type ReceiptCapture, ReceiptCaptureContext, type ScanMethod } from "../../_lib/capture";
-import {
-  RECEIPT_REGISTER_PATH,
-  RECEIPT_SCAN_PATH,
-  RECEIPT_SCAN_RESULT_PATH,
-} from "../../_lib/paths";
-import { revokeObjectUrl } from "../../scan/register/_lib/object-url";
+import { RECEIPT_SCAN_PATH, RECEIPT_SCAN_RESULT_PATH } from "../../_lib/paths";
 import { prepareReceiptImage } from "./prepare-image";
 
 import styles from "./ReceiptCaptureProvider.module.css";
@@ -53,12 +48,6 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
     setCapture(null);
   }, [cancelPreparation]);
   useEffect(() => () => pendingSelection.current?.abort(), []);
-  const capturedImage = capture?.image;
-  // 사진이 바뀌거나 지워지면(또는 영수증 화면을 떠나면) 등록하기 화면이 만든 blob 주소를 해제한다.
-  useEffect(() => {
-    if (!capturedImage) return;
-    return () => revokeObjectUrl(capturedImage);
-  }, [capturedImage]);
   const handlePathChange = useCallback(
     (pathname: string) => {
       const previousPath = previousPathRef.current;
@@ -109,15 +98,10 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
       const preparedImage = await prepareReceiptImage(image);
       if (selection.signal.aborted) return;
       setCapture({ image: preparedImage, scanMethod });
-      // 앨범에서 고른 사진은 등록하기 화면에서 확인한다(#467). 카메라로 찍은 사진은 바로 결과로 간다.
-      // 결과(실패) 화면의 "갤러리에서 고르기"는 결과 화면 기록을 등록하기로 바꾼다. push면 등록하기에서 기기 뒤로 가기로
-      // 결과 화면이 다시 열려 확인 없이 분석이 시작된다(PR #715 리뷰)
-      if (scanMethod === "camera") {
+      // 찍은 사진과 앨범에서 고른 사진 모두 바로 분석 결과로 간다. 결과(실패) 화면의 "갤러리에서 고르기"는
+      // 이미 결과 화면이라 이동하지 않고, 바뀐 사진으로 그 자리에서 다시 분석한다
+      if (previousPathRef.current !== RECEIPT_SCAN_RESULT_PATH) {
         pushForward(router, RECEIPT_SCAN_RESULT_PATH);
-      } else if (previousPathRef.current === RECEIPT_SCAN_RESULT_PATH) {
-        router.replace(RECEIPT_REGISTER_PATH, { transitionTypes: [...TRANSITION_FORWARD] });
-      } else {
-        pushForward(router, RECEIPT_REGISTER_PATH);
       }
     } finally {
       if (pendingSelection.current === selection) {
