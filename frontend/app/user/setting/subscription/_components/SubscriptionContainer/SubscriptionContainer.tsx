@@ -4,6 +4,8 @@ import { useId, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 
+import { AltArrowDownIcon } from "@solar-icons/react/linear";
+
 import { Badge } from "@/components/Badge/Badge";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
@@ -32,6 +34,7 @@ import {
   PAYMENT_TERMS,
   showPaymentFailedToast,
   type Subscription,
+  SUBSCRIPTION_NOTICES,
 } from "../../_lib/subscription";
 import { openBillingAuth, TossBillingUnavailableError } from "../../_lib/toss-billing";
 
@@ -51,11 +54,14 @@ type SubscriptionContainerProps = {
   initialOpenTerms?: boolean;
   /** 구독 해지 확인 모달을 처음부터 연다. 미리보기용 */
   initialOpenCancel?: boolean;
+  /** "구독 유의사항"을 처음부터 펼친다. 미리보기용 */
+  initialOpenNotice?: boolean;
 };
 
 /**
  * p1.3.4 구독 관리. 구독 전이면 결제 약관 동의 후 "구독 결제", 구독 중이면 "구독 중" 배지와 "구독 해지하기".
- * 상태: 구독 전(p1.3.4-구독하기) / 약관 동의 / 결제 약관 드로워 / 구독 중(p1.3.4-구독 해지) / 해지 확인 모달(p1.3.4-구독혜지 모달).
+ * 상태: 구독 전(p1.3.4-구독하기) / 유의사항 펼침(p1.3.4-구독하기-유의사항 펼침) / 약관 동의 / 결제 약관 드로워 /
+ * 구독 중(p1.3.4-해지하기) / 해지 확인 모달(p1.3.4-해지하기-모달). 레이아웃은 피그마 12/9 개선안(이용권 카드 + 혜택 박스 + 유의사항 아코디언).
  * 해지 예약(CANCELED) 뒤에도 피그마 구독 해지 화면을 그대로 쓴다(#170 결정). 결제 실패는 billing-fail에서 돌아와 토스트로 알린다.
  * 구독 결제(#169): E83 → API 58 → 토스 카드 등록 창 → billing-success에서 API 59. 해지: API 60(E87은 서버가 기록).
  */
@@ -65,11 +71,15 @@ export function SubscriptionContainer({
   defaultAgreed = false,
   initialOpenTerms = false,
   initialOpenCancel = false,
+  initialOpenNotice = false,
 }: SubscriptionContainerProps) {
   const router = useRouter();
   const titleId = useId();
   const benefitsTitleId = useId();
   const agreeId = useId();
+  const noticeTitleId = useId();
+  const noticeListId = useId();
+  const [isNoticeOpen, setIsNoticeOpen] = useState(initialOpenNotice);
   const [isAgreed, setIsAgreed] = useState(defaultAgreed);
   const [isTermsOpen, setIsTermsOpen] = useState(initialOpenTerms);
   const [isCancelOpen, setIsCancelOpen] = useState(initialOpenCancel);
@@ -81,6 +91,8 @@ export function SubscriptionContainer({
   const subscription = live ? query.data : previewSubscription;
   // 해지 예약(CANCELED) 뒤에도 구독 중과 같은 피그마 구독 해지 화면을 쓴다(#170 결정, 별도 화면 없음)
   const isSubscribed = subscription !== undefined && subscription.status !== "NONE";
+  // 해지 예약은 다음 결제일에 결제 없이 끝난다(결제 약관 3조). 자동 결제·다음 결제일 대신 종료 안내를 보인다
+  const isCancelScheduled = subscription?.status === "CANCELED";
 
   const showApiError = (error: unknown) => {
     trackErrorShown(error);
@@ -142,80 +154,125 @@ export function SubscriptionContainer({
 
   return (
     <>
-      <SubHeader title="구독 관리" />
+      <SubHeader title="구독 관리" backHref="/user/setting/profile" />
       <main className={styles.main}>
         <section
-          className={styles.summary}
+          className={styles.section}
           aria-labelledby={titleId}
           aria-busy={!subscription || undefined}
         >
-          <h2 id={titleId} className={styles.titleRow}>
-            <span className={styles.icon} aria-hidden="true">
-              <Image src="/images/premium-sparkle.svg" alt="" width={18} height={18} />
-            </span>
-            <span className={styles.brand}>REMAKE</span>
-            <span className={styles.plan}>프리미엄 멤버십</span>
-            {isSubscribed && <Badge tone="primary">구독 중</Badge>}
+          {/* 피그마 해지하기 프레임은 구독하기 문구를 그대로 두었다. 구독 중이면 이용 중 문구와 다음 결제일로 바꿔 보인다 */}
+          <h2 id={titleId} className={styles.sectionTitle}>
+            {isSubscribed ? "이용 중인 이용권" : "가입할 이용권"}
           </h2>
-          <dl className={styles.info}>
-            <div className={styles.infoRow}>
-              <dt className={styles.infoLabel}>다음 결제일</dt>
-              <dd className={styles.infoValue}>
-                {/* 구독 전에는 API 57이 "오늘 구독하면 다음 결제일"을 주지만 피그마(12/8)대로 결제 전이라고만 보인다 */}
-                {subscription ? (
-                  isSubscribed ? (
-                    subscription.nextBillingDate ? (
-                      formatFullDate(subscription.nextBillingDate)
+          <div className={styles.card}>
+            <div className={styles.cardTop}>
+              <div className={styles.brandRow}>
+                <SparkleIcon />
+                <Badge tone="primary">REMAKE 프리미엄</Badge>
+                {isSubscribed && (
+                  <Badge tone="primary">{isCancelScheduled ? "해지 예약" : "구독 중"}</Badge>
+                )}
+              </div>
+              <p className={styles.planName}>월간 멤버십</p>
+              <p className={styles.planDescription}>
+                {isSubscribed
+                  ? "프리미엄 혜택을 이용하고 있어요"
+                  : "구독하면 오늘부터 바로 혜택이 적용돼요"}
+              </p>
+            </div>
+            <dl className={styles.info}>
+              <div className={styles.infoRow}>
+                <dt className={styles.infoLabel}>결제 주기</dt>
+                <dd className={styles.infoValue}>
+                  {isCancelScheduled ? "해지 예약 · 자동 결제 없음" : "매월 자동 결제"}
+                </dd>
+              </div>
+              <div className={styles.infoRow}>
+                <dt className={styles.infoLabel}>
+                  {isCancelScheduled ? "이용 종료일" : isSubscribed ? "다음 결제일" : "첫 결제일"}
+                </dt>
+                <dd className={styles.infoValue}>
+                  {subscription ? (
+                    isCancelScheduled ? (
+                      // 혜택은 다음 결제일 전날까지(API 60). 서버가 그 날짜를 currentPeriodEnd로 준다
+                      subscription.currentPeriodEnd ? (
+                        formatFullDate(subscription.currentPeriodEnd)
+                      ) : (
+                        "-"
+                      )
+                    ) : isSubscribed ? (
+                      subscription.nextBillingDate ? (
+                        formatFullDate(subscription.nextBillingDate)
+                      ) : (
+                        "-"
+                      )
                     ) : (
-                      "-"
+                      "오늘 (결제 즉시)"
                     )
                   ) : (
-                    "결제하지 않았어요"
-                  )
-                ) : (
-                  <Skeleton width="6rem" height="1.25rem" />
-                )}
-              </dd>
-            </div>
-            <div className={styles.infoRow}>
-              <dt className={styles.infoLabel}>결제 금액</dt>
-              <dd className={styles.infoValue}>
-                {subscription ? (
-                  formatWon(subscription.price)
-                ) : (
-                  <Skeleton width="4rem" height="1.25rem" />
-                )}
-              </dd>
-            </div>
-          </dl>
+                    <Skeleton width="6rem" height="1.25rem" />
+                  )}
+                </dd>
+              </div>
+              <div className={styles.infoRow}>
+                <dt className={styles.infoLabel}>결제 금액</dt>
+                <dd className={styles.price}>
+                  {subscription ? (
+                    `월 ${formatWon(subscription.price)}`
+                  ) : (
+                    <Skeleton width="5rem" height="1.375rem" />
+                  )}
+                </dd>
+              </div>
+            </dl>
+          </div>
         </section>
 
-        <section className={styles.benefits} aria-labelledby={benefitsTitleId}>
-          <h2 id={benefitsTitleId} className={styles.benefitsTitle}>
-            리메이크 프리미엄의 특별한 혜택
+        <section className={styles.section} aria-labelledby={benefitsTitleId}>
+          <h2 id={benefitsTitleId} className={styles.sectionTitle}>
+            프리미엄 혜택
+            <SparkleIcon />
           </h2>
           <ul className={styles.benefitList}>
             {BENEFITS.map((benefit) => (
-              <li key={benefit.label} className={styles.benefit}>
-                <div className={styles.benefitHead}>
-                  <span className={styles.benefitImage}>
-                    <Image src={benefit.image} alt="" width={50} height={50} />
-                  </span>
-                  <p className={styles.benefitName}>
-                    {benefit.label}
-                    <br />
-                    {benefit.name} <span className={styles.highlight}>{benefit.highlight}</span>
-                  </p>
-                </div>
+              <li key={benefit.title} className={styles.benefit}>
+                <p className={styles.benefitTitle}>{benefit.title}</p>
                 <p className={styles.benefitDescription}>{benefit.description}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className={styles.notice} aria-labelledby={noticeTitleId}>
+          <h2 className={styles.noticeHeading}>
+            <button
+              type="button"
+              id={noticeTitleId}
+              className={styles.noticeToggle}
+              aria-expanded={isNoticeOpen}
+              aria-controls={noticeListId}
+              onClick={() => setIsNoticeOpen((open) => !open)}
+            >
+              구독 유의사항
+              <AltArrowDownIcon
+                className={cx(styles.noticeArrow, isNoticeOpen && styles.noticeArrowOpen)}
+                aria-hidden="true"
+              />
+            </button>
+          </h2>
+          <ul id={noticeListId} className={styles.noticeList} hidden={!isNoticeOpen}>
+            {SUBSCRIPTION_NOTICES.map((notice) => (
+              <li key={notice} className={styles.noticeItem}>
+                {notice}
               </li>
             ))}
           </ul>
         </section>
       </main>
 
-      {/* 피그마: 구독 전에만 위로 그림자, 구독 중에는 그림자 없음 */}
-      <BottomBar className={cx(styles.bottom, !isSubscribed && styles.bottomShadow)}>
+      {/* 피그마 12/9 개선안: 구독하기·해지하기 모두 위로 그림자 */}
+      <BottomBar className={styles.bottom}>
         {isSubscribed ? (
           <Button
             tone="danger"
@@ -269,5 +326,14 @@ export function SubscriptionContainer({
         <LegalDocument document={PAYMENT_TERMS} />
       </Drawer>
     </>
+  );
+}
+
+/** 피그마 "영수증 횟수": 연파랑 원 24 + 그라데이션 별 14(설정 화면과 같은 그림) */
+function SparkleIcon() {
+  return (
+    <span className={styles.sparkle} aria-hidden="true">
+      <Image src="/images/premium-sparkle.svg" alt="" width={14} height={14} />
+    </span>
   );
 }

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { track, trackErrorShown } from "@/lib/events";
+import { pushForward } from "@/lib/nav-transition";
 import { useProfileQuery } from "@/lib/queries/profile";
 import { useGenerateRecipeMutation } from "@/lib/queries/recipes";
 
@@ -81,7 +82,7 @@ export function useQuickRecipeGeneration({ enabled, onError }: QuickRecipeGenera
           setIsGenerating(false);
           // 결과 화면에서 남은 횟수 토스트(0회면 스낵바)를 한 번 띄운다
           markRecipeQuotaNotice(data.id);
-          router.push(recipeResultPath(data.id));
+          pushForward(router, recipeResultPath(data.id));
         },
         onError: (generationError) => {
           if (!mountedRef.current || attemptRef.current !== attempt) return;

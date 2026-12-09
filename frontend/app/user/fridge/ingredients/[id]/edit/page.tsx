@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
+
 import { EditIngredientContainer } from "./_components/EditIngredientContainer/EditIngredientContainer";
 
 export const metadata: Metadata = {
@@ -11,9 +13,11 @@ export const metadata: Metadata = {
 /** p2.1 재료 수정. cacheComponents에서는 params를 Suspense 안에서 읽는다(불러오는 중 모양이 fallback) */
 export default function EditIngredientPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<EditIngredientContainer />}>
-      <EditIngredientContent params={params} />
-    </Suspense>
+    <PageTransition>
+      <Suspense fallback={<EditIngredientContainer />}>
+        <EditIngredientContent params={params} />
+      </Suspense>
+    </PageTransition>
   );
 }
 

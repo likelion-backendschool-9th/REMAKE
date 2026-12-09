@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
+import { pushForward, replaceBack } from "@/lib/nav-transition";
 
 import { RECEIPT_SCAN_RESULT_PATH } from "../../../../_lib/paths";
 import { useScanCapture } from "../../../_lib/capture";
@@ -30,12 +31,12 @@ export function ReceiptRegisterContainer() {
   const photoUrl = image ? getObjectUrl(image) : null;
 
   useEffect(() => {
-    if (!image) router.replace(RECEIPTS_PATH);
+    if (!image) replaceBack(router, RECEIPTS_PATH);
   }, [image, router]);
 
   return (
     <>
-      <SubHeader title="영수증 등록하기" onBack={() => router.replace(RECEIPTS_PATH)} />
+      <SubHeader title="영수증 등록하기" onBack={() => replaceBack(router, RECEIPTS_PATH)} />
       <main className={styles.main}>
         {photoUrl && (
           <button
@@ -60,7 +61,7 @@ export function ReceiptRegisterContainer() {
         </p>
       </main>
       <BottomBar>
-        <Button disabled={!photoUrl} onClick={() => router.push(RECEIPT_SCAN_RESULT_PATH)}>
+        <Button disabled={!photoUrl} onClick={() => pushForward(router, RECEIPT_SCAN_RESULT_PATH)}>
           영수증 등록하기
         </Button>
       </BottomBar>

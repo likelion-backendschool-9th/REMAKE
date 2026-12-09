@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
+
 import { MealPlanContainer } from "./_components/MealPlanContainer/MealPlanContainer";
 
 export const metadata: Metadata = {
@@ -18,9 +20,11 @@ export default function MealPlanPage({
   searchParams: Promise<{ mealPlanId?: string | string[] }>;
 }) {
   return (
-    <Suspense fallback={<MealPlanContainer />}>
-      <MealPlanContent searchParams={searchParams} />
-    </Suspense>
+    <PageTransition>
+      <Suspense fallback={<MealPlanContainer />}>
+        <MealPlanContent searchParams={searchParams} />
+      </Suspense>
+    </PageTransition>
   );
 }
 

@@ -267,7 +267,14 @@ function QuickActionItem({
     );
   }
   return (
-    <Link ref={ref} href={action.href} className={className} style={style} onClick={onSelect}>
+    <Link
+      ref={ref}
+      href={action.href}
+      className={className}
+      style={style}
+      onClick={onSelect}
+      transitionTypes={["nav-forward"]}
+    >
       {content}
     </Link>
   );

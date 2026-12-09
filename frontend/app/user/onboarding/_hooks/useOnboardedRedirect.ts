@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 import { HOME_PATH } from "@/lib/auth/login-redirect";
+import { replaceTab } from "@/lib/nav-transition";
 import { useProfileQuery } from "@/lib/queries/profile";
 
 /**
@@ -19,7 +20,7 @@ export function useOnboardedRedirect(enabled: boolean) {
   const completed = profile.data?.onboardingCompleted === true;
 
   useEffect(() => {
-    if (enabled && completed) router.replace(HOME_PATH);
+    if (enabled && completed) replaceTab(router, HOME_PATH);
   }, [enabled, completed, router]);
 
   return {

@@ -20,6 +20,7 @@ import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { formatWon } from "@/lib/format";
 import { formatAmount, getIngredientImage, getStorage } from "@/lib/ingredients";
+import { replaceBack } from "@/lib/nav-transition";
 import {
   invalidateReceiptLists,
   useDeleteReceiptMutation,
@@ -79,7 +80,7 @@ export function ReceiptDetailContainer({
       receiptId === null || (isApiError(query.error) && query.error.status === 404);
     return (
       <>
-        <SubHeader title="영수증" />
+        <SubHeader title="영수증" backHref="/user/receipt/receipts" />
         <main className={styles.state}>
           <ResultState
             variant="error"
@@ -90,7 +91,7 @@ export function ReceiptDetailContainer({
             action={
               <div className={styles.stateActions}>
                 {!isNotFound && <Button onClick={() => void query.refetch()}>다시 시도</Button>}
-                <TextButton tone="neutral" onClick={() => router.replace(RECEIPTS_PATH)}>
+                <TextButton tone="neutral" onClick={() => replaceBack(router, RECEIPTS_PATH)}>
                   영수증 목록으로
                 </TextButton>
               </div>
@@ -105,20 +106,20 @@ export function ReceiptDetailContainer({
     // 다른 화면으로 가기 전에 먼저 닫는다(blueprint §7.1)
     setIsDeleteOpen(false);
     if (!live) {
-      router.replace(RECEIPTS_PATH);
+      replaceBack(router, RECEIPTS_PATH);
       return;
     }
     deleteMutation.mutate(undefined, {
       onSuccess: () => {
         // E37: 삭제 모달에서 삭제했을 때. 뒤로 가도 지운 영수증 상세로 돌아가지 않게 replace
         track("receipt_deleted");
-        router.replace(RECEIPTS_PATH);
+        replaceBack(router, RECEIPTS_PATH);
       },
       onError: (error) => {
         // 이미 지워진 영수증(다른 기기 등)이면 목록을 새로 받고 목록으로 보낸다
         if (isApiError(error) && error.status === 404) {
           void invalidateReceiptLists(queryClient);
-          router.replace(RECEIPTS_PATH);
+          replaceBack(router, RECEIPTS_PATH);
           return;
         }
         trackErrorShown(error);
@@ -132,6 +133,7 @@ export function ReceiptDetailContainer({
       <div className={styles.summaryArea}>
         <SubHeader
           title="영수증"
+          backHref="/user/receipt/receipts"
           className={styles.header}
           right={
             <TextButton

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
 import { cx } from "@/lib/cx";
+import { TRANSITION_TAB } from "@/lib/nav-transition";
 
 import styles from "./TopTabs.module.css";
 
@@ -34,6 +35,7 @@ export function TopTabs({ tabs, activeHref, className }: TopTabsProps) {
           href={tab.href}
           className={styles.tab}
           aria-current={tab.href === activeHref ? "page" : undefined}
+          transitionTypes={[...TRANSITION_TAB]}
         >
           <span className={styles.label} data-label={tab.label}>
             {tab.label}

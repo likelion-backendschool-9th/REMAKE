@@ -399,11 +399,19 @@ public final class MealPlanDishSelector {
 		return RecipeUnit.valueOf(unit.name());
 	}
 
-	/** 반복 거르기: 다른 후보가 남을 때만 뺀다. 같은 요리 → 아침이면 하루 앞뒤 아침과 주된 재료 겹침. */
+	/**
+	 * 반복 거르기: 다른 후보가 남을 때만 뺀다. 같은 요리 → 아침이면 하루 앞뒤 아침과 주된 재료 겹침.
+	 * 후보가 모두 이미 정해진 칸과 같은 요리면(#747) 거르기를 끄지 않고, 같은 날 나온 요리를 먼저 빼고(남을 때만), 그중 나온 횟수가 가장 적은
+	 * 요리만 남긴다. 더 오래전에 나온 요리를 먼저 고르는 것은 반복 감점(R)이 맡는다. 겹치지 않는 후보가 있으면 결과는 전과 같다.
+	 */
 	private List<Candidate> withoutRepeats(List<Candidate> candidates, LocalDate date, MealType mealType,
 			List<Placed> placed) {
-		List<Candidate> result = keepIfAny(candidates,
-				c -> placed.stream().noneMatch(p -> MealPlanDishScore.sameDish(p.profile(), c.profile())));
+		List<Candidate> result = candidates.stream().filter(c -> repeats(c, placed, null) == 0).toList();
+		if (result.isEmpty()) {
+			List<Candidate> notToday = keepIfAny(candidates, c -> repeats(c, placed, date) == 0);
+			long fewest = notToday.stream().mapToLong(c -> repeats(c, placed, null)).min().orElseThrow();
+			result = notToday.stream().filter(c -> repeats(c, placed, null) == fewest).toList();
+		}
 		if (mealType == MealType.BREAKFAST) {
 			List<Placed> nearBreakfasts = placed.stream()
 					.filter(p -> p.mealType() == MealType.BREAKFAST
@@ -413,6 +421,14 @@ public final class MealPlanDishSelector {
 					.allMatch(p -> Collections.disjoint(p.profile().main(), c.profile().main())));
 		}
 		return result;
+	}
+
+	/** 이미 정해진 칸 중 이 후보와 같은 요리인 칸 수. date가 있으면 그날 칸만 센다. */
+	private static long repeats(Candidate candidate, List<Placed> placed, LocalDate date) {
+		return placed.stream()
+				.filter(p -> date == null || p.date().equals(date))
+				.filter(p -> MealPlanDishScore.sameDish(p.profile(), candidate.profile()))
+				.count();
 	}
 
 	private static List<Candidate> keepIfAny(List<Candidate> candidates, Predicate<Candidate> keep) {

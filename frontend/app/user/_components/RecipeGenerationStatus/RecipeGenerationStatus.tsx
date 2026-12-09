@@ -10,6 +10,7 @@ import { TextButton } from "@/components/TextButton/TextButton";
 import { useScreen } from "@/hooks/useScreen";
 import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage } from "@/lib/error-messages";
+import { pushForward } from "@/lib/nav-transition";
 import { SETTINGS_HREF, SUBSCRIPTION_HREF } from "@/lib/navigation";
 
 import { useHideQuickActionFab } from "../QuickActionFab/useHideQuickActionFab";
@@ -123,7 +124,7 @@ function ErrorState({
         primary={
           isPremium
             ? undefined
-            : { label: "프리미엄 알아보기", onClick: () => router.push(SUBSCRIPTION_HREF) }
+            : { label: "프리미엄 알아보기", onClick: () => pushForward(router, SUBSCRIPTION_HREF) }
         }
       />
     );
@@ -144,7 +145,7 @@ function ErrorState({
                 onClick: onEnableSupplementAndRetry,
                 isLoading: isEnablingSupplement,
               }
-            : { label: "설정으로 가기", onClick: () => router.push(SETTINGS_HREF) }
+            : { label: "설정으로 가기", onClick: () => pushForward(router, SETTINGS_HREF) }
         }
       />
     );

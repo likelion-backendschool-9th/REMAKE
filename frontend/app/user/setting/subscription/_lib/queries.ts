@@ -23,6 +23,8 @@ function toSubscription(data: SubscriptionResponse): Subscription {
     status: data.status,
     price: data.price,
     nextBillingDate: data.nextBillingDate ?? null,
+    // 해지 예약(CANCELED)의 이용 종료일. 조회(API 57)·해지(API 60)·구독 시작 응답 모두 여기를 거친다
+    currentPeriodEnd: data.currentPeriodEnd ?? null,
   };
 }
 

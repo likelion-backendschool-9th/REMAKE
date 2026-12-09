@@ -200,8 +200,11 @@ Next fetch 캐시(`force-cache`, `revalidate`, `revalidateTag`, `no-store`)는 �
 import { STALE_TIME } from "./cache-policy";
 
 export function useWeeklyTopQuery() {
+  const week = useKstWeek();
   return useQuery({
-    queryKey: sharedRecipeKeys.weeklyTop(),
+    // 키에 KST 주를 넣어 새 주에 지난 주 캐시를 쓰지 않는다(#730)
+    queryKey: sharedRecipeKeys.weeklyTop(week),
+    enabled: week !== null,
     queryFn: async ({ signal }) =>
       unwrap(await api.GET("/api/v1/user/shared-recipes/weekly-top", { signal })),
     staleTime: STALE_TIME.periodic,

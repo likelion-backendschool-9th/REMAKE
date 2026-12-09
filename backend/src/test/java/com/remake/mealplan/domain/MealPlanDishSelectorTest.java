@@ -223,6 +223,47 @@ class MealPlanDishSelectorTest {
 		assertThat(only.days()).isEqualTo(3);
 	}
 
+	/** 냉장고 재료를 넷 쓰는 요리(F 1)와 하나 쓰는 요리(F 0.25). 점수 차 0.75라 무작위 범위(0.5) 밖이다(#747). */
+	private static final MealPlanDish PORK_STIR = dish("E40-1", "돼지고기애호박볶음", "M01", 20,
+			Set.of(MealType.LUNCH, MealType.DINNER), List.of("돼지고기"), List.of("양파", "대파", "애호박"));
+	private static final MealPlanDish PLAIN_KIMCHI_STEW = dish("E40-2", "김치국", "S02", 20,
+			Set.of(MealType.LUNCH, MealType.DINNER), List.of("김치"), List.of());
+
+	private static StockLedger richLedger() {
+		return ledger(stock(1L, "돼지고기", "1000", IngredientUnit.G, 9, IngredientCategoryCode.MEAT),
+				stock(2L, "양파", "5", IngredientUnit.EA, 9, IngredientCategoryCode.VEGETABLE),
+				stock(3L, "대파", "1", IngredientUnit.BUNCH, 9, IngredientCategoryCode.VEGETABLE),
+				stock(4L, "애호박", "2", IngredientUnit.EA, 9, IngredientCategoryCode.VEGETABLE),
+				stock(5L, "김치", "1000", IngredientUnit.G, 9, IngredientCategoryCode.SIDE_DISH));
+	}
+
+	private static Request withKnown(KnownMeal... known) {
+		return new Request(MealPurpose.BALANCED, 1, AllergenIngredients.of(List.of()), List.of(known), Set.of(), 7L);
+	}
+
+	@Test
+	void 후보가_모두_반복이면_같은_날_나온_요리는_다른_후보가_있을_때_고르지_않는다() {
+		// 점심에 돼지고기애호박볶음, 어제 저녁에 김치국. 점수는 돼지고기애호박볶음이 높지만 같은 날이라 김치국(#747)
+		Selected dinner = selector(PORK_STIR, PLAIN_KIMCHI_STEW).selectPlan(schedule(1, Set.of(MealType.DINNER)),
+				richLedger(), withKnown(new KnownMeal(TODAY, MealType.LUNCH, "돼지고기애호박볶음", List.of()),
+						new KnownMeal(TODAY.minusDays(1), MealType.DINNER, "김치국", List.of())))
+				.selected().getFirst();
+
+		assertThat(dinner.dish().name()).isEqualTo("김치국");
+	}
+
+	@Test
+	void 후보가_모두_반복이면_나온_횟수가_적은_요리를_고른다() {
+		// 돼지고기애호박볶음은 두 번, 김치국은 한 번 나왔다(모두 일곱 칸 넘게 전이라 반복 감점은 같음)
+		Selected dinner = selector(PORK_STIR, PLAIN_KIMCHI_STEW).selectPlan(schedule(1, Set.of(MealType.DINNER)),
+				richLedger(), withKnown(new KnownMeal(TODAY.minusDays(5), MealType.LUNCH, "돼지고기애호박볶음", List.of()),
+						new KnownMeal(TODAY.minusDays(6), MealType.LUNCH, "돼지고기애호박볶음", List.of()),
+						new KnownMeal(TODAY.minusDays(4), MealType.DINNER, "김치국", List.of())))
+				.selected().getFirst();
+
+		assertThat(dinner.dish().name()).isEqualTo("김치국");
+	}
+
 	@Test
 	void 이미_정해진_칸과_같은_요리를_피하고_아침은_하루_앞뒤_아침과_주된_재료가_겹치지_않게_한다() {
 		MealPlanDish eggToast = dish("B5-1", "계란토스트", "P01", 10, Set.of(MealType.BREAKFAST), List.of("계란", "식빵"),

@@ -254,6 +254,7 @@ Decided by the meal-plan owner 12/8; the numbers are proposals to tune after mea
   - Same dish as a known slot: same name, or same type code and same main ingredients. Main ingredients = required ingredients without rice and basic seasonings.
   - Breakfast: a dish whose main ingredients overlap the breakfast of the day before or after.
   - Known slots: earlier slots of this plan, the slots of the two days before the start date (other plans), slots kept inside the period (meals already cooked today), and for replace the other slots of the same plan. A known slot whose title is not a candidate dish is compared by its recipe ingredients only.
+  - When every candidate is the same dish as a known slot (#747), the filter does not turn off: candidates that are the same dish as a known slot on the same date are dropped while others remain, and of the rest only those with the fewest same-dish known slots are kept. Among them the score decides, so the repetition term R prefers the dish that appeared longer ago. When at least one candidate is not a repeat, nothing changes. The breakfast rule then applies to what is left, as before.
 - Score = purpose score + stock score − repetition. All terms are 0–1; the purpose only changes the coefficients.
   - V = min(vegetables, 3) ÷ 3. P = 0 with no protein ingredient, 0.5 with 1 kind, 1 with 2 or more. T = max(0, 1 − minutes ÷ simple limit) (15 for breakfast, 20 for lunch and dinner).
   - F = min(fridge ingredients used, 4) ÷ 4 (rice and basic seasonings not counted).

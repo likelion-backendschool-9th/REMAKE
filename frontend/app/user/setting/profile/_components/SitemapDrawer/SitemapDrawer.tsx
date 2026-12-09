@@ -7,6 +7,7 @@ import { AltArrowDownIcon, AltArrowRightIcon, AltArrowUpIcon } from "@solar-icon
 
 import { Drawer } from "@/components/Drawer/Drawer";
 import { cx } from "@/lib/cx";
+import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 
 import { SITEMAP, type SitemapLink } from "../../_lib/sitemap";
 
@@ -92,6 +93,7 @@ function PageLink({ link, variant, onNavigate }: PageLinkProps) {
       href={link.href}
       className={cx(styles.page, variant === "single" ? styles.single : styles.nested)}
       onClick={onNavigate}
+      transitionTypes={[...TRANSITION_FORWARD]}
     >
       {link.label}
       <AltArrowRightIcon className={styles.icon} aria-hidden="true" />

@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 import {
   type InfiniteData,
   type QueryClient,
@@ -7,11 +9,13 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
+import { useKstWeek } from "@/hooks/useKstWeek";
 import { api, unwrap } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
 import { FIRST_PAGE, flattenPages, getNextPageParam, PAGE_SIZE } from "@/lib/api/paging";
 import type { components } from "@/lib/api/schema";
 import { env } from "@/lib/env";
+import { scheduleServerWeekRecheck, weekStartDate } from "@/lib/kst-week";
 
 import { STALE_TIME } from "./cache-policy";
 import { cartKeys } from "./cart";
@@ -28,6 +32,11 @@ export type MySharedRecipeSort = "SHARED_DESC" | "SHARED_ASC";
 export type SharedRankingSort = "popular" | "latest";
 /** 랭킹은 정렬에 관계없이 10개씩 더 불러온다. */
 const RANKING_PAGE_SIZE = 10;
+/**
+ * 랭킹 화면을 열어 둔 동안 다시 받는 간격(#730, 사용자 결정 2026-12-09).
+ * 순위 변동 기준이 매시간 정각이라 그대로 두면 처음 연 시각의 순위가 계속 보인다.
+ */
+const RANKING_REFETCH_INTERVAL = 10 * 60 * 1000;
 
 /** 공유 사진도 로컬에서는 API 서버(8080), 운영에서는 같은 도메인으로 요청한다. */
 function sharedPhotoUrl(imageUrl: string): string {
@@ -37,12 +46,15 @@ function sharedPhotoUrl(imageUrl: string): string {
 }
 
 // 공개 랭킹·TOP 3·내 공유 글이 같은 목록 키 아래에 있다.
+// TOP 3·랭킹 키에는 KST 주(월요일 날짜)를 넣어 주가 바뀌면 이전 주 캐시·페이지·커서를 쓰지 않는다(#730).
 export const sharedRecipeKeys = {
   all: ["shared-recipes"] as const,
   lists: () => ["shared-recipes", "list"] as const,
-  weeklyTop: () => [...sharedRecipeKeys.lists(), "weekly-top"] as const,
-  ranking: (sort: SharedRankingSort, q: string) =>
-    [...sharedRecipeKeys.lists(), "ranking", { sort, q }] as const,
+  weeklyTops: () => [...sharedRecipeKeys.lists(), "weekly-top"] as const,
+  weeklyTop: (week: string | null) => [...sharedRecipeKeys.weeklyTops(), { week }] as const,
+  rankings: () => [...sharedRecipeKeys.lists(), "ranking"] as const,
+  ranking: (sort: SharedRankingSort, q: string, week: string | null) =>
+    [...sharedRecipeKeys.rankings(), { sort, q, week }] as const,
   /** 내 공유 글. 목록 아래에 둬서 공유·수정·삭제 뒤 목록을 다시 받을 때 함께 다시 받는다 */
   mine: () => [...sharedRecipeKeys.lists(), "mine"] as const,
   mineList: (sort: MySharedRecipeSort) => [...sharedRecipeKeys.mine(), { sort }] as const,
@@ -50,9 +62,86 @@ export const sharedRecipeKeys = {
   detail: (id: number) => ["shared-recipes", "detail", id] as const,
 };
 
+/** 주 전환 직후 서버가 아직 지난 주일 수 있어 다시 확인할 때까지 기다리는 시간 */
+const SERVER_WEEK_RECHECK_MS = 30 * 1000;
+
+/** 지난 주 키의 TOP 3·랭킹 캐시를 버린다. 진행 중인 요청은 취소돼 늦게 와도 새 주 화면에 쓰이지 않는다. */
+function removePreviousWeekQueries(queryClient: QueryClient, week: string) {
+  const isPreviousWeek = (key: readonly unknown[]) => {
+    const params = key[3];
+    return typeof params === "object" && params !== null && "week" in params
+      ? params.week !== week
+      : false;
+  };
+  for (const queryKey of [sharedRecipeKeys.weeklyTops(), sharedRecipeKeys.rankings()]) {
+    const filters = {
+      queryKey,
+      predicate: (query: { queryKey: readonly unknown[] }) => isPreviousWeek(query.queryKey),
+    };
+    void queryClient.cancelQueries(filters);
+    queryClient.removeQueries(filters);
+  }
+}
+
+/** 주가 바뀌면 이전 주 캐시를 버린다. TOP 3·랭킹 훅이 부른다. */
+function useSharedRankingWeek(): string | null {
+  const queryClient = useQueryClient();
+  const week = useKstWeek();
+  useEffect(() => {
+    if (week) removePreviousWeekQueries(queryClient, week);
+  }, [queryClient, week]);
+  return week;
+}
+
+/**
+ * 서버가 아직 지난 주를 돌려준 쿼리 키를 30초 뒤 한 번 다시 받는다(scheduleServerWeekRecheck).
+ * 키별로 세고, 타이머가 실제로 돌았을 때만 끝난 것으로 적는다(PR #745 리뷰).
+ */
+function useServerWeekRecheck(
+  key: string,
+  week: string | null,
+  serverWeek: string | undefined,
+  refetch: () => unknown,
+) {
+  const done = useRef(new Set<string>());
+  const latestRefetch = useRef(refetch);
+  useEffect(() => {
+    latestRefetch.current = refetch;
+  });
+  useEffect(
+    () =>
+      scheduleServerWeekRecheck(
+        done.current,
+        { key, week, serverWeek },
+        () => void latestRefetch.current(),
+        SERVER_WEEK_RECHECK_MS,
+      ),
+    [key, week, serverWeek],
+  );
+}
+
+/**
+ * 금주의 TOP 3. 주 안에서는 5분 동안 다시 받지 않고, 주가 바뀌면 새 키로 처음부터 받는다.
+ * TOP 3 응답에는 주차가 없어, 열린 화면에서 주가 바뀌면 30초 뒤 한 번 더 받아 기기 시계가 서버보다 조금 빠른 경우를 덮는다.
+ */
 export function useWeeklyTopQuery() {
+  const queryClient = useQueryClient();
+  const week = useSharedRankingWeek();
+  const previousWeek = useRef(week);
+  useEffect(() => {
+    if (!week) return;
+    const changed = previousWeek.current !== null && previousWeek.current !== week;
+    previousWeek.current = week;
+    if (!changed) return;
+    const timer = setTimeout(
+      () => void queryClient.invalidateQueries({ queryKey: sharedRecipeKeys.weeklyTop(week) }),
+      SERVER_WEEK_RECHECK_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [queryClient, week]);
   return useQuery({
-    queryKey: sharedRecipeKeys.weeklyTop(),
+    queryKey: sharedRecipeKeys.weeklyTop(week),
+    enabled: week !== null,
     queryFn: async ({ signal }) =>
       unwrap(await api.GET("/api/v1/user/shared-recipes/weekly-top", { signal })),
     staleTime: STALE_TIME.periodic,
@@ -66,11 +155,16 @@ export function useWeeklyTopQuery() {
 /** cursor를 생략한 기존 BE와의 배포 호환을 위해서만 page를 사용한다. */
 type RankingPageParam = { cursor: string; page?: never } | { page: number; cursor?: never };
 
-/** 인기순은 서버가 첫 조회 순서를 고정한다. 최신순은 공유 시각·ID 뒤에서 이어 받는다. */
+/**
+ * 인기순은 서버가 첫 조회의 순서·순위 변동(같은 주 최근 KST 정각 대비, #729)을 고정한다. 최신순은 공유 시각·ID 뒤에서 이어 받는다.
+ * 주가 바뀌면 키가 바뀌어 이전 주 페이지·nextCursor를 버리고 첫 페이지부터 새로 받는다(#730).
+ */
 export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
   const queryClient = useQueryClient();
+  const week = useSharedRankingWeek();
   const query = useInfiniteQuery({
-    queryKey: sharedRecipeKeys.ranking(sort, q),
+    queryKey: sharedRecipeKeys.ranking(sort, q, week),
+    enabled: week !== null,
     initialPageParam: { cursor: "" } as RankingPageParam,
     getNextPageParam: (lastPage: SharedRankingData): RankingPageParam | undefined => {
       if (!lastPage.hasNext) return undefined;
@@ -81,6 +175,10 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
     staleTime: STALE_TIME.realtime,
     // 상세를 보는 동안에도 추가 조회한 페이지를 기본 gcTime(5분) 동안 보관한다(#742).
     // 복귀 시 목록 높이를 유지해 Next가 스크롤을 복원하게 하고, staleTime=0 재조회·무효화는 유지한다.
+    // 화면이 보이는 동안만 10분마다 다시 받는다(백그라운드에서는 멈추고 복귀 시 다시 받는다).
+    // 무한 쿼리 다시 받기는 빈 cursor로 새 첫 조회를 한 뒤 새 nextCursor로 펼쳐 둔 페이지 수만큼 다시 받으므로
+    // 이전 조회의 행·커서와 섞이지 않고 펼친 길이는 유지된다.
+    refetchInterval: RANKING_REFETCH_INTERVAL,
     queryFn: async ({ pageParam, signal }): Promise<SharedRankingData> =>
       unwrap(
         await api.GET("/api/v1/user/shared-recipes/ranking", {
@@ -97,6 +195,10 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
       ),
     select: (data) => ({
       weekLabel: data.pages[0].weekLabel,
+      // 구 BE 응답에는 없을 수 있다(nextCursor 누락 fallback과 같은 독립 배포 호환)
+      weekStart: (data.pages[0].weekStart as string | undefined) ?? null,
+      rankingAt: (data.pages[0].rankingAt as string | undefined) ?? null,
+      rankBaselineAt: data.pages[0].rankBaselineAt ?? null,
       content: flattenPages(
         data.pages,
         (page) =>
@@ -110,24 +212,34 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
       ),
     }),
   });
+  // 구 BE(독립 배포 중 nextCursor가 없는 버전)는 weekStart도 없다. 그때는 재확인하지 않는다
+  const weekStart = query.data?.weekStart;
+  const serverWeek = weekStart ? weekStartDate(weekStart) : undefined;
+  useServerWeekRecheck(
+    JSON.stringify(sharedRecipeKeys.ranking(sort, q, week)),
+    week,
+    serverWeek,
+    query.refetch,
+  );
+  // 이전 주·만료 커서는 INVALID_INPUT(#729). 처음부터 다시 받는다(기존 행과 합치지 않음).
   const needsRestart =
     query.isFetchNextPageError && isApiError(query.error) && query.error.code === "INVALID_INPUT";
   return {
     ...query,
     needsRestart,
     restart: () =>
-      queryClient.resetQueries({ queryKey: sharedRecipeKeys.ranking(sort, q), exact: true }),
+      queryClient.resetQueries({ queryKey: sharedRecipeKeys.ranking(sort, q, week), exact: true }),
   };
 }
 
 /** 이미 숨김/접근 불가로 확인된 행·사진은 이전 공개 목록 캐시에서도 즉시 제거한다. */
 function removeUnavailableSharedRecipe(queryClient: QueryClient, id: number) {
-  queryClient.setQueryData<components["schemas"]["WeeklyTop"]>(
-    sharedRecipeKeys.weeklyTop(),
+  queryClient.setQueriesData<components["schemas"]["WeeklyTop"]>(
+    { queryKey: sharedRecipeKeys.weeklyTops() },
     (prev) => (prev ? { ...prev, items: prev.items.filter((item) => item.id !== id) } : prev),
   );
   queryClient.setQueriesData<InfiniteData<SharedRankingData>>(
-    { queryKey: [...sharedRecipeKeys.lists(), "ranking"] },
+    { queryKey: sharedRecipeKeys.rankings() },
     (prev) =>
       prev
         ? {
@@ -418,8 +530,8 @@ function patchSharedRecipeLists(
   patch: Pick<SharedRecipeUpdateResult, "title" | "imageUrl">,
 ) {
   const imageUrl = sharedPhotoUrl(patch.imageUrl);
-  queryClient.setQueryData<components["schemas"]["WeeklyTop"]>(
-    sharedRecipeKeys.weeklyTop(),
+  queryClient.setQueriesData<components["schemas"]["WeeklyTop"]>(
+    { queryKey: sharedRecipeKeys.weeklyTops() },
     (prev) =>
       prev
         ? {
@@ -431,7 +543,7 @@ function patchSharedRecipeLists(
         : prev,
   );
   queryClient.setQueriesData<InfiniteData<SharedRankingData>>(
-    { queryKey: [...sharedRecipeKeys.lists(), "ranking"] },
+    { queryKey: sharedRecipeKeys.rankings() },
     (prev) =>
       prev
         ? {

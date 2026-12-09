@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
+
 import { AccountDeletionContainer } from "./_components/AccountDeletionContainer/AccountDeletionContainer";
 
 export const metadata: Metadata = {
@@ -9,5 +11,9 @@ export const metadata: Metadata = {
 
 /** p1.3.3 계정 삭제 이메일 인증번호(카카오·구글). 재전송은 API 9, 삭제는 API 10(live) */
 export default function AccountDeletionPage() {
-  return <AccountDeletionContainer live />;
+  return (
+    <PageTransition>
+      <AccountDeletionContainer live />
+    </PageTransition>
+  );
 }
