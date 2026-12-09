@@ -9,9 +9,10 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Random;
 import java.util.Set;
+import java.util.SplittableRandom;
 import java.util.function.Predicate;
+import java.util.random.RandomGenerator;
 
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
@@ -115,7 +116,7 @@ public final class MealPlanDishSelector {
 
 	/** 식단표 만들기: schedule의 칸을 날짜 순으로 채운다. 어느 칸에 후보가 없으면 그날에서 멈춘다. */
 	public PlanResult selectPlan(MealSchedule schedule, StockLedger ledger, Request request) {
-		Random random = new Random(request.seed());
+		RandomGenerator random = random(request.seed());
 		List<Placed> placed = new ArrayList<>(known(request.known()));
 		Set<String> bought = new HashSet<>(request.bought());
 		List<Selected> selected = new ArrayList<>();
@@ -158,10 +159,19 @@ public final class MealPlanDishSelector {
 	 */
 	public Optional<SlotResult> selectSlot(LocalDate date, MealType mealType, StockLedger ledger, Request request,
 			String excludedTitle) {
-		Random random = new Random(request.seed());
+		RandomGenerator random = random(request.seed());
 		List<Placed> placed = new ArrayList<>(known(request.known()));
 		return pick(date, mealType, ledger, request, placed, new HashSet<>(request.bought()), excludedTitle, random)
 				.map(p -> new SlotResult(p.selected(), p.candidate().ledger()));
+	}
+
+	/**
+	 * 씨앗으로 만든 무작위(같은 씨앗 = 같은 결과). java.util.Random은 씨앗이 가까우면 첫 값이 거의 같아서(후보 2·4개면 늘 같은 자리)
+	 * 교체를 거듭해도 두 요리만 오가고, 연속 식단표 id면 첫 칸이 같게 나온다. SplittableRandom은 씨앗을 섞어 첫 값부터 고르게 퍼진다
+	 * (#707 A2).
+	 */
+	static RandomGenerator random(long seed) {
+		return new SplittableRandom(seed);
 	}
 
 	private record Placed(long order, LocalDate date, MealType mealType, Profile profile) {
@@ -175,7 +185,7 @@ public final class MealPlanDishSelector {
 	}
 
 	private Optional<Picked> pick(LocalDate date, MealType mealType, StockLedger ledger, Request request,
-			List<Placed> placed, Set<String> bought, String excludedTitle, Random random) {
+			List<Placed> placed, Set<String> bought, String excludedTitle, RandomGenerator random) {
 		List<FridgeStock> usable = ledger.usableOn(date);
 		List<Candidate> candidates = new ArrayList<>();
 		for (MealPlanDish dish : dishes) {

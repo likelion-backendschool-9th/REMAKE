@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -291,6 +292,36 @@ class MealPlanDishSelectorTest {
 				.hasValueSatisfying(r -> assertThat(r.selected().dish().name()).isEqualTo("김치찌개"));
 		assertThat(selector(JEYUK).selectSlot(TODAY, MealType.DINNER, fridge, request(MealPurpose.BALANCED, 1),
 				"제육볶음")).isEmpty();
+	}
+
+	@Test
+	void 칸_교체를_거듭해도_씨앗이_가까워_두_요리만_오가지_않는다() {
+		// 점수가 같은 세 요리. 교체 씨앗(31 × 칸 id + 지금 레시피 id)은 새 레시피가 생길 때마다 조금씩만 커진다.
+		// java.util.Random이면 후보가 2개일 때 늘 같은 자리가 뽑혀 두 요리만 오갔다(#707 A2)
+		List<MealPlanDish> three = new ArrayList<>();
+		for (int i = 0; i < 3; i++) {
+			three.add(dish("E9-" + i, "돼지고기요리" + i, "M0" + i, 20, ALL_MEALS, List.of("돼지고기"), List.of("양파")));
+		}
+		MealPlanDishSelector selector = new MealPlanDishSelector(three, NAMES, new MealPlanPortions(NAMES), UNITS);
+		StockLedger fridge = ledger(stock(1L, "돼지고기", "5000", IngredientUnit.G, 10, IngredientCategoryCode.MEAT));
+		long slotId = 40L;
+		long recipeId = 1000L;
+		String current = "돼지고기요리0";
+		Set<String> picked = new HashSet<>();
+
+		for (int replace = 0; replace < 12; replace++) {
+			Request request = new Request(MealPurpose.BALANCED, 1, AllergenIngredients.of(List.of()), List.of(),
+					Set.of(), 31L * slotId + recipeId);
+			String excluded = current;
+			current = selector.selectSlot(TODAY, MealType.DINNER, fridge, request, excluded).orElseThrow().selected()
+					.dish().name();
+			assertThat(current).isNotEqualTo(excluded);
+			picked.add(current);
+			recipeId++;
+		}
+
+		// 처음 요리(0)도 다시 나오고, 세 요리가 모두 뽑힌다
+		assertThat(picked).containsExactlyInAnyOrder("돼지고기요리0", "돼지고기요리1", "돼지고기요리2");
 	}
 
 	@Test

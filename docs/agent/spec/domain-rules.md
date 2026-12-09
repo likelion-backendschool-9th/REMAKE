@@ -270,7 +270,7 @@ Decided by the meal-plan owner 12/8; the numbers are proposals to tune after mea
   | SIMPLE | 0 | 0 | 2 | 1 | 1 | −1 | −2 |
   | SAVING | 0 | 0 | 0 | 3 | 3 | −3 | −2 |
 
-- Pick: among the candidates within 0.5 of the best score, one with equal probability. The random seed is the plan id (generation) or the slot id + current recipe id (replace), so the same input always gives the same result and a new plan from the same fridge can differ slightly. The chosen dish's allocation is kept in the ledger for the next slot.
+- Pick: among the candidates within 0.5 of the best score, one with equal probability. The random seed is the plan id (generation) or the slot id + current recipe id (replace), turned into numbers by a generator that spreads nearby seeds (`SplittableRandom`; consecutive plan ids or recipe ids must not keep picking the same position), so the same input always gives the same result and a new plan from the same fridge can differ slightly. The chosen dish's allocation is kept in the ledger for the next slot.
 - Stopping: if any slot of a day has no candidate, the plan stops before that day. Never skip a day to make later days. Days with only kept slots count as made.
 - Cooking minutes: the dish catalog value (a shared recipe's own cooking time). The AI does not change it.
 - 1-serving amounts (multiplied by servings; rounded to 3 decimals). First matching row wins; a row with no value for the fridge unit gives no amount:
