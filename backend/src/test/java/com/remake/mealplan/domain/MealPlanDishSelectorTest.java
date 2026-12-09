@@ -288,10 +288,55 @@ class MealPlanDishSelectorTest {
 				stock(2L, "김치", "500", IngredientUnit.G, 30, IngredientCategoryCode.SIDE_DISH));
 
 		assertThat(selector(JEYUK, KIMCHI_STEW)
-				.selectSlot(TODAY, MealType.DINNER, fridge, request(MealPurpose.BALANCED, 1), "제육볶음"))
+				.selectSlot(TODAY, MealType.DINNER, fridge, request(MealPurpose.BALANCED, 1), current("제육볶음")))
 				.hasValueSatisfying(r -> assertThat(r.selected().dish().name()).isEqualTo("김치찌개"));
 		assertThat(selector(JEYUK).selectSlot(TODAY, MealType.DINNER, fridge, request(MealPurpose.BALANCED, 1),
-				"제육볶음")).isEmpty();
+				current("제육볶음"))).isEmpty();
+	}
+
+	/** 칸 교체의 지금 칸(오늘 저녁). */
+	private static KnownMeal current(String title, String... ingredientNames) {
+		return new KnownMeal(TODAY, MealType.DINNER, title, List.of(ingredientNames));
+	}
+
+	@Test
+	void 칸_교체는_지금_요리와_같은_유형_주된_재료인_요리를_다른_후보가_있으면_고르지_않는다() {
+		// 지금 요리를 반복 비교에 넣는다(#707 B3). 묵은지김치찌개는 김치찌개와 유형(S01)·주된 재료(김치)가 같아 같은 요리로 걸러진다
+		MealPlanDish kimchiStew = dish("E2-1", "김치찌개", "S01", 20, ALL_MEALS, List.of("김치"), List.of());
+		MealPlanDish agedKimchiStew = dish("E2-9", "묵은지김치찌개", "S01", 20, ALL_MEALS, List.of("김치"), List.of());
+		MealPlanDish omelet = dish("B3-9", "계란말이", "L02", 20, ALL_MEALS, List.of("계란"), List.of());
+		StockLedger fridge = ledger(stock(1L, "김치", "500", IngredientUnit.G, 10, IngredientCategoryCode.SIDE_DISH),
+				stock(2L, "계란", "10", IngredientUnit.EA, 10, IngredientCategoryCode.DAIRY_EGG));
+
+		for (long seed = 1; seed <= 20; seed++) {
+			Request request = new Request(MealPurpose.BALANCED, 1, AllergenIngredients.of(List.of()), List.of(),
+					Set.of(), seed);
+			assertThat(selector(kimchiStew, agedKimchiStew, omelet).selectSlot(TODAY, MealType.DINNER, fridge, request,
+					current("김치찌개", "김치")).orElseThrow().selected().dish().name()).as("seed %d", seed)
+					.isEqualTo("계란말이");
+		}
+		// 다른 후보가 없으면 같은 요리라도 고른다(제목이 같은 지금 요리만 늘 뺀다)
+		assertThat(selector(kimchiStew, agedKimchiStew).selectSlot(TODAY, MealType.DINNER, fridge,
+				request(MealPurpose.BALANCED, 1), current("김치찌개", "김치"))).hasValueSatisfying(
+						r -> assertThat(r.selected().dish().name()).isEqualTo("묵은지김치찌개"));
+	}
+
+	@Test
+	void 칸_교체는_요리_목록에_없는_지금_요리와_주된_재료가_겹치는_요리를_후순위로_둔다() {
+		// #707 전 AI가 지은 제목은 요리 목록에 없어 재료 이름만 주된 재료로 비교한다(이름으로 유형을 짐작하지 않음).
+		// 김치찌개는 지금 요리와 김치가 겹쳐 비슷함 0.4 × 가중 1 × R 계수 −2 = −0.8점으로 후보 범위(0.5) 밖이다
+		MealPlanDish kimchiStew = dish("E2-1", "김치찌개", "S01", 20, ALL_MEALS, List.of("김치"), List.of());
+		MealPlanDish omelet = dish("B3-9", "계란말이", "L02", 20, ALL_MEALS, List.of("계란"), List.of());
+		StockLedger fridge = ledger(stock(1L, "김치", "500", IngredientUnit.G, 10, IngredientCategoryCode.SIDE_DISH),
+				stock(2L, "계란", "10", IngredientUnit.EA, 10, IngredientCategoryCode.DAIRY_EGG));
+
+		for (long seed = 1; seed <= 20; seed++) {
+			Request request = new Request(MealPurpose.BALANCED, 1, AllergenIngredients.of(List.of()), List.of(),
+					Set.of(), seed);
+			assertThat(selector(kimchiStew, omelet).selectSlot(TODAY, MealType.DINNER, fridge, request,
+					current("돼지고기 김치찌개", "돼지고기", "김치", "두부", "대파")).orElseThrow().selected().dish().name())
+					.as("seed %d", seed).isEqualTo("계란말이");
+		}
 	}
 
 	@Test
@@ -313,8 +358,8 @@ class MealPlanDishSelectorTest {
 			Request request = new Request(MealPurpose.BALANCED, 1, AllergenIngredients.of(List.of()), List.of(),
 					Set.of(), 31L * slotId + recipeId);
 			String excluded = current;
-			current = selector.selectSlot(TODAY, MealType.DINNER, fridge, request, excluded).orElseThrow().selected()
-					.dish().name();
+			current = selector.selectSlot(TODAY, MealType.DINNER, fridge, request, current(excluded, "돼지고기", "양파"))
+					.orElseThrow().selected().dish().name();
 			assertThat(current).isNotEqualTo(excluded);
 			picked.add(current);
 			recipeId++;

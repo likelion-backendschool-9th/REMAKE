@@ -49,9 +49,7 @@ import com.remake.quota.application.port.in.ConsumeRecipeQuotaUseCase;
 import com.remake.quota.application.port.in.GetUsageQuotasUseCase;
 import com.remake.quota.domain.RecipeQuota;
 import com.remake.recipe.application.port.in.GetRecipeIngredientsUseCase;
-import com.remake.recipe.application.port.in.GetRecipeListItemsUseCase;
 import com.remake.recipe.application.port.in.RecipeIngredientLine;
-import com.remake.recipe.application.port.in.RecipeListItem;
 import com.remake.recipe.application.port.in.SaveMealPlanRecipesUseCase;
 import com.remake.recipe.domain.IngredientSummary;
 import com.remake.user.application.port.in.GetUserGenerationPreferencesUseCase;
@@ -94,7 +92,6 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 	private final LoadMealPlanSlotPort loadMealPlanSlotPort;
 	private final LoadMealPlanPort loadMealPlanPort;
 	private final MealPlanStockReader stockReader;
-	private final GetRecipeListItemsUseCase getRecipeListItemsUseCase;
 	private final GetRecipeIngredientsUseCase getRecipeIngredientsUseCase;
 	private final GetUserGenerationPreferencesUseCase getUserGenerationPreferencesUseCase;
 	private final ConsumeRecipeQuotaUseCase consumeRecipeQuotaUseCase;
@@ -111,7 +108,7 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 
 	MealSlotReplaceService(MealPlanSlotPort mealPlanSlotPort, LoadMealPlanSlotPort loadMealPlanSlotPort,
 			LoadMealPlanPort loadMealPlanPort, MealPlanStockReader stockReader,
-			GetRecipeListItemsUseCase getRecipeListItemsUseCase, GetRecipeIngredientsUseCase getRecipeIngredientsUseCase,
+			GetRecipeIngredientsUseCase getRecipeIngredientsUseCase,
 			GetUserGenerationPreferencesUseCase getUserGenerationPreferencesUseCase,
 			ConsumeRecipeQuotaUseCase consumeRecipeQuotaUseCase, GetUsageQuotasUseCase getUsageQuotasUseCase,
 			SaveMealPlanRecipesUseCase saveMealPlanRecipesUseCase, AddCartItemsUseCase addCartItemsUseCase,
@@ -122,7 +119,6 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 		this.loadMealPlanSlotPort = loadMealPlanSlotPort;
 		this.loadMealPlanPort = loadMealPlanPort;
 		this.stockReader = stockReader;
-		this.getRecipeListItemsUseCase = getRecipeListItemsUseCase;
 		this.getRecipeIngredientsUseCase = getRecipeIngredientsUseCase;
 		this.getUserGenerationPreferencesUseCase = getUserGenerationPreferencesUseCase;
 		this.consumeRecipeQuotaUseCase = consumeRecipeQuotaUseCase;
@@ -219,9 +215,10 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 				nearby.stream().filter(other -> other.mealPlanId().equals(plan.id())).toList());
 		Request request = new Request(plan.purpose(), plan.servings(), allergens, known, bought,
 				31L * slot.id() + slot.recipeId());
-		String currentTitle = currentTitle(userId, slot);
+		// 지금 요리: 같은 제목은 빼고, 반복 비교에 넣어 같은·비슷한 요리를 후순위로(#707 B3). 레시피를 못 찾으면 null
+		KnownMeal current = composer.knownMeals(userId, List.of(slot)).stream().findFirst().orElse(null);
 		Optional<SlotResult> picked = kit.selector().selectSlot(slot.slotDate(), slot.mealType(), ledger, request,
-				currentTitle);
+				current);
 		// 로그에는 개수만 남긴다(재료·요리 이름 없음)
 		log.info("식단 칸 교체 요리 고르기 slotId={} candidates={} known={} kept={}", slot.id(), kit.candidates(),
 				known.size(), picked.map(p -> p.selected().candidates()).orElse(0));
@@ -275,13 +272,6 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 				.filter(SlotIngredient::isShortage)
 				.map(line -> kit.names().canonical(line.name()))
 				.collect(Collectors.toSet());
-	}
-
-	/** 지금 칸 레시피 제목(고르기에서 뺄 요리). 레시피를 못 찾으면 null(뺄 요리 없음). */
-	private String currentTitle(Long userId, MealPlanSlot slot) {
-		RecipeListItem item = getRecipeListItemsUseCase.getListItems(userId, List.of(slot.recipeId()))
-				.get(slot.recipeId());
-		return item == null ? null : item.title();
 	}
 
 	private void requireQuota(Long userId) {

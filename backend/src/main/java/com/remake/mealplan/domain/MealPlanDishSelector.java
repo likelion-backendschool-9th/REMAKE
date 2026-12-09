@@ -46,6 +46,8 @@ public final class MealPlanDishSelector {
 	static final int DIET_MIN_VEGETABLES = 2;
 	/** 곁재료를 알레르기로 뺀 뒤 요리에 남아야 하는 재료 수. */
 	static final int MIN_INGREDIENTS_AFTER_ALLERGEN = 3;
+	/** 칸 교체에서 지금 요리와 비교할 때의 끼니 사이 가중(바로 옆 칸과 같음, MealPlanDishScore.gapWeight(1)). */
+	static final double CURRENT_MEAL_WEIGHT = 1;
 
 	private final List<MealPlanDish> dishes;
 	private final MealPlanIngredientNames names;
@@ -138,7 +140,7 @@ public final class MealPlanDishSelector {
 				day.add(p);
 				dayLedger = p.candidate().ledger();
 				dayPlaced.add(new Placed(MealPlanDishScore.slotOrder(date, mealType), date, mealType,
-						p.candidate().profile()));
+						p.candidate().profile(), false));
 				dayBought.addAll(p.candidate().newBuys());
 			}
 			if (!complete) {
@@ -154,14 +156,25 @@ public final class MealPlanDishSelector {
 	}
 
 	/**
-	 * 칸 교체: 칸 하나를 같은 규칙으로 고른다. 지금 요리(excludedTitle)는 후보에서 뺀다(다른 후보가 없어도).
-	 * ledger는 이 칸을 뺀 나머지 칸들의 배정량을 이미 뺀 장부다.
+	 * 칸 교체: 칸 하나를 같은 규칙으로 고른다. ledger는 이 칸을 뺀 나머지 칸들의 배정량을 이미 뺀 장부다.
+	 * <ul>
+	 * <li>지금 요리와 제목이 같은 요리는 후보에서 뺀다(다른 후보가 없어도)</li>
+	 * <li>지금 요리도 이미 정해진 칸처럼 반복 비교에 넣고, 바로 옆 칸 가중치({@link #CURRENT_MEAL_WEIGHT})를 준다. 그래서 지금 요리와
+	 * 같은 요리(같은 유형·주된 재료)는 다른 후보가 있으면 거르고, 비슷한 요리는 반복 감점(R)으로 후순위가 된다(#707 B3).
+	 * 요리 목록에 없는 지금 요리는 재료 이름만 주된 재료로 비교한다(이름으로 유형을 짐작하지 않음)</li>
+	 * </ul>
+	 *
+	 * @param current 지금 칸의 요리(제목·재료 이름). 레시피를 못 찾았으면 null(뺄 요리·비교 없음)
 	 */
 	public Optional<SlotResult> selectSlot(LocalDate date, MealType mealType, StockLedger ledger, Request request,
-			String excludedTitle) {
+			KnownMeal current) {
 		RandomGenerator random = random(request.seed());
 		List<Placed> placed = new ArrayList<>(known(request.known()));
-		return pick(date, mealType, ledger, request, placed, new HashSet<>(request.bought()), excludedTitle, random)
+		if (current != null) {
+			placed.add(new Placed(MealPlanDishScore.slotOrder(date, mealType), date, mealType, profile(current), true));
+		}
+		return pick(date, mealType, ledger, request, placed, new HashSet<>(request.bought()),
+				current == null ? null : current.title(), random)
 				.map(p -> new SlotResult(p.selected(), p.candidate().ledger()));
 	}
 
@@ -174,7 +187,12 @@ public final class MealPlanDishSelector {
 		return new SplittableRandom(seed);
 	}
 
-	private record Placed(long order, LocalDate date, MealType mealType, Profile profile) {
+	/**
+	 * 이미 정해진 칸.
+	 *
+	 * @param current 칸 교체에서 바꾸려는 지금 칸. 같은 자리라 끼니 사이 가중이 0이므로 CURRENT_MEAL_WEIGHT를 쓴다
+	 */
+	private record Placed(long order, LocalDate date, MealType mealType, Profile profile, boolean current) {
 	}
 
 	private record Candidate(MealPlanDish dish, List<SlotIngredient> ingredients, StockLedger ledger,
@@ -403,12 +421,13 @@ public final class MealPlanDishSelector {
 		return kept.isEmpty() ? candidates : kept;
 	}
 
-	/** R: 앞뒤 여섯 칸 안의 정해진 칸마다 비슷함 × 끼니 사이 가중의 합(최대 1). */
+	/** R: 앞뒤 여섯 칸 안의 정해진 칸마다 비슷함 × 끼니 사이 가중의 합(최대 1). 칸 교체의 지금 요리는 CURRENT_MEAL_WEIGHT. */
 	private static double repetition(Profile profile, long order, List<Placed> placed) {
 		double r = 0;
 		for (Placed p : placed) {
-			r += MealPlanDishScore.similarity(p.profile(), profile)
-					* MealPlanDishScore.gapWeight((int) Math.max(-100, Math.min(100, order - p.order())));
+			double weight = p.current() ? CURRENT_MEAL_WEIGHT
+					: MealPlanDishScore.gapWeight((int) Math.max(-100, Math.min(100, order - p.order())));
+			r += MealPlanDishScore.similarity(p.profile(), profile) * weight;
 		}
 		return Math.min(r, 1);
 	}
@@ -416,15 +435,19 @@ public final class MealPlanDishSelector {
 	private List<Placed> known(List<KnownMeal> meals) {
 		List<Placed> placed = new ArrayList<>();
 		for (KnownMeal meal : meals) {
-			Profile profile = dishes.stream()
-					.filter(dish -> dish.name().strip().equals(meal.title().strip()))
-					.findFirst()
-					.map(this::profile)
-					.orElseGet(() -> new Profile(meal.title(), null, main(meal.ingredientNames())));
 			placed.add(new Placed(MealPlanDishScore.slotOrder(meal.date(), meal.mealType()), meal.date(),
-					meal.mealType(), profile));
+					meal.mealType(), profile(meal), false));
 		}
 		return placed;
+	}
+
+	/** 정해진 칸의 요리 모양: 제목이 같은 후보 요리가 있으면 그 요리, 없으면 재료 이름(쌀·기본 양념 제외)을 주된 재료로(유형 코드 없음). */
+	private Profile profile(KnownMeal meal) {
+		return dishes.stream()
+				.filter(dish -> dish.name().strip().equals(meal.title().strip()))
+				.findFirst()
+				.map(this::profile)
+				.orElseGet(() -> new Profile(meal.title(), null, main(meal.ingredientNames())));
 	}
 
 	private Profile profile(MealPlanDish dish) {
