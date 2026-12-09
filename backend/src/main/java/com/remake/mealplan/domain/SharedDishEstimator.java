@@ -25,7 +25,8 @@ import com.remake.ingredient.domain.IngredientCategoryCode;
  * 쌀이 있으면 필수 재료 맨 앞에 쌀. 곁재료 = 나머지</li>
  * <li>유형 코드 = 제목 끝말 표({@link #codeOf}). 표에 없으면 {@link #OTHER_CODE}</li>
  * <li>끼니 = 조리 15분 이하이고 아침 유형(죽·토스트·샌드위치·국·계란 요리 등)이면 아침·점심·저녁, 아니면 점심·저녁</li>
- * <li>채소 수 = 사전 카테고리가 VEGETABLE인 재료 수, protein = 단백질 재료가 있음, 조리 시간 = 레시피 조리 시간</li>
+ * <li>채소 수 = 사전 카테고리가 VEGETABLE인 재료 수, protein = 필수 재료에 단백질 재료가 있음(요리 목록과 같은 기준, 단백질 재료는
+ * 늘 필수에 들어간다), 조리 시간 = 레시피 조리 시간</li>
  * </ul>
  */
 public final class SharedDishEstimator {
@@ -138,7 +139,7 @@ public final class SharedDishEstimator {
 		Set<MealType> meals = minutes <= BREAKFAST_MAX_MINUTES && BREAKFAST_CODES.contains(code)
 				? EnumSet.allOf(MealType.class)
 				: EnumSet.of(MealType.LUNCH, MealType.DINNER);
-		boolean protein = ingredients.stream().anyMatch(names::isProtein);
+		boolean protein = required.stream().anyMatch(names::isProtein);
 		int vegetables = (int) ingredients.stream()
 				.filter(name -> names.categoryOf(name).filter(IngredientCategoryCode.VEGETABLE::equals).isPresent())
 				.count();

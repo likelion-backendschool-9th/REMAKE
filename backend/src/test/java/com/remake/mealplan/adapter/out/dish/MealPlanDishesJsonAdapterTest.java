@@ -59,6 +59,22 @@ class MealPlanDishesJsonAdapterTest {
 	}
 
 	@Test
+	void 요리의_단백질_포함은_필수_재료에_단백질_재료가_있는지와_같다() throws IOException {
+		List<MealPlanDish> dishes = MealPlanDishesJsonAdapter.read(JSON, MealPlanDishesJsonAdapter.RESOURCE);
+		MealPlanIngredientNames names = new MealPlanIngredientNames(dictionary(),
+				MealPlanDishesJsonAdapter.readIngredientCategories(JSON, MealPlanDishesJsonAdapter.RESOURCE));
+
+		// 곁재료의 단백질은 세지 않는다. 알레르기로 빠지면 고단백 후보에 단백질 없는 요리가 남기 때문이다(#707 B1)
+		List<String> mismatched = dishes.stream()
+				.filter(dish -> dish.protein() != dish.required().stream().anyMatch(names::isProtein))
+				.map(MealPlanDish::name)
+				.toList();
+
+		assertThat(mismatched).isEmpty();
+		assertThat(dishes.stream().filter(MealPlanDish::protein)).hasSize(149);
+	}
+
+	@Test
 	void 카테고리_표의_이름은_사전에_없는_것만_둔다() throws IOException {
 		MealPlanIngredientNames dictionaryOnly = new MealPlanIngredientNames(dictionary());
 		Map<String, IngredientCategoryCode> table = MealPlanDishesJsonAdapter.readIngredientCategories(JSON,

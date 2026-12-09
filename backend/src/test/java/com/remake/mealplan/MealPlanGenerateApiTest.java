@@ -410,9 +410,10 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 
 	@Test
 	void 고를_요리가_없는_날에서_멈추고_완성_알림에_부족_문장을_붙인다() throws Exception {
-		// 250g: 필수로 쓰는 요리(300g)는 못 고르고 곁재료로 쓰는 고추장찌개(100g)만 이틀
+		// 고단백 2인분: 돼지고기가 필수인 요리는 하루 300g. 700g이면 이틀 뒤 100g이 남아 셋째 날은 고를 요리가 없다
+		// (곁재료에만 단백질이 있는 고추장찌개는 고단백 후보가 아니다, #707 B1)
 		Long userId = createUser();
-		pork(userId, 250);
+		pork(userId, 700);
 		aiWritesSteps();
 
 		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
@@ -427,7 +428,7 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 	@Test
 	void 다른_식단표에_배정된_양은_빼고_고른다() throws Exception {
 		Long userId = createUser();
-		Long porkId = pork(userId, 1200);
+		Long porkId = pork(userId, 1400);
 		Long otherPlan = completedPlan(userId, TODAY.plusDays(10), 1);
 		slot(userId, otherPlan, TODAY.plusDays(10), porkId, 1100, false);
 		aiWritesSteps();
@@ -435,7 +436,7 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
 		awaitMealPlanJobs();
 
-		// 남은 100g으로 고추장찌개 하루
+		// 남은 300g으로 돼지고기가 필수인 요리 하루(고단백 2인분 300g)
 		assertThat(mealPlan(newestPlanId(userId))).containsEntry("status", "COMPLETED").containsEntry("generated_days", 1);
 	}
 
@@ -696,13 +697,13 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 
 	@Test
 	void 덮어쓰면_기존_칸의_재료를_처음부터_쓰고_못_만든_뒤쪽_날은_빈_날이_된다() throws Exception {
-		// 돼지고기 250g을 기존 식단 5일이 하루 50g씩 모두 잡아 둠. 같은 5일을 덮어쓰면 250g을 처음부터 돌려받아
-		// 고추장찌개(100g) 이틀을 만들고, 3~5일의 기존 칸은 지워 빈 날이 된다(#78 11-24)
+		// 돼지고기 700g을 기존 식단 5일이 하루 140g씩 모두 잡아 둠. 같은 5일을 덮어쓰면 700g을 처음부터 돌려받아
+		// 돼지고기가 필수인 요리(고단백 2인분 300g) 이틀을 만들고, 3~5일의 기존 칸은 지워 빈 날이 된다(#78 11-24)
 		Long userId = createUser();
-		Long porkId = pork(userId, 250);
+		Long porkId = pork(userId, 700);
 		Long oldPlan = completedPlan(userId, TODAY, 5);
 		for (int day = 0; day < 5; day++) {
-			slot(userId, oldPlan, TODAY.plusDays(day), porkId, 50, false);
+			slot(userId, oldPlan, TODAY.plusDays(day), porkId, 140, false);
 		}
 		aiWritesSteps();
 

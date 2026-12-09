@@ -204,16 +204,25 @@ class MealPlanGenerateDishApiTest extends IntegrationTestSupport {
 				.containsEntry("title", "제육볶음"));
 	}
 
+	/**
+	 * 균형 식단(2인분 저녁)에서 고추장찌개만 이틀 나오는 냉장고: 돼지고기 150g 두 줄. 돼지고기가 필수인 요리는 한 줄에서 200g이 필요해
+	 * 못 고르고, 곁재료로 쓰는 고추장찌개(100g)를 줄마다 하루씩 고른다. 고단백은 곁재료에만 단백질이 있는 고추장찌개를 고르지 않는다(#707 B1).
+	 */
+	private void porkOnlyAsSide(Long userId) {
+		fridgeItem(userId, "돼지고기", "MEAT", 150, "G");
+		fridgeItem(userId, "돼지고기", "MEAT", 150, "G");
+	}
+
 	// ---- 조리 시간(Q4) ----
 
 	@Test
 	void 칸_레시피의_조리_시간은_요리_목록_값이다() throws Exception {
-		// 돼지고기 250g이면 고추장찌개(요리 목록 25분)만 나온다. 조리법 AI 응답에는 조리 시간 칸이 없다
+		// 균형 식단, 돼지고기 150g 두 줄이면 고추장찌개(요리 목록 25분)만 나온다. 조리법 AI 응답에는 조리 시간 칸이 없다
 		Long userId = createUser();
-		fridgeItem(userId, "돼지고기", "MEAT", 250, "G");
+		porkOnlyAsSide(userId);
 		aiWritesSteps();
 
-		generate(userId, "HIGH_PROTEIN", false);
+		generate(userId, "BALANCED", false);
 
 		Long planId = newestPlanId(userId);
 		assertThat(slots(planId)).hasSize(2).allSatisfy(slot -> assertThat(slot)
@@ -240,11 +249,11 @@ class MealPlanGenerateDishApiTest extends IntegrationTestSupport {
 	void AI_양념이_냉장고_양념에_넉넉하면_이어지고_장바구니에_담기지_않는다() throws Exception {
 		// 고추장찌개 이틀, 칸마다 AI가 간장 1큰술(15ml)
 		Long userId = createUser();
-		fridgeItem(userId, "돼지고기", "MEAT", 250, "G");
+		porkOnlyAsSide(userId);
 		Long soySauce = fridgeItem(userId, "간장", "SEASONING", 500, "ML");
 		aiWritesSteps();
 
-		generate(userId, "HIGH_PROTEIN", false);
+		generate(userId, "BALANCED", false);
 
 		Long planId = newestPlanId(userId);
 		assertThat(slots(planId)).hasSize(2);
@@ -256,13 +265,13 @@ class MealPlanGenerateDishApiTest extends IntegrationTestSupport {
 
 	@Test
 	void AI_양념이_냉장고_양념보다_많아지면_모자란_칸의_양념만_장바구니에_담긴다() throws Exception {
-		// 간장 20ml: 첫날 1큰술(15ml)은 냉장고에서, 둘째 날은 5ml만 남아 사야 한다
+		// 고추장찌개 이틀. 간장 20ml: 첫날 1큰술(15ml)은 냉장고에서, 둘째 날은 5ml만 남아 사야 한다
 		Long userId = createUser();
-		fridgeItem(userId, "돼지고기", "MEAT", 250, "G");
+		porkOnlyAsSide(userId);
 		Long soySauce = fridgeItem(userId, "간장", "SEASONING", 20, "ML");
 		aiWritesSteps();
 
-		generate(userId, "HIGH_PROTEIN", false);
+		generate(userId, "BALANCED", false);
 
 		Long planId = newestPlanId(userId);
 		List<Map<String, Object>> slots = slots(planId);

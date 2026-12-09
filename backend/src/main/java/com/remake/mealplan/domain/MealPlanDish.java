@@ -14,7 +14,8 @@ import java.util.Set;
  * @param meals      나올 수 있는 끼니
  * @param required   필수 재료(없으면 못 만듦). 쌀·계란·기본 양념은 냉장고에 없어도 된다(계란 알레르기면 계란은 예외 아님)
  * @param side       곁재료. 냉장고에 없거나 모자라면 살 재료로 장바구니에 담는다
- * @param protein    100g당 단백질 10g 이상 재료가 있는지(고단백 조건)
+ * @param protein    필수 재료에 100g당 단백질 10g 이상 재료가 있는지(고단백 조건). 곁재료는 알레르기로 빠질 수 있고 양도 절반이라
+ *                   세지 않는다
  * @param vegetables 채소 수(다이어트 조건, 점수 V)
  * @param group      요리 목록의 유형 번호(B2 = 죽 → 쌀 1인분 40g). 공유 레시피는 null
  * @param source     출처
