@@ -320,7 +320,7 @@ export function SettingContainer({
             <Link href={ABOUT_US_HREF} className={styles.aboutLink}>
               Remake about us
             </Link>
-            <p className={styles.version}>v{env.appVersion}</p>
+            <p>version {env.appVersion}</p>
           </div>
         </div>
       </main>
