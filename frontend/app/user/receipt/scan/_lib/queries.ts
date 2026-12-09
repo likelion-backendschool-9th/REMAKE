@@ -3,12 +3,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { cartKeys } from "@/api/cart";
-import { api, createApiFetch, TIMEOUT_MS, unwrap } from "@/lib/api/client";
+import { api, createApiFetch, TIMEOUT_MS, unwrap } from "@/api/client";
+import { expenseKeys } from "@/api/expenses";
+import { ingredientKeys } from "@/api/ingredients";
+import { notificationKeys } from "@/api/notifications";
+import { receiptKeys } from "@/api/receipts";
 import { track } from "@/lib/events";
-import { expenseKeys } from "@/lib/queries/expenses";
-import { ingredientKeys } from "@/lib/queries/ingredients";
-import { notificationKeys } from "@/lib/queries/notifications";
-import { receiptKeys } from "@/lib/queries/receipts";
 
 import type { ReceiptCapture } from "./capture";
 import {

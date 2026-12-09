@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 
 import { useQueryClient } from "@tanstack/react-query";
 
+import { isApiError } from "@/api/errors";
 import { Spinner } from "@/components/Spinner/Spinner";
-import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";

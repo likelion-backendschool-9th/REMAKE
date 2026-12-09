@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { AltArrowDownIcon } from "@solar-icons/react/linear";
 
+import { isApiError } from "@/api/errors";
 import { Badge } from "@/components/Badge/Badge";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
@@ -17,7 +18,6 @@ import { ResultState } from "@/components/ResultState/ResultState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { TextButton } from "@/components/TextButton/TextButton";
-import { isApiError } from "@/lib/api/errors";
 import { cx } from "@/lib/cx";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";

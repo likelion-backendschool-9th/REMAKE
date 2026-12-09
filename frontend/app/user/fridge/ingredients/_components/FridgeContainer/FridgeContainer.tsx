@@ -5,6 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { AddIcon } from "@solar-icons/react/linear";
 
+import { isApiError } from "@/api/client";
+import {
+  type FridgeIngredientItem,
+  useConsumeIngredientMutation,
+  useIngredientsQuery,
+  useIngredientSummaryQuery,
+} from "@/api/ingredients";
 import { Chip } from "@/components/Chip/Chip";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { ExpiryLabel, type ExpiryStatus } from "@/components/ExpiryLabel/ExpiryLabel";
@@ -16,7 +23,6 @@ import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { Snackbar, SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
-import { isApiError } from "@/lib/api/client";
 import {
   COOK_FEEDBACK_QUERY_KEY,
   parseCookFeedbackRecipeId,
@@ -37,12 +43,6 @@ import {
   STORAGES,
 } from "@/lib/ingredients";
 import { pushForward } from "@/lib/nav-transition";
-import {
-  type FridgeIngredientItem,
-  useConsumeIngredientMutation,
-  useIngredientsQuery,
-  useIngredientSummaryQuery,
-} from "@/lib/queries/ingredients";
 
 import { TabScreenHeader } from "../../../../_components/TabScreenHeader/TabScreenHeader";
 import {

@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
-import { api, unwrap } from "@/lib/api/client";
+import { api, unwrap } from "@/api/client";
 import { formatMonthDay, formatNumber } from "@/lib/format";
 
 import type { MetricsTab } from "../../_lib/admin-menu";

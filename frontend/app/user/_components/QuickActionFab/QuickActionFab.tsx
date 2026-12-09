@@ -14,12 +14,12 @@ import {
   ScannerIcon,
 } from "@solar-icons/react/outline";
 
+import { useUsageQuotasQuery } from "@/api/usage-quotas";
 import { useLiquidGlass } from "@/components/LiquidGlass/useLiquidGlass";
 import { showFlashToast } from "@/lib/flash-toast";
 import { reloadOnImportError } from "@/lib/lazy-import";
 import type { GlassEffect } from "@/lib/liquid-glass";
 import { MAIN_TABS } from "@/lib/navigation";
-import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
 import {
   customRecipeEntryPath,

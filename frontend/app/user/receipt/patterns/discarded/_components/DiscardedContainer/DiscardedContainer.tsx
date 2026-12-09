@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { useDiscardedItemsQuery } from "@/api/expenses";
 import { Button } from "@/components/Button/Button";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { GroupHeader } from "@/components/GroupHeader/GroupHeader";
@@ -15,7 +16,6 @@ import { todayInKst } from "@/lib/dayjs";
 import { getErrorMessage } from "@/lib/error-messages";
 import { formatMonthDay, formatWon } from "@/lib/format";
 import { getIngredientImage } from "@/lib/ingredients";
-import { useDiscardedItemsQuery } from "@/lib/queries/expenses";
 
 import { type DiscardedMonth, patternMonths } from "../../../_lib/patterns";
 

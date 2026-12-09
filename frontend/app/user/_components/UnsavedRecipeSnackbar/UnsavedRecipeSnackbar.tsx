@@ -4,12 +4,12 @@ import { useEffect } from "react";
 
 import { useQueryClient } from "@tanstack/react-query";
 
+import { useSaveRecipeMutation, waitForRecipeSaveSettled } from "@/api/recipes";
 import { Snackbar, SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { trackErrorShown } from "@/lib/events";
-import { useSaveRecipeMutation, waitForRecipeSaveSettled } from "@/lib/queries/recipes";
 
 import {
   markUnsavedRecipeNoticed,

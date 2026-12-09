@@ -1,8 +1,8 @@
 // 레시피 메인(p4.1) 값. API 49(금주의 레시피 TOP 3)·API 33(저장한 레시피) 응답 모양을 따른다.
 // 순위·재료 요약은 서버가 정해 준다. 저장 목록 아래 "공유한 글" 보기는 내 공유 글 목록(GET /user/shared-recipes/mine)을 쓴다.
 
+import type { MySharedRecipeItem } from "@/api/shared-recipes";
 import type { ClientEventProperties } from "@/lib/events";
-import type { MySharedRecipeItem } from "@/lib/queries/shared-recipes";
 
 import type { SavedRecipeList } from "../../_lib/saved-recipe-list";
 

@@ -1,4 +1,4 @@
-/* 피그마 a3 탭 줄: 탭 간격 4, 아래 선 1px. 탭은 밑줄 탭(components/Tab)과 같다: 여백 위 10·옆 10, 글자-밑줄 간격 8, 밑줄 2px */
+/* 피그마 a3 탭 줄: 탭 간격 4, 아래 선 1px. 탭은 밑줄 탭(app/_components/Tab)과 같다: 여백 위 10·옆 10, 글자-밑줄 간격 8, 밑줄 2px */
 .tabs {
   border-bottom: 1px solid var(--color-border-default);
 }

@@ -2,8 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { api, unwrap } from "@/lib/api/client";
-import type { components } from "@/lib/api/schema";
+import { api, unwrap } from "@/api/client";
+import type { components } from "@/api/schema";
 
 import type { RewardHistory, WeeklyReward, WeeklyRewardTop } from "./weekly-rewards";
 

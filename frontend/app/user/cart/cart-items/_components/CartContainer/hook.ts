@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { type CartItemsData, cartKeys } from "@/api/cart";
+import { isApiError } from "@/api/client";
+import { ingredientKeys } from "@/api/ingredients";
+import { notificationKeys } from "@/api/notifications";
 import { useTimedToast } from "@/hooks/useTimedToast";
-import { isApiError } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
-import { ingredientKeys } from "@/lib/queries/ingredients";
-import { notificationKeys } from "@/lib/queries/notifications";
 
 import { type CartGroup, type CartItem, groupCartItems } from "../../_lib/cart";
 import { deleteCartItems, fetchCartItems, moveCartItemsToFridge } from "./api";

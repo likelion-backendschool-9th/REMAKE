@@ -3,6 +3,7 @@
 import { useContext, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { useIngredientImageResolver, useIngredientUnitResolver } from "@/api/ingredients";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import {
@@ -13,7 +14,6 @@ import {
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { EMPTY_DRAFT, type IngredientDraft, isDraftComplete } from "@/lib/ingredient-form";
 import { replaceBack } from "@/lib/nav-transition";
-import { useIngredientImageResolver, useIngredientUnitResolver } from "@/lib/queries/ingredients";
 
 import { draftToScanItem, RECEIPT_TEXT_SHEET_COPY, SCAN_RESULT_PATH } from "../../../../_lib/scan";
 import { ReceiptScanContext } from "../../../../_lib/scan-state";

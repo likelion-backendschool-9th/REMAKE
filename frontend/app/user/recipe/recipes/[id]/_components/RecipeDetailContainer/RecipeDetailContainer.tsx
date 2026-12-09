@@ -8,6 +8,9 @@ import { MenuDotsVerticalIcon } from "@solar-icons/react/bold";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { CART_REMOVED_TOAST } from "@/api/cart";
+import { isApiError } from "@/api/errors";
+import { useProfileQuery } from "@/api/profile";
+import { recipeKeys, useRecipeDetailQuery, useUnsaveRecipeMutation } from "@/api/recipes";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { IconButton } from "@/components/IconButton/IconButton";
@@ -17,14 +20,11 @@ import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
-import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { type ClientEventProperties, track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
 import { reloadOnImportError } from "@/lib/lazy-import";
 import { pushBack, pushForward, replaceBack } from "@/lib/nav-transition";
-import { useProfileQuery } from "@/lib/queries/profile";
-import { recipeKeys, useRecipeDetailQuery, useUnsaveRecipeMutation } from "@/lib/queries/recipes";
 import { isRecipeShareCoachEligible } from "@/lib/recipe-share-coach-mark";
 
 import { ReadingIndicator } from "../../../../_components/ReadingIndicator/ReadingIndicator";

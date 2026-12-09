@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 
 import { useQueryClient } from "@tanstack/react-query";
 
+import { isApiError } from "@/api/client";
+import { invalidateReceiptLists, useDeleteReceiptMutation, useReceiptQuery } from "@/api/receipts";
 import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
@@ -15,17 +17,11 @@ import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
-import { isApiError } from "@/lib/api/client";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { formatWon } from "@/lib/format";
 import { formatAmount, getIngredientImage, getStorage } from "@/lib/ingredients";
 import { replaceBack } from "@/lib/nav-transition";
-import {
-  invalidateReceiptLists,
-  useDeleteReceiptMutation,
-  useReceiptQuery,
-} from "@/lib/queries/receipts";
 
 import { StoreBadge } from "../../../../_components/StoreBadge/StoreBadge";
 import { formatPurchaseDate, type ReceiptDetail, toReceiptDetail } from "../../../_lib/receipts";

@@ -5,6 +5,11 @@ import { useRouter } from "next/navigation";
 
 import { useQueryClient } from "@tanstack/react-query";
 
+import {
+  fetchIngredientCategories,
+  ingredientKeys,
+  useFreshIngredientUnitResolver,
+} from "@/api/ingredients";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
@@ -12,11 +17,6 @@ import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
 import { UNIT_CHANGED_REENTER_MESSAGE } from "@/lib/ingredient-form";
 import { pushForward, replaceBack } from "@/lib/nav-transition";
-import {
-  fetchIngredientCategories,
-  ingredientKeys,
-  useFreshIngredientUnitResolver,
-} from "@/lib/queries/ingredients";
 
 import { type ReceiptCapture, useScanCapture } from "../../_lib/capture";
 import { useReceiptRegistrationMutation, useReceiptScanMutation } from "../../_lib/queries";

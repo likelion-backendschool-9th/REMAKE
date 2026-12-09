@@ -3,6 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { useIngredientsQuery } from "@/api/ingredients";
+import {
+  useExcludedIngredientsQuery,
+  useProfileQuery,
+  useUpdateProfileMutation,
+} from "@/api/profile";
+import { type GenerateRecipeVariables, useGenerateRecipeMutation } from "@/api/recipes";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { InfoBox } from "@/components/InfoBox/InfoBox";
@@ -20,13 +27,6 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { formatDDay } from "@/lib/format";
 import { replaceTab, TRANSITION_FORWARD } from "@/lib/nav-transition";
-import { useIngredientsQuery } from "@/lib/queries/ingredients";
-import {
-  useExcludedIngredientsQuery,
-  useProfileQuery,
-  useUpdateProfileMutation,
-} from "@/lib/queries/profile";
-import { type GenerateRecipeVariables, useGenerateRecipeMutation } from "@/lib/queries/recipes";
 
 import { RecipeGenerationStatus } from "../../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
 import { markRecipeQuotaNotice, recipeResultPath } from "../../../../_lib/recipe-generation";

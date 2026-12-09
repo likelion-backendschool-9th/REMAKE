@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { useCompleteOnboardingMutation } from "@/api/profile";
 import { Button } from "@/components/Button/Button";
 import type { AllergenCode } from "@/lib/allergens";
 import { HOME_PATH, ONBOARDING_PATH } from "@/lib/auth/login-redirect";
@@ -12,7 +13,6 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
 import { replaceTab } from "@/lib/nav-transition";
-import { useCompleteOnboardingMutation } from "@/lib/queries/profile";
 
 import {
   AllergenSelector,

@@ -1,5 +1,5 @@
 import type { CartItemsData } from "@/api/cart";
-import { api, unwrap } from "@/lib/api/client";
+import { api, unwrap } from "@/api/client";
 
 // 장바구니 화면(CartContainer)이 보내는 요청. React를 쓰지 않는 순수 함수만 둔다.
 // 수량 변경(API 46)은 서버에만 남고 화면에서는 쓰지 않는다(#513).

@@ -5,6 +5,15 @@ import { useRouter } from "next/navigation";
 
 import { TrashBinTrashIcon } from "@solar-icons/react/linear";
 
+import { isApiError } from "@/api/client";
+import {
+  fetchIngredientDetail,
+  useDeleteIngredientMutation,
+  useFreshIngredientUnitResolver,
+  useIngredientQuery,
+  useIngredientUnitResolver,
+  useUpdateIngredientMutation,
+} from "@/api/ingredients";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
@@ -17,7 +26,6 @@ import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
-import { isApiError } from "@/lib/api/client";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import {
@@ -32,14 +40,6 @@ import {
 } from "@/lib/ingredient-form";
 import { getIngredientImage } from "@/lib/ingredients";
 import { replaceBack } from "@/lib/nav-transition";
-import {
-  fetchIngredientDetail,
-  useDeleteIngredientMutation,
-  useFreshIngredientUnitResolver,
-  useIngredientQuery,
-  useIngredientUnitResolver,
-  useUpdateIngredientMutation,
-} from "@/lib/queries/ingredients";
 
 import { useUnitRecheck } from "../../../../_hooks/useUnitRecheck";
 import {

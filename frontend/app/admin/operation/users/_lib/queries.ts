@@ -3,9 +3,9 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api, unwrap } from "@/lib/api/client";
-import { FIRST_PAGE, flattenPages, getNextPageParam, PAGE_SIZE } from "@/lib/api/paging";
-import type { components } from "@/lib/api/schema";
+import { api, unwrap } from "@/api/client";
+import { FIRST_PAGE, flattenPages, getNextPageParam, PAGE_SIZE } from "@/api/paging";
+import type { components } from "@/api/schema";
 
 import type { AdminUser, CurrentSanction, UserFilter, UserSanction } from "./users";
 

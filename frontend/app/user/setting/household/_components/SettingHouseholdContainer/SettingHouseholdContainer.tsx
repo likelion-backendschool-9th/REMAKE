@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 
+import { useUpdateProfileMutation } from "@/api/profile";
 import { Button } from "@/components/Button/Button";
 import { useResetOnHide } from "@/hooks/useResetOnHide";
 import { getErrorMessage } from "@/lib/error-messages";
@@ -12,7 +13,6 @@ import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
 import { replaceBack } from "@/lib/nav-transition";
 import { SETTINGS_HREF } from "@/lib/navigation";
-import { useUpdateProfileMutation } from "@/lib/queries/profile";
 
 import { HouseholdSizeField } from "../../../../_components/HouseholdSizeField/HouseholdSizeField";
 import { QuestionLayout } from "../../../../_components/QuestionLayout/QuestionLayout";

@@ -4,6 +4,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { CART_REMOVED_TOAST } from "@/api/cart";
+import { isApiError } from "@/api/errors";
+import { useProfileQuery } from "@/api/profile";
+import {
+  getRecipeMode,
+  useRecipeDetailQuery,
+  useRegenerateRecipeMutation,
+  useSaveRecipeMutation,
+  useUnsaveRecipeMutation,
+} from "@/api/recipes";
+import { useUsageQuotasQuery } from "@/api/usage-quotas";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
@@ -14,20 +24,10 @@ import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
-import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
 import { pushBack, pushForward } from "@/lib/nav-transition";
-import { useProfileQuery } from "@/lib/queries/profile";
-import {
-  getRecipeMode,
-  useRecipeDetailQuery,
-  useRegenerateRecipeMutation,
-  useSaveRecipeMutation,
-  useUnsaveRecipeMutation,
-} from "@/lib/queries/recipes";
-import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
 import { RecipeGenerationStatus } from "../../../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";
 import {

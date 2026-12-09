@@ -7,6 +7,9 @@ import Link from "next/link";
 import { ArrowRightIcon } from "@solar-icons/react/linear";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 
+import { useSavedRecipesInfiniteQuery } from "@/api/recipes";
+import { type MySharedRecipeSort, useMySharedRecipesQuery } from "@/api/shared-recipes";
+import { useUsageQuotasQuery } from "@/api/usage-quotas";
 import { useLiquidGlass } from "@/components/LiquidGlass/useLiquidGlass";
 import { SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
 import { Toast } from "@/components/Toast/Toast";
@@ -15,9 +18,6 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import type { GlassEffect } from "@/lib/liquid-glass";
 import { TRANSITION_FORWARD } from "@/lib/nav-transition";
-import { useSavedRecipesInfiniteQuery } from "@/lib/queries/recipes";
-import { type MySharedRecipeSort, useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
-import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
 import { QuickRecipeConfirmModal } from "../../../../_components/QuickRecipeConfirmModal/QuickRecipeConfirmModal";
 import { RecipeGenerationStatus } from "../../../../_components/RecipeGenerationStatus/RecipeGenerationStatus";

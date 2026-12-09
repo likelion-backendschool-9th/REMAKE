@@ -6,6 +6,7 @@ import Link from "next/link";
 
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 
+import { useSharedRankingQuery } from "@/api/shared-recipes";
 import { Dropdown } from "@/components/Dropdown/Dropdown";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
@@ -21,7 +22,6 @@ import { dayjs } from "@/lib/dayjs";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { TRANSITION_FORWARD } from "@/lib/nav-transition";
-import { useSharedRankingQuery } from "@/lib/queries/shared-recipes";
 
 import { IngredientSummary } from "../../../_components/IngredientSummary/IngredientSummary";
 import { RECIPE_HOME_PATH, sharedRecipePath } from "../../../_lib/recipe";

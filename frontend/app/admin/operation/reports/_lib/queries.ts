@@ -3,8 +3,8 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api, isApiError, unwrap } from "@/lib/api/client";
-import type { components } from "@/lib/api/schema";
+import { api, isApiError, unwrap } from "@/api/client";
+import type { components } from "@/api/schema";
 import { formatCookingTime, formatMonthDay, formatServings } from "@/lib/format";
 import { formatUnitAmount } from "@/lib/ingredients";
 

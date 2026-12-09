@@ -4,7 +4,7 @@ import { type CSSProperties, useEffect } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 
-import { api, createApiFetch, isApiError, TIMEOUT_MS, unwrap } from "@/lib/api/client";
+import { api, createApiFetch, isApiError, TIMEOUT_MS, unwrap } from "@/api/client";
 import { HOME_PATH, LOGIN_PATH, loginUrl, ONBOARDING_PATH } from "@/lib/auth/login-redirect";
 import { clearSessionBestEffort } from "@/lib/auth/logout";
 import { setOnboardedLogin } from "@/lib/auth/onboarded-login";

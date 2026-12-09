@@ -4,6 +4,9 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { mealPlanKeys } from "@/api/meal-plans";
+import { MEAL_PLAN_WATCH_INTERVAL_MS, notificationSummaryOptions } from "@/api/notifications";
+import { usageQuotaKeys } from "@/api/usage-quotas";
 import { showFlashToast } from "@/lib/flash-toast";
 import {
   getMealPlanWatch,
@@ -11,12 +14,6 @@ import {
   stopMealPlanWatch,
   subscribeMealPlanWatch,
 } from "@/lib/meal-plan-generation-watch";
-import { mealPlanKeys } from "@/lib/queries/meal-plans";
-import {
-  MEAL_PLAN_WATCH_INTERVAL_MS,
-  notificationSummaryOptions,
-} from "@/lib/queries/notifications";
-import { usageQuotaKeys } from "@/lib/queries/usage-quotas";
 
 type Summary = {
   latestId?: number | null;

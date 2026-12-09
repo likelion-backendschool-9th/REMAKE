@@ -3,10 +3,10 @@
 
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api, createApiFetch, TIMEOUT_MS, unwrap } from "@/lib/api/client";
-import type { components } from "@/lib/api/schema";
-import { profileKeys } from "@/lib/queries/profile";
-import { usageQuotaKeys } from "@/lib/queries/usage-quotas";
+import { api, createApiFetch, TIMEOUT_MS, unwrap } from "@/api/client";
+import { profileKeys } from "@/api/profile";
+import type { components } from "@/api/schema";
+import { usageQuotaKeys } from "@/api/usage-quotas";
 
 import type { Subscription } from "./subscription";
 

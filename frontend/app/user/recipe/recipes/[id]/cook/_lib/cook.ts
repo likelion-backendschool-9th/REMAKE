@@ -2,13 +2,13 @@
 // 레시피 재료와 같은 이름의 내 냉장고 재료(환산 가능한 행 우선, 여럿이면 소비기한 급한 것)를 서버가 짝지어 주며,
 // 계량 환산표(#610)로 부피↔무게를 근사 환산한 양은 approximate=true로 내려온다.
 
+import type { CookPreviewData } from "@/api/recipes";
 import {
   type CategoryCode,
   formatAmount,
   type FridgeUnit,
   getCategoryImage,
 } from "@/lib/ingredients";
-import type { CookPreviewData } from "@/lib/queries/recipes";
 
 /** 차감할 재료 한 줄. amount·unit은 냉장고 단위로 바꾼 레시피 양(남은 양까지). 바꿀 수 없으면 amount null(사용자가 정함) */
 export type CookItem = {

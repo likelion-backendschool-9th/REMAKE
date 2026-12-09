@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { useExcludedIngredientsQuery, useReplaceExcludedIngredientsMutation } from "@/api/profile";
 import { Button } from "@/components/Button/Button";
 import { ResultState } from "@/components/ResultState/ResultState";
 import { useResetOnHide } from "@/hooks/useResetOnHide";
@@ -12,10 +13,6 @@ import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
 import { replaceBack } from "@/lib/nav-transition";
 import { SETTINGS_HREF } from "@/lib/navigation";
-import {
-  useExcludedIngredientsQuery,
-  useReplaceExcludedIngredientsMutation,
-} from "@/lib/queries/profile";
 
 import {
   AllergenSelector,

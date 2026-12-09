@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 
 import { useQueryClient } from "@tanstack/react-query";
 
+import { isApiError } from "@/api/errors";
 import { Button } from "@/components/Button/Button";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
 import { TOAST_VISIBLE_MS, useTimedToast } from "@/hooks/useTimedToast";
-import { isApiError } from "@/lib/api/errors";
 import {
   ACCOUNT_DELETED_MESSAGE,
   deleteAccount,

@@ -6,6 +6,7 @@ import Link from "next/link";
 
 import { AltArrowDownIcon } from "@solar-icons/react/linear";
 
+import { useReceiptMonthQuery } from "@/api/receipts";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { useLiquidGlass } from "@/components/LiquidGlass/useLiquidGlass";
 import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
@@ -17,7 +18,6 @@ import { track } from "@/lib/events";
 import { formatDateRange, formatNumber, formatWon } from "@/lib/format";
 import type { GlassEffect } from "@/lib/liquid-glass";
 import { TRANSITION_FORWARD } from "@/lib/nav-transition";
-import { useReceiptMonthQuery } from "@/lib/queries/receipts";
 
 import { TabScreenHeader } from "../../../../_components/TabScreenHeader/TabScreenHeader";
 import { StoreBadge } from "../../../_components/StoreBadge/StoreBadge";

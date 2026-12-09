@@ -9,7 +9,7 @@ import styles from "./MetricsTabs.module.css";
 
 /**
  * a3 기능별 지표 탭 8개. 탭마다 주소가 달라서 화면을 옮기는 링크(nav + aria-current)로 그린다.
- * 모양은 디자인 시스템 밑줄 탭(components/Tab)과 같다
+ * 모양은 디자인 시스템 밑줄 탭(app/_components/Tab)과 같다
  */
 export function MetricsTabs({ activeTab }: { activeTab: MetricsTab }) {
   return (

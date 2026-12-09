@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 
+import { useToggleFavoriteMutation } from "@/api/recipes";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
-import { useToggleFavoriteMutation } from "@/lib/queries/recipes";
 
 import type { FavoriteTarget } from "../_lib/saved-recipe-list";
 

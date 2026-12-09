@@ -4,13 +4,13 @@ import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
+import { useWeeklyTopQuery } from "@/api/shared-recipes";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { TRANSITION_FORWARD } from "@/lib/nav-transition";
-import { useWeeklyTopQuery } from "@/lib/queries/shared-recipes";
 
 import { IngredientSummary } from "../../../_components/IngredientSummary/IngredientSummary";
 import { SHARED_RECIPES_PATH, sharedRecipePath } from "../../../_lib/recipe";

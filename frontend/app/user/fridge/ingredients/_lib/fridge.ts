@@ -1,6 +1,6 @@
 // 냉장고 화면 값. 모양은 냉장고 목록 API(domain-rules 2) 응답에서 화면이 쓰는 것만 따랐다.
 // 소비기한 상태(expiryStatus)와 문구(dDay)는 서버가 준 값을 그대로 보인다(기기 시계로 다시 계산하지 않음).
-// 실제 화면은 서버 값(lib/queries/ingredients.ts)을 이 모양으로 바꿔 쓴다. SAMPLE_INGREDIENTS는 미리보기(app/dev)에서만 쓴다.
+// 실제 화면은 서버 값(app/_api/ingredients.ts)을 이 모양으로 바꿔 쓴다. SAMPLE_INGREDIENTS는 미리보기(app/dev)에서만 쓴다.
 
 import type { ExpiryStatus } from "@/components/ExpiryLabel/ExpiryLabel";
 import type { CategoryCode, FridgeUnit, StorageCode } from "@/lib/ingredients";

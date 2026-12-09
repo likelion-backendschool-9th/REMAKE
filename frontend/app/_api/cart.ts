@@ -1,4 +1,4 @@
-import type { components } from "@/lib/api/schema";
+import type { components } from "@/api/schema";
 
 // 장바구니 공용 모듈(API 45~48).
 // 내 레시피 저장(API 34)·공유 저장(API 53)·식단 교체(API 42)·영수증 등록 등으로 장바구니 항목이 바뀔 때

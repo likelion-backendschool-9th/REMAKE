@@ -6,6 +6,7 @@ import Link from "next/link";
 
 import { ArrowLeftIcon, GalleryIcon } from "@solar-icons/react/linear";
 
+import { isApiError } from "@/api/errors";
 import { Badge } from "@/components/Badge/Badge";
 import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
@@ -13,7 +14,6 @@ import { InfoBox } from "@/components/InfoBox/InfoBox";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
-import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage } from "@/lib/error-messages";
 
 import { AdminCard } from "../../../../../_components/AdminCard/AdminCard";

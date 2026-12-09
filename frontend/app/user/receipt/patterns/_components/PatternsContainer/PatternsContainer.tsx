@@ -3,6 +3,7 @@
 import { type MouseEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
+import { useExpenseDailyItemsQuery, useExpensePatternQuery } from "@/api/expenses";
 import { Button } from "@/components/Button/Button";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
@@ -17,7 +18,6 @@ import { track } from "@/lib/events";
 import { formatFullDate, formatWon } from "@/lib/format";
 import { formatAmount, getIngredientImage, getStorage } from "@/lib/ingredients";
 import { TRANSITION_FORWARD } from "@/lib/nav-transition";
-import { useExpenseDailyItemsQuery, useExpensePatternQuery } from "@/lib/queries/expenses";
 
 import {
   CATEGORY_LEGEND,

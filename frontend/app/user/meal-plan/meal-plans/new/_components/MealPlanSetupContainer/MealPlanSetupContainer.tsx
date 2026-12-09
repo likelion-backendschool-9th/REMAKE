@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 
 import { useQueryClient } from "@tanstack/react-query";
 
+import { isApiError } from "@/api/client";
+import { useGenerateMealPlanMutation } from "@/api/meal-plans";
+import { useProfileQuery } from "@/api/profile";
+import { usageQuotaKeys, useUsageQuotasQuery } from "@/api/usage-quotas";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
@@ -20,15 +24,11 @@ import { Toast } from "@/components/Toast/Toast";
 import { type WheelOption, WheelPicker } from "@/components/WheelPicker/WheelPicker";
 import { useScreen } from "@/hooks/useScreen";
 import { useTimedToast } from "@/hooks/useTimedToast";
-import { isApiError } from "@/lib/api/client";
 import { dayjs, todayInKst } from "@/lib/dayjs";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
 import { pushBack } from "@/lib/nav-transition";
-import { useGenerateMealPlanMutation } from "@/lib/queries/meal-plans";
-import { useProfileQuery } from "@/lib/queries/profile";
-import { usageQuotaKeys, useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
 import { MealPlanQuotaNotice } from "../../../../_components/MealPlanQuotaNotice/MealPlanQuotaNotice";
 import {

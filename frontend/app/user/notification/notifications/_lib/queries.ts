@@ -6,12 +6,12 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import { api, unwrap } from "@/lib/api/client";
-import { FIRST_PAGE, flattenPages, getNextPageParam, PAGE_SIZE } from "@/lib/api/paging";
-import { type components } from "@/lib/api/schema";
+import { STALE_TIME } from "@/api/cache-policy";
+import { api, unwrap } from "@/api/client";
+import { notificationKeys, notificationSummaryOptions } from "@/api/notifications";
+import { FIRST_PAGE, flattenPages, getNextPageParam, PAGE_SIZE } from "@/api/paging";
+import { type components } from "@/api/schema";
 import { track } from "@/lib/events";
-import { STALE_TIME } from "@/lib/queries/cache-policy";
-import { notificationKeys, notificationSummaryOptions } from "@/lib/queries/notifications";
 
 import { type NotificationItem, toNotificationItem } from "./notifications";
 
@@ -19,7 +19,7 @@ type NotificationPageParam = { page: number; openedAt?: string };
 const initialPageParam: NotificationPageParam = { page: FIRST_PAGE };
 
 /**
- * 알림 목록(API 44)을 페이지 단위로 받는다(20개씩, 공용 lib/api/paging.ts). 다음 페이지는 응답의 hasNext가 true일 때만 있다.
+ * 알림 목록(API 44)을 페이지 단위로 받는다(20개씩, 공용 app/_api/paging.ts). 다음 페이지는 응답의 hasNext가 true일 때만 있다.
  * 다음 페이지는 첫 응답의 openedAt을 그대로 보내 같은 방문에 들어올 알림 범위를 유지한다.
  * 첫 페이지를 받을 때만 안 읽은 수를 조회하고(E68 unread_count) 열람 이벤트를 보낸다.
  * 화면을 열 때마다 새로 받는다(staleTime 0). 창 포커스·재연결로는 다시 받지 않는다(열람 이벤트가 화면 열림마다 한 번만 나가도록).

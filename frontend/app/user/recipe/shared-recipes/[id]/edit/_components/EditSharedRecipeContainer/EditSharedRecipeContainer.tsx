@@ -9,6 +9,7 @@ import { AddIcon } from "@solar-icons/react/linear";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
+import { useSharedRecipeQuery, useUpdateSharedRecipeMutation } from "@/api/shared-recipes";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
@@ -22,7 +23,6 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessageByCode } from "@/lib/error-messages";
 import { trackErrorShown } from "@/lib/events";
 import { replaceBack } from "@/lib/nav-transition";
-import { useSharedRecipeQuery, useUpdateSharedRecipeMutation } from "@/lib/queries/shared-recipes";
 
 import { RecipeBody } from "../../../../../_components/RecipeBody/RecipeBody";
 import type { RecipeContent } from "../../../../../_lib/recipe";

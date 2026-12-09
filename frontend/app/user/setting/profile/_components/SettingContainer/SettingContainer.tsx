@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 
 import { AltArrowRightIcon } from "@solar-icons/react/linear";
 
+import { useProfileQuery, useUpdateProfileMutation } from "@/api/profile";
+import { useSavedRecipesInfiniteQuery } from "@/api/recipes";
 import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
 import { ResultState } from "@/components/ResultState/ResultState";
@@ -29,8 +31,6 @@ import { showFlashToast } from "@/lib/flash-toast";
 import { PRIVACY_POLICY_PATH, TERMS_OF_SERVICE_PATH } from "@/lib/legal/paths";
 import { pushForward, TRANSITION_FORWARD } from "@/lib/nav-transition";
 import { ABOUT_US_HREF, MY_RECIPES_HREF, SETTINGS_HREF, SUBSCRIPTION_HREF } from "@/lib/navigation";
-import { useProfileQuery, useUpdateProfileMutation } from "@/lib/queries/profile";
-import { useSavedRecipesInfiniteQuery } from "@/lib/queries/recipes";
 
 import {
   formatExcludedCount,

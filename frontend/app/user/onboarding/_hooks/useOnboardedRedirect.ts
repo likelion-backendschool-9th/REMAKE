@@ -3,9 +3,9 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
+import { useProfileQuery } from "@/api/profile";
 import { HOME_PATH } from "@/lib/auth/login-redirect";
 import { replaceTab } from "@/lib/nav-transition";
-import { useProfileQuery } from "@/lib/queries/profile";
 
 /**
  * 이미 온보딩을 마친 회원이 온보딩 주소로 들어오면 냉장고로 바로 보낸다(#443, 온보딩은 첫 로그인에만).

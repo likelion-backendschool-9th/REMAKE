@@ -6,6 +6,16 @@ import { useRouter } from "next/navigation";
 
 import { AddIcon, AltArrowDownIcon } from "@solar-icons/react/linear";
 
+import { isApiError } from "@/api/errors";
+import {
+  useDeleteMealSlotMutation,
+  useMealPlanCalendarQueries,
+  useMealPlanCalendarQuery,
+  useMealPlanDayQuery,
+  useReplaceMealSlotMutation,
+} from "@/api/meal-plans";
+import { useProfileQuery } from "@/api/profile";
+import { useUsageQuotasQuery } from "@/api/usage-quotas";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { BottomSheet } from "@/components/BottomSheet/BottomSheet";
 import { Button } from "@/components/Button/Button";
@@ -21,21 +31,11 @@ import { Toast } from "@/components/Toast/Toast";
 import { type WheelOption, WheelPicker } from "@/components/WheelPicker/WheelPicker";
 import { useIsClient } from "@/hooks/useIsClient";
 import { useTimedToast } from "@/hooks/useTimedToast";
-import { isApiError } from "@/lib/api/errors";
 import { dayjs, todayInKst } from "@/lib/dayjs";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { pushForward } from "@/lib/nav-transition";
 import { SUBSCRIPTION_HREF } from "@/lib/navigation";
-import {
-  useDeleteMealSlotMutation,
-  useMealPlanCalendarQueries,
-  useMealPlanCalendarQuery,
-  useMealPlanDayQuery,
-  useReplaceMealSlotMutation,
-} from "@/lib/queries/meal-plans";
-import { useProfileQuery } from "@/lib/queries/profile";
-import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
 import { TabScreenHeader } from "../../../../_components/TabScreenHeader/TabScreenHeader";
 import { MealPlanQuotaNotice } from "../../../_components/MealPlanQuotaNotice/MealPlanQuotaNotice";

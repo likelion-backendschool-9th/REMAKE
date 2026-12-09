@@ -4,10 +4,10 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { useQueryClient } from "@tanstack/react-query";
 
+import { isApiError } from "@/api/client";
+import { profileKeys, useProfileQuery } from "@/api/profile";
 import { ResultState } from "@/components/ResultState/ResultState";
 import { SmallButton } from "@/components/SmallButton/SmallButton";
-import { isApiError } from "@/lib/api/client";
-import { profileKeys, useProfileQuery } from "@/lib/queries/profile";
 
 import { DEFAULT_ADMIN_PERIOD } from "../../_lib/period";
 import { useAdminDashboardQuery } from "../../monitoring/_lib/queries";

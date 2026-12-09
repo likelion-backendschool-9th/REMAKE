@@ -8,6 +8,12 @@ import { HeartIcon, MenuDotsVerticalIcon } from "@solar-icons/react/bold";
 import { FlagIcon } from "@solar-icons/react/outline";
 
 import { CART_REMOVED_TOAST } from "@/api/cart";
+import {
+  useDeleteSharedRecipeMutation,
+  useReportSharedRecipeMutation,
+  useSharedRecipeQuery,
+  useSharedRecipeSaveMutation,
+} from "@/api/shared-recipes";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { ConfirmModal } from "@/components/ConfirmModal/ConfirmModal";
@@ -23,12 +29,6 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessageByCode } from "@/lib/error-messages";
 import { type ClientEventProperties, track, trackErrorShown } from "@/lib/events";
 import { replaceBack, replaceTab } from "@/lib/nav-transition";
-import {
-  useDeleteSharedRecipeMutation,
-  useReportSharedRecipeMutation,
-  useSharedRecipeQuery,
-  useSharedRecipeSaveMutation,
-} from "@/lib/queries/shared-recipes";
 
 import { RecipeBody } from "../../../../_components/RecipeBody/RecipeBody";
 import { SHARED_RECIPES_PATH, sharedRecipeEditPath } from "../../../../_lib/recipe";

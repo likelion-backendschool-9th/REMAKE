@@ -14,6 +14,8 @@ import Link from "next/link";
 
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 
+import { useSavedRecipesInfiniteQuery } from "@/api/recipes";
+import { useMySharedRecipesQuery } from "@/api/shared-recipes";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { LoadMore } from "@/components/LoadMore/LoadMore";
@@ -27,8 +29,6 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { TRANSITION_FORWARD } from "@/lib/nav-transition";
-import { useSavedRecipesInfiniteQuery } from "@/lib/queries/recipes";
-import { useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
 
 import { recipeResultPath } from "../../../../_lib/recipe-generation";
 import { IngredientSummary } from "../../../_components/IngredientSummary/IngredientSummary";
