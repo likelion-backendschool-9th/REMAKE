@@ -4,7 +4,7 @@
 import type { ExpiryStatus } from "@/components/ExpiryLabel/ExpiryLabel";
 import type { TextSheetCopyByKind } from "@/components/IngredientTextSheet/IngredientTextSheet";
 import type { components } from "@/lib/api/schema";
-import { dayjs } from "@/lib/dayjs";
+import { dayjs, isDateOnly } from "@/lib/dayjs";
 import type { IngredientDetail, IngredientDraft, UnitSource } from "@/lib/ingredient-form";
 import type { CategoryCode, FridgeUnit, StorageCode } from "@/lib/ingredients";
 
@@ -35,8 +35,8 @@ export type ScanItem = {
   unitSource?: UnitSource;
   /** 원. 사용자가 지우면 null(재료 가격은 선택 항목) */
   price: number | null;
-  /** 카테고리 기본 보관 기간으로 추정한 소비기한 "2026-11-26" */
-  expirationDate: string;
+  /** 카테고리 기본 보관 기간으로 추정한 소비기한. 응답이 누락·비정상이면 null로 두고 확인받는다 */
+  expirationDate: string | null;
 };
 
 export type ScanResult = {
@@ -56,8 +56,9 @@ export type ScanResult = {
 
 /** 최신 API 20 계약. 생성 스키마에 아직 없는 #173 필드는 여기서 보완한다. */
 export type ReceiptScanResponse = Omit<components["schemas"]["ScanResponse"], "items"> & {
-  items: (components["schemas"]["ScanItem"] &
-    Pick<ScanItem, "packageUnit" | "unitsPerPackage" | "requiresQuantityConfirmation">)[];
+  items: (Omit<components["schemas"]["ScanItem"], "expirationDate"> & {
+    expirationDate?: string | null;
+  } & Pick<ScanItem, "packageUnit" | "unitsPerPackage" | "requiresQuantityConfirmation">)[];
 };
 
 /** 선택 필드를 화면 값으로 정규화하고 포장 관측값을 유지한다. */
@@ -73,6 +74,7 @@ export function scanResponseToResult(response: ReceiptScanResponse): ScanResult 
     items: response.items.map((item) => ({
       ...item,
       amount: item.amount ?? null,
+      expirationDate: isDateOnly(item.expirationDate) ? item.expirationDate : null,
       requiresQuantityConfirmation:
         item.requiresQuantityConfirmation === true || item.amount == null,
       ...(item.amount != null && { confirmedUnit: item.unit }),
@@ -93,7 +95,7 @@ export function toReceiptPayload(result: ScanResult) {
     !result.storeName?.trim() ||
     !result.purchasedOn ||
     result.items.length === 0 ||
-    result.items.some(needsQuantityConfirmation)
+    result.items.some((item) => needsQuantityConfirmation(item) || !isDateOnly(item.expirationDate))
   )
     return null;
   return {
@@ -113,7 +115,8 @@ export function toReceiptPayload(result: ScanResult) {
       ...(item.unitsPerPackage != null && { unitsPerPackage: item.unitsPerPackage }),
       ...(item.volume != null && { volume: item.volume }),
       ...(item.price != null && { price: item.price }),
-      expirationDate: item.expirationDate,
+      // 위에서 날짜 유효성을 확인한 품목만 등록한다.
+      expirationDate: item.expirationDate!,
     })),
   };
 }
@@ -208,7 +211,14 @@ export function toPurchaseInput(purchasedOn: string | null, purchasedTime: strin
 /** 다 채운 입력 값 → OCR 품목. 필수 값이 비면 null(버튼이 꺼져 있어 보통 오지 않음) */
 export function draftToScanItem(draft: IngredientDraft): ScanItem | null {
   const { name, categoryCode, storage, expirationDate, unit, unitSource, amount, price } = draft;
-  if (!name.trim() || !categoryCode || !storage || !expirationDate || !unit || amount <= 0)
+  if (
+    !name.trim() ||
+    !categoryCode ||
+    !storage ||
+    !isDateOnly(expirationDate) ||
+    !unit ||
+    amount <= 0
+  )
     return null;
   return {
     name: name.trim(),
@@ -248,9 +258,11 @@ export const RESULT_NOTICE =
  * 이 화면에서만 계산한다(11/25 결정, blueprint §10 예외). 오늘은 서버와 같게 KST 날짜(lib/dayjs todayInKst)를 넘긴다.
  */
 export function getExpiry(
-  expirationDate: string,
+  expirationDate: string | null | undefined,
   today: string,
 ): { status: ExpiryStatus; text: string } {
+  if (!isDateOnly(expirationDate) || !isDateOnly(today))
+    return { status: "DANGER", text: "소비기한 확인 필요" };
   const days = dayjs(expirationDate).diff(dayjs(today), "day");
   if (days < 0) return { status: "DANGER", text: `폐기-${-days}` };
   if (days === 0) return { status: "DANGER", text: "D-DAY" };
