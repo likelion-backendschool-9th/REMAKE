@@ -1,35 +1,28 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId } from "react";
 
 import { BottomSheet } from "@/components/BottomSheet/BottomSheet";
 import { Button } from "@/components/Button/Button";
 import { OptionItem } from "@/components/OptionItem/OptionItem";
+
+import { type SelectSheetOptions, useSelectSheet } from "./hook";
 
 import styles from "./selectSheet.module.css";
 
 /** disabled: 지금 고를 수 없는 항목(예: 이번 주에 이미 공유한 레시피의 "공유하기") */
 type Option<T extends string> = { value: T; label: string; disabled?: boolean };
 
-type SelectSheetProps<T extends string> = {
-  isOpen: boolean;
+type SelectSheetProps<T extends string> = SelectSheetOptions<T> & {
   onClose: () => void;
   title: string;
   truncateTitle?: boolean;
   options: readonly Option<T>[];
-  /** 열 때 미리 골라 둘 값. 단일 선택이면 0~1개 */
-  defaultValues: readonly T[];
-  /** 확인을 누르면 고른 값을 넘긴다. 시트는 닫지 않으므로 쓰는 화면에서 닫는다. */
-  onConfirm: (values: T[]) => void;
-  /** 피그마 종류: 단일=라디오, 복수=체크박스 */
-  multiple?: boolean;
   /** 피그마 종류=위험(신고 시트). 위험이면 아무것도 안 골라도 버튼이 빨간색 그대로다(누르면 아무 일 없음) */
   tone?: "primary" | "danger";
   confirmLabel?: string;
   /** 항목 아래 안내 문구 */
   notice?: string;
-  /** 서버 요청 중 선택과 중복 제출을 막는다 */
-  disabled?: boolean;
 };
 
 /**
@@ -38,37 +31,20 @@ type SelectSheetProps<T extends string> = {
  * 확인 버튼은 시트 아래에 고정하고 항목 목록만 스크롤한다(BottomSheet footer).
  */
 export function SelectSheet<T extends string>({
-  isOpen,
   onClose,
   title,
   truncateTitle = false,
   options,
-  defaultValues,
-  onConfirm,
-  multiple = false,
   tone = "primary",
   confirmLabel = "확인",
   notice,
-  disabled = false,
+  ...sheetOptions
 }: SelectSheetProps<T>) {
-  const [selected, setSelected] = useState<T[]>(() => [...defaultValues]);
-  // 열 때마다 고른 값을 처음 상태(defaultValues)로 되돌린다. 열림이 바뀐 렌더에서 바로 맞춘다
-  const [wasOpen, setWasOpen] = useState(isOpen);
-  if (isOpen !== wasOpen) {
-    setWasOpen(isOpen);
-    if (isOpen) setSelected([...defaultValues]);
-  }
+  const { isOpen, multiple = false, disabled = false } = sheetOptions;
   const name = useId();
-  const isEmpty = selected.length === 0;
+  const { selected, isEmpty, toggle, confirm } = useSelectSheet(sheetOptions);
   // 피그마 신고 시트(위험)는 아무것도 안 골라도 버튼이 빨갛다. 누를 수 없다는 건 aria-disabled로만 알린다
   const keepsColorWhenEmpty = tone === "danger";
-
-  const toggle = (value: T) => {
-    setSelected((prev) => {
-      if (!multiple) return [value];
-      return prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value];
-    });
-  };
 
   return (
     <BottomSheet
@@ -81,9 +57,7 @@ export function SelectSheet<T extends string>({
           tone={tone}
           disabled={disabled || (isEmpty && !keepsColorWhenEmpty)}
           aria-disabled={(isEmpty && keepsColorWhenEmpty) || undefined}
-          onClick={() => {
-            if (!disabled && !isEmpty) onConfirm(selected);
-          }}
+          onClick={confirm}
         >
           {confirmLabel}
         </Button>

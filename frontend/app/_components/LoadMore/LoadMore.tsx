@@ -1,33 +1,17 @@
 "use client";
 
-import { useCallback, useState } from "react";
-
 import { Spinner } from "@/components/Spinner/Spinner";
 import { TextButton } from "@/components/TextButton/TextButton";
-import { useInfiniteScroll } from "@/hooks/useInfiniteScroll";
 import { cx } from "@/lib/cx";
 
-import { usePullToLoad } from "./usePullToLoad";
+import { type LoadMoreOptions, useLoadMore } from "./hook";
 
 import styles from "./loadMore.module.css";
 
-/** useInfiniteQuery 결과 중 LoadMore가 쓰는 값. 쿼리 결과를 그대로 넘기면 된다 */
-type InfiniteQueryLike = {
-  hasNextPage: boolean;
-  isFetchingNextPage: boolean;
-  /** 다음 페이지를 받다가 실패했는지(첫 페이지 실패는 화면이 따로 처리한다) */
-  isFetchNextPageError: boolean;
-  fetchNextPage: () => Promise<unknown>;
-};
-
-type LoadMoreProps = {
-  /** useInfiniteQuery 결과. 예: <LoadMore query={query} /> */
-  query: InfiniteQueryLike;
+type LoadMoreProps = LoadMoreOptions & {
   /** 다음 페이지를 못 받았을 때 문구 */
   errorMessage?: string;
   className?: string;
-  /** false면 자동 조회 대신 더 보기 버튼을 표시한다. */
-  automatic?: boolean;
 };
 
 /**
@@ -37,38 +21,19 @@ type LoadMoreProps = {
  * - 마지막 페이지면: 아무것도 그리지 않는다
  * - 목록 끝에서 손가락으로 더 당기면(터치, automatic일 때) 화면이 고무줄처럼 따라 올라오고 스피너가 커지며 나타난다.
  *   손을 떼면 튕기며 돌아오고, 충분히 당겼으면 다음 페이지를 받는다(실패했던 페이지면 다시 받는다).
- *   문서가 스크롤되지 않으면(어드민 OverlayScroll) 당기지 않는다. usePullToLoad
+ *   문서가 스크롤되지 않으면(어드민 OverlayScroll) 당기지 않는다. hook.ts의 usePullToLoad
  * - 받기 시작하면 스피너가 살짝 튀어 오르듯 나타난다. 움직임 줄이기 설정이면 당기기·튀어 오르기 모두 없다
  * 화면 쪽은 useInfiniteQuery에 app/_api/paging.ts의 FIRST_PAGE·getNextPageParam·flattenPages(select)를 쓰고, 이 컴포넌트에 결과를 넘긴다.
  */
 export function LoadMore({
-  query,
   errorMessage = "목록을 더 불러오지 못했어요",
   className,
-  automatic = true,
+  ...options
 }: LoadMoreProps) {
-  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
-  const sentinelRef = useInfiniteScroll({
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-    disabled: !automatic || isFetchNextPageError,
-  });
-  const [node, setNode] = useState<HTMLDivElement | null>(null);
-  const rootRef = useCallback(
-    (element: HTMLDivElement | null) => {
-      sentinelRef(element);
-      setNode(element);
-    },
-    [sentinelRef],
-  );
-  usePullToLoad({
-    node,
-    enabled: automatic && hasNextPage,
-    onPull: () => {
-      if (!isFetchingNextPage) void fetchNextPage();
-    },
-  });
+  const { automatic = true } = options;
+  // ref는 따로 꺼낸다. 한 객체로 받으면 react-hooks/refs가 렌더 중 ref 접근으로 본다
+  const { rootRef, hasNextPage, isFetchingNextPage, isFetchNextPageError, loadNext } =
+    useLoadMore(options);
 
   if (!hasNextPage) return null;
 
@@ -78,7 +43,7 @@ export function LoadMore({
       {isFetchNextPageError && !isFetchingNextPage ? (
         <div className={styles.error} role="alert">
           <p className={styles.message}>{errorMessage}</p>
-          <TextButton tone="neutral" onClick={() => void fetchNextPage()}>
+          <TextButton tone="neutral" onClick={loadNext}>
             다시 불러오기
           </TextButton>
         </div>
@@ -88,11 +53,7 @@ export function LoadMore({
           <Spinner label={null} />
         </span>
       ) : !automatic ? (
-        <TextButton
-          tone="neutral"
-          disabled={isFetchingNextPage}
-          onClick={() => void fetchNextPage()}
-        >
+        <TextButton tone="neutral" disabled={isFetchingNextPage} onClick={loadNext}>
           더 보기
         </TextButton>
       ) : (

@@ -1,30 +1,11 @@
 "use client";
 
-import { type CSSProperties, useEffect } from "react";
+import type { CSSProperties } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 
-import { api, createApiFetch, isApiError, TIMEOUT_MS, unwrap } from "@/api/client";
-import { HOME_PATH, LOGIN_PATH, loginUrl, ONBOARDING_PATH } from "@/lib/auth/login-redirect";
-import { clearSessionBestEffort } from "@/lib/auth/logout";
-import { setOnboardedLogin } from "@/lib/auth/onboarded-login";
+import { type SplashContainerOptions, useSplashRedirect } from "./hook";
 
 import styles from "./splashContainer.module.css";
-
-/** 미리보기에서 멈춰 볼 장면. start=피그마 스플래쉬 start, end=스플래쉬 end */
-export type SplashPhase = "start" | "end";
-
-type SplashContainerProps = {
-  /** 애니메이션 없이 이 장면에 멈춘다. 미리보기용 */
-  stillPhase?: SplashPhase;
-  /** true면 애니메이션 뒤 로그인 여부를 확인해 다음 화면으로 간다. 실제 라우트(/)만 켜고, 미리보기는 머문다 */
-  live?: boolean;
-};
-
-/** 원이 화면을 다 덮고(1.8초) 식재료가 떠오른 뒤(약 2.6초) 둥둥 떠 있는 모습을 잠깐 보여 주고 넘어간다.
- *  움직임 줄이기 설정이면 처음부터 end 장면이라 짧게 머문다 */
-const SPLASH_MS = 3000;
-const SPLASH_REDUCED_MS = 600;
 
 type Food = {
   name: string;
@@ -150,29 +131,6 @@ function foodStyle(food: Food, index: number): CSSProperties {
   } as CSSProperties;
 }
 
-/** 로그인 여부(API 5 프로필)로 다음 화면을 정한다. 로그인 쿠키는 HttpOnly라 화면에서 읽지 못한다 */
-async function nextPath(): Promise<string> {
-  try {
-    // 정지 안내는 이 화면이 직접 보낸다. 공통 authFailureHandler는 /user·/admin만 옮겨서 겹치지 않게 끈다
-    const profile = unwrap(
-      await api.GET("/api/v1/user/profile", {
-        fetch: createApiFetch(TIMEOUT_MS.default, { reportAuthFailure: false }),
-      }),
-    );
-    // 다음 소셜 로그인 때 기다리는 동안 냉장고 스켈레톤을 보일지 정한다(로그인이 이어진 기기도 남긴다)
-    setOnboardedLogin(profile.onboardingCompleted);
-    return profile.onboardingCompleted ? HOME_PATH : ONBOARDING_PATH;
-  } catch (error) {
-    // 계정 정지(#548, AccountBanFilter 등): 쿠키를 지우고 로그인 화면에 정지 안내
-    if (isApiError(error) && error.code === "ACCOUNT_SUSPENDED") {
-      await clearSessionBestEffort();
-      return loginUrl(null, { suspended: true });
-    }
-    // 로그인 없음·만료(refresh 실패)·네트워크 오류 모두 다시 로그인해야 한다
-    return LOGIN_PATH;
-  }
-}
-
 /**
  * 스플래시(/). 피그마 스플래쉬 start(5782-4629) → end(6375-6663)를 이어 움직인다.
  * 파란 바탕 가운데 흰 원 안에 로고 그림 → 흰 원이 커져 화면을 덮고(0.8초 뒤 시작해 1.8초에 다 덮음), 아래 "리메이크"·슬로건이
@@ -180,23 +138,9 @@ async function nextPath(): Promise<string> {
  * 움직임 줄이기 설정이면 처음부터 end 장면이고 식재료도 멈춰 있다.
  * live면 애니메이션이 끝난 뒤 로그인 여부를 확인해 로그인(/public/auth/login)·온보딩·냉장고(/user/fridge/ingredients)로 이동한다.
  */
-export function SplashContainer({ stillPhase, live = false }: SplashContainerProps) {
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!live || stillPhase) return;
-    let cancelled = false;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const wait = new Promise((resolve) =>
-      setTimeout(resolve, reduced ? SPLASH_REDUCED_MS : SPLASH_MS),
-    );
-    void Promise.all([nextPath(), wait]).then(([path]) => {
-      if (!cancelled) router.replace(path);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [live, stillPhase, router]);
+export function SplashContainer(options: SplashContainerOptions) {
+  const { stillPhase } = options;
+  useSplashRedirect(options);
 
   return (
     <main className={styles.splash} data-phase={stillPhase ?? "play"}>

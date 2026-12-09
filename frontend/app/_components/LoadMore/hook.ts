@@ -1,6 +1,6 @@
-"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { useEffect, useRef } from "react";
+import { useInfiniteScroll } from "@/hooks/useInfiniteScroll";
 
 /** 손가락을 끝까지 올렸을 때 화면이 최대로 올라가는 거리(px). 멀리 당길수록 덜 따라온다 */
 const PULL_MAX = 80;
@@ -47,7 +47,7 @@ type UsePullToLoadOptions = {
  * 터치만 받는다(마우스 휠은 그대로). 움직임 줄이기 설정이면 아무것도 하지 않는다.
  * 터치 리스너는 passive라 Lenis의 스크롤을 막지 않는다.
  */
-export function usePullToLoad({ node, enabled, onPull }: UsePullToLoadOptions) {
+function usePullToLoad({ node, enabled, onPull }: UsePullToLoadOptions) {
   // 리스너를 다시 붙이지 않고 최신 콜백을 부른다
   const onPullRef = useRef(onPull);
   useEffect(() => {
@@ -136,4 +136,53 @@ export function usePullToLoad({ node, enabled, onPull }: UsePullToLoadOptions) {
       node.style.removeProperty("--pull-progress");
     };
   }, [node, enabled]);
+}
+
+/** useInfiniteQuery 결과 중 LoadMore가 쓰는 값. 쿼리 결과를 그대로 넘기면 된다 */
+export type InfiniteQueryLike = {
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  /** 다음 페이지를 받다가 실패했는지(첫 페이지 실패는 화면이 따로 처리한다) */
+  isFetchNextPageError: boolean;
+  fetchNextPage: () => Promise<unknown>;
+};
+
+export type LoadMoreOptions = {
+  /** useInfiniteQuery 결과. 예: <LoadMore query={query} /> */
+  query: InfiniteQueryLike;
+  /** false면 자동 조회 대신 더 보기 버튼을 표시한다. */
+  automatic?: boolean;
+};
+
+/**
+ * 목록 끝 요소(rootRef)가 화면 끝에 가까워지면 다음 페이지를 받고(automatic, 실패한 뒤에는 멈춤),
+ * 터치로 더 당기면 다음 페이지를 받는다(usePullToLoad).
+ */
+export function useLoadMore({ query, automatic = true }: LoadMoreOptions) {
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
+  const sentinelRef = useInfiniteScroll({
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    disabled: !automatic || isFetchNextPageError,
+  });
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const rootRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      sentinelRef(element);
+      setNode(element);
+    },
+    [sentinelRef],
+  );
+  usePullToLoad({
+    node,
+    enabled: automatic && hasNextPage,
+    onPull: () => {
+      if (!isFetchingNextPage) void fetchNextPage();
+    },
+  });
+
+  const loadNext = () => void fetchNextPage();
+
+  return { rootRef, hasNextPage, isFetchingNextPage, isFetchNextPageError, loadNext };
 }
