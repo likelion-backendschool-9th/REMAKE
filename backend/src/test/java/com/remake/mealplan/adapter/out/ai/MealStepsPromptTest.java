@@ -30,8 +30,15 @@ class MealStepsPromptTest {
 	private static final JsonMapper JSON = JsonMapper.builder().build();
 	private static final LocalDate START = LocalDate.of(2026, 3, 4);
 
-	/** 2인분, 첫날 저녁(김치찌개)과 둘째 날 아침(계란죽). 새우는 피한다. */
+	/** 대두·밀 알레르기일 때 쓸 수 있는 기본 양념(간장·고추장·된장을 뺀 8가지). */
+	static final List<String> WITHOUT_SOY = List.of("소금", "설탕", "식용유", "참기름", "후추", "고춧가루", "식초", "깨");
+
+	/** 2인분, 첫날 저녁(김치찌개)과 둘째 날 아침(계란죽). 새우는 피한다. 기본 양념은 11가지 모두 쓸 수 있다. */
 	static MealStepsRequest request(MealPurpose purpose) {
+		return request(purpose, MealPlanIngredientNames.BASIC_SEASONINGS);
+	}
+
+	static MealStepsRequest request(MealPurpose purpose, List<String> seasonings) {
 		return new MealStepsRequest(purpose, 2, START, List.of(
 				new Slot(START, MealType.DINNER, "김치찌개", 25, List.of(
 						new SlotIngredient(31L, "김치", new BigDecimal("200.000"), RecipeUnit.G),
@@ -43,18 +50,19 @@ class MealStepsPromptTest {
 						new SlotIngredient(null, "쌀", new BigDecimal("80"), RecipeUnit.G),
 						new SlotIngredient(40L, "계란", new BigDecimal("2"), RecipeUnit.EA),
 						new SlotIngredient(null, "참기름", new BigDecimal("1"), RecipeUnit.TO_TASTE)))),
-				List.of("새우"), List.of("간장", "소금"));
+				List.of("새우"), List.of("간장", "소금"), seasonings);
 	}
 
 	// ---- 지시문 ----
 
 	@Test
 	void 지시문은_합의한_12개_규칙과_기본_양념_11가지를_담는다() {
-		String instruction = MealStepsPrompt.instruction(MealPurpose.BALANCED);
+		String instruction = MealStepsPrompt.instruction(MealPurpose.BALANCED, MealPlanIngredientNames.BASIC_SEASONINGS);
 
 		assertThat(instruction).contains(
 				"너는 칸마다 조리 순서(steps), 팁(tips), 쓴 기본 양념의 양(seasonings)만 쓴다.",
 				"물과 기본 양념(소금·설탕·간장·식용유·참기름·후추·고춧가루·고추장·된장·식초·깨)뿐이다.",
+				"3. 칸마다 간을 맞추는 양념(소금·간장·된장·고추장·고춧가루 등)을 1가지 이상 쓰고, 단계에 간하는 과정을 쓴다.",
 				"pantry에 있는 양념을 먼저 쓰고",
 				"소금은 PINCH나 TSP만 쓰고, TSP면 1인분에 0.25 안팎으로 한다.",
 				"6. 단계에 쓴 시간의 합은 minutes를 넘지 않게 한다(밥 짓는 시간은 빼고 센다).",
@@ -70,7 +78,7 @@ class MealStepsPromptTest {
 	@Test
 	void 가벼운_식단_13번은_목적이_DIET일_때만_붙는다() {
 		for (MealPurpose purpose : MealPurpose.values()) {
-			String instruction = MealStepsPrompt.instruction(purpose);
+			String instruction = MealStepsPrompt.instruction(purpose, MealPlanIngredientNames.BASIC_SEASONINGS);
 			if (purpose == MealPurpose.DIET) {
 				assertThat(instruction).endsWith(
 						"13. 가벼운 식단이다. 기름은 1인분 1큰술, 설탕은 1인분 1작은술 안팎으로 적게 쓰고, 튀기지 않는다.\n");
@@ -78,6 +86,20 @@ class MealStepsPromptTest {
 				assertThat(instruction).as(purpose.name()).doesNotContain("13.", "가벼운 식단");
 			}
 		}
+	}
+
+	@Test
+	void 지시문의_양념_목록과_간_맞추는_양념_예는_알레르기에_걸리는_양념을_뺀다() {
+		String instruction = MealStepsPrompt.instruction(MealPurpose.BALANCED, WITHOUT_SOY);
+
+		assertThat(instruction).contains(
+				"물과 기본 양념(소금·설탕·식용유·참기름·후추·고춧가루·식초·깨)뿐이다.",
+				"3. 칸마다 간을 맞추는 양념(소금·고춧가루 등)을 1가지 이상 쓰고, 단계에 간하는 과정을 쓴다.");
+		// 걸리는 양념은 "써도 된다"고 알리지 않는다(#707 A1)
+		assertThat(instruction).doesNotContain("간장", "된장", "고추장");
+		// 예로 들 양념이 하나도 없으면 괄호 없이 쓴다
+		assertThat(MealStepsPrompt.instruction(MealPurpose.BALANCED, List.of("설탕", "식초")))
+				.contains("3. 칸마다 간을 맞추는 양념을 1가지 이상 쓰고", "물과 기본 양념(설탕·식초)뿐이다.");
 	}
 
 	// ---- 데이터 ----
@@ -126,8 +148,9 @@ class MealStepsPromptTest {
 	@Test
 	@SuppressWarnings("unchecked")
 	void 응답_스키마는_조리_시간_없이_양념_단계_팁을_필수로_받는다() {
-		String schema = JSON.writeValueAsString(MealStepsPrompt.RESPONSE_SCHEMA);
-		Map<String, Object> slots = (Map<String, Object>) ((Map<String, Object>) MealStepsPrompt.RESPONSE_SCHEMA
+		Map<String, Object> responseSchema = MealStepsPrompt.responseSchema(MealPlanIngredientNames.BASIC_SEASONINGS);
+		String schema = JSON.writeValueAsString(responseSchema);
+		Map<String, Object> slots = (Map<String, Object>) ((Map<String, Object>) responseSchema
 				.get("properties")).get("slots");
 		Map<String, Object> slotProperties = (Map<String, Object>) ((Map<String, Object>) slots.get("items"))
 				.get("properties");
@@ -142,6 +165,14 @@ class MealStepsPromptTest {
 				"\"enum\":[\"TBSP\",\"TSP\",\"PINCH\",\"TO_TASTE\"]",
 				"\"required\":[\"name\",\"unit\"]");
 		assertThat(schema).contains(JSON.writeValueAsString(MealPlanIngredientNames.BASIC_SEASONINGS));
+	}
+
+	@Test
+	void 응답_스키마의_양념_이름_enum은_요청의_쓸_수_있는_양념이다() {
+		String schema = JSON.writeValueAsString(MealStepsPrompt.responseSchema(WITHOUT_SOY));
+
+		assertThat(schema).contains("\"enum\":" + JSON.writeValueAsString(WITHOUT_SOY));
+		assertThat(schema).doesNotContain("간장", "된장", "고추장");
 	}
 
 	// ---- 응답 읽기 ----

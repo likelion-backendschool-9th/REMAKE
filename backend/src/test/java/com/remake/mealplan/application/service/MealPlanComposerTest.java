@@ -41,6 +41,7 @@ import com.remake.mealplan.domain.MealPlanDish;
 import com.remake.mealplan.domain.MealPlanDishSelector.KnownMeal;
 import com.remake.mealplan.domain.MealPlanDishSelector.Request;
 import com.remake.mealplan.domain.MealPlanDishSelector.Selected;
+import com.remake.mealplan.domain.MealPlanIngredientNames;
 import com.remake.mealplan.domain.MealPlanSlot;
 import com.remake.mealplan.domain.MealPurpose;
 import com.remake.mealplan.domain.MealSchedule;
@@ -174,11 +175,15 @@ class MealPlanComposerTest {
 		});
 		assertThat(request.avoid()).contains("새우");
 		assertThat(request.pantry()).containsExactly("간장", "참기름");
-		assertThat(MealPlanComposer.only(request, Set.of(new MealSlotKey(TODAY, MealType.DINNER))).slots()).isEmpty();
+		// 새우는 기본 양념에 걸리지 않아 11가지 모두 쓸 수 있다
+		assertThat(request.seasonings()).isEqualTo(MealPlanIngredientNames.BASIC_SEASONINGS);
+		MealStepsRequest dinnerOnly = MealPlanComposer.only(request, Set.of(new MealSlotKey(TODAY, MealType.DINNER)));
+		assertThat(dinnerOnly.slots()).isEmpty();
+		assertThat(dinnerOnly.seasonings()).isEqualTo(request.seasonings());
 	}
 
 	@Test
-	void 응답은_요청한_칸만_앞의_것을_쓰고_단계가_없거나_알레르기_양념을_쓰면_빠진_칸으로_본다() {
+	void 응답은_요청한_칸만_앞의_것을_쓰고_단계가_없거나_알레르기_양념_줄을_쓰면_빠진_칸으로_본다() {
 		Kit kit = kitWithUnits();
 		MealStepsRequest request = MealPlanComposer.stepsRequest(kit, MealPurpose.BALANCED, 2, TODAY,
 				selectLunch(kit), AllergenIngredients.of(List.of()), FRIDGE);
@@ -190,14 +195,15 @@ class MealPlanComposerTest {
 				AllergenIngredients.of(List.of()))).containsOnly(Map.entry(new MealSlotKey(TODAY, MealType.LUNCH), good));
 		assertThat(MealPlanComposer.usableSteps(request, List.of(steps(TODAY, MealType.LUNCH, List.of())),
 				AllergenIngredients.of(List.of()))).isEmpty();
-		// 대두 알레르기: 양념 줄의 간장, 단계 글의 된장 모두 쓰지 않는다
+		// 대두 알레르기: 양념 줄의 간장은 빠진 칸으로 본다
 		AllergenIngredients soy = AllergenIngredients.of(List.of(AllergenCode.SOYBEAN));
 		assertThat(MealPlanComposer.usableSteps(request, List.of(steps(TODAY, MealType.LUNCH, List.of("볶는다."),
 				new SlotIngredient(null, "간장", BigDecimal.ONE, RecipeUnit.TBSP))), soy)).isEmpty();
 		assertThat(MealPlanComposer.usableSteps(request,
-				List.of(steps(TODAY, MealType.LUNCH, List.of("된장을 풀어 끓인다."))), soy)).isEmpty();
-		assertThat(MealPlanComposer.usableSteps(request,
 				List.of(steps(TODAY, MealType.LUNCH, List.of("소금으로 간한다."))), soy)).hasSize(1);
+		// 단계·팁 문장에 걸리는 양념 이름이 나와도 칸은 쓴다(로그만). "간장 없이"도 글자로는 같아서 버리면 생성 전체가 실패할 수 있다(#707 A1)
+		assertThat(MealPlanComposer.usableSteps(request,
+				List.of(steps(TODAY, MealType.LUNCH, List.of("간장 없이 소금으로 간한다."))), soy)).hasSize(1);
 	}
 
 	@Test
@@ -268,5 +274,7 @@ class MealPlanComposerTest {
 		// 냉장고 진간장(→ 간장)은 대두에 걸려 pantry에서 빠지고 avoid에만 들어간다(#707 A3)
 		assertThat(request.pantry()).containsExactly("참기름");
 		assertThat(request.avoid()).contains("간장");
+		// 쓸 수 있는 양념(지시문 목록·스키마 enum)에서도 간장·고추장·된장을 뺀다(#707 A1)
+		assertThat(request.seasonings()).containsExactly("소금", "설탕", "식용유", "참기름", "후추", "고춧가루", "식초", "깨");
 	}
 }

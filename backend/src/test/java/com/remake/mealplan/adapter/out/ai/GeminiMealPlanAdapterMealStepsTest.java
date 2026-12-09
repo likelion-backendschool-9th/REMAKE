@@ -36,6 +36,7 @@ import com.remake.mealplan.application.port.out.MealPlanAiBusyException;
 import com.remake.mealplan.application.port.out.MealStepsAiPort.MealSteps;
 import com.remake.mealplan.application.port.out.MealStepsAiPort.MealStepsRequest;
 import com.remake.mealplan.application.port.out.MealStepsAiPort.Slot;
+import com.remake.mealplan.domain.MealPlanIngredientNames;
 import com.remake.mealplan.domain.MealPurpose;
 import com.remake.mealplan.domain.MealType;
 import com.remake.mealplan.domain.SlotIngredient;
@@ -75,7 +76,7 @@ class GeminiMealPlanAdapterMealStepsTest {
 				new Slot(START.plusDays(2), MealType.LUNCH, "된장찌개", 20, List.of(
 						new SlotIngredient(12L, "두부", new BigDecimal("150"), RecipeUnit.G),
 						new SlotIngredient(null, "애호박", new BigDecimal("0.3"), RecipeUnit.EA)))),
-				List.of(), List.of("된장"));
+				List.of(), List.of("된장"), MealPlanIngredientNames.BASIC_SEASONINGS);
 	}
 
 	private static String geminiResponse(String json, String finishReason) {
@@ -102,6 +103,17 @@ class GeminiMealPlanAdapterMealStepsTest {
 			""";
 
 	// ---- writePlan ----
+
+	@Test
+	void 지시문과_스키마의_양념은_요청의_쓸_수_있는_양념으로_만든다() {
+		// 대두 알레르기: 간장·고추장·된장은 지시문 목록과 스키마 enum에 없다(#707 A1)
+		String body = JSON.writeValueAsString(
+				adapter.stepsRequestBody(MealStepsPromptTest.request(MealPurpose.BALANCED, MealStepsPromptTest.WITHOUT_SOY)));
+
+		assertThat(body).contains("물과 기본 양념(소금·설탕·식용유·참기름·후추·고춧가루·식초·깨)뿐이다.",
+				"\"enum\":" + JSON.writeValueAsString(MealStepsPromptTest.WITHOUT_SOY));
+		assertThat(body).doesNotContain("\"고추장\"", "\"된장\"", "고추장·된장");
+	}
 
 	@Test
 	void 생성은_90초_클라이언트로_조리법_지시문_데이터_스키마를_보내고_칸으로_읽는다() {

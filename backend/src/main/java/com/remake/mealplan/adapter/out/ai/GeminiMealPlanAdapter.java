@@ -98,12 +98,12 @@ public class GeminiMealPlanAdapter implements MealStepsAiPort {
 		}
 		Map<String, Object> generationConfig = new LinkedHashMap<>();
 		generationConfig.put("responseMimeType", "application/json");
-		generationConfig.put("responseSchema", MealStepsPrompt.RESPONSE_SCHEMA);
+		generationConfig.put("responseSchema", MealStepsPrompt.responseSchema(request.seasonings()));
 		generationConfig.put("temperature", STEPS_TEMPERATURE);
 
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("systemInstruction",
-				Map.of("parts", List.of(Map.of("text", MealStepsPrompt.instruction(request.purpose())))));
+				Map.of("parts", List.of(Map.of("text", MealStepsPrompt.instruction(request.purpose(), request.seasonings())))));
 		body.put("contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", userData)))));
 		body.put("generationConfig", generationConfig);
 		return body;

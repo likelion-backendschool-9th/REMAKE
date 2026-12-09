@@ -182,7 +182,16 @@ class MealPlanComposer {
 		// 알레르기에 걸리는 양념은 pantry에서 뺀다. avoid와 pantry에 같이 들어가면 지시문 3번(pantry 먼저)과 9번(avoid 안 씀)이
 		// 부딪혀 그 칸이 빠진 칸이 된다(#707 A3)
 		List<String> pantry = kit.seasonings().pantry(fridge).stream().filter(name -> !allergens.matches(name)).toList();
-		return new MealStepsRequest(purpose, servings, startDate, slots, allergens.names(), pantry);
+		return new MealStepsRequest(purpose, servings, startDate, slots, allergens.names(), pantry,
+				allowedSeasonings(allergens));
+	}
+
+	/**
+	 * AI가 쓸 수 있는 기본 양념: BASIC_SEASONINGS에서 알레르기에 걸리는 것(예: 대두·밀 → 간장·된장·고추장)을 뺀 것.
+	 * 지시문의 양념 목록과 응답 스키마 enum을 이것으로 만들어, 걸리는 양념은 AI에 "써도 된다"고 알리지 않는다(#707 A1).
+	 */
+	static List<String> allowedSeasonings(AllergenIngredients allergens) {
+		return MealPlanIngredientNames.BASIC_SEASONINGS.stream().filter(name -> !allergens.matches(name)).toList();
 	}
 
 	/** 같은 요청에서 keys의 칸만 남긴 요청(빠진 칸 다시 부르기, Q3). */
@@ -190,15 +199,18 @@ class MealPlanComposer {
 		return new MealStepsRequest(request.purpose(), request.servings(), request.startDate(),
 				request.slots().stream().filter(slot -> keys.contains(new MealSlotKey(slot.date(), slot.mealType())))
 						.toList(),
-				request.avoid(), request.pantry());
+				request.avoid(), request.pantry(), request.seasonings());
 	}
 
 	/**
 	 * AI 응답 중 쓸 수 있는 칸(요청한 칸, 같은 칸이 두 번이면 앞의 것). 아래면 쓰지 않고 빠진 칸으로 본다.
 	 * <ul>
 	 * <li>단계가 하나도 없음</li>
-	 * <li>알레르기에 걸리는 기본 양념(예: 대두 → 간장·된장·고추장)을 양념 줄이나 단계에 씀. 재료는 서버가 골라 알레르기를 이미 거름</li>
+	 * <li>양념 줄에 알레르기에 걸리는 기본 양념(예: 대두 → 간장·된장·고추장)을 씀. 걸리는 양념은 지시문·스키마 enum에서 빼고
+	 * 보내므로(allowedSeasonings) 드물다. 재료는 서버가 골라 알레르기를 이미 거름</li>
 	 * </ul>
+	 * 단계·팁 문장에 걸리는 양념 이름이 들어 있는 것은 칸을 버리지 않고 개수만 로그에 남긴다. "간장 없이 소금으로 간한다"처럼
+	 * 쓰지 말라는 문장도 글자로는 같아서, 버리면 다시 불러도 같은 칸이 빠져 식단표 전체가 실패할 수 있다(#707 A1).
 	 */
 	static Map<MealSlotKey, MealSteps> usableSteps(MealStepsRequest request, List<MealSteps> responses,
 			AllergenIngredients allergens) {
@@ -209,27 +221,33 @@ class MealPlanComposer {
 				.toList();
 		Map<MealSlotKey, MealSteps> usable = new HashMap<>();
 		int rejected = 0;
+		int mentioned = 0;
 		for (MealSteps steps : responses) {
 			MealSlotKey key = new MealSlotKey(steps.date(), steps.mealType());
 			if (!requested.contains(key) || usable.containsKey(key)) {
 				continue;
 			}
-			if (steps.steps().isEmpty() || usesBlocked(steps, blockedSeasonings, allergens)) {
+			if (steps.steps().isEmpty()
+					|| steps.seasonings().stream().map(SlotIngredient::name).anyMatch(allergens::matches)) {
 				rejected++;
 				continue;
+			}
+			if (mentionsBlocked(steps, blockedSeasonings)) {
+				mentioned++;
 			}
 			usable.put(key, steps);
 		}
 		if (rejected > 0) {
-			log.info("조리법 응답에서 쓰지 않은 칸 {}개(단계 없음·알레르기 양념)", rejected);
+			log.info("조리법 응답에서 쓰지 않은 칸 {}개(단계 없음·알레르기 양념 줄)", rejected);
+		}
+		if (mentioned > 0) {
+			// 문장 내용은 남기지 않는다(개수만)
+			log.info("조리법 단계·팁에 알레르기 양념 이름이 나온 칸 {}개(칸은 씀)", mentioned);
 		}
 		return usable;
 	}
 
-	private static boolean usesBlocked(MealSteps steps, List<String> blockedSeasonings, AllergenIngredients allergens) {
-		if (steps.seasonings().stream().map(SlotIngredient::name).anyMatch(allergens::matches)) {
-			return true;
-		}
+	private static boolean mentionsBlocked(MealSteps steps, List<String> blockedSeasonings) {
 		return Stream.concat(steps.steps().stream(), Stream.ofNullable(steps.tips()))
 				.anyMatch(text -> blockedSeasonings.stream().anyMatch(text::contains));
 	}

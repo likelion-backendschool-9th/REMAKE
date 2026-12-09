@@ -29,14 +29,17 @@ public interface MealStepsAiPort {
 	/**
 	 * @param avoid  쓰지 말 재료 이름(알레르기 표의 말, 서버가 정한 값)
 	 * @param pantry 냉장고에 있는 기본 양념의 기준 이름(MealPlanIngredientNames.BASIC_SEASONINGS 중). "가진 양념을 먼저 쓴다"에 쓴다
+	 * @param seasonings AI가 더 쓸 수 있는 기본 양념(BASIC_SEASONINGS에서 알레르기에 걸리는 것을 뺀 것, 그 순서 그대로).
+	 *                   지시문의 양념 목록과 응답 스키마의 양념 이름 enum을 이것으로 만든다. 걸리는 양념은 AI에 아예 알리지 않는다
 	 */
 	record MealStepsRequest(MealPurpose purpose, int servings, LocalDate startDate, List<Slot> slots, List<String> avoid,
-			List<String> pantry) {
+			List<String> pantry, List<String> seasonings) {
 
 		public MealStepsRequest {
 			slots = List.copyOf(slots);
 			avoid = List.copyOf(avoid);
 			pantry = List.copyOf(pantry);
+			seasonings = List.copyOf(seasonings);
 		}
 	}
 
