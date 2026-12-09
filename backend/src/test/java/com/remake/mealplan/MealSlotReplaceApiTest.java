@@ -399,6 +399,29 @@ class MealSlotReplaceApiTest extends IntegrationTestSupport {
 				.satisfies(event -> assertThat(event).containsEntry("error_code", "AI_INVALID_RESPONSE"));
 	}
 
+	@Test
+	void 조리법이_레시피_저장_한도를_두_번_넘으면_500이_아니라_AI_INVALID_RESPONSE이고_횟수는_그대로다() throws Exception {
+		// 첫 답은 1001자 팁, 다시 부른 답은 정수 8자리 양념 양. 저장할 때 IllegalArgumentException이 나기 전에 빠진 칸으로 본다(#707 A3)
+		Long target = target();
+		given(mealPlanAiAdapter.writeSlot(any()))
+				.willAnswer(invocation -> {
+					Slot slot = ((MealStepsRequest) invocation.getArgument(0)).slots().getFirst();
+					return new MealSteps(slot.date(), slot.mealType(), "가".repeat(1001), List.of("볶는다."),
+							List.of(soySauce()));
+				})
+				.willAnswer(invocation -> steps(invocation.getArgument(0),
+						new SlotIngredient(null, "간장", new BigDecimal("10000000"), RecipeUnit.TBSP)));
+
+		replace(me, target).andExpect(status().isBadGateway())
+				.andExpect(jsonPath("$.code").value("AI_INVALID_RESPONSE"));
+
+		verify(mealPlanAiAdapter, times(2)).writeSlot(any());
+		assertThat(slotTitle(target)).isEqualTo(OLD_TITLE);
+		assertThat(recipeUsage()).isZero();
+		assertThat(events("meal_slot_replace_failed")).singleElement()
+				.satisfies(event -> assertThat(event).containsEntry("error_code", "AI_INVALID_RESPONSE"));
+	}
+
 	// ---- 거절 ----
 
 	@Test

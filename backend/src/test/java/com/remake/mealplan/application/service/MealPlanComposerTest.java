@@ -183,6 +183,32 @@ class MealPlanComposerTest {
 	}
 
 	@Test
+	void 레시피_저장_한도를_넘는_단계_팁_양념_양이면_빠진_칸으로_보고_경계값은_쓴다() {
+		Kit kit = kitWithUnits();
+		MealStepsRequest request = MealPlanComposer.stepsRequest(kit, MealPurpose.BALANCED, 2, TODAY,
+				selectLunch(kit), AllergenIngredients.of(List.of()), FRIDGE);
+		AllergenIngredients none = AllergenIngredients.of(List.of());
+		String limit = "가".repeat(1000);
+		String over = "가".repeat(1001);
+		SlotIngredient maxAmount = new SlotIngredient(null, "소금", new BigDecimal("9999999.999"), RecipeUnit.TSP);
+		SlotIngredient overAmount = new SlotIngredient(null, "소금", new BigDecimal("10000000"), RecipeUnit.TSP);
+
+		// 단계 1000자·팁 1000자·양 정수 7자리까지는 쓴다(Recipe·recipe_ingredients 한도, #707 A3)
+		assertThat(MealPlanComposer.usableSteps(request, List.of(new MealSteps(TODAY, MealType.LUNCH, limit,
+				List.of(limit), List.of(maxAmount))), none)).hasSize(1);
+		// 하나라도 넘으면 빠진 칸(저장할 때 IllegalArgumentException이 나기 전에 다시 부르기를 탄다)
+		assertThat(MealPlanComposer.usableSteps(request,
+				List.of(steps(TODAY, MealType.LUNCH, List.of("볶는다.", over))), none)).isEmpty();
+		assertThat(MealPlanComposer.usableSteps(request, List.of(new MealSteps(TODAY, MealType.LUNCH, over,
+				List.of("볶는다."), List.of())), none)).isEmpty();
+		assertThat(MealPlanComposer.usableSteps(request,
+				List.of(steps(TODAY, MealType.LUNCH, List.of("볶는다."), overAmount)), none)).isEmpty();
+		// 앞뒤 공백은 저장할 때 지우므로 세지 않는다
+		assertThat(MealPlanComposer.usableSteps(request,
+				List.of(steps(TODAY, MealType.LUNCH, List.of(" " + limit + " "))), none)).hasSize(1);
+	}
+
+	@Test
 	void 응답은_요청한_칸만_앞의_것을_쓰고_단계가_없거나_알레르기_양념_줄을_쓰면_빠진_칸으로_본다() {
 		Kit kit = kitWithUnits();
 		MealStepsRequest request = MealPlanComposer.stepsRequest(kit, MealPurpose.BALANCED, 2, TODAY,

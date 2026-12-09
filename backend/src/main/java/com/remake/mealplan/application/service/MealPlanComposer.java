@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
@@ -44,6 +45,7 @@ import com.remake.recipe.application.port.in.GetRecipeIngredientsUseCase;
 import com.remake.recipe.application.port.in.GetRecipeListItemsUseCase;
 import com.remake.recipe.application.port.in.RecipeIngredientLine;
 import com.remake.recipe.application.port.in.RecipeListItem;
+import com.remake.recipe.domain.Recipe;
 import com.remake.recipe.domain.RecipeUnit;
 import com.remake.recipe.domain.UnitConversion;
 
@@ -80,6 +82,9 @@ class MealPlanComposer {
 	/** 부피 단위(장바구니로 갈 때 사전 단위가 g·kg이면 바꾸는 단위). */
 	private static final Set<RecipeUnit> VOLUME_UNITS = Set.of(RecipeUnit.TBSP, RecipeUnit.TSP, RecipeUnit.CUP,
 			RecipeUnit.ML, RecipeUnit.L);
+
+	/** 레시피 재료 양의 정수 자릿수 한도(recipe_ingredients.amount numeric(10,3), RecipeIngredient와 같음). */
+	static final int AMOUNT_MAX_INTEGER_DIGITS = 7;
 
 	/**
 	 * 한 번의 생성·교체에 쓰는 고르기 도구.
@@ -208,6 +213,9 @@ class MealPlanComposer {
 	 * <li>단계가 하나도 없음</li>
 	 * <li>양념 줄에 알레르기에 걸리는 기본 양념(예: 대두 → 간장·된장·고추장)을 씀. 걸리는 양념은 지시문·스키마 enum에서 빼고
 	 * 보내므로(allowedSeasonings) 드물다. 재료는 서버가 골라 알레르기를 이미 거름</li>
+	 * <li>레시피 저장 한도를 넘음: 단계 하나·팁이 1000자 초과(Recipe), 양념 양이 정수 7자리 초과(recipe_ingredients numeric(10,3)).
+	 * 저장할 때 처음 걸리면 IllegalArgumentException이라 생성은 INTERNAL_ERROR, 교체는 500이 되므로 여기서 먼저 걸러 다시 부르기를
+	 * 탄다(#707 A3, 구조1 GeneratedMealPlanValidator와 같은 한도)</li>
 	 * </ul>
 	 * 단계·팁 문장에 걸리는 양념 이름이 들어 있는 것은 칸을 버리지 않고 개수만 로그에 남긴다. "간장 없이 소금으로 간한다"처럼
 	 * 쓰지 말라는 문장도 글자로는 같아서, 버리면 다시 불러도 같은 칸이 빠져 식단표 전체가 실패할 수 있다(#707 A1).
@@ -220,16 +228,16 @@ class MealPlanComposer {
 				.filter(allergens::matches)
 				.toList();
 		Map<MealSlotKey, MealSteps> usable = new HashMap<>();
-		int rejected = 0;
+		Map<String, Integer> rejected = new TreeMap<>();
 		int mentioned = 0;
 		for (MealSteps steps : responses) {
 			MealSlotKey key = new MealSlotKey(steps.date(), steps.mealType());
 			if (!requested.contains(key) || usable.containsKey(key)) {
 				continue;
 			}
-			if (steps.steps().isEmpty()
-					|| steps.seasonings().stream().map(SlotIngredient::name).anyMatch(allergens::matches)) {
-				rejected++;
+			String reason = rejectReason(steps, allergens);
+			if (reason != null) {
+				rejected.merge(reason, 1, Integer::sum);
 				continue;
 			}
 			if (mentionsBlocked(steps, blockedSeasonings)) {
@@ -237,14 +245,44 @@ class MealPlanComposer {
 			}
 			usable.put(key, steps);
 		}
-		if (rejected > 0) {
-			log.info("조리법 응답에서 쓰지 않은 칸 {}개(단계 없음·알레르기 양념 줄)", rejected);
+		if (!rejected.isEmpty()) {
+			// 이유별 개수만 남긴다(단계·팁 내용 없음)
+			log.info("조리법 응답에서 쓰지 않은 칸 {}", rejected);
 		}
 		if (mentioned > 0) {
 			// 문장 내용은 남기지 않는다(개수만)
 			log.info("조리법 단계·팁에 알레르기 양념 이름이 나온 칸 {}개(칸은 씀)", mentioned);
 		}
 		return usable;
+	}
+
+	/** 빠진 칸으로 볼 이유(로그용 짧은 말). 쓸 수 있으면 null. */
+	private static String rejectReason(MealSteps steps, AllergenIngredients allergens) {
+		if (steps.steps().isEmpty()) {
+			return "단계 없음";
+		}
+		if (steps.seasonings().stream().map(SlotIngredient::name).anyMatch(allergens::matches)) {
+			return "알레르기 양념 줄";
+		}
+		if (steps.steps().stream().anyMatch(step -> step.strip().length() > Recipe.STEP_MAX_LENGTH)) {
+			return "단계 너무 김";
+		}
+		if (steps.tips() != null && steps.tips().strip().length() > Recipe.TIPS_MAX_LENGTH) {
+			return "팁 너무 김";
+		}
+		if (steps.seasonings().stream().map(SlotIngredient::amount).anyMatch(MealPlanComposer::tooLarge)) {
+			return "양념 양 너무 큼";
+		}
+		return null;
+	}
+
+	/** 레시피 재료 양 한도(recipe_ingredients.amount numeric(10,3)의 정수 7자리)를 넘으면 true. 양이 없으면 false. */
+	static boolean tooLarge(BigDecimal amount) {
+		if (amount == null) {
+			return false;
+		}
+		BigDecimal stripped = amount.stripTrailingZeros();
+		return stripped.precision() - stripped.scale() > AMOUNT_MAX_INTEGER_DIGITS;
 	}
 
 	private static boolean mentionsBlocked(MealSteps steps, List<String> blockedSeasonings) {
