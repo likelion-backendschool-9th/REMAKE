@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/Button/Button";
+import { useResetOnHide } from "@/hooks/useResetOnHide";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import { showFlashToast } from "@/lib/flash-toast";
@@ -32,6 +33,8 @@ type SettingHouseholdContainerProps = {
  * p1.3.1 가구원 설정. 숫자 1~50을 넣으면 버튼이 "가구원 N명 저장"으로 바뀌고 활성이 된다(입력 전은 비활성 "저장").
  * 상태: 입력 전(p1.3.1-가구원 설정) / 입력됨 / 범위 밖 오류.
  * 저장은 API 6(PATCH /user/profile { householdSize })이고, 성공하면 E14 setting_changed를 보내고 설정으로 돌아간다(#97).
+ * 떠난 화면은 숨겨진 채 남으므로(cacheComponents의 Activity), 저장에 성공했으면 숨겨질 때 저장 상태와 입력을 처음으로 되돌린다.
+ * 그러지 않으면 다시 들어왔을 때 성공 상태가 남아 버튼이 로딩으로 굳는다(#710).
  */
 export function SettingHouseholdContainer({
   defaultHouseholdSize = "",
@@ -39,9 +42,18 @@ export function SettingHouseholdContainer({
 }: SettingHouseholdContainerProps) {
   const router = useRouter();
   const updateProfile = useUpdateProfileMutation();
-  const { register, handleSubmit, control } = useForm<HouseholdForm>({
+  const {
+    register,
+    handleSubmit,
+    control,
+    reset: resetForm,
+  } = useForm<HouseholdForm>({
     resolver: zodResolver(householdSchema),
     defaultValues: { householdSize: defaultHouseholdSize },
+  });
+  const resetAfterLeave = useResetOnHide(() => {
+    updateProfile.reset();
+    resetForm({ householdSize: defaultHouseholdSize });
   });
   const value = useWatch({ control, name: "householdSize" });
   const isValid = Boolean(value) && !getHouseholdError(value);
@@ -53,6 +65,7 @@ export function SettingHouseholdContainer({
       {
         onSuccess: () => {
           track("setting_changed", { setting_key: "household_size" });
+          resetAfterLeave();
           router.replace(SETTINGS_HREF);
         },
         onError: (error) => {
