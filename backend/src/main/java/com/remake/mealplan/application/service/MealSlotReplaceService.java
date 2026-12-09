@@ -197,15 +197,15 @@ class MealSlotReplaceService implements ReplaceMealSlotUseCase {
 				summary.extraCount(), saved.cartAddedCount());
 	}
 
+	/** 저장할 칸과 그 칸의 장바구니 줄 변환(MealPlanComposer.Kit.cartLine). */
+	private record Composed(GeneratedMealSlot slot, UnaryOperator<SlotIngredient> toCart) {
+	}
+
 	/**
 	 * 요리를 다시 고르고(지금 요리 빼고) 조리법을 받아 저장할 칸을 만든다. 고를 요리가 없으면 AI를 부르지 않는다.
 	 *
 	 * @param usable 칸 날짜까지 쓸 수 있는 냉장고 재료(이 칸을 뺀 다른 칸 배정량을 뺀 장부 기준). 조리법 AI의 pantry도 여기서 정한다(생성과 같음)
 	 */
-	/** 저장할 칸과 그 칸의 장바구니 줄 변환(MealPlanComposer.Kit.cartLine). */
-	private record Composed(GeneratedMealSlot slot, UnaryOperator<SlotIngredient> toCart) {
-	}
-
 	private Composed compose(Long userId, MealPlanSlot slot, MealPlan plan, List<FridgeStock> usable,
 			StockLedger ledger, AllergenIngredients allergens) {
 		Kit kit = composer.prepare();
