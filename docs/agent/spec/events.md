@@ -169,7 +169,7 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 
 | ID | Name | Source | Priority | Properties | Metrics | Publisher (API no.) | Owner |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| E66 | `notification_sent` | SERVER | P0 | notification_type, batch_count | M06 | job: expiry notifications (including `recipe_expiring` #683); expiry-soon created right after an ingredient save (#621, `batch_count` 1; `is_seed` true for the test-account fridge seed); meal-plan generation job end | 이상호 |
+| E66 | `notification_sent` | SERVER | P0 | notification_type, batch_count | M06 | job: expiry notifications (including `recipe_expiring` #683); expiry-soon created right after an ingredient save (#621, `batch_count` 1); meal-plan generation job end | 이상호 |
 | E67 | `notification_banner_clicked` | CLIENT | P0 | unread_count | M06, M15 | 56 (frontend) | frontend (assigned by 이준호) |
 | E68 | `notification_list_viewed` | CLIENT | P1 | unread_count | M06 | 56 (frontend) | frontend (assigned by 이준호) |
 
@@ -197,12 +197,12 @@ E88 vs E89: `subscription_ended` covers ends **without** a cooling-off refund (p
 | `limit_feature` | string | recipe / meal_plan | E07 |
 | `limit_total` | number | recipe per day (basic 2, premium 4, + rewards), meal plan this month (basic 1, premium 4) | E07 |
 | `used_count` | number | >= 0 | E07 |
-| `provider` | string | kakao / naver / google; `test` for the QA test accounts (API T1, server events only, filter it out of real-user metrics) | E08, E09, E10, E11, E17 |
+| `provider` | string | kakao / naver / google. Events from the 1st and 2nd usability tests (before #717) also have `test`; filter it out of real-user metrics | E08, E09, E10, E11, E17 |
 | `is_recent_provider` | boolean | true / false | E08 |
 | `is_new_user` | boolean | true / false | E09 |
 | `onboarding_step` | string | household / allergy | E12 |
 | `excluded_count` | number | >= 0 | E13, E15 |
-| `setting_key` | string | household_size / recipe_supplement / notification | E14 |
+| `setting_key` | string | household_size / recipe_supplement (`notification` is no longer sent: the setting was removed, PR #702 review 12/9) | E14 |
 | `new_value_bool` | boolean | true / false, null for numeric settings such as household size | E14 |
 | `deletion_method` | string | email_code / reauth | E17, E18 |
 | `tenure_days` | number | >= 0 | E18 |

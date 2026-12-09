@@ -40,7 +40,7 @@ com.remake
 | 기능 폴더 | 테이블 |
 |---|---|
 | `user` | users, user_excluded_ingredients, account_deletion_requests |
-| `auth` | refresh_tokens, test_satisfaction_scores, test_satisfaction_reviews, test_bug_reports |
+| `auth` | refresh_tokens (test_satisfaction_scores, test_satisfaction_reviews, test_bug_reports는 #717부터 코드 없이 남긴 기록용 테이블) |
 | `subscription` | subscriptions, subscription_payments |
 | `ingredient` | ingredient_categories, ingredient_catalog, ingredient_volume_weights, ingredients, ingredient_logs |
 | `receipt` | receipts, receipt_items |
@@ -77,7 +77,7 @@ com.remake
 | 패키지 | 담당 범위 | 두지 않는 것 |
 |---|---|---|
 | `global/security` | HTTP 진입 계층의 공통 보안 인프라: Spring Security 설정, JWT 파싱·검증 필터, 계정 정지 차단 필터, `/public` · `/user` · `/admin` 경로 인가 | 도메인 비즈니스 규칙, 토큰 영속화 |
-| `auth` | 로그인과 토큰 수명주기: 소셜 OAuth 로그인, 테스트 계정 로그인, 액세스/리프레시 토큰 발급·갱신·로그아웃 *(사용성 테스트용 설문·버그 신고는 테스트 계정 흐름과 함께 임시로 두고 2차 테스트 후 정리 예정)* | 회원 프로필 설정, 계정 탈퇴 |
+| `auth` | 로그인과 토큰 수명주기: 소셜 OAuth 로그인, 액세스/리프레시 토큰 발급·갱신·로그아웃 | 회원 프로필 설정, 계정 탈퇴 |
 | `user` | 일반 사용자 역할 패키지가 아니라 `users` 테이블을 소유한 회원·계정·프로필 도메인: 회원 프로필, 설정, 온보딩, 제외 알레르기, 계정 탈퇴(이메일 인증·소셜 연결 끊기), 회원 조회/관리 `UseCase`(회원 데이터에 직접 붙는 어드민 회원 API 포함) | 소셜 로그인 흐름, 다중 도메인 운영 집계 |
 | `monitoring` | 운영 모니터링(대시보드·지표·퍼널·이벤트 검색). 여러 도메인의 `UseCase`(신고 `share`, 보상 횟수 `quota`, 이벤트 `event`, 회원 `user`)를 조합해 운영 지표를 집계합니다. 자체 테이블 없음 | 다른 기능의 Repository 직접 참조 |
 
@@ -271,7 +271,7 @@ com.remake
 
 | 작업 | 시각 | 하는 일 |
 | --- | --- | --- |
-| 소비기한 알림 | 매일 09:00 | `EXPIRY_SOON`(3일 이하, 재료마다), `EXPIRED`(하루 한 건) 생성(앱 안 알림만, 기기 푸시 없음). 알림을 끈 사용자는 제외. `ingredient_expired`, `notification_sent` 발행. `EXPIRY_SOON`은 재료 저장 직후에도 만든다(#621): 재료 서비스가 `CreateExpirySoonNotificationUseCase`를 부르면, 부른 쪽 트랜잭션이 커밋된 뒤 알림마다 따로 `REQUIRES_NEW` 트랜잭션(`ExpirySoonNotificationWriter`)으로 저장하고, 고유 인덱스 충돌은 건너뛰고 다른 실패는 로그만 남긴다 |
+| 소비기한 알림 | 매일 09:00 | `EXPIRY_SOON`(3일 이하, 재료마다), `EXPIRED`(하루 한 건) 생성(앱 안 알림만, 기기 푸시 없음). 탈퇴한 사용자는 제외(알림 받기 설정은 없음, PR #702 리뷰). `ingredient_expired`, `notification_sent` 발행. `EXPIRY_SOON`은 재료 저장 직후에도 만든다(#621): 재료 서비스가 `CreateExpirySoonNotificationUseCase`를 부르면, 부른 쪽 트랜잭션이 커밋된 뒤 알림마다 따로 `REQUIRES_NEW` 트랜잭션(`ExpirySoonNotificationWriter`)으로 저장하고, 고유 인덱스 충돌은 건너뛰고 다른 실패는 로그만 남긴다 |
 | 주간 랭킹·보상 | 월요일 0시 | 지난주 TOP 100을 `shared_recipe_weekly_ranks`에 확정하고, 상위 레시피 3개의 작성자에게 레시피 생성 +10/+6/+3회(한 달 유효)를 한 트랜잭션에서 지급. 규칙은 [ERD](erd.md) 22번 테이블. `weekly_reward_granted` 발행 |
 | 랭킹 스냅샷 정리 | 매시 15분, KST | 생성 후 24시간 이상 지난 인기순 조회 세션과 연결 항목을 함께 삭제(#398). 이벤트 없음 |
 | 영수증 정리 | 매일 새벽 | 구매일 기준 6개월 지난 영수증을 이미지·품목과 함께 삭제 |

@@ -5,14 +5,13 @@
 .EXAMPLE
   .\backend\perf\scripts\run-k6.ps1 -Script baseline
   .\backend\perf\scripts\run-k6.ps1 -Script load-peak -ExtraEnv @{ QUICK = "true" }
-  .\backend\perf\scripts\run-k6.ps1 -Script baseline -Target prod
 #>
 param(
     [Parameter(Mandatory = $true)]
     [ValidateSet("baseline", "load-peak", "spike", "concurrency", "db-pool", "events-burst", "upload-oom", "ocr-scan-oom", "ai-recipe-isolation", "meal-plan-queue")]
     [string]$Script,
 
-    [ValidateSet("local", "prod")]
+    [ValidateSet("local")]
     [string]$Target = "local",
 
     [string]$BaseUrl = "",
@@ -26,12 +25,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-if ($Target -eq "prod" -and $Script -ne "baseline") {
-    throw "안전 수칙 위반: 공용 운영 서버(prod)에서는 'baseline' 스모크 스크립트만 허용됩니다. 고부하/스파이크/동시성/업로드 테스트는 local(2GB Docker)에서만 실행하세요."
-}
-
 if ([string]::IsNullOrWhiteSpace($BaseUrl)) {
-    $BaseUrl = if ($Target -eq "prod") { "https://remake.newlecture.com" } else { "http://perf-backend:8080" }
+    $BaseUrl = "http://perf-backend:8080"
 }
 
 # -Target local 우회 방지: 로컬 대상 호스트가 아니면 차단
@@ -56,32 +51,6 @@ foreach ($key in $ExtraEnv.Keys) {
     $k = "$key".ToUpperInvariant()
     if ($k -in @("BASE_URL", "TOKENS_FILE") -or $k.StartsWith("K6_")) {
         throw "안전 수칙 위반: -ExtraEnv로 '$key'는 지정할 수 없습니다. -Target/-BaseUrl 및 허용된 시나리오 변수를 사용하세요."
-    }
-}
-
-# -Target prod 과부하 방지: VU 최대 3, DURATION 최대 60초로 코드에서 강제
-if ($Target -eq "prod") {
-    foreach ($kv in $ExtraEnv.GetEnumerator()) {
-        $keyUpper = "$($kv.Key)".ToUpperInvariant()
-        $valStr = "$($kv.Value)".Trim()
-        if ($keyUpper -eq "VUS") {
-            $vusNum = 0
-            if (-not [int]::TryParse($valStr, [ref]$vusNum) -or $vusNum -lt 1 -or $vusNum -gt 3) {
-                throw "안전 수칙 위반: 공용 운영 서버(prod)에서는 VUS를 1~3 범위로만 설정할 수 있습니다. 입력값: $valStr"
-            }
-        }
-        if ($keyUpper -eq "DURATION") {
-            if ($valStr -match '^(\d+)s$') {
-                $sec = [int]$Matches[1]
-                if ($sec -lt 1 -or $sec -gt 60) {
-                    throw "안전 수칙 위반: 공용 운영 서버(prod)에서는 DURATION을 60s 이하로만 설정할 수 있습니다. 입력값: $valStr"
-                }
-            } elseif ($valStr -eq "1m") {
-                # 60초 허용
-            } else {
-                throw "안전 수칙 위반: 공용 운영 서버(prod)에서는 DURATION을 60s(또는 1m) 이하의 초/분 형식으로만 설정할 수 있습니다. 입력값: $valStr"
-            }
-        }
     }
 }
 

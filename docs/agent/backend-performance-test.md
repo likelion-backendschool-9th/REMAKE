@@ -2,12 +2,12 @@
 
 Korean translation: [`docs/developer/backend-performance-test.md`](../developer/backend-performance-test.md)
 
-Reproducible backend performance test suite under `backend/perf/`. Combines the baseline checks from `#436` (B1–B9) with local production-spec (`mem_limit: 2g`, `cpus: 2.0`) peak, spike, concurrency, and DB pool tests, plus a lightweight smoke baseline for the shared server.
+Reproducible backend performance test suite under `backend/perf/`. Combines the baseline checks from `#436` (B1–B9) with local production-spec (`mem_limit: 2g`, `cpus: 2.0`) peak, spike, concurrency, and DB pool tests.
 
 ## Hard safety rules
 
 1. **Never run load, spike, concurrency, DB-pool, event-burst, or upload-OOM tests against `remake.newlecture.com`.** The server shares physical CPU, disk I/O, and host Nginx with other teams.
-2. Against `remake.newlecture.com`, only `baseline.js` (VU 1–3, `DURATION` <= 60s, read-only smoke) is allowed, using spare smoke accounts (`tester21`–`tester23`, excluded from metrics). `run-k6.ps1` enforces the script/VU/duration caps for `-Target prod` and blocks non-local hosts for `-Target local`.
+2. Run every script only against the local perf stack. The shared server smoke mode (`-Mode prod` / `-Target prod`) logged in through test-account login (T1) and was removed with it in `#717`. `run-k6.ps1` accepts only `-Target local` and blocks non-local hosts.
 3. **Never target production AI/OCR or payment endpoints in load tests.** Run AI/OCR scenarios only against the local Mock Gemini server (`perf-mock-gemini`), and compare production AI/OCR latency via `#378` U5 SQL instead.
 4. Never commit `backend/perf/results/` or `backend/perf/.tokens*.json` (already in `.gitignore`).
 
@@ -30,10 +30,10 @@ Reproducible backend performance test suite under `backend/perf/`. Combines the 
 - `mock-gemini/server.js`: Zero-dependency Node HTTP server returning valid delayed responses for OCR (matching `OcrReceiptItemParser` header format), AI recipe, and meal-plan requests (no external Gemini cost or quota usage).
 - `sql/seed_perf.sql`: Idempotent seed creating 150 users (`perf-user-001`..`perf-user-150`), fridge items, receipts, recipes, meal plans, cart items, notifications, and 50 ranked shared recipes. Refuses to run if `current_database() <> 'remake_perf'` or if 30+ non-perf users exist.
 - `sql/explain_queries.sql`: `EXPLAIN (ANALYZE, BUFFERS)` for 6 core read queries (B5).
-- `scripts/issue-tokens.ps1`: Issues HS256 `ACCESS_TOKEN` values locally (0.1s, avoids public IP rate limit) or logs in `tester21`–`tester23` for prod smoke.
+- `scripts/issue-tokens.ps1`: Issues HS256 `ACCESS_TOKEN` values locally (0.1s, avoids public IP rate limit).
 - `scripts/run-k6.ps1`: Runs pinned `grafana/k6:2.4.0` in Docker attached to the compose network (`remake-perf_default`, default `http://perf-backend:8080`) so it works on Windows, macOS, and Linux Docker Engine, exporting summaries to `backend/perf/results/`.
 - `k6/*.js`:
-  - `baseline.js`: Read-only baseline (local P2-1 / prod smoke P3-1).
+  - `baseline.js`: Read-only baseline (local P2-1).
   - `load-peak.js`: Ramping VU 10 -> 30 -> 50, 80% read + 20% create/patch/delete write mix (P2-2). Set `QUICK=true` for a short rehearsal.
   - `spike.js`: VU 10 -> 100 -> 150 -> 10 recovery (P2-3, local only).
   - `concurrency.js`: Parallel `consume`, `cook`, and `shared-recipes/save` race tests with post-run quantity check (P2-4, local only).
@@ -83,14 +83,3 @@ docker compose -f backend/perf/docker-compose.perf.yml down -v
 ```
 
 > Note: Initial measurements reported in PR `#526` used `DURATION=30s` for `events-burst` (3,000 reqs) and `db-pool` (2,400 reqs). Running `db-pool` for 60s+ with rate limiting enabled can hit the 120 req/min per-account limit; start compose with `PERF_RATE_LIMIT_ENABLED=false` when measuring raw pool saturation.
-
-## Shared server smoke workflow (read-only baseline)
-
-> Prerequisite: Works only while `TEST_ACCOUNT_LOGIN_ENABLED=true` is enabled on the server (`compose.prod.yml` defaults to `false`). Test-account login (T1) is scheduled for removal in `#379` after the second usability test, after which `prod` mode will no longer be usable.
-
-Coordinate with the deployment owner first, then run only `baseline`:
-
-```powershell
-.\backend\perf\scripts\issue-tokens.ps1 -Mode prod -TestAccountPasscode "<passcode>"
-.\backend\perf\scripts\run-k6.ps1 -Script baseline -Target prod -ExtraEnv @{ VUS = "2"; DURATION = "45s" }
-```

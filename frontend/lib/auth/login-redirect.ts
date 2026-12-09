@@ -7,7 +7,6 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { setEventsAuthenticated } from "@/lib/events";
 import { stopMealPlanWatch } from "@/lib/meal-plan-generation-watch";
-import { hasTestSession, TEST_PATH } from "@/lib/test-session";
 
 import { clearSessionBestEffort } from "./logout";
 
@@ -54,11 +53,9 @@ export function readSuspendedNotice(search: string): boolean {
 
 /**
  * 로그인이 풀렸을 때(lib/api/fetch.ts setAuthFailureHandler) 부른다. 여러 요청이 함께 실패해도 한 번만 이동한다.
- * /user·/admin 화면에서만 이동한다. 스플래시(/)·테스트(/test)는 스스로 로그인 여부를 보고, /public/…은 이미 로그인 전 화면이다.
+ * /user·/admin 화면에서만 이동한다. 스플래시(/)는 스스로 로그인 여부를 보고, /public/…은 이미 로그인 전 화면이다.
  * ACCOUNT_SUSPENDED(#548)도 같은 보호 화면에서만 보내며, 쿠키를 지운 뒤 정지 안내(?suspended=1)를 띄운다.
  * 스플래시의 프로필 조회 정지는 SplashContainer가 직접 처리한다(여기서 보내면 이동이 겹친다).
- * 이 기기에서 1·2차 테스트를 진행 중이면 소셜 로그인 화면 대신 /test로 보낸다. 로그인이 풀린 뒤라 서버에 계정을
- * 물을 수 없어 브라우저의 테스트 표시로 정한다. 표시는 소셜 로그인 성공 때 지운다(social-auth, #577).
  */
 export function redirectToLogin(queryClient: QueryClient, options?: LoginRedirectOptions) {
   if (redirecting || typeof window === "undefined") return;
@@ -73,10 +70,6 @@ export function redirectToLogin(queryClient: QueryClient, options?: LoginRedirec
 
   const suspended = options?.reason === "ACCOUNT_SUSPENDED";
   const go = () => {
-    if (hasTestSession()) {
-      window.location.assign(TEST_PATH);
-      return;
-    }
     if (suspended) {
       // 정지 중에는 돌아갈 주소를 넣지 않는다. 다시 로그인해도 막히고, 안내만 보여 준다
       window.location.assign(loginUrl(null, { suspended: true }));

@@ -48,10 +48,6 @@ remake:
       client-secret: test-google-secret
       token-uri: http://localhost:1/token
       user-info-uri: http://localhost:1/userinfo
-  test-account:
-    # TestAccountLoginApiTest가 쓰는 값. 꺼진 상태는 TestAccountLoginServiceTest가 따로 확인한다.
-    login-enabled: true
-    passcode: test-account-passcode-for-tests
   recipe:
     # AI 실패 뒤 다시 시도하기 전 쉬는 시간. 테스트는 기다리지 않는다(운영 기본 1500ms)
     ai-retry-delay: 0ms

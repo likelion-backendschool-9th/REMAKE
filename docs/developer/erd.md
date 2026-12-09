@@ -51,9 +51,9 @@
 | 29 | `shared_recipe_weekly_settlements` | 주간 확정 완료 기록 | 대상이 없는 주도 포함한 주별 완료 기록. 순위·보상 중복 확정 방지 | 7 공유 공간·장바구니 | 최유리 | 2 |
 | 30 | `user_sanctions` | 제재 | 신고 처리로 확정된 위반 한 번마다 한 행(1~4차 제재) | 어드민 운영 | 이상호 | 9 |
 | 31 | `shared_recipe_photo_deletions` | 사진 삭제 큐 | 커밋 후 실제 사진 제거와 실패 재시도 영속 기록(#296) | 7 공유 공간·장바구니 | 최유리 | 2 |
-| 32 | `test_satisfaction_scores` | 테스트 만족도 점수 | 1·2차 사용성 테스트의 질문 코드별 1~5점. 테스트 계정만 저장(#441) | 1 로그인·설정 | 김재연 | 7 |
-| 33 | `test_satisfaction_reviews` | 테스트 만족도 후기 | 1·2차 사용성 테스트의 과제(레시피·영수증·식단표)별 짧은 후기 글 하나. 테스트 계정만 저장(#441) | 1 로그인·설정 | 김재연 | 7 |
-| 34 | `test_bug_reports` | 테스트 버그 신고 | 1·2차 사용성 테스트 중 테스터가 화면에서 보낸 버그 신고(심각도, 페이지, 내용). 테스트 계정만 저장(#460) | 1 로그인·설정 | 김재연 | 7 |
+| 32 | `test_satisfaction_scores` | 테스트 만족도 점수 | 1·2차 사용성 테스트의 질문 코드별 1~5점. 테스트 계정만 저장(#441). #717부터 기록용: API를 지워 앱이 더 이상 쓰지 않음 | 1 로그인·설정 | 김재연 | 7 |
+| 33 | `test_satisfaction_reviews` | 테스트 만족도 후기 | 1·2차 사용성 테스트의 과제(레시피·영수증·식단표)별 짧은 후기 글 하나. 테스트 계정만 저장(#441). #717부터 기록용: API를 지워 앱이 더 이상 쓰지 않음 | 1 로그인·설정 | 김재연 | 7 |
+| 34 | `test_bug_reports` | 테스트 버그 신고 | 1·2차 사용성 테스트 중 테스터가 화면에서 보낸 버그 신고(심각도, 페이지, 내용). 테스트 계정만 저장(#460). #717부터 기록용: API를 지워 앱이 더 이상 쓰지 않음 | 1 로그인·설정 | 김재연 | 7 |
 | 35   | `shared_ranking_snapshots`         | 인기순 페이징 세션  | 고정 주차·검색 지문, 24시간 보관                                                                                        | 7 공유               | —      | 5       |
 | 36   | `shared_ranking_snapshot_items`    | 인기순 고정 목록    | 본문 사본 없이 ID·순위 보관                                                                                             | 7 공유               | —      | 4       |
 | 37 | `ingredient_volume_weights` | 재료 계량 환산표 | 사전 재료의 1ml당 g. 큰술·작은술·컵·ml ↔ g·kg 근사 환산에 씀(#610). 서버 안에서만 씀 | 2 냉장고 | 김재연 | 3 |
@@ -451,7 +451,7 @@ erDiagram
 | 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | 아니오 |  | 고유 번호 |
-| `provider` | varchar |  |  | 아니오 |  | KAKAO/NAVER/GOOGLE, TEST(QA 테스트 계정, API T1) |
+| `provider` | varchar |  |  | 아니오 |  | KAKAO/NAVER/GOOGLE, TEST(1·2차 사용성 테스트 때 만든 계정. 남은 행을 읽으려고 값을 두며, #717에서 테스트 계정 로그인을 지워 새로 만들지 않음) |
 | `provider_user_id` | varchar | UK |  | 예 |  | 소셜 고유 ID. UK(provider+이 값). 탈퇴하면 비움 |
 | `email` | varchar |  |  | 예 |  | 카카오·구글 탈퇴 인증번호를 보낼 주소(카카오는 로그인 때 이메일 필수 동의, 구글은 기본 제공). 네이버는 비어도 됨. 탈퇴하면 비움 |
 | `role` | varchar |  |  | 아니오 | USER | USER/ADMIN. ADMIN만 /api/v1/admin/** 사용 |
@@ -459,7 +459,7 @@ erDiagram
 | `household_size` | int |  |  | 예 |  | 가구원 수 1~50. 온보딩 전에는 비어 있음 |
 | `onboarding_completed` | boolean |  |  | 아니오 | false | 온보딩을 마쳤는지 |
 | `recipe_supplement_enabled` | boolean |  |  | 아니오 | false | 레시피 재료 보충. 켜면 냉장고에 재료가 없어도 레시피 생성 |
-| `notification_enabled` | boolean |  |  | 아니오 | true | 알림 받기(앱 안 알림만). 끄면 소비기한·RECIPE_EXPIRING 알림을 만들지 않음. 식단표 알림은 항상 만듦 |
+| `notification_enabled` | boolean |  |  | 아니오 | true | 쓰지 않음. 알림 받기 설정을 없앴음(PR #702 리뷰, 12/9): V52에서 모든 행을 true로 바꿨고 서버는 더 읽거나 쓰지 않음. 탈퇴하지 않은 회원은 모든 알림을 받음. 배포 중 이전 버전이 돌 수 있어 열은 남겨 둠 |
 | `last_meal_purpose` | varchar |  |  | 예 |  | 마지막으로 고른 식단 목적(다음 생성 때 기본값) |
 | `created_at` | timestamp |  |  | 아니오 |  | 가입 시각 |
 | `updated_at` | timestamp |  |  | 아니오 |  | 수정 시각 |
@@ -979,13 +979,15 @@ V33에서 만드는 내부 큐이며 공개 API·created_at 컬럼은 없어요.
 
 ### 32. `test_satisfaction_scores` 테스트 만족도 점수 (#441)
 
+기록용이에요. #717에서 저장 API(T2·T3)를 지워 앱이 더 이상 이 테이블에 쓰지 않아요. 1·2차 테스트 결과라 테이블과 행은 남기고, 아래 규칙은 행이 저장되던 방식이에요.
+
 1차(12/2)·2차(12/7) 사용성 테스트의 점수예요. 테스트 계정(`users.provider = 'TEST'`)만 저장할 수 있고, 계정·회차·질문마다 한 행이에요. 다시 저장하면 같은 행을 덮어써요. 이벤트가 아니라서 `events`로 보내지 않아요.
 
 | 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `id` | bigint | PK |  | 아니오 |  | 고유 번호 |
 | `user_id` | bigint | FK | users | 아니오 |  | 테스트 계정(ON DELETE CASCADE) |
-| `round` | smallint |  |  | 아니오 |  | 회차 1 또는 2. 서버가 한국 날짜로 정함: 12/7 전이면 1, 12/7부터는 2(`remake.test-account.second-round-start`) |
+| `round` | smallint |  |  | 아니오 |  | 회차 1 또는 2. 서버가 한국 날짜로 정함: 12/7 전이면 1, 12/7부터는 2 |
 | `question_code` | varchar(30) | UK |  | 아니오 |  | 질문 코드 12개 중 하나: `receipt_read`, `receipt_amount`, `receipt_fix`, `receipt_fridge`, `recipe_start`, `recipe_fridge`, `recipe_steps`, `recipe_wait`, `meal_setup`, `meal_notice`, `meal_fit`, `meal_open` |
 | `score` | smallint |  |  | 아니오 |  | 1(전혀 아니에요)~5(아주 그래요) |
 | `created_at` | timestamp |  |  | 아니오 |  | 처음 저장한 시각 |
@@ -994,6 +996,8 @@ V33에서 만드는 내부 큐이며 공개 API·created_at 컬럼은 없어요.
 V37에서 `UNIQUE (user_id, round, question_code)`와 회차(1, 2)·점수(1~5) CHECK와 함께 만들어요. 저장 쿼리는 upsert(`ON CONFLICT DO UPDATE`)라 동시에 요청이 와도 한 행만 남아요. 계정마다 회차당 한 번만 보낼 수 있어요. 이번 회차에 점수나 후기가 하나라도 있으면 덮어쓰지 않고 `SATISFACTION_ALREADY_SUBMITTED`(409)로 거절해요(확인 전에 `users` 행을 잠가서 두 번 눌러도 한 번만 저장돼요). 서버도 화면처럼 질문 12개를 한 요청에 모두 받아야 저장하고(#494), 빠진 질문·없는 질문 코드·1~5 밖의 점수·같은 코드의 중복은 `INVALID_INPUT`으로 거절해요. 결과 SQL은 `backend/sql/metrics/usability_test_satisfaction.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-만족도-441)).
 
 ### 33. `test_satisfaction_reviews` 테스트 만족도 후기 (#441)
+
+`test_satisfaction_scores`와 같이 #717부터 기록용이에요.
 
 1차(12/2)·2차(12/7) 사용성 테스트의 과제별 짧은 후기 글이에요. 테스트 계정만 저장할 수 있고, 계정·회차·과제마다 한 행이에요. 다시 저장하면 덮어쓰고, 글을 비워 보내면 그 행을 지워요(빈 행은 만들지 않음). 글은 이 테이블에만 두고 `events`로 보내지 않으며 AI 프롬프트에도 넣지 않아요. 화면에서 개인정보를 쓰지 말라고 안내해요.
 
@@ -1010,6 +1014,8 @@ V37에서 `UNIQUE (user_id, round, question_code)`와 회차(1, 2)·점수(1~5) 
 V38에서 `UNIQUE (user_id, round, task_key)`와 회차(1, 2)·과제·공백 아님 CHECK와 함께 만들어요. 저장 쿼리는 upsert(`ON CONFLICT DO UPDATE`)예요. 회차당 한 번만 보내는 규칙은 `test_satisfaction_scores`와 같고, 빈 글은 저장하지 않아요. 글은 앞뒤 공백을 자르고 줄바꿈은 그대로 둬요. 500자를 넘거나 NUL 문자(`\u0000`, PostgreSQL이 저장하지 못함)가 들어 있으면 `INVALID_INPUT`이에요. 결과 SQL은 `usability_test_satisfaction.sql`이에요([metrics-sql](metrics-sql.md#사용성-테스트-만족도-441)).
 
 ### 34. `test_bug_reports` 테스트 버그 신고 (#460)
+
+기록용이에요. #717에서 API(T4)를 지워 앱이 더 이상 이 테이블에 쓰지 않아요. 1·2차 테스트 결과라 테이블과 행은 남겨요.
 
 1차(12/2)·2차(12/7) 사용성 테스트 중 테스터가 화면에서 남긴 버그 신고예요. 진행자가 DB에서 모아 봐요. 테스트 계정만 저장할 수 있고, 보낼 때마다 한 행이 생기며 고치지 않아요. 글은 이 테이블에만 두고 `events`로 보내지 않으며 AI 프롬프트에도 넣지 않아요. 자유 입력이라 개인정보가 섞일 수 있으니 결과를 이슈나 채팅에 그대로 붙이지 않아요.
 
@@ -1168,7 +1174,7 @@ V48. 사전 재료마다 "1ml에 몇 g"(g/ml) 값 하나를 두는 내부 기준
 | 장바구니 → 냉장고 | 카테고리의 default_storage·default_shelf_life_days로 보관 위치·소비기한을 채우고 가격은 비움. 카테고리는 장바구니에 담을 때 이미 정해짐. 이름·카테고리·환산한 단위가 같은 행은 더해서 냉장고에 한 줄로 넣음. 냉장고로 넘긴 항목은 cart_items에서 지움. `addedCount`는 냉장고 줄 수, `cart_moved_to_fridge.moved_count` 이벤트 속성은 지금처럼 옮긴 장바구니 행 수(M12) |
 | 영수증 장바구니 차감(#57) | 최종 이름은 정확히 비교하고 `UnitConversion`의 계수로 이름·단위 종류별 구매량을 g·ml 또는 동일 개수 단위로 합산해요. ID 오름차순으로 구매량을 한 번만 배분하며 g↔kg·ml↔L을 지원해요. 밀도는 사용하지 않고 기존 ML/PACK 행도 재해석하지 않아요. 저장 단위와 잔량을 유지하며, 부분 차감량을 소수 셋째 자리까지 정확히 표현할 수 없으면 그 행은 구매량을 소비하지 않고 건너뛰고 ID·단위만 로그에 남겨요. 영수증·냉장고에는 구매량 전체를 정상 등록하며 새 응답 필드·화면은 없어요. 0이 된 행만 삭제·집계하고 소유자 행 잠금·호출자 전체 롤백·번호 있는 영수증 재등록 중복 방지를 유지해요(#633, #588 댓글 7448931347). |
 | 식단 삭제·교체 | 삭제는 meal_plan_slots 행 삭제, 교체는 새 레시피를 만들어 recipe_id를 바꾸고 하루 레시피 생성 횟수 1회 차감(usage_logs RECIPE 한 줄). 오늘부터의 칸만, 지난 날짜 칸은 안 됨 |
-| 식단표 생성 | API 38이 시작일·횟수·겹침을 확인하고 `meal_plans`를 `GENERATING`으로 만든 뒤 202로 응답. 서버 작업이 칸과 장바구니를 채우고 `COMPLETED`로 바꾼 뒤 `usage_logs` 한 줄 차감, `MEAL_PLAN_COMPLETED` 알림을 만듦. 재료 부족·AI 오류·시간 초과면 `FAILED`, 차감 없음, `MEAL_PLAN_FAILED` 알림. 식단표 알림은 `notification_enabled`와 관계없이 만듦. 생성 중(`GENERATING`)에 다시 요청하면 `MEAL_PLAN_IN_PROGRESS`(409). `MEAL_PLAN_COMPLETED`는 `notifications.meal_plan_id`에 식단표를 연결(누르면 p5에서 시작일), `MEAL_PLAN_FAILED`는 생성 설정 화면으로. 실패 사유 칸은 두지 않음. 덮어쓸 때 겹치는 기존 칸은 작업이 완성될 때 지움(실패하면 기존 식단 유지). 상태별 달력·겹침(#144, 11/25 확정): 달력(39)의 기간·식단 있는 날짜와 `hasAnyMealPlan`에는 `COMPLETED`만 포함하고 `GENERATING`·`FAILED`는 제외. 겹침 검사는 식단표 상태와 무관하게 기존 칸 기준(생성 중·실패 식단표는 칸이 없음) |
+| 식단표 생성 | API 38이 시작일·횟수·겹침을 확인하고 `meal_plans`를 `GENERATING`으로 만든 뒤 202로 응답. 서버 작업이 칸과 장바구니를 채우고 `COMPLETED`로 바꾼 뒤 `usage_logs` 한 줄 차감, `MEAL_PLAN_COMPLETED` 알림을 만듦. 재료 부족·AI 오류·시간 초과면 `FAILED`, 차감 없음, `MEAL_PLAN_FAILED` 알림. 생성 중(`GENERATING`)에 다시 요청하면 `MEAL_PLAN_IN_PROGRESS`(409). `MEAL_PLAN_COMPLETED`는 `notifications.meal_plan_id`에 식단표를 연결(누르면 p5에서 시작일), `MEAL_PLAN_FAILED`는 생성 설정 화면으로. 실패 사유 칸은 두지 않음. 덮어쓸 때 겹치는 기존 칸은 작업이 완성될 때 지움(실패하면 기존 식단 유지). 상태별 달력·겹침(#144, 11/25 확정): 달력(39)의 기간·식단 있는 날짜와 `hasAnyMealPlan`에는 `COMPLETED`만 포함하고 `GENERATING`·`FAILED`는 제외. 겹침 검사는 식단표 상태와 무관하게 기존 칸 기준(생성 중·실패 식단표는 칸이 없음) |
 | 식단표 덮어쓰기 | 시작일은 오늘부터만 고를 수 있어서 지난 날 식단은 바뀌지 않음. 요청 기간(시작일부터 최대 일수, 재료가 모자라 못 만든 날 포함, #78) 안의 기존 칸은 지움. 단 오늘 칸 중 이미 요리한 끼니(cooked_at 있음)는 그 레시피로 남기고 새 식단표가 채우지 않음. 지우는 시점은 접수가 아니라 생성 작업이 완성될 때 |
 | 요리 완료 표시 | 오늘 식단 칸에서 연 레시피로 요리 완료하면 그 칸 cooked_at 기록(다른 날 칸에는 기록 안 함) |
 | 영수증 삭제 | receipts·receipt_items 행 삭제(이미지 포함). 식비·소비 패턴에서 빠지고, 등록된 냉장고 재료는 남음(receipt_item_id만 비움). `receipt_first_applications`는 구매일 6개월 정리나 탈퇴 때까지 남음 |
@@ -1292,7 +1298,7 @@ p1.2 칩 순서 그대로예요.
 
 | 컬럼 | 값 |
 | --- | --- |
-| users.provider | KAKAO 카카오 / NAVER 네이버 / GOOGLE 구글 / TEST QA 테스트 계정(`tester01`~`tester24`, API T1, `provider_user_id`는 로그인 아이디) |
+| users.provider | KAKAO 카카오 / NAVER 네이버 / GOOGLE 구글 / TEST 1·2차 사용성 테스트 때 만든 계정(`provider_user_id`는 로그인 아이디, #717부터 새로 만들지 않음) |
 | users.plan | BASIC 일반 / PREMIUM 구독 |
 | subscriptions.status | ACTIVE 구독 중 / CANCELED 해지 예약 / ENDED 끝남 |
 | subscription_payments.status | DONE 성공 / FAILED 실패 |

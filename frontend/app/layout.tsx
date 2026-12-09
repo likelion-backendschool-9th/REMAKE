@@ -6,6 +6,7 @@ import type { Metadata, Viewport } from "next";
 import { env } from "@/lib/env";
 import { AppProviders } from "@/providers/app-providers";
 
+import { DesktopQrPanel } from "./_components/DesktopQrPanel/DesktopQrPanel";
 import { gmarketSans } from "./fonts/fonts";
 
 // 본문 Pretendard: 글자 묶음(unicode-range)으로 나눈 파일이라 화면에 나온 글자가 든 묶음만 받는다(blueprint §6)
@@ -18,8 +19,9 @@ import "./globals.css";
 import styles from "./layout.module.css";
 
 const APP_NAME = "REMAKE";
-const SITE_TITLE = "리메이크 - 당신에게 딱 맞춘 AI 식생활 비서!";
-const SITE_DESCRIPTION = "당신에게 딱 맞춘 AI 식생활 비서, 리메이크";
+// 문구는 오픈 그래프 이미지·스플래시의 슬로건("당신에게 딱 맞춘 AI 냉장고 비서!")과 맞춘다
+const SITE_TITLE = "리메이크 - 당신에게 딱 맞춘 AI 냉장고 비서!";
+const SITE_DESCRIPTION = "당신에게 딱 맞춘 AI 냉장고 비서, 리메이크";
 // 링크 미리보기(카카오톡·슬랙·X 등) 이미지. 피그마 '오픈 그래프'(6416:7376, 1200×630)를 수정 없이 내보낸 파일
 const OG_IMAGE = "/images/og-image.jpg";
 
@@ -64,6 +66,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-scroll-behavior="smooth"
     >
       <body data-overlayscrollbars-initialize="">
+        {/* 넓은 화면에서만 보이는 휴대폰으로 열기 안내. 화면 영역보다 앞에 둬서 화면 영역의 고정 요소·운영자 화면이 위에 그려진다 */}
+        <DesktopQrPanel />
         <AppProviders>
           <div className={styles.shell}>{children}</div>
         </AppProviders>

@@ -102,11 +102,11 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 	@Transactional
 	public void runExpiryNotificationBatch() {
 		LocalDate today = LocalDate.now(clock);
-		Map<Long, Boolean> notificationEnabledCache = new HashMap<>();
+		Map<Long, Boolean> activeUserCache = new HashMap<>();
 
 		List<ExpiringIngredient> expiring = getExpiryAlertIngredientsUseCase.getExpiringIngredients();
 		for (ExpiringIngredient item : expiring) {
-			if (!isNotificationEnabled(item.userId(), notificationEnabledCache)) {
+			if (!isActiveUser(item.userId(), activeUserCache)) {
 				continue;
 			}
 			if (loadNotificationPort.existsExpirySoonOnDate(item.userId(), item.ingredientId(), today)) {
@@ -126,7 +126,7 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 		List<ExpiredIngredientCount> expiredCounts = getExpiryAlertIngredientsUseCase.getExpiredIngredientCounts();
 		Set<Long> usersWithNewExpired = new HashSet<>();
 		for (ExpiredIngredientCount row : expiredCounts) {
-			if (!isNotificationEnabled(row.userId(), notificationEnabledCache)) {
+			if (!isActiveUser(row.userId(), activeUserCache)) {
 				continue;
 			}
 			if (loadNotificationPort.existsExpiredOnDate(row.userId(), today)) {
@@ -151,12 +151,12 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 			trackIngredientExpired(item);
 		}
 
-		// 저장하지 않은 레시피 만료 전날 묶음 알림(#683). 알림 끔·하루 1건·MEAL_PLAN 제외(#682 확정).
+		// 저장하지 않은 레시피 만료 전날 묶음 알림(#683). 하루 1건·MEAL_PLAN 제외(#682 확정).
 		LocalDate tomorrow = today.plusDays(1);
 		List<UnsavedRecipeExpiryCount> recipeExpiring =
 				getUnsavedRecipesExpiringOnUseCase.getCountsExpiringOn(tomorrow);
 		for (UnsavedRecipeExpiryCount row : recipeExpiring) {
-			if (!isNotificationEnabled(row.userId(), notificationEnabledCache)) {
+			if (!isActiveUser(row.userId(), activeUserCache)) {
 				continue;
 			}
 			if (loadNotificationPort.existsRecipeExpiringOnDate(row.userId(), today)) {
@@ -170,7 +170,7 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 	}
 
 	@Override
-	public void notifyExpirySoonAfterCommit(List<ExpiringIngredient> ingredients, boolean seed) {
+	public void notifyExpirySoonAfterCommit(List<ExpiringIngredient> ingredients) {
 		if (ingredients == null || ingredients.isEmpty()) {
 			return;
 		}
@@ -179,19 +179,19 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 				@Override
 				public void afterCommit() {
-					createExpirySoon(targets, seed);
+					createExpirySoon(targets);
 				}
 			});
 			return;
 		}
-		createExpirySoon(targets, seed);
+		createExpirySoon(targets);
 	}
 
 	/** 재료마다 따로 저장하고, 실패는 기록만 한다. 재료 등록·수정은 이미 커밋되어 되돌리지 않는다 */
-	private void createExpirySoon(List<ExpiringIngredient> targets, boolean seed) {
+	private void createExpirySoon(List<ExpiringIngredient> targets) {
 		for (ExpiringIngredient item : targets) {
 			try {
-				expirySoonNotificationWriter.createIfAbsent(item, seed);
+				expirySoonNotificationWriter.createIfAbsent(item);
 			}
 			catch (RuntimeException e) {
 				log.warn("등록 직후 임박 알림 생성 실패 ingredientId={}", item.ingredientId(), e);
@@ -233,10 +233,10 @@ public class NotificationService implements GetNotificationSummaryUseCase, GetNo
 		saveAndTrack(created, NotificationType.MEAL_PLAN_FAILED, 1);
 	}
 
-	private boolean isNotificationEnabled(Long userId, Map<Long, Boolean> cache) {
+	/** 알림 받기 설정은 없다(PR #702 리뷰). 탈퇴하지 않은 회원이면 모두 알림을 만든다 */
+	private boolean isActiveUser(Long userId, Map<Long, Boolean> cache) {
 		return cache.computeIfAbsent(userId, id -> getUserUseCase.getUser(id)
-				.filter(User::isActive)
-				.map(User::notificationEnabled)
+				.map(User::isActive)
 				.orElse(false));
 	}
 

@@ -187,7 +187,7 @@ psql "$DATABASE_URL" -f backend/sql/metrics/core_metrics_m00_m20.sql
 | 대상 | `tester_pattern`(기본 tester01~20). `'^tester(0[1-9]\|1[0-9]\|2[0-4])$'`로 바꾸면 서버 확인용·예비 계정 tester21~24도 정리합니다 |
 | 점수(선택) | `reset_score_round`(기본 `NULL`, 모두 남김). 1이나 2로 정하면 그 회차의 만족도 점수·후기를 지워 테스터가 그 회차 평가를 다시 낼 수 있습니다 |
 | 이미지 | 영수증·공유 레시피 이미지는 앱처럼 삭제 대기열(`receipt_image_deletions`, `shared_recipe_photo_deletions`)에 넣습니다 |
-| 시드 | `TestAccountFridgeSeed`와 같은 재료 15개(식재료 10개 + 기본 양념 5개). 소비기한은 `seed_base_date`(기본 2026-12-07)부터 셉니다 |
+| 시드 | 지난 테스트 계정 냉장고 시드(#376, #717에서 삭제)와 같은 재료 15개(식재료 10개 + 기본 양념 5개). 소비기한은 `seed_base_date`(기본 2026-12-07)부터 셉니다 |
 
 필요한 이유:
 

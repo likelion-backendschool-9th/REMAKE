@@ -15,7 +15,6 @@ public record User(
 		Integer householdSize,
 		boolean onboardingCompleted,
 		boolean recipeSupplementEnabled,
-		boolean notificationEnabled,
 		String lastMealPurpose,
 		LocalDateTime deletedAt,
 		LocalDateTime createdAt) {
@@ -25,7 +24,7 @@ public record User(
 
 	public static User signUp(AuthProvider provider, String providerUserId, String email) {
 		return new User(null, provider, providerUserId, email, UserRole.USER, UserPlan.BASIC,
-				null, false, false, true, null, null, null);
+				null, false, false, null, null, null);
 	}
 
 	/** 탈퇴하지 않은 회원이다. */
@@ -35,7 +34,7 @@ public record User(
 
 	public User withId(Long id) {
 		return new User(id, provider, providerUserId, email, role, plan, householdSize, onboardingCompleted,
-				recipeSupplementEnabled, notificationEnabled, lastMealPurpose, deletedAt, createdAt);
+				recipeSupplementEnabled, lastMealPurpose, deletedAt, createdAt);
 	}
 
 	/**
@@ -47,13 +46,13 @@ public record User(
 		}
 		validateHouseholdSize(householdSize);
 		return new User(id, provider, providerUserId, email, role, plan, householdSize, true,
-				recipeSupplementEnabled, notificationEnabled, lastMealPurpose, deletedAt, createdAt);
+				recipeSupplementEnabled, lastMealPurpose, deletedAt, createdAt);
 	}
 
 	/**
 	 * 설정 PATCH. null인 필드는 그대로 둔다. householdSize를 보내면 1~50이어야 한다.
 	 */
-	public User updateProfile(Integer householdSize, Boolean recipeSupplementEnabled, Boolean notificationEnabled) {
+	public User updateProfile(Integer householdSize, Boolean recipeSupplementEnabled) {
 		Integer nextHousehold = this.householdSize;
 		if (householdSize != null) {
 			validateHouseholdSize(householdSize);
@@ -61,7 +60,6 @@ public record User(
 		}
 		return new User(id, provider, providerUserId, email, role, plan, nextHousehold, onboardingCompleted,
 				recipeSupplementEnabled != null ? recipeSupplementEnabled : this.recipeSupplementEnabled,
-				notificationEnabled != null ? notificationEnabled : this.notificationEnabled,
 				lastMealPurpose, deletedAt, createdAt);
 	}
 
@@ -77,7 +75,7 @@ public record User(
 			throw new IllegalStateException("이미 탈퇴한 회원입니다.");
 		}
 		return new User(id, provider, null, null, role, UserPlan.BASIC, householdSize, onboardingCompleted,
-				recipeSupplementEnabled, notificationEnabled, lastMealPurpose, deletedAt, createdAt);
+				recipeSupplementEnabled, lastMealPurpose, deletedAt, createdAt);
 	}
 
 	/** 식단표 생성에서 고른 식단 목적을 다음 기본값으로 기억한다. */
@@ -86,7 +84,7 @@ public record User(
 			throw new IllegalArgumentException("식단 목적이 필요합니다.");
 		}
 		return new User(id, provider, providerUserId, email, role, plan, householdSize, onboardingCompleted,
-				recipeSupplementEnabled, notificationEnabled, mealPurpose, deletedAt, createdAt);
+				recipeSupplementEnabled, mealPurpose, deletedAt, createdAt);
 	}
 
 	/** 구독 시작·종료에 맞춰 plan을 바꾼다. */
@@ -95,7 +93,7 @@ public record User(
 			throw new IllegalArgumentException("요금제가 필요합니다.");
 		}
 		return new User(id, provider, providerUserId, email, role, plan, householdSize, onboardingCompleted,
-				recipeSupplementEnabled, notificationEnabled, lastMealPurpose, deletedAt, createdAt);
+				recipeSupplementEnabled, lastMealPurpose, deletedAt, createdAt);
 	}
 
 	private static void validateHouseholdSize(int householdSize) {

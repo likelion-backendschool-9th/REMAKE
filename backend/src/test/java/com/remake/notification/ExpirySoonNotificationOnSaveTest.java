@@ -24,7 +24,6 @@ import com.remake.global.web.LoginUserIdArgumentResolver;
 import com.remake.ingredient.application.port.in.RegisterCartIngredientsUseCase;
 import com.remake.ingredient.application.port.in.RegisterIngredientCommand;
 import com.remake.ingredient.application.port.in.RegisterIngredientUseCase;
-import com.remake.ingredient.application.port.in.SeedIngredientsUseCase;
 import com.remake.ingredient.domain.IngredientCategoryCode;
 import com.remake.ingredient.domain.IngredientUnit;
 import com.remake.ingredient.domain.StorageLocation;
@@ -45,9 +44,6 @@ class ExpirySoonNotificationOnSaveTest extends IntegrationTestSupport {
 
 	@Autowired
 	RegisterCartIngredientsUseCase registerCartIngredientsUseCase;
-
-	@Autowired
-	SeedIngredientsUseCase seedIngredientsUseCase;
 
 	private Long me;
 
@@ -85,14 +81,15 @@ class ExpirySoonNotificationOnSaveTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 알림을_끈_회원은_만들지_않는다() throws Exception {
+	void 예전에_알림을_끈_값이_남은_회원도_만든다() throws Exception {
+		// 알림 받기 설정을 없앴다(PR #702 리뷰). 남아 있는 false 값은 읽지 않는다
 		jdbcTemplate.update("UPDATE users SET notification_enabled = false WHERE id = ?", me);
 
-		add("두부", "BEAN_TOFU", TODAY.plusDays(1));
+		Long id = add("두부", "BEAN_TOFU", TODAY.plusDays(1));
 		awaitEventWrites();
 
-		assertThat(expirySoon(me)).isEmpty();
-		assertThat(sentEvents(me)).isEmpty();
+		assertThat(expirySoon(me)).containsExactly(id);
+		assertThat(sentEvents(me)).hasSize(1);
 	}
 
 	@Test
@@ -205,18 +202,6 @@ class ExpirySoonNotificationOnSaveTest extends IntegrationTestSupport {
 		});
 
 		assertThat(expirySoon(me)).hasSize(1);
-	}
-
-	@Test
-	void 테스트_계정_시드도_임박_재료_알림을_만들고_이벤트는_시드로_남긴다() {
-		seedIngredientsUseCase.seedIngredients(List.of(
-				command("두부", IngredientCategoryCode.BEAN_TOFU, TODAY.plusDays(1), null),
-				command("달걀", IngredientCategoryCode.DAIRY_EGG, TODAY.plusDays(14), null)));
-		awaitEventWrites();
-
-		assertThat(expirySoon(me)).hasSize(1);
-		assertThat(sentEvents(me)).singleElement()
-				.satisfies(row -> assertThat(row).containsEntry("is_seed", true));
 	}
 
 	// #607과 함께: 화면 단위(confirmedUnit)가 달라 저장을 거절하면 알림·E66이 없고, 다시 확인해 저장하면 각각 한 건이다

@@ -738,20 +738,6 @@ class MealPlanGenerateApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 알림을_끈_회원도_완성_알림을_받는다() throws Exception {
-		Long userId = createUser();
-		jdbcTemplate.update("UPDATE users SET notification_enabled = false WHERE id = ?", userId);
-		pork(userId, 5000);
-		aiWritesSteps();
-
-		generate(userId, body(TODAY, "[\"DINNER\"]", false)).andExpect(status().isAccepted());
-		awaitMealPlanJobs();
-
-		assertThat(count("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'MEAL_PLAN_COMPLETED'",
-				userId)).isEqualTo(1);
-	}
-
-	@Test
 	void 완성된_뒤에는_다시_만들_수_있지만_이번_달_횟수는_남지_않는다() throws Exception {
 		Long userId = createUser();
 		pork(userId, 5000);

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/Button/Button";
 import { InputSheet } from "@/components/InputSheet/InputSheet";
 import { type WheelOption, WheelPicker } from "@/components/WheelPicker/WheelPicker";
-import { dayjs } from "@/lib/dayjs";
+import { dayjs, isDateOnly, todayInKst } from "@/lib/dayjs";
 
 /** 고를 수 있는 연도: 올해부터 5년 뒤까지 */
 const YEAR_SPAN = 5;
@@ -30,14 +30,14 @@ type ExpiryDateSheetProps = {
  */
 export function ExpiryDateSheet({ defaultValue, onClose, onConfirm }: ExpiryDateSheetProps) {
   const [date, setDate] = useState(() => {
-    const start = defaultValue ? dayjs(defaultValue) : dayjs();
+    const start = dayjs(isDateOnly(defaultValue) ? defaultValue : todayInKst());
     return {
       year: String(start.year()),
       month: String(start.month() + 1),
       day: String(start.date()),
     };
   });
-  const [thisYear] = useState(() => dayjs().year());
+  const [thisYear] = useState(() => dayjs(todayInKst()).year());
 
   const firstYear = Math.min(thisYear, Number(date.year));
   const daysInMonth = dayjs(`${date.year}-${date.month.padStart(2, "0")}-01`).daysInMonth();

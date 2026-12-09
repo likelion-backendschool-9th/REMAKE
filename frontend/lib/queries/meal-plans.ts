@@ -1,13 +1,10 @@
 // 식단표 서버 상태(API 38 생성 접수, 39 달력, 40 하루 식단, 41 칸 삭제, 42 칸 레시피 교체). 식단표 화면·생성 화면이 같이 쓴다(blueprint §5 queryKey 위치).
 
-import { useEffect } from "react";
-
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, isApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { startMealPlanWatch } from "@/lib/meal-plan-generation-watch";
-import { markTestTaskAuto } from "@/lib/test-session";
 
 import { STALE_TIME } from "./cache-policy";
 import { cartKeys } from "./cart";
@@ -45,26 +42,10 @@ export function mealPlanCalendarQueryOptions(month: string) {
  * 두 곳이 함께 읽을 때(처음 달·알림 진입) 한 번만 받게 0이 아니라 30초로 둔다. 생성 접수 뒤에는 무효화한다
  */
 export function useMealPlanCalendarQuery(month: string | null, options?: { enabled?: boolean }) {
-  const query = useQuery({
+  return useQuery({
     ...mealPlanCalendarQueryOptions(month ?? ""),
     enabled: (options?.enabled ?? true) && month !== null,
   });
-  useAutoCheckMealPlan(hasMeals(query.data));
-  return query;
-}
-
-function hasMeals(data: MealPlanCalendarData | undefined) {
-  return (data?.datesWithMeals.length ?? 0) > 0;
-}
-
-/**
- * 사용성 테스트(#453): 식단이 들어 있는 달력이 화면에 들어오면(알림으로 들어와도 같은 달력을 읽는다) 식단표 과제를 자동 체크한다.
- * 테스트 중이 아니면 아무 일도 하지 않는다.
- */
-function useAutoCheckMealPlan(seen: boolean) {
-  useEffect(() => {
-    if (seen) markTestTaskAuto("meal-plan");
-  }, [seen]);
 }
 
 /**
@@ -72,11 +53,9 @@ function useAutoCheckMealPlan(seen: boolean) {
  * months 순서대로 받으며, 같은 옵션을 useMealPlanCalendarQuery와 공유한다
  */
 export function useMealPlanCalendarQueries(months: string[]) {
-  const queries = useQueries({
+  return useQueries({
     queries: months.map((month) => mealPlanCalendarQueryOptions(month)),
   });
-  useAutoCheckMealPlan(queries.some((query) => hasMeals(query.data)));
-  return queries;
 }
 
 /** 날짜별 끼니(API 40). date는 "2026-11-17". 칸이 없으면 slots가 빈 목록 */

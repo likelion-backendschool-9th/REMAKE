@@ -40,7 +40,7 @@ Feature folders and tables (ERD v4):
 | Feature folder | Tables |
 |---|---|
 | `user` | users, user_excluded_ingredients, account_deletion_requests |
-| `auth` | refresh_tokens, test_satisfaction_scores, test_satisfaction_reviews, test_bug_reports |
+| `auth` | refresh_tokens (test_satisfaction_scores, test_satisfaction_reviews, test_bug_reports are record-only tables with no code since #717) |
 | `subscription` | subscriptions, subscription_payments |
 | `ingredient` | ingredient_categories, ingredient_catalog, ingredient_volume_weights, ingredients, ingredient_logs |
 | `receipt` | receipts, receipt_items |
@@ -77,7 +77,7 @@ Top-level packages are split by business feature (domain), not by user role (`ad
 | Package | Responsibility | Out of scope |
 |---|---|---|
 | `global/security` | HTTP-layer security infrastructure: Spring Security config, JWT parsing/validation filter, account-ban filter, `/public` · `/user` · `/admin` path authorization | Domain business rules, token persistence |
-| `auth` | Login and token lifecycle: social OAuth login, test-account login, access/refresh token issuance, rotation, and logout *(temporary usability-test survey/bug-report endpoints live here alongside test-account login and are scheduled for cleanup after the 2nd test)* | User profile settings, account deletion |
+| `auth` | Login and token lifecycle: social OAuth login, access/refresh token issuance, rotation, and logout | User profile settings, account deletion |
 | `user` | Not a "general user role" package. It is the member/account/profile domain that owns the `users` table: profile, preferences, onboarding, excluded allergens, account deletion (email verification, social unlink), and member lookup/management `UseCase`s (including admin member endpoints bound directly to user data) | OAuth login flow, cross-domain operations aggregation |
 | `monitoring` | Operations monitoring (dashboard, metrics, funnels, event search). It combines other domains' `UseCase`s (reports in `share`, quota grants in `quota`, events in `event`, members in `user`) to aggregate operations metrics. No tables of its own | Direct access to other features' repositories |
 
@@ -271,7 +271,7 @@ Build new APIs by following the ingredient category list (`GET /api/v1/user/ingr
 
 | Job | When | What |
 | --- | --- | --- |
-| Expiry notifications | Daily 09:00 | `EXPIRY_SOON` (3 days or less, one per ingredient) and `EXPIRED` (one per day) (in-app only, no device push). Skip users with notifications off. Emit `ingredient_expired` and `notification_sent`. `EXPIRY_SOON` is also created right after an ingredient save (#621): the ingredient services call `CreateExpirySoonNotificationUseCase`, which runs after the caller's commit and saves each notification in its own `REQUIRES_NEW` transaction (`ExpirySoonNotificationWriter`), skipping unique-index conflicts and logging other failures |
+| Expiry notifications | Daily 09:00 | `EXPIRY_SOON` (3 days or less, one per ingredient) and `EXPIRED` (one per day) (in-app only, no device push). Skip withdrawn users (there is no notification setting, PR #702 review). Emit `ingredient_expired` and `notification_sent`. `EXPIRY_SOON` is also created right after an ingredient save (#621): the ingredient services call `CreateExpirySoonNotificationUseCase`, which runs after the caller's commit and saves each notification in its own `REQUIRES_NEW` transaction (`ExpirySoonNotificationWriter`), skipping unique-index conflicts and logging other failures |
 | Weekly ranking and reward | Monday 00:00 | Fix last week's TOP 100 in `shared_recipe_weekly_ranks` and give the authors of the top 3 recipes +10/+6/+3 recipe generations (valid one month), in one transaction. Rules in the [ERD](erd.md) table 22. Emit `weekly_reward_granted` |
 | Ranking snapshot cleanup | Hourly at minute 15, KST | Delete popular paging sessions created at least 24 hours ago and cascade their items (#398). No event |
 | Receipt cleanup | Daily early morning | Delete receipts older than 6 months by purchase date, with images and items |

@@ -20,7 +20,6 @@ import { api, createApiFetch, TIMEOUT_MS, unwrap } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 import type { ClientEventProperties } from "@/lib/events";
-import { markTestTaskAuto } from "@/lib/test-session";
 
 import { cartKeys } from "./cart";
 import { ingredientKeys } from "./ingredients";
@@ -264,12 +263,6 @@ export function useCookRecipeMutation() {
         }),
       ),
     onSuccess: (data, variables) => {
-      // 사용성 테스트(#453·#480): 요리 후 재료를 1개 이상 차감하면 AI 레시피 과제를 자동 체크한다(12/2 결정).
-      // 저장, 차감 없는 "요리 완료"(items: []), 식단표 칸에서 한 요리(mealPlanSlotId 있음)는 치지 않는다.
-      // 테스트 중이 아니면 아무 일도 하지 않는다
-      if (data.deductedCount > 0 && variables.body.mealPlanSlotId === undefined) {
-        markTestTaskAuto("recipe");
-      }
       void queryClient.invalidateQueries({ queryKey: ingredientKeys.lists() });
       void queryClient.invalidateQueries({ queryKey: ingredientKeys.summary() });
       void queryClient.invalidateQueries({ queryKey: ingredientKeys.details() });

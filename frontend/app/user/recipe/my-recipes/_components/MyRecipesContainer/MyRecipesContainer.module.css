@@ -1,0 +1,161 @@
+/* 피그마 p1.3.6-설정-나의 레시피(6570-6568): 서브 헤더 바로 아래 탭 줄, 그 아래 27에 제목 줄, 제목 줄-목록 24 */
+.main {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding-bottom: calc(var(--space-24) + env(safe-area-inset-bottom));
+}
+
+/* 탭 3개를 같은 폭으로(피그마 120×3). 공용 밑줄 탭(Tab)을 쓰고 이 화면 값으로 덮는다:
+   여백 12·글자 Medium 16(줄 높이 normal), 밑줄 2. 선택 text/title + text/primary 밑줄, 아님 text/disabled + #F6F7FB 밑줄(피그마 box/depth1, 맞는 토큰 없음).
+   선택도 굵게 하지 않는다(피그마). 공용 탭 규칙보다 앞서도록 부모 클래스를 붙인다 */
+.tabs {
+  display: flex;
+}
+
+.tabs .tab {
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-12);
+  padding: var(--space-12) 0 0;
+  font: 500 1rem / normal var(--font-family-base);
+}
+
+.tabs .tab[aria-selected="true"] {
+  color: var(--color-text-title);
+  font: 500 1rem / normal var(--font-family-base);
+}
+
+.tabs .tab:not([aria-selected="true"])::after {
+  background: #f6f7fb;
+}
+
+.tabs .tab[aria-selected="true"]::after {
+  background: var(--color-text-primary);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1.6875rem var(--layout-gutter) 0;
+}
+
+/* 제목 줄: 왼쪽 "전체 레시피 N"(Medium 18·줄 높이 normal·text/title, 숫자 text/primary — 레시피 홈과 같은 예외),
+   오른쪽 "레시피 정렬"(텍스트 버튼 회색) */
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.title {
+  color: var(--color-text-title);
+  font: 500 1.125rem / normal var(--font-family-base);
+}
+
+.count {
+  margin-left: 0.3em;
+  color: var(--color-text-primary);
+}
+
+/* 전체·즐겨찾기 줄 목록(왼쪽 2 들여 씀, 줄 모양은 RecipeListRow) */
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 0 0 0.125rem;
+  list-style: none;
+}
+
+.skeletons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+/* 공유 탭 카드 2열: 칸 사이 가로·세로 16 */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cardItem {
+  min-width: 0;
+}
+
+.cardSkeleton {
+  aspect-ratio: 1;
+}
+
+/* 카드: 사진-글 10, 이름-재료 5 */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  color: inherit;
+  text-decoration: none;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+
+/* 정사각 사진: 모서리 8, 사진이 없을 때(숨긴 글) #DDD(피그마 값) */
+.photo {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: #ddd;
+}
+
+.image {
+  object-fit: cover;
+}
+
+.cardText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+  min-width: 0;
+}
+
+.cardTitle {
+  overflow: hidden;
+  color: var(--color-text-title);
+  font: var(--font-content-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardSub {
+  color: var(--color-text-sub);
+  font: var(--font-assist);
+}
+
+/* 빈 목록·불러오기 실패(피그마 없음): 레시피 홈 빈 목록처럼 문구 위 60 */
+.empty {
+  min-height: 12.9375rem;
+  padding: 3.75rem 0 0;
+}
+
+.toastArea {
+  position: fixed;
+  right: 0;
+  bottom: calc(var(--space-24) + env(safe-area-inset-bottom));
+  left: 0;
+  z-index: var(--z-toast);
+  width: 100%;
+  max-width: var(--layout-max-width);
+  margin: 0 auto;
+  padding: 0 var(--layout-gutter);
+  pointer-events: none;
+}

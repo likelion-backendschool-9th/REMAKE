@@ -1,10 +1,10 @@
-/* 피그마 p4.1 > 금주의 레시피: 위아래 굵은 선 8(bg/subtle), 여백 위 34·아래 38·왼쪽 16(카드는 오른쪽 끝까지 넘어감),
+/* 피그마 p4.1 > 금주의 레시피(6548:7066): 위아래 굵은 선 8(bg/subtle), 여백 위아래 34·왼쪽 16(카드는 오른쪽 끝까지 넘어감),
    제목 줄과 카드 사이 20 */
 .section {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-  padding: 2.125rem 0 2.375rem var(--layout-gutter);
+  padding: 2.125rem 0 2.125rem var(--layout-gutter);
   border-block: 0.5rem solid var(--color-bg-subtle);
 }
 
@@ -58,7 +58,7 @@
   width: 8.75rem;
 }
 
-/* 카드: 사진·제목·재료 사이 10 */
+/* 카드: 사진과 글(제목·재료) 사이 10 */
 .card {
   display: flex;
   flex-direction: column;
@@ -97,6 +97,14 @@
   background: rgba(255, 255, 255, 0.8);
   color: var(--color-text-title);
   font: var(--font-content);
+}
+
+/* 글: 제목과 재료 사이 5(피그마 6570:7031~7033) */
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+  min-width: 0;
 }
 
 /* 제목: Remake/content-strong·text/title, 한 줄 */

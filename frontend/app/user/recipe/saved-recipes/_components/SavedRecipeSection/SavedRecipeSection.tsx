@@ -1,12 +1,8 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import Link from "next/link";
-
-import { StarIcon } from "@solar-icons/react/bold";
 
 import { EmptyState } from "@/components/EmptyState/EmptyState";
-import { IconButton } from "@/components/IconButton/IconButton";
 import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { SelectSheet } from "@/components/SelectSheet/SelectSheet";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
@@ -14,7 +10,7 @@ import { TextButton } from "@/components/TextButton/TextButton";
 import { formatMonthDay } from "@/lib/format";
 
 import { recipeResultPath } from "../../../../_lib/recipe-generation";
-import { IngredientSummary } from "../../../_components/IngredientSummary/IngredientSummary";
+import { FavoriteStar, RecipeListRow } from "../../../_components/RecipeListRow/RecipeListRow";
 import { recipePath, sharedRecipePath } from "../../../_lib/recipe";
 import {
   type FavoriteTarget,
@@ -329,68 +325,19 @@ function ConditionChip({
 }
 
 /**
- * 즐겨찾기 별(API 36·37). 켜짐 노랑, 꺼짐 회색.
- * 켜질 때(꺼짐 → 켜짐) 살짝 커졌다 줄어들며 뒤로 노란 고리가 퍼진다. live는 서버 응답으로 노랗게 바뀌는 순간에 맞춘다.
- * 처음 그릴 때와 끌 때는 움직이지 않는다
- */
-function FavoriteStar({
-  title,
-  isFavorite,
-  disabled,
-  onToggle,
-}: {
-  title: string;
-  isFavorite: boolean;
-  disabled?: boolean;
-  onToggle: () => void;
-}) {
-  const [popCount, setPopCount] = useState(0);
-  const [wasFavorite, setWasFavorite] = useState(isFavorite);
-  // 켜짐으로 바뀐 렌더에서 바로 세어 key를 바꾼다(애니메이션을 처음부터 다시 튼다)
-  if (isFavorite !== wasFavorite) {
-    setWasFavorite(isFavorite);
-    if (isFavorite) setPopCount((count) => count + 1);
-  }
-
-  return (
-    <IconButton
-      icon={
-        <span key={popCount} className={styles.starIcon} data-pop={popCount > 0 || undefined}>
-          <StarIcon />
-        </span>
-      }
-      label={`${title} 즐겨찾기`}
-      aria-pressed={isFavorite}
-      disabled={disabled}
-      onClick={onToggle}
-      className={styles.star}
-    />
-  );
-}
-
-/**
  * 저장 목록 한 줄. 저장하지 않은 레시피는 이름 옆 빨간 "저장되지 않은 레시피" 태그(피그마 6548-7125)이고,
  * 저장할 수 있게 북마크가 있는 생성 결과 화면(p4.1.3)으로 간다
  */
 function SavedRow({ row, star }: { row: SavedRecipeRow; star: ReactNode }) {
   return (
-    <li className={styles.row}>
-      <Link
-        href={row.saved ? recipePath(row.recipeId) : recipeResultPath(row.recipeId)}
-        className={styles.rowLink}
-      >
-        <span className={styles.nameLine}>
-          <span className={styles.name}>{row.title}</span>
-          {!row.saved && <span className={styles.unsavedTag}>저장되지 않은 레시피</span>}
-        </span>
-        <IngredientSummary
-          className={styles.sub}
-          summary={row.ingredientSummary}
-          extraCount={row.extraIngredientCount}
-        />
-      </Link>
-      {star}
-    </li>
+    <RecipeListRow
+      href={row.saved ? recipePath(row.recipeId) : recipeResultPath(row.recipeId)}
+      title={row.title}
+      isUnsaved={!row.saved}
+      ingredientSummary={row.ingredientSummary}
+      extraIngredientCount={row.extraIngredientCount}
+      star={star}
+    />
   );
 }
 
@@ -398,15 +345,12 @@ function SavedRow({ row, star }: { row: SavedRecipeRow; star: ReactNode }) {
 function SharedRow({ row, star }: { row: MySharedRecipeRow; star: ReactNode }) {
   const isHidden = row.status === "HIDDEN";
   return (
-    <li className={styles.row}>
-      <Link href={sharedRecipePath(row.id)} className={styles.rowLink}>
-        <span className={styles.name}>{row.title ?? "숨겨진 공유 글"}</span>
-        <span className={`${styles.sub} ${styles.subClamp}`}>
-          {formatMonthDay(row.sharedAt)} 공유{isHidden && " · 운영자가 숨긴 글"}
-        </span>
-      </Link>
-      {star}
-    </li>
+    <RecipeListRow
+      href={sharedRecipePath(row.id)}
+      title={row.title ?? "숨겨진 공유 글"}
+      caption={`${formatMonthDay(row.sharedAt)} 공유${isHidden ? " · 운영자가 숨긴 글" : ""}`}
+      star={star}
+    />
   );
 }
 

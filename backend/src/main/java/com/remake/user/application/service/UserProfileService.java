@@ -78,8 +78,7 @@ public class UserProfileService implements CompleteOnboardingUseCase, GetProfile
 	public Profile updateProfile(UpdateProfileUseCase.Command command) {
 		User user = requireUser(command.userId());
 		try {
-			user = user.updateProfile(command.householdSize(), command.recipeSupplementEnabled(),
-					command.notificationEnabled());
+			user = user.updateProfile(command.householdSize(), command.recipeSupplementEnabled());
 		}
 		catch (IllegalArgumentException e) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, e.getMessage());
@@ -124,7 +123,6 @@ public class UserProfileService implements CompleteOnboardingUseCase, GetProfile
 				user.householdSize(),
 				loadExcludedIngredientPort.countByUserId(user.id()),
 				user.recipeSupplementEnabled(),
-				user.notificationEnabled(),
 				user.lastMealPurpose(),
 				user.onboardingCompleted());
 	}

@@ -89,9 +89,6 @@ export const ERROR_MESSAGES: Record<string, string> = {
   REPORT_ALREADY_HANDLED: "다른 운영자가 이미 처리한 신고예요",
   USER_NOT_FOUND: "회원을 찾을 수 없어요",
   REPORT_NOT_FOUND: "신고를 찾을 수 없어요",
-
-  // 1·2차 테스트 평가(테스트가 끝나면 /test와 함께 지운다)
-  SATISFACTION_ALREADY_SUBMITTED: "이번 테스트 평가는 이미 보냈어요",
 };
 
 /** code로 문구를 찾는다. 모르는 code는 INTERNAL_ERROR 문구 */

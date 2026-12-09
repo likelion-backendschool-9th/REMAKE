@@ -1,0 +1,10 @@
+/* 토스 카드 등록에서 돌아와 구독을 시작하는 잠깐: 화면 가운데 로딩만(피그마 없음, billing-fail과 같은 모양) */
+.main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 100dvh;
+  background: var(--color-bg-surface);
+}

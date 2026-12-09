@@ -141,7 +141,7 @@ export function useToggleFavoriteMutation() {
 ### When to prefetch
 
 - Leave `<Link>` prefetch at its default. With `partialPrefetching: true`, Next prefetches the target route's app shell when the link enters the viewport. Tab and header links depend on it for fast navigation.
-- Use `prefetch={false}` for rarely used links to routes outside the normal flow, such as the test-only `/test` (#537). In the App Router this turns off both viewport and hover prefetch, so the route loads after the tap.
+- Use `prefetch={false}` for rarely used links to routes outside the normal flow. In the App Router this turns off both viewport and hover prefetch, so the route loads after the tap.
 - Measure before you change prefetch. In #537, delaying the prefetch of the quick menu's hidden links made some screens faster and others slower, so the change was reverted.
 - Call `queryClient.prefetchQuery` only when the next screen is very likely. In #537, starting a query earlier did not improve simulated LCP.
 
@@ -348,7 +348,7 @@ Images:
 
 - Use `next/image` for every image. The exception is blob or object URLs of photos the user just picked; those use `<img>` (for example `ReceiptViewer`).
 - Always set `sizes`, and set `width`/`height` or put the image in a fixed aspect-ratio box so it does not shift the layout.
-- Use `priority` only on the image that is the first-screen LCP candidate. Current uses: splash and login logos, the receipts hero, the first two fridge hero images, and the shared recipe photo.
+- Use `priority` only on the image that is the first-screen LCP candidate. Current uses: splash and login logos, the receipts hero, the first two fridge hero images, the shared recipe photo, and the About us hero (Open Graph image).
 - `placeholder="blur"` works only for statically imported local images, where Next generates `blurDataURL`. User photos from the API have no blur data, so show a `Skeleton` background in a fixed box instead.
 - Downscale user photos before upload (blueprint §12).
 

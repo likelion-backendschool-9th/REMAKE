@@ -32,7 +32,6 @@ class MealPlanNotificationTest extends IntegrationTestSupport {
 	@BeforeEach
 	void setUp() {
 		me = createUser();
-		jdbcTemplate.update("UPDATE users SET notification_enabled = false WHERE id = ?", me);
 	}
 
 	private MockHttpServletRequestBuilder as(Long userId, MockHttpServletRequestBuilder builder) {
@@ -50,7 +49,7 @@ class MealPlanNotificationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 알림을_꺼도_식단표_완성_알림을_만들고_목록에_mealPlanId가_나온다() throws Exception {
+	void 식단표_완성_알림을_만들고_목록에_mealPlanId가_나온다() throws Exception {
 		Long mealPlanId = insertMealPlan();
 
 		createMealPlanNotificationUseCase.notifyMealPlanCompleted(me, mealPlanId, START, 5, 5, 0);

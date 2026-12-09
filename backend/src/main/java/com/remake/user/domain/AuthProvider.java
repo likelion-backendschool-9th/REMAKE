@@ -6,8 +6,8 @@ public enum AuthProvider {
 	NAVER,
 	GOOGLE,
 	/**
-	 * 1·2차 테스트용 고정 계정(TestAccount). 소셜 로그인이 아니라 API path(/oauth/{provider})로는 받지 않고,
-	 * 로그인 이벤트(E09·E10·E11)의 provider 값(kakao/naver/google)에도 쓰지 않는다.
+	 * 1·2차 사용성 테스트 때 만든 계정(#376). 테스트 계정 로그인은 지웠지만(#717) 운영 DB에 이 값의 users 행이 남아 있어
+	 * 읽을 수 있게 둔다. 새로 만들지 않고, 소셜 로그인 API path(/oauth/{provider})로도 받지 않는다.
 	 */
 	TEST;
 
