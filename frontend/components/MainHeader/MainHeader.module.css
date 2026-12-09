@@ -9,6 +9,8 @@
   flex-direction: column;
   background: var(--color-bg-surface);
   box-shadow: var(--shadow-header);
+  /* 페이지 푸시 전환 때 헤더는 밀리지 않게(#390) */
+  view-transition-name: site-header;
 }
 
 .logoRow {

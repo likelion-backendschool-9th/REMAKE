@@ -15,6 +15,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Toast } from "@/components/Toast/Toast";
 import { useTimedToast } from "@/hooks/useTimedToast";
 import { ERROR_MESSAGES } from "@/lib/error-messages";
+import { pushForward } from "@/lib/nav-transition";
 import { isTestingInThisTab } from "@/lib/test-session";
 
 import { type ReceiptCapture, ReceiptCaptureContext, type ScanMethod } from "../../_lib/capture";
@@ -107,7 +108,7 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
       const blob = await response.blob();
       const image = new File([blob], "test-receipt.jpg", { type: blob.type || "image/jpeg" });
       setCapture({ image, scanMethod });
-      router.push(RECEIPT_REGISTER_PATH);
+      pushForward(router, RECEIPT_REGISTER_PATH);
     } catch {
       toast.show(ERROR_MESSAGES.CAMERA_UNAVAILABLE);
     } finally {
@@ -143,7 +144,10 @@ export function ReceiptCaptureProvider({ children }: { children: ReactNode }) {
       if (selection.signal.aborted) return;
       setCapture({ image: preparedImage, scanMethod });
       // 앨범에서 고른 사진은 등록하기 화면에서 확인한다(#467). 카메라로 찍은 사진은 바로 결과로 간다.
-      router.push(scanMethod === "upload" ? RECEIPT_REGISTER_PATH : RECEIPT_SCAN_RESULT_PATH);
+      pushForward(
+        router,
+        scanMethod === "upload" ? RECEIPT_REGISTER_PATH : RECEIPT_SCAN_RESULT_PATH,
+      );
     } finally {
       if (pendingSelection.current === selection) {
         pendingSelection.current = null;

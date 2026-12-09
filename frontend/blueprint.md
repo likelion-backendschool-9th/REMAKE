@@ -346,6 +346,14 @@ Refer to the [Google SEO Starter Guide](https://developers.google.com/search/doc
 - `onClose` only sets the closed state; it is also called when the screen is hidden. Do not put other actions (such as recording a cancel event) in it; put them in the cancel button's handler. To navigate after confirming, close the sheet first, then navigate.
 - When sheets are stacked, close only the topmost one.
 
+### 7.2 Page push transitions (#390)
+
+- `/user/**` navigations use React `<ViewTransition>` with Next `transitionTypes`. No extra animation library.
+- Wrap in `app/user/template.tsx` via `components/PageTransition` (layouts persist across navigations, so enter/exit would not run there).
+- Direction tags (`lib/nav-transition.ts`): `nav-forward` (deeper), `nav-back` (parent / ← via `SubHeader` `backHref` or `pushBack`), `nav-tab` (top tabs and redirect-style `replace`). Untyped navigations (`router.back()`, OS back) do not slide.
+- Fixed chrome stays put: `MainHeader` / `SubHeader` / `BottomBar` / flash toast host use `view-transition-name`; CSS in `app/globals.css` disables their group animation.
+- Respect `prefers-reduced-motion` (durations off). Unsupported browsers skip animation and still navigate.
+
 ## 8. Development flow
 
 1. If a backend API does not exist yet, write dummy responses in `mocks/handlers.ts` first and build the screen against them.

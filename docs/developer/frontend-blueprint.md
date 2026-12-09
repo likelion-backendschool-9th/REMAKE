@@ -343,8 +343,16 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
 - `CloseWatcher`가 없는 브라우저(사파리, 파이어폭스)는 Esc로 닫습니다. 뒤로가기(iOS 밀어서 뒤로)는 평소처럼 이전 화면으로 갑니다.
 - 시트가 열린 화면이 숨겨지면(시트 안에서 다른 화면으로 이동, 뒤로가기) 시트를 닫습니다. `cacheComponents`라 이전 화면은 상태를 가진 채 남아 있어서, 닫지 않으면 돌아왔을 때 시트가 열린 채 보입니다.
 - 시트·모달이 열려 있는 동안 뒤 화면은 스크롤되지 않습니다. `useDialogLayer`가 `lib/page-scrollbar.ts`의 `setPageScrollLocked`로 막고, 이 함수는 `body`에 붙인 OverlayScrollbars(`AppProviders`에서 만듦)의 overflow 옵션을 바꿉니다. 이 스크롤바는 자리를 차지하지 않아서, 막으면서 스크롤바가 사라져도 가운데 화면이 좌우로 움직이지 않습니다. 기본 스크롤바가 원래 겹쳐 그려지는 곳(폰)에서는 이 인스턴스를 만들지 않고(`cancel.nativeScrollbarsOverlaid`), `setPageScrollLocked`가 대신 `html`에 `overflow: hidden`을 줍니다. 거기서는 기본 스크롤바도 자리를 차지하지 않습니다. 폰에서도 만들었더니 우리 스크롤바와 브라우저가 그리는 스크롤바(예: 삼성 인터넷의 맨 위로 버튼을 누른 뒤)가 두 개 보였습니다. 막는 동안에는 같은 함수가 Lenis(`lib/smooth-scroll.ts`)도 멈춥니다. `html`이나 `body`에 직접 `overflow: hidden`을 줘서 막지 않습니다.
-- `onClose`에는 닫힌 상태만 반영합니다. 화면이 숨겨질 때도 불리기 때문입니다. 취소 기록 같은 다른 동작은 넣지 않고 취소 버튼의 처리 함수에 넣습니다. 확인 뒤 다른 화면으로 갈 때는 먼저 닫고 이동합니다.
+- `onClose`에는 닫힌 상태만 반영합니다. 화면이 숨겨질 때도 불리기 때문입니다. 취소 기록 같은 다른 동작은 넣지 않고 취소 버튼용 처리 함수에 넣습니다. 확인 뒤 다른 화면으로 갈 때는 먼저 닫고 이동합니다.
 - 시트가 겹쳐 열려 있으면 가장 위의 것만 닫습니다.
+
+### 7.2 페이지 푸시 전환 (#390)
+
+- `/user/**` 화면 이동은 React `<ViewTransition>`과 Next `transitionTypes`를 씁니다. 별도 애니메이션 라이브러리는 없습니다.
+- `app/user/template.tsx`에서 `components/PageTransition`으로 감쌉니다(layout은 이동해도 남아 enter/exit가 돌지 않음).
+- 방향 태그(`lib/nav-transition.ts`): `nav-forward`(더 깊은 화면), `nav-back`(부모·`SubHeader`의 `backHref`/`pushBack`), `nav-tab`(상단 탭·리다이렉트성 `replace`). 타입이 없는 이동(`router.back()`, OS 뒤로)은 슬라이드하지 않습니다.
+- 고정 UI는 그대로 둡니다: `MainHeader` / `SubHeader` / `BottomBar` / flash 토스트 호스트에 `view-transition-name`, `app/globals.css`에서 그룹 애니메이션을 끕니다.
+- `prefers-reduced-motion`이면 움직임을 끕니다. 미지원 브라우저는 애니메이션 없이 이동합니다.
 
 ## 8. 개발 흐름
 

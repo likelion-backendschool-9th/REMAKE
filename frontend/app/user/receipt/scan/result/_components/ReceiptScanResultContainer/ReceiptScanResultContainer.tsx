@@ -8,6 +8,7 @@ import { ResultState } from "@/components/ResultState/ResultState";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { useHasTestSession } from "@/hooks/useHasTestSession";
 import { useScreen } from "@/hooks/useScreen";
+import { replaceBack } from "@/lib/nav-transition";
 
 import { useScanCapture } from "../../../_lib/capture";
 import { SCAN_PATH } from "../../../_lib/scan";
@@ -52,10 +53,10 @@ export function ReceiptScanResultContainer() {
       />
     );
 
-  const backToList = () => router.replace(RECEIPTS_PATH);
+  const backToList = () => replaceBack(router, RECEIPTS_PATH);
   const retakeAction = isTesting
     ? { label: "영수증 목록으로", onClick: backToList }
-    : { label: "영수증 다시 찍기", onClick: () => router.replace(SCAN_PATH) };
+    : { label: "영수증 다시 찍기", onClick: () => replaceBack(router, SCAN_PATH) };
 
   // 피그마 p3.3-요청 실패: 실패 이유(code)마다 문구가 다르다
   if (capture && scan.status === "error")

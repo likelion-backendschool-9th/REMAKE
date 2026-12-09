@@ -6,6 +6,7 @@ import Link from "next/link";
 import { CountBadge } from "@/components/CountBadge/CountBadge";
 import { cx } from "@/lib/cx";
 import { track } from "@/lib/events";
+import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 
 import styles from "./NoticeBar.module.css";
 
@@ -88,6 +89,7 @@ export function NoticeBar({
       href={href}
       className={cx(styles.bar, className)}
       aria-label={accessibleName}
+      transitionTypes={[...TRANSITION_FORWARD]}
       onClick={() => track("notification_banner_clicked", { unread_count: unreadCount })}
       onMouseEnter={() => setHoverOrFocus(true)}
       onMouseLeave={() => setHoverOrFocus(false)}

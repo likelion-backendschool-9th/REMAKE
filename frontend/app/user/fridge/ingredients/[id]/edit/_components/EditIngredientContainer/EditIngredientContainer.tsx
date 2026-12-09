@@ -31,6 +31,7 @@ import {
   UNIT_CHANGED_REENTER_MESSAGE,
 } from "@/lib/ingredient-form";
 import { getIngredientImage } from "@/lib/ingredients";
+import { replaceBack } from "@/lib/nav-transition";
 import {
   fetchIngredientDetail,
   useDeleteIngredientMutation,
@@ -91,7 +92,7 @@ export function EditIngredientContainer({
       ingredientId === null || (isApiError(query.error) && query.error.status === 404);
     return (
       <>
-        <SubHeader title="재료 수정" />
+        <SubHeader title="재료 수정" backHref="/user/fridge/ingredients" />
         <main className={styles.state}>
           <ResultState
             variant="error"
@@ -104,7 +105,7 @@ export function EditIngredientContainer({
             action={
               <div className={styles.stateActions}>
                 {!isNotFound && <Button onClick={() => void query.refetch()}>다시 시도</Button>}
-                <TextButton tone="neutral" onClick={() => router.replace(LIST_PATH)}>
+                <TextButton tone="neutral" onClick={() => replaceBack(router, LIST_PATH)}>
                   냉장고로
                 </TextButton>
               </div>
@@ -133,7 +134,7 @@ export function EditIngredientContainer({
 function EditIngredientLoading() {
   return (
     <>
-      <SubHeader title="재료 수정" />
+      <SubHeader title="재료 수정" backHref="/user/fridge/ingredients" />
       <main className={styles.main} aria-busy="true">
         <div className={styles.loadingRow}>
           <Skeleton width="3.125rem" height="3.125rem" radius="var(--radius-xs)" />
@@ -234,7 +235,7 @@ function EditIngredientBody({
       onSuccess: () => {
         // E23: 바꾼 값마다 한 건
         for (const edit_field of editedFields(body)) track("ingredient_edited", { edit_field });
-        router.replace(LIST_PATH);
+        replaceBack(router, LIST_PATH);
       },
       onError: (error) => {
         if (isUnitChangedError(error)) {
@@ -279,13 +280,13 @@ function EditIngredientBody({
     // 다른 화면으로 가기 전에 먼저 닫는다(blueprint §7.1)
     setIsDeleteOpen(false);
     if (!live) {
-      router.replace(LIST_PATH);
+      replaceBack(router, LIST_PATH);
       return;
     }
     deleteMutation.mutate(undefined, {
       onSuccess: () => {
         track("ingredient_deleted", { category_code: ingredient.categoryCode });
-        router.replace(LIST_PATH);
+        replaceBack(router, LIST_PATH);
       },
       onError: (error) => showError(error),
     });
@@ -295,6 +296,7 @@ function EditIngredientBody({
     <>
       <SubHeader
         title="재료 수정"
+        backHref="/user/fridge/ingredients"
         right={
           <IconButton
             icon={<TrashBinTrashIcon strokeWidth={1.8} />}

@@ -8,14 +8,23 @@ import { ArrowLeftIcon } from "@solar-icons/react/linear";
 import { IconButton } from "@/components/IconButton/IconButton";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { cx } from "@/lib/cx";
+import { TRANSITION_BACK } from "@/lib/nav-transition";
 
 import styles from "./SubHeader.module.css";
 
 type SubHeaderProps = {
   /** 화면 제목. 화면의 h1이 된다. 없으면 제목 칸을 비운다. */
   title?: string;
-  /** 뒤로 가기 동작. 기본은 router.back() */
+  /**
+   * 뒤로 가기 동작. 기본은 router.back()(transitionTypes 불가 → 슬라이드 없음).
+   * 부모 주소를 알면 backHref를 쓰는 편이 슬라이드가 된다(#390).
+   */
   onBack?: () => void;
+  /**
+   * 부모 화면 주소. 있으면 ←가 Link(nav-back)로 간다.
+   * onBack과 같이 있으면 onBack이 이긴다(완료 후 특수 처리 등).
+   */
+  backHref?: string;
   /**
    * 오른쪽 영역(피그마 오른쪽=없음/아이콘/글자).
    * 아이콘: <IconButton icon={<MenuDotsVerticalIcon />} iconSize={16} label="더보기" /> (bold 스타일, 크기는 IconButton 참고)
@@ -35,6 +44,7 @@ type SubHeaderProps = {
 export function SubHeader({
   title,
   onBack,
+  backHref,
   right,
   titleAs: Title = "h1",
   titleId,
@@ -42,15 +52,38 @@ export function SubHeader({
   className,
 }: SubHeaderProps) {
   const router = useRouter();
-  return (
-    <header className={cx(styles.header, className)}>
+
+  const backButton =
+    onBack != null ? (
       <IconButton
         icon={<ArrowLeftIcon strokeWidth={2} />}
         iconSize={22}
         align="start"
         label="뒤로 가기"
-        onClick={onBack ?? (() => router.back())}
+        onClick={onBack}
       />
+    ) : backHref != null ? (
+      <IconButton
+        icon={<ArrowLeftIcon strokeWidth={2} />}
+        iconSize={22}
+        align="start"
+        label="뒤로 가기"
+        href={backHref}
+        transitionTypes={[...TRANSITION_BACK]}
+      />
+    ) : (
+      <IconButton
+        icon={<ArrowLeftIcon strokeWidth={2} />}
+        iconSize={22}
+        align="start"
+        label="뒤로 가기"
+        onClick={() => router.back()}
+      />
+    );
+
+  return (
+    <header className={cx(styles.header, className)}>
+      {backButton}
       {/* 제목이 없으면(화면 본문에 h1이 있는 경우) 빈 제목 요소를 만들지 않고 자리만 채운다 */}
       {title ? (
         <Title id={titleId} className={styles.title}>

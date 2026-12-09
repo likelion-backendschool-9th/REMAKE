@@ -7,6 +7,7 @@ import { CheckIcon } from "@solar-icons/react/linear";
 
 import { useHasTestSession } from "@/hooks/useHasTestSession";
 import { todayInKst } from "@/lib/dayjs";
+import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 import {
   dismissTestRatingPrompt,
   getTestSession,
@@ -36,7 +37,12 @@ export function TestRatingPrompt() {
             <CheckIcon className={styles.icon} aria-hidden="true" />
             핵심 과제를 완수했어요
           </p>
-          <Link href={TEST_RATING_PATH} className={styles.action} onClick={dismissTestRatingPrompt}>
+          <Link
+            href={TEST_RATING_PATH}
+            className={styles.action}
+            onClick={dismissTestRatingPrompt}
+            transitionTypes={[...TRANSITION_FORWARD]}
+          >
             평가하기
           </Link>
         </div>

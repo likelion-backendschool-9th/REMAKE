@@ -116,3 +116,99 @@ a {
   --os-handle-bg-hover: rgba(0, 0, 0, 0.2);
   --os-handle-bg-active: rgba(0, 0, 0, 0.27);
 }
+
+/* —— 페이지 푸시 전환(#390, Next View Transitions Step 3) —— */
+:root {
+  --nav-vt-exit: 150ms;
+  --nav-vt-enter: 210ms;
+  --nav-vt-move: 400ms;
+  --nav-vt-slide: 60px;
+}
+
+/* 전환 중에도 클릭이 살아 페이지에 닿게 한다 */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(.nav-forward) {
+  --slide-offset: calc(-1 * var(--nav-vt-slide));
+  animation:
+    var(--nav-vt-exit) ease-in both nav-vt-fade reverse,
+    var(--nav-vt-move) ease-in-out both nav-vt-slide reverse;
+}
+::view-transition-new(.nav-forward) {
+  --slide-offset: var(--nav-vt-slide);
+  animation:
+    var(--nav-vt-enter) ease-out var(--nav-vt-exit) both nav-vt-fade,
+    var(--nav-vt-move) ease-in-out both nav-vt-slide;
+}
+
+::view-transition-old(.nav-back) {
+  --slide-offset: var(--nav-vt-slide);
+  animation:
+    var(--nav-vt-exit) ease-in both nav-vt-fade reverse,
+    var(--nav-vt-move) ease-in-out both nav-vt-slide reverse;
+}
+::view-transition-new(.nav-back) {
+  --slide-offset: calc(-1 * var(--nav-vt-slide));
+  animation:
+    var(--nav-vt-enter) ease-out var(--nav-vt-exit) both nav-vt-fade,
+    var(--nav-vt-move) ease-in-out both nav-vt-slide;
+}
+
+/* 상단 탭·리다이렉트: 짧은 페이드만 */
+::view-transition-old(.nav-tab) {
+  animation: var(--nav-vt-exit) ease-in both nav-vt-fade reverse;
+}
+::view-transition-new(.nav-tab) {
+  animation: var(--nav-vt-enter) ease-out var(--nav-vt-exit) both nav-vt-fade;
+}
+
+@keyframes nav-vt-fade {
+  from {
+    filter: blur(2px);
+    opacity: 0;
+  }
+  to {
+    filter: blur(0);
+    opacity: 1;
+  }
+}
+
+@keyframes nav-vt-slide {
+  from {
+    translate: var(--slide-offset);
+  }
+  to {
+    translate: 0;
+  }
+}
+
+/* 헤더·하단·토스트는 같이 밀리지 않게 고정 */
+::view-transition-group(site-header),
+::view-transition-group(sub-header),
+::view-transition-group(bottom-bar),
+::view-transition-group(toast-layer) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header),
+::view-transition-old(sub-header),
+::view-transition-old(bottom-bar),
+::view-transition-old(toast-layer) {
+  display: none;
+}
+::view-transition-new(site-header),
+::view-transition-new(sub-header),
+::view-transition-new(bottom-bar),
+::view-transition-new(toast-layer) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

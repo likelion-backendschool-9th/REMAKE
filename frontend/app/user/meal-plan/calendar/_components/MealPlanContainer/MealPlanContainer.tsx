@@ -24,6 +24,7 @@ import { isApiError } from "@/lib/api/errors";
 import { dayjs, todayInKst } from "@/lib/dayjs";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
+import { pushForward } from "@/lib/nav-transition";
 import { SUBSCRIPTION_HREF } from "@/lib/navigation";
 import {
   useDeleteMealSlotMutation,
@@ -404,7 +405,7 @@ function MealPlanBody({
   const goSetup = () => {
     // 다른 화면으로 가기 전에 시트를 먼저 닫는다(blueprint §7.1)
     setSheet(null);
-    router.push(MEAL_PLAN_SETUP_PATH);
+    pushForward(router, MEAL_PLAN_SETUP_PATH);
   };
 
   // 토스트와 스낵바는 자리가 달라 하나만 보이게 한다
@@ -682,7 +683,7 @@ function MealPlanBody({
                     label: "구독하기",
                     onClick: () => {
                       quotaSnackbar.dismiss();
-                      router.push(SUBSCRIPTION_HREF);
+                      pushForward(router, SUBSCRIPTION_HREF);
                     },
                   }
             }

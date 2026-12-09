@@ -13,6 +13,7 @@ import { useTimedToast } from "@/hooks/useTimedToast";
 import { getErrorMessage } from "@/lib/error-messages";
 import { track, trackErrorShown } from "@/lib/events";
 import type { GlassEffect } from "@/lib/liquid-glass";
+import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 import { useSavedRecipesInfiniteQuery } from "@/lib/queries/recipes";
 import { type MySharedRecipeSort, useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
 import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
@@ -158,6 +159,7 @@ export function RecipesContainer({
               className={styles.generator}
               data-kind="custom"
               aria-disabled={isQuotaExhausted || undefined}
+              transitionTypes={[...TRANSITION_FORWARD]}
               onClick={(event) => {
                 if (!isQuotaExhausted) return;
                 event.preventDefault();
