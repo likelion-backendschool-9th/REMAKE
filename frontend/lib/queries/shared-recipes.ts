@@ -79,7 +79,8 @@ export function useSharedRankingQuery(sort: SharedRankingSort, q: string) {
       return lastPage.nextCursor === null ? undefined : { cursor: lastPage.nextCursor };
     },
     staleTime: STALE_TIME.realtime,
-    gcTime: 0,
+    // 상세를 보는 동안에도 추가 조회한 페이지를 기본 gcTime(5분) 동안 보관한다(#742).
+    // 복귀 시 목록 높이를 유지해 Next가 스크롤을 복원하게 하고, staleTime=0 재조회·무효화는 유지한다.
     queryFn: async ({ pageParam, signal }): Promise<SharedRankingData> =>
       unwrap(
         await api.GET("/api/v1/user/shared-recipes/ranking", {

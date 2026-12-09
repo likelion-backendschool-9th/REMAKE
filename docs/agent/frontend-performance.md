@@ -188,8 +188,9 @@ Rules:
 - Every mutation invalidates the queries it affects, across domains too (cart, notification summary). This replaces `revalidateTag`.
 - Put every request condition (filter, sort, search, month) in the queryKey. Do not read a condition only inside `queryFn`.
 - Use `gcTime: 0` in two cases:
-  - Lists that must restart from page 0 when reopened (notifications, ranking).
+  - Lists that must restart from page 0 when reopened (notifications).
   - Details that must not show an earlier success (shared recipe detail).
+- Ranking exception (#742): keep inactive pages for the QueryClient default 5-minute garbage-collection window so a detail round trip preserves loaded rows and Next scroll restoration. Keep `staleTime: 0`, normal revalidation, and removal of known inaccessible posts. Search/sort conditions stay in separate query keys.
 - Keep personal data only in the in-memory QueryClient. No `localStorage` or IndexedDB persistence, and no service-worker caching.
 - Moving a query to another tier is a policy change. Write the reason in the commit body and in the query's comment.
 
