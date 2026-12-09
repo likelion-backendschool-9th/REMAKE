@@ -349,9 +349,10 @@ Refer to the [Google SEO Starter Guide](https://developers.google.com/search/doc
 ### 7.2 Page push transitions (#390)
 
 - `/user/**` navigations use React `<ViewTransition>` with Next `transitionTypes`. No extra animation library.
-- Wrap in `app/user/template.tsx` via `components/PageTransition` (layouts persist across navigations, so enter/exit would not run there).
-- Direction tags (`lib/nav-transition.ts`): `nav-forward` (deeper), `nav-back` (parent / ← via `SubHeader` `backHref` or `pushBack`), `nav-tab` (top tabs and redirect-style `replace`). Untyped navigations (`router.back()`, OS back) do not slide.
-- Fixed chrome stays put: `MainHeader` / `SubHeader` / `BottomBar` / flash toast host use `view-transition-name`; CSS in `app/globals.css` disables their group animation.
+- Wrap each `/user/**/page.tsx` with `components/PageTransition` (layouts and `/user/template` do not remount on same-area navigations like list → detail, so enter/exit would not run there).
+- Direction tags (`lib/nav-transition.ts`): `nav-forward` (deeper), `nav-back` (explicit parent `pushBack`/`replaceBack`), `nav-tab` (top tabs and redirect-style `replace`). Untyped navigations (`router.back()`, OS back, `SubHeader` ← via `useGoBack`) do not slide.
+- `SubHeader` `backHref` is only a fallback for `useGoBack` when this tab has no history — it must not `Link`/`push` to a fixed parent (that changes where ← lands and stacks history).
+- Fixed chrome stays put: `MainHeader` / `SubHeader` / `BottomBar` / flash toast host use `view-transition-name`; CSS in `app/globals.css` disables their group animation. Drawers pass `shareTransitionName={false}` on `SubHeader` so the name is not duplicated.
 - Respect `prefers-reduced-motion` (durations off). Unsupported browsers skip animation and still navigate.
 
 ## 8. Development flow

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
 import type { ClientEventProperties } from "@/lib/events";
 
 import { SharedRecipeDetailContainer } from "./_components/SharedRecipeDetailContainer/SharedRecipeDetailContainer";
@@ -17,9 +18,11 @@ type Props = {
 
 export default function SharedRecipeDetailPage(props: Props) {
   return (
-    <Suspense fallback={<SharedRecipeDetailContainer />}>
-      <Content {...props} />
-    </Suspense>
+    <PageTransition>
+      <Suspense fallback={<SharedRecipeDetailContainer />}>
+        <Content {...props} />
+      </Suspense>
+    </PageTransition>
   );
 }
 

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
+
 import { SubscriptionContainer } from "./_components/SubscriptionContainer/SubscriptionContainer";
 
 export const metadata: Metadata = {
@@ -9,5 +11,9 @@ export const metadata: Metadata = {
 
 /** p1.3.4 구독 관리 */
 export default function SubscriptionPage() {
-  return <SubscriptionContainer />;
+  return (
+    <PageTransition>
+      <SubscriptionContainer />
+    </PageTransition>
+  );
 }

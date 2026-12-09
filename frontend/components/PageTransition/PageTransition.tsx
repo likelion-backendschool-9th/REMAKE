@@ -11,7 +11,8 @@ type PageTransitionProps = {
 
 /**
  * /user 화면 이동 시 앞·뒤 슬라이드와 탭 페이드를 건다(#390).
- * layout이 아니라 template/page 쪽에 둔다 — layout은 이동해도 남아 enter/exit가 안 돈다.
+ * 각 `page.tsx`에서 감싼다 — layout·`/user/template`은 같은 영역 안 이동에서
+ * remount되지 않아 enter/exit가 빠진다. page가 바뀌며 ViewTransition이 마운트/언마운트돼야 한다.
  */
 export function PageTransition({ children }: PageTransitionProps) {
   return (

@@ -349,9 +349,10 @@ Spring API ──(OpenAPI 문서)──> pnpm gen:api ──> lib/api/schema.d.t
 ### 7.2 페이지 푸시 전환 (#390)
 
 - `/user/**` 화면 이동은 React `<ViewTransition>`과 Next `transitionTypes`를 씁니다. 별도 애니메이션 라이브러리는 없습니다.
-- `app/user/template.tsx`에서 `components/PageTransition`으로 감쌉니다(layout은 이동해도 남아 enter/exit가 돌지 않음).
-- 방향 태그(`lib/nav-transition.ts`): `nav-forward`(더 깊은 화면), `nav-back`(부모·`SubHeader`의 `backHref`/`pushBack`), `nav-tab`(상단 탭·리다이렉트성 `replace`). 타입이 없는 이동(`router.back()`, OS 뒤로)은 슬라이드하지 않습니다.
-- 고정 UI는 그대로 둡니다: `MainHeader` / `SubHeader` / `BottomBar` / flash 토스트 호스트에 `view-transition-name`, `app/globals.css`에서 그룹 애니메이션을 끕니다.
+- `/user/**/page.tsx`마다 `components/PageTransition`으로 감쌉니다(layout과 `/user/template`은 목록→상세처럼 같은 영역 안 이동에서 remount되지 않아 enter/exit가 빠짐).
+- 방향 태그(`lib/nav-transition.ts`): `nav-forward`(더 깊은 화면), `nav-back`(명시적 부모 `pushBack`/`replaceBack`), `nav-tab`(상단 탭·리다이렉트성 `replace`). 타입이 없는 이동(`router.back()`, OS 뒤로, `SubHeader` ←의 `useGoBack`)은 슬라이드하지 않습니다.
+- `SubHeader`의 `backHref`는 이 탭에 이전 기록이 없을 때만 쓰는 `useGoBack` fallback입니다. 고정 부모로 `Link`/`push`하지 않습니다(← 도착지가 바뀌고 기록이 쌓임).
+- 고정 UI는 그대로 둡니다: `MainHeader` / `SubHeader` / `BottomBar` / flash 토스트 호스트에 `view-transition-name`, `app/globals.css`에서 그룹 애니메이션을 끕니다. 드로워는 `SubHeader`에 `shareTransitionName={false}`를 넘겨 이름이 겹치지 않게 합니다.
 - `prefers-reduced-motion`이면 움직임을 끕니다. 미지원 브라우저는 애니메이션 없이 이동합니다.
 
 ## 8. 개발 흐름

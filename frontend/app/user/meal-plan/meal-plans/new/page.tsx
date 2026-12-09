@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/PageTransition/PageTransition";
+
 import { MealPlanSetupContainer } from "./_components/MealPlanSetupContainer/MealPlanSetupContainer";
 
 export const metadata: Metadata = {
@@ -9,5 +11,9 @@ export const metadata: Metadata = {
 
 /** p5.1 식단표 생성 */
 export default function MealPlanSetupPage() {
-  return <MealPlanSetupContainer live />;
+  return (
+    <PageTransition>
+      <MealPlanSetupContainer live />
+    </PageTransition>
+  );
 }

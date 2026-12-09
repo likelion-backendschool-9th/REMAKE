@@ -10,7 +10,7 @@ import { TextButton } from "@/components/TextButton/TextButton";
 import { useScreen } from "@/hooks/useScreen";
 import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage } from "@/lib/error-messages";
-import { pushBack, pushForward } from "@/lib/nav-transition";
+import { pushForward } from "@/lib/nav-transition";
 import { SETTINGS_HREF, SUBSCRIPTION_HREF } from "@/lib/navigation";
 
 import { useHideQuickActionFab } from "../QuickActionFab/useHideQuickActionFab";
@@ -145,7 +145,7 @@ function ErrorState({
                 onClick: onEnableSupplementAndRetry,
                 isLoading: isEnablingSupplement,
               }
-            : { label: "설정으로 가기", onClick: () => pushBack(router, SETTINGS_HREF) }
+            : { label: "설정으로 가기", onClick: () => pushForward(router, SETTINGS_HREF) }
         }
       />
     );
