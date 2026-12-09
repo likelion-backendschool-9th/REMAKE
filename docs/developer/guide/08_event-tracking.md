@@ -75,16 +75,16 @@ eventTracker.track(EventName.QUOTA_EXCEEDED, Screen.RECIPE_CREATE, Map.of(
 
 ## 5. 프론트에서 발행하기
 
-`lib/events`의 트래커 하나만 씁니다(컴포넌트에서 직접 fetch 금지). 위치와 규칙은 [`../frontend-blueprint.md`](../frontend-blueprint.md) §11.
+`app/_lib/events`의 트래커 하나만 씁니다(컴포넌트에서 직접 fetch 금지). 위치와 규칙은 [`../frontend-blueprint.md`](../frontend-blueprint.md) §11.
 
 ```ts
 track('receipt_item_edited', { item_index: 2, edit_field: 'amount' });
 ```
 
 - `screen`·`sessionId`·`occurredAt`은 트래커가 붙입니다. 이벤트는 탭 큐(`sessionStorage`, 로그인 전 이벤트도 남음)에 모아 30초마다, 화면 숨김·닫힘(`visibilitychange`/`pagehide` → `keepalive`를 켠 `fetch`, 공통 헤더를 보내야 해서 `sendBeacon`은 쓰지 않음), 로그아웃 때 최대 50개씩 보냅니다.
-- 전송 실패는 조용히 넘기고 사용자 화면에 영향을 주지 않습니다(`lib/events/api-transport.ts`). 로그인 전 401은 큐에 남겨 60초 뒤 다시 보내고, 429·5xx·응답 없음은 30초 → 1분 → 2분 → 5분 쉬며 5번 이어지면 그 묶음을 버립니다. 오프라인이면 기다렸다 보내고, 그 밖 4xx(400·413·403)는 다시 보내지 않고 버립니다. 이벤트 요청의 401은 로그인 화면 이동으로 이어지지 않습니다.
+- 전송 실패는 조용히 넘기고 사용자 화면에 영향을 주지 않습니다(`app/_lib/events/api-transport.ts`). 로그인 전 401은 큐에 남겨 60초 뒤 다시 보내고, 429·5xx·응답 없음은 30초 → 1분 → 2분 → 5분 쉬며 5번 이어지면 그 묶음을 버립니다. 오프라인이면 기다렸다 보내고, 그 밖 4xx(400·413·403)는 다시 보내지 않고 버립니다. 이벤트 요청의 401은 로그인 화면 이동으로 이어지지 않습니다.
 - 정의서에서 **FE**로 표시된 이벤트만 보냅니다. 서버가 이미 기록하는 행동(OCR 결과, AI 생성 결과, 알림 발송, 재료 등록)을 프론트가 또 보내지 않습니다.
-- `screen_viewed`는 공통 훅에서 처리하고(주소는 `providers/event-tracking.tsx`, 모달·시트는 `useScreen(code, isOpen)`), 화면 코드 41개(`fridge_list`, `receipt_result`, `recipe_detail`, `meal_plan_calendar` 등)는 `lib/events/screens.ts` 상수를 씁니다. 모든 API 요청에 지금 화면 코드를 `X-Screen` 헤더로 붙입니다.
+- `screen_viewed`는 공통 훅에서 처리하고(주소는 `app/_providers/event-tracking.tsx`, 모달·시트는 `useScreen(code, isOpen)`), 화면 코드 41개(`fridge_list`, `receipt_result`, `recipe_detail`, `meal_plan_calendar` 등)는 `app/_lib/events/screens.ts` 상수를 씁니다. 모든 API 요청에 지금 화면 코드를 `X-Screen` 헤더로 붙입니다.
 - 화면에 보인 오류는 `trackErrorShown(error)`로 `error_shown`(`error_code`, `http_status`, `screen_name`)을 보냅니다. 카메라를 못 쓸 때도 `CAMERA_UNAVAILABLE`로 여기서 기록합니다.
 - 서버는 모르는 이벤트 이름을 버리고 `{ accepted, rejected }`로 응답합니다(202). 한 번에 50개 초과는 `EVENT_BATCH_TOO_LARGE`.
 

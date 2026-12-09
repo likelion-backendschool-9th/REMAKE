@@ -18,9 +18,9 @@ Measure before and after every performance change (§7).
 
 - **Server and Client Components**: keep `page.tsx` and layouts as Server Components. `page.tsx` exports `metadata` and renders one client container. Put `"use client"` on that container or lower.
 - **`next/dynamic`**: load with `next/dynamic` (`ssr: false`) or `import()` any code that is not visible on first paint and runs only after a user action or a rare condition. Examples: modals, bottom-sheet contents, coach marks, flows started by a button (`QuickRecipeFlow`, `CoachMark`), and libraries used after an action (`heic-to`).
-- **Deploy safety**: wrap every `next/dynamic` loader in `reloadOnImportError` (`lib/lazy-import.ts`). After a Blue/Green deploy the old slot is gone, so a screen left open requests old chunk URLs that now return 404. Next recovers page navigation with a reload but not lazy loads, and "다시 시도하기" on `app/error.tsx` requests the same URL again. The wrapper reloads the page once; if it fails again within 10 s, or the device is offline, it throws to the error boundary.
+- **Deploy safety**: wrap every `next/dynamic` loader in `reloadOnImportError` (`app/_lib/lazy-import.ts`). After a Blue/Green deploy the old slot is gone, so a screen left open requests old chunk URLs that now return 404. Next recovers page navigation with a reload but not lazy loads, and "다시 시도하기" on `app/error.tsx` requests the same URL again. The wrapper reloads the page once; if it fails again within 10 s, or the device is offline, it throws to the error boundary.
 - **`<Suspense>`**: wrap components that read `usePathname`, `useSearchParams`, or other request-time values in `<Suspense>`. `cacheComponents` requires it. See `app/user/layout.tsx`.
-- **Loading UI**: data is fetched in the browser, so the screen draws its own `Skeleton` (`components/Skeleton`) while `query.isPending`. Add a route `loading.tsx` only when the segment itself waits on the server. Today only two admin routes have one.
+- **Loading UI**: data is fetched in the browser, so the screen draws its own `Skeleton` (`app/_components/Skeleton`) while `query.isPending`. Add a route `loading.tsx` only when the segment itself waits on the server. Today only two admin routes have one.
 
 ### Standard pattern
 
@@ -77,7 +77,7 @@ if (query.isPending) {
 - [ ] `page.tsx` and layouts have no `"use client"`.
 - [ ] A new modal, sheet, or flow that is not visible on first paint is loaded with `next/dynamic` or `import()`.
 - [ ] Every `next/dynamic` loader is wrapped in `reloadOnImportError`.
-- [ ] Shared layouts (`app/layout.tsx`, `app/user/layout.tsx`, `providers/`) gain no new top-level work or imports. They load on every screen.
+- [ ] Shared layouts (`app/layout.tsx`, `app/user/layout.tsx`, `app/_providers/`) gain no new top-level work or imports. They load on every screen.
 - [ ] When a shared layout or a large dependency changes, first-load JS was checked with `pnpm next analyze`.
 
 ## 2. Perceived speed (optimistic updates and prefetching)
@@ -99,9 +99,9 @@ Do not use one for:
 
 Current optimistic mutations:
 
-- `useSaveRecipeMutation`, `useUnsaveRecipeMutation`, `useToggleFavoriteMutation` (`lib/queries/recipes.ts`)
-- `useSharedRecipeSaveMutation` (`lib/queries/shared-recipes.ts`)
-- `useMarkNotificationReadMutation` (`app/user/notification/notifications/_lib/queries.ts`)
+- `useSaveRecipeMutation`, `useUnsaveRecipeMutation`, `useToggleFavoriteMutation` (`app/_hooks/recipes.ts`)
+- `useSharedRecipeSaveMutation` (`app/user/recipe/shared-recipes/[id]/_components/SharedRecipeDetailContainer/hook.ts`)
+- `useMarkNotificationReadMutation` (`app/user/notification/notifications/_components/NotificationsScreen/hook.ts`)
 
 ### Standard pattern (TanStack Query)
 
@@ -171,7 +171,7 @@ Next's fetch cache (`force-cache`, `revalidate`, `revalidateTag`, `no-store`) do
 - With `cacheComponents`, route segment configs are ignored (blueprint §7).
 - The service worker never stores `/api/` responses (`app/sw.ts`, `NetworkOnly`).
 
-Cache with `staleTime` tiers instead. They are the `STALE_TIME` constants in `lib/queries/cache-policy.ts`. Combine them with invalidation.
+Cache with `staleTime` tiers instead. They are the `STALE_TIME` constants in `app/_api/cache-policy.ts`. Combine them with invalidation.
 
 ### When to use (four tiers)
 
@@ -231,12 +231,12 @@ export function useWeeklyTopQuery() {
 
 ### When to use
 
-- **Debounce**: typed text that becomes part of a request (search keyword, `?q=`) goes through `useDebounce` (`hooks/useDebounce.ts`, 300 ms) before it enters the queryKey. An emptied field may skip the wait.
+- **Debounce**: typed text that becomes part of a request (search keyword, `?q=`) goes through `useDebounce` (`app/_hooks/useDebounce.ts`, 300 ms) before it enters the queryKey. An emptied field may skip the wait.
 - **Throttle**: do not throttle scroll or resize events by time. Use the browser observers:
-  - End of a list: `IntersectionObserver` (`hooks/useInfiniteScroll.ts`, `components/LoadMore`).
-  - Size changes: `ResizeObserver`, with the work done once per frame through `requestAnimationFrame` (`components/LiquidGlass/useLiquidGlass.tsx`).
+  - End of a list: `IntersectionObserver` (`app/_hooks/useInfiniteScroll.ts`, `app/_components/LoadMore`).
+  - Size changes: `ResizeObserver`, with the work done once per frame through `requestAnimationFrame` (`app/_components/LiquidGlass/useLiquidGlass.tsx`).
   - Repeated taps: disable the button while the request runs (#444). This is not a throttle case.
-- Add `hooks/useThrottle.ts` only when a real case appears that the observers cannot cover, such as sending a value on every pointer move. Build it with the `requestAnimationFrame` pattern below.
+- Add `app/_hooks/useThrottle.ts` only when a real case appears that the observers cannot cover, such as sending a value on every pointer move. Build it with the `requestAnimationFrame` pattern below.
 
 ### Standard pattern
 

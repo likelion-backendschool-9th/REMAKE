@@ -15,14 +15,14 @@ pnpm dev                 # http://localhost:3000
 
 ## 스크립트
 
-| 명령                                | 설명                                                          |
-| ----------------------------------- | ------------------------------------------------------------- |
-| `pnpm dev`                          | 개발 서버                                                     |
-| `pnpm build` / `pnpm start`         | 프로덕션 빌드 / 실행 (`output: "standalone"`)                 |
-| `pnpm lint` / `pnpm lint:fix`       | ESLint                                                        |
-| `pnpm format` / `pnpm format:check` | Prettier                                                      |
-| `pnpm typecheck`                    | 라우트 타입 생성 + `tsc`                                      |
-| `pnpm gen:api`                      | Spring OpenAPI(`/v3/api-docs`)에서 `lib/api/schema.d.ts` 생성 |
+| 명령                                | 설명                                                           |
+| ----------------------------------- | -------------------------------------------------------------- |
+| `pnpm dev`                          | 개발 서버                                                      |
+| `pnpm build` / `pnpm start`         | 프로덕션 빌드 / 실행 (`output: "standalone"`)                  |
+| `pnpm lint` / `pnpm lint:fix`       | ESLint                                                         |
+| `pnpm format` / `pnpm format:check` | Prettier                                                       |
+| `pnpm typecheck`                    | 라우트 타입 생성 + `tsc`                                       |
+| `pnpm gen:api`                      | Spring OpenAPI(`/v3/api-docs`)에서 `app/_api/schema.d.ts` 생성 |
 
 ## 기술 스택
 
@@ -46,13 +46,14 @@ pnpm dev                 # http://localhost:3000
 
 ```
 frontend/
-├─ app/                 # 라우트(화면). 각 라우트 폴더에 _components, _hooks, _lib를 함께 둠 (코로케이션)
-├─ components/          # 여러 라우트에서 재사용하는 UI (컴포넌트당 폴더 하나)
-├─ hooks/               # 여러 라우트에서 재사용하는 React 훅
-├─ lib/                 # api 클라이언트, 공용 queries, query-client, dayjs, env 등
+├─ app/                 # 라우트(화면). 각 라우트 폴더에 _components, _hooks, _api, _lib를 함께 둠 (코로케이션)
+│  ├─ _components/      # 여러 라우트에서 재사용하는 UI (컴포넌트당 폴더 하나: <이름>.tsx, hook.ts, api.ts, <이름>.module.css)
+│  ├─ _hooks/           # 여러 라우트에서 재사용하는 React 훅 (범용 훅, 도메인별 Query 훅)
+│  ├─ _api/             # api 클라이언트, 생성된 schema.d.ts, 도메인별 타입·queryKey·요청 함수
+│  ├─ _lib/             # query-client, dayjs, env 등 그 밖의 공용 함수
+│  ├─ _providers/       # 전역 Provider (TanStack Query, Serwist, MSW)
+│  └─ _stores/          # Zustand 스토어
 ├─ mocks/               # MSW 핸들러
-├─ providers/           # 전역 Provider (TanStack Query, Serwist, MSW)
-├─ stores/              # Zustand 스토어
 └─ public/              # 정적 파일, MSW 워커(mockServiceWorker.js)
 ```
 

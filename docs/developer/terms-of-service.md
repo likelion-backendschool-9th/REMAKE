@@ -1,6 +1,6 @@
 # 이용 약관
 
-> 서비스 화면(`/public/legal/terms-of-service`, 로그인 화면에서 링크)에 보이는 원문입니다. 이 문서를 바꾸면 `frontend/lib/legal/terms-of-service.ts`도 같이 바꿉니다. 영문본: [`../agent/terms-of-service.md`](../agent/terms-of-service.md)
+> 서비스 화면(`/public/legal/terms-of-service`, 로그인 화면에서 링크)에 보이는 원문입니다. 이 문서를 바꾸면 `frontend/app/_lib/legal/terms-of-service.ts`도 같이 바꿉니다. 영문본: [`../agent/terms-of-service.md`](../agent/terms-of-service.md)
 
 ## 제1조 목적
 
