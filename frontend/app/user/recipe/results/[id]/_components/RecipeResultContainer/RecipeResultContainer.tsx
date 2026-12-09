@@ -469,6 +469,7 @@ export function RecipeResultContainer({
       <SubHeader
         title={effectiveRecipe?.title}
         isTitleLoading={!effectiveRecipe}
+        backHref={RECIPE_HOME_PATH}
         right={
           <IconButton
             icon={<BookmarkIcon filled={saved} />}

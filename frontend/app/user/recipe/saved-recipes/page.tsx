@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 
 import { PageTransition } from "@/components/PageTransition/PageTransition";
 
+import { CustomRecipeResultRedirect } from "./_components/CustomRecipeResultRedirect/CustomRecipeResultRedirect";
 import { RecipesContainer } from "./_components/RecipesContainer/RecipesContainer";
 
 export const metadata: Metadata = {
@@ -15,6 +16,7 @@ export default function SavedRecipesPage() {
   return (
     <PageTransition>
       <Suspense fallback={<RecipesContainer />}>
+        <CustomRecipeResultRedirect />
         <RecipesContainer live />
       </Suspense>
     </PageTransition>
