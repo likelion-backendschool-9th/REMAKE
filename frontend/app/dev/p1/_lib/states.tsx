@@ -285,6 +285,12 @@ export const P1_STATES: PreviewState[] = [
     render: () => <SubscriptionContainer subscription={SAMPLE_SUBSCRIPTION} />,
   },
   {
+    slug: "subscription-notice",
+    label: "p1.3.4-구독하기-유의사항 펼침",
+    route: "/user/setting/subscription",
+    render: () => <SubscriptionContainer subscription={SAMPLE_SUBSCRIPTION} initialOpenNotice />,
+  },
+  {
     slug: "subscription-loading",
     label: "p1.3.4-구독 관리 (불러오는 중, 실제 라우트 처음 상태)",
     route: "/user/setting/subscription",
@@ -304,7 +310,7 @@ export const P1_STATES: PreviewState[] = [
   },
   {
     slug: "subscription-active",
-    label: "p1.3.4-구독 해지 (구독 중)",
+    label: "p1.3.4-해지하기 (구독 중)",
     route: "/user/setting/subscription",
     render: () => (
       <SubscriptionContainer
@@ -314,7 +320,7 @@ export const P1_STATES: PreviewState[] = [
   },
   {
     slug: "subscription-cancel",
-    label: "p1.3.4-구독 해지 모달",
+    label: "p1.3.4-해지하기-모달",
     route: "/user/setting/subscription",
     render: () => (
       <SubscriptionContainer

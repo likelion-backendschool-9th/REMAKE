@@ -24,7 +24,7 @@ export type Subscription = {
   status: SubscriptionStatus;
   /** 원 단위 정수 */
   price: number;
-  /** "2026-12-22". 구독 전(NONE)이면 화면은 이 값 대신 "결제하지 않았어요"를 보인다(피그마 12/8). 서버 스키마가 nullable이라 null이면 "-" */
+  /** "2026-12-22". 구독 전(NONE)이면 화면은 이 값 대신 "첫 결제일: 오늘 (결제 즉시)"를 보인다(피그마 12/9 개선안). 서버 스키마가 nullable이라 null이면 "-" */
   nextBillingDate: string | null;
 };
 
@@ -35,27 +35,23 @@ export const SAMPLE_SUBSCRIPTION: Subscription = {
   nextBillingDate: "2026-12-22",
 };
 
-/**
- * 혜택 2개(피그마 p1.3.4 문구, 말투만 '요'로). 그림은 둘 다 50×50(피그마 12/8 새 그림, 구독하기·구독 해지 같은 그림).
- * 예전 그림과 같은 파일 이름을 쓰면 이미지 캐시에 남은 예전 그림이 보여서 이름을 바꿨다
- */
+/** 혜택 2개(피그마 p1.3.4 12/9 개선안: 그림 없이 제목 text/warning + 설명 한 줄) */
 export const BENEFITS = [
-  {
-    image: "/images/subscription/benefit-recipe-card.png",
-    label: "혜택 1.",
-    name: "프리미엄",
-    highlight: "PLUS",
-    description:
-      "하루 2회만 가능했던 나만의 맞춤 레시피 추천,\n이제 하루 최대 4회까지 더 풍성하게 받아볼 수 있어요",
-  },
-  {
-    image: "/images/subscription/benefit-meal-calendar.png",
-    label: "혜택 2.",
-    name: "맥스",
-    highlight: "MENUS",
-    description:
-      "월 1회(최대 5일) 제공되던 식단 관리에서 벗어나,\n매주 7일 치 맞춤 식단표를 월 4회까지 자유롭게 생성할 수 있어요",
-  },
+  { title: "맞춤 레시피 추천 하루 4회", description: "하루 2회에서 4회로 더 많이 받아 보세요" },
+  { title: "7일 식단표 월 4회", description: "월 1회(최대 5일)에서 매주 7일 치로 늘어나요" },
+] as const;
+
+/**
+ * "구독 유의사항" 아코디언 목록(피그마 p1.3.4-구독하기-유의사항 펼침).
+ * 결제 약관(docs/developer/payment-terms.md) 2·3·4·8·9조에서 사용자가 알아야 할 것만 짧게 옮겼다. 약관이 바뀌면 함께 고친다
+ */
+export const SUBSCRIPTION_NOTICES = [
+  "구독하면 첫 달 요금이 바로 결제되고, 매달 같은 날 등록한 카드로 자동 결제돼요.",
+  "자동 결제가 실패하면 구독이 바로 끝나요. 다시 구독하려면 카드를 새로 등록해야 해요.",
+  "해지해도 다음 결제일 전날까지 혜택은 그대로이고, 그 뒤로는 결제되지 않아요.",
+  "결제 후 7일 안에 프리미엄 혜택을 쓰지 않았다면 전액 환불받을 수 있어요. 그 밖에는 이미 결제한 기간을 환불하지 않아요.",
+  "금액이나 혜택이 바뀌면 다음 결제일 30일 전에 미리 알려 드려요.",
+  "지금은 시연용 결제라 실제 카드 대금이 청구되지 않아요.",
 ] as const;
 
 // "자세히 보기" 약관 드로워의 결제 약관 본문(11/24 확정). 원문 docs/developer/payment-terms.md
