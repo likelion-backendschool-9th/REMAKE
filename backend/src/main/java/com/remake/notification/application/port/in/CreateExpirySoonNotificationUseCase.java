@@ -17,7 +17,6 @@ public interface CreateExpirySoonNotificationUseCase {
 
 	/**
 	 * @param ingredients 방금 저장한 임박 재료
-	 * @param seed        테스트 계정 냉장고 시드면 true. 알림은 만들고 notification_sent 이벤트를 is_seed=true로 남긴다
 	 */
-	void notifyExpirySoonAfterCommit(List<ExpiringIngredient> ingredients, boolean seed);
+	void notifyExpirySoonAfterCommit(List<ExpiringIngredient> ingredients);
 }

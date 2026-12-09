@@ -172,7 +172,7 @@ class ExpiryNotificationBatchTest extends IntegrationTestSupport {
 			if (raced.compareAndSet(false, true)) {
 				// 배치가 "오늘 알림 없음"을 읽은 직후, 우유 기한을 바꾼 요청이 커밋되고 즉시 알림도 커밋된다
 				otherRequest.executeWithoutResult(status -> createExpirySoonNotificationUseCase.notifyExpirySoonAfterCommit(
-						List.of(new ExpiringIngredient(onUser, milk, "우유", TODAY.plusDays(1))), false));
+						List.of(new ExpiringIngredient(onUser, milk, "우유", TODAY.plusDays(1)))));
 			}
 			return exists;
 		}).when(loadNotificationPort).existsExpirySoonOnDate(eq(onUser), eq(milk), any());
