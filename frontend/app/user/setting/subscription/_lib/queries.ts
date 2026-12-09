@@ -3,7 +3,7 @@
 
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api, unwrap } from "@/lib/api/client";
+import { api, createApiFetch, TIMEOUT_MS, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { profileKeys } from "@/lib/queries/profile";
 import { usageQuotaKeys } from "@/lib/queries/usage-quotas";
@@ -60,6 +60,12 @@ export function useCancelSubscriptionMutation() {
 let inflight: { key: string; promise: Promise<Subscription> } | null = null;
 
 /**
+ * 구독 시작은 서버가 빌링키 발급과 첫 결제를 이어서 하므로 기본 30초보다 길게 기다린다. 화면이 먼저 시간 초과로 실패를 보이는데
+ * 서버에서는 구독이 시작되는 어긋남을 줄인다(PR #708 리뷰). 길이는 AI 요청과 같은 값을 쓴다
+ */
+const subscribeFetch = createApiFetch(TIMEOUT_MS.ai);
+
+/**
  * 구독 시작(API 59, POST /user/subscription): 서버가 authKey로 billingKey를 받고 첫 달을 결제한다.
  * 같은 authKey로 두 번 불려도(개발 모드의 effect 두 번 실행·다시 그리기) 요청은 한 번만 보낸다.
  * authKey는 한 번만 쓸 수 있고 결제를 자동으로 다시 보내면 안 된다(SUB-07 이중 결제 방지, SUB-09).
@@ -69,7 +75,7 @@ export function startSubscription(body: StartSubscriptionRequest): Promise<Subsc
   const key = `${body.customerKey}:${body.authKey}`;
   if (inflight?.key === key) return inflight.promise;
   const promise = api
-    .POST("/api/v1/user/subscription", { body })
+    .POST("/api/v1/user/subscription", { body, fetch: subscribeFetch })
     .then((result) => toSubscription(unwrap(result)));
   inflight = { key, promise };
   return promise;

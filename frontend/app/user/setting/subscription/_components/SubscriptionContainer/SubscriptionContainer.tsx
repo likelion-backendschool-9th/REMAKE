@@ -37,6 +37,9 @@ import { openBillingAuth, TossBillingUnavailableError } from "../../_lib/toss-bi
 
 import styles from "./SubscriptionContainer.module.css";
 
+/** 해지 예약(API 60) 성공 토스트. 혜택은 다음 결제일 전날까지 유지된다(domain-rules 1, SUB-11). 문구는 제안 */
+const CANCEL_SCHEDULED_TOAST = "구독 해지를 예약했어요. 다음 결제일 전까지 혜택은 그대로예요";
+
 type SubscriptionContainerProps = {
   /** true면 서버 값(API 57)을 불러오고 구독 결제·해지를 실제로 한다. 미리보기(app/dev)는 끈다 */
   live?: boolean;
@@ -113,8 +116,12 @@ export function SubscriptionContainer({
   const handleCancel = () => {
     setIsCancelOpen(false);
     if (!live) return;
-    // 성공하면 응답(status CANCELED)이 캐시에 들어가고, 해지 예약 뒤에도 이 화면을 그대로 쓴다(#170)
-    cancelSubscription.mutate(undefined, { onError: showApiError });
+    // 성공하면 응답(status CANCELED)이 캐시에 들어가고, 해지 예약 뒤에도 이 화면을 그대로 쓴다(#170).
+    // 화면 모양이 그대로라 처리됐는지 알 수 있게 짧은 토스트를 띄운다(PR #708 리뷰, 문구는 제안)
+    cancelSubscription.mutate(undefined, {
+      onSuccess: () => showFlashToast(CANCEL_SCHEDULED_TOAST),
+      onError: showApiError,
+    });
   };
 
   if (live && query.isError && !query.data) {
