@@ -2,7 +2,7 @@ import type { InputHTMLAttributes, Ref } from "react";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./OtpCell.module.css";
+import styles from "./otpCell.module.css";
 
 type OtpCellProps = Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "value"> & {
   /** 이 칸의 숫자 한 개. 빈칸이면 "" */

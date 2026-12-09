@@ -9,7 +9,7 @@ import { cx } from "@/lib/cx";
 
 import { usePullToLoad } from "./usePullToLoad";
 
-import styles from "./LoadMore.module.css";
+import styles from "./loadMore.module.css";
 
 /** useInfiniteQuery 결과 중 LoadMore가 쓰는 값. 쿼리 결과를 그대로 넘기면 된다 */
 type InfiniteQueryLike = {

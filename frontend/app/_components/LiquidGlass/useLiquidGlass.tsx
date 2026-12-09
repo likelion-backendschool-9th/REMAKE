@@ -17,7 +17,7 @@ import {
   supportsGlassRefraction,
 } from "@/lib/liquid-glass";
 
-import styles from "./LiquidGlass.module.css";
+import styles from "./liquidGlass.module.css";
 
 type GlassSize = { width: number; height: number; radius: number; map: string };
 

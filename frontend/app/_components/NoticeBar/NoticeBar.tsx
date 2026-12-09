@@ -8,7 +8,7 @@ import { cx } from "@/lib/cx";
 import { track } from "@/lib/events";
 import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 
-import styles from "./NoticeBar.module.css";
+import styles from "./noticeBar.module.css";
 
 const ROTATE_MS = 10000;
 

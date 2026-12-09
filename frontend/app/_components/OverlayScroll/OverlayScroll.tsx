@@ -14,7 +14,7 @@ import { OverlayScrollbars } from "overlayscrollbars";
 import { overlayScrollbarOptionsFor } from "@/lib/overlay-scrollbar";
 import { initNestedSmoothScroll } from "@/lib/smooth-scroll";
 
-import styles from "./OverlayScroll.module.css";
+import styles from "./overlayScroll.module.css";
 
 type OverlayScrollProps<T extends ElementType> = {
   /** 기본 div. nav·main·form처럼 의미를 지켜야 할 때만 바꾼다 */

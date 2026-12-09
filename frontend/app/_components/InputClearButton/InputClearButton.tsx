@@ -6,7 +6,7 @@ import { CloseCircleIcon } from "@solar-icons/react/bold";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./InputClearButton.module.css";
+import styles from "./inputClearButton.module.css";
 
 type InputClearButtonProps = {
   /** 스크린 리더용 이름. 예: "검색어 지우기", "레시피 제목 지우기" */

@@ -8,7 +8,7 @@ import { SheetHeader } from "@/components/SheetHeader/SheetHeader";
 import { useDialogLayer } from "@/hooks/useDialogLayer";
 import { useIsClient } from "@/hooks/useIsClient";
 
-import styles from "./InputSheet.module.css";
+import styles from "./inputSheet.module.css";
 
 type InputSheetProps = {
   isOpen: boolean;

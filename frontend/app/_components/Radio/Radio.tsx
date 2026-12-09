@@ -2,7 +2,7 @@ import type { InputHTMLAttributes } from "react";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./Radio.module.css";
+import styles from "./radio.module.css";
 
 type RadioProps = Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "type"> & {
   /** 피그마 색: 기본=primary, 위험=danger(신고 시트) */

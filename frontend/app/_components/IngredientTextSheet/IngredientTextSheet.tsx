@@ -11,7 +11,7 @@ import { InputSheet } from "@/components/InputSheet/InputSheet";
 import { TextField } from "@/components/TextField/TextField";
 import { INGREDIENT_NAME_MAX, PRICE_MAX_DIGITS } from "@/lib/ingredient-form";
 
-import styles from "./IngredientTextSheet.module.css";
+import styles from "./ingredientTextSheet.module.css";
 
 type TextSheetKind = "name" | "price";
 

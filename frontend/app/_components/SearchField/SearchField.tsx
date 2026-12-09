@@ -5,7 +5,7 @@ import { MagnifierIcon } from "@solar-icons/react/linear";
 import { InputClearButton } from "@/components/InputClearButton/InputClearButton";
 import { cx } from "@/lib/cx";
 
-import styles from "./SearchField.module.css";
+import styles from "./searchField.module.css";
 
 type SearchFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "type"> & {
   /** 보이는 라벨이 없으므로 스크린 리더용 이름을 꼭 넘긴다. 예: "레시피 검색" */

@@ -5,7 +5,7 @@ import { InfoCircleIcon } from "@solar-icons/react/linear";
 import { Spinner } from "@/components/Spinner/Spinner";
 import { cx } from "@/lib/cx";
 
-import styles from "./ResultState.module.css";
+import styles from "./resultState.module.css";
 
 type ResultStateProps = {
   /** 피그마 종류: 오류(빨강 원)·안내(파랑 원)·로딩(돌아가는 호) */

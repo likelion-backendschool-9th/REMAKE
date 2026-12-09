@@ -6,7 +6,7 @@ import { AltArrowRightIcon } from "@solar-icons/react/linear";
 import { IconButton } from "@/components/IconButton/IconButton";
 import { cx } from "@/lib/cx";
 
-import styles from "./IngredientRow.module.css";
+import styles from "./ingredientRow.module.css";
 
 type IngredientRowProps = {
   name: string;

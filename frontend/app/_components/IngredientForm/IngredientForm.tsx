@@ -32,7 +32,7 @@ import {
 
 import { afterUnitLookup, pickedUnitOf } from "./unit-amount";
 
-import styles from "./IngredientForm.module.css";
+import styles from "./ingredientForm.module.css";
 
 export type IngredientSheet = "name" | "category" | "storage" | "expiry" | "price" | "amount";
 

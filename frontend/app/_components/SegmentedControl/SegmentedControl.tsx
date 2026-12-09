@@ -4,7 +4,7 @@ import { type KeyboardEvent, useRef } from "react";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./SegmentedControl.module.css";
+import styles from "./segmentedControl.module.css";
 
 type Option<T extends string> = { value: T; label: string };
 

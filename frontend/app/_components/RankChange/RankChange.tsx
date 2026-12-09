@@ -2,7 +2,7 @@ import { ArrowDownIcon, ArrowUpIcon } from "@solar-icons/react/linear";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./RankChange.module.css";
+import styles from "./rankChange.module.css";
 
 type RankChangeProps = {
   direction: "up" | "down";

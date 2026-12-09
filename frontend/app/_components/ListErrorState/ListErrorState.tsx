@@ -1,7 +1,7 @@
 import { SmallButton } from "@/components/SmallButton/SmallButton";
 import { cx } from "@/lib/cx";
 
-import styles from "./ListErrorState.module.css";
+import styles from "./listErrorState.module.css";
 
 type ListErrorStateProps = {
   /** 화면 문구(getErrorMessage). 인터넷이 끊겼으면 "인터넷 연결을 확인해 주세요"(NETWORK_OFFLINE) */

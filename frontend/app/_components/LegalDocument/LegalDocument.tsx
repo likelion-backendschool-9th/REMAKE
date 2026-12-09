@@ -1,7 +1,7 @@
 import { OverlayScroll } from "@/components/OverlayScroll/OverlayScroll";
 import type { LegalBlock, LegalDocumentData } from "@/lib/legal/types";
 
-import styles from "./LegalDocument.module.css";
+import styles from "./legalDocument.module.css";
 
 /**
  * 피그마 common-이용 약관(5777-2768) 본문. 공개 약관 페이지와 결제 약관 드로워 안에 넣는다.

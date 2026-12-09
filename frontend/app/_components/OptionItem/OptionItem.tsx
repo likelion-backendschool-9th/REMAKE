@@ -4,7 +4,7 @@ import { Checkbox } from "@/components/Checkbox/Checkbox";
 import { Radio } from "@/components/Radio/Radio";
 import { cx } from "@/lib/cx";
 
-import styles from "./OptionItem.module.css";
+import styles from "./optionItem.module.css";
 
 type OptionItemProps = Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "type"> & {
   /** 피그마 종류: 라디오(하나 고르기) / 체크박스(여러 개 고르기) */

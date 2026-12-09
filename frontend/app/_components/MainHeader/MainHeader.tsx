@@ -11,7 +11,7 @@ import { type TopTab, TopTabs } from "@/components/TopTabs/TopTabs";
 import { cx } from "@/lib/cx";
 import { TRANSITION_FORWARD, TRANSITION_TAB } from "@/lib/nav-transition";
 
-import styles from "./MainHeader.module.css";
+import styles from "./mainHeader.module.css";
 
 type MainHeaderProps = {
   tabs: readonly TopTab[];
