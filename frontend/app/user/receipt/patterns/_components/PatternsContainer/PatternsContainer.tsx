@@ -1,6 +1,5 @@
 "use client";
 
-import { type MouseEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { Button } from "@/components/Button/Button";
@@ -12,30 +11,23 @@ import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { useIsClient } from "@/hooks/useIsClient";
 import { todayInKst } from "@/lib/dayjs";
-import { getErrorMessage } from "@/lib/error-messages";
-import { track } from "@/lib/events";
 import { formatFullDate, formatWon } from "@/lib/format";
 import { formatAmount, getIngredientImage, getStorage } from "@/lib/ingredients";
 import { TRANSITION_FORWARD } from "@/lib/nav-transition";
-import { useExpenseDailyItemsQuery, useExpensePatternQuery } from "@/lib/queries/expenses";
 
 import {
   CATEGORY_LEGEND,
   type DailyItems,
-  defaultDate,
   DISCARDED_PATH,
   formatPatternAverageDiff,
   getLegend,
-  monthOffset,
   monthWeeks,
-  patternMonths,
   type SpendingPattern,
-  toDailyItems,
-  toSpendingPattern,
   WEEKDAY_LABELS,
 } from "../../_lib/patterns";
+import { type PatternsBodyOptions, usePatternsBody, useWeekStripDrag } from "./hook";
 
-import styles from "./PatternsContainer.module.css";
+import styles from "./patternsContainer.module.css";
 
 type PatternsContainerProps = {
   /** 실제 화면(/user/receipt/patterns)에서 켠다. 켜면 고른 달(API 25)·고른 날(API 26)을 서버에서 받고, 꺼 두면 아래 값(미리보기)만 쓴다 */
@@ -78,56 +70,21 @@ export function PatternsContainer({
   );
 }
 
-function PatternsBody({
-  live,
-  pattern,
-  dayItems,
-  today,
-}: {
-  live: boolean;
-  pattern?: SpendingPattern;
-  dayItems?: DailyItems;
-  today: string;
-}) {
-  const months = patternMonths(today);
-  const [month, setMonth] = useState(pattern?.month ?? months[months.length - 1]);
-  // 사용자가 직접 고른 날. 없으면(처음·달을 바꾼 직후) 그 달의 기본 날(defaultDate)을 쓴다
-  const [pickedDate, setPickedDate] = useState<string | null>(dayItems?.date ?? null);
-
-  // 실제 화면: 달·날을 그때그때 서버에서 받는다. 달이 바뀌면 키가 달라 이전 달 값이 섞이지 않는다
-  const patternQuery = useExpensePatternQuery(month, { enabled: live });
-  const data = live
-    ? patternQuery.data && toSpendingPattern(patternQuery.data)
-    : pattern?.month === month
-      ? pattern
-      : undefined;
-  const selectedDate =
-    pickedDate?.startsWith(month) === true ? pickedDate : defaultDate(month, today, data);
-  // 지난 달의 기본 날은 그 달 값(마지막으로 산 날)이 와야 정해지므로, 고른 날이 없으면 그 값이 올 때까지 기다린다
-  const dailyQuery = useExpenseDailyItemsQuery(selectedDate, {
-    enabled: live && (pickedDate !== null || data !== undefined),
-  });
-  const items = live
-    ? dailyQuery.data && toDailyItems(dailyQuery.data)
-    : dayItems?.date === selectedDate
-      ? dayItems
-      : undefined;
+function PatternsBody(options: PatternsBodyOptions) {
+  const { today } = options;
+  const {
+    months,
+    month,
+    selectMonth,
+    data,
+    patternError,
+    selectedDate,
+    pickDate,
+    items,
+    dayError,
+  } = usePatternsBody(options);
   const monthNumber = Number(month.slice(5, 7));
-
-  // E38: 화면이 열리거나 달을 바꿨을 때 그 달 값이 오면 한 번(같은 달을 다시 받아도 다시 보내지 않음)
-  const trackedMonth = useRef<string | null>(null);
-  useEffect(() => {
-    if (!live || !data || trackedMonth.current === month) return;
-    trackedMonth.current = month;
-    track("consumption_pattern_viewed", { month_offset: monthOffset(month, today) });
-  }, [live, data, month, today]);
-
-  const selectMonth = (next: string) => {
-    setMonth(next);
-    setPickedDate(null);
-  };
-
-  const isPatternError = live && patternQuery.isError && !data;
+  const isPatternError = patternError !== null;
 
   return (
     <main className={styles.main} aria-busy={(!data && !isPatternError) || undefined}>
@@ -145,13 +102,13 @@ function PatternsBody({
         ))}
       </nav>
 
-      {isPatternError ? (
+      {patternError ? (
         // 달 값을 못 받으면 날짜 줄·그 날 품목도 의미가 없다. 월 탭은 남겨 다른 달을 고를 수 있게 한다
         <ResultState
           variant="error"
           title="소비 내역을 불러오지 못했어요"
-          description={getErrorMessage(patternQuery.error)}
-          action={<Button onClick={() => void patternQuery.refetch()}>다시 시도</Button>}
+          description={patternError.message}
+          action={<Button onClick={patternError.retry}>다시 시도</Button>}
           className={styles.state}
         />
       ) : data ? (
@@ -189,7 +146,7 @@ function PatternsBody({
           today={today}
           selectedDate={selectedDate}
           dailyTotals={data?.dailyTotals}
-          onSelect={setPickedDate}
+          onSelect={pickDate}
         />
       )}
 
@@ -208,13 +165,13 @@ function PatternsBody({
               <Skeleton width="4.75rem" height="1.05rem" />
             )}
           </div>
-          {live && dailyQuery.isError && !items ? (
+          {dayError ? (
             // 피그마 네트워크 에러-요청 실패(6263-5162): 그 날 목록 자리(빈 리스트와 같은 곳)에 문구 + 다시 시도
             <ListErrorState
               className={styles.empty}
-              message={getErrorMessage(dailyQuery.error)}
-              onRetry={() => void dailyQuery.refetch()}
-              isRetrying={dailyQuery.isFetching}
+              message={dayError.message}
+              onRetry={dayError.retry}
+              isRetrying={dayError.isRetrying}
             />
           ) : !items ? (
             // 피그마 p3.4-소비 패턴-스켈레톤: 품목 자리 2개
@@ -324,66 +281,13 @@ function WeekStrip({
   );
   const selectedAmount = dailyTotals?.find((total) => total.date === selectedDate)?.amount;
 
-  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
-  const suppressClick = useRef(false);
-
-  // 처음 그릴 때 한 번만 고른 날의 주로 옮긴다(넘기는 중에는 건드리지 않음)
-  const scrollToStart = (track: HTMLDivElement | null) => {
-    if (track && track.dataset.ready !== "true") {
-      track.scrollLeft = startIndex * track.clientWidth;
-      track.dataset.ready = "true";
-    }
-  };
-
-  // 마우스 끌기(데스크톱). 터치·트랙패드는 브라우저 가로 스크롤이 그대로 처리한다
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== "mouse" || event.button !== 0) return;
-    // 지난 끌기 뒤에 click이 오지 않았어도 새로 누르면 다시 받는다
-    suppressClick.current = false;
-    drag.current = { x: event.clientX, left: event.currentTarget.scrollLeft, moved: false };
-  };
-
-  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const current = drag.current;
-    if (!current) return;
-    const dx = event.clientX - current.x;
-    // 5px 안쪽 움직임은 날 누르기로 본다
-    if (!current.moved && Math.abs(dx) < 5) return;
-    const track = event.currentTarget;
-    if (!current.moved) {
-      current.moved = true;
-      track.setPointerCapture(event.pointerId);
-      // 끄는 동안은 scroll-snap을 꺼야 손을 따라 움직인다
-      track.dataset.dragging = "true";
-    }
-    track.scrollLeft = current.left - dx;
-  };
-
-  const endDrag = (event: PointerEvent<HTMLDivElement>) => {
-    const current = drag.current;
-    drag.current = null;
-    if (!current?.moved) return;
-    suppressClick.current = true;
-    const track = event.currentTarget;
-    const width = track.clientWidth;
-    const distance = track.scrollLeft - current.left;
-    // 한 주 폭의 15% 넘게 끌면 그 방향으로 한 주 넘김
-    const from = Math.round(current.left / width);
-    const step = Math.abs(distance) > width * 0.15 ? Math.sign(distance) : 0;
-    const page = Math.min(weeks.length - 1, Math.max(0, from + step));
-    const release = () => delete track.dataset.dragging;
-    track.addEventListener("scrollend", release, { once: true });
-    window.setTimeout(release, 600);
-    track.scrollTo({ left: page * width, behavior: "smooth" });
-  };
-
-  // 끌기가 끝날 때 손을 뗀 자리의 날이 눌리지 않게 막는다
-  const onClickCapture = (event: MouseEvent<HTMLDivElement>) => {
-    if (!suppressClick.current) return;
-    suppressClick.current = false;
-    event.preventDefault();
-    event.stopPropagation();
-  };
+  // ref 콜백(scrollToStart)은 따로 꺼낸다(그리는 동안 읽는 값과 섞이지 않게, react-hooks/refs)
+  const { scrollToStart, onPointerDown, onPointerMove, endDrag, onClickCapture } = useWeekStripDrag(
+    {
+      startIndex,
+      pageCount: weeks.length,
+    },
+  );
 
   return (
     <div className={styles.week}>

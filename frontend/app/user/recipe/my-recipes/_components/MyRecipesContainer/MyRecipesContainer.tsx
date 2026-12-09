@@ -1,18 +1,8 @@
 "use client";
 
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-
-import { parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
@@ -23,17 +13,11 @@ import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { Tab } from "@/components/Tab/Tab";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { Toast } from "@/components/Toast/Toast";
-import { useTimedToast } from "@/hooks/useTimedToast";
-import { getErrorMessage } from "@/lib/error-messages";
-import { track, trackErrorShown } from "@/lib/events";
 import { TRANSITION_FORWARD } from "@/lib/nav-transition";
-import { useSavedRecipesInfiniteQuery } from "@/lib/queries/recipes";
-import { useMySharedRecipesQuery } from "@/lib/queries/shared-recipes";
 
 import { recipeResultPath } from "../../../../_lib/recipe-generation";
 import { IngredientSummary } from "../../../_components/IngredientSummary/IngredientSummary";
 import { FavoriteStar, RecipeListRow } from "../../../_components/RecipeListRow/RecipeListRow";
-import { useFavoriteToggle } from "../../../_hooks/useFavoriteToggle";
 import { recipePath, sharedRecipePath } from "../../../_lib/recipe";
 import {
   type FavoriteTarget,
@@ -42,8 +26,6 @@ import {
   type SavedListSort,
   type SavedRecipeList,
   type SavedRecipeRow,
-  toSavedListSortEventValue,
-  toSavedRecipeList,
 } from "../../../_lib/saved-recipe-list";
 import {
   MY_RECIPE_EMPTY_MESSAGE,
@@ -54,8 +36,9 @@ import {
   type MySharedRecipeCard,
   type MySharedRecipeCardList,
 } from "../../_lib/my-recipes";
+import { useLiveMyRecipes, usePreviewMyRecipes } from "./hook";
 
-import styles from "./MyRecipesContainer.module.css";
+import styles from "./myRecipesContainer.module.css";
 
 const SORT_OPTIONS = SAVED_LIST_SORT_VALUES.map((value) => ({
   value,
@@ -111,21 +94,11 @@ function PreviewMyRecipes({
   initialTab: MyRecipeTab;
   initialSortOpen: boolean;
 }) {
-  const [tab, setTab] = useState<MyRecipeTab>(initialTab);
-  const [sort, setSort] = useState<SavedListSort>("SAVED_DESC");
-  const [favorites, setFavorites] = useState<ReadonlyMap<number, boolean>>(() => new Map());
-
-  const withFavorite = (row: SavedRecipeRow): SavedRecipeRow => ({
-    ...row,
-    favorite: favorites.get(row.recipeId) ?? row.favorite,
+  const { tab, setTab, sort, setSort, count, rows, cards, toggleFavorite } = usePreviewMyRecipes({
+    recipes,
+    sharedCards,
+    initialTab,
   });
-  const ordered = <T,>(items: readonly T[]) =>
-    sort === "SAVED_ASC" ? [...items].reverse() : [...items];
-
-  const allRows = recipes ? ordered(recipes.content.map(withFavorite)) : undefined;
-  const rows = tab === "favorite" ? allRows?.filter((row) => row.favorite) : allRows;
-  const cards = sharedCards ? ordered(sharedCards.content) : undefined;
-  const count = tab === "shared" ? sharedCards?.totalCount : rows?.length;
 
   return (
     <MyRecipesView
@@ -136,100 +109,46 @@ function PreviewMyRecipes({
       count={count}
       rows={rows}
       cards={cards}
-      onToggleFavorite={(target) =>
-        setFavorites((prev) => new Map(prev).set(target.recipeId, !target.favorite))
-      }
+      onToggleFavorite={toggleFavorite}
       initialSortOpen={initialSortOpen}
     />
   );
 }
 
-/**
- * 실제 라우트: 탭은 ?tab=, 정렬은 ?sort=(nuqs, 기본값이면 주소에서 뺀다). 레시피 상세에서 뒤로 오면 보던 탭·정렬로 돌아온다.
- * 전체·즐겨찾기 탭은 API 33(ALL·FAVORITE), 공유 탭은 내 공유 글 목록(SHARED_DESC·SHARED_ASC). 별은 API 36·37(E77).
- * E46 recipe_saved_list_viewed는 전체·즐겨찾기 목록이 도착할 때 보기마다 한 번 보낸다(레시피 홈 저장 목록과 같은 규칙).
- */
+/** 실제 라우트: 탭·정렬은 주소에 두고 API 33·내 공유 글 목록을 부른다(useLiveMyRecipes) */
 function LiveMyRecipes() {
-  const [tab, setTab] = useQueryState(
-    "tab",
-    parseAsStringLiteral(MY_RECIPE_TAB_VALUES).withDefault("all"),
-  );
-  const [sort, setSort] = useQueryState(
-    "sort",
-    parseAsStringLiteral(SAVED_LIST_SORT_VALUES).withDefault("SAVED_DESC"),
-  );
-  const toast = useTimedToast<string>();
-  const { pendingFavoriteIds, toggleFavorite } = useFavoriteToggle(toast.show);
-  const isShared = tab === "shared";
-  const filter = tab === "favorite" ? "FAVORITE" : "ALL";
-
-  const savedQuery = useSavedRecipesInfiniteQuery({ filter, sort }, { enabled: !isShared });
-  const sharedQuery = useMySharedRecipesQuery({
-    sort: sort === "SAVED_ASC" ? "SHARED_ASC" : "SHARED_DESC",
-    enabled: isShared,
-  });
-  const activeQuery = isShared ? sharedQuery : savedQuery;
-
-  const savedPages = savedQuery.data?.pages;
-  const list = useMemo(
-    () => (savedPages ? toSavedRecipeList(savedPages) : undefined),
-    [savedPages],
-  );
-  // 전체 탭은 totalCount(전체 보기 개수), 즐겨찾기 탭은 거른 결과 수(totalElements)
-  const savedCount =
-    filter === "ALL" ? savedPages?.[0]?.totalCount : savedPages?.[0]?.totalElements;
-  const cards = useMemo<MySharedRecipeCard[] | undefined>(
-    () =>
-      sharedQuery.data?.content.map((item) => ({
-        id: item.id,
-        status: item.status,
-        title: item.title ?? null,
-        imageUrl: item.imageUrl ?? null,
-      })),
-    [sharedQuery.data],
-  );
-
-  // E46: 전체·즐겨찾기 목록을 처음 받거나 보기(탭·정렬)가 바뀌어 받았을 때 한 번
-  const lastTrackedListKeyRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (isShared || !savedQuery.isSuccess || !list) return;
-    const key = `${filter}:${sort}`;
-    if (lastTrackedListKeyRef.current === key) return;
-    lastTrackedListKeyRef.current = key;
-    track("recipe_saved_list_viewed", {
-      saved_count: list.totalCount,
-      list_filter: filter === "FAVORITE" ? "favorite" : "all",
-      list_sort: toSavedListSortEventValue(sort),
-    });
-  }, [isShared, savedQuery.isSuccess, list, filter, sort]);
-
-  // E03 error_shown: 목록 오류 화면을 보였을 때 한 번
-  const lastTrackedErrorRef = useRef<unknown>(null);
-  const hasActiveData = activeQuery.data !== undefined;
-  useEffect(() => {
-    if (!activeQuery.isError || hasActiveData) return;
-    if (lastTrackedErrorRef.current === activeQuery.error) return;
-    lastTrackedErrorRef.current = activeQuery.error;
-    trackErrorShown(activeQuery.error);
-  }, [activeQuery.isError, activeQuery.error, hasActiveData]);
+  const {
+    tab,
+    setTab,
+    sort,
+    setSort,
+    count,
+    rows,
+    cards,
+    toggleFavorite,
+    pendingFavoriteIds,
+    errorMessage,
+    retry,
+    isRetrying,
+    loadMoreQuery,
+    toast,
+  } = useLiveMyRecipes();
 
   return (
     <MyRecipesView
       tab={tab}
-      onTabChange={(next) => void setTab(next === "all" ? null : next)}
+      onTabChange={setTab}
       sort={sort}
-      onSortChange={(next) => void setSort(next === "SAVED_DESC" ? null : next)}
-      count={isShared ? sharedQuery.data?.totalCount : savedCount}
-      rows={isShared ? undefined : list?.content}
-      cards={isShared ? cards : undefined}
+      onSortChange={setSort}
+      count={count}
+      rows={rows}
+      cards={cards}
       onToggleFavorite={toggleFavorite}
       pendingFavoriteIds={pendingFavoriteIds}
-      errorMessage={
-        activeQuery.isError && !hasActiveData ? getErrorMessage(activeQuery.error) : null
-      }
-      onRetry={() => void activeQuery.refetch()}
-      isRetrying={activeQuery.isFetching}
-      loadMore={hasActiveData ? <LoadMore query={activeQuery} /> : null}
+      errorMessage={errorMessage}
+      onRetry={retry}
+      isRetrying={isRetrying}
+      loadMore={loadMoreQuery ? <LoadMore query={loadMoreQuery} /> : null}
       toast={
         toast.value && (
           <Toast variant="error" isLeaving={toast.isLeaving} onLeft={toast.remove}>
@@ -240,7 +159,6 @@ function LiveMyRecipes() {
     />
   );
 }
-
 type MyRecipesViewProps = {
   tab: MyRecipeTab;
   onTabChange: (tab: MyRecipeTab) => void;

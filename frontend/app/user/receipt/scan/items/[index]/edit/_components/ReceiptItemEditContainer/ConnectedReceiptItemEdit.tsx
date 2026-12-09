@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 
-import { useReceiptItemRoute } from "../../../../../_components/ReceiptItemRoute/ReceiptItemRoute";
+import { useReceiptItemRoute } from "../../../../../_hooks/useReceiptItemRoute";
 import { ReceiptItemEditContainer } from "./ReceiptItemEditContainer";
 
 export function ConnectedReceiptItemEdit() {

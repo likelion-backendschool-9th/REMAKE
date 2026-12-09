@@ -19,6 +19,12 @@
       }
     ],
     "paths": {
+      "@/api/*": ["./app/_api/*"],
+      "@/components/*": ["./app/_components/*"],
+      "@/hooks/*": ["./app/_hooks/*"],
+      "@/lib/*": ["./app/_lib/*"],
+      "@/providers/*": ["./app/_providers/*"],
+      "@/stores/*": ["./app/_stores/*"],
       "@/*": ["./*"]
     }
   },

@@ -1,7 +1,7 @@
 import { Badge, type BadgeTone } from "@/components/Badge/Badge";
 import { cx } from "@/lib/cx";
 
-import styles from "./AdminTableCard.module.css";
+import styles from "./adminTableCard.module.css";
 
 /** 칸 값: 글만 있거나, 글 옆에 배지(예: "달성")가 붙는다 */
 export type AdminTableCell = string | { text: string; badge?: { tone: BadgeTone; label: string } };

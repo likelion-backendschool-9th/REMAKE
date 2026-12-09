@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { useProfileQuery } from "@/hooks/profile";
+import { useGenerateRecipeMutation } from "@/hooks/recipes";
 import { track, trackErrorShown } from "@/lib/events";
 import { pushForward } from "@/lib/nav-transition";
-import { useProfileQuery } from "@/lib/queries/profile";
-import { useGenerateRecipeMutation } from "@/lib/queries/recipes";
 
 import { markRecipeQuotaNotice, recipeResultPath } from "../_lib/recipe-generation";
 

@@ -1,9 +1,9 @@
 // 재료 수정 입력(IngredientDraft)을 API 16 요청과 E23 edit_field로 바꾼다. 바뀐 값만 보낸다.
 // 단위는 받지 않는다(서버가 이름·카테고리로 다시 정함). 가격은 비우면 null(삭제), 바뀌지 않았으면 키를 뺀다.
 
+import type { IngredientDetailData, UpdateIngredientBody } from "@/api/ingredients";
 import type { ClientEventProperties } from "@/lib/events";
 import type { IngredientDetail, IngredientDraft } from "@/lib/ingredient-form";
-import type { IngredientDetailData, UpdateIngredientBody } from "@/lib/queries/ingredients";
 
 /**
  * 사용·폐기 기록이 있는 재료의 남은 양을 지금보다 크게 고쳐 거절됐을 때 보이는 문구(#609).

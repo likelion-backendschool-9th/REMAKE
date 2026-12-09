@@ -2,20 +2,20 @@
 
 import { useRouter } from "next/navigation";
 
+import { isApiError } from "@/api/errors";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import { ResultState } from "@/components/ResultState/ResultState";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { TextButton } from "@/components/TextButton/TextButton";
 import { useScreen } from "@/hooks/useScreen";
-import { isApiError } from "@/lib/api/errors";
 import { getErrorMessage } from "@/lib/error-messages";
 import { pushForward } from "@/lib/nav-transition";
 import { SETTINGS_HREF, SUBSCRIPTION_HREF } from "@/lib/navigation";
 
-import { useHideQuickActionFab } from "../QuickActionFab/useHideQuickActionFab";
+import { useHideQuickActionFab } from "../QuickActionFab/hook";
 
-import styles from "./RecipeGenerationStatus.module.css";
+import styles from "./recipeGenerationStatus.module.css";
 
 /** 프리미엄의 하루 레시피 생성 횟수(errors.md GENERATION_LIMIT_EXCEEDED: 기본 2, 프리미엄 4) */
 const PREMIUM_DAILY_RECIPES = 4;

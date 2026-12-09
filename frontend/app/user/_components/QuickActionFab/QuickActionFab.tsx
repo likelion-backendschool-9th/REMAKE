@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, useId } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -15,22 +15,15 @@ import {
 } from "@solar-icons/react/outline";
 
 import { useLiquidGlass } from "@/components/LiquidGlass/useLiquidGlass";
-import { showFlashToast } from "@/lib/flash-toast";
 import { reloadOnImportError } from "@/lib/lazy-import";
 import type { GlassEffect } from "@/lib/liquid-glass";
 import { MAIN_TABS } from "@/lib/navigation";
-import { useUsageQuotasQuery } from "@/lib/queries/usage-quotas";
 
-import {
-  customRecipeEntryPath,
-  RECIPE_QUOTA_EXHAUSTED_SNACKBAR,
-} from "../../_lib/recipe-generation";
+import { customRecipeEntryPath } from "../../_lib/recipe-generation";
+import { loadQuickRecipeFlow, useQuickActionMenu } from "./hook";
 
-import styles from "./QuickActionFab.module.css";
+import styles from "./quickActionFab.module.css";
 
-// "레시피"를 눌렀을 때만 쓰는 확인 모달·생성 흐름이라 탭 화면 첫 로딩에 싣지 않는다(#537)
-const loadQuickRecipeFlow = () =>
-  import("../QuickRecipeFlow/QuickRecipeFlow").then((mod) => mod.QuickRecipeFlow);
 // 배포로 옛 조각 주소가 사라져 받지 못하면 한 번 새로고침해 새 버전을 받는다(lib/lazy-import)
 const QuickRecipeFlow = dynamic(reloadOnImportError(loadQuickRecipeFlow), { ssr: false });
 
@@ -108,26 +101,6 @@ function QuickActionMenu({
   initialOpen: boolean;
   preview: boolean;
 }) {
-  // 펼친 화면 주소. 다른 화면으로 가면 주소가 달라져 저절로 닫힌다
-  const [openedAt, setOpenedAt] = useState<string | null>(initialOpen ? pathname : null);
-  const isOpen = openedAt === pathname;
-  // 닫힌 메뉴 4개의 유리 굴절 지도는 버튼에 손을 댔을 때(올리기·누르기·초점) 만든다. 누르기보다 먼저 와서 펼칠 때는 준비돼 있다.
-  // 처음부터 만들면 숨겨 둔 4개 때문에 탭 화면 첫 로딩이 늦어졌다(#537)
-  const [isGlassArmed, setIsGlassArmed] = useState(initialOpen);
-  const armGlass = () => {
-    setIsGlassArmed(true);
-    // "레시피" 확인 모달 코드도 이때 미리 받아, 느린 망에서 누른 뒤 반응이 늦는 틈을 줄인다.
-    // 미리 받기 실패는 무시한다(누를 때 다시 받고, 그때도 실패하면 reloadOnImportError가 새로고침)
-    loadQuickRecipeFlow().catch(() => {});
-  };
-  // 빠른 레시피 생성을 시작한 화면 주소. 다른 화면으로 가면(성공해 결과 화면으로 가도) 내려가며 요청을 취소한다
-  const [quickRecipeAt, setQuickRecipeAt] = useState<string | null>(null);
-  // 오늘 남은 레시피 생성 횟수(API 27). 펼칠 때 받아 두고, 0이면 "레시피"가 모달 대신 토스트를 띄운다(레시피 홈과 같은 문구).
-  // 받기 전에 누르면 모달을 연다(서버가 429로 막으면 횟수 소진 화면)
-  const quota = useUsageQuotasQuery({ enabled: !preview && isOpen });
-  const isRecipeQuotaExhausted = quota.data?.recipe.remaining === 0;
-
-  const rootRef = useRef<HTMLElement>(null);
   const listId = useId();
   // 훅이 돌려준 값은 낱개로 받는다(ref가 든 묶음을 렌더 중에 읽으면 React 컴파일러 규칙에 걸린다)
   const {
@@ -136,26 +109,20 @@ function QuickActionMenu({
     style: toggleGlassStyle,
     layers: toggleLayers,
   } = useLiquidGlass<HTMLButtonElement>(FAB_GLASS);
-  const { closedRef, openRef, style: toggleWidthStyle } = useToggleWidth(isOpen);
-
-  // 펼친 동안: 바깥을 누르면 닫고, Esc는 닫은 뒤 초점을 버튼으로 돌린다
-  useEffect(() => {
-    if (!isOpen) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpenedAt(null);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpenedAt(null);
-      toggleButton?.focus();
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [isOpen, toggleButton]);
+  const {
+    rootRef,
+    closedRef,
+    openRef,
+    toggleWidthStyle,
+    isOpen,
+    isGlassArmed,
+    armGlass,
+    toggle,
+    closeMenu,
+    startQuickRecipe,
+    isQuickRecipeOpen,
+    closeQuickRecipe,
+  } = useQuickActionMenu({ pathname, initialOpen, preview, toggleButton });
 
   return (
     <nav ref={rootRef} className={styles.root} aria-label="빠른 사용">
@@ -167,10 +134,7 @@ function QuickActionMenu({
         aria-expanded={isOpen}
         aria-controls={listId}
         data-open={isOpen || undefined}
-        onClick={() => {
-          armGlass();
-          setOpenedAt(isOpen ? null : pathname);
-        }}
+        onClick={toggle}
         onPointerEnter={armGlass}
         onPointerDown={armGlass}
         onFocus={armGlass}
@@ -212,25 +176,13 @@ function QuickActionMenu({
                   : action
               }
               isGlassEnabled={isGlassArmed}
-              onSelect={() => {
-                setOpenedAt(null);
-                if (!("action" in action)) return;
-                // 모달이 닫히면 초점이 돌아올 곳. 누른 버튼은 목록이 닫히며 inert가 된다
-                toggleButton?.focus();
-                if (isRecipeQuotaExhausted) {
-                  showFlashToast(RECIPE_QUOTA_EXHAUSTED_SNACKBAR);
-                  return;
-                }
-                setQuickRecipeAt(pathname);
-              }}
+              onSelect={"action" in action ? startQuickRecipe : closeMenu}
             />
           </li>
         ))}
       </ul>
 
-      {quickRecipeAt === pathname && (
-        <QuickRecipeFlow live={!preview} onClose={() => setQuickRecipeAt(null)} />
-      )}
+      {isQuickRecipeOpen && <QuickRecipeFlow live={!preview} onClose={closeQuickRecipe} />}
     </nav>
   );
 }
@@ -285,35 +237,4 @@ function QuickActionItem({
       {content}
     </Link>
   );
-}
-
-/**
- * "빠른 사용" ↔ "닫기" 폭을 부드럽게 바꾸려고 두 글자 묶음의 폭을 재 CSS 변수(--face-width)로 건다.
- * auto 폭끼리는 애니메이션되지 않는다. 재기 전에는 CSS 기본값(피그마 "빠른 사용" 폭)을 쓴다.
- */
-function useToggleWidth(isOpen: boolean) {
-  // 콜백 ref로 두 글자 묶음 요소를 받는다(요소가 붙은 뒤 효과가 다시 돈다)
-  const [closedFace, closedRef] = useState<HTMLSpanElement | null>(null);
-  const [openFace, openRef] = useState<HTMLSpanElement | null>(null);
-  const [widths, setWidths] = useState<{ closed: number; open: number } | null>(null);
-
-  useLayoutEffect(() => {
-    if (!closedFace || !openFace) return;
-    // 글꼴을 받은 뒤 글자 폭이 바뀌면 다시 잰다(처음 관찰할 때도 한 번 불린다)
-    const observer = new ResizeObserver(() =>
-      setWidths((prev) => {
-        const next = { closed: closedFace.offsetWidth, open: openFace.offsetWidth };
-        return prev && prev.closed === next.closed && prev.open === next.open ? prev : next;
-      }),
-    );
-    observer.observe(closedFace);
-    observer.observe(openFace);
-    return () => observer.disconnect();
-  }, [closedFace, openFace]);
-
-  const style = widths
-    ? ({ "--face-width": `${isOpen ? widths.open : widths.closed}px` } as CSSProperties)
-    : undefined;
-
-  return { closedRef, openRef, style };
 }

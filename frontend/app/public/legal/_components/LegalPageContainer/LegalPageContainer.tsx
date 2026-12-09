@@ -6,7 +6,7 @@ import { useGoBack } from "@/hooks/useGoBack";
 import { LOGIN_PATH } from "@/lib/auth/login-redirect";
 import type { LegalDocumentData } from "@/lib/legal/types";
 
-import styles from "./LegalPageContainer.module.css";
+import styles from "./legalPageContainer.module.css";
 
 type LegalPageContainerProps = {
   document: LegalDocumentData;

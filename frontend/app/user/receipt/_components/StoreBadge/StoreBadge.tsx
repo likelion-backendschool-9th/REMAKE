@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 
 import { STORES, toStoreCode } from "./stores";
 
-import styles from "./StoreBadge.module.css";
+import styles from "./storeBadge.module.css";
 
 type StoreBadgeProps = {
   /** 백엔드 store_code. 모르는 코드나 null이면 ETC로 그린다. */

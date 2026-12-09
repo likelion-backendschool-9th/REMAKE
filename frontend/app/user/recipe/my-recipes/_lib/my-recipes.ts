@@ -1,6 +1,6 @@
 // 나의 레시피(p1.3.6) 값. 전체·즐겨찾기 탭은 API 33(저장한 레시피), 공유 탭은 내 공유 글 목록(GET /user/shared-recipes/mine).
 
-import type { MySharedRecipeItem } from "@/lib/queries/shared-recipes";
+import type { MySharedRecipeItem } from "@/api/shared-recipes";
 
 import type { SavedRecipeList } from "../../_lib/saved-recipe-list";
 

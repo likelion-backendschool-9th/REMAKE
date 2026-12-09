@@ -1,0 +1,236 @@
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+
+import { useDialogLayer } from "@/hooks/useDialogLayer";
+import { useIsClient } from "@/hooks/useIsClient";
+
+import { COACH_MARK_SLIDES } from "./CoachMarkSlides";
+
+/**
+ * 화면이 이보다 낮으면 화면 전체를 그만큼 줄인다. 안내가 가장 아래로 내려오는 곳(냉장고 "빠른 이동" 765)까지는 꼭 보이게 한다.
+ * 그보다 높으면 실제 화면처럼 크기는 그대로 두고 폭에 맞춰 늘어난다(최대 480)
+ */
+const STAGE_FIT_HEIGHT = 770;
+/** 시작 화면에서 냉장고 화면으로 저절로 넘어가는 시간. 처음 한 번만 넘긴다 */
+const AUTO_ADVANCE_MS = 4000;
+/** 넘김 시간(CSS .track transition과 같게). 떠난 화면의 안내는 이만큼 보인 채 밀려 나간 뒤 감춘다 */
+const SLIDE_MS = 350;
+/** 화면 폭의 이 비율만큼 끌면 넘긴다. 빨리 튕기면(FLICK_MS 안에 FLICK_PX 이상) 조금만 끌어도 넘긴다 */
+const SWIPE_RATIO = 0.2;
+const FLICK_PX = 40;
+const FLICK_MS = 250;
+/** 이만큼 움직여야 끌기로 본다(가로가 세로보다 클 때만) */
+const DRAG_START_PX = 8;
+
+const LAST_INDEX = COACH_MARK_SLIDES.length - 1;
+
+export type CoachMarkOptions = {
+  isOpen: boolean;
+  onClose: () => void;
+};
+
+/** 가이드 층: 뒤 화면 inert·스크롤 잠금·뒤로 가기(useDialogLayer)와 판 배치(useStageLayout) */
+export function useCoachMark({ isOpen, onClose }: CoachMarkOptions) {
+  const layerRef = useRef<HTMLDivElement>(null);
+  const isClient = useIsClient();
+  const isShown = isOpen && isClient;
+  useDialogLayer(isShown, onClose, layerRef);
+  // 판 배치는 layer를 그리는 이 컴포넌트에서 한다. React는 ref를 자식 → 부모 순서로 붙여서
+  // 자식(캐러셀)의 layout effect에서는 layerRef가 아직 비어 있다(개발 모드는 effect를 두 번 돌려 가려진다)
+  useStageLayout(layerRef, isShown);
+  return { layerRef, isShown };
+}
+
+type Drag = {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  startTime: number;
+  /** 트랙을 옮긴 거리(px). 처음·마지막 화면 바깥쪽은 덜 끌린다 */
+  offset: number;
+  isDragging: boolean;
+};
+
+/** 좌우로 밀어 넘기기(포인터 끌기·튕기기), 키보드 ← →, 시작 화면 자동 넘김 */
+export function useCoachMarkCarousel() {
+  const trackRef = useRef<HTMLDivElement>(null);
+  // leaving: 방금 떠난 화면. 밀려 나가는 동안 안내를 보인 채 두고, 다시 오면 처음부터 올라오게 한다
+  const [view, setView] = useState<{ index: number; leaving: number | null }>({
+    index: 0,
+    leaving: null,
+  });
+  const { index, leaving } = view;
+  const dragRef = useRef<Drag | null>(null);
+  const autoAdvanceRef = useRef(true);
+  const autoTimerRef = useRef<number | undefined>(undefined);
+
+  const goTo = useCallback((next: number) => {
+    const target = Math.min(LAST_INDEX, Math.max(0, next));
+    setView((current) =>
+      current.index === target ? current : { index: target, leaving: current.index },
+    );
+  }, []);
+
+  // 끄는 동안에는 매 프레임 위치가 바뀌어 React 상태 대신 트랙을 직접 옮긴다
+  const placeTrack = useCallback((at: number, offsetPx = 0) => {
+    const track = trackRef.current;
+    if (track) track.style.transform = `translateX(calc(${-at * 100}% + ${offsetPx}px))`;
+  }, []);
+
+  useLayoutEffect(() => {
+    placeTrack(index);
+  }, [index, placeTrack]);
+
+  useEffect(() => {
+    if (leaving === null) return;
+    const id = window.setTimeout(
+      () => setView((current) => ({ ...current, leaving: null })),
+      SLIDE_MS,
+    );
+    return () => window.clearTimeout(id);
+  }, [leaving]);
+
+  // 시작 화면은 4초 뒤 냉장고로 넘긴다. 사용자가 먼저 넘기거나 끌기 시작하면 하지 않는다
+  useEffect(() => {
+    if (index !== 0 || !autoAdvanceRef.current) return;
+    const id = window.setTimeout(() => {
+      autoAdvanceRef.current = false;
+      goTo(1);
+    }, AUTO_ADVANCE_MS);
+    autoTimerRef.current = id;
+    return () => window.clearTimeout(id);
+  }, [index, goTo]);
+
+  const stopAutoAdvance = () => {
+    autoAdvanceRef.current = false;
+    window.clearTimeout(autoTimerRef.current);
+  };
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    stopAutoAdvance();
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startTime: event.timeStamp,
+      offset: 0,
+      isDragging: false,
+    };
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    if (!drag.isDragging) {
+      if (Math.abs(dx) < DRAG_START_PX || Math.abs(dx) < Math.abs(event.clientY - drag.startY)) {
+        return;
+      }
+      drag.isDragging = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      trackRef.current?.setAttribute("data-dragging", "");
+    }
+    const pastEdge = (dx > 0 && index === 0) || (dx < 0 && index === LAST_INDEX);
+    drag.offset = pastEdge ? dx / 3 : dx;
+    placeTrack(index, drag.offset);
+  };
+
+  const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (!drag.isDragging) return;
+    trackRef.current?.removeAttribute("data-dragging");
+    const distance = Math.abs(drag.offset);
+    const isFlick = event.timeStamp - drag.startTime < FLICK_MS && distance > FLICK_PX;
+    const isFar = distance > event.currentTarget.clientWidth * SWIPE_RATIO;
+    const next = isFar || isFlick ? index + (drag.offset < 0 ? 1 : -1) : index;
+    // 넘기지 않으면(덜 끌었거나 처음·마지막 바깥쪽) 제자리로 돌아간다
+    if (Math.min(LAST_INDEX, Math.max(0, next)) === index) placeTrack(index);
+    else goTo(next);
+  };
+
+  const handlePointerCancel = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    trackRef.current?.removeAttribute("data-dragging");
+    placeTrack(index);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    event.preventDefault();
+    stopAutoAdvance();
+    goTo(index + (event.key === "ArrowRight" ? 1 : -1));
+  };
+
+  return {
+    trackRef,
+    index,
+    leaving,
+    handlePointerDown,
+    handlePointerMove,
+    handlePointerUp,
+    handlePointerCancel,
+    handleKeyDown,
+  };
+}
+
+/**
+ * 판 배치. 낮은 화면에서만 줄이는 배율(--coach-scale, 1 이하)을 정하고(줄이면 판의 폭·높이를 그만큼 넓혀 화면을 채운다),
+ * 번호 묶음마다 배경 화면의 실제 자리(data-coach-target)를 재서 피그마 좌표와 다른 만큼 위아래로 옮긴다(--coach-dy).
+ * 화면 크기가 바뀌거나 글꼴을 다 받으면 다시 잰다. 열릴 때마다(isShown) layer가 새로 붙으므로 그때 다시 시작한다.
+ */
+function useStageLayout(layerRef: RefObject<HTMLDivElement | null>, isShown: boolean) {
+  useLayoutEffect(() => {
+    if (!isShown) return;
+    const layer = layerRef.current;
+    if (!layer) return;
+    let isActive = true;
+    const update = () => {
+      if (!isActive) return;
+      const scale = Math.min(1, layer.clientHeight / STAGE_FIT_HEIGHT);
+      layer.style.setProperty("--coach-scale", String(scale));
+      placeGroups(layer, scale);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(layer);
+    void document.fonts?.ready.then(update);
+    return () => {
+      isActive = false;
+      observer.disconnect();
+    };
+  }, [layerRef, isShown]);
+}
+
+/** 피그마 코치 마크 프레임 높이. 화면 아래 끝 기준 묶음(빠른 이동)은 판 높이와의 차이만큼 옮긴다 */
+const FRAME_HEIGHT = 800;
+
+function placeGroups(layer: HTMLElement, scale: number) {
+  for (const group of layer.querySelectorAll<HTMLElement>("[data-coach-target]")) {
+    const stage = group.closest<HTMLElement>("[data-coach-stage]");
+    const target = group.dataset.coachTarget;
+    if (!stage || !target) continue;
+    let dy: number;
+    if (target === "bottom") {
+      dy = stage.offsetHeight - FRAME_HEIGHT;
+    } else {
+      const element = stage.querySelector(target);
+      if (!element) continue;
+      const top = (element.getBoundingClientRect().top - stage.getBoundingClientRect().top) / scale;
+      dy = top - Number(group.dataset.coachY ?? 0);
+    }
+    group.style.setProperty("--coach-dy", `${dy}px`);
+  }
+}

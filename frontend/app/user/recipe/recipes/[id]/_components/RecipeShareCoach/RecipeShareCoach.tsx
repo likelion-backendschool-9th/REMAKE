@@ -4,7 +4,7 @@ import { type RefObject, useLayoutEffect, useRef } from "react";
 
 import { MenuDotsVerticalIcon } from "@solar-icons/react/bold";
 
-import styles from "./RecipeShareCoach.module.css";
+import styles from "./recipeShareCoach.module.css";
 
 /** BottomSheet와 같은 포털에서 실제 DOM 메뉴·시트 위치를 측정해 안내를 겹친다. */
 export function RecipeShareCoach({

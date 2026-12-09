@@ -1,6 +1,6 @@
 # 개인정보 처리방침
 
-> 서비스 화면(`/public/legal/privacy-policy`, 로그인 화면에서 링크)에 보이는 원문입니다. 이 문서를 바꾸면 `frontend/lib/legal/privacy-policy.ts`도 같이 바꿉니다. 영문본: [`../agent/privacy-policy.md`](../agent/privacy-policy.md)
+> 서비스 화면(`/public/legal/privacy-policy`, 로그인 화면에서 링크)에 보이는 원문입니다. 이 문서를 바꾸면 `frontend/app/_lib/legal/privacy-policy.ts`도 같이 바꿉니다. 영문본: [`../agent/privacy-policy.md`](../agent/privacy-policy.md)
 
 Remake(이하 "서비스")는 「개인정보 보호법」에 따라 이용자의 개인정보를 보호하고, 이와 관련한 고충을 원활하게 처리하기 위해 다음과 같이 개인정보 처리방침을 둡니다.
 

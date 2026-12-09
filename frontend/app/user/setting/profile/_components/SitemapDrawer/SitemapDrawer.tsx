@@ -11,7 +11,7 @@ import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 
 import { SITEMAP, type SitemapLink } from "../../_lib/sitemap";
 
-import styles from "./SitemapDrawer.module.css";
+import styles from "./sitemapDrawer.module.css";
 
 type SitemapDrawerProps = {
   isOpen: boolean;

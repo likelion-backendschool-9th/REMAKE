@@ -18,9 +18,9 @@
 
 - **Server Component와 Client Component**: `page.tsx`와 레이아웃은 Server Component로 둡니다. `page.tsx`는 `metadata`를 내보내고 클라이언트 컨테이너 하나를 그립니다. `"use client"`는 그 컨테이너나 그 아래에 붙입니다.
 - **`next/dynamic`**: 첫 화면에 보이지 않고 사용자가 누른 뒤나 드문 조건에서만 쓰는 코드는 `next/dynamic`(`ssr: false`)이나 `import()`로 불러옵니다. 예: 모달, 바텀시트 내용, 코치 마크, 버튼으로 시작하는 흐름(`QuickRecipeFlow`, `CoachMark`), 누른 뒤에 쓰는 라이브러리(`heic-to`).
-- **배포 안전**: `next/dynamic`의 불러오기 함수는 모두 `reloadOnImportError`(`lib/lazy-import.ts`)로 감쌉니다. Blue/Green 배포 뒤에는 이전 슬롯이 꺼져, 열어 둔 화면이 요청하는 옛 조각 주소가 404가 됩니다. Next는 화면 이동은 새로고침으로 복구하지만 지연 로딩은 복구하지 않고, `app/error.tsx`의 "다시 시도하기"도 같은 주소를 다시 요청합니다. 이 함수는 페이지를 한 번 새로고침하고, 10초 안에 다시 실패하거나 오프라인이면 오류 경계로 던집니다.
+- **배포 안전**: `next/dynamic`의 불러오기 함수는 모두 `reloadOnImportError`(`app/_lib/lazy-import.ts`)로 감쌉니다. Blue/Green 배포 뒤에는 이전 슬롯이 꺼져, 열어 둔 화면이 요청하는 옛 조각 주소가 404가 됩니다. Next는 화면 이동은 새로고침으로 복구하지만 지연 로딩은 복구하지 않고, `app/error.tsx`의 "다시 시도하기"도 같은 주소를 다시 요청합니다. 이 함수는 페이지를 한 번 새로고침하고, 10초 안에 다시 실패하거나 오프라인이면 오류 경계로 던집니다.
 - **`<Suspense>`**: `usePathname`, `useSearchParams` 같은 요청 시점 값을 읽는 컴포넌트는 `<Suspense>`로 감쌉니다. `cacheComponents`가 요구합니다. `app/user/layout.tsx`를 참고하세요.
-- **로딩 화면**: 데이터는 브라우저에서 받으므로 화면이 `query.isPending` 동안 직접 `Skeleton`(`components/Skeleton`)을 그립니다. 라우트 `loading.tsx`는 그 구간이 서버를 기다릴 때만 둡니다. 지금은 관리자 라우트 두 곳에만 있습니다.
+- **로딩 화면**: 데이터는 브라우저에서 받으므로 화면이 `query.isPending` 동안 직접 `Skeleton`(`app/_components/Skeleton`)을 그립니다. 라우트 `loading.tsx`는 그 구간이 서버를 기다릴 때만 둡니다. 지금은 관리자 라우트 두 곳에만 있습니다.
 
 ### 구현 표준
 
@@ -77,7 +77,7 @@ if (query.isPending) {
 - [ ] `page.tsx`와 레이아웃에 `"use client"`가 없다.
 - [ ] 첫 화면에 보이지 않는 새 모달·시트·흐름은 `next/dynamic`이나 `import()`로 불러온다.
 - [ ] `next/dynamic`의 불러오기 함수는 모두 `reloadOnImportError`로 감쌌다.
-- [ ] 공용 레이아웃(`app/layout.tsx`, `app/user/layout.tsx`, `providers/`)에 새 모듈 맨 위 작업이나 import가 없다. 모든 화면에서 불러온다.
+- [ ] 공용 레이아웃(`app/layout.tsx`, `app/user/layout.tsx`, `app/_providers/`)에 새 모듈 맨 위 작업이나 import가 없다. 모든 화면에서 불러온다.
 - [ ] 공용 레이아웃이나 큰 의존성이 바뀌면 `pnpm next analyze`로 첫 로딩 JS를 확인했다.
 
 ## 2. 체감 속도 (낙관적 업데이트·미리 받기)
@@ -99,9 +99,9 @@ if (query.isPending) {
 
 지금 낙관적 업데이트를 쓰는 곳:
 
-- `useSaveRecipeMutation`, `useUnsaveRecipeMutation`, `useToggleFavoriteMutation`(`lib/queries/recipes.ts`)
-- `useSharedRecipeSaveMutation`(`lib/queries/shared-recipes.ts`)
-- `useMarkNotificationReadMutation`(`app/user/notification/notifications/_lib/queries.ts`)
+- `useSaveRecipeMutation`, `useUnsaveRecipeMutation`, `useToggleFavoriteMutation`(`app/_hooks/recipes.ts`)
+- `useSharedRecipeSaveMutation`(`app/user/recipe/shared-recipes/[id]/_components/SharedRecipeDetailContainer/hook.ts`)
+- `useMarkNotificationReadMutation`(`app/user/notification/notifications/_components/NotificationsScreen/hook.ts`)
 
 ### 구현 표준 (TanStack Query)
 
@@ -171,7 +171,7 @@ Next fetch 캐시(`force-cache`, `revalidate`, `revalidateTag`, `no-store`)는 �
 - `cacheComponents`가 켜져 있어 라우트 구간 설정이 무시됩니다(블루프린트 §7).
 - 서비스 워커는 `/api/` 응답을 저장하지 않습니다(`app/sw.ts`, `NetworkOnly`).
 
-대신 `staleTime` 단계로 캐시합니다. 단계는 `lib/queries/cache-policy.ts`의 `STALE_TIME` 상수이고, 무효화와 함께 씁니다.
+대신 `staleTime` 단계로 캐시합니다. 단계는 `app/_api/cache-policy.ts`의 `STALE_TIME` 상수이고, 무효화와 함께 씁니다.
 
 ### 적용 기준 (4단계)
 
@@ -231,12 +231,12 @@ export function useWeeklyTopQuery() {
 
 ### 적용 기준
 
-- **디바운스**: 사용자가 입력해 요청에 들어가는 글자(검색어, `?q=`)는 queryKey에 넣기 전에 `useDebounce`(`hooks/useDebounce.ts`, 300 ms)를 거칩니다. 입력을 지웠을 때는 기다리지 않아도 됩니다.
+- **디바운스**: 사용자가 입력해 요청에 들어가는 글자(검색어, `?q=`)는 queryKey에 넣기 전에 `useDebounce`(`app/_hooks/useDebounce.ts`, 300 ms)를 거칩니다. 입력을 지웠을 때는 기다리지 않아도 됩니다.
 - **스로틀**: 스크롤·크기 변경 이벤트를 시간으로 거르지 않습니다. 브라우저 관찰자를 씁니다.
-  - 목록 끝: `IntersectionObserver`(`hooks/useInfiniteScroll.ts`, `components/LoadMore`).
-  - 크기 변경: `ResizeObserver`. 작업은 `requestAnimationFrame`으로 한 프레임에 한 번만 합니다(`components/LiquidGlass/useLiquidGlass.tsx`).
+  - 목록 끝: `IntersectionObserver`(`app/_hooks/useInfiniteScroll.ts`, `app/_components/LoadMore`).
+  - 크기 변경: `ResizeObserver`. 작업은 `requestAnimationFrame`으로 한 프레임에 한 번만 합니다(`app/_components/LiquidGlass/useLiquidGlass.tsx`).
   - 연속 누르기: 요청 중 버튼을 막습니다(#444). 스로틀을 쓰는 경우가 아닙니다.
-- `hooks/useThrottle.ts`는 관찰자로 해결할 수 없는 실제 경우(포인터가 움직일 때마다 값 보내기 등)가 생길 때만 만듭니다. 아래 `requestAnimationFrame` 방식으로 만듭니다.
+- `app/_hooks/useThrottle.ts`는 관찰자로 해결할 수 없는 실제 경우(포인터가 움직일 때마다 값 보내기 등)가 생길 때만 만듭니다. 아래 `requestAnimationFrame` 방식으로 만듭니다.
 
 ### 구현 표준
 

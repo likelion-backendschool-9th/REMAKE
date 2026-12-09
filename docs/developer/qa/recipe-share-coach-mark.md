@@ -47,14 +47,14 @@ location.reload();
 
 이력은 `remake:recipe-share-coach:v1:user:<userId>`의 `shown` 값입니다. 브라우저 데이터 삭제·다른 브라우저/기기에서는 다시 표시될 수 있습니다. 표시 후 저장소 쓰기만 거부되면 같은 탭에서는 메모리로 중복을 막지만 새로 열면 보장이 사라집니다.
 
-`frontend/lib/recipe-share-coach-mark.ts`의 `RECIPE_SHARE_COACH_AUDIENCE`는 `all`입니다. 기존 tester10을 포함한 모든 노출 이력을 보존하도록 키 버전은 바꾸지 않고 이력 초기화나 마이그레이션도 하지 않습니다. 계정 전체 일회성을 보장하려면 서버 저장 API 합의가 필요합니다. 프로필의 `userId`는 사용자별 상태 구분에 계속 활용합니다.
+`frontend/app/_lib/recipe-share-coach-mark.ts`의 `RECIPE_SHARE_COACH_AUDIENCE`는 `all`입니다. 기존 tester10을 포함한 모든 노출 이력을 보존하도록 키 버전은 바꾸지 않고 이력 초기화나 마이그레이션도 하지 않습니다. 계정 전체 일회성을 보장하려면 서버 저장 API 합의가 필요합니다. 프로필의 `userId`는 사용자별 상태 구분에 계속 활용합니다.
 
 ## 변경 파일 안내
 
-- 대상·상태·단위 검사: `frontend/lib/recipe-share-coach-mark.ts`, `frontend/lib/recipe-share-coach-mark.test.mjs`
+- 대상·상태·단위 검사: `frontend/app/_lib/recipe-share-coach-mark.ts`, `frontend/app/_lib/recipe-share-coach-mark.test.mjs`
 - 상세 연결: `frontend/app/user/recipe/recipes/[id]/_components/RecipeDetailContainer/`, `_hooks/useRecipeShareCoach.ts`
 - 안내 UI: 같은 상세 경로의 `_components/RecipeShareCoach/`, `_components/RecipeShareCoachSheet/`
-- 공통 시트 재사용: `frontend/components/BottomSheet/BottomSheet.tsx`
+- 공통 시트 재사용: `frontend/app/_components/BottomSheet/BottomSheet.tsx`
 - 미리보기: `frontend/app/dev/p4/_lib/states.tsx`
-- 프로필 계약·검사: 백엔드 ProfileResponse·GetProfileUseCase·UserProfileService·UserProfileApiTest, 생성된 `frontend/lib/api/schema.d.ts`
+- 프로필 계약·검사: 백엔드 ProfileResponse·GetProfileUseCase·UserProfileService·UserProfileApiTest, 생성된 `frontend/app/_api/schema.d.ts`
 - 정책 문서: `frontend/blueprint.md`, `docs/developer/frontend-blueprint.md`, `docs/agent/spec/api-summary.md`

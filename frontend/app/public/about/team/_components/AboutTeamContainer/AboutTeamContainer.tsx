@@ -12,7 +12,7 @@ import { useGoBack } from "@/hooks/useGoBack";
 import { FEATURES, REPO_URL, TEAM_MEMBERS } from "../../_lib/team";
 import { MemberCard } from "../MemberCard/MemberCard";
 
-import styles from "./AboutTeamContainer.module.css";
+import styles from "./aboutTeamContainer.module.css";
 
 /**
  * 피그마 디자인 > About us(6602:7254). 오픈 그래프 이미지, 프로젝트 소개, 팀원 카드 7장, 아래 "GitHub 이동하기".

@@ -1,5 +1,5 @@
-import { isApiError } from "@/lib/api/client";
-import type { components } from "@/lib/api/schema";
+import { isApiError } from "@/api/client";
+import type { components } from "@/api/schema";
 
 export type ReceiptRegistration = {
   image: File;

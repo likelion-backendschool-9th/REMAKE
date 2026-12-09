@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiError } from "@/lib/api/errors";
+import { ApiError } from "@/api/errors";
 
 import { ReceiptScanFailure } from "../../../user/receipt/scan/result/_components/ReceiptScanFailure/ReceiptScanFailure";
 

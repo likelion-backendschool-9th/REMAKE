@@ -5,7 +5,7 @@ import { type KeyboardEvent, useRef, useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet/BottomSheet";
 import { Button } from "@/components/Button/Button";
 
-import styles from "./CookFeedbackSheet.module.css";
+import styles from "./cookFeedbackSheet.module.css";
 
 const CHOICES = [
   { value: true, label: "추천해요" },

@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ApiError } from "@/lib/api/errors";
-import { createApiFetch, TIMEOUT_MS } from "@/lib/api/fetch";
+import { ApiError } from "@/api/errors";
+import { createApiFetch, TIMEOUT_MS } from "@/api/fetch";
 import { env } from "@/lib/env";
 
 import type { RecipeStep } from "../_lib/recipe";

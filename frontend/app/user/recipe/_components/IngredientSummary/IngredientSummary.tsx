@@ -1,4 +1,4 @@
-import styles from "./IngredientSummary.module.css";
+import styles from "./ingredientSummary.module.css";
 
 /**
  * 목록의 재료 요약. 서버가 앞 3개 이름을 " · "로 이어 주고 나머지 개수는 따로 준다

@@ -1,5 +1,5 @@
 // 냉장고 재료 추가(p2.2)·수정(p2.1) 마크업 확인용 값. 미리보기(app/dev)에서만 쓴다.
-// 입력 값 모양과 계산은 공용 lib/ingredient-form.ts에 있다.
+// 입력 값 모양과 계산은 공용 app/_lib/ingredient-form.ts에 있다.
 
 import { type IngredientDetail, type IngredientDraft, toDraft } from "@/lib/ingredient-form";
 

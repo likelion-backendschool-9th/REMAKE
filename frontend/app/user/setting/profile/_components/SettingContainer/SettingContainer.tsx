@@ -1,9 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import { AltArrowRightIcon } from "@solar-icons/react/linear";
 
@@ -14,56 +12,21 @@ import { SettingRow } from "@/components/SettingRow/SettingRow";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 import { Switch } from "@/components/Switch/Switch";
-import { useScreen } from "@/hooks/useScreen";
-import {
-  ACCOUNT_DELETION_PATH,
-  requestDeletionCode,
-  startNaverReauth,
-} from "@/lib/auth/account-deletion";
-import { LOGIN_PATH } from "@/lib/auth/login-redirect";
-import { logout } from "@/lib/auth/logout";
 import { env } from "@/lib/env";
-import { getErrorMessage } from "@/lib/error-messages";
-import { track, trackErrorShown } from "@/lib/events";
-import { showFlashToast } from "@/lib/flash-toast";
 import { PRIVACY_POLICY_PATH, TERMS_OF_SERVICE_PATH } from "@/lib/legal/paths";
-import { pushForward, TRANSITION_FORWARD } from "@/lib/nav-transition";
-import { ABOUT_US_HREF, MY_RECIPES_HREF, SETTINGS_HREF, SUBSCRIPTION_HREF } from "@/lib/navigation";
-import { useProfileQuery, useUpdateProfileMutation } from "@/lib/queries/profile";
-import { useSavedRecipesInfiniteQuery } from "@/lib/queries/recipes";
+import { TRANSITION_FORWARD } from "@/lib/nav-transition";
+import { ABOUT_US_HREF, MY_RECIPES_HREF, SUBSCRIPTION_HREF } from "@/lib/navigation";
 
 import {
   formatExcludedCount,
   formatHouseholdSize,
   formatRecipeCount,
-  type Profile,
   PROVIDER_LABEL,
 } from "../../_lib/profile";
 import { SitemapDrawer } from "../SitemapDrawer/SitemapDrawer";
+import { type SettingContainerOptions, useSettingContainer } from "./hook";
 
-import styles from "./SettingContainer.module.css";
-
-type SettingModal = "logout" | "delete";
-
-/** 토글(레시피 재료 보충 여부). API 6 필드 이름과 E14 setting_key. 알림 받기는 피그마 12/8에서 빠졌다(설정 자체를 없앰, PR #702 리뷰) */
-const TOGGLES = {
-  recipeSupplementEnabled: "recipe_supplement",
-} as const;
-
-type ToggleField = keyof typeof TOGGLES;
-
-type SettingContainerProps = {
-  /** 실제 화면. API 5로 값을 받고 토글·로그아웃을 서버에 저장한다. 미리보기(/dev)는 끈다 */
-  live?: boolean;
-  /** 미리보기 값. 없으면 불러오는 중으로 그린다(live면 쓰지 않는다) */
-  profile?: Profile;
-  /** 미리보기 레시피 수. 없으면 불러오는 중(live는 API 33 totalCount) */
-  recipeCount?: number;
-  /** 처음부터 열어 둘 모달. 미리보기용, 기본 닫힘 */
-  initialModal?: SettingModal | null;
-  /** 사이트맵 드로워를 처음부터 열어 둔다. 미리보기용, 기본 닫힘 */
-  initialSitemapOpen?: boolean;
-};
+import styles from "./settingContainer.module.css";
 
 /**
  * p1.3 계정(피그마 프레임 이름 p1.3-설정, 12/8 화면 이름을 계정으로 바꿈). 계정 카드(로그인 방법·레시피·가구원·알레르기),
@@ -77,112 +40,11 @@ type SettingContainerProps = {
  * 알림 받기 토글은 피그마 12/8에서 빠졌다. 모든 회원이 알림을 받는다(PR #702 리뷰).
  * 계정 삭제(#98): 카카오·구글은 인증번호(API 9)를 보낸 뒤 인증번호 화면으로, 네이버는 재인증 화면으로 보낸다.
  */
-export function SettingContainer({
-  live = false,
-  profile: previewProfile,
-  recipeCount: previewRecipeCount,
-  initialModal = null,
-  initialSitemapOpen = false,
-}: SettingContainerProps) {
-  const router = useRouter();
-  const [modal, setModal] = useState<SettingModal | null>(initialModal);
-  const [isSitemapOpen, setIsSitemapOpen] = useState(initialSitemapOpen);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [isStartingDeletion, setIsStartingDeletion] = useState(false);
-  // 미리보기에서 누른 토글 값. 실제 화면은 서버 값을 쓴다
-  const [previewToggles, setPreviewToggles] = useState<Partial<Record<ToggleField, boolean>>>({});
-  const query = useProfileQuery({ enabled: live });
-  // 레시피 수는 나의 레시피·레시피 홈 기본 보기와 같은 캐시(전체·최신 저장순 첫 페이지)에서 읽는다
-  const recipesQuery = useSavedRecipesInfiniteQuery(
-    { filter: "ALL", sort: "SAVED_DESC" },
-    { enabled: live },
-  );
-  const updateProfile = useUpdateProfileMutation();
-  // 모달은 주소가 없는 화면이라 열린 동안 화면 코드를 바꾼다(screen_viewed, X-Screen)
-  useScreen("logout_modal", modal === "logout");
-  useScreen("account_delete_modal", modal === "delete");
+export function SettingContainer(options: SettingContainerOptions) {
+  const setting = useSettingContainer(options);
+  const { profile, recipeCount, loadError } = setting;
 
-  const profile: Profile | undefined = live ? query.data : previewProfile;
-  const recipeCount = live ? recipesQuery.data?.pages[0]?.totalCount : previewRecipeCount;
-
-  const closeModal = () => setModal(null);
-
-  const showError = (error: unknown) => {
-    trackErrorShown(error);
-    showFlashToast(getErrorMessage(error), "error", SETTINGS_HREF);
-  };
-
-  const toggleValue = (field: ToggleField): boolean => {
-    const pending = updateProfile.isPending ? updateProfile.variables?.[field] : undefined;
-    return pending ?? previewToggles[field] ?? profile?.[field] ?? false;
-  };
-
-  const changeToggle = (field: ToggleField, value: boolean) => {
-    if (!live) {
-      setPreviewToggles((prev) => ({ ...prev, [field]: value }));
-      return;
-    }
-    updateProfile.mutate(
-      { [field]: value },
-      {
-        onSuccess: () =>
-          track("setting_changed", { setting_key: TOGGLES[field], new_value_bool: value }),
-        onError: showError,
-      },
-    );
-  };
-
-  const handleLogout = async () => {
-    closeModal();
-    if (!live || isLoggingOut) return;
-    setIsLoggingOut(true);
-    try {
-      await logout();
-    } catch (error) {
-      setIsLoggingOut(false);
-      showError(error);
-      return;
-    }
-    // 이전 계정의 화면 값이 남지 않게 페이지를 새로 연다
-    window.location.replace(LOGIN_PATH);
-  };
-
-  const handleDelete = async () => {
-    if (!live) {
-      // 다른 화면으로 가기 전에 먼저 닫는다(blueprint §7.1)
-      closeModal();
-      pushForward(router, ACCOUNT_DELETION_PATH);
-      return;
-    }
-    if (!profile || isStartingDeletion) return;
-    if (profile.provider === "NAVER") {
-      // 네이버는 인증번호 대신 재인증으로 본인을 확인한다. 돌아오는 화면(/public/auth/callback/naver)이 삭제한다
-      const url = startNaverReauth();
-      closeModal();
-      if (!url) {
-        // 앱 키가 빠진 배포(설정 실수)이거나 저장소를 못 쓰는 브라우저
-        showFlashToast(getErrorMessage(null), "error", SETTINGS_HREF);
-        return;
-      }
-      window.location.assign(url);
-      return;
-    }
-    // 카카오·구글: 인증번호를 보내는 동안(메일 발송) 모달을 연 채 버튼을 막는다
-    setIsStartingDeletion(true);
-    try {
-      await requestDeletionCode();
-    } catch (error) {
-      setIsStartingDeletion(false);
-      closeModal();
-      // ACCOUNT_EMAIL_MISSING(이메일 없음), DELETION_CODE_LOCKED(5번 틀린 뒤 10분) 등은 서버 문구 그대로
-      showError(error);
-      return;
-    }
-    closeModal();
-    pushForward(router, ACCOUNT_DELETION_PATH);
-  };
-
-  if (live && query.isError && !query.data) {
+  if (loadError) {
     return (
       <>
         <SubHeader title="계정" />
@@ -190,8 +52,8 @@ export function SettingContainer({
           <ResultState
             variant="error"
             title="계정 정보를 불러오지 못했어요"
-            description={getErrorMessage(query.error)}
-            action={<Button onClick={() => void query.refetch()}>다시 시도</Button>}
+            description={loadError.message}
+            action={<Button onClick={loadError.retry}>다시 시도</Button>}
           />
         </main>
       </>
@@ -227,7 +89,7 @@ export function SettingContainer({
                 <dd className={styles.accountValue}>
                   {/* 레시피 수를 못 받으면(목록 오류) 빈칸으로 둔다. 다시 받기는 나의 레시피 화면에서 한다 */}
                   {recipeLabel ??
-                    (live && recipesQuery.isError ? null : (
+                    (setting.isRecipeCountError ? null : (
                       <Skeleton width="2rem" height="1.25rem" />
                     ))}
                 </dd>
@@ -296,10 +158,9 @@ export function SettingContainer({
             control={(labelId) => (
               <Switch
                 aria-labelledby={labelId}
-                checked={toggleValue("recipeSupplementEnabled")}
-                // 값을 받기 전이나 저장 중에는 누르지 못한다(요청이 겹치지 않게)
-                disabled={(live && !profile) || updateProfile.isPending}
-                onCheckedChange={(value) => changeToggle("recipeSupplementEnabled", value)}
+                checked={setting.toggleValue("recipeSupplementEnabled")}
+                disabled={setting.isToggleDisabled}
+                onCheckedChange={(value) => setting.changeToggle("recipeSupplementEnabled", value)}
                 className={styles.switch}
               />
             )}
@@ -307,7 +168,7 @@ export function SettingContainer({
           <SettingRow
             label="사이트맵"
             showValue={false}
-            onClick={() => setIsSitemapOpen(true)}
+            onClick={setting.openSitemap}
             className={styles.row}
           />
           {/* 공개 약관 페이지로 간다. 뒤로 가기는 이 화면으로 돌아온다(LegalPageContainer) */}
@@ -326,13 +187,13 @@ export function SettingContainer({
           <SettingRow
             label="로그아웃"
             showValue={false}
-            onClick={() => setModal("logout")}
+            onClick={() => setting.openModal("logout")}
             className={styles.row}
           />
           <SettingRow
             label="계정 삭제"
             showValue={false}
-            onClick={() => setModal("delete")}
+            onClick={() => setting.openModal("delete")}
             className={styles.row}
           />
           <div className={styles.about}>
@@ -348,27 +209,26 @@ export function SettingContainer({
         </div>
       </main>
 
-      <SitemapDrawer isOpen={isSitemapOpen} onClose={() => setIsSitemapOpen(false)} />
+      <SitemapDrawer isOpen={setting.isSitemapOpen} onClose={setting.closeSitemap} />
 
       <ConfirmModal
-        isOpen={modal === "logout"}
-        onClose={closeModal}
-        onConfirm={() => void handleLogout()}
+        isOpen={setting.modal === "logout"}
+        onClose={setting.closeModal}
+        onConfirm={setting.logout}
         title="로그아웃"
         message="로그아웃하면 서비스를 이어서 사용할 수 없어요. 로그아웃할까요?"
         confirmLabel="로그아웃"
         tone="danger"
       />
       <ConfirmModal
-        isOpen={modal === "delete"}
-        onClose={closeModal}
-        onConfirm={() => void handleDelete()}
+        isOpen={setting.modal === "delete"}
+        onClose={setting.closeModal}
+        onConfirm={setting.startDeletion}
         title="계정 삭제"
         message="계정이 삭제되면 기존에 있던 데이터가 삭제될 수 있어요. 계정을 삭제할까요?"
         confirmLabel="계정 삭제"
         tone="danger"
-        // 인증번호를 보내는 동안(메일 발송) 다시 누르지 못하게 한다
-        isPending={isStartingDeletion}
+        isPending={setting.isStartingDeletion}
       />
     </>
   );
