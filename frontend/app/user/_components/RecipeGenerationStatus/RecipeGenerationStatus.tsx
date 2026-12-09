@@ -13,7 +13,7 @@ import { getErrorMessage } from "@/lib/error-messages";
 import { pushForward } from "@/lib/nav-transition";
 import { SETTINGS_HREF, SUBSCRIPTION_HREF } from "@/lib/navigation";
 
-import { useHideQuickActionFab } from "../QuickActionFab/useHideQuickActionFab";
+import { useHideQuickActionFab } from "../QuickActionFab/hook";
 
 import styles from "./recipeGenerationStatus.module.css";
 
