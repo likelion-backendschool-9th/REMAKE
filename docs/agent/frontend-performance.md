@@ -199,8 +199,11 @@ Rules:
 import { STALE_TIME } from "./cache-policy";
 
 export function useWeeklyTopQuery() {
+  const week = useKstWeek();
   return useQuery({
-    queryKey: sharedRecipeKeys.weeklyTop(),
+    // Put the KST week in the key so a new week never reuses last week's cache (#730)
+    queryKey: sharedRecipeKeys.weeklyTop(week),
+    enabled: week !== null,
     queryFn: async ({ signal }) =>
       unwrap(await api.GET("/api/v1/user/shared-recipes/weekly-top", { signal })),
     staleTime: STALE_TIME.periodic,

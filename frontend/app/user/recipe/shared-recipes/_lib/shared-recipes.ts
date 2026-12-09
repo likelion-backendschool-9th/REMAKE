@@ -17,7 +17,7 @@ export type RankingItem = {
   id: number;
   /** 인기순 순위. 최신순이면 null("—") */
   rank: number | null;
-  /** 지난주 순위 - 이번 주 순위(양수 상승·음수 하락). 지난주 순위가 없거나 같거나 최신순이면 null("—") */
+  /** 같은 주 최근 KST 정각 기준 순위 - 현재 순위(양수 상승·음수 하락, #729). 기준 순위가 없거나 같거나 저장 0건·최신순이면 null("—") */
   rankChange: number | null;
   title: string;
   /** 공유 사진 주소(로그인 쿠키 필요) */
