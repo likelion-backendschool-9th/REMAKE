@@ -4,14 +4,14 @@
 
 2026-11-22 · 이준호. 원본은 노션 "ERD v4"(피그마 기준, 화면 근거 칸 포함)이고, 이 문서는 그 내용을 개발용으로 옮긴 것이에요. 화면 근거(피그마 노드)는 원본에서 보세요.
 
-- 이 문서의 테이블은 **37개**예요. 기존 34개에 #398의 내부 인기 랭킹 페이징 세션·고정 항목 테이블 2개와 #610의 재료 계량 환산표 1개를 추가했어요. 원본 기획 ERD의 26개 테이블과 이후 확장 이력은 아래 목록을 따릅니다.
+- 이 문서의 테이블은 **39개**예요. 기존 37개에 #729의 시간별 비교 기준 집계·항목 테이블 2개를 추가했어요. 원본 기획 ERD의 26개 테이블과 이후 확장 이력은 아래 목록을 따릅니다.
 - 11/26 피그마 '운영자 페이지' 기준으로 `user_sanctions`를 추가하고, 신고 처리 결과(`result`·`handled_by`·`handled_at`), 운영자 횟수 조정(`grant_type`·`reason`·`admin_id`), 공유 글 `DELETED` 상태를 넣었어요. 기획 ERD는 테이블 26개·컬럼 219개·관계 42개로 세고 `user_sanctions`를 26번으로 매기지만, 이 문서는 레포 번호(30번)를 유지해요.
 - 알림은 앱 안에서만 보여요(휴대폰 푸시 없음).
 
 ## 공통 규칙
 
 - **타입**: 수량 `numeric(10,3)`, 금액 `bigint`(원), 시각 `timestamp`(한국 시간, Java `LocalDateTime`), JSON `jsonb`.
-- **시각 컬럼**: 앱이 만드는 행은 모두 `created_at`을 가짐(`BaseCreatedEntity`). 값이 바뀌는 테이블만 `updated_at`도 가짐(`BaseTimeEntity`). 시각은 서버 `Clock`이 넣고 `DEFAULT now()`는 쓰지 않음. 예외로 내부 공유 사진 삭제 큐는 감사 컬럼 대신 `requested_at`을 사용함(31번). 불변 랭킹 스냅샷 항목은 시각 컬럼이 없음(36번). 내부 JDBC 스냅샷 세션은 JPA 공통 엔티티 없이 Clock 기준 `created_at`을 직접 저장함(35번).
+- **시각 컬럼**: 앱이 만드는 행은 모두 `created_at`을 가짐(`BaseCreatedEntity`). 값이 바뀌는 테이블만 `updated_at`도 가짐(`BaseTimeEntity`). 시각은 서버 `Clock`이 넣고 `DEFAULT now()`는 쓰지 않음. 예외로 내부 공유 사진 삭제 큐는 감사 컬럼 대신 `requested_at`을 사용함(31번). 불변 랭킹 스냅샷 항목은 시각 컬럼이 없음(36번). 시간별 기준 항목은 감사 컬럼 없이 baseline_at을 집계 키로 사용함(39번). 내부 JDBC 스냅샷 세션은 JPA 공통 엔티티 없이 Clock 기준 `created_at`을 직접 저장함(35번).
 - **기준 데이터**: `ingredient_categories`, `ingredient_catalog`, `ingredient_volume_weights`는 Flyway 마이그레이션으로만 넣음. 머지된 마이그레이션 파일은 고치지 않고 새 번호를 추가함.
   - 예외(#288): 식단표 재료 조합 검사 데이터는 테이블이 아님. `scripts/mfds/build_combination_check.py`가 식약처 조리식품 레시피 DB로 만들어 `backend/src/main/resources/mfds/combination-check.json`에 쓰고, 백엔드는 앱이 켜질 때 이 파일을 읽음(파일이 없거나 망가지면 앱이 뜨지 않음). 목록(주의 재료·아침 재료·무리·이름 고침표)을 마감 전까지 다듬는 중이라, 테이블이면 고칠 때마다 새 마이그레이션이 필요하기 때문. 다른 기능의 포트 없이 이름을 맞추려고 `ingredient_catalog`의 이름·카테고리 사본(V5에서 읽음)도 파일에 들어 있음. 사전 마이그레이션이 바뀌면 스크립트를 다시 돌림.
 - **코드값**: 부록 C. enum 이름은 코드값과 같게.
@@ -41,7 +41,7 @@
 | 19 | `cart_items` | 장바구니 | 부족 재료 목록(공유 레시피 저장, 재료 보충으로 부족 재료가 들어간 내 레시피 저장, 식단표 생성 때 자동으로 담김) | 7 공유 공간·장바구니 | 최유리 | 10 |
 | 20 | `shared_recipes` | 공유 레시피 | 공유 공간에 올린 글(완전 익명) | 7 공유 공간·장바구니 | 최유리 | 9 |
 | 21 | `shared_recipe_reports` | 공유 레시피 신고 | 신고 한 건과 운영자 처리 결과 | 7 공유 공간·장바구니 | 최유리 | 9 |
-| 22 | `shared_recipe_weekly_ranks` | 주간 순위 기록 | 지난주 최종 순위(순위 변동 ↑↓ 계산용) | 7 공유 공간·장바구니 | 최유리 | 6 |
+| 22 | `shared_recipe_weekly_ranks` | 주간 순위 기록 | 보상 이력용 주간 최종 순위 | 7 공유 공간·장바구니 | 최유리 | 6 |
 | 23 | `generation_quota_grants` | 보상 생성 횟수 | 금주의 레시피 1~3위 보상과 운영자 조정으로 준 추가 레시피 생성 횟수 | 7 공유 공간·장바구니 | 최유리 | 12 |
 | 24 | `notifications` | 알림 | 회원에게 만든 알림 한 건 | 6 알림 | 이상호 | 8 |
 | 25 | `events` | 이벤트 | 사용자 행동 이벤트 원본(프론트·서버). 이름·속성은 이벤트 정의서 | 공통(이벤트) | 이준호 | 12 |
@@ -54,9 +54,11 @@
 | 32 | `test_satisfaction_scores` | 테스트 만족도 점수 | 1·2차 사용성 테스트의 질문 코드별 1~5점. 테스트 계정만 저장(#441). #717부터 기록용: API를 지워 앱이 더 이상 쓰지 않음 | 1 로그인·설정 | 김재연 | 7 |
 | 33 | `test_satisfaction_reviews` | 테스트 만족도 후기 | 1·2차 사용성 테스트의 과제(레시피·영수증·식단표)별 짧은 후기 글 하나. 테스트 계정만 저장(#441). #717부터 기록용: API를 지워 앱이 더 이상 쓰지 않음 | 1 로그인·설정 | 김재연 | 7 |
 | 34 | `test_bug_reports` | 테스트 버그 신고 | 1·2차 사용성 테스트 중 테스터가 화면에서 보낸 버그 신고(심각도, 페이지, 내용). 테스트 계정만 저장(#460). #717부터 기록용: API를 지워 앱이 더 이상 쓰지 않음 | 1 로그인·설정 | 김재연 | 7 |
-| 35   | `shared_ranking_snapshots`         | 인기순 페이징 세션  | 고정 주차·검색 지문, 24시간 보관                                                                                        | 7 공유               | —      | 5       |
+| 35   | `shared_ranking_snapshots`         | 인기순 페이징 세션  | 고정 주차·검색 지문, 주 전환 또는 24시간에 거부                                                                                        | 7 공유               | —      | 6 |
 | 36   | `shared_ranking_snapshot_items`    | 인기순 고정 목록    | 본문 사본 없이 ID·순위 보관                                                                                             | 7 공유               | —      | 4       |
 | 37 | `ingredient_volume_weights` | 재료 계량 환산표 | 사전 재료의 1ml당 g. 큰술·작은술·컵·ml ↔ g·kg 근사 환산에 씀(#610). 서버 안에서만 씀 | 2 냉장고 | 김재연 | 3 |
+| 38 | `shared_recipe_hourly_rank_batches` | 시간별 비교 기준 집계 | 전역·중복 방지 집계 완료 기록 | 7 공유 | 최유리 | 2 |
+| 39 | `shared_recipe_hourly_rank_items` | 시간별 기준 순위 | 현재 정각 TOP 100 비교 | 7 공유 | 최유리 | 3 |
 
 ## 관계도
 
@@ -115,6 +117,8 @@ erDiagram
   users ||--o{ shared_ranking_snapshots : "user_id"
   shared_ranking_snapshots ||--o{ shared_ranking_snapshot_items : "snapshot_id"
   shared_recipes ||--o{ shared_ranking_snapshot_items : "shared_recipe_id"
+  shared_recipe_hourly_rank_batches ||--o{ shared_recipe_hourly_rank_items : "baseline_at"
+  shared_recipes ||--o{ shared_recipe_hourly_rank_items : "shared_recipe_id"
   users ||--o{ user_sanctions : "user_id"
   users ||--o{ user_sanctions : "admin_id"
   shared_recipes ||--o{ user_sanctions : "shared_recipe_id"
@@ -426,6 +430,7 @@ erDiagram
     varchar query_hash
     timestamp week_start
     timestamp created_at
+    integer comparison_version
   }
   shared_ranking_snapshot_items {
     uuid snapshot_id PK,FK
@@ -437,6 +442,16 @@ erDiagram
         varchar image_key PK
         timestamp requested_at
     }
+  shared_recipe_hourly_rank_batches {
+    timestamp baseline_at PK
+    timestamp created_at
+  }
+  shared_recipe_hourly_rank_items {
+    timestamp baseline_at PK,FK
+    bigint shared_recipe_id PK,FK
+    integer rank_no
+  }
+
 ```
 
 
@@ -821,7 +836,7 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 
 ### 22. `shared_recipe_weekly_ranks` 주간 순위 기록
 
-지난주 최종 순위(순위 변동 ↑↓ 계산용). 담당 최유리(7 공유 공간·장바구니).
+보상 이력용 주간 최종 순위. 공개 순위 변동은 시간별 기준을 사용해요(#729). 담당 최유리(7 공유 공간·장바구니).
 
 | 컬럼 | 타입 | 키 | 참조 | NULL | 기본값 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -832,7 +847,7 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | `save_count` | int |  |  | 아니오 |  | 그 주에 받은 저장 수 |
 | `created_at` | timestamp |  |  | 아니오 |  | 저장 시각(주 1회 배치) |
 
-- #297: 작성자가 삭제해도 이 확정 행과 원래 `rank_no`·`save_count`를 보존해요. 과거 주를 재계산하거나 차순위를 승격하지 않아요. 공개 조회는 DELETED를 제외해야 하며, 현재 공개 순위는 VISIBLE 글의 지난주 비교에만 원래 확정 순위를 사용해요. 과거 순위 전용 공개 엔드포인트는 없어요.
+- #297: 작성자가 삭제해도 이 확정 행과 원래 `rank_no`·`save_count`를 보존해요. 과거 주를 재계산하거나 차순위를 승격하지 않아요. 공개 조회는 DELETED를 제외해야 하며, 공개 순위 변동은 보존된 주간 확정 기록과 별개로 시간별 기준을 사용해요. 과거 순위 전용 공개 엔드포인트는 없어요.
 
 ### 23. `generation_quota_grants` 보상 생성 횟수
 
@@ -1042,6 +1057,7 @@ V43, #398 / PR #523의 스냅샷 페이징 구현이에요. 2026-12-02 작업 �
 | query_hash | varchar(64) | NOT NULL, 앞뒤 공백을 제거한 검색어의 SHA-256, 원문은 저장하지 않음 |
 | week_start | timestamp   | NOT NULL, 첫 조회의 KST 주 시작 시각                                |
 | created_at | timestamp   | NOT NULL, 주입한 Clock 사용, 생성 후 24시간 만료                    |
+| comparison_version | integer | NOT NULL, 기본값 0; 새 시간별 세션은 1로 기록하고 0은 거부 |
 
 created_at 인덱스를 둬요. 다음 페이지가 있을 때만 만들고 cursor를 소유자·검색 지문에 연결해요. 만료 시 INVALID_INPUT으로 거부하며 매시 15분(KST)에 만료 행과 항목을 함께 지워요. 동시 정리는 멱등적이에요. PostgreSQL에 저장해 백엔드 재시작·슬롯 전환 후에도 세션을 유지해요.
 
@@ -1054,7 +1070,7 @@ created_at 인덱스를 둬요. 다음 페이지가 있을 때만 만들고 curs
 | snapshot_id      | uuid    | NOT NULL, FK shared_ranking_snapshots(id), ON DELETE CASCADE |
 | shared_recipe_id | bigint  | NOT NULL, FK shared_recipes(id), ON DELETE CASCADE           |
 | rank_no          | integer | NOT NULL, 1~100, 첫 조회의 전체 순위                         |
-| previous_rank    | integer | NULL 허용, 첫 조회 때의 지난주 순위                          |
+| previous_rank    | integer | NULL 허용, 첫 조회 때의 현재 정각 기준 순위                          |
 
 PK는 (snapshot_id, rank_no), UNIQUE는 (snapshot_id, shared_recipe_id)예요. 변경하지 않는 세션 구성 행으로 조인 행처럼 감사 컬럼을 두지 않아요. cursor의 고정 순위 뒤에서 현재 VISIBLE 글만 조인하고 숨김·삭제 행은 건너뛰어 뒤의 항목으로 채워요. 기존 스냅샷에는 저장 자격·제목 검색을 재적용하지 않아요. 제목·사진 키·레시피 내용은 복사하지 않아요. 최신순은 상태를 저장하지 않는 created_at/id cursor를 사용하며 스냅샷 행을 만들지 않아요.
 
@@ -1071,6 +1087,24 @@ V48. 사전 재료마다 "1ml에 몇 g"(g/ml) 값 하나를 두는 내부 기준
 - 값은 Flyway 마이그레이션으로만 넣고, 고칠 때도 새 마이그레이션을 추가해요. 버전 열과 시각 열은 두지 않아요(기준 데이터). 값을 고쳐도 장바구니에 이미 저장된 양은 바뀌지 않아요.
 - 첫 값(V48): 고춧가루 0.5, 다진마늘 0.8. 근거는 #588 댓글의 표(공개 계량표 평균, 15ml 큰술 기준)예요.
 - 조회: `GetIngredientVolumeWeightUseCase`(냉장고 기능)가 사전 이름과 정확히 같은 이름으로 찾아요(앞뒤 공백 무시, 부분·유사 일치 없음). 행이 없으면 바꾸지 않아요. 환산 규칙은 `UnitConversion.convertWithGramsPerMl`([`backend-convention.md`](backend-convention.md))을 따라요.
+
+### 38. `shared_recipe_hourly_rank_batches` (시간별 비교 기준 집계, #729)
+
+| 컬럼 | 타입 | 제약 / 의미 |
+| --- | --- | --- |
+| baseline_at | timestamp | PK, 대상 KST 정각 |
+| created_at | timestamp | NOT NULL, Clock 기준 실제 집계 시각 |
+
+### 39. `shared_recipe_hourly_rank_items` (시간별 기준 순위, #729)
+
+| 컬럼 | 타입 | 제약 / 의미 |
+| --- | --- | --- |
+| baseline_at | timestamp | NOT NULL, 시간별 집계 FK, ON DELETE CASCADE |
+| shared_recipe_id | bigint | NOT NULL, shared_recipes(id) FK, ON DELETE CASCADE |
+| rank_no | integer | NOT NULL, 1~100 |
+
+PK는 (baseline_at, shared_recipe_id), UNIQUE는 (baseline_at, rank_no)예요. 제목 필터 전에 현재 인기순의 자격·정렬 기준을 재사용해요. KST 매시간 정각에 전체 TOP 100을 완료 기록과 한 트랜잭션으로 저장하며 빈 집계도 기록해요. 집계 유일 키 선점으로 중복·동시 실행의 덮어쓰기를 방지해요. 현재 시간의 정확한 기준만 읽고 기준 없음·동일 순위·신규·무순위의 변동은 null이에요. 이전 시간·지난주로 대체하지 않아요. 지연 집계는 실행 때 남아 있는 저장 중 대상 정각까지의 저장을 세며 과거 저장 취소·공개 상태를 복원할 수 없어요. 시작·첫 조회에서 누락 시간을 소급 집계하지 않아요. 집계 시 24시간보다 오래된 완료 기록을 지우고 항목은 FK cascade로 정리해요. JDBC 테이블이라 JPA 기본 엔티티를 상속하지 않아요. 주간 보상·최종 순위는 이 테이블을 읽지 않아요.
+
 
 ## 관계 목록
 
@@ -1132,6 +1166,8 @@ V48. 사전 재료마다 "1ml에 몇 g"(g/ml) 값 하나를 두는 내부 기준
 | `users` | `shared_ranking_snapshots` | user_id | 1:N | 아니요 | CASCADE |
 | `shared_ranking_snapshots` | `shared_ranking_snapshot_items` | snapshot_id | 1:N | 아니요 | CASCADE |
 | `shared_recipes` | `shared_ranking_snapshot_items` | shared_recipe_id | 1:N | 아니요 | CASCADE |
+| `shared_recipe_hourly_rank_batches` | `shared_recipe_hourly_rank_items` | baseline_at | 1:N | 아니요 | CASCADE |
+| `shared_recipes` | `shared_recipe_hourly_rank_items` | shared_recipe_id | 1:N | 아니요 | CASCADE |
 
 
 ## 화면 값 중 저장하지 않고 계산하는 것
@@ -1149,7 +1185,7 @@ V48. 사전 재료마다 "1ml에 몇 g"(g/ml) 값 하나를 두는 내부 기준
 | p1.3 설정 | 알레르기 N개 | user_excluded_ingredients 개수 |
 | p4.1 레시피 | 저장한 레시피 N, "바로 가능" 필터 | saved_recipes 개수, recipe_ingredients.name과 내 ingredients.name 비교 |
 | p4.1.4.1 공유 상세 | 하트(저장) 수, 빨간 테두리 재료(내가 없는 재료) | saved_recipes(shared_recipe_id) 개수, 재료명 비교 |
-| p4.1·p4.1.4 | 금주 TOP3, 인기순 순위, 순위 변동 ↑↓ | 이번 주 saved_recipes.saved_at 개수 + shared_recipe_weekly_ranks(지난주) |
+| p4.1·p4.1.4 | 금주 TOP3, 인기순 순위, 순위 변동 ↑↓ | 이번 주 saved_recipes.saved_at 개수 + 현재 정각 shared_recipe_hourly_rank_items 기준(#729) |
 | p4.1.1 케밥 시트 | "공유 하기" 비활성 | 이번 주에 같은 recipe_id로 올린 shared_recipes가 있는지 |
 | p4.1 모달·p4.1.3·p5 | 남은 레시피 생성 횟수(하루), 남은 식단표 생성(이번 달) | usage_logs 개수 + users.plan 한도 + generation_quota_grants.remaining |
 | 공통 상단 | 알림 띠 문구, 빨간 숫자, 미읽음 페이드 문구 | 최근 notifications.message, read_at이 빈 개수, 안 읽은 최신 최대 5건 |

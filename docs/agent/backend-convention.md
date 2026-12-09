@@ -47,7 +47,7 @@ Feature folders and tables (ERD v4):
 | `recipe` | recipes, recipe_ingredients, recipe_steps, saved_recipes |
 | `mealplan` | meal_plans, meal_plan_slots |
 | `cart` | cart_items |
-| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items, user_sanctions (reports handling) |
+| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items, shared_recipe_hourly_rank_batches, shared_recipe_hourly_rank_items, user_sanctions (reports handling) |
 | `quota` | usage_logs, generation_quota_grants |
 | `notification` | notifications |
 | `event` | events |
@@ -299,3 +299,7 @@ How to write tests: [backend testing](backend-testing.md).
 - Unit tests for business rules: quota counting (success only, concurrent requests per member), unit conversion (same kind only; TBSP 15 ml, TSP 5 ml, CUP 200 ml; PINCH and TO_TASTE never deducted), expiry status, meal-plan ingredient allocation and shortage, ranking and `rankChange`, duplicate receipts, receipt retention.
 - Mock the OCR and LLM adapters and cover the timeout and invalid-response cases.
 - Admin endpoints (APIs 61-71): test 403 `FORBIDDEN` for non-admins.
+
+## Hourly recipe rank baselines (#729)
+
+At each KST hour boundary, capture eligible global TOP 100 separately from weekly reward records and user paging sessions. Claim the hour's batch and save its ranks atomically; duplicate or concurrent invocations never overwrite a committed baseline. No baseline/equal rank means null change. Compute current ranks on new first queries; freeze ranks/changes during cursor continuation. Reject previous-week and legacy-comparison popular cursors. Missing-hour captures are not backfilled, and delayed execution cannot restore removed saves or prior visibility. Clean batches older than 24 hours during capture. No new event or environment setting is required.

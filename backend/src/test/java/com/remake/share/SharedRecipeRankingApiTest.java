@@ -130,7 +130,7 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 지난주_대비_상승과_하락을_반환하고_동일순위와_기록없음은_null이다() throws Exception {
+	void 정각_대비_상승과_하락을_반환하고_동일순위와_기록없음은_null이다() throws Exception {
 		Long up = post("상승", monday);
 		Long down = post("하락", monday.plusHours(1));
 		Long same = post("동일", monday.plusHours(2));
@@ -140,13 +140,13 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 		save(down, reader, now);
 		save(same, reader, now);
 		save(fresh, reader, now);
-		previous(up, 3, monday.minusWeeks(1));
-		previous(down, 1, monday.minusWeeks(1));
-		previous(same, 3, monday.minusWeeks(1));
+		baseline(up, 4, now);
+		baseline(down, 1, now);
+		baseline(same, 3, now);
 		previous(fresh, 1, monday.minusWeeks(2));
 		request(get(ROOT + "/ranking"))
 				.andExpect(jsonPath("$.content[0].rank").value(1))
-				.andExpect(jsonPath("$.content[0].rankChange").value(2))
+				.andExpect(jsonPath("$.content[0].rankChange").value(3))
 				.andExpect(jsonPath("$.content[1].rankChange").value(-1))
 				.andExpect(jsonPath("$.content[2].rankChange").value(nullValue()))
 				.andExpect(jsonPath("$.content[3].rankChange").value(nullValue()));
@@ -441,7 +441,7 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void KST_월요일0시에_집계주가_바뀌고_지난주확정순위와_비교한다() throws Exception {
+	void KST_월요일0시에_집계주가_바뀌고_지난주확정순위와_비교하지않는다() throws Exception {
 		clock.setNow(ZonedDateTime.of(2026, 3, 1, 23, 59, 59, 0, MutableClock.ZONE));
 		Long old = post("이전 주", LocalDateTime.now(clock).minusDays(1));
 		Long fresh = post("새 주", LocalDateTime.now(clock));
@@ -454,7 +454,7 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 		request(get(ROOT + "/ranking"))
 				.andExpect(jsonPath("$.weekLabel").value("3월 첫째 주"))
 				.andExpect(jsonPath("$.content[0].id").value(fresh))
-				.andExpect(jsonPath("$.content[0].rankChange").value(1));
+				.andExpect(jsonPath("$.content[0].rankChange").value(nullValue()));
 	}
 
 	@Test
@@ -482,7 +482,7 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 		save(first, reader, now);
 		save(second, reader, now);
 		save(third, reader, now);
-		previous(second, 3, monday.minusWeeks(1));
+		baseline(second, 3, now);
 		String cursor = nextCursor(get(ROOT + "/ranking").param("cursor", "").param("size", "1"));
 		jdbcTemplate.update("DELETE FROM saved_recipes WHERE shared_recipe_id = ?", second);
 		save(third, createUser(), now);
@@ -549,17 +549,14 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 인기_cursor는_주경계에도_첫조회_주차를_유지한다() throws Exception {
-		Long one = post("하나", monday);
-		Long two = post("둘", monday.plusMinutes(1));
-		save(one, reader, now);
-		save(two, reader, now);
-		clock.setNow(ZonedDateTime.of(2026, 3, 8, 23, 59, 0, 0, MutableClock.ZONE));
+	void 배포중_구버전이_만든_지난주비교_세션을_거부한다() throws Exception {
+		save(post("하나", monday), reader, now);
+		save(post("둘", monday.plusMinutes(1)), reader, now);
 		String cursor = nextCursor(get(ROOT + "/ranking").param("cursor", "").param("size", "1"));
-		clock.advance(java.time.Duration.ofMinutes(2));
-		request(get(ROOT + "/ranking").param("cursor", cursor).param("size", "1"))
-				.andExpect(jsonPath("$.weekLabel").value("3월 첫째 주"))
-				.andExpect(jsonPath("$.content[0].id").value(two));
+		jdbcTemplate.update("UPDATE shared_ranking_snapshots SET comparison_version = 0");
+		mockMvc.perform(get(ROOT + "/ranking").param("cursor", cursor).param("size", "1")
+				.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, reader))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
 	}
 
 	@Test
@@ -704,18 +701,137 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.hasNext").value(false));
 	}
 
-	@Test
-	void 무순위_cursor도_주경계에서_다음주_저장을_이전주_집계에_섞지않는다() throws Exception {
+	@ParameterizedTest
+	@org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+	void 인기_cursor는_순위여부와_관계없이_주가바뀌면_거부한다(boolean ranked) throws Exception {
 		clock.setNow(ZonedDateTime.of(2026, 3, 8, 23, 59, 0, 0, MutableClock.ZONE));
 		Long older = post("이전 글", monday);
-		post("최신 글", monday.plusMinutes(1));
+		Long newer = post("최신 글", monday.plusMinutes(1));
+		if (ranked) {
+			save(older, reader, LocalDateTime.now(clock));
+			save(newer, reader, LocalDateTime.now(clock));
+		}
 		String cursor = nextCursor(get(ROOT + "/ranking").param("cursor", "").param("size", "1"));
 		clock.advance(java.time.Duration.ofMinutes(2));
-		save(older, reader, LocalDateTime.now(clock));
-		request(get(ROOT + "/ranking").param("cursor", cursor).param("size", "1"))
-				.andExpect(jsonPath("$.weekLabel").value("3월 첫째 주"))
-				.andExpect(jsonPath("$.content[0].id").value(older))
-				.andExpect(jsonPath("$.content[0].rank").value(nullValue()));
+		mockMvc.perform(get(ROOT + "/ranking").param("cursor", cursor).param("size", "1")
+				.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, reader))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+	}
+
+	@Autowired
+	private com.remake.share.application.port.in.CaptureHourlyRecipeRanksUseCase hourlyRanks;
+
+	@Test
+	void 정각기준만_고정하고_현재순위와_변동은_새조회마다_바뀐다() throws Exception {
+		Long first = post("첫 글", monday);
+		Long second = post("둘째 글", monday.plusMinutes(1));
+		Long third = post("셋째 글", monday.plusMinutes(2));
+		for (Long id : List.of(first, second, third)) {
+			save(id, reader, now);
+		}
+		hourlyRanks.capture();
+		String cursor = nextCursor(get(ROOT + "/ranking").param("cursor", "").param("size", "1"));
+		clock.advance(java.time.Duration.ofMinutes(20));
+		save(third, createUser(), LocalDateTime.now(clock));
+		request(get(ROOT + "/ranking").param("cursor", ""))
+				.andExpect(jsonPath("$.content[0].id").value(third))
+				.andExpect(jsonPath("$.content[0].rankChange").value(2))
+				.andExpect(jsonPath("$.weekStart").value("2026-03-02T00:00:00+09:00"))
+				.andExpect(jsonPath("$.rankingAt").value("2026-03-04T10:20:00+09:00"))
+				.andExpect(jsonPath("$.rankBaselineAt").value("2026-03-04T10:00:00+09:00"));
+		clock.advance(java.time.Duration.ofMinutes(20));
+		save(first, createUser(), LocalDateTime.now(clock));
+		request(get(ROOT + "/ranking").param("q", "셋째"))
+				.andExpect(jsonPath("$.content[0].rank").value(2))
+				.andExpect(jsonPath("$.content[0].rankChange").value(1));
+		// 같은 시간 중복 실행은 기준을 덮어쓰지 않는다.
+		hourlyRanks.capture();
+		request(get(ROOT + "/ranking").param("q", "셋째"))
+				.andExpect(jsonPath("$.content[0].rankChange").value(1));
+		// 기존 더 보기 세션은 원래 순위·변동·시각을 유지한다.
+		request(get(ROOT + "/ranking").param("cursor", cursor).param("size", "2"))
+				.andExpect(jsonPath("$.content[1].id").value(third))
+				.andExpect(jsonPath("$.content[1].rank").value(3))
+				.andExpect(jsonPath("$.content[1].rankChange").value(nullValue()))
+				.andExpect(jsonPath("$.rankingAt").value("2026-03-04T10:00:00+09:00"));
+		clock.advance(java.time.Duration.ofMinutes(20));
+		// 새 정각 작업이 아직 커밋되지 않았으면 이전 시간으로 대체하지 않는다.
+		request(get(ROOT + "/ranking").param("q", "셋째"))
+				.andExpect(jsonPath("$.content[0].rankChange").value(nullValue()));
+		hourlyRanks.capture();
+		request(get(ROOT + "/ranking").param("q", "셋째"))
+				.andExpect(jsonPath("$.content[0].rankChange").value(nullValue()))
+				.andExpect(jsonPath("$.rankBaselineAt").value("2026-03-04T11:00:00+09:00"));
+		request(get(ROOT + "/ranking").param("sort", "latest"))
+				.andExpect(jsonPath("$.rankBaselineAt").value(nullValue()));
+	}
+
+	@Test
+	void 빈정각도_완료기록을_남기며_나중에_진입한글은_기준이없다() throws Exception {
+		hourlyRanks.capture();
+		Long fresh = post("신규", monday);
+		save(fresh, reader, now);
+		hourlyRanks.capture();
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shared_recipe_hourly_rank_batches", Long.class)).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shared_recipe_hourly_rank_items", Long.class)).isZero();
+		request(get(ROOT + "/ranking")).andExpect(jsonPath("$.content[0].rankChange").value(nullValue()));
+	}
+
+	@Test
+	void 정각기준_저장과_완료기록은_롤백후_재시도할수있다() {
+		Long id = post("롤백", monday);
+		save(id, reader, now);
+		org.assertj.core.api.Assertions.assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(tx -> {
+			hourlyRanks.capture();
+			throw new IllegalStateException("rollback");
+		})).isInstanceOf(IllegalStateException.class);
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shared_recipe_hourly_rank_batches", Long.class)).isZero();
+		hourlyRanks.capture();
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shared_recipe_hourly_rank_items", Long.class)).isEqualTo(1);
+	}
+
+	@Test
+	void 정각기준은_전체_TOP100만_기록하고_이전기준은_정리한다() {
+		for (int i = 0; i < 101; i++) {
+			Long id = post("기준 " + i, monday.plusSeconds(i));
+			save(id, reader, now);
+		}
+		Long zero = post("저장 없음", monday);
+		Long own = post("본인만 저장", monday);
+		save(own, author, now);
+		hourlyRanks.capture();
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shared_recipe_hourly_rank_items", Long.class)).isEqualTo(100);
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shared_recipe_hourly_rank_items WHERE shared_recipe_id IN (?, ?)", Long.class, zero, own)).isZero();
+		clock.advance(java.time.Duration.ofHours(25));
+		hourlyRanks.capture();
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shared_recipe_hourly_rank_batches", Long.class)).isEqualTo(1);
+	}
+
+	@Test
+	void 동시_정각집계는_하나만_기록한다() throws Exception {
+		Long id = post("동시", monday);
+		save(id, reader, now);
+		var start = new java.util.concurrent.CountDownLatch(1);
+		try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+			var calls = new java.util.ArrayList<java.util.concurrent.Future<?>>();
+			for (int i = 0; i < 2; i++) {
+				calls.add(executor.submit(() -> {
+					try {
+						start.await();
+						hourlyRanks.capture();
+					} catch (InterruptedException e) {
+						Thread.currentThread().interrupt();
+						throw new IllegalStateException(e);
+					}
+				}));
+			}
+			start.countDown();
+			for (var call : calls) {
+				call.get(10, java.util.concurrent.TimeUnit.SECONDS);
+			}
+		}
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shared_recipe_hourly_rank_batches", Long.class)).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shared_recipe_hourly_rank_items", Long.class)).isEqualTo(1);
 	}
 
 	private String nextCursor(MockHttpServletRequestBuilder builder) throws Exception {
@@ -755,6 +871,12 @@ class SharedRecipeRankingApiTest extends IntegrationTestSupport {
 				INSERT INTO saved_recipes (user_id, recipe_id, shared_recipe_id, saved_at)
 				SELECT ?, recipe_id, id, ? FROM shared_recipes WHERE id=?
 				""", userId, savedAt, postId);
+	}
+
+	private void baseline(Long postId, int rank, LocalDateTime time) {
+		var hour = time.truncatedTo(java.time.temporal.ChronoUnit.HOURS);
+		jdbcTemplate.update("INSERT INTO shared_recipe_hourly_rank_batches VALUES (?, ?) ON CONFLICT DO NOTHING", hour, now);
+		jdbcTemplate.update("INSERT INTO shared_recipe_hourly_rank_items VALUES (?, ?, ?)", hour, postId, rank);
 	}
 
 	private void previous(Long postId, int rank, LocalDateTime weekStart) {

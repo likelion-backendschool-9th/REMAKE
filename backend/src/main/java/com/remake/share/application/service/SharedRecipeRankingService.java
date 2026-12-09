@@ -59,12 +59,13 @@ class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
 		String search = query == null ? "" : query.strip();
-		LocalDateTime weekStart = SharedRecipe.weekStart(clock);
-		var rows = "popular".equals(sort) ? rankings.popularListing(weekStart, now(), search, page, size)
+		LocalDateTime rankingAt = now();
+		LocalDateTime weekStart = SharedRecipe.weekStart(rankingAt);
+		var rows = "popular".equals(sort) ? rankings.popularListing(weekStart, rankingAt, search, page, size)
 				: rankings.latest(search, page, size);
 		return new Ranking(SharedRecipeRankingPolicy.weekLabel(weekStart.toLocalDate()),
 				items(rows.getContent()), page, size, rows.getTotalElements(),
-				rows.hasNext());
+				rows.hasNext()).withTiming(weekStart, rankingAt, "popular".equals(sort));
 	}
 
 	// PostgreSQL의 같은 스냅샷에서 순서·공개 상태를 읽는다. 이후 요청은 공개 상태만 새로 확인한다.
@@ -89,9 +90,10 @@ class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 		LocalDateTime tailTime = null;
 		long tailId = 0;
 		if (cursor.isEmpty()) {
-			var weekStart = SharedRecipe.weekStart(clock);
-			rows = rankings.popular(weekStart, now(), search, 0, SharedRecipeRankingPolicy.POPULAR_LIMIT).getContent();
-			snapshot = new Snapshot(UUID.randomUUID(), userId, queryHash, weekStart, now());
+			var rankingAt = now();
+			var weekStart = SharedRecipe.weekStart(rankingAt);
+			rows = rankings.popular(weekStart, rankingAt, search, 0, SharedRecipeRankingPolicy.POPULAR_LIMIT).getContent();
+			snapshot = new Snapshot(UUID.randomUUID(), userId, queryHash, weekStart, rankingAt);
 			// 순위 구간에서 저장이 취소되어도 추가 목록에 같은 글을 다시 반환하지 않는다.
 			if (!rows.isEmpty() || rankings.countUnranked(weekStart, now(), snapshot.createdAt(), search, snapshot.id()) > 0) {
 				snapshots.save(snapshot, rows);
@@ -122,6 +124,9 @@ class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 			}
 			snapshot = snapshots.find(id, userId, queryHash, now().minusHours(24))
 					.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT));
+			if (!snapshot.weekStart().equals(SharedRecipe.weekStart(clock))) {
+				throw new BusinessException(ErrorCode.INVALID_INPUT);
+			}
 			rows = snapshots.visibleRows(id);
 		}
 		final int boundary = after;
@@ -147,7 +152,8 @@ class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 		}
 		long total = rows.size() + rankings.countUnranked(snapshot.weekStart(), now(), snapshot.createdAt(), search, snapshot.id());
 		return new Ranking(SharedRecipeRankingPolicy.weekLabel(snapshot.weekStart().toLocalDate()),
-				items(selected), 0, size, total, next != null, next);
+				items(selected), 0, size, total, next != null, next)
+				.withTiming(snapshot.weekStart(), snapshot.createdAt(), true);
 	}
 
 	private Ranking latestCursor(String search, String queryHash, String cursor, int size) {
@@ -178,9 +184,12 @@ class SharedRecipeRankingService implements GetSharedRecipeRankingUseCase {
 			next = Base64.getUrlEncoder().withoutPadding().encodeToString(
 					("l|" + last.sharedAt() + "|" + last.id() + "|" + queryHash).getBytes(StandardCharsets.UTF_8));
 		}
-		return new Ranking(SharedRecipeRankingPolicy.weekLabel(SharedRecipe.weekStart(clock).toLocalDate()),
+		var rankingAt = now();
+		var weekStart = SharedRecipe.weekStart(rankingAt);
+		return new Ranking(SharedRecipeRankingPolicy.weekLabel(weekStart.toLocalDate()),
 				items(selected), 0, size,
-				rankings.latest(search, 0, 1).getTotalElements(), hasNext, next);
+				rankings.latest(search, 0, 1).getTotalElements(), hasNext, next)
+				.withTiming(weekStart, rankingAt, false);
 	}
 
 	private String hash(String value) {

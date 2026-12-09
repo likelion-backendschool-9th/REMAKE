@@ -47,7 +47,7 @@ com.remake
 | `recipe` | recipes, recipe_ingredients, recipe_steps, saved_recipes |
 | `mealplan` | meal_plans, meal_plan_slots |
 | `cart` | cart_items |
-| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items, user_sanctions(신고 처리) |
+| `share` | shared_recipes, shared_recipe_reports, shared_recipe_weekly_ranks, shared_recipe_photo_deletions, shared_ranking_snapshots, shared_ranking_snapshot_items, shared_recipe_hourly_rank_batches, shared_recipe_hourly_rank_items, user_sanctions(신고 처리) |
 | `quota` | usage_logs, generation_quota_grants |
 | `notification` | notifications |
 | `event` | events |
@@ -299,3 +299,7 @@ com.remake
 - 비즈니스 규칙 단위 테스트: 횟수 계산(성공만 차감, 같은 회원 동시 요청), 단위 환산(같은 종류끼리만; 큰술 15ml, 작은술 5ml, 컵 200ml; 꼬집·약간은 차감 안 함), 소비기한 상태, 식단표 재료 배정과 부족 계산, 랭킹과 `rankChange`, 중복 영수증, 영수증 보관.
 - OCR·LLM 어댑터는 가짜로 바꾸고 시간 초과·잘못된 응답 경우를 테스트합니다.
 - 어드민 API(61~71): 어드민이 아니면 403 `FORBIDDEN`인지 테스트합니다.
+
+## 시간별 레시피 순위 기준 (#729)
+
+KST 매시간 정각에 전체 자격 대상 TOP 100을 주간 보상 기록·사용자별 페이징 세션과 별도로 기록해요. 시간별 완료 선점과 순위 저장을 원자적으로 처리하고, 중복·동시 실행은 확정된 기준을 덮어쓰지 않아요. 기준 없음·동일 순위의 변동은 null이에요. 현재 순위는 새 첫 조회에서 계산하고 cursor 더 보기 동안 순위·변동을 고정해요. 이전 주·구 비교 방식의 인기순 커서는 거부해요. 누락 시간은 소급 집계하지 않으며 지연 실행 시 삭제된 저장·과거 공개 상태를 복원할 수 없어요. 집계 때 24시간보다 오래된 기록을 정리해요. 새 이벤트나 환경 설정은 필요하지 않아요.

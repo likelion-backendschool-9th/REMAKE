@@ -90,7 +90,7 @@ class WeeklyRankingDeletionSettlementTest extends IntegrationTestSupport {
 		assertThat(jdbcTemplate.queryForList("SELECT * FROM shared_recipe_weekly_settlements")).isEqualTo(completed);
 		assertEvents(3);
 
-		// 공개 과거 전용 API는 없다. 실제 공개 조회의 지난주 비교 값은 원래 2위를 유지한다.
+		// 공개 순위 변동은 시간별 기준만 사용하며, 주간 보상 확정 기록은 별도로 보존한다.
 		save(first, createUser(), boundary);
 		save(second, createUser(), boundary);
 		mockMvc.perform(get("/api/v1/user/shared-recipes/ranking")
@@ -99,7 +99,7 @@ class WeeklyRankingDeletionSettlementTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.totalElements").value(3))
 				.andExpect(jsonPath("$.content[0].id").value(second))
 				.andExpect(jsonPath("$.content[0].rank").value(1))
-				.andExpect(jsonPath("$.content[0].rankChange").value(1))
+				.andExpect(jsonPath("$.content[0].rankChange").value(org.hamcrest.Matchers.nullValue()))
 				.andExpect(jsonPath("$.content[1].rank").value(org.hamcrest.Matchers.nullValue()))
 				.andExpect(jsonPath("$.content[2].rank").value(org.hamcrest.Matchers.nullValue()));
 	}
