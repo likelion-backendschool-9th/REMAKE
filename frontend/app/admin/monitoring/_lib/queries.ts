@@ -3,7 +3,8 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api/client";
-import { formatMonthDay, formatNumber } from "@/lib/format";
+import { dayjs } from "@/lib/dayjs";
+import { formatNumber } from "@/lib/format";
 
 import type { MetricsTab } from "../../_lib/admin-menu";
 import type { AdminPeriod } from "../../_lib/period";
@@ -315,7 +316,7 @@ function toDashboard(data: DashboardResponse): DashboardData {
       value: percentPoints(data.northStar.rate),
       deltaPoint: percentPoints(data.northStar.diffFromLastWeek),
       weekly: data.northStar.weekly.map((week) => ({
-        label: formatMonthDay(week.weekStart),
+        label: chartDay(week.weekStart),
         value: percentPoints(week.rate) ?? 0,
       })),
     },
@@ -352,7 +353,7 @@ function toMetrics(tab: MetricsTab, data: MetricsResponse): MetricsTabData {
       meta: daily.meta,
       "aria-label": daily.title,
       items: data.daily.map((point) => ({
-        label: formatMonthDay(point.date),
+        label: chartDay(point.date),
         value: point.value ?? 0,
       })),
     },
@@ -500,6 +501,11 @@ function goalText(metricId: string, name: string, target: Rate): string {
   const percent = Math.round(target * 100);
   const lower = LOWER_IS_BETTER.has(metricId) || name.includes("신고");
   return lower ? `목표 ${percent}% 이하` : `목표 ${percent}% 이상`;
+}
+
+/** 막대 아래 날짜(피그마 a1·a3): "2026-11-18" → "11/18". "11월 18일"은 막대 폭(28~32)보다 길어 옆 날짜와 붙는다 */
+function chartDay(date: string): string {
+  return dayjs(date).format("M/D");
 }
 
 function percentPoints(rate: Rate): number | null {
