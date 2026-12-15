@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 
 import { ArrowRightIcon } from "@solar-icons/react/linear";
@@ -99,14 +98,6 @@ export function RecipesContainer({
       <TabScreenHeader activeHref={RECIPE_HOME_PATH} notice={notice} />
       <main className={styles.main}>
         <section className={styles.hero} aria-labelledby="recipe-hero-title">
-          {/* 피그마 6589:7012 "영롱한 유리빛 번개 아이콘" 꾸밈 그림. 그라데이션 아래에 깔리고, 카드 바탕이 반투명이라 카드 너머로 비친다 */}
-          <Image
-            src="/images/recipe/generator-bolt.webp"
-            alt=""
-            width={480}
-            height={480}
-            className={styles.heroBolt}
-          />
           <div className={styles.heroBackground} aria-hidden="true">
             <span className={styles.heroGlowLeft} />
             <span className={styles.heroGlowRight} />

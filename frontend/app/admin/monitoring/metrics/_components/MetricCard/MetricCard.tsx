@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 import { Badge, type BadgeTone } from "@/components/Badge/Badge";
 
 import type { MetricCardData, MetricStatus } from "../../_lib/metrics";
@@ -19,10 +21,26 @@ export function MetricCard({ metric }: { metric: MetricCardData }) {
         <h2 className={styles.name}>{metric.name}</h2>
         {badge && <Badge tone={badge.tone}>{badge.label}</Badge>}
       </div>
-      <p className={styles.value}>{metric.value ?? "-"}</p>
+      <p className={styles.value}>{metric.value === null ? "-" : withCodeBreaks(metric.value)}</p>
       <p className={styles.caption}>
         {metric.code} · {metric.caption}
       </p>
     </article>
   );
+}
+
+/** error_code처럼 밑줄로 이은 긴 코드는 단어 중간이 아니라 밑줄 뒤에서 줄을 바꾼다(예: RECEIPT_NOT_ / RECOGNIZED) */
+function withCodeBreaks(value: string) {
+  const parts = value.split("_");
+  return parts.map((part, index) => (
+    // 같은 값 안에서 순서가 바뀌지 않는 조각이라 순번을 key로 쓴다
+    <Fragment key={index}>
+      {part}
+      {index < parts.length - 1 && (
+        <>
+          _<wbr />
+        </>
+      )}
+    </Fragment>
+  ));
 }

@@ -3,7 +3,7 @@
 // 퍼널·지표·이벤트 로그 요청은 각 화면 컴포넌트 폴더의 api.ts에 있다.
 
 import { api, unwrap } from "@/api/client";
-import { formatMonthDay } from "@/lib/format";
+import { dayjs } from "@/lib/dayjs";
 
 import type { MetricsTab } from "../../_lib/admin-menu";
 import type { AdminPeriod } from "../../_lib/period";
@@ -93,7 +93,7 @@ function toDashboard(data: DashboardResponse): DashboardData {
       value: percentPoints(data.northStar.rate),
       deltaPoint: percentPoints(data.northStar.diffFromLastWeek),
       weekly: data.northStar.weekly.map((week) => ({
-        label: formatMonthDay(week.weekStart),
+        label: chartDay(week.weekStart),
         value: percentPoints(week.rate) ?? 0,
       })),
     },
@@ -111,6 +111,11 @@ export function goalText(metricId: string, name: string, target: Rate): string {
   const percent = Math.round(target * 100);
   const lower = LOWER_IS_BETTER.has(metricId) || name.includes("신고");
   return lower ? `목표 ${percent}% 이하` : `목표 ${percent}% 이상`;
+}
+
+/** 막대 아래 날짜(피그마 a1·a3): "2026-11-18" → "11/18". "11월 18일"은 막대 폭(28~32)보다 길어 옆 날짜와 붙는다 */
+export function chartDay(date: string): string {
+  return dayjs(date).format("M/D");
 }
 
 export function percentPoints(rate: Rate): number | null {

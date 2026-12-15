@@ -80,7 +80,7 @@ function MetricsContent({ metrics }: { metrics: MetricsTabData }) {
             fillHeight={!isSplit}
           />
         ))}
-        {isSplit && <MetricChartCard daily={daily} />}
+        {isSplit && <MetricChartCard daily={daily} className={styles.sideChart} />}
       </div>
       {!isSplit && <MetricChartCard daily={daily} />}
     </div>
