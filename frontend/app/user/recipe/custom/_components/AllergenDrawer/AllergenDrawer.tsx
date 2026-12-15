@@ -12,7 +12,7 @@ import {
   toggleAllergen,
 } from "../../../../_components/AllergenSelector/AllergenSelector";
 
-import styles from "./AllergenDrawer.module.css";
+import styles from "./allergenDrawer.module.css";
 
 const TITLE = "레시피에서 제외할 재료를 선택해 주세요!";
 

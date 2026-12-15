@@ -9,7 +9,7 @@ import { getIngredientImage } from "@/lib/ingredients";
 
 import { type CartGroup, formatCartAmount } from "../../_lib/cart";
 
-import styles from "./CartItemRow.module.css";
+import styles from "./cartItemRow.module.css";
 
 type CartItemRowProps = {
   group: CartGroup;

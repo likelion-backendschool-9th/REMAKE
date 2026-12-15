@@ -9,7 +9,7 @@ import { ResultState } from "@/components/ResultState/ResultState";
 
 import { SERVICE_HOME_PATH } from "../../_lib/admin-menu";
 
-import styles from "./AdminForbidden.module.css";
+import styles from "./adminForbidden.module.css";
 
 /**
  * a0-권한 없음. ADMIN이 아닌 계정으로 운영자 화면에 들어왔을 때(서버 403) 사이드 메뉴 없이 화면 가운데에 안내한다.

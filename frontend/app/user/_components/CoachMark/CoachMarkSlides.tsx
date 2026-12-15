@@ -24,7 +24,7 @@ import {
   SceneToolRow,
 } from "./CoachMarkScenes";
 
-import styles from "./CoachMarkSlides.module.css";
+import styles from "./coachMarkSlides.module.css";
 
 /** 번호별 안내가 모두 올라오는 데 걸리는 시간(냉장고·영수증·레시피 공통) */
 const RISE_TOTAL_S = 1.8;

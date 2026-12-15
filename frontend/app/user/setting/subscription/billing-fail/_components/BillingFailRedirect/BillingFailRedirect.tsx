@@ -8,7 +8,7 @@ import { replaceBack } from "@/lib/nav-transition";
 
 import { showPaymentFailedToast, SUBSCRIPTION_PATH } from "../../../_lib/subscription";
 
-import styles from "./BillingFailRedirect.module.css";
+import styles from "./billingFailRedirect.module.css";
 
 type BillingFailRedirectProps = {
   /** true면 토스트를 남기고 구독 관리로 바꿔 간다. 미리보기는 끈다 */

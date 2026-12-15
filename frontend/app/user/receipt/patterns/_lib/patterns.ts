@@ -1,11 +1,11 @@
 // 나의 소비(p3.4)·버린 식재료(p3.4.1) 값. 모양은 API 25(GET /user/expenses/patterns)·26(GET /user/expenses/daily-items)을 따랐다.
 // 소비 패턴·일별 품목(API 25·26)은 서버 값을 쓴다(toSpendingPattern·toDailyItems). SAMPLE_*은 미리보기(app/dev)용이다.
-// 버린 식재료(p3.4.1)는 API 72(GET /user/expenses/discarded-items, #248 확정)를 lib/queries/expenses.ts로 받아 쓴다(#185).
+// 버린 식재료(p3.4.1)는 API 72(GET /user/expenses/discarded-items, #248 확정)를 app/_api/expenses.ts로 받아 쓴다(#185).
 
+import type { ExpenseDailyItemsData, ExpensePatternData } from "@/api/expenses";
 import { dayjs } from "@/lib/dayjs";
 import { formatNumber } from "@/lib/format";
 import type { CategoryCode, FridgeUnit, StorageCode } from "@/lib/ingredients";
-import type { ExpenseDailyItemsData, ExpensePatternData } from "@/lib/queries/expenses";
 
 export const PATTERNS_PATH = "/user/receipt/patterns";
 export const DISCARDED_PATH = `${PATTERNS_PATH}/discarded`;

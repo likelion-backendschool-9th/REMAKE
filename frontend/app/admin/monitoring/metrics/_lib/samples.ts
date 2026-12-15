@@ -447,7 +447,7 @@ export const SAMPLE_METRICS: Record<MetricsTab, MetricsTabData> = {
     ],
     tables: [
       {
-        // 서버 byErrorAndScreen 표를 바꾼 모양(app/admin/monitoring/_lib/queries.ts). 노출률 = 건수 ÷ 그 화면 조회
+        // 서버 byErrorAndScreen 표를 바꾼 모양(MetricsContainer/api.ts). 노출률 = 건수 ÷ 그 화면 조회
         key: "byErrorAndScreen",
         title: "error_code별 노출",
         meta: "error_shown",

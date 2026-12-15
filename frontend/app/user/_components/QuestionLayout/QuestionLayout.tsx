@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
 
-import styles from "./QuestionLayout.module.css";
+import styles from "./questionLayout.module.css";
 
 type QuestionLayoutProps = {
   /** 화면 질문(h1). 예: "가구원 수를 알려주세요!" */

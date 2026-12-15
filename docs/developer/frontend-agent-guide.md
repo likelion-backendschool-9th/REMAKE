@@ -17,14 +17,14 @@ AI 코딩 에이전트(Claude Code, Codex 등)가 `frontend/`에서 작업할 �
 - 명령은 `frontend/` 폴더에서 실행합니다. git 루트는 한 단계 위(`REMAKE/`)입니다.
 - **Tailwind를 쓰지 않습니다.** 스타일은 CSS Modules(`*.module.css`)와 `app/globals.css`의 CSS 변수로만 작성합니다. 디자인 토큰은 `design/tokens/build_tokens.py`가 만든 `app/tokens.css`에 있고 손으로 고치지 않습니다([`design-tokens.md`](./design-tokens.md)). Tailwind, shadcn/ui, styled-components, emotion 같은 스타일 라이브러리를 추가하지 않습니다.
 - 서버 데이터는 TanStack Query로만 다룹니다. Zustand에는 로그인 정보 같은 최소한의 클라이언트 상태만 둡니다.
-- API 호출은 `lib/api/client.ts`(openapi-fetch)를 씁니다. `lib/api/schema.d.ts`는 `pnpm gen:api`로 생성하는 파일이므로 직접 수정하지 않습니다.
+- API 호출은 `app/_api/client.ts`(openapi-fetch)를 씁니다. `app/_api/schema.d.ts`는 `pnpm gen:api`로 생성하는 파일이므로 직접 수정하지 않습니다.
 - 백엔드 기능을 Next Route Handler나 Server Action으로 대신 구현하지 않습니다. 비즈니스 로직은 Spring 백엔드 담당입니다.
 - 주소가 `/api/`로 시작하는 라우트는 만들지 않습니다. `app/(group)/api/`처럼 라우트 그룹을 거쳐도 마찬가지입니다. 운영에서는 프록시가 `/api/` 요청을 모두 백엔드로 보냅니다(blueprint.md §1).
 - API는 Client Component에서 호출합니다. Server Component에서 백엔드를 불러야 하면 먼저 사람에게 묻습니다. 서버용 주소가 따로 필요합니다(blueprint.md §5).
-- 환경 변수는 `lib/env.ts`에서만 읽습니다. 새 변수를 추가하면 `.env.example`에도 추가합니다.
+- 환경 변수는 `app/_lib/env.ts`에서만 읽습니다. 새 변수를 추가하면 `.env.example`에도 추가합니다.
 - 아이콘은 Solar(`@solar-icons/react/<스타일>`)만 씁니다. lucide 등 다른 아이콘 라이브러리를 추가하지 않습니다.
     - 예외 하나(사용자 결정, 2026-11-28): 레시피 생성 결과(p4.1.3, `app/user/recipe/results/[id]/_components/BookmarkIcon`)의 저장 북마크는 lucide `bookmark` 모양을 인라인 SVG path로 그립니다. path만 옮겨 오고 lucide를 설치하지 않습니다. 다른 아이콘으로 넓히려면 먼저 물어봅니다.
-- 날짜는 `lib/dayjs.ts`에서 export한 `dayjs`를 씁니다 (ko 로케일 설정됨).
+- 날짜는 `app/_lib/dayjs.ts`에서 export한 `dayjs`를 씁니다 (ko 로케일 설정됨).
 - 폼은 React Hook Form + Zod(`@hookform/resolvers/zod`)로 만듭니다.
 - 백엔드 API가 아직 없으면 `mocks/handlers.ts`에 MSW 핸들러를 추가해서 개발합니다.
 - 제품 정책에서 온 UI 규칙(blueprint.md §10)을 따릅니다. AI 입력은 선택식만: 레시피·식단표 생성에 자유 입력 칸을 만들지 않습니다. 소비기한 `status`와 `dDay`는 서버가 준 값을 보여 주고 다시 계산하지 않습니다. 예외: 등록 전 OCR 결과(저장 전이고 사용자가 소비기한을 고침)는 프론트가 KST 날짜로 계산합니다.
@@ -34,11 +34,19 @@ AI 코딩 에이전트(Claude Code, Codex 등)가 `frontend/`에서 작업할 �
 
 자세한 규칙: `blueprint.md` 3.1 (한글판 [frontend-blueprint.md](frontend-blueprint.md)).
 
-- 코로케이션: 한 라우트에서만 쓰는 코드는 그 라우트 폴더의 private 폴더 `_components/`, `_hooks/`, `_lib/`(`queries.ts`, `schema.ts`, `utils.ts`)에 둡니다. `page.tsx`는 얇게 둡니다.
-- 컴포넌트 하나에 폴더 하나: `.tsx` + `.module.css` + 그 컴포넌트만 쓰는 훅·유틸.
+- 공용 코드는 `app/` 안의 private 폴더에 둡니다: `_components/`(`@/components/*`), `_hooks/`(`@/hooks/*`), `_api/`(`@/api/*`), `_lib/`(`@/lib/*`), `_providers/`(`@/providers/*`), `_stores/`(`@/stores/*`).
+- 코로케이션: 한 라우트에서만 쓰는 코드는 그 라우트 폴더의 private 폴더 `_components/`, `_hooks/`, `_api/`, `_lib/`에 둡니다. `page.tsx`는 얇게 둡니다.
+- 컴포넌트 하나에 폴더 하나. 예: `CartContainer/`
+    - `CartContainer.tsx`: JSX만 둡니다. props 타입은 `hook.ts`의 `CartContainerOptions`에 JSX만 쓰는 props를 더한 것입니다.
+    - `hook.ts`: React 훅을 쓰는 로직을 둡니다. `useCartContainer(options)`와 `CartContainerOptions`를 export합니다.
+    - `api.ts`: 이 컴포넌트만 쓰는 요청 함수(와 그 queryKey·변환 함수)를 둡니다. React는 쓰지 않습니다.
+    - `cartContainer.module.css`: CSS Module입니다. 파일 이름은 소문자로 시작합니다.
+    - `hook.ts`와 `api.ts`는 필요할 때만 만듭니다. `useId`, 단순한 열림·닫힘 `useState`, 공용 훅 한 번 호출, 다이얼로그 레이어 연결은 `.tsx`에 남겨도 되지만 커스텀 훅 정의는 남기지 않습니다.
+    - 훅이 돌려준 ref는 같은 문장에서 구조 분해로 꺼냅니다. 그러지 않으면 `react-hooks/refs`가 렌더 중 ref 접근으로 봅니다.
 - 라우트는 자기 폴더와 상위 라우트 폴더의 코로케이션 코드만 import합니다. 형제 라우트나 관련 없는 라우트에서는 import하지 않습니다.
-- 관련 없는 두 라우트가 같은 코드를 필요로 하면 올립니다: UI → `components/<이름>/`, React 훅 → `hooks/`, queryKey·Query 훅 → `lib/queries/<도메인>.ts`, 그 밖의 함수 → `lib/`. 공용 코드는 특정 페이지를 알면 안 됩니다.
-- 코로케이션 코드는 상대 경로로, 공용 코드는 `@/` 별칭(`@/*` → `./*`)으로 import합니다. `@/app/...`에서는 import하지 않습니다.
+- 한 라우트의 컴포넌트 2개 이상이 함께 쓰는 코드: queryKey·요청 함수 → `<라우트>/_api/<도메인>.ts`, 훅 → `<라우트>/_hooks/use<이름>.ts`, 순수 함수 → `<라우트>/_lib/`.
+- 관련 없는 두 라우트가 같은 코드를 필요로 하면 올립니다: UI → `app/_components/<이름>/`, 타입·queryKey·요청 함수 → `app/_api/<도메인>.ts`(React 없음), Query·Mutation 훅 → `app/_hooks/<도메인>.ts`, 범용 React 훅 → `app/_hooks/use<이름>.ts`, 그 밖의 함수 → `app/_lib/`. 공용 코드는 특정 페이지를 알면 안 됩니다.
+- 코로케이션 코드는 상대 경로로, 공용 코드는 위 별칭으로 import합니다. `@/app/...`에서는 import하지 않습니다.
 
 ## 작업 후 확인
 

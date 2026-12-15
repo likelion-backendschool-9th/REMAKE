@@ -1,27 +1,18 @@
 "use client";
 
-import { useState } from "react";
-
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
-
 import { BottomSheet } from "@/components/BottomSheet/BottomSheet";
 import { Button } from "@/components/Button/Button";
 import { ExpiryLabel } from "@/components/ExpiryLabel/ExpiryLabel";
 import { SegmentedControl } from "@/components/SegmentedControl/SegmentedControl";
 import { TextField } from "@/components/TextField/TextField";
 import { useScreen } from "@/hooks/useScreen";
-import {
-  AMOUNT_PLACEHOLDER,
-  type AmountForm,
-  amountSchemaWithMax,
-  toAmountInput,
-} from "@/lib/amount-input";
-import { formatAmount, FRIDGE_UNITS } from "@/lib/ingredients";
+import { AMOUNT_PLACEHOLDER } from "@/lib/amount-input";
+import { formatAmount } from "@/lib/ingredients";
 
 import type { FridgeIngredient } from "../../_lib/fridge";
+import { useUseIngredientForm } from "./hook";
 
-import styles from "./UseIngredientSheet.module.css";
+import styles from "./useIngredientSheet.module.css";
 
 export type UseKind = "USED" | "DISCARDED";
 
@@ -97,41 +88,11 @@ function UseIngredientForm({
   onConfirm: UseIngredientSheetProps["onConfirm"];
   onAddToCustom: UseIngredientSheetProps["onAddToCustom"];
 }) {
-  const [kind, setKind] = useState<SheetKind>(initialKind);
-  const unitLabel = FRIDGE_UNITS[ingredient.unit].label;
-  // 남은 양까지만 뺄 수 있다(서버도 INSUFFICIENT_QUANTITY로 거절). 시트가 열린 동안 상한은 바뀌지 않는다.
-  // 오류 문구의 상한은 입력칸 단위로 쓴다(1500g이 "1.5kg까지"로 보이지 않게, IngredientAmountSheet와 같음)
-  const [schema] = useState(() =>
-    amountSchemaWithMax(ingredient.amount, `${toAmountInput(ingredient.amount)}${unitLabel}`),
-  );
-  // 뺄 양은 남은 양 전부로 채워 연다. 남은 양보다 많이 쓰면 확인 버튼이 꺼진다
-  const { register, handleSubmit, control } = useForm<AmountForm>({
-    resolver: zodResolver(schema),
-    defaultValues: { value: toAmountInput(ingredient.amount) },
-  });
-  const value = useWatch({ control, name: "value" }) ?? "";
-  const error = schema.safeParse({ value }).error?.issues[0]?.message;
-  const shownError = value.trim() ? error : undefined;
-  const isAdd = kind === "ADD";
-
-  const confirmAmount = handleSubmit(({ value: submitted }) => {
-    if (kind !== "ADD") onConfirm(kind, Number(submitted));
-  });
+  const form = useUseIngredientForm({ ingredient, initialKind, onConfirm, onAddToCustom });
+  const { kind, isAdd, unitLabel } = form;
 
   return (
-    <form
-      className={styles.body}
-      onSubmit={(event) => {
-        // 재료 추가는 수량을 받지 않으므로 입력 검사 없이 담는다
-        if (isAdd) {
-          event.preventDefault();
-          onAddToCustom();
-          return;
-        }
-        void confirmAmount(event);
-      }}
-      noValidate
-    >
+    <form className={styles.body} onSubmit={form.submit} noValidate>
       <p className={styles.remaining}>
         <span>남은 수량 {formatAmount(ingredient.amount, ingredient.unit)}</span>
         <ExpiryLabel status={ingredient.expiryStatus} text={ingredient.dDay} variant="badge" />
@@ -140,13 +101,13 @@ function UseIngredientForm({
         label="재료 사용 여부"
         options={SHEET_OPTIONS}
         value={kind}
-        onChange={setKind}
+        onChange={form.setKind}
       />
       {/* 열면 입력칸에 바로 포커스하고 채운 남은 양을 전체 선택(요리 뺄 양 시트와 같음).
           재료 추가로 열면 입력칸이 없어 시트에 포커스 */}
-      {!isAdd && (
+      {kind !== "ADD" && (
         <TextField
-          {...register("value")}
+          {...form.amountField}
           data-autofocus="select"
           aria-label={`${AMOUNT_LABELS[kind]}, ${unitLabel}`}
           placeholder={AMOUNT_PLACEHOLDER}
@@ -154,11 +115,11 @@ function UseIngredientForm({
           autoComplete="off"
           clearable={false}
           unit={unitLabel}
-          errorMessage={shownError}
+          errorMessage={form.shownError}
         />
       )}
       <p className={styles.notice}>버렸어요를 고르시면 이번 달 버린 식재료 금액에 더해져요</p>
-      <Button type="submit" className={styles.confirm} disabled={!isAdd && Boolean(error)}>
+      <Button type="submit" className={styles.confirm} disabled={!form.canConfirm}>
         {isAdd ? "커스텀 재료에 담기" : "확인"}
       </Button>
     </form>

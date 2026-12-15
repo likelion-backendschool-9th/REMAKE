@@ -1,7 +1,7 @@
 // 저장한 레시피 목록(API 33) 값. 레시피 홈(p4.1) 저장 목록과 나의 레시피(p1.3.6)가 같이 쓴다.
 
+import type { SavedRecipesPageData } from "@/api/recipes";
 import type { ClientEventProperties } from "@/lib/events";
-import type { SavedRecipesPageData } from "@/lib/queries/recipes";
 
 /** API 33 sort */
 export type SavedRecipeSort = "SAVED_DESC" | "SAVED_ASC";

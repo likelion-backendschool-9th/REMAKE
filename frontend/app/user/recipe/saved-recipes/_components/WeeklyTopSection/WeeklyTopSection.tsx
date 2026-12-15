@@ -1,22 +1,19 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { ListErrorState } from "@/components/ListErrorState/ListErrorState";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
-import { getErrorMessage } from "@/lib/error-messages";
-import { track, trackErrorShown } from "@/lib/events";
 import { TRANSITION_FORWARD } from "@/lib/nav-transition";
-import { useWeeklyTopQuery } from "@/lib/queries/shared-recipes";
 
 import { IngredientSummary } from "../../../_components/IngredientSummary/IngredientSummary";
 import { SHARED_RECIPES_PATH, sharedRecipePath } from "../../../_lib/recipe";
 import type { WeeklyTopItem } from "../../_lib/saved-recipes";
+import { useLiveWeeklyTopSection } from "./hook";
 
-import styles from "./WeeklyTopSection.module.css";
+import styles from "./weeklyTopSection.module.css";
 
 /** 스켈레톤 카드 수(피그마 p4.1-레시피-스켈레톤) */
 const SKELETON_CARDS = 3;
@@ -40,25 +37,13 @@ export function WeeklyTopSection({
 }
 
 function LiveWeeklyTopSection() {
-  const query = useWeeklyTopQuery();
-  const viewed = useRef(false);
-  const trackedError = useRef<unknown>(null);
-  useEffect(() => {
-    if (!query.data || viewed.current) return;
-    viewed.current = true;
-    track("ranking_viewed", { ranking_view: "top3", ranking_sort: "popular", query_used: false });
-  }, [query.data]);
-  useEffect(() => {
-    if (!query.error || trackedError.current === query.error) return;
-    trackedError.current = query.error;
-    trackErrorShown(query.error);
-  }, [query.error]);
+  const { items, errorMessage, retry, isFetching } = useLiveWeeklyTopSection();
   return (
     <WeeklyTopContent
-      items={query.data?.items}
-      errorMessage={query.isError ? getErrorMessage(query.error) : undefined}
-      onRetry={() => void query.refetch()}
-      isFetching={query.isFetching}
+      items={items}
+      errorMessage={errorMessage}
+      onRetry={retry}
+      isFetching={isFetching}
     />
   );
 }

@@ -1,6 +1,6 @@
 # Payment Terms
 
-> English translation of [`../developer/payment-terms.md`](../developer/payment-terms.md). The Korean document is the original and the text users see (subscription management p1.3.4 "결제 약관 동의 · 자세히 보기" terms drawer). When either changes, update both and `frontend/lib/legal/payment-terms.ts`.
+> English translation of [`../developer/payment-terms.md`](../developer/payment-terms.md). The Korean document is the original and the text users see (subscription management p1.3.4 "결제 약관 동의 · 자세히 보기" terms drawer). When either changes, update both and `frontend/app/_lib/legal/payment-terms.ts`.
 
 These terms set the payment, cancellation, and refunds of the Remake premium subscription provided by Junho Lee (the "Operator"). Anything not covered here follows the Remake Terms of Service.
 

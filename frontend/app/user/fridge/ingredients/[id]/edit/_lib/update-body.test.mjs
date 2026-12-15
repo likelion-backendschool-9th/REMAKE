@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { build } from "esbuild";
 
-// 기존 빌드 도구로 TS와 경로 별칭을 읽는다(components/IngredientForm/unit-amount.test.mjs와 같은 방식)
+// 기존 빌드 도구로 TS와 경로 별칭을 읽는다(app/_components/IngredientForm/unit-amount.test.mjs와 같은 방식)
 const { outputFiles } = await build({
   entryPoints: [fileURLToPath(new URL("./update-body.ts", import.meta.url))],
   tsconfig: fileURLToPath(new URL("../../../../../../../tsconfig.json", import.meta.url)),

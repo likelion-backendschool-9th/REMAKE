@@ -1,9 +1,9 @@
-import { isApiError } from "@/lib/api/errors";
-import { getErrorMessage } from "@/lib/error-messages";
+import { isApiError } from "@/api/errors";
 import {
   HIDDEN_SHARED_RECIPE_MESSAGE,
   isHiddenSharedRecipeError,
-} from "@/lib/queries/shared-recipe-access";
+} from "@/api/shared-recipe-access";
+import { getErrorMessage } from "@/lib/error-messages";
 
 /** 영수증의 10MB 안내와 구분하는 공유 사진 제한(#174). */
 export function getSharedErrorMessage(error: unknown): string {

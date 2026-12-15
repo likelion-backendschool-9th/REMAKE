@@ -82,7 +82,7 @@ const eslintConfig = defineConfig([
               // 코로케이션: 라우트 폴더 코드는 그 라우트(와 하위 라우트)에서 상대 경로로만 쓴다
               group: ["@/app", "@/app/**"],
               message:
-                "다른 라우트의 코드는 import 하지 않습니다. 여러 라우트가 쓰면 components/, hooks/, lib/ 로 올리세요.",
+                "다른 라우트의 코드는 import 하지 않습니다. 여러 라우트가 쓰면 app/_components, app/_hooks, app/_api, app/_lib 로 올리고 @/components, @/hooks, @/api, @/lib 별칭으로 import 하세요.",
             },
           ],
         },
@@ -100,11 +100,11 @@ const eslintConfig = defineConfig([
 
   // 예외: 설정 파일 위치에서는 원래 패키지를 직접 써야 함
   {
-    files: ["lib/dayjs.ts"],
+    files: ["app/_lib/dayjs.ts"],
     rules: { "no-restricted-imports": "off" },
   },
   {
-    files: ["lib/env.ts", "providers/**", "*.config.*"],
+    files: ["app/_lib/env.ts", "app/_providers/**", "*.config.*"],
     rules: { "no-restricted-properties": "off" },
   },
   // 포맷 관련 규칙은 끄고 Prettier에 맡김 (항상 마지막)
@@ -116,7 +116,7 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "public/mockServiceWorker.js",
-    "lib/api/schema.d.ts",
+    "app/_api/schema.d.ts",
   ]),
 ]);
 

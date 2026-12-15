@@ -9,7 +9,7 @@ import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 import { getMealLabel } from "../../../_lib/meal-plan";
 import type { MealSlot } from "../../_lib/calendar";
 
-import styles from "./MealSlotRow.module.css";
+import styles from "./mealSlotRow.module.css";
 
 type MealSlotRowProps = {
   slot: MealSlot;

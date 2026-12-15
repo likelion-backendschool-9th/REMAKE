@@ -24,7 +24,7 @@ import {
   type ReportTab,
 } from "../../_lib/reports";
 
-import styles from "./ReportListContainer.module.css";
+import styles from "./reportListContainer.module.css";
 
 type ReportListContainerProps = {
   /** 처리 대기 글(신고 수가 많은 순). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */

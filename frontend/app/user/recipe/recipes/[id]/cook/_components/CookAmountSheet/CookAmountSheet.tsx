@@ -1,24 +1,14 @@
 "use client";
 
-import { useState } from "react";
-
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
-
 import { Button } from "@/components/Button/Button";
 import { InputSheet } from "@/components/InputSheet/InputSheet";
 import { TextField } from "@/components/TextField/TextField";
-import {
-  AMOUNT_PLACEHOLDER,
-  type AmountForm,
-  amountSchemaWithMax,
-  toAmountInput,
-} from "@/lib/amount-input";
-import { formatAmount, FRIDGE_UNITS } from "@/lib/ingredients";
+import { AMOUNT_PLACEHOLDER } from "@/lib/amount-input";
 
 import type { CookItem } from "../../_lib/cook";
+import { type CookAmountFormOptions, useCookAmountForm } from "./hook";
 
-import styles from "./CookAmountSheet.module.css";
+import styles from "./cookAmountSheet.module.css";
 
 type CookAmountSheetProps = {
   /** 양을 고칠 재료. 없으면 닫힘 */
@@ -47,39 +37,11 @@ export function CookAmountSheet({ item, amount, onClose, onConfirm }: CookAmount
   );
 }
 
-function CookAmountForm({
-  item,
-  amount,
-  onConfirm,
-}: {
-  item: CookItem;
-  amount: number | null;
-  onConfirm: (amount: number) => void;
-}) {
-  const remaining = formatAmount(item.remainingAmount, item.unit);
-  const unitLabel = FRIDGE_UNITS[item.unit].label;
-  // 시트가 열린 동안 남은 양은 바뀌지 않는다(서버도 남은 양보다 많으면 INSUFFICIENT_QUANTITY로 거절).
-  // 오류 문구의 상한은 입력칸 단위로 쓴다(1500g이 "1.5kg까지"로 보이지 않게). "남은 수량" 줄은 화면 표기 그대로
-  const [schema] = useState(() =>
-    amountSchemaWithMax(item.remainingAmount, `${toAmountInput(item.remainingAmount)}${unitLabel}`),
-  );
-  const { register, handleSubmit, control } = useForm<AmountForm>({
-    resolver: zodResolver(schema),
-    // 남은 양을 넘지 않게 연다(소수점 아래 3자리 맞춤은 toAmountInput)
-    defaultValues: {
-      value: amount === null ? "" : toAmountInput(Math.min(amount, item.remainingAmount)),
-    },
-  });
-  const value = useWatch({ control, name: "value" }) ?? "";
-  const error = schema.safeParse({ value }).error?.issues[0]?.message;
-  const shownError = value.trim() ? error : undefined;
+function CookAmountForm(options: CookAmountFormOptions) {
+  const { remaining, unitLabel, register, submit, error, shownError } = useCookAmountForm(options);
 
   return (
-    <form
-      className={styles.form}
-      onSubmit={handleSubmit(({ value: submitted }) => onConfirm(Number(submitted)))}
-      noValidate
-    >
+    <form className={styles.form} onSubmit={submit} noValidate>
       <div className={styles.field}>
         <p className={styles.remaining}>남은 수량 {remaining}</p>
         <TextField

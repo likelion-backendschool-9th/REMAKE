@@ -4,7 +4,7 @@ import { Chip } from "@/components/Chip/Chip";
 
 import { ADMIN_PERIODS, type AdminPeriod } from "../../_lib/period";
 
-import styles from "./AdminPeriodFilter.module.css";
+import styles from "./adminPeriodFilter.module.css";
 
 type AdminPeriodFilterProps = {
   period: AdminPeriod;

@@ -1,6 +1,6 @@
 import Image from "next/image";
 
-import styles from "./DesktopQrPanel.module.css";
+import styles from "./desktopQrPanel.module.css";
 
 /**
  * 넓은 화면(PC)에서 480px 화면 영역 왼쪽 아래에 두는 "휴대폰으로 열기" 안내(피그마 추가 화면 `QR-모바일에서 열기` 6591:1042,

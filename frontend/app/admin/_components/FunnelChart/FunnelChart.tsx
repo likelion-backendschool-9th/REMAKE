@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 
 import { formatNumber } from "@/lib/format";
 
-import styles from "./FunnelChart.module.css";
+import styles from "./funnelChart.module.css";
 
 export type FunnelStep = {
   /** 예: "로그인 성공" */

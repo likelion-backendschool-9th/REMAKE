@@ -2,7 +2,7 @@
 
 WBS 10.6 / [#196](https://github.com/likelion-backendschool-9th/REMAKE/issues/196). 정의서 80개 이벤트가 **실제로 한 번만** 쌓이는지 추적하는 QA 기록입니다. 계약 이름 정합은 `#172`·`EventContractTest`가 담당하고, 이 문서는 **발행 지점·누락**을 봅니다.
 
-조사 기준: `dev` (2026-12-04), `EventName` 80개(CLIENT 45 · SERVER 35). 처음 조사는 2026-11-30이고, 12/4에 CLIENT `track()` 호출을 코드에서 다시 셌습니다(`lib/events/catalog.ts`의 45개 이름마다 `track("이름"` 호출 검색).
+조사 기준: `dev` (2026-12-04), `EventName` 80개(CLIENT 45 · SERVER 35). 처음 조사는 2026-11-30이고, 12/4에 CLIENT `track()` 호출을 코드에서 다시 셌습니다(`app/_lib/events/catalog.ts`의 45개 이름마다 `track("이름"` 호출 검색).
 
 ## 요약
 

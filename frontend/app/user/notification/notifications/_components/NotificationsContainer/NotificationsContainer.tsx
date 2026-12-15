@@ -11,7 +11,7 @@ import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 
 import { getNotificationHref, groupByDay, type NotificationItem } from "../../_lib/notifications";
 
-import styles from "./NotificationsContainer.module.css";
+import styles from "./notificationsContainer.module.css";
 
 type NotificationsContainerProps = {
   /** 알림 목록(API 44, 최신순). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */

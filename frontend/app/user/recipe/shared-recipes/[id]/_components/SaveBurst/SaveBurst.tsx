@@ -1,7 +1,7 @@
 import type { AnimationEvent, CSSProperties } from "react";
 import Image from "next/image";
 
-import styles from "./SaveBurst.module.css";
+import styles from "./saveBurst.module.css";
 
 /** 피그마 하트(분홍 → 빨강 그라데이션)와 같은 계열 색. 주황·파랑은 공통 색(text/warning, brand/primary) */
 const COLORS = ["#FF00B3", "#DE381B", "var(--color-text-warning)", "var(--color-brand-primary)"];

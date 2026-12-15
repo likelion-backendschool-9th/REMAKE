@@ -7,35 +7,17 @@ import { AdminLoadError } from "../../../../_components/AdminLoadError/AdminLoad
 import { AdminPageHeader } from "../../../../_components/AdminPageHeader/AdminPageHeader";
 import { AdminPeriodFilter } from "../../../../_components/AdminPeriodFilter/AdminPeriodFilter";
 import { FunnelChart } from "../../../../_components/FunnelChart/FunnelChart";
-import { useAdminPeriodQuery } from "../../../../_hooks/useAdminPeriodQuery";
-import { type AdminPeriod, DEFAULT_ADMIN_PERIOD } from "../../../../_lib/period";
-import { useAdminFunnelsQuery } from "../../../_lib/queries";
-import type { FunnelData } from "../../_lib/funnel";
+import { type FunnelContainerOptions, useFunnelContainer } from "./hook";
 
-import styles from "./FunnelContainer.module.css";
-
-type FunnelContainerProps = {
-  /** 퍼널 값. 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
-  funnel?: FunnelData;
-  /** 불러오기 실패(a0-불러오기 실패와 같은 방식) */
-  hasError?: boolean;
-  initialPeriod?: AdminPeriod;
-};
+import styles from "./funnelContainer.module.css";
 
 /**
  * a2 퍼널(M17). 핵심 흐름(로그인 → 요리 완료)과 영수증 경로(영수증 스캔 → 재료 등록)에서
  * 어느 단계에서 이탈하는지 본다. 불러오는 중 화면은 피그마에 없어 카드 자리에 스켈레톤을 둔다
  */
-export function FunnelContainer({
-  funnel,
-  hasError = false,
-  initialPeriod = DEFAULT_ADMIN_PERIOD,
-}: FunnelContainerProps) {
-  // 기간·"실제 데이터만"은 주소에 둔다(새로고침·주소 공유해도 유지). 미리보기는 initialPeriod로 기본값만 바꾼다
-  const { period, excludeSeed, setPeriod, setExcludeSeed } = useAdminPeriodQuery(initialPeriod);
-  const remote = useAdminFunnelsQuery(period, excludeSeed, funnel === undefined && !hasError);
-  const data = funnel ?? remote.data;
-  const failed = hasError || remote.isError;
+export function FunnelContainer(options: FunnelContainerOptions) {
+  const { period, excludeSeed, setPeriod, setExcludeSeed, data, failed, retry } =
+    useFunnelContainer(options);
 
   return (
     <>
@@ -52,7 +34,7 @@ export function FunnelContainer({
         }
       />
       {failed ? (
-        <AdminLoadError title="퍼널을 불러오지 못했어요" onRetry={() => void remote.refetch()} />
+        <AdminLoadError title="퍼널을 불러오지 못했어요" onRetry={retry} />
       ) : !data ? (
         <div className={styles.cards} aria-busy="true">
           <FunnelSkeletonCard rows={6} />

@@ -1,45 +1,27 @@
 "use client";
 
-import { useState } from "react";
-
 import { Badge } from "@/components/Badge/Badge";
 import { Chip } from "@/components/Chip/Chip";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { SearchField } from "@/components/SearchField/SearchField";
 import { Skeleton } from "@/components/Skeleton/Skeleton";
 import { SmallButton } from "@/components/SmallButton/SmallButton";
-import { useDebounce } from "@/hooks/useDebounce";
 import { dayjs } from "@/lib/dayjs";
 import { formatMonthDay } from "@/lib/format";
 
 import { AdminLoadError } from "../../../../_components/AdminLoadError/AdminLoadError";
 import { AdminPageHeader } from "../../../../_components/AdminPageHeader/AdminPageHeader";
-import { useAdminEventsQuery } from "../../../_lib/queries";
-import { useEventLogQuery } from "../../_hooks/useEventLogQuery";
 import { EVENT_SOURCES, type EventLogItem, formatPropertySummary } from "../../_lib/event-log";
+import { type EventLogContainerOptions, useEventLogContainer } from "./hook";
 
-import styles from "./EventLogContainer.module.css";
-
-type EventLogContainerProps = {
-  /** 이벤트 목록(최근 순). 없으면 불러오는 중. 마크업 확인용 값은 미리보기(app/dev)에서만 넘긴다 */
-  events?: EventLogItem[];
-  /** 불러오기 실패(a0-불러오기 실패와 같은 방식) */
-  hasError?: boolean;
-  /** 처음 검색어(이벤트 이름) */
-  initialEventName?: string;
-};
+import styles from "./eventLogContainer.module.css";
 
 /**
  * a6 이벤트 로그. 쌓인 원본 이벤트를 이벤트 이름·회원 번호·발생 위치로 찾고, 줄을 누르면 오른쪽에 자세히 보인다.
  * 상태: 목록(a6-이벤트 로그) / 검색 결과 없음(a6-이벤트 로그-검색 결과 없음) / 불러오는 중(피그마 없음) / 불러오기 실패.
  * 검색·칩 값은 주소에 두고 API 64 조회 조건으로 쓴다. 한 번에 20건이고, 다음 페이지는 "더 보기"로 이어 받는다.
  */
-export function EventLogContainer({
-  events,
-  hasError = false,
-  initialEventName = "",
-}: EventLogContainerProps) {
-  // 검색 조건은 주소에 두고(새로고침·주소 공유해도 유지), 고른 줄만 화면 상태로 둔다
+export function EventLogContainer(options: EventLogContainerOptions) {
   const {
     eventName,
     userId,
@@ -49,23 +31,15 @@ export function EventLogContainer({
     setUserId,
     toggleSource,
     setExcludeSeed,
-  } = useEventLogQuery(initialEventName);
-  const debouncedEventName = useDebounce(eventName);
-  const debouncedUserId = useDebounce(userId);
-  const remote = useAdminEventsQuery({
-    name: debouncedEventName,
-    userId: debouncedUserId,
-    sources,
-    excludeSeed,
-    enabled: events === undefined && !hasError,
-  });
-  const rows =
-    events ?? (sources.length === 0 ? [] : remote.data?.pages.flatMap((page) => page.items));
-  const failed = hasError || (sources.length > 0 && remote.isError);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-
-  // 고른 줄이 없으면 맨 위(가장 최근) 이벤트를 자세히 보인다
-  const selected = rows?.find((item) => item.id === selectedId) ?? rows?.[0];
+    rows,
+    failed,
+    retry,
+    selected,
+    setSelectedId,
+    hasMore,
+    isLoadingMore,
+    loadMore,
+  } = useEventLogContainer(options);
 
   return (
     <>
@@ -107,7 +81,7 @@ export function EventLogContainer({
       </div>
 
       {failed ? (
-        <AdminLoadError title="이벤트를 불러오지 못했어요" onRetry={() => void remote.refetch()} />
+        <AdminLoadError title="이벤트를 불러오지 못했어요" onRetry={retry} />
       ) : !rows ? (
         <EventTableSkeleton />
       ) : rows.length === 0 ? (
@@ -124,9 +98,9 @@ export function EventLogContainer({
             events={rows}
             selectedId={selected?.id}
             onSelect={setSelectedId}
-            hasMore={events === undefined && remote.hasNextPage}
-            isLoadingMore={remote.isFetchingNextPage}
-            onLoadMore={() => void remote.fetchNextPage()}
+            hasMore={hasMore}
+            isLoadingMore={isLoadingMore}
+            onLoadMore={loadMore}
           />
           {selected && <EventDetail event={selected} />}
         </div>

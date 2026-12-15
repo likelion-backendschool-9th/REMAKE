@@ -7,7 +7,7 @@ import type { GlassEffect } from "@/lib/liquid-glass";
 
 import { STATUS_LABEL, STATUS_ORDER } from "../../_lib/fridge";
 
-import styles from "./ExpirySummary.module.css";
+import styles from "./expirySummary.module.css";
 
 type ExpirySummaryProps = {
   counts: Record<ExpiryStatus, number>;

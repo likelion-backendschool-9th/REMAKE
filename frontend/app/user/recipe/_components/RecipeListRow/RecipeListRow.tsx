@@ -10,7 +10,7 @@ import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 
 import { IngredientSummary } from "../IngredientSummary/IngredientSummary";
 
-import styles from "./RecipeListRow.module.css";
+import styles from "./recipeListRow.module.css";
 
 type RecipeListRowProps = {
   href: string;

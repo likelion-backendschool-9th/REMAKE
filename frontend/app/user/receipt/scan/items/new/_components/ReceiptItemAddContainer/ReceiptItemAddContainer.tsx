@@ -1,8 +1,5 @@
 "use client";
 
-import { useContext, useState } from "react";
-import { useRouter } from "next/navigation";
-
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
 import {
@@ -11,21 +8,15 @@ import {
   type IngredientSheet,
 } from "@/components/IngredientForm/IngredientForm";
 import { SubHeader } from "@/components/SubHeader/SubHeader";
-import { EMPTY_DRAFT, type IngredientDraft, isDraftComplete } from "@/lib/ingredient-form";
-import { replaceBack } from "@/lib/nav-transition";
-import { useIngredientImageResolver, useIngredientUnitResolver } from "@/lib/queries/ingredients";
 
-import { draftToScanItem, RECEIPT_TEXT_SHEET_COPY, SCAN_RESULT_PATH } from "../../../../_lib/scan";
-import { ReceiptScanContext } from "../../../../_lib/scan-state";
+import { RECEIPT_TEXT_SHEET_COPY } from "../../../../_lib/scan";
+import { type ReceiptItemAddOptions, useReceiptItemAddContainer } from "./hook";
 
-import styles from "./ReceiptItemAddContainer.module.css";
+import styles from "./receiptItemAddContainer.module.css";
 
-type ReceiptItemAddContainerProps = {
+type ReceiptItemAddContainerProps = ReceiptItemAddOptions & {
   /** 불러오는 중(OCR 결과 화면 상태를 아직 못 읽음). 미리보기용 */
   isLoading?: boolean;
-  live?: boolean;
-  /** 처음 값. 미리보기용, 기본 빈 값(피그마 p3.3.2-재료 추가) */
-  initialDraft?: IngredientDraft;
   /** 처음부터 열어 둘 값 시트. 미리보기용 */
   initialSheet?: IngredientSheet | null;
 };
@@ -38,29 +29,11 @@ type ReceiptItemAddContainerProps = {
  */
 export function ReceiptItemAddContainer({
   isLoading = false,
-  live = false,
-  initialDraft = EMPTY_DRAFT,
   initialSheet = null,
+  ...options
 }: ReceiptItemAddContainerProps) {
-  const router = useRouter();
-  const context = useContext(ReceiptScanContext);
-  const resolveUnit = useIngredientUnitResolver();
-  const resolveImage = useIngredientImageResolver();
-  const [draft, setDraft] = useState(initialDraft);
-  const [isSaving, setIsSaving] = useState(false);
-
-  const handleSubmit = async () => {
-    const item = draftToScanItem(draft);
-    if (!item) return;
-    if (live) {
-      // 그림을 받는 동안 다시 눌러 같은 품목이 두 번 더해지지 않게 버튼을 끈다
-      setIsSaving(true);
-      // 재료명이 사전과 정확히 같으면 그 재료 그림(API 14, 단위와 같은 캐시). 없으면 카테고리 그림
-      const imageUrl = await resolveImage(item.name, item.categoryCode);
-      context?.addItem({ ...item, imageUrl });
-    }
-    replaceBack(router, SCAN_RESULT_PATH);
-  };
+  const { draft, setDraft, canSubmit, handleSubmit, resolveUnit, showError } =
+    useReceiptItemAddContainer(options);
 
   return (
     <>
@@ -72,8 +45,8 @@ export function ReceiptItemAddContainer({
           <IngredientForm
             draft={draft}
             onChange={setDraft}
-            resolveUnit={live ? resolveUnit : undefined}
-            onUnitError={context?.showError}
+            resolveUnit={resolveUnit}
+            onUnitError={showError}
             textSheetCopy={RECEIPT_TEXT_SHEET_COPY}
             initialSheet={initialSheet}
             receiptAmountSheet
@@ -82,7 +55,7 @@ export function ReceiptItemAddContainer({
         )}
       </main>
       <BottomBar>
-        <Button disabled={isLoading || isSaving || !isDraftComplete(draft)} onClick={handleSubmit}>
+        <Button disabled={isLoading || !canSubmit} onClick={handleSubmit}>
           재료 추가
         </Button>
       </BottomBar>

@@ -2,9 +2,9 @@
 // 흐름: 로그인 버튼 → 제공자 인증 화면(authorize) → /public/auth/callback/{provider}?code=&state= → API 1 → 온보딩·냉장고·원래 화면.
 // 네이버 재인증으로 계정을 삭제할 때(#98)도 같은 주소로 돌아온다. 남겨 둔 목적이 account-deletion이면 API 10으로 삭제한다.
 // 토큰은 서버가 HttpOnly 쿠키로 심고 화면은 저장하지 않는다(domain-rules 1).
-// 인증 시작·돌아오는 주소·인증 중 기억할 값은 lib/auth/oauth.ts가 맡는다(설정 화면과 함께 쓴다).
+// 인증 시작·돌아오는 주소·인증 중 기억할 값은 app/_lib/auth/oauth.ts가 맡는다(설정 화면과 함께 쓴다).
 
-import { api, unwrap } from "@/lib/api/client";
+import { api, unwrap } from "@/api/client";
 import { deleteAccount } from "@/lib/auth/account-deletion";
 import { HOME_PATH, LOGIN_PATH, ONBOARDING_PATH } from "@/lib/auth/login-redirect";
 import {

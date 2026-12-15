@@ -41,7 +41,7 @@ remake/
 
 패키지 안은 헥사고날 구조(`domain`, `application/port`, `application/service`, `adapter`)입니다. 다른 기능의 데이터는 그 기능의 UseCase로만 가져옵니다. 자세한 건 [`../backend-convention.md`](../backend-convention.md).
 
-**프론트**는 라우트 폴더에 그 라우트만 쓰는 코드를 모으고(`_components/`, `_hooks/`, `_lib/`), 여러 라우트가 쓰는 코드만 `components/`, `hooks/`, `lib/`로 올립니다. 주소는 `/{역할자}/{기능}/{자원}`입니다. 자세한 건 [`../frontend-blueprint.md`](../frontend-blueprint.md) §3.
+**프론트**는 라우트 폴더에 그 라우트만 쓰는 코드를 모으고(`_components/`, `_hooks/`, `_api/`, `_lib/`), 여러 라우트가 쓰는 코드만 `app/_components/`, `app/_hooks/`, `app/_api/`, `app/_lib/`로 올립니다. 컴포넌트 폴더에는 `<이름>.tsx`(JSX), `hook.ts`(React 훅을 쓰는 로직), `api.ts`(그 컴포넌트의 요청 함수), `<이름>.module.css`(첫 글자 소문자)를 둡니다. 주소는 `/{역할자}/{기능}/{자원}`입니다. 자세한 건 [`../frontend-blueprint.md`](../frontend-blueprint.md) §3.
 
 ## 4. API 공통 규칙
 
@@ -71,7 +71,7 @@ API 전체(1~60, 어드민 61~71, 버린 식재료 72)는 영문 요약 [`docs/a
 
 백엔드: `BusinessException(ErrorCode)` 하나를 던지고 `@RestControllerAdvice`가 변환합니다. 스택 트레이스·SQL·외부 서비스 에러 문구는 응답에 넣지 않습니다. 요청마다 `traceId`를 만들어 로그(MDC)에 같이 남깁니다. 실패와 롤백은 횟수를 차감하지 않습니다. 데이터가 없는 조회는 에러가 아니라 200과 빈 값입니다.
 
-프론트: 에러 코드별 화면 처리를 `lib/api`의 매핑표 한 곳에서 정합니다. 입력 오류는 입력칸 아래 빨간 글자, 따로 화면이 없는 오류는 공통 토스트(디자인 시스템 `토스트` 컴포넌트, 종류는 기본·성공·오류로 확정), 화면이 있는 오류는 OCR 실패·생성 실패 화면, 식단표 겹침 모달, 레시피 횟수 소진 화면입니다(식단표 횟수 소진은 달력 시트의 안내와 스낵바, #326). 모르는 코드는 `INTERNAL_ERROR`로 처리하고 `traceId`는 문의용으로만 보관합니다.
+프론트: 에러 코드별 화면 처리를 `app/_api`의 매핑표 한 곳에서 정합니다. 입력 오류는 입력칸 아래 빨간 글자, 따로 화면이 없는 오류는 공통 토스트(디자인 시스템 `토스트` 컴포넌트, 종류는 기본·성공·오류로 확정), 화면이 있는 오류는 OCR 실패·생성 실패 화면, 식단표 겹침 모달, 레시피 횟수 소진 화면입니다(식단표 횟수 소진은 달력 시트의 안내와 스낵바, #326). 모르는 코드는 `INTERNAL_ERROR`로 처리하고 `traceId`는 문의용으로만 보관합니다.
 
 ## 6. 정책에서 온 공통 제약
 

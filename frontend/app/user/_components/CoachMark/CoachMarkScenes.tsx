@@ -15,7 +15,7 @@ import { cx } from "@/lib/cx";
 import { type CategoryCode, getIngredientImage } from "@/lib/ingredients";
 import { MAIN_TABS, NOTIFICATIONS_HREF, SETTINGS_HREF } from "@/lib/navigation";
 
-import styles from "./CoachMarkScenes.module.css";
+import styles from "./coachMarkScenes.module.css";
 
 export type CoachMarkSceneName = "fridge" | "receipt" | "recipe";
 

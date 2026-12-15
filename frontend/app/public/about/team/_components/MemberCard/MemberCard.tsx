@@ -4,7 +4,7 @@ import { Badge } from "@/components/Badge/Badge";
 
 import type { TeamMember } from "../../_lib/team";
 
-import styles from "./MemberCard.module.css";
+import styles from "./memberCard.module.css";
 
 /**
  * 피그마 팀원 카드(6602:7236). 이름 두 글자 원, 이름·GitHub 아이디, 역할 배지(파랑=맡은 역할, 회색=분야), 오른쪽 화살표.

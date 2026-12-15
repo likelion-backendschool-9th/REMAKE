@@ -1,11 +1,11 @@
 // 영수증 목록(p3)·상세(p3.2) 값. 모양은 API 22(GET /user/receipts?month=)·23 응답을 따랐다.
 // 월 합계·평균 차이·주차 묶음은 서버가 계산한 값을 그대로 쓴다(화면에서 다시 계산하지 않음).
 
+import type { MonthlyReceiptsData, ReceiptDetailData } from "@/api/receipts";
 import { dayjs } from "@/lib/dayjs";
 import { env } from "@/lib/env";
 import { formatNumber } from "@/lib/format";
 import type { CategoryCode, FridgeUnit, StorageCode } from "@/lib/ingredients";
-import type { MonthlyReceiptsData, ReceiptDetailData } from "@/lib/queries/receipts";
 
 export type ReceiptRow = {
   id: number;

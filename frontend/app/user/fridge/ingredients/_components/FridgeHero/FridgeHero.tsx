@@ -9,7 +9,7 @@ import { TRANSITION_FORWARD } from "@/lib/nav-transition";
 
 import { ExpirySummary } from "../ExpirySummary/ExpirySummary";
 
-import styles from "./FridgeHero.module.css";
+import styles from "./fridgeHero.module.css";
 
 type FridgeHeroProps = {
   total: number;

@@ -8,7 +8,7 @@ import { replaceBack } from "@/lib/nav-transition";
 
 import { useScanCapture } from "../../_lib/capture";
 
-import styles from "./ReceiptScanContainer.module.css";
+import styles from "./receiptScanContainer.module.css";
 
 /** 기본 카메라는 기기가 제공한다. 사진 확인 단계를 거치지 않고 결과의 스켈레톤으로 이동한다. */
 export function ReceiptScanContainer() {

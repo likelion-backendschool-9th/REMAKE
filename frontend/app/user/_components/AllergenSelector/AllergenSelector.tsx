@@ -5,7 +5,7 @@ import { ForbiddenCircleIcon } from "@solar-icons/react/linear";
 import { Chip } from "@/components/Chip/Chip";
 import { type AllergenCode, ALLERGENS } from "@/lib/allergens";
 
-import styles from "./AllergenSelector.module.css";
+import styles from "./allergenSelector.module.css";
 
 type AllergenSelectorProps = {
   selected: ReadonlySet<AllergenCode>;

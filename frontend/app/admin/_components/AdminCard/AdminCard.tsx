@@ -2,7 +2,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 
 import { cx } from "@/lib/cx";
 
-import styles from "./AdminCard.module.css";
+import styles from "./adminCard.module.css";
 
 type AdminCardProps = {
   /** 카드 제목(Remake/subheader). 있으면 카드 맨 위 왼쪽에 둔다 */

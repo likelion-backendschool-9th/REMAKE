@@ -13,6 +13,9 @@ export type CurrentSanction = Pick<UserSanction, "type"> & { level?: number; end
 
 export type UserQuota = { todayRemaining: number; rewardRemaining: number; blocked: boolean };
 
+/** 생성 횟수 조정 값. delta가 양수면 늘리고 음수면 줄인다. 사유는 조정 이력에 남는다 */
+export type QuotaAdjustment = { delta: number; reason: string };
+
 /**
  * 마크업용 표시 모델. 목록 행은 목록 응답으로 만들고, 선택한 회원은 상세 응답(quota·sanctions)을 합쳐 채운다.
  * quota·sanctions는 상세를 받기 전에는 없다.

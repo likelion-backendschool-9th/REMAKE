@@ -1,6 +1,6 @@
 // 영수증 판매처(마트) 배지 데이터. code는 백엔드 store_code와 같다.
 // 판매처 문자열 매칭(include/exclude)은 백엔드가 하므로 여기에는 두지 않는다.
-// bg/fg는 StoreBadge.module.css의 data-store 색과 같은 값으로 유지한다(확인용 화면에서 비교).
+// bg/fg는 storeBadge.module.css의 data-store 색과 같은 값으로 유지한다(확인용 화면에서 비교).
 // 색은 피그마 기준. fg #111827은 토큰 --text-header, #F8F9F6은 --text-white와 같다.
 // label은 피그마 "브랜드 로고" 프레임(node 5687:2589)의 약어. ETC는 피그마에 없어 임시 약어.
 

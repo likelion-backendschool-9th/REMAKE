@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId } from "react";
 
 import { BottomBar } from "@/components/BottomBar/BottomBar";
 import { Button } from "@/components/Button/Button";
@@ -12,8 +12,9 @@ import { IngredientRow } from "@/components/IngredientRow/IngredientRow";
 import { formatAmount, getIngredientImage, getStorage } from "@/lib/ingredients";
 
 import { isPickableIngredient, type PickableIngredient } from "../../_lib/custom-recipe";
+import { useIngredientPicker } from "./hook";
 
-import styles from "./IngredientPickerDrawer.module.css";
+import styles from "./ingredientPickerDrawer.module.css";
 
 type IngredientPickerDrawerProps = {
   isOpen: boolean;
@@ -53,23 +54,8 @@ function PickerBody({
   onConfirm,
 }: Pick<IngredientPickerDrawerProps, "ingredients" | "defaultIds" | "onConfirm">) {
   const selectAllId = useId();
-  const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set(defaultIds));
-  // 만료 재료와 비조리 음료·간식은 레시피 재료로 고를 수 없다. 열 때 넘어온 기본 선택에 섞여 있어도 뺀다
-  const pickable = ingredients.filter(isPickableIngredient);
-  const pickableIds = new Set(pickable.map((item) => item.id));
-  const selectedPickable = pickable.filter((item) => selected.has(item.id));
-  const isAllSelected = pickable.length > 0 && selectedPickable.length === pickable.length;
-
-  const toggleAll = () =>
-    setSelected(isAllSelected ? new Set() : new Set(pickable.map((item) => item.id)));
-
-  const toggle = (id: number) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const { pickableCount, selectedIds, isAllSelected, isChecked, toggleAll, toggle } =
+    useIngredientPicker({ ingredients, defaultIds });
 
   return (
     <>
@@ -83,9 +69,9 @@ function PickerBody({
               id={selectAllId}
               checked={isAllSelected}
               onChange={toggleAll}
-              disabled={pickable.length === 0}
+              disabled={pickableCount === 0}
             />
-            전체 선택({pickable.length}개)
+            전체 선택({pickableCount}개)
           </label>
           <ul className={styles.list}>
             {ingredients.map((ingredient) => {
@@ -99,7 +85,7 @@ function PickerBody({
                 <li key={ingredient.id}>
                   <label className={styles.row} data-disabled={disabled ? "true" : undefined}>
                     <Checkbox
-                      checked={selected.has(ingredient.id) && pickableIds.has(ingredient.id)}
+                      checked={isChecked(ingredient.id)}
                       onChange={() => toggle(ingredient.id)}
                       disabled={disabled}
                       aria-label={ingredient.name}
@@ -123,11 +109,8 @@ function PickerBody({
       )}
 
       <BottomBar>
-        <Button
-          disabled={selectedPickable.length === 0}
-          onClick={() => onConfirm(selectedPickable.map((item) => item.id))}
-        >
-          {selectedPickable.length === 0 ? "선택" : `${selectedPickable.length}개의 재료 선택`}
+        <Button disabled={selectedIds.length === 0} onClick={() => onConfirm(selectedIds)}>
+          {selectedIds.length === 0 ? "선택" : `${selectedIds.length}개의 재료 선택`}
         </Button>
       </BottomBar>
     </>

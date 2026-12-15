@@ -1,7 +1,7 @@
 // 계정 화면(p1.3, 예전 이름 설정) 값. 모양은 API 5(GET /user/profile) 응답에서 화면이 쓰는 것만 따랐다.
 // 알림 받기(notificationEnabled)는 피그마 12/8에서 빠졌다. 식단표 결과를 알림으로 받아야 해서 모든 회원이 알림을 받고, 서버도 설정을 없앤다(PR #702 리뷰).
 
-import type { UserProfileData } from "@/lib/queries/profile";
+import type { UserProfileData } from "@/api/profile";
 
 export type Provider = UserProfileData["provider"];
 

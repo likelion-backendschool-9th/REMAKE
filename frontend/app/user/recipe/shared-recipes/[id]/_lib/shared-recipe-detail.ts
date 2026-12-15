@@ -1,8 +1,8 @@
 // 공유 레시피 상세(p4.1.4.1) 값. 모양은 API 52(GET /user/shared-recipes/{id}) 응답을 따랐다.
 // 완전 익명이라 작성자 정보는 없다(domain-rules 7). 서버 응답은 toSharedRecipeDetail로 화면 값에 맞춘다.
 
+import type { SharedRecipeData } from "@/api/shared-recipes";
 import { env } from "@/lib/env";
-import type { SharedRecipeData } from "@/lib/queries/shared-recipes";
 
 import { type RecipeContent, SAMPLE_RECIPE_CONTENT } from "../../../_lib/recipe";
 

@@ -1,9 +1,9 @@
 // 영수증 스캔 결과(p3.3) 값. 모양은 API 20(POST /user/receipts/scan) 응답을 따랐다.
 // OCR 결과는 저장하지 않는다. 등록(API 21) 전까지 화면 상태로만 들고 있고, 품목 수정(p3.3.1)·추가(p3.3.2)도 이 상태를 고친다.
 
+import type { components } from "@/api/schema";
 import type { ExpiryStatus } from "@/components/ExpiryLabel/ExpiryLabel";
 import type { TextSheetCopyByKind } from "@/components/IngredientTextSheet/IngredientTextSheet";
-import type { components } from "@/lib/api/schema";
 import { dayjs, isDateOnly } from "@/lib/dayjs";
 import type { IngredientDetail, IngredientDraft, UnitSource } from "@/lib/ingredient-form";
 import type { CategoryCode, FridgeUnit, StorageCode } from "@/lib/ingredients";

@@ -1,6 +1,6 @@
 // 내 레시피 상세(p4.1.1) 값. API 30(GET /user/recipes/{id}) 응답을 화면 값으로 바꾼다.
 
-import type { RecipeDetailData } from "@/lib/queries/recipes";
+import type { RecipeDetailData } from "@/api/recipes";
 
 import { type RecipeContent, SAMPLE_RECIPE_CONTENT } from "../../../_lib/recipe";
 

@@ -1,6 +1,6 @@
 # 결제 약관
 
-> 서비스 화면(구독 관리 p1.3.4-구독하기의 "결제 약관 동의 · 자세히 보기" 약관 드로워)에 보이는 원문입니다. 이 문서를 바꾸면 `frontend/lib/legal/payment-terms.ts`도 같이 바꿉니다. 영문본: [`../agent/payment-terms.md`](../agent/payment-terms.md)
+> 서비스 화면(구독 관리 p1.3.4-구독하기의 "결제 약관 동의 · 자세히 보기" 약관 드로워)에 보이는 원문입니다. 이 문서를 바꾸면 `frontend/app/_lib/legal/payment-terms.ts`도 같이 바꿉니다. 영문본: [`../agent/payment-terms.md`](../agent/payment-terms.md)
 
 이 약관은 이준호(이하 "운영자")가 제공하는 Remake의 프리미엄 구독 결제·해지·환불을 정합니다. 여기에 없는 내용은 Remake 서비스 이용약관을 따릅니다.
 

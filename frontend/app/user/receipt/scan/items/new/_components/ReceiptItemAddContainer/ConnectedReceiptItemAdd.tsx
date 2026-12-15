@@ -1,6 +1,6 @@
 "use client";
 
-import { useReceiptItemRoute } from "../../../../_components/ReceiptItemRoute/ReceiptItemRoute";
+import { useReceiptItemRoute } from "../../../../_hooks/useReceiptItemRoute";
 import { ReceiptItemAddContainer } from "./ReceiptItemAddContainer";
 
 export function ConnectedReceiptItemAdd() {
