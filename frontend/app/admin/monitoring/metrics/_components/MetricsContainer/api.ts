@@ -137,6 +137,21 @@ const TABLE_COPY: Record<
 /** 오류 탭 "오류 노출률" 카드 보조 글(피그마). 목표가 없어 기본 글은 "추세"뿐이다 */
 const ERROR_EXPOSURE_CAPTION = "error_shown ÷ screen_viewed · 낮을수록 좋음";
 
+/**
+ * 표 "종류" 칸(kind) 코드 → 피그마 문구. AI 탭(a3-기능별 지표)과 비용 탭(a3-기능별 지표-비용)이
+ * 같은 코드를 다르게 부른다. 여기 없는 코드는 서버 값 그대로 보인다
+ */
+const KIND_LABELS: Partial<Record<MetricsTab, Record<string, string>>> = {
+  ai: { recipe: "레시피", meal_plan: "식단표", slot_replace: "식단 교체", ocr: "영수증 OCR" },
+  cost: {
+    recipe: "레시피 생성",
+    regeneration: "레시피 다시 받기",
+    meal_plan: "식단표 생성",
+    slot_replace: "식단 교체",
+    ocr: "영수증 OCR",
+  },
+};
+
 const RATE_KEYS = new Set(["ratio", "rate", "successRate", "d1", "d7", "d14", "exposureRate"]);
 
 /** 기능별 지표 탭 하나(API 62): 지표 카드·표·일별 막대 */
@@ -158,7 +173,10 @@ function toMetrics(tab: MetricsTab, data: MetricsResponse): MetricsTabData {
   const { cards, tables } =
     tab === "error"
       ? toErrorCardsAndTables(data)
-      : { cards: data.cards.map(toMetricCard), tables: data.tables.map(toTable) };
+      : {
+          cards: data.cards.map(toMetricCard),
+          tables: data.tables.map((table) => toTable(table, KIND_LABELS[tab])),
+        };
   return {
     cards,
     tables,
@@ -191,7 +209,9 @@ function toErrorCardsAndTables(data: MetricsResponse): Pick<MetricsTabData, "car
       toFrequentCard("가장 많은 오류", frequent?.errorCode, frequent?.errorCount),
       toFrequentCard("오류가 가장 많은 화면", frequent?.screenName, frequent?.screenCount),
     ],
-    tables: data.tables.filter((table) => table.key !== "mostFrequent").map(toTable),
+    tables: data.tables
+      .filter((table) => table.key !== "mostFrequent")
+      .map((table) => toTable(table)),
   };
 }
 
@@ -224,7 +244,10 @@ function toMetricCard(card: MetricCardResponse): MetricCardData {
   };
 }
 
-function toTable(table: MetricsResponse["tables"][number]): MetricTableData {
+function toTable(
+  table: MetricsResponse["tables"][number],
+  kindLabels: Record<string, string> = {},
+): MetricTableData {
   const copy = TABLE_COPY[table.key] ?? {
     title: table.key,
     columns: Object.keys(table.rows[0] ?? {}).map((key) => ({ key, label: key })),
@@ -242,7 +265,10 @@ function toTable(table: MetricsResponse["tables"][number]): MetricTableData {
       const cells: MetricTableData["rows"][number] = {};
       for (const column of copy.columns) {
         if (!(column.key in row)) continue;
-        cells[column.key] = formatCell(column.key, row[column.key]);
+        const value = row[column.key];
+        const kindLabel =
+          column.key === "kind" && typeof value === "string" ? kindLabels[value] : undefined;
+        cells[column.key] = kindLabel ?? formatCell(column.key, value);
       }
       return cells;
     }),
