@@ -82,7 +82,8 @@ function LiveRankingContainer() {
             </TextButton>
           </div>
         ) : (
-          <LoadMore query={rankingQuery} automatic={false} />
+          // 목록 끝이 화면에 가까워지면 다음 10개를 받는다(무한 스크롤, 2026-12-15 사용자 결정)
+          <LoadMore query={rankingQuery} />
         ))
       }
     />
