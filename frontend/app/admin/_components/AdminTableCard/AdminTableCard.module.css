@@ -75,6 +75,18 @@
   text-align: right;
 }
 
+/* 칸 글: 칸 폭보다 길면 한 줄에서 "…"로 잘라 옆 칸과 겹치지 않게 한다(error_code 같은 긴 글). 배지는 줄지 않는다 */
+.text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell > :not(.text) {
+  flex: none;
+}
+
 .head .cell {
   min-height: 1.0625rem;
   color: var(--color-text-sub);

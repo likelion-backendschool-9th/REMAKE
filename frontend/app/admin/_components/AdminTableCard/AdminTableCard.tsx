@@ -67,7 +67,7 @@ export function AdminTableCard({
               data-align={column.align}
               role="columnheader"
             >
-              {column.label}
+              <span className={styles.text}>{column.label}</span>
             </span>
           ))}
         </div>
@@ -84,11 +84,14 @@ export function AdminTableCard({
   );
 }
 
+/** 글이 칸보다 길면 "…"로 자른다. 글 칸(왼쪽 맞춤)은 마우스를 올리면 전체 글을 보인다(숫자 칸은 잘리지 않는다) */
 function TableCell({ cell, align }: { cell: AdminTableCell; align: AdminTableColumn["align"] }) {
   const { text, badge } = typeof cell === "string" ? { text: cell, badge: undefined } : cell;
   return (
     <span className={styles.cell} data-align={align} role="cell">
-      {text}
+      <span className={styles.text} title={align === "right" ? undefined : text}>
+        {text}
+      </span>
       {badge && <Badge tone={badge.tone}>{badge.label}</Badge>}
     </span>
   );

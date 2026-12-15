@@ -9,6 +9,11 @@ function daily(values: number[]) {
   return values.map((value, index) => ({ label: DAYS[index], value }));
 }
 
+/** 오류 탭 "error_code별 노출" 한 줄 */
+function row(errorCode: string, screenName: string, errorCount: string, exposureRate: string) {
+  return { errorCode, screenName, errorCount, exposureRate };
+}
+
 export const SAMPLE_METRICS: Record<MetricsTab, MetricsTabData> = {
   registration: {
     cards: [
@@ -429,34 +434,36 @@ export const SAMPLE_METRICS: Record<MetricsTab, MetricsTabData> = {
         code: "M20",
         name: "가장 많은 오류",
         value: "OCR_UPSTREAM_ERROR",
-        caption: "이번 주 52건",
+        caption: "52건",
         status: "trend",
       },
       {
         code: "M20",
         name: "오류가 가장 많은 화면",
         value: "receipt_loading",
-        caption: "이번 주 81건",
+        caption: "81건",
         status: "trend",
       },
     ],
     tables: [
       {
-        key: "error-code",
+        // 서버 byErrorAndScreen 표를 바꾼 모양(app/admin/monitoring/_lib/queries.ts). 노출률 = 건수 ÷ 그 화면 조회
+        key: "byErrorAndScreen",
         title: "error_code별 노출",
         meta: "error_shown",
         columns: [
           { key: "errorCode", label: "error_code" },
-          { key: "screen", label: "화면", width: "8.75rem" },
-          { key: "count", label: "건수", align: "right", width: "3.75rem" },
+          { key: "screenName", label: "화면", width: "8.75rem" },
+          { key: "errorCount", label: "건수", align: "right", width: "3.75rem" },
+          { key: "exposureRate", label: "노출률", align: "right", width: "3.75rem" },
         ],
         rows: [
-          { errorCode: "OCR_UPSTREAM_ERROR", screen: "receipt_loading", count: "52" },
-          { errorCode: "RECEIPT_NOT_RECOGNIZED", screen: "receipt_loading", count: "29" },
-          { errorCode: "NO_INGREDIENTS", screen: "recipe_loading", count: "24" },
-          { errorCode: "REPORT_ALREADY_EXISTS", screen: "shared_detail", count: "11" },
-          { errorCode: "INSUFFICIENT_QUANTITY", screen: "fridge", count: "9" },
-          { errorCode: "RATE_LIMITED", screen: "recipe_loading", count: "6" },
+          row("OCR_UPSTREAM_ERROR", "receipt_loading", "52", "3.2%"),
+          row("RECEIPT_NOT_RECOGNIZED", "receipt_loading", "29", "1.8%"),
+          row("NO_INGREDIENTS", "recipe_loading", "24", "2%"),
+          row("REPORT_ALREADY_EXISTS", "shared_detail", "11", "1.2%"),
+          row("INSUFFICIENT_QUANTITY", "fridge", "9", "0.2%"),
+          row("RATE_LIMITED", "recipe_loading", "6", "0.5%"),
         ],
       },
     ],

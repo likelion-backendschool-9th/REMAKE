@@ -3,7 +3,8 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api/client";
-import { formatMonthDay, formatNumber } from "@/lib/format";
+import { dayjs } from "@/lib/dayjs";
+import { formatNumber } from "@/lib/format";
 
 import type { MetricsTab } from "../../_lib/admin-menu";
 import type { AdminPeriod } from "../../_lib/period";
@@ -175,28 +176,21 @@ const TABLE_COPY: Record<
       { key: "wau", label: "WAU", align: "right" },
     ],
   },
-  mostFrequent: {
-    title: "가장 많은 오류",
-    meta: "M20",
-    columns: [
-      { key: "errorCode", label: "error_code" },
-      { key: "errorCount", label: "건수", align: "right" },
-      { key: "screenName", label: "화면" },
-      { key: "screenCount", label: "화면 건수", align: "right" },
-    ],
-  },
+  // 오류 탭 피그마 "error_code별 노출". 노출률 = 오류 건수 ÷ 그 화면 조회(screen_viewed). 화면 조회 수는 보이지 않는다
   byErrorAndScreen: {
-    title: "오류 × 화면",
-    meta: "M20",
+    title: "error_code별 노출",
+    meta: "error_shown",
     columns: [
       { key: "errorCode", label: "error_code" },
-      { key: "screenName", label: "화면" },
-      { key: "errorCount", label: "오류", align: "right" },
-      { key: "screenViewed", label: "화면 조회", align: "right" },
-      { key: "exposureRate", label: "노출률", align: "right" },
+      { key: "screenName", label: "화면", width: "8.75rem" },
+      { key: "errorCount", label: "건수", align: "right", width: "3.75rem" },
+      { key: "exposureRate", label: "노출률", align: "right", width: "3.75rem" },
     ],
   },
 };
+
+/** 오류 탭 "오류 노출률" 카드 보조 글(피그마). 목표가 없어 기본 글은 "추세"뿐이다 */
+const ERROR_EXPOSURE_CAPTION = "error_shown ÷ screen_viewed · 낮을수록 좋음";
 
 const RATE_KEYS = new Set(["ratio", "rate", "successRate", "d1", "d7", "d14", "exposureRate"]);
 
@@ -322,7 +316,7 @@ function toDashboard(data: DashboardResponse): DashboardData {
       value: percentPoints(data.northStar.rate),
       deltaPoint: percentPoints(data.northStar.diffFromLastWeek),
       weekly: data.northStar.weekly.map((week) => ({
-        label: formatMonthDay(week.weekStart),
+        label: chartDay(week.weekStart),
         value: percentPoints(week.rate) ?? 0,
       })),
     },
@@ -347,18 +341,55 @@ function toFunnelStep(step: FunnelStepResponse): FunnelData["core"][number] {
 
 function toMetrics(tab: MetricsTab, data: MetricsResponse): MetricsTabData {
   const daily = DAILY_COPY[tab];
+  const { cards, tables } =
+    tab === "error"
+      ? toErrorCardsAndTables(data)
+      : { cards: data.cards.map(toMetricCard), tables: data.tables.map(toTable) };
   return {
-    cards: data.cards.map(toMetricCard),
-    tables: data.tables.map(toTable),
+    cards,
+    tables,
     daily: {
       title: daily.title,
       meta: daily.meta,
       "aria-label": daily.title,
       items: data.daily.map((point) => ({
-        label: formatMonthDay(point.date),
+        label: chartDay(point.date),
         value: point.value ?? 0,
       })),
     },
+  };
+}
+
+/**
+ * 오류 탭(피그마 a3-기능별 지표-오류): 카드 3장(오류 노출률·가장 많은 오류·오류가 가장 많은 화면) + "error_code별 노출" 표.
+ * 서버는 가장 많은 오류 코드와 가장 많은 화면을 한 줄 표(mostFrequent)로 주므로 카드 둘로 바꾸고,
+ * 오류 × 화면 표(byErrorAndScreen)만 표로 보인다. 표가 하나라 막대 카드가 표 옆에 온다
+ */
+function toErrorCardsAndTables(data: MetricsResponse): Pick<MetricsTabData, "cards" | "tables"> {
+  const exposure = data.cards.map((card) => {
+    const metric = toMetricCard(card);
+    return card.metricId === "M20" ? { ...metric, caption: ERROR_EXPOSURE_CAPTION } : metric;
+  });
+  const frequent = data.tables.find((table) => table.key === "mostFrequent")?.rows[0];
+  return {
+    cards: [
+      ...exposure,
+      toFrequentCard("가장 많은 오류", frequent?.errorCode, frequent?.errorCount),
+      toFrequentCard("오류가 가장 많은 화면", frequent?.screenName, frequent?.screenCount),
+    ],
+    tables: data.tables.filter((table) => table.key !== "mostFrequent").map(toTable),
+  };
+}
+
+/** 가장 많은 오류·화면 카드: 큰 글은 이름, 보조 글은 고른 기간의 건수. 기간에 오류가 없으면 "-"와 배지 없음 */
+function toFrequentCard(name: string, label: unknown, count: unknown): MetricCardData {
+  const value = typeof label === "string" && label !== "" ? label : null;
+  return {
+    code: "M20",
+    name,
+    value,
+    caption: value === null ? "오류 없음" : `${formatCell("errorCount", count)}건`,
+    status: value === null ? null : "trend",
   };
 }
 
@@ -470,6 +501,11 @@ function goalText(metricId: string, name: string, target: Rate): string {
   const percent = Math.round(target * 100);
   const lower = LOWER_IS_BETTER.has(metricId) || name.includes("신고");
   return lower ? `목표 ${percent}% 이하` : `목표 ${percent}% 이상`;
+}
+
+/** 막대 아래 날짜(피그마 a1·a3): "2026-11-18" → "11/18". "11월 18일"은 막대 폭(28~32)보다 길어 옆 날짜와 붙는다 */
+function chartDay(date: string): string {
+  return dayjs(date).format("M/D");
 }
 
 function percentPoints(rate: Rate): number | null {
