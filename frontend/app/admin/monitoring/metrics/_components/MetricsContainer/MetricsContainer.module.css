@@ -29,6 +29,12 @@
   grid-template-columns: minmax(0, 1fr) 25rem;
 }
 
+/* 표 옆 막대 카드는 416까지만 늘어난다. 피그마 탭들은 표 높이가 281~404라 그대로 표와 높이가 같고,
+   실제 표가 길어지면(오류 탭 최대 20줄 등) 막대 카드는 위쪽에 남아 그래프가 화면 아래로 밀리지 않는다 */
+.sideChart {
+  max-height: 26rem;
+}
+
 /* a0-로딩 */
 .skeletonMetric {
   display: flex;
