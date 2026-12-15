@@ -109,11 +109,17 @@
 .table .empty {
   padding: 3.5rem 0;
 }
+/* 회원 상세: 폭 340, 간격 14. 높이는 내용만큼(피그마 hug, 여백은 카드 기본 20/24).
+   목록을 내려도 본문 위 여백(32) 자리에 붙어 있고, 화면보다 길면 상세 안에서 스크롤한다 */
 .detail {
+  position: sticky;
+  top: 2rem;
   flex: none;
   width: 21.25rem;
-  min-height: calc(100dvh - 9.0625rem);
+  max-height: calc(100dvh - 4rem);
   gap: var(--space-14);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   font: var(--font-content);
 }
 .detail h2 {
@@ -199,7 +205,10 @@
   .list {
     flex: none;
   }
+  /* 좁은 화면은 상세가 목록 아래로 내려가므로 붙여 두지 않는다 */
   .detail {
-    min-height: auto;
+    position: static;
+    max-height: none;
+    overflow-y: visible;
   }
 }

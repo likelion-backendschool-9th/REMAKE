@@ -22,7 +22,7 @@
   gap: var(--space-8);
 }
 
-/* 목록(남은 폭) + 상세(320), 간격 16. 상세는 본문 아래까지 늘인다 */
+/* 목록(남은 폭) + 상세(320), 간격 16. 상세는 내용 높이만큼만 차지한다 */
 .content {
   display: flex;
   flex: 1;
@@ -161,16 +161,21 @@
   font: var(--font-assist);
 }
 
-/* 상세: 폭 320, 여백 20/24, 간격 12 */
+/* 상세: 폭 320, 여백 20/24, 간격 12. 높이는 내용만큼(피그마 hug).
+   목록을 내려도 본문 위 여백(32) 자리에 붙어 있고, 화면보다 길면 상세 안에서 스크롤한다 */
 .detail {
   composes: card;
+  position: sticky;
+  top: 2rem;
   display: flex;
   flex: none;
   flex-direction: column;
-  align-self: stretch;
   gap: var(--space-12);
   width: 20rem;
+  max-height: calc(100dvh - 4rem);
   padding: var(--space-20) var(--space-24);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* Remake/subheader·text/strong */
