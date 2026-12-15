@@ -902,6 +902,10 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | `occurred_at` | timestamp |  |  | 아니오 |  | 행동이 일어난 시각 |
 | `created_at` | timestamp |  |  | 아니오 |  | 적재 시각 |
 
+인덱스: 지표 조회용 `(event_name, occurred_at)`·`(user_id, occurred_at)`, 180일 보관 삭제용 `created_at`(`idx_events_created_at`, V54). `created_at`에 BRIN은 쓰지 않습니다. 지운 페이지에 새 행이 다시 들어가 페이지 묶음의 범위가 넓어지고, 하루치를 찾는 데도 테이블 대부분을 읽게 됩니다(100만 행 측정: BRIN 10,880블록·39ms, B-tree 70블록·0.5ms).
+
+저장: 화면은 한 요청에 이벤트를 최대 50개 보냅니다. JPA로 한 행씩 넣지 않고 JDBC 일괄 저장 한 번으로 넣습니다(`EventPersistenceAdapter`, 드라이버 옵션 `reWriteBatchedInserts`). 보관: 매일 3시 30분 작업이 `created_at`이 오늘 0시 기준 180일 전보다 이른 행을 한 번에 10,000행씩 지웁니다([백엔드 컨벤션](backend-convention.md#예약-작업-한국-시간)).
+
 ### 26. `ingredient_catalog` 재료 단위 사전
 
 재료명으로 단위·카테고리·보관 일수를 정하는 내부 기준 데이터. 담당 김재연(2 냉장고). 11/22 결정: PR #140의 재료 사전 테이블을 단위 사전으로만 살림(자동완성 API는 만들지 않음).

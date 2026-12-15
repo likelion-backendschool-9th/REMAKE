@@ -65,6 +65,37 @@ class EventApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	void 최대_묶음_50개를_한_번에_모두_저장한다() throws Exception {
+		Long userId = createUser();
+		// 일괄 INSERT가 여러 행 INSERT(32·16·2행)로 나뉘어도 순서·값이 그대로 들어가는지 본다
+		String events = IntStream.range(0, 50)
+				.mapToObj(i -> """
+						{ "name": "screen_viewed", "screen": "fridge_list", "sessionId": "batch-%d",
+						  "occurredAt": "2026-03-04T10:00:%02d+09:00",
+						  "properties": { "screen_name": "fridge_list", "previous_screen": "home" } }
+						""".formatted(i, i))
+				.collect(Collectors.joining(",", "{\"events\":[", "]}"));
+
+		mockMvc.perform(post("/api/v1/user/events")
+						.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, userId)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(events))
+				.andExpect(status().isAccepted())
+				.andExpect(jsonPath("$.accepted").value(50))
+				.andExpect(jsonPath("$.rejected").value(0));
+
+		assertThat(jdbcTemplate.queryForObject("""
+				SELECT COUNT(*) FROM events
+				WHERE user_id = ? AND properties->>'screen_name' = 'fridge_list' AND properties->>'previous_screen' = 'home'
+				""", Integer.class, userId)).isEqualTo(50);
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(DISTINCT session_id) FROM events", Integer.class))
+				.isEqualTo(50);
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT session_id FROM events WHERE occurred_at = '2026-03-04 10:00:49'", String.class))
+				.isEqualTo("batch-49");
+	}
+
+	@Test
 	void null_속성_이벤트만_거절하고_같은_배치의_정상_이벤트는_저장한다() throws Exception {
 		String body = """
 				{

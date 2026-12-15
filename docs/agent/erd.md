@@ -901,6 +901,10 @@ Raw user behavior events (frontend and server). Names and properties are in `spe
 | `occurred_at` | timestamp |  |  | no |  | Time the action happened |
 | `created_at` | timestamp |  |  | no |  | Stored time |
 
+Indexes: `(event_name, occurred_at)` and `(user_id, occurred_at)` for metrics, and `created_at` (`idx_events_created_at`, V54) for the 180-day retention delete. Do not use BRIN for `created_at`: deleted pages are refilled with new rows, so the page ranges widen and finding one day of rows reads most of the table (1M-row measurement: BRIN 10,880 blocks / 39 ms, B-tree 70 blocks / 0.5 ms).
+
+Writes: the frontend sends up to 50 events per request; save them with one JDBC batch (`EventPersistenceAdapter`, driver option `reWriteBatchedInserts`), not row-by-row JPA inserts. Retention: the daily 03:30 job deletes rows whose `created_at` is before today 00:00 minus 180 days, 10,000 rows per statement ([backend convention](backend-convention.md#scheduled-jobs-korea-time)).
+
 ### 26. `ingredient_catalog` (Ingredient unit dictionary)
 
 Internal reference data that maps an ingredient name to a unit, category and shelf life. Owner 김재연 (2 fridge). 11/22 decision: keep the dictionary table from PR #140 as a unit dictionary only (no autocomplete API).
