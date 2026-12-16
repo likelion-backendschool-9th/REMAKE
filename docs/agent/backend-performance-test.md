@@ -38,7 +38,9 @@ Reproducible backend performance test suite under `backend/perf/`. Combines the 
   - `spike.js`: VU 10 -> 100 -> 150 -> 10 recovery (P2-3, local only).
   - `concurrency.js`: Parallel `consume`, `cook`, and `shared-recipes/save` race tests with post-run quantity check (P2-4, local only).
   - `db-pool.js`: VU 30 general + VU 20 heavy queries against HikariCP max 10 (P2-5 / B9, default `DURATION=30s`, local only).
-  - `events-burst.js`: 100 req/s x 60s (`DURATION=30s` for short checks) to `/api/v1/user/events` (P1-4 / B6, local only).
+  - `events-burst.js`: 100 req/s x 60s (`DURATION=30s` for short checks) to `/api/v1/user/events`, one event per request (P1-4 / B6, local only). Start compose with `PERF_RATE_LIMIT_ENABLED=false`: 100 req/s over 150 users exceeds the events limit of 30 per member per minute.
+  - `events-batch.js`: 50-event batches like the frontend tracker, default 20 req/s x 60s (`RATE`, `DURATION`, `BATCH`). Measures batch insert cost; check that rows for `session_id = 'perf-events-batch-<RUN_ID>'` equal `RATE x seconds x BATCH`. Start compose with `PERF_RATE_LIMIT_ENABLED=false` (local only).
+  - `events-rate-limit.js`: one member sends 120 req/min (`PER_MINUTE`) for 60s. With rate limiting on (default), each 1-minute window accepts 30 (202) and answers the rest `429 RATE_LIMITED` with `Retry-After`. Windows follow the clock minute, so a 60s run usually spans two windows and accepts up to 60 in total; count rows per minute for `session_id = 'perf-events-limit-<RUN_ID>'` (1,500 each, local only).
   - `upload-oom.js`: 30 concurrent 9.6MB JPEG multipart uploads to `/api/v1/user/receipts` (local only).
   - `ocr-scan-oom.js`: 30 concurrent 9.6MB JPEG uploads to `/api/v1/user/receipts/scan` against `perf-mock-gemini` (P1-6 / B8, local only).
   - `ai-recipe-isolation.js`: 15 VU delayed AI recipe generation alongside 20 VU read traffic to verify HikariCP/OSIV isolation (local only).
@@ -63,13 +65,15 @@ powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\issue-tokens.ps1
 docker cp backend/perf/sql/explain_queries.sql remake-perf-postgres:/tmp/explain_queries.sql
 docker exec remake-perf-postgres psql -U remake_perf -d remake_perf -f /tmp/explain_queries.sql
 
-# 5. Run all 10 k6 scenarios (check `docker stats remake-perf-backend` in parallel)
+# 5. Run all 12 k6 scenarios (check `docker stats remake-perf-backend` in parallel)
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script baseline
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script load-peak
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script spike
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script concurrency
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script db-pool
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script events-burst
+powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script events-batch
+powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script events-rate-limit
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script upload-oom
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script ocr-scan-oom
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script ai-recipe-isolation
@@ -82,4 +86,4 @@ docker exec remake-perf-postgres psql -U remake_perf -d remake_perf -c "SELECT s
 docker compose -f backend/perf/docker-compose.perf.yml down -v
 ```
 
-> Note: Initial measurements reported in PR `#526` used `DURATION=30s` for `events-burst` (3,000 reqs) and `db-pool` (2,400 reqs). Running `db-pool` for 60s+ with rate limiting enabled can hit the 120 req/min per-account limit; start compose with `PERF_RATE_LIMIT_ENABLED=false` when measuring raw pool saturation.
+> Note: Initial measurements reported in PR `#526` used `DURATION=30s` for `events-burst` (3,000 reqs) and `db-pool` (2,400 reqs). Running `db-pool` for 60s+ with rate limiting enabled can hit the 120 req/min per-account limit; start compose with `PERF_RATE_LIMIT_ENABLED=false` when measuring raw pool saturation. The same applies to `events-burst` and `events-batch` (events limit: 30 per member per minute); run `events-rate-limit` with rate limiting on.

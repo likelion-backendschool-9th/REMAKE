@@ -1,6 +1,5 @@
 package com.remake.global.security;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -13,6 +12,7 @@ import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.remake.global.web.LoginUserIdArgumentResolver;
@@ -58,7 +58,7 @@ class RateLimitApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	void 로그인_API는_회원당_1분_120회를_넘으면_429이고_이벤트_전송은_세지_않는다() throws Exception {
+	void 로그인_API는_회원당_1분_120회를_넘으면_429이고_이벤트_전송은_일반_한도에_넣지_않는다() throws Exception {
 		Long userId = createUser();
 		for (int i = 0; i < 120; i++) {
 			mockMvc.perform(get("/api/v1/user/usage-quotas").requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, userId))
@@ -67,12 +67,36 @@ class RateLimitApiTest extends IntegrationTestSupport {
 		mockMvc.perform(get("/api/v1/user/usage-quotas").requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, userId))
 				.andExpect(status().isTooManyRequests())
 				.andExpect(header().exists("Retry-After"));
-		mockMvc.perform(post("/api/v1/user/events").requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, userId)
-						.contentType(MediaType.APPLICATION_JSON).content("{\"events\":[]}"))
-				.andExpect(result -> assertThat(result.getResponse().getStatus()).isNotEqualTo(429));
+		// 일반 한도를 다 써도 이벤트 전송은 따로 센다
+		postEvents(userId).andExpect(status().isAccepted());
 		// 다른 회원은 막지 않는다
 		mockMvc.perform(get("/api/v1/user/usage-quotas").requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, createUser()))
 				.andExpect(status().isOk());
+	}
+
+	@Test
+	void 이벤트_전송은_회원당_1분_30회를_넘으면_429이고_화면_API는_막지_않는다() throws Exception {
+		Long userId = createUser();
+		for (int i = 0; i < 30; i++) {
+			postEvents(userId).andExpect(status().isAccepted());
+		}
+		postEvents(userId)
+				.andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("RATE_LIMITED"))
+				.andExpect(header().exists("Retry-After"));
+		// 이벤트 한도와 일반 한도는 따로라 화면 API는 계속 된다
+		mockMvc.perform(get("/api/v1/user/usage-quotas").requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, userId))
+				.andExpect(status().isOk());
+		// 다른 회원의 이벤트 전송은 막지 않는다
+		postEvents(createUser()).andExpect(status().isAccepted());
+		// 1분이 지나면 다시 보낼 수 있다
+		clock.advance(Duration.ofSeconds(60));
+		postEvents(userId).andExpect(status().isAccepted());
+	}
+
+	private ResultActions postEvents(Long userId) throws Exception {
+		return mockMvc.perform(post("/api/v1/user/events").requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, userId)
+				.contentType(MediaType.APPLICATION_JSON).content("{\"events\":[]}"));
 	}
 
 	@Test

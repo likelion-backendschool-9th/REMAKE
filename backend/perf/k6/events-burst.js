@@ -1,7 +1,8 @@
 /**
  * P1-4 (B6): 이벤트 대량 저장 유실 검증 (초당 100건 × 1분 = 6,000건)
  *
- * - /api/v1/user/events 는 RateLimitFilter 제외 경로이며 202 Accepted 를 반환한다.
+ * - /api/v1/user/events 는 202 Accepted 를 반환한다. 회원당 1분 30회 이벤트 호출 제한이 있어
+ *   150명에게 초당 100건을 나눠 보내면 한도를 넘는다. PERF_RATE_LIMIT_ENABLED=false로 띄운 백엔드에서 실행한다.
  * - 실행 후 DB에서 session_id = 'perf-events-<RUN_ID>' 행 수와 전송 건수를 비교해 유실 0건을 확인한다.
  */
 import http from 'k6/http';

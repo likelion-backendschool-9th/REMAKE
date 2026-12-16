@@ -38,7 +38,9 @@
   - `spike.js`: VU 10 → 100 → 150 → 10 회복 구간 측정 (P2-3, 로컬 전용).
   - `concurrency.js`: 재료 차감(`consume`), 요리 완료(`cook`), 공유 레시피 저장/취소 동시 경합 및 사후 수량 정합성 검증 (P2-4, 로컬 전용).
   - `db-pool.js`: 일반 트래픽 VU 30 + 무거운 집계 조회 VU 20 동시 실행으로 HikariCP(최대 10개) 포화 검증 (P2-5 / B9, 기본 `DURATION=30s`, 로컬 전용).
-  - `events-burst.js`: `/api/v1/user/events` 초당 100건 × 60초(단축 시 `DURATION=30s`) 유실 검증 (P1-4 / B6, 로컬 전용).
+  - `events-burst.js`: `/api/v1/user/events` 초당 100건 × 60초(단축 시 `DURATION=30s`), 요청당 이벤트 1개로 유실 검증 (P1-4 / B6, 로컬 전용). 150명에게 초당 100건을 나눠 보내면 이벤트 호출 제한(회원당 1분 30회)을 넘으므로 `PERF_RATE_LIMIT_ENABLED=false`로 compose를 띄웁니다.
+  - `events-batch.js`: 프론트 트래커처럼 50개 묶음으로 보내 묶음 저장 비용을 잽니다. 기본 초당 20요청 × 60초(`RATE`, `DURATION`, `BATCH`로 변경). `session_id = 'perf-events-batch-<RUN_ID>'` 행 수가 `RATE × 초 × BATCH`와 같은지 확인합니다. `PERF_RATE_LIMIT_ENABLED=false`로 compose를 띄웁니다 (로컬 전용).
+  - `events-rate-limit.js`: 회원 한 명이 1분에 120번(`PER_MINUTE`) 60초 동안 보냅니다. 호출 제한을 켜면(기본) 1분 창마다 30번은 202, 나머지는 `Retry-After`가 붙은 `429 RATE_LIMITED`입니다. 창은 시계의 분 단위라 60초 실행은 보통 두 창에 걸쳐 202가 합쳐 최대 60번입니다. `session_id = 'perf-events-limit-<RUN_ID>'` 행을 분별로 세면 1,500행씩이어야 합니다 (로컬 전용).
   - `upload-oom.js`: 9.6MB 더미 JPEG 30건 동시 영수증 등록(`/api/v1/user/receipts`) 메모리 검증 (로컬 전용).
   - `ocr-scan-oom.js`: 9.6MB 더미 JPEG 30건 동시 OCR 스캔(`/api/v1/user/receipts/scan`) 2GB OOM 검증 (P1-6 / B8, 로컬 전용).
   - `ai-recipe-isolation.js`: 15 VU AI 레시피 생성 지연 + 20 VU 일반 조회 동시 실행으로 HikariCP/OSIV 격리 검증 (로컬 전용).
@@ -63,13 +65,15 @@ powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\issue-tokens.ps1
 docker cp backend/perf/sql/explain_queries.sql remake-perf-postgres:/tmp/explain_queries.sql
 docker exec remake-perf-postgres psql -U remake_perf -d remake_perf -f /tmp/explain_queries.sql
 
-# 5. k6 시나리오 10종 실행 (별도 터미널에서 `docker stats remake-perf-backend` 병행 관찰)
+# 5. k6 시나리오 12종 실행 (별도 터미널에서 `docker stats remake-perf-backend` 병행 관찰)
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script baseline
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script load-peak
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script spike
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script concurrency
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script db-pool
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script events-burst
+powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script events-batch
+powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script events-rate-limit
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script upload-oom
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script ocr-scan-oom
 powershell -ExecutionPolicy Bypass -File .\backend\perf\scripts\run-k6.ps1 -Script ai-recipe-isolation
@@ -82,4 +86,4 @@ docker exec remake-perf-postgres psql -U remake_perf -d remake_perf -c "SELECT s
 docker compose -f backend/perf/docker-compose.perf.yml down -v
 ```
 
-> 참고: `#526` PR 본문의 초기 측정값 중 `events-burst`는 `DURATION=30s`(3,000건), `db-pool`은 `DURATION=30s`(2,400건) 조건으로 실행한 결과입니다. `db-pool`을 60초 이상 실행할 때는 기본 계정당 분당 120회 Rate Limit에 도달할 수 있으므로, 순수 커넥션 풀 한계만 볼 때는 `PERF_RATE_LIMIT_ENABLED=false`로 compose를 기동하세요.
+> 참고: `#526` PR 본문의 초기 측정값 중 `events-burst`는 `DURATION=30s`(3,000건), `db-pool`은 `DURATION=30s`(2,400건) 조건으로 실행한 결과입니다. `db-pool`을 60초 이상 실행할 때는 기본 계정당 분당 120회 Rate Limit에 도달할 수 있으므로, 순수 커넥션 풀 한계만 볼 때는 `PERF_RATE_LIMIT_ENABLED=false`로 compose를 기동하세요. `events-burst`·`events-batch`도 같습니다(이벤트 호출 제한 회원당 1분 30회). `events-rate-limit`은 호출 제한을 켠 채로 실행합니다.

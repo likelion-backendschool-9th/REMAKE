@@ -8,7 +8,7 @@
 #>
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("baseline", "load-peak", "spike", "concurrency", "db-pool", "events-burst", "upload-oom", "ocr-scan-oom", "ai-recipe-isolation", "meal-plan-queue")]
+    [ValidateSet("baseline", "load-peak", "spike", "concurrency", "db-pool", "events-burst", "events-batch", "events-rate-limit", "upload-oom", "ocr-scan-oom", "ai-recipe-isolation", "meal-plan-queue")]
     [string]$Script,
 
     [ValidateSet("local")]

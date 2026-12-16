@@ -6,6 +6,12 @@ spring:
   jpa:
     # OSIV 비활성화: AI·OCR 등 외부 호출(최대 60초) 중 DB 커넥션(HikariCP)을 점유하지 않도록 트랜잭션 종료 시 즉시 반납한다.
     open-in-view: false
+  datasource:
+    hikari:
+      data-source-properties:
+        # JDBC batchUpdate로 보낸 INSERT를 여러 행 INSERT 몇 문장으로 바꿔 보낸다(PostgreSQL 드라이버 옵션).
+        # 이벤트 묶음(최대 50개) 저장이 문장 50개에서 3개로 준다. JPA 저장은 일괄 저장을 쓰지 않아 영향이 없다.
+        reWriteBatchedInserts: true
   servlet:
     multipart:
       # 영수증은 10MB, 공유 사진은 서비스에서 별도로 5MiB까지 검사한다.
@@ -27,10 +33,13 @@ remake:
     enabled: true
     # 로그인 전 공개 API(/api/v1/public/**), IP 기준
     public-per-minute: 20
-    # 로그인 후 사용자·운영자 API, 회원 기준(이벤트 전송 /api/v1/user/events는 세지 않음)
+    # 로그인 후 사용자·운영자 API, 회원 기준(이벤트 전송 /api/v1/user/events는 아래 한도로 따로 센다)
     user-per-minute: 120
     # AI 생성·다시 받기·식단 생성·식단 칸 교체·영수증 OCR, 회원 기준(위 한도와 따로 센다)
     heavy-per-minute: 5
+    # 이벤트 전송(/api/v1/user/events), 회원 기준. 화면은 최대 50개씩 모아 30초마다 보내 1분 2~3번이 정상이다.
+    # 넘으면 429를 받고, 화면은 이벤트를 큐에 남겨 두었다가 30초 뒤부터 다시 보낸다.
+    events-per-minute: 30
 
 logging:
   pattern:
