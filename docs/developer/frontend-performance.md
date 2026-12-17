@@ -21,6 +21,7 @@
 - **배포 안전**: `next/dynamic`의 불러오기 함수는 모두 `reloadOnImportError`(`app/_lib/lazy-import.ts`)로 감쌉니다. Blue/Green 배포 뒤에는 이전 슬롯이 꺼져, 열어 둔 화면이 요청하는 옛 조각 주소가 404가 됩니다. Next는 화면 이동은 새로고침으로 복구하지만 지연 로딩은 복구하지 않고, `app/error.tsx`의 "다시 시도하기"도 같은 주소를 다시 요청합니다. 이 함수는 페이지를 한 번 새로고침하고, 10초 안에 다시 실패하거나 오프라인이면 오류 경계로 던집니다.
 - **`<Suspense>`**: `usePathname`, `useSearchParams` 같은 요청 시점 값을 읽는 컴포넌트는 `<Suspense>`로 감쌉니다. `cacheComponents`가 요구합니다. `app/user/layout.tsx`를 참고하세요.
 - **로딩 화면**: 데이터는 브라우저에서 받으므로 화면이 `query.isPending` 동안 직접 `Skeleton`(`app/_components/Skeleton`)을 그립니다. 라우트 `loading.tsx`는 그 구간이 서버를 기다릴 때만 둡니다. 지금은 관리자 라우트 두 곳에만 있습니다.
+- **첫 큰 글자가 기다리는 데이터**: 쿼리는 하이드레이션이 끝난 뒤(효과 단계)에야 요청을 보냅니다. 그래서 그 응답을 기다리는 글자가 LCP가 되면, LCP는 하이드레이션에 왕복 한 번을 더한 만큼 기다립니다. 한 쿼리가 여러 화면에서 이런 글자를 채운다면 앱 모듈을 읽을 때, 즉 하이드레이션 전에 시작합니다. 상단 탭 화면 5개의 알림 띠(API 43)는 `prefetchNoticeSummaryOnFirstLoad`(`app/_lib/early-notice-summary.ts`, `app/_providers/app-providers.tsx` 모듈 최상단에서 부름)가 이렇게 합니다. 요청은 공통 API 클라이언트로 보내고, 결과는 메모리 QueryClient에만 둡니다(§3). 컴포넌트는 하이드레이션이 끝날 때까지 서버 HTML 모양(스켈레톤)을 유지합니다(서버 스냅샷이 `false`인 `useSyncExternalStore`). 그러지 않으면 하이드레이션 중에 도착한 값 때문에 첫 클라이언트 그림이 서버 HTML과 달라집니다.
 
 ### 구현 표준
 
