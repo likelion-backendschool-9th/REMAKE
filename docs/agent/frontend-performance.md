@@ -144,7 +144,7 @@ export function useToggleFavoriteMutation() {
 - Leave `<Link>` prefetch at its default. With `partialPrefetching: true`, Next prefetches the target route's app shell when the link enters the viewport. Tab and header links depend on it for fast navigation.
 - Use `prefetch={false}` for rarely used links to routes outside the normal flow. In the App Router this turns off both viewport and hover prefetch, so the route loads after the tap.
 - Measure before you change prefetch. In #537, delaying the prefetch of the quick menu's hidden links made some screens faster and others slower, so the change was reverted.
-- Call `queryClient.prefetchQuery` only when the next screen is very likely. In #537, starting a query earlier did not improve simulated LCP.
+- Call `queryClient.prefetchQuery` only when the next screen is very likely. In #537, starting a query earlier did not improve simulated LCP. With real throttling, starting the notice summary before hydration did (§1, "Data behind the first large text"): this rule is about the next screen, not the current one.
 
 ### Anti-patterns
 
@@ -407,5 +407,5 @@ import Script from "next/script";
   - Compare the before and after builds alternately in the same session.
   - Record `benchmarkIndex` with the results.
   - Do not compare runs from different times of day.
-- On the tab screens, the LCP element is the header notice that appears after the API answers. Simulated LCP is therefore close to all main-thread work before it. Starting requests earlier rarely helps; cutting first-load JS and work does.
+- On the tab screens, the LCP element is the header notice that appears after the API answers. Simulated LCP is therefore close to all main-thread work before it, and starting requests earlier rarely shows there. With real throttling the request start matters too: the summary request waited for hydration, and starting it before hydration cut cart LCP by 168 ms (6 pairs). Measure LCP changes with real throttling, not only simulation.
 - Keep a change only if it improves the measurement, and write the numbers in the commit body. Revert it otherwise.
