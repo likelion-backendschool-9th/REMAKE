@@ -11,6 +11,9 @@ const revision =
 
 const serwist = createSerwistRoute({
   additionalPrecacheEntries: [{ url: "/~offline", revision }],
+  // public 전체를 미리 저장하는 기본값에서 Pretendard woff2(269개, 약 3.4MB)를 뺀다.
+  // 화면에 나온 글자가 든 묶음만 그때 받는 파일이라 미리 받으면 낭비다
+  globIgnores: ["public/fonts/pretendard/**/*"],
   swSrc: "app/sw.ts",
   useNativeEsbuild: true,
 });

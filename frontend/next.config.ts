@@ -9,6 +9,16 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_APP_VERSION: packageJson.version },
   cacheComponents: true,
   partialPrefetching: true,
+  async headers() {
+    return [
+      {
+        // 미리 받지 않는 Pretendard 묶음. CSS 이름에 내용 해시, woff2 폴더에 버전이 있어 바뀌면 주소가 바뀐다.
+        // public 파일 기본값(max-age=0)이면 화면마다 다시 확인 요청을 보내므로 1년 캐시한다
+        source: "/fonts/pretendard/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+    ];
+  },
   // nginx 뒤에서 Node 서버로 띄우기 위한 독립 실행 빌드
   output: "standalone",
   turbopack: {

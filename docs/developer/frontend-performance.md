@@ -358,7 +358,8 @@ const [pendingIds, setPendingIds] = useState<ReadonlySet<number>>(() => new Set(
 
 글꼴:
 
-- 본문 Pretendard는 unicode-range로 나눈 묶음 CSS(`app/fonts/pretendard.css`)로 불러옵니다. 거의 모든 화면이 쓰는 묶음만 `next/font`로 미리 받습니다(`app/fonts/pretendard-preload.ts`, `pnpm gen:fonts`가 생성). 미리 받기 범위는 측정상 이득이 있을 때만 바꿉니다.
+- 본문 Pretendard는 unicode-range로 나눈 묶음 CSS로 불러옵니다. 거의 모든 화면이 쓰는 묶음만 `next/font`로 미리 받습니다(`app/fonts/pretendard-preload.ts`, `pnpm gen:fonts`가 생성). 미리 받기 범위는 측정상 이득이 있을 때만 바꿉니다.
+- 나머지 묶음의 `@font-face` CSS(`public/fonts/pretendard/pretendard.<해시>.css`, gzip 약 40KB)는 첫 그리기를 막으면 안 됩니다. `app/layout.tsx`가 import하지 않고, 미리 받기를 건 뒤 인라인 스크립트로 붙입니다(블루프린트 §6). 이 파일이나 첫 그리기에 필요 없는 큰 CSS를 `app/layout.tsx`에서 import하지 않습니다. import한 CSS 파일은 모든 화면에서 그리기를 막는 `<link>`가 됩니다.
 - 로고 Gmarket Sans는 `next/font/local`로, 잘라낸 파일과 `preload: false`를 씁니다.
 
 서드파티 스크립트:
