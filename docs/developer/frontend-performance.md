@@ -366,6 +366,10 @@ const [pendingIds, setPendingIds] = useState<ReadonlySet<number>>(() => new Set(
 - 지금은 없습니다. 분석은 자체 트래커로 보냅니다(블루프린트 §11).
 - 필요해지면 먼저 물어봅니다. 외부 서비스가 늘고 개인 정보가 나갈 수 있습니다. 불러올 때는 `next/script`의 `strategy="lazyOnload"`를 씁니다(첫 상호작용 전에 돌아야 하면 `afterInteractive`).
 
+모든 화면이 쓰는 라이브러리:
+
+- 사용자가 스크롤하거나 누르기 전에는 결과가 보이지 않는 라이브러리는 공통 첫 로딩 JS에 넣지 않고 하이드레이션 뒤 `import()`로 받습니다. 받기 전과 받지 못했을 때(오프라인, 배포 직후 404)에도 화면이 동작하도록 CSS 대비책을 둡니다. 예: OverlayScrollbars(`app/_lib/overlay-scrollbar.ts`의 `loadOverlayScrollbars`, gzip 약 13KB, 2026-12-17에 모든 화면의 첫 로딩 JS에서 뺌). 붙기 전에는 `OverlayScroll` 상자가 기본 스크롤로 움직이고 기본 막대는 숨기며(`overlayScroll.module.css`의 `:not([data-overlayscrollbars-viewport])`), 문서는 브라우저 스크롤바를 씁니다.
+
 ### 구현 표준
 
 ```tsx

@@ -366,6 +366,10 @@ Third-party scripts:
 - There are none today. Analytics go through the in-house tracker (blueprint §11).
 - If one becomes necessary, ask first: it adds an outside service and may send personal data. Load it with `next/script`, `strategy="lazyOnload"` (or `afterInteractive` when it must run before the first interaction).
 
+Libraries on every screen:
+
+- A library whose work cannot be seen until the user scrolls or acts loads with `import()` after hydration, not in the shared first-load JS. Keep a CSS fallback so the UI works before it arrives and when the request fails (offline, or a 404 right after a deploy). Example: OverlayScrollbars (`loadOverlayScrollbars` in `app/_lib/overlay-scrollbar.ts`, gzip about 13 KB, removed from the first-load JS of every screen on 2026-12-17). Until it attaches, `OverlayScroll` boxes scroll natively with the native bar hidden (`:not([data-overlayscrollbars-viewport])` in `overlayScroll.module.css`), and the page keeps the browser scrollbar.
+
 ### Standard pattern
 
 ```tsx

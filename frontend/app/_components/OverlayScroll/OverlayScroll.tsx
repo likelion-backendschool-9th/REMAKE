@@ -9,9 +9,10 @@ import {
   useRef,
 } from "react";
 
-import { OverlayScrollbars } from "overlayscrollbars";
+import type { OverlayScrollbars } from "overlayscrollbars";
 
-import { overlayScrollbarOptionsFor } from "@/lib/overlay-scrollbar";
+import { cx } from "@/lib/cx";
+import { loadOverlayScrollbars, overlayScrollbarOptionsFor } from "@/lib/overlay-scrollbar";
 import { initNestedSmoothScroll } from "@/lib/smooth-scroll";
 
 import styles from "./overlayScroll.module.css";
@@ -37,6 +38,7 @@ type OverlayScrollProps<T extends ElementType> = {
 /**
  * 화면 안 스크롤 상자에 문서와 같은 겹침 스크롤바를 붙인다.
  * 뷰포트·내용 요소는 리액트가 그리게 넘긴다. 라이브러리가 자식을 옮기면 다음 렌더에서 트리가 어긋난다.
+ * 라이브러리는 하이드레이션 뒤에 받아 붙인다(loadOverlayScrollbars). 그전에는 기본 스크롤로 움직이고 기본 막대는 숨긴다.
  * 주간 카드, 요일 트랙, 휠 피커에는 쓰지 않는다.
  */
 export function OverlayScroll<T extends ElementType = "div">({
@@ -60,14 +62,20 @@ export function OverlayScroll<T extends ElementType = "div">({
     const viewport = viewportRef.current;
     const content = contentRef.current;
     if (!host || !viewport || !content) return;
-    const instance = OverlayScrollbars(
-      { target: host, elements: { viewport, content } },
-      overlayScrollbarOptionsFor(axis),
-    );
+    let instance: OverlayScrollbars | null = null;
+    let disposed = false;
+    void loadOverlayScrollbars().then((create) => {
+      if (disposed || !create) return;
+      instance = create(
+        { target: host, elements: { viewport, content } },
+        overlayScrollbarOptionsFor(axis),
+      );
+    });
     const destroySmooth = smooth && axis === "y" ? initNestedSmoothScroll(viewport, content) : null;
     return () => {
+      disposed = true;
       destroySmooth?.();
-      instance.destroy();
+      instance?.destroy();
     };
   }, [axis, smooth]);
 
@@ -80,7 +88,7 @@ export function OverlayScroll<T extends ElementType = "div">({
       style={style}
       {...rest}
     >
-      <div ref={viewportRef} className={styles.viewport}>
+      <div ref={viewportRef} className={cx(styles.viewport, axis === "x" ? styles.x : styles.y)}>
         <div ref={contentRef} className={contentClassName} style={contentStyle}>
           {children}
         </div>
