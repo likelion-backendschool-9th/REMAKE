@@ -76,7 +76,7 @@ if (query.isPending) {
 
 - [ ] `page.tsx`와 레이아웃에 `"use client"`가 없다.
 - [ ] 첫 화면에 보이지 않는 새 모달·시트·흐름은 `next/dynamic`이나 `import()`로 불러온다.
-- [ ] `next/dynamic`의 불러오기 함수는 모두 `reloadOnImportError`로 감쌌다(`pnpm lint`가 확인한다).
+- [ ] `next/dynamic`의 불러오기 함수는 모두 `reloadOnImportError`로 감쌌다.
 - [ ] 공용 레이아웃(`app/layout.tsx`, `app/user/layout.tsx`, `app/_providers/`)에 새 모듈 맨 위 작업이나 import가 없다. 모든 화면에서 불러온다.
 - [ ] 공용 레이아웃이나 큰 의존성이 바뀌면 `pnpm next analyze`로 첫 로딩 JS를 확인했다.
 

@@ -76,7 +76,7 @@ if (query.isPending) {
 
 - [ ] `page.tsx` and layouts have no `"use client"`.
 - [ ] A new modal, sheet, or flow that is not visible on first paint is loaded with `next/dynamic` or `import()`.
-- [ ] Every `next/dynamic` loader is wrapped in `reloadOnImportError` (`pnpm lint` checks it).
+- [ ] Every `next/dynamic` loader is wrapped in `reloadOnImportError`.
 - [ ] Shared layouts (`app/layout.tsx`, `app/user/layout.tsx`, `app/_providers/`) gain no new top-level work or imports. They load on every screen.
 - [ ] When a shared layout or a large dependency changes, first-load JS was checked with `pnpm next analyze`.
 
