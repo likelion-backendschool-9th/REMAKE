@@ -12,5 +12,6 @@ export type ReplaceMealSlotData = components["schemas"]["ReplaceMealSlotResponse
 export const mealPlanKeys = {
   all: ["meal-plans"] as const,
   calendar: (month: string) => [...mealPlanKeys.all, "calendar", month] as const,
-  day: (date: string) => [...mealPlanKeys.all, "day", date] as const,
+  days: () => [...mealPlanKeys.all, "day"] as const,
+  day: (date: string) => [...mealPlanKeys.days(), date] as const,
 };

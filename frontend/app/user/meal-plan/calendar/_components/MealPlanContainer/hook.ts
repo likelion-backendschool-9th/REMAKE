@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import {
+  type QueryClient,
   queryOptions,
   useMutation,
   useQueries,
@@ -12,7 +13,7 @@ import {
 import { STALE_TIME } from "@/api/cache-policy";
 import { cartKeys } from "@/api/cart";
 import { isApiError } from "@/api/errors";
-import { mealPlanKeys } from "@/api/meal-plans";
+import { type MealPlanCalendarData, type MealPlanDayData, mealPlanKeys } from "@/api/meal-plans";
 import { usageQuotaKeys } from "@/api/usage-quotas";
 import { SNACKBAR_VISIBLE_MS } from "@/components/Snackbar/Snackbar";
 import { useProfileQuery } from "@/hooks/profile";
@@ -119,20 +120,83 @@ function isStaleSlotError(error: unknown) {
   );
 }
 
+type DaySlot = MealPlanDayData["slots"][number];
+
+/** 칸 삭제로 캐시에서 뺀 것. 실패하면 그 칸(과 그날이 비어 지운 달력 표시)만 되돌린다 */
+type RemovedSlot = {
+  date: string;
+  index: number;
+  slot: DaySlot;
+  /** 그날 마지막 칸이라 달력의 식단 있는 날에서 그 날짜를 뺐는지 */
+  clearedDate: boolean;
+};
+
+/** 날짜별 끼니 캐시에서 slotId 칸을 빼고, 그날이 비면 달력의 식단 있는 날에서도 뺀다 */
+function removeMealSlot(queryClient: QueryClient, slotId: number): RemovedSlot[] {
+  const removed: RemovedSlot[] = [];
+  for (const [queryKey, data] of queryClient.getQueriesData<MealPlanDayData>({
+    queryKey: mealPlanKeys.days(),
+  })) {
+    const index = data?.slots.findIndex((slot) => slot.slotId === slotId) ?? -1;
+    if (!data || index < 0) continue;
+    const slots = data.slots.filter((slot) => slot.slotId !== slotId);
+    queryClient.setQueryData<MealPlanDayData>(queryKey, { ...data, slots });
+    const clearedDate = slots.length === 0;
+    if (clearedDate) setDateWithMeals(queryClient, data.date, false);
+    removed.push({ date: data.date, index, slot: data.slots[index], clearedDate });
+  }
+  return removed;
+}
+
+/** removeMealSlot으로 뺀 칸을 원래 자리에 다시 넣는다. 그사이 다시 받은 값에 이미 있으면 넣지 않는다 */
+function restoreMealSlot(queryClient: QueryClient, removed: readonly RemovedSlot[]) {
+  for (const { date, index, slot, clearedDate } of removed) {
+    queryClient.setQueryData<MealPlanDayData>(mealPlanKeys.day(date), (prev) => {
+      if (!prev || prev.slots.some((item) => item.slotId === slot.slotId)) return prev;
+      const slots = [...prev.slots];
+      slots.splice(index, 0, slot);
+      return { ...prev, slots };
+    });
+    if (clearedDate) setDateWithMeals(queryClient, date, true);
+  }
+}
+
+/** 그 날짜가 든 달의 달력 캐시에서 "식단 있는 날"을 켜고 끈다(날짜 순 유지) */
+function setDateWithMeals(queryClient: QueryClient, date: string, hasMeals: boolean) {
+  queryClient.setQueryData<MealPlanCalendarData>(
+    mealPlanKeys.calendar(date.slice(0, 7)),
+    (prev) => {
+      if (!prev || prev.datesWithMeals.includes(date) === hasMeals) return prev;
+      const datesWithMeals = hasMeals
+        ? [...prev.datesWithMeals, date].sort()
+        : prev.datesWithMeals.filter((item) => item !== date);
+      return { ...prev, datesWithMeals };
+    },
+  );
+}
+
 /**
- * 식단 칸 삭제(API 41). 그날 식단이 비면 달력의 식단 있는 날도 바뀌므로 식단표 쿼리를 모두 무효화한다.
- * 이 칸에서 담긴 장바구니 항목 중 바꾸지 않은 것은 서버가 함께 지워서(#91) 장바구니도 다시 받는다
+ * 식단 칸 삭제(API 41). 지울 칸을 화면이 알므로 누르자마자 캐시에서 빼고(그날이 비면 달력 표시도),
+ * 실패하면 그 칸만 되돌린다. 칸이 이미 없으면(SLOT_NOT_FOUND) 되돌리지 않고 다시 받는다.
+ * 성공하면 식단표 쿼리를 모두 다시 받는다. 이 칸에서 담긴 장바구니 항목 중 바꾸지 않은 것은
+ * 서버가 함께 지워서(#91) 장바구니도 다시 받는다
  */
 function useDeleteMealSlotMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: deleteMealSlot,
-    // 식단을 다시 받을 때까지 기다려 끝낸다(지운 줄이 잠깐 되살아나 보이지 않게)
-    onSuccess: async () => {
-      void queryClient.invalidateQueries({ queryKey: cartKeys.all });
-      await queryClient.invalidateQueries({ queryKey: mealPlanKeys.all });
+    onMutate: async (slotId) => {
+      // 먼저 시작한 조회가 지운 칸을 되살리지 않도록 취소한다
+      await queryClient.cancelQueries({ queryKey: mealPlanKeys.all });
+      return { removed: removeMealSlot(queryClient, slotId) };
     },
-    onError: (error) => {
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: cartKeys.all });
+      void queryClient.invalidateQueries({ queryKey: mealPlanKeys.all });
+    },
+    onError: (error, _slotId, context) => {
+      const alreadyGone = isApiError(error) && error.code === "SLOT_NOT_FOUND";
+      if (context && !alreadyGone) restoreMealSlot(queryClient, context.removed);
       if (isStaleSlotError(error))
         void queryClient.invalidateQueries({ queryKey: mealPlanKeys.all });
     },

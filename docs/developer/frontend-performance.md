@@ -86,14 +86,14 @@ if (query.isPending) {
 
 다음을 모두 만족할 때만 씁니다.
 
-- 한 번 누르면 값이 바뀌고, 서버가 답하기 전에 결과를 알 수 있다(저장/저장 취소, 즐겨찾기, 하트, 읽음).
+- 한 번 누르면 값이 바뀌고, 서버가 답하기 전에 결과를 알 수 있다(저장/저장 취소, 즐겨찾기, 하트, 읽음). 사용자가 고른 행을 지우는 삭제도 지울 행을 화면이 알므로 여기에 든다(장바구니 선택 삭제, 식단 칸 삭제).
 - 실패가 드물고, 사용자가 이미 본 부수 효과 없이 되돌릴 수 있다.
 - 화면이 그 자리에 머문다.
 
 다음에는 쓰지 않습니다.
 
 - 서버가 만드는 결과: AI 생성, OCR, 영수증 등록.
-- 서버가 개수를 정하는 변경: 장바구니에 담기거나 지워지는 행 수, 장바구니 재료를 냉장고로 옮기기.
+- 서버가 개수를 정하는 변경: 레시피 저장·저장 취소 때 장바구니에 함께 담기거나 지워지는 행 수, 장바구니 재료를 냉장고로 옮기기(옮겨진 행을 서버가 정함).
 - 확인을 묻거나 다른 화면으로 옮기는 삭제.
 - 결제.
 
@@ -102,6 +102,8 @@ if (query.isPending) {
 - `useSaveRecipeMutation`, `useUnsaveRecipeMutation`, `useToggleFavoriteMutation`(`app/_hooks/recipes.ts`)
 - `useSharedRecipeSaveMutation`(`app/user/recipe/shared-recipes/[id]/_components/SharedRecipeDetailContainer/hook.ts`)
 - `useMarkNotificationReadMutation`(`app/user/notification/notifications/_components/NotificationsScreen/hook.ts`)
+- `useCartMutation`의 선택 삭제(`app/user/cart/cart-items/_components/CartContainer/hook.ts`). 냉장고로 옮기기는 응답 뒤에 바꿉니다. 실패하면 행과 함께 선택·삭제 모드도 누르기 전으로 되돌립니다.
+- `useDeleteMealSlotMutation`(`app/user/meal-plan/calendar/_components/MealPlanContainer/hook.ts`). 그날 마지막 칸이면 달력의 식단 있는 날 표시도 함께 바꾸고 되돌립니다.
 
 ### 구현 표준 (TanStack Query)
 
@@ -150,7 +152,7 @@ export function useToggleFavoriteMutation() {
 - 백엔드 변경에 Server Actions나 폼 `action`과 `useOptimistic`을 쓰기. 비즈니스 로직은 Spring에 있습니다(블루프린트 §1).
 - `onError`에서 무한 스크롤 목록 스냅숏 전체로 되돌리기.
 - `cancelQueries` 없이 낙관적 업데이트하기. 먼저 시작된 재조회가 새 값을 덮어씁니다.
-- 서버가 정하는 결과(장바구니 개수)나 다른 화면으로 옮기는 동작에 낙관적 업데이트 쓰기.
+- 서버가 정하는 결과(레시피 저장으로 담기는 장바구니 행 수, 냉장고로 옮겨지는 행)나 다른 화면으로 옮기는 동작에 낙관적 업데이트 쓰기.
 - 요청 중에 다시 누를 수 있게 두기. 서로 어긋난 요청이 나갑니다.
 - 모든 링크에 `prefetch={true}`를 붙이거나 `router.prefetch`를 반복문으로 부르기.
 

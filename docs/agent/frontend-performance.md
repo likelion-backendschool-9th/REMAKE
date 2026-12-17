@@ -86,14 +86,14 @@ if (query.isPending) {
 
 Use an optimistic update only when all of these hold:
 
-- One tap toggles a value, and the client knows the result before the server answers (save/unsave, favorite, heart, read).
+- One tap toggles a value, and the client knows the result before the server answers (save/unsave, favorite, heart, read). Deleting rows the user selected also counts, because the client knows which rows go (cart select-delete, meal slot delete).
 - A failure is rare and can be undone without side effects the user already saw.
 - The screen stays where it is.
 
 Do not use one for:
 
 - Results the server produces: AI generation, OCR, receipt registration.
-- Changes whose counts the server decides: cart rows added or removed, moving cart items to the fridge.
+- Changes whose counts the server decides: cart rows added or removed along with a recipe save or unsave, moving cart items to the fridge (the server decides which rows moved).
 - Deletes that ask for confirmation or move to another screen.
 - Payments.
 
@@ -102,6 +102,8 @@ Current optimistic mutations:
 - `useSaveRecipeMutation`, `useUnsaveRecipeMutation`, `useToggleFavoriteMutation` (`app/_hooks/recipes.ts`)
 - `useSharedRecipeSaveMutation` (`app/user/recipe/shared-recipes/[id]/_components/SharedRecipeDetailContainer/hook.ts`)
 - `useMarkNotificationReadMutation` (`app/user/notification/notifications/_components/NotificationsScreen/hook.ts`)
+- Select-delete in `useCartMutation` (`app/user/cart/cart-items/_components/CartContainer/hook.ts`). Moving to the fridge still changes the list after the response. On failure, the rows, the selection, and delete mode all go back to how they were before the tap.
+- `useDeleteMealSlotMutation` (`app/user/meal-plan/calendar/_components/MealPlanContainer/hook.ts`). When it removes the last slot of a day, it also updates and restores that date in the calendar's days-with-meals.
 
 ### Standard pattern (TanStack Query)
 
@@ -150,7 +152,7 @@ export function useToggleFavoriteMutation() {
 - Server Actions, or `useOptimistic` with a form `action`, for backend changes. Business logic belongs to Spring (blueprint §1).
 - Restoring a whole infinite-list snapshot in `onError`.
 - An optimistic update without `cancelQueries`. A refetch that started earlier overwrites the new value.
-- An optimistic update for a result the server decides (cart counts) or for an action that moves to another screen.
+- An optimistic update for a result the server decides (cart rows added by a recipe save, rows moved to the fridge) or for an action that moves to another screen.
 - Letting the user tap again while the request runs. It sends conflicting requests.
 - `prefetch={true}` on every link, or calling `router.prefetch` in a loop.
 
