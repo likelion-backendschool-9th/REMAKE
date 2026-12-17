@@ -1,5 +1,5 @@
 // 생성 파일: 직접 고치지 말 것. scripts/gen-pretendard-css.mjs (pnpm gen:fonts)
-// 거의 모든 화면이 쓰는 Pretendard 1.3.9 묶음. app/layout.tsx에서 불러 모든 화면에 미리 받기가 붙는다.
+// 거의 모든 화면이 쓰는 Pretendard 1.3.9 묶음(가변 글꼴). app/layout.tsx에서 불러 모든 화면에 미리 받기가 붙는다.
 // Pretendard: SIL Open Font License 1.1 (https://github.com/orioncactus/pretendard)
 
 import localFont from "next/font/local";
@@ -7,18 +7,23 @@ import localFont from "next/font/local";
 export const pretendardSubset91 = localFont({
   src: [
     {
-      path: "../../node_modules/pretendard/dist/web/static/woff2-dynamic-subset/Pretendard-Regular.subset.91.woff2",
+      path: "../../node_modules/pretendard/dist/web/variable/woff2-dynamic-subset/PretendardVariable.subset.91.woff2",
       weight: "400",
       style: "normal",
     },
     {
-      path: "../../node_modules/pretendard/dist/web/static/woff2-dynamic-subset/Pretendard-Medium.subset.91.woff2",
+      path: "../../node_modules/pretendard/dist/web/variable/woff2-dynamic-subset/PretendardVariable.subset.91.woff2",
       weight: "500",
       style: "normal",
     },
     {
-      path: "../../node_modules/pretendard/dist/web/static/woff2-dynamic-subset/Pretendard-Bold.subset.91.woff2",
+      path: "../../node_modules/pretendard/dist/web/variable/woff2-dynamic-subset/PretendardVariable.subset.91.woff2",
       weight: "700",
+      style: "normal",
+    },
+    {
+      path: "../../node_modules/pretendard/dist/web/variable/woff2-dynamic-subset/PretendardVariable.subset.91.woff2",
+      weight: "800",
       style: "normal",
     },
   ],
@@ -37,13 +42,23 @@ export const pretendardSubset91 = localFont({
 export const pretendardSubset89 = localFont({
   src: [
     {
-      path: "../../node_modules/pretendard/dist/web/static/woff2-dynamic-subset/Pretendard-Medium.subset.89.woff2",
+      path: "../../node_modules/pretendard/dist/web/variable/woff2-dynamic-subset/PretendardVariable.subset.89.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../../node_modules/pretendard/dist/web/variable/woff2-dynamic-subset/PretendardVariable.subset.89.woff2",
       weight: "500",
       style: "normal",
     },
     {
-      path: "../../node_modules/pretendard/dist/web/static/woff2-dynamic-subset/Pretendard-Bold.subset.89.woff2",
+      path: "../../node_modules/pretendard/dist/web/variable/woff2-dynamic-subset/PretendardVariable.subset.89.woff2",
       weight: "700",
+      style: "normal",
+    },
+    {
+      path: "../../node_modules/pretendard/dist/web/variable/woff2-dynamic-subset/PretendardVariable.subset.89.woff2",
+      weight: "800",
       style: "normal",
     },
   ],
@@ -62,13 +77,23 @@ export const pretendardSubset89 = localFont({
 export const pretendardSubset90 = localFont({
   src: [
     {
-      path: "../../node_modules/pretendard/dist/web/static/woff2-dynamic-subset/Pretendard-Medium.subset.90.woff2",
+      path: "../../node_modules/pretendard/dist/web/variable/woff2-dynamic-subset/PretendardVariable.subset.90.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../../node_modules/pretendard/dist/web/variable/woff2-dynamic-subset/PretendardVariable.subset.90.woff2",
       weight: "500",
       style: "normal",
     },
     {
-      path: "../../node_modules/pretendard/dist/web/static/woff2-dynamic-subset/Pretendard-Bold.subset.90.woff2",
+      path: "../../node_modules/pretendard/dist/web/variable/woff2-dynamic-subset/PretendardVariable.subset.90.woff2",
       weight: "700",
+      style: "normal",
+    },
+    {
+      path: "../../node_modules/pretendard/dist/web/variable/woff2-dynamic-subset/PretendardVariable.subset.90.woff2",
+      weight: "800",
       style: "normal",
     },
   ],
