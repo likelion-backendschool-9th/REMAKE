@@ -175,7 +175,7 @@ function QuickActionMenu({
                   ? { ...action, href: customRecipeEntryPath(pathname) }
                   : action
               }
-              isGlassEnabled={isGlassArmed}
+              isArmed={isGlassArmed}
               onSelect={"action" in action ? startQuickRecipe : closeMenu}
             />
           </li>
@@ -189,22 +189,29 @@ function QuickActionMenu({
 
 function QuickActionItem({
   action,
-  isGlassEnabled,
+  isArmed,
   onSelect,
 }: {
   action: QuickAction;
-  /** false면 굴절 지도를 아직 만들지 않는다(닫힌 동안 숨겨 둔 항목) */
-  isGlassEnabled: boolean;
+  /**
+   * false면 굴절 지도와 아이콘을 아직 그리지 않는다(닫힌 동안 숨겨 둔 항목). 아이콘 자리는 같은 크기 빈 칸으로 둔다.
+   * 외곽선 아이콘 4개의 SVG가 탭 화면 HTML의 약 40%(gzip)였다
+   */
+  isArmed: boolean;
   onSelect: () => void;
 }) {
   const { ref, style, layers } = useLiquidGlass<HTMLElement>(FAB_GLASS, {
-    enabled: isGlassEnabled,
+    enabled: isArmed,
   });
   const { Icon } = action;
   const content = (
     <>
       {layers}
-      <Icon className={styles.icon} aria-hidden="true" />
+      {isArmed ? (
+        <Icon className={styles.icon} aria-hidden="true" />
+      ) : (
+        <span className={styles.icon} aria-hidden="true" />
+      )}
       {action.label}
       <span className={styles.srOnly}>{action.srSuffix}</span>
     </>
