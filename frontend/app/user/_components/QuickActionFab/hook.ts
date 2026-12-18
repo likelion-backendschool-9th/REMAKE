@@ -48,8 +48,8 @@ export function useQuickActionMenu({
   // 펼친 화면 주소. 다른 화면으로 가면 주소가 달라져 저절로 닫힌다
   const [openedAt, setOpenedAt] = useState<string | null>(initialOpen ? pathname : null);
   const isOpen = openedAt === pathname;
-  // 닫힌 메뉴 4개의 유리 굴절 지도는 버튼에 손을 댔을 때(올리기·누르기·초점) 만든다. 누르기보다 먼저 와서 펼칠 때는 준비돼 있다.
-  // 처음부터 만들면 숨겨 둔 4개 때문에 탭 화면 첫 로딩이 늦어졌다(#537)
+  // 닫힌 메뉴 4개의 유리 굴절 지도와 아이콘은 버튼에 손을 댔을 때(올리기·누르기·초점) 만든다. 누르기보다 먼저 와서 펼칠 때는 준비돼 있다.
+  // 처음부터 만들면 숨겨 둔 4개 때문에 탭 화면 첫 로딩이 늦어졌고(#537), 아이콘 SVG가 탭 화면 HTML을 키웠다
   const [isGlassArmed, setIsGlassArmed] = useState(initialOpen);
   const armGlass = () => {
     setIsGlassArmed(true);
