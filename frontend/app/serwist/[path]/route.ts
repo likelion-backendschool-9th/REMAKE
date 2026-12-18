@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 import { cacheLife } from "next/cache";
 
@@ -9,19 +11,55 @@ const revision =
   spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf-8" }).stdout?.trim() ||
   crypto.randomUUID();
 
+const CHUNK = /static\/chunks\/[\w.-]+\.(?:js|css)/g;
+const RASTER = /^public\/(images|logo)\/.+\.(png|webp|jpe?g)$/;
+
+/**
+ * segments(app 바로 아래 폴더) 화면만 쓰는 JS·CSS 조각 이름(static/chunks/...). 빌드 결과의 화면별 클라이언트 매니페스트
+ * (.next/server/app 아래 *_client-reference-manifest.js)에서 고른다. 다른 화면이 하나라도 쓰는 조각과 어느 매니페스트에도
+ * 없는 조각(지연 로딩)은 넣지 않는다. 매니페스트를 못 읽으면 빈 집합을 돌려 아무것도 빼지 않는다
+ */
+function chunksOnlyUsedBy(segments: string[]): Set<string> {
+  const appDir = path.join(process.cwd(), ".next", "server", "app");
+  const only = new Set<string>();
+  const shared = new Set<string>();
+  let files: string[];
+  try {
+    files = readdirSync(appDir, { recursive: true, encoding: "utf-8" });
+  } catch {
+    return only;
+  }
+  for (const file of files) {
+    if (!file.endsWith("_client-reference-manifest.js")) continue;
+    const target = segments.includes(file.split(path.sep)[0]) ? only : shared;
+    for (const [chunk] of readFileSync(path.join(appDir, file), "utf-8").matchAll(CHUNK)) {
+      target.add(chunk);
+    }
+  }
+  if (shared.size === 0) return new Set();
+  for (const chunk of shared) only.delete(chunk);
+  return only;
+}
+
 const serwist = createSerwistRoute({
   additionalPrecacheEntries: [{ url: "/~offline", revision }],
   swSrc: "app/sw.ts",
   useNativeEsbuild: true,
-  // 기본값은 public 전체를 설치 때 미리 저장한다. 화면은 public 래스터 이미지(png·webp·jpg)를 next/image
-  // (/_next/image?url=...)로 줄여 받으므로 원본 주소는 화면에서도 오프라인에서도 쓰이지 않는다.
-  // 빼지 않으면 첫 방문 때 원본 약 8MB(재료 분류 이미지 6.3MB 포함)를 받는다. 원본 주소로 받는 SVG와 앱 아이콘(icons)은 남긴다
+  // 기본값은 .next/static과 public 전체를 설치 때 미리 저장한다. 일반 사용자가 쓰지 않는 두 가지를 뺀다.
+  // - public 래스터 이미지(png·webp·jpg): 화면은 next/image(/_next/image?url=...)로 줄여 받으므로 원본 주소는
+  //   화면에서도 오프라인에서도 쓰이지 않는다. 원본 약 8MB(재료 분류 이미지 6.3MB 포함). SVG와 앱 아이콘(icons)은 남긴다
+  // - 개발용 미리보기(app/dev, 운영에서 404)와 관리자 화면만 쓰는 JS·CSS 조각. 관리자는 쓸 때 받아 런타임 캐시에 둔다
   manifestTransforms: [
-    (entries) => ({
-      manifest: entries.filter(
-        (entry) => !/^public\/(images|logo)\/.+\.(png|webp|jpe?g)$/.test(entry.url),
-      ),
-    }),
+    (entries) => {
+      const skipChunks = chunksOnlyUsedBy(["dev", "admin"]);
+      return {
+        manifest: entries.filter((entry) => {
+          if (RASTER.test(entry.url)) return false;
+          const chunk = entry.url.match(CHUNK)?.[0];
+          return !(chunk && skipChunks.has(chunk));
+        }),
+      };
+    },
   ],
 });
 

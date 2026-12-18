@@ -390,7 +390,7 @@ import Script from "next/script";
 - Google Fonts `<link>`나 `@import`, 굵기마다 한글 전체가 든 글꼴 파일.
 - `app/layout.tsx`의 서드파티 `<script>`나 `strategy="beforeInteractive"`.
 - 몇 줄이면 되는 일에 새 의존성 추가하기.
-- 화면이 그 주소로 요청하지 않는 파일을 서비스 워커가 미리 저장하게 두기. `public/images/`와 `public/logo/`의 래스터 이미지는 화면이 `next/image`로 받아서 미리 저장에서 뺐습니다(blueprint §7).
+- 화면이 그 주소로 요청하지 않는 파일을 서비스 워커가 미리 저장하게 두기. `public/images/`와 `public/logo/`의 래스터 이미지는 화면이 `next/image`로 받아서, `app/dev/`나 `app/admin/`만 쓰는 조각은 일반 사용자가 쓰지 않아서 미리 저장에서 뺐습니다(blueprint §7).
 
 ### PR 리뷰 체크리스트
 
