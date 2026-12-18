@@ -72,6 +72,7 @@ if (query.isPending) {
 - A top-level value that keeps a whole library in first load. In #537, an unused `z.object` schema kept all of zod (about 33 KB gzip) in the cart.
 - `next/dynamic` for content that is visible on first paint. It adds a request before LCP and can shift the layout.
 - Expensive work at mount for elements the user cannot see. In #537, the closed quick menu computed four liquid-glass maps on every tab screen.
+- Replacing a visible text element after load (a changing `key`, or unmounting and mounting a new one). The browser records the new element as a new LCP candidate when it is larger, so an idle screen reports a late LCP. The notice banner did this every 10 s: Lighthouse with real throttling reported LCP about 20 s on the meal-plan calendar. Change the text of the same element and replay animations with `element.animate`.
 
 ### PR review checklist
 

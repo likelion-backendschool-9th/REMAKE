@@ -22,7 +22,7 @@ type NoticeBarProps = NoticeBarOptions & {
 /** 피그마 디자인 시스템 > 1. 앱 틀 > 알림 띠. 메인 헤더 안 알림 문구 + 개수. */
 export function NoticeBar({ href, isEmpty = false, className, ...options }: NoticeBarProps) {
   const { unreadCount } = options;
-  const { index, shown, animateEnter, accessibleName, pause, resume } = useNoticeBar(options);
+  const { messageRef, shown, accessibleName, pause, resume } = useNoticeBar(options);
 
   return (
     <Link
@@ -38,11 +38,7 @@ export function NoticeBar({ href, isEmpty = false, className, ...options }: Noti
     >
       {/* 순환 문구는 aria-live 없이 시각만. 접근 가능한 이름은 최신 문구 + 개수 */}
       <span className={styles.viewport} aria-hidden="true">
-        <span
-          key={`${index}-${shown}`}
-          className={cx(styles.message, animateEnter && styles.slideIn)}
-          data-empty={isEmpty || undefined}
-        >
+        <span ref={messageRef} className={styles.message} data-empty={isEmpty || undefined}>
           {shown}
         </span>
       </span>
