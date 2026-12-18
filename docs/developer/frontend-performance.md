@@ -68,6 +68,7 @@ if (query.isPending) {
 ### 안티 패턴
 
 - `page.tsx`나 레이아웃의 `"use client"`. 트리 전체가 클라이언트 번들로 갑니다.
+- 서버 `page.tsx`에서 `params`나 `searchParams` 읽기. 응답 전체가 요청 시점 렌더(`no-store`)가 됩니다. 서버가 요청마다 그리고, bfcache에 들어가지 못하며, 목록에서 누르면 서버 왕복을 기다린 뒤에야 화면이 쿼리를 시작합니다. 대신 브라우저에서 읽습니다(blueprint §3 6번, 예: `RecipeDetailFromRoute`). 2026-12-18 측정(느린 4G, CPU 4배, 각 6쌍)에서 레시피·영수증·공유 레시피 상세로 가는 이동이 0.45~0.6초 줄었고, 상세 화면 처음 열기는 달라지지 않았습니다. 그 `Suspense` 아래 내용은 정적 HTML에서 빠지므로, 진입 화면은 처음 열기도 함께 잽니다. 데이터를 하이드레이션 전에 시작해야 할 수도 있습니다.
 - 라이브러리 전체를 첫 로딩에 붙잡아 두는 모듈 맨 위 값. #537에서는 쓰지 않는 `z.object` 스키마 때문에 장바구니에 zod 전체(약 33 KB gzip)가 실렸습니다.
 - 첫 화면에 보이는 내용을 `next/dynamic`으로 불러오기. LCP 전에 요청이 하나 늘고 레이아웃이 밀릴 수 있습니다.
 - 사용자가 볼 수 없는 요소를 위해 마운트할 때 무거운 작업하기. #537에서는 닫힌 빠른 사용 메뉴가 탭 화면마다 리퀴드 글라스 지도 4개를 만들었습니다.
@@ -75,6 +76,7 @@ if (query.isPending) {
 ### PR 리뷰 체크리스트
 
 - [ ] `page.tsx`와 레이아웃에 `"use client"`가 없다.
+- [ ] `page.tsx`가 `params`나 `searchParams`를 읽지 않는다(결제 `authKey` 같은 한 번 쓰는 키는 예외).
 - [ ] 첫 화면에 보이지 않는 새 모달·시트·흐름은 `next/dynamic`이나 `import()`로 불러온다.
 - [ ] `next/dynamic`의 불러오기 함수는 모두 `reloadOnImportError`로 감쌌다.
 - [ ] 공용 레이아웃(`app/layout.tsx`, `app/user/layout.tsx`, `app/_providers/`)에 새 모듈 맨 위 작업이나 import가 없다. 모든 화면에서 불러온다.
