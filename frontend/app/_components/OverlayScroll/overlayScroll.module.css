@@ -5,3 +5,22 @@
   max-height: 100%;
   overscroll-behavior: contain;
 }
+
+/* 라이브러리가 붙기 전(하이드레이션 뒤 받는 동안, 받지 못했을 때)에도 기본 스크롤로 움직인다.
+   붙으면 뷰포트에 data-overlayscrollbars-viewport가 생기고 라이브러리 CSS가 넘겨받는다.
+   기본 막대는 숨겨 둔다. 데스크톱에서 막대가 자리를 차지했다가 붙을 때 사라지며 내용이 움직이지 않게 한다 */
+.viewport:not([data-overlayscrollbars-viewport]) {
+  scrollbar-width: none;
+}
+
+.viewport:not([data-overlayscrollbars-viewport])::-webkit-scrollbar {
+  display: none;
+}
+
+.y:not([data-overlayscrollbars-viewport]) {
+  overflow: hidden auto;
+}
+
+.x:not([data-overlayscrollbars-viewport]) {
+  overflow: auto hidden;
+}
