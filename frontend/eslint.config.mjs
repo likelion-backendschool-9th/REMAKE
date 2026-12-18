@@ -87,6 +87,16 @@ const eslintConfig = defineConfig([
           ],
         },
       ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          // 배포 직후 옛 조각 404를 복구하는 감싸기를 빠뜨리지 않게 한다(frontend-performance §1 배포 안전)
+          selector:
+            "CallExpression[callee.name='dynamic']:not([arguments.0.callee.name='reloadOnImportError'])",
+          message:
+            'next/dynamic 의 불러오기 함수는 reloadOnImportError(@/lib/lazy-import)로 감쌉니다. 예: dynamic(reloadOnImportError(() => import("./Sheet").then((m) => m.Sheet)), { ssr: false })',
+        },
+      ],
       "no-restricted-properties": [
         "error",
         {
