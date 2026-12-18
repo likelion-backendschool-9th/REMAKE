@@ -8,8 +8,11 @@ type StoredSession = { id: string; lastActiveAt: number };
 
 let memorySession: StoredSession | null = null;
 
-/** crypto.randomUUID는 https·localhost에서만 있다. 휴대폰으로 http 사설 IP에 붙는 개발 환경을 위해 대신할 값을 만든다 */
-function newSessionId(): string {
+/**
+ * 세션 id·이벤트 id(clientEventId)에 쓰는 무작위 값. 영문·숫자·-만 쓴다(서버가 받는 이벤트 id 모양).
+ * crypto.randomUUID는 https·localhost에서만 있다. 휴대폰으로 http 사설 IP에 붙는 개발 환경을 위해 대신할 값을 만든다
+ */
+export function randomId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
@@ -53,7 +56,7 @@ export function touchSession(now: number = Date.now()): string {
   const session =
     current && now - current.lastActiveAt < SESSION_IDLE_MS
       ? { id: current.id, lastActiveAt: now }
-      : { id: newSessionId(), lastActiveAt: now };
+      : { id: randomId(), lastActiveAt: now };
   writeSession(session);
   return session.id;
 }

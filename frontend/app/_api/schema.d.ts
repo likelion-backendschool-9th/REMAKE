@@ -428,7 +428,7 @@ export interface paths {
         put?: never;
         /**
          * 클라이언트 이벤트 배치 수집
-         * @description 최대 50개. 모르는 이름은 rejected. 202 { accepted, rejected }
+         * @description 최대 50개. 모르는 이름은 rejected. 같은 회원이 같은 clientEventId를 다시 보내면 accepted로 세되 한 번만 저장한다. 202 { accepted, rejected }
          */
         post: operations["ingest"];
         delete?: never;
@@ -1700,6 +1700,7 @@ export interface components {
             /** Format: date-time */
             occurredAt?: string;
             sessionId?: string;
+            clientEventId?: string;
         };
         EventIngestResponse: {
             /** Format: int32 */

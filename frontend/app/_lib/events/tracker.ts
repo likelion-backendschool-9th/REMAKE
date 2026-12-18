@@ -1,6 +1,8 @@
 // 공통 이벤트 트래커(blueprint §11). 화면은 track()만 부르고, 서버로 보내는 일은 전송 어댑터(EventTransport)가 한다.
 // 실제 전송(POST /api/v1/user/events, 202 처리, 재시도 제한)은 ./api-transport.ts이고, 공통 Provider가 setEventTransport로 끼운다.
 // 트래킹은 어떤 경우에도 화면 동작을 막지 않는다: 오류는 삼키고, 보내지 못한 이벤트는 큐에 남긴다.
+// 큐에서는 서버가 받았다고 답한 묶음만 뺀다. 페이지를 떠날 때 보낸 묶음은 응답을 못 받아 다음 페이지가 다시 보내는데,
+// 이벤트마다 붙인 clientEventId로 서버가 같은 회원의 같은 이벤트를 한 번만 저장한다(API 56).
 
 import { isApiError } from "@/api/errors";
 import { nowInKstIso } from "@/lib/dayjs";
@@ -14,10 +16,12 @@ import {
 } from "./catalog";
 import { getClientPlatform, getCurrentScreen } from "./context";
 import type { ScreenCode } from "./screens";
-import { touchSession } from "./session";
+import { randomId, touchSession } from "./session";
 
 /** API 56 요청 본문의 이벤트 하나. platform·app_version은 요청 헤더로 간다 */
 export type ClientEvent = {
+  /** 이벤트마다 만든 id. 서버는 같은 회원의 같은 id를 한 번만 저장한다(다시 보낸 묶음 거르기) */
+  clientEventId: string;
   name: ClientEventName;
   sessionId: string;
   screen: ScreenCode | null;
@@ -36,11 +40,6 @@ export type SendResult = "sent" | "drop" | "keep";
 export type EventTransport = {
   /** 지금 보낼 수 있는지. false면 큐에 그대로 둔다(예: 로그인 전. 수집 API는 로그인해야 받는다) */
   isReady?: () => boolean;
-  /**
-   * 수집 API가 로그인을 받아 준 적이 있는지. 떠날 때(keepalive) 큐를 먼저 빼도 되는지 판단한다.
-   * false·없으면 로그인 전으로 보고 응답 확인 뒤에만 뺀다(소셜 로그인·로그인 전 새로고침 유실 방지)
-   */
-  isAuthenticated?: () => boolean;
   /**
    * 최대 50개를 보낸다. keepalive가 true면 페이지가 닫혀도 요청이 끝까지 가게 보낸다
    * (헤더가 필요하므로 sendBeacon 대신 fetch keepalive). 던지면 keep으로 본다.
@@ -63,19 +62,14 @@ const APP_OPENED_KEY = "remake.events.opened";
 /** 문자열 속성은 코드 모양만 보낸다(백엔드 SAFE_TOKEN과 비슷하게, "1-3" 같은 구간 값도 허용). 한글·공백·@ 같은 자유 입력은 버린다 */
 const CODE_LIKE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 
+/** qid는 event.clientEventId와 같다. 이 필드가 없던 때 큐에 들어간 이벤트는 보낼 때 qid를 id로 쓴다 */
 type QueuedEvent = { qid: string; event: ClientEvent };
 
 let memoryQueue: QueuedEvent[] = [];
-let lastQid = 0;
 let transport: EventTransport | null = null;
 let flushing: Promise<void> | null = null;
 let lastViewedScreen: ScreenCode | null = null;
 let appOpenedInMemory = false;
-/**
- * 페이지를 떠나는 중인지(pagehide). 떠날 때 keepalive 요청이 AbortError로 끝나도 서버에는 저장됐을 수 있어
- * 큐에 되돌리면 다음 페이지가 같은 이벤트를 또 보낸다. bfcache로 돌아오면 pageshow에서 푼다
- */
-let unloading = false;
 
 function warnDev(message: string) {
   if (env.isDev) console.warn(`[events] ${message}`);
@@ -165,14 +159,16 @@ export function track<E extends ClientEventName>(name: E, ...[properties]: Track
       warnDev(`${String(name)}: 프론트 이벤트 계약에 없는 이름이라 버렸어요`);
       return;
     }
+    const clientEventId = randomId();
     const event: ClientEvent = {
+      clientEventId,
       name,
       sessionId: touchSession(),
       screen: getCurrentScreen(),
       properties: cleanProperties(name, properties),
       occurredAt: nowInKstIso(),
     };
-    const queue = [...loadQueue(), { qid: `${Date.now()}-${++lastQid}`, event }];
+    const queue = [...loadQueue(), { qid: clientEventId, event }];
     // 오래 못 보내 너무 쌓이면 오래된 것부터 버린다
     saveQueue(queue.slice(-MAX_QUEUE_SIZE));
     if (queue.length >= MAX_BATCH_SIZE) void flushEvents("full");
@@ -190,30 +186,16 @@ async function sendBatch(current: EventTransport, keepalive: boolean): Promise<S
   const batch = loadQueue().slice(0, MAX_BATCH_SIZE);
   if (batch.length === 0) return null;
   const sent = new Set(batch.map((item) => item.qid));
-  // 로그인된 뒤에 떠날 때만 보내기 전에 큐에서 뺀다. 로그인 전에는 401이라 서버에 안 들어가는데 먼저 빼면
-  // app_opened·screen_viewed·login_started가 사라지고, 로그인 뒤에는 AbortError로 되돌려 두면 중복이 난다
-  let dropFirst = false;
-  try {
-    dropFirst = keepalive && (current.isAuthenticated?.() ?? false);
-  } catch {
-    dropFirst = false;
-  }
-  if (dropFirst) saveQueue(loadQueue().filter((item) => !sent.has(item.qid)));
+  // 떠날 때(keepalive)도 응답을 본 뒤에만 뺀다. 응답 전에 페이지가 닫히면 묶음이 큐에 남아 다음 페이지가 다시 보내고,
+  // 서버가 clientEventId로 이미 저장한 것을 거른다. 먼저 빼면 로그인 전(401)이나 요청이 못 간 묶음이 사라진다
   let result: SendResult;
   try {
     result = await current.send(
-      batch.map((item) => item.event),
+      batch.map((item) => ({ ...item.event, clientEventId: item.event.clientEventId ?? item.qid })),
       { keepalive },
     );
   } catch {
     result = "keep";
-  }
-  if (dropFirst) {
-    // 탭만 숨긴 실패는 되돌린다. 떠나는 중(AbortError인데 서버 저장됐을 수 있음)에는 되돌리지 않는다
-    if (result === "keep" && !unloading) {
-      saveQueue([...batch, ...loadQueue()].slice(-MAX_QUEUE_SIZE));
-    }
-    return result;
   }
   if (result !== "keep") {
     // 보내는 동안 새로 들어온 이벤트는 남기고, 보낸 묶음만 뺀다
@@ -340,22 +322,13 @@ export function startEventTracking(): () => void {
   const onVisibilityChange = () => {
     if (document.visibilityState === "hidden") void flushEvents("hidden");
   };
-  const onPageHide = () => {
-    unloading = true;
-    void flushEvents("hidden");
-  };
-  // bfcache에서 살아나면 pagehide 때 켠 unloading을 풀어, 이후 탭 숨김 실패는 다시 되돌릴 수 있게 한다
-  const onPageShow = (event: PageTransitionEvent) => {
-    if (event.persisted) unloading = false;
-  };
+  const onPageHide = () => void flushEvents("hidden");
   document.addEventListener("visibilitychange", onVisibilityChange);
   window.addEventListener("pagehide", onPageHide);
-  window.addEventListener("pageshow", onPageShow);
   const timer = window.setInterval(() => void flushEvents("interval"), FLUSH_INTERVAL_MS);
   return () => {
     document.removeEventListener("visibilitychange", onVisibilityChange);
     window.removeEventListener("pagehide", onPageHide);
-    window.removeEventListener("pageshow", onPageShow);
     window.clearInterval(timer);
   };
 }

@@ -18,7 +18,6 @@ import {
 import { hasOnboardedLogin, setOnboardedLogin } from "@/lib/auth/onboarded-login";
 import { saveRecentProvider } from "@/lib/auth/recent-provider";
 import { getErrorMessage, getErrorMessageByCode } from "@/lib/error-messages";
-import { setEventsAuthenticated } from "@/lib/events";
 import { SETTINGS_HREF } from "@/lib/navigation";
 
 /** 로그인 인증 화면 주소. 앱 키가 없거나 저장소를 못 쓰면 null */
@@ -123,8 +122,6 @@ async function runSocialLogin(
     saveRecentProvider(provider);
     // 다음 로그인 때 기다리는 동안 냉장고 스켈레톤을 보일지 정한다(온보딩 전 계정이면 지운다)
     setOnboardedLogin(onboardingCompleted);
-    // 로그인 직후 첫 이동·새로고침에서도 떠날 때(keepalive) 이벤트 큐를 먼저 빼게 한다
-    setEventsAuthenticated(true);
     return {
       ok: true,
       // 온보딩을 마치지 않았으면 돌아갈 주소보다 온보딩이 먼저다(domain-rules 1)
