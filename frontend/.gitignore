@@ -9,6 +9,9 @@
 /out/
 /build
 
+# Pretendard woff2: pnpm dev·build가 node_modules에서 복사한다(scripts/copy-pretendard-fonts.mjs)
+/public/fonts/pretendard/*/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

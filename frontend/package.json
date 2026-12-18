@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/copy-pretendard-fonts.mjs && next dev",
+    "build": "node scripts/copy-pretendard-fonts.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "lint:fix": "eslint --fix",
