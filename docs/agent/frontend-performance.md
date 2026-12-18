@@ -400,6 +400,7 @@ import Script from "next/script";
 - Google Fonts `<link>` or `@import`, or a font file for every weight with the full Korean set.
 - A third-party `<script>` in `app/layout.tsx`, or `strategy="beforeInteractive"`.
 - A new dependency for something a few lines can do.
+- Letting the service worker precache files that screens never request by that URL. Raster images in `public/images/` and `public/logo/` are excluded because screens load them through `next/image`, and so are chunks used only by `app/dev/` or `app/admin/` (blueprint §7).
 
 ### PR review checklist
 
