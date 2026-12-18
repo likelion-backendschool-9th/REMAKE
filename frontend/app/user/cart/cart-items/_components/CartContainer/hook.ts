@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { type CartItemsData, cartKeys } from "@/api/cart";
 import { isApiError } from "@/api/client";
@@ -24,7 +24,38 @@ function useCartItemsQuery(enabled: boolean) {
   });
 }
 
-/** API 47·48(냉장고로 옮기기·선택 삭제). 성공한 행만 캐시에서 뺀 뒤 목록을 다시 받는다 */
+type CartRow = CartItemsData["items"][number];
+
+/** 캐시 목록에서 ids 행을 뺀다. 뺀 행과 원래 자리를 돌려준다(실패 때 되돌리기용) */
+function removeCartRows(queryClient: QueryClient, ids: readonly number[]) {
+  const removed: { index: number; row: CartRow }[] = [];
+  queryClient.setQueryData<CartItemsData>(cartKeys.items(), (prev) => {
+    if (!prev) return prev;
+    prev.items.forEach((row, index) => {
+      if (ids.includes(row.id)) removed.push({ index, row });
+    });
+    return { ...prev, items: prev.items.filter((row) => !ids.includes(row.id)) };
+  });
+  return removed;
+}
+
+/** removeCartRows로 뺀 행을 원래 자리에 다시 넣는다. 그사이 다시 받은 목록에 이미 있으면 넣지 않는다 */
+function restoreCartRows(queryClient: QueryClient, removed: ReturnType<typeof removeCartRows>) {
+  queryClient.setQueryData<CartItemsData>(cartKeys.items(), (prev) => {
+    if (!prev) return prev;
+    const items = [...prev.items];
+    for (const { index, row } of removed) {
+      if (!items.some((item) => item.id === row.id)) items.splice(index, 0, row);
+    }
+    return { ...prev, items };
+  });
+}
+
+/**
+ * API 47·48(냉장고로 옮기기·선택 삭제).
+ * 선택 삭제는 지울 행을 화면이 알므로 누르자마자 캐시에서 빼고, 실패하면 그 행만 원래 자리에 되돌린다.
+ * 냉장고로 옮기기는 옮겨진 행을 서버가 정하므로 응답 뒤에 성공한 행만 뺀다
+ */
 function useCartMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -35,18 +66,17 @@ function useCartMutation() {
       await deleteCartItems(action.ids);
       return { type: "delete" as const };
     },
+    onMutate: async (action) => {
+      if (action.type !== "delete") return { removed: [] };
+      // 먼저 시작한 조회가 지운 행을 되살리지 않도록 취소한다
+      await queryClient.cancelQueries({ queryKey: cartKeys.items() });
+      return { removed: removeCartRows(queryClient, action.ids) };
+    },
     onSuccess: async (_data, action) => {
       // 변경 전 시작한 조회가 성공 결과를 덮어쓰지 않도록 취소한다.
       await queryClient.cancelQueries({ queryKey: cartKeys.items() });
-      queryClient.setQueryData<CartItemsData>(cartKeys.items(), (prev) =>
-        prev
-          ? {
-              ...prev,
-              items: prev.items.filter((item) => !action.ids.includes(item.id)),
-            }
-          : prev,
-      );
-      await Promise.all([
+      removeCartRows(queryClient, action.ids);
+      const refetch = Promise.all([
         queryClient.invalidateQueries({ queryKey: cartKeys.all }),
         ...(action.type === "move"
           ? [
@@ -57,8 +87,11 @@ function useCartMutation() {
             ]
           : []),
       ]);
+      // 선택 삭제는 행을 이미 뺐으므로 다시 받기를 기다리지 않는다(버튼이 왕복 한 번 뒤에 풀린다)
+      if (action.type === "move") await refetch;
     },
-    onError: (error) => {
+    onError: (error, _action, context) => {
+      if (context) restoreCartRows(queryClient, context.removed);
       if (isApiError(error) && error.code === "CART_ITEM_NOT_FOUND") {
         void queryClient.invalidateQueries({ queryKey: cartKeys.all });
       }
@@ -213,13 +246,18 @@ export function useCartContainer({
     const ids = selectedItemIds();
     const wasSelectAll = isAllSelected;
     const deletedKeys = selectedGroups.map((group) => group.key);
+    // 누르자마자 행을 빼고(useCartMutation onMutate) 삭제 모드를 닫는다.
+    // 실패하면 행과 함께 선택·삭제 모드도 누르기 전으로 되돌린다(요청 중에는 버튼이 꺼져 있어 그사이 바뀐 것이 없다)
+    const previousSelectedIds = selectedIds;
+    setSelectedIds(new Set());
+    setIsDeleteMode(false);
     try {
       await mutation.mutateAsync({ type: "delete", ids });
-      setSelectedIds(new Set());
       collapse(deletedKeys);
-      setIsDeleteMode(false);
       track("cart_items_deleted", { deleted_count: ids.length, was_select_all: wasSelectAll });
     } catch (error) {
+      setSelectedIds(previousSelectedIds);
+      setIsDeleteMode(true);
       showError(error);
     } finally {
       requestLock.current = false;
