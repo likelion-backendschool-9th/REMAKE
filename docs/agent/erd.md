@@ -398,6 +398,7 @@ erDiagram
     boolean is_seed
     timestamp occurred_at
     timestamp created_at
+    varchar client_event_id
   }
   user_sanctions {
     bigint id PK
@@ -900,10 +901,11 @@ Raw user behavior events (frontend and server). Names and properties are in `spe
 | `is_seed` | boolean |  |  | no | false | Demo event. Only the demo seed script sets true |
 | `occurred_at` | timestamp |  |  | no |  | Time the action happened |
 | `created_at` | timestamp |  |  | no |  | Stored time |
+| `client_event_id` | varchar(64) |  |  | yes |  | Id the frontend gives each event (a UUID; letters, digits, `-`, `_`). Stored once per member (V55). null for SERVER events and for clients that send none |
 
-Indexes: `(event_name, occurred_at)` and `(user_id, occurred_at)` for metrics, and `created_at` (`idx_events_created_at`, V54) for the 180-day retention delete. Do not use BRIN for `created_at`: deleted pages are refilled with new rows, so the page ranges widen and finding one day of rows reads most of the table (1M-row measurement: BRIN 10,880 blocks / 39 ms, B-tree 70 blocks / 0.5 ms).
+Indexes: `(event_name, occurred_at)` and `(user_id, occurred_at)` for metrics, `created_at` (`idx_events_created_at`, V54) for the 180-day retention delete, and the partial unique index `(user_id, client_event_id) WHERE client_event_id IS NOT NULL` (`uk_events_user_client_event`, V55). Do not use BRIN for `created_at`: deleted pages are refilled with new rows, so the page ranges widen and finding one day of rows reads most of the table (1M-row measurement: BRIN 10,880 blocks / 39 ms, B-tree 70 blocks / 0.5 ms).
 
-Writes: the frontend sends up to 50 events per request; save them with one JDBC batch (`EventPersistenceAdapter`, driver option `reWriteBatchedInserts`), not row-by-row JPA inserts. Retention: the daily 03:30 job deletes rows whose `created_at` is before today 00:00 minus 180 days, 10,000 rows per statement ([backend convention](backend-convention.md#scheduled-jobs-korea-time)).
+Writes: the frontend sends up to 50 events per request; save them with one JDBC batch (`EventPersistenceAdapter`, driver option `reWriteBatchedInserts`), not row-by-row JPA inserts. The insert ends with `ON CONFLICT (user_id, client_event_id) WHERE client_event_id IS NOT NULL DO NOTHING`: a batch sent while leaving a page gets no response, so the next page sends it again, and the same member's same `client_event_id` stays one row (also within one batch). Retention: the daily 03:30 job deletes rows whose `created_at` is before today 00:00 minus 180 days, 10,000 rows per statement ([backend convention](backend-convention.md#scheduled-jobs-korea-time)).
 
 ### 26. `ingredient_catalog` (Ingredient unit dictionary)
 

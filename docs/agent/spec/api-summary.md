@@ -204,7 +204,7 @@ Cart contract for APIs 34, 35, 38, 41, 45, 48, 53 and 54 (#57 and the subsequent
 
 | No. | Method | Path | Description | Request | Response |
 | --- | --- | --- | --- | --- | --- |
-| 56 | POST | `/user/events` | Frontend event batch (max 50). Names and properties in `events.md`. `platform` and `app_version` come from the common headers | `{ events: [{ name, sessionId, screen, properties, occurredAt }] }` | `202 { accepted, rejected }` |
+| 56 | POST | `/user/events` | Frontend event batch (max 50). Names and properties in `events.md`. `platform` and `app_version` come from the common headers. `clientEventId` (optional, `[A-Za-z0-9_-]{1,64}`, a UUID per event) is stored once per member: a resent event still counts in `accepted` but is not stored again. A missing or invalid id is not deduplicated | `{ events: [{ clientEventId, name, sessionId, screen, properties, occurredAt }] }` | `202 { accepted, rejected }` |
 
 ## Admin: monitoring (owner: 이준호)
 

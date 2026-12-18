@@ -398,6 +398,7 @@ erDiagram
     boolean is_seed
     timestamp occurred_at
     timestamp created_at
+    varchar client_event_id
   }
   user_sanctions {
     bigint id PK
@@ -901,10 +902,11 @@ AI가 만든 레시피 본체. 만든 뒤 수정하지 않음. 담당 김종수(
 | `is_seed` | boolean |  |  | 아니오 | false | 시연용 가상 이벤트인지. 시연 데이터 스크립트만 true로 넣음 |
 | `occurred_at` | timestamp |  |  | 아니오 |  | 행동이 일어난 시각 |
 | `created_at` | timestamp |  |  | 아니오 |  | 적재 시각 |
+| `client_event_id` | varchar(64) |  |  | 예 |  | 프론트가 이벤트마다 붙인 id(UUID, 영문·숫자·`-`·`_`). 같은 회원의 같은 값은 한 번만 저장(V55). 서버 이벤트와 id를 보내지 않는 앱은 비움 |
 
-인덱스: 지표 조회용 `(event_name, occurred_at)`·`(user_id, occurred_at)`, 180일 보관 삭제용 `created_at`(`idx_events_created_at`, V54). `created_at`에 BRIN은 쓰지 않습니다. 지운 페이지에 새 행이 다시 들어가 페이지 묶음의 범위가 넓어지고, 하루치를 찾는 데도 테이블 대부분을 읽게 됩니다(100만 행 측정: BRIN 10,880블록·39ms, B-tree 70블록·0.5ms).
+인덱스: 지표 조회용 `(event_name, occurred_at)`·`(user_id, occurred_at)`, 180일 보관 삭제용 `created_at`(`idx_events_created_at`, V54), 부분 유일 인덱스 `(user_id, client_event_id) WHERE client_event_id IS NOT NULL`(`uk_events_user_client_event`, V55). `created_at`에 BRIN은 쓰지 않습니다. 지운 페이지에 새 행이 다시 들어가 페이지 묶음의 범위가 넓어지고, 하루치를 찾는 데도 테이블 대부분을 읽게 됩니다(100만 행 측정: BRIN 10,880블록·39ms, B-tree 70블록·0.5ms).
 
-저장: 화면은 한 요청에 이벤트를 최대 50개 보냅니다. JPA로 한 행씩 넣지 않고 JDBC 일괄 저장 한 번으로 넣습니다(`EventPersistenceAdapter`, 드라이버 옵션 `reWriteBatchedInserts`). 보관: 매일 3시 30분 작업이 `created_at`이 오늘 0시 기준 180일 전보다 이른 행을 한 번에 10,000행씩 지웁니다([백엔드 컨벤션](backend-convention.md#예약-작업-한국-시간)).
+저장: 화면은 한 요청에 이벤트를 최대 50개 보냅니다. JPA로 한 행씩 넣지 않고 JDBC 일괄 저장 한 번으로 넣습니다(`EventPersistenceAdapter`, 드라이버 옵션 `reWriteBatchedInserts`). INSERT 끝에 `ON CONFLICT (user_id, client_event_id) WHERE client_event_id IS NOT NULL DO NOTHING`을 붙입니다. 페이지를 떠날 때 보낸 묶음은 응답을 받지 못해 다음 페이지가 다시 보내는데, 같은 회원의 같은 `client_event_id`는 한 행만 남습니다(한 묶음 안에서 겹쳐도 같습니다). 보관: 매일 3시 30분 작업이 `created_at`이 오늘 0시 기준 180일 전보다 이른 행을 한 번에 10,000행씩 지웁니다([백엔드 컨벤션](backend-convention.md#예약-작업-한국-시간)).
 
 ### 26. `ingredient_catalog` 재료 단위 사전
 
