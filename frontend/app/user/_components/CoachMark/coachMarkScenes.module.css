@@ -433,7 +433,8 @@
   gap: 0.4375rem;
 }
 
-/* StoreBadge 44: 모서리 11, ExtraBold. CU #652F8D 16, GS25 #0A9BD9 Bold 12 */
+/* StoreBadge 44: 모서리 11, ExtraBold. CU #652F8D 16, GS25 #0A9BD9 Bold 12
+   굵기 800 글꼴은 마트 배지 글자가 든 묶음만 있다(scripts/gen-pretendard-css.mjs). 800 글자를 바꾸면 그 스크립트의 COACH_MARK_TEXT도 고친다. */
 .store {
   display: inline-flex;
   flex-shrink: 0;

@@ -3,6 +3,8 @@
 // bg/fg는 storeBadge.module.css의 data-store 색과 같은 값으로 유지한다(확인용 화면에서 비교).
 // 색은 피그마 기준. fg #111827은 토큰 --text-header, #F8F9F6은 --text-white와 같다.
 // label은 피그마 "브랜드 로고" 프레임(node 5687:2589)의 약어. ETC는 피그마에 없어 임시 약어.
+// label을 바꾸면 pnpm gen:fonts를 다시 실행한다. 굵기 800 글꼴은 label 글자가 든 묶음만 남기기 때문이다
+// (scripts/gen-pretendard-css.mjs). 다시 만들지 않으면 새 글자가 Pretendard가 아닌 대체 글꼴로 보일 수 있다.
 
 export const STORES = {
   CU: { name: "CU", label: "CU", bg: "#652F8D", fg: "#FFFFFF" },
