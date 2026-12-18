@@ -9,7 +9,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import { STALE_TIME } from "@/api/cache-policy";
 import { cartKeys } from "@/api/cart";
 import { isApiError } from "@/api/errors";
 import { mealPlanKeys } from "@/api/meal-plans";
@@ -33,7 +32,7 @@ import {
   toMealSlot,
 } from "../../_lib/calendar";
 import { readMealPlanPresence, writeMealPlanPresence } from "../../_lib/meal-plan-presence";
-import { deleteMealSlot, fetchMealPlanCalendar, fetchMealPlanDay, replaceMealSlot } from "./api";
+import { deleteMealSlot, mealPlanCalendarQuery, mealPlanDayQuery, replaceMealSlot } from "./api";
 
 /**
  * 완료 알림(?mealPlanId=)으로 들어올 때 식단표를 찾는 달 범위(오늘 달 기준).
@@ -73,15 +72,10 @@ const SHEET_FALLBACK = { collapsed: "15.6875rem", expanded: "calc(100dvh - 9.5re
 
 /**
  * 월별 달력(API 39) 조회 옵션. useQuery·useQueries가 같은 키·함수를 쓰게 한곳에서 둔다.
- * 식단표 생성이 끝나면 알림으로 알 수 있을 뿐 화면이 기다리지 않으므로 오래 두지 않는다(30초). 같은 달을 화면 안에서
- * 두 곳이 함께 읽을 때(처음 달·알림 진입) 한 번만 받게 0이 아니라 30초로 둔다. 생성 접수 뒤에는 무효화한다
+ * 키·요청·신선 시간은 첫 로딩 미리 요청(app/_lib/early-meal-plan.ts)과 같은 캐시를 쓰도록 api.ts에 있다
  */
 function mealPlanCalendarQueryOptions(month: string) {
-  return queryOptions({
-    queryKey: mealPlanKeys.calendar(month),
-    queryFn: () => fetchMealPlanCalendar(month),
-    staleTime: STALE_TIME.short,
-  });
+  return queryOptions(mealPlanCalendarQuery(month));
 }
 
 /** 월별 달력(API 39). month는 "2026-11" */
@@ -105,10 +99,8 @@ function useMealPlanCalendarQueries(months: string[]) {
 /** 날짜별 끼니(API 40). date는 "2026-11-17". 칸이 없으면 slots가 빈 목록 */
 function useMealPlanDayQuery(date: string | null, enabled: boolean) {
   return useQuery({
-    queryKey: mealPlanKeys.day(date ?? ""),
-    queryFn: () => fetchMealPlanDay(date ?? ""),
+    ...mealPlanDayQuery(date ?? ""),
     enabled: enabled && date !== null,
-    staleTime: STALE_TIME.short,
   });
 }
 
