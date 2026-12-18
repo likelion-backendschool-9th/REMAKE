@@ -5,7 +5,6 @@
 
 import type { QueryClient } from "@tanstack/react-query";
 
-import { setEventsAuthenticated } from "@/lib/events";
 import { stopMealPlanWatch } from "@/lib/meal-plan-generation-watch";
 
 import { clearSessionBestEffort } from "./logout";
@@ -63,8 +62,6 @@ export function redirectToLogin(queryClient: QueryClient, options?: LoginRedirec
   if (!PROTECTED_PATH.test(pathname)) return;
   redirecting = true;
   queryClient.clear();
-  // 세션이 끝난 뒤 로그인 화면으로 갈 때 표시를 지운다. 남으면 떠날 때 큐를 먼저 빼 401로 유실될 수 있다
-  setEventsAuthenticated(false);
   // 식단표 생성 감시도 지운다(다음 로그인 계정에 이전 결과 토스트가 뜨지 않게)
   stopMealPlanWatch();
 

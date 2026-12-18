@@ -26,6 +26,9 @@ import tools.jackson.databind.json.JsonMapper;
  * 여러 행 INSERT 몇 문장으로 바꿔 DB 왕복을 줄인다. 생성된 id는 쓰지 않으므로 돌려받지 않는다.
  * <p>
  * 보관 기간이 지난 행은 created_at 인덱스(V54)로 찾아 나눠 지운다.
+ * <p>
+ * 같은 회원의 같은 client_event_id는 부분 유일 인덱스(V55)에 걸려 ON CONFLICT DO NOTHING으로 건너뛴다.
+ * 프론트가 응답을 못 받은 묶음(페이지를 떠날 때 보냄)을 다시 보내도 한 번만 남는다. 같은 묶음 안의 중복도 같다.
  */
 @Component
 @RequiredArgsConstructor
@@ -38,8 +41,9 @@ class EventPersistenceAdapter implements SaveEventPort, DeleteEventsPort {
 
 	private static final String INSERT_SQL = """
 			INSERT INTO events (event_name, user_id, session_id, source, screen, properties,
-			                    platform, app_version, is_seed, occurred_at, created_at)
-			VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?)
+			                    platform, app_version, is_seed, occurred_at, created_at, client_event_id)
+			VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (user_id, client_event_id) WHERE client_event_id IS NOT NULL DO NOTHING
 			""";
 
 	private final JdbcTemplate jdbcTemplate;
@@ -81,5 +85,6 @@ class EventPersistenceAdapter implements SaveEventPort, DeleteEventsPort {
 		ps.setBoolean(9, record.seed());
 		ps.setObject(10, record.occurredAt());
 		ps.setObject(11, createdAt);
+		ps.setString(12, record.clientEventId());
 	}
 }

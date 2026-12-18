@@ -43,6 +43,7 @@ Source of truth: the Korean "Remake event definition (Figma-based)" v2 (2026-11-
 | common | `platform` | string | `TWA` / `PWA` / `WEB` | Header `X-Client-Platform` |
 | common | `app_version` | string | App version | Header `X-App-Version` |
 | common | `is_seed` | boolean | true for demo seed events, default false | Only the seed script sets true. Filter `false` for real metrics |
+| common | `client_event_id` | string | Id the frontend gives each event (UUID). One row per member and id | Dedupes batches resent after leaving a page. null for SERVER events |
 | user attribute | `household_size` | number | Not in events; join `users` | `users.household_size` |
 | user attribute | `plan` | string | `BASIC` / `PREMIUM` | `users.plan` |
 | user attribute | `signup_date` | date | Cohort key | `users.created_at` |

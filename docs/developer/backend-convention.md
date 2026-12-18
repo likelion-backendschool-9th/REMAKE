@@ -290,7 +290,7 @@ com.remake
 - 이벤트 이름과 속성은 이벤트 정의서와 같은 enum이나 상수 클래스로 관리합니다. 이벤트 이름을 문자열로 직접 쓰지 않습니다.
 - 트래커가 개인정보를 거릅니다: 그 이벤트의 허용 속성 목록에 없는 키는 버리고, 25개를 넘거나 중첩된 객체는 거부합니다. 속성은 문자·숫자·참거짓만 평평하게 둡니다.
 - 공통 값을 채웁니다: `user_id`(내부 ID), `session_id`, `source`(CLIENT/SERVER), `screen`, `platform`, `app_version`, `is_seed`, `occurred_at`.
-- `POST /api/v1/user/events`는 클라이언트 이벤트를 최대 50개 받고, 모르는 이름은 버리고, 202 `{ accepted, rejected }`로 응답합니다. 50개를 넘으면 `EVENT_BATCH_TOO_LARGE`.
+- `POST /api/v1/user/events`는 클라이언트 이벤트를 최대 50개 받고, 모르는 이름은 버리고, 202 `{ accepted, rejected }`로 응답합니다. 50개를 넘으면 `EVENT_BATCH_TOO_LARGE`. 같은 회원의 같은 `clientEventId`는 한 번만 저장합니다(`ON CONFLICT DO NOTHING`, V55). 다시 보낸 이벤트도 `accepted`로 세므로 프론트는 큐에서 뺄 수 있습니다.
 
 ## 꼭 써야 하는 테스트
 

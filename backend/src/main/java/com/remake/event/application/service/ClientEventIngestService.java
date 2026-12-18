@@ -22,7 +22,9 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 프론트 배치 수집. 50개 초과는 EVENT_BATCH_TOO_LARGE.
- * 모르는 이름·SERVER 이벤트·속성 거절은 rejected. 수락분은 같은 요청에서 동기 저장해 accepted와 DB가 맞는다.
+ * 모르는 이름·SERVER 이벤트·속성 거절은 rejected. 수락분은 같은 요청에서 동기 저장한다.
+ * 같은 회원이 이미 보낸 clientEventId(떠날 때 보낸 묶음을 다시 보냄)는 accepted로 세되 저장하지 않는다.
+ * 그래서 accepted는 "받아서 더 보낼 필요 없음"이고, 새로 저장한 행 수와 다를 수 있다.
  */
 @Service
 @RequiredArgsConstructor
@@ -70,7 +72,8 @@ public class ClientEventIngestService implements IngestClientEventsUseCase {
 						EventCommonFields.platform(platform),
 						EventCommonFields.appVersion(appVersion),
 						false,
-						occurredAt));
+						occurredAt,
+						EventCommonFields.clientEventId(event.clientEventId())));
 			}
 			catch (RuntimeException ex) {
 				rejected++;

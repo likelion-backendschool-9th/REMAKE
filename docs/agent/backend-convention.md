@@ -290,7 +290,7 @@ The event contract is [`spec/events.md`](spec/events.md). Each API's events are 
 - Keep event names and properties in an enum or constants class that matches the event sheet. Do not type event names as string literals.
 - The tracker filters personal data: it drops keys not in the event's allowed property list and rejects more than 25 keys or nested objects. Properties are flat strings, numbers, and booleans.
 - It sets the common fields: `user_id` (internal ID), `session_id`, `source` (CLIENT/SERVER), `screen`, `platform`, `app_version`, `is_seed`, `occurred_at`.
-- `POST /api/v1/user/events` accepts up to 50 client events, drops unknown names, and returns 202 `{ accepted, rejected }`. More than 50 → `EVENT_BATCH_TOO_LARGE`.
+- `POST /api/v1/user/events` accepts up to 50 client events, drops unknown names, and returns 202 `{ accepted, rejected }`. More than 50 → `EVENT_BATCH_TOO_LARGE`. The same member's same `clientEventId` is stored once (`ON CONFLICT DO NOTHING`, V55); a resent event still counts in `accepted`, so the frontend can remove it from its queue.
 
 ## Required tests
 

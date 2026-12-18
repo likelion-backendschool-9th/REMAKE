@@ -1,15 +1,15 @@
 // 계정 삭제(#98). 설정의 계정 삭제 모달, 인증번호 화면(p1.3.3), 네이버 재인증이 돌아오는 화면이 함께 쓴다.
 // 카카오·구글: API 9(POST /user/account/deletion-code)로 이메일 인증번호를 받고 API 10에 { method: "EMAIL_CODE", code }.
 // 네이버: 재인증(auth_type=reauthenticate) 뒤 돌아온 code로 API 10에 { method: "REAUTH", oauthCode, redirectUri, state }.
-// 삭제 순서는 로그아웃(logout.ts)과 같다: 남은 이벤트를 로그인 쿠키가 있을 때 모두 보냄 → 로그인 표시 끄기 → 삭제 API.
-// 삭제가 실패하면 쿠키가 남아 있으므로 로그인 표시를 되돌리고 오류를 던진다(화면이 알린다).
+// 삭제 순서는 로그아웃(logout.ts)과 같다: 남은 이벤트를 로그인 쿠키가 있을 때 모두 보냄 → 삭제 API.
+// 삭제가 실패하면 오류를 던진다(화면이 알린다).
 // 성공하면 서버가 쿠키를 지운다. 서비스 워커가 저장해 둔 API 응답("apis")도 지워 다음 사람이 오프라인에서 보지 못하게 한다.
 // "최근 로그인" 말풍선도 지운다. 지운 계정의 제공자를 로그인 화면에서 권하지 않게 한다.
 // 화면은 쿼리 캐시를 비우고 성공 토스트와 함께 로그인 화면으로 옮겨 간다(페이지를 새로 열면 토스트가 사라져 화면 이동으로 간다).
 
 import { api, unwrap } from "@/api/client";
 import type { components } from "@/api/schema";
-import { flushEvents, setEventsAuthenticated } from "@/lib/events";
+import { flushEvents } from "@/lib/events";
 
 import { startOAuth } from "./oauth";
 import { setOnboardedLogin } from "./onboarded-login";
@@ -58,13 +58,7 @@ export function startNaverReauth(): string | null {
 export async function deleteAccount(body: AccountDeletionBody): Promise<void> {
   // 이벤트 전송이 실패해도 삭제는 진행한다
   await flushEvents("logout").catch(() => undefined);
-  setEventsAuthenticated(false);
-  try {
-    unwrap(await api.POST("/api/v1/user/account/deletion", { body }));
-  } catch (error) {
-    setEventsAuthenticated(true);
-    throw error;
-  }
+  unwrap(await api.POST("/api/v1/user/account/deletion", { body }));
   try {
     sessionStorage.removeItem(EXPIRES_AT_KEY);
   } catch {
