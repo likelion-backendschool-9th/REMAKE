@@ -4,26 +4,20 @@ import type { Metadata } from "next";
 import { PageTransition } from "@/components/PageTransition/PageTransition";
 
 import { RecipeResultContainer } from "./_components/RecipeResultContainer/RecipeResultContainer";
+import { RecipeResultFromRoute } from "./_components/RecipeResultFromRoute/RecipeResultFromRoute";
 
 export const metadata: Metadata = {
   title: "레시피 생성",
   robots: { index: false },
 };
 
-/** p4.1.3 레시피 생성 결과. cacheComponents에서는 params를 Suspense 안에서 읽는다(불러오는 중 모양이 fallback) */
-export default function RecipeResultPage({ params }: { params: Promise<{ id: string }> }) {
+/** p4.1.3 레시피 생성 결과. 주소 값은 브라우저에서 읽어(RecipeResultFromRoute) 화면을 정적 셸로 둔다(불러오는 중 모양이 fallback) */
+export default function RecipeResultPage() {
   return (
     <PageTransition>
       <Suspense fallback={<RecipeResultContainer />}>
-        <RecipeResultContent params={params} />
+        <RecipeResultFromRoute />
       </Suspense>
     </PageTransition>
   );
-}
-
-async function RecipeResultContent({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  // 양의 정수가 아니면 잘못된 주소(null)로 보내 "레시피를 찾을 수 없어요"를 보인다
-  const recipeId = /^[1-9]\d*$/.test(id) ? Number(id) : null;
-  return <RecipeResultContainer key={recipeId ?? "invalid"} recipeId={recipeId} live />;
 }

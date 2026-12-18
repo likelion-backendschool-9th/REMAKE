@@ -70,6 +70,7 @@ if (query.isPending) {
 ### Anti-patterns
 
 - `"use client"` in `page.tsx` or a layout. It moves the whole tree into the client bundle.
+- Reading `params` or `searchParams` in a server `page.tsx`. The whole response becomes request-time (`no-store`): the server renders every request, the page cannot enter the bfcache, and a tap from a list waits for a server round trip before the screen can start its query. Read them in the browser instead (blueprint §3 rule 6, e.g. `RecipeDetailFromRoute`). On 2026-12-18 (slow 4G, CPU 4×, 6 pairs each), this cut list → detail by 0.45–0.6 s on recipe, receipt, and shared recipe detail, and the first open of a detail page did not change. The content under that `Suspense` leaves the static HTML, so measure the first open of an entry screen too; it may need its data started before hydration.
 - A top-level value that keeps a whole library in first load. In #537, an unused `z.object` schema kept all of zod (about 33 KB gzip) in the cart.
 - `next/dynamic` for content that is visible on first paint. It adds a request before LCP and can shift the layout.
 - Heavy markup in elements that are mounted but hidden. It is still in every server HTML. The closed quick menu's four outline icons (inline SVG) were about 40% of each tab screen's gzip HTML; they now render after the first hover, press, or focus on the button, with an empty box of the same size before that.
@@ -79,6 +80,7 @@ if (query.isPending) {
 ### PR review checklist
 
 - [ ] `page.tsx` and layouts have no `"use client"`.
+- [ ] `page.tsx` does not read `params` or `searchParams` (except one-time keys such as the billing `authKey`).
 - [ ] A new modal, sheet, or flow that is not visible on first paint is loaded with `next/dynamic` or `import()`.
 - [ ] Every `next/dynamic` loader is wrapped in `reloadOnImportError`.
 - [ ] Shared layouts (`app/layout.tsx`, `app/user/layout.tsx`, `app/_providers/`) gain no new top-level work or imports. They load on every screen. Exceptions: the first-load prefetches at module scope in `app/_providers/app-providers.tsx`, `prefetchNoticeSummaryOnFirstLoad` and `prefetchMealPlanOnFirstLoad` (one pathname check each, no new dependency; the meal plan one adds 0.4–0.5 KB gzip to every screen's first-load JS and lives in the meal plan route folder so that `app/_lib` stays page-agnostic, blueprint §3 rule 4). Page component modules are evaluated during hydration, so the same call in the tab header module started the request only 0.3–0.6 s before the banner appeared instead of 2.4–4.0 s (6 pairs, 2026-12-17).
