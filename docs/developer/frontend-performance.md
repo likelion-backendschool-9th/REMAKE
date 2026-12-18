@@ -22,6 +22,7 @@
 - **`<Suspense>`**: `usePathname`, `useSearchParams` 같은 요청 시점 값을 읽는 컴포넌트는 `<Suspense>`로 감쌉니다. `cacheComponents`가 요구합니다. `app/user/layout.tsx`를 참고하세요.
 - **로딩 화면**: 데이터는 브라우저에서 받으므로 화면이 `query.isPending` 동안 직접 `Skeleton`(`app/_components/Skeleton`)을 그립니다. 라우트 `loading.tsx`는 그 구간이 서버를 기다릴 때만 둡니다. 지금은 관리자 라우트 두 곳에만 있습니다.
 - **첫 큰 글자가 기다리는 데이터**: 쿼리는 하이드레이션이 끝난 뒤(효과 단계)에야 요청을 보냅니다. 그래서 그 응답을 기다리는 글자가 LCP가 되면, LCP는 하이드레이션에 왕복 한 번을 더한 만큼 기다립니다. 한 쿼리가 여러 화면에서 이런 글자를 채운다면 앱 모듈을 읽을 때, 즉 하이드레이션 전에 시작합니다. 화면이나 컴포넌트 모듈은 늦습니다. 하이드레이션 도중에 실행됩니다. 상단 탭 화면 5개의 알림 띠(API 43)는 `prefetchNoticeSummaryOnFirstLoad`(`app/_lib/early-notice-summary.ts`, `app/_providers/app-providers.tsx` 모듈 최상단에서 부름)가 이렇게 합니다. 요청은 공통 API 클라이언트로 보내고, 결과는 메모리 QueryClient에만 둡니다(§3). 컴포넌트는 하이드레이션이 끝날 때까지 서버 HTML 모양(스켈레톤)을 유지합니다(서버 스냅샷이 `false`인 `useSyncExternalStore`). 그러지 않으면 하이드레이션 중에 도착한 값 때문에 첫 클라이언트 그림이 서버 HTML과 달라집니다.
+- **주소에 든 값**: 서버 `page.tsx`에서 `searchParams`를 읽으면 응답 전체가 요청 시점 렌더(`Cache-Control: no-store`)가 됩니다. 서버가 요청마다 그리고, bfcache에 들어가지 못하며, 그 화면으로 가는 클라이언트 이동은 매번 서버 왕복을 기다립니다. 값은 `<Suspense>` 안에서 `useSearchParams`로 브라우저에서 읽어 화면을 정적으로 둡니다. 그러면 그 경계 아래 내용은 정적 HTML에서 빠지고 하이드레이션 뒤에야 그려지므로, 그 데이터는 하이드레이션 전에 시작합니다(앞 항목). 식단표가 이렇게 합니다. `MealPlanFromQuery`가 `?mealPlanId=`를 읽고, `prefetchMealPlanOnFirstLoad`(`app/user/meal-plan/calendar/_lib/early-meal-plan.ts`)가 이번 달 달력(API 39)과 오늘 식단(API 40)을 함께 시작합니다. 처음 열기도 함께 잽니다. 미리 시작하지 않았을 때는 정적 식단표의 내용이 0.2초 늦게 보였습니다(4/4, 2026-12-17).
 
 ### 구현 표준
 
@@ -80,7 +81,7 @@ if (query.isPending) {
 - [ ] `page.tsx`와 레이아웃에 `"use client"`가 없다.
 - [ ] 첫 화면에 보이지 않는 새 모달·시트·흐름은 `next/dynamic`이나 `import()`로 불러온다.
 - [ ] `next/dynamic`의 불러오기 함수는 모두 `reloadOnImportError`로 감쌌다.
-- [ ] 공용 레이아웃(`app/layout.tsx`, `app/user/layout.tsx`, `app/_providers/`)에 새 모듈 맨 위 작업이나 import가 없다. 모든 화면에서 불러온다. 예외는 하나다. `app/_providers/app-providers.tsx`의 `prefetchNoticeSummaryOnFirstLoad`(주소 비교 한 번, 새 의존성 없음). 화면 컴포넌트 모듈은 하이드레이션 도중에 실행되므로, 같은 호출을 탭 헤더 모듈에 두면 요청이 띠가 보이기 0.3~0.6초 전에야 출발했다(이 위치에서는 2.4~4.0초 전, 6쌍, 2026-12-17).
+- [ ] 공용 레이아웃(`app/layout.tsx`, `app/user/layout.tsx`, `app/_providers/`)에 새 모듈 맨 위 작업이나 import가 없다. 모든 화면에서 불러온다. 예외는 `app/_providers/app-providers.tsx` 모듈 최상단의 첫 로딩 미리 요청 `prefetchNoticeSummaryOnFirstLoad`와 `prefetchMealPlanOnFirstLoad`다(각각 주소 비교 한 번, 새 의존성 없음. 식단표 쪽은 모든 화면의 첫 로딩 JS를 gzip 0.4~0.5KB 늘리고, `app/_lib`가 특정 화면을 모르도록 식단표 라우트 폴더에 둔다. blueprint §3 4번). 화면 컴포넌트 모듈은 하이드레이션 도중에 실행되므로, 같은 호출을 탭 헤더 모듈에 두면 요청이 띠가 보이기 0.3~0.6초 전에야 출발했다(이 위치에서는 2.4~4.0초 전, 6쌍, 2026-12-17).
 - [ ] 공용 레이아웃이나 큰 의존성이 바뀌면 `pnpm next analyze`로 첫 로딩 JS를 확인했다.
 
 ## 2. 체감 속도 (낙관적 업데이트·미리 받기)
