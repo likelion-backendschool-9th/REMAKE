@@ -4,29 +4,20 @@ import type { Metadata } from "next";
 import { PageTransition } from "@/components/PageTransition/PageTransition";
 
 import { ShareRecipeContainer } from "./_components/ShareRecipeContainer/ShareRecipeContainer";
+import { ShareRecipeFromQuery } from "./_components/ShareRecipeFromQuery/ShareRecipeFromQuery";
 
 export const metadata: Metadata = {
   title: "레시피 공유하기",
   robots: { index: false },
 };
 
-type Props = { searchParams: Promise<{ recipeId?: string | string[] }> };
-
-export default function ShareRecipePage({ searchParams }: Props) {
+/** 레시피 공유하기. ?recipeId=는 브라우저에서 읽어(ShareRecipeFromQuery) 화면을 정적으로 둔다 */
+export default function ShareRecipePage() {
   return (
     <PageTransition>
       <Suspense fallback={<ShareRecipeContainer />}>
-        <Content searchParams={searchParams} />
+        <ShareRecipeFromQuery />
       </Suspense>
     </PageTransition>
   );
-}
-
-async function Content({ searchParams }: Props) {
-  const raw = (await searchParams).recipeId;
-  const id =
-    typeof raw === "string" && /^[1-9]\d*$/.test(raw) && Number.isSafeInteger(Number(raw))
-      ? Number(raw)
-      : null;
-  return <ShareRecipeContainer key={id ?? "invalid"} recipeId={id} live />;
 }
