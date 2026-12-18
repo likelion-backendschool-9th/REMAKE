@@ -9,6 +9,7 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 
 import { setAuthFailureHandler } from "@/api/fetch";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
+import { prefetchNoticeSummaryOnFirstLoad } from "@/lib/early-notice-summary";
 import { env } from "@/lib/env";
 import { initPageScrollbar } from "@/lib/page-scrollbar";
 import { getQueryClient } from "@/lib/query-client";
@@ -16,6 +17,9 @@ import { initSmoothScroll } from "@/lib/smooth-scroll";
 
 import { EventTracking } from "./event-tracking";
 import { MswProvider } from "./msw-provider";
+
+// 상단 탭 화면을 새로 열면 알림 띠 요약을 하이드레이션 전에 부른다(lib/early-notice-summary). 브라우저에서 이 모듈을 처음 읽을 때 한 번
+prefetchNoticeSummaryOnFirstLoad(getQueryClient);
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const queryClient = getQueryClient();

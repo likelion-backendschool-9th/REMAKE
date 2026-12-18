@@ -21,6 +21,7 @@ Measure before and after every performance change (§7).
 - **Deploy safety**: wrap every `next/dynamic` loader in `reloadOnImportError` (`app/_lib/lazy-import.ts`). After a Blue/Green deploy the old slot is gone, so a screen left open requests old chunk URLs that now return 404. Next recovers page navigation with a reload but not lazy loads, and "다시 시도하기" on `app/error.tsx` requests the same URL again. The wrapper reloads the page once; if it fails again within 10 s, or the device is offline, it throws to the error boundary.
 - **`<Suspense>`**: wrap components that read `usePathname`, `useSearchParams`, or other request-time values in `<Suspense>`. `cacheComponents` requires it. See `app/user/layout.tsx`.
 - **Loading UI**: data is fetched in the browser, so the screen draws its own `Skeleton` (`app/_components/Skeleton`) while `query.isPending`. Add a route `loading.tsx` only when the segment itself waits on the server. Today only two admin routes have one.
+- **Data behind the first large text**: a query sends its request only after hydration (in an effect), so text that waits for it becomes the LCP and waits for hydration plus one round trip. When one query feeds such text on a whole group of screens, start it when the app modules load, before hydration. A page or component module is too late: it is evaluated during hydration. `prefetchNoticeSummaryOnFirstLoad` (`app/_lib/early-notice-summary.ts`, called at module scope in `app/_providers/app-providers.tsx`) does this for the notice banner (API 43) on the five tab screens. Send it through the shared API client and keep the result only in the in-memory QueryClient (§3). Keep the component on its server markup (the skeleton) until hydration ends (`useSyncExternalStore` with a `false` server snapshot); otherwise data that arrives during hydration makes the first client render differ from the server HTML.
 
 ### Standard pattern
 
@@ -77,7 +78,7 @@ if (query.isPending) {
 - [ ] `page.tsx` and layouts have no `"use client"`.
 - [ ] A new modal, sheet, or flow that is not visible on first paint is loaded with `next/dynamic` or `import()`.
 - [ ] Every `next/dynamic` loader is wrapped in `reloadOnImportError`.
-- [ ] Shared layouts (`app/layout.tsx`, `app/user/layout.tsx`, `app/_providers/`) gain no new top-level work or imports. They load on every screen.
+- [ ] Shared layouts (`app/layout.tsx`, `app/user/layout.tsx`, `app/_providers/`) gain no new top-level work or imports. They load on every screen. One exception: `prefetchNoticeSummaryOnFirstLoad` in `app/_providers/app-providers.tsx` (one pathname check, no new dependency). Page component modules are evaluated during hydration, so the same call in the tab header module started the request only 0.3–0.6 s before the banner appeared instead of 2.4–4.0 s (6 pairs, 2026-12-17).
 - [ ] When a shared layout or a large dependency changes, first-load JS was checked with `pnpm next analyze`.
 
 ## 2. Perceived speed (optimistic updates and prefetching)
@@ -145,7 +146,7 @@ export function useToggleFavoriteMutation() {
 - Leave `<Link>` prefetch at its default. With `partialPrefetching: true`, Next prefetches the target route's app shell when the link enters the viewport. Tab and header links depend on it for fast navigation.
 - Use `prefetch={false}` for rarely used links to routes outside the normal flow. In the App Router this turns off both viewport and hover prefetch, so the route loads after the tap.
 - Measure before you change prefetch. In #537, delaying the prefetch of the quick menu's hidden links made some screens faster and others slower, so the change was reverted.
-- Call `queryClient.prefetchQuery` only when the next screen is very likely. In #537, starting a query earlier did not improve simulated LCP.
+- Call `queryClient.prefetchQuery` only when the next screen is very likely. In #537, starting a query earlier did not improve simulated LCP. With real throttling, starting the notice summary before hydration did (§1, "Data behind the first large text"): this rule is about the next screen, not the current one.
 
 ### Anti-patterns
 
@@ -409,5 +410,5 @@ import Script from "next/script";
   - Compare the before and after builds alternately in the same session.
   - Record `benchmarkIndex` with the results.
   - Do not compare runs from different times of day.
-- On the tab screens, the LCP element is the header notice that appears after the API answers. Simulated LCP is therefore close to all main-thread work before it. Starting requests earlier rarely helps; cutting first-load JS and work does.
+- On the tab screens, the LCP element is the header notice that appears after the API answers. Simulated LCP is therefore close to all main-thread work before it, and starting requests earlier rarely shows there. With real throttling the request start matters too: the summary request waited for hydration, and starting it before hydration cut cart LCP by 168 ms (6 pairs). Measure LCP changes with real throttling, not only simulation.
 - Keep a change only if it improves the measurement, and write the numbers in the commit body. Revert it otherwise.

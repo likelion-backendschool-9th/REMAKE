@@ -21,6 +21,7 @@
 - **배포 안전**: `next/dynamic`의 불러오기 함수는 모두 `reloadOnImportError`(`app/_lib/lazy-import.ts`)로 감쌉니다. Blue/Green 배포 뒤에는 이전 슬롯이 꺼져, 열어 둔 화면이 요청하는 옛 조각 주소가 404가 됩니다. Next는 화면 이동은 새로고침으로 복구하지만 지연 로딩은 복구하지 않고, `app/error.tsx`의 "다시 시도하기"도 같은 주소를 다시 요청합니다. 이 함수는 페이지를 한 번 새로고침하고, 10초 안에 다시 실패하거나 오프라인이면 오류 경계로 던집니다.
 - **`<Suspense>`**: `usePathname`, `useSearchParams` 같은 요청 시점 값을 읽는 컴포넌트는 `<Suspense>`로 감쌉니다. `cacheComponents`가 요구합니다. `app/user/layout.tsx`를 참고하세요.
 - **로딩 화면**: 데이터는 브라우저에서 받으므로 화면이 `query.isPending` 동안 직접 `Skeleton`(`app/_components/Skeleton`)을 그립니다. 라우트 `loading.tsx`는 그 구간이 서버를 기다릴 때만 둡니다. 지금은 관리자 라우트 두 곳에만 있습니다.
+- **첫 큰 글자가 기다리는 데이터**: 쿼리는 하이드레이션이 끝난 뒤(효과 단계)에야 요청을 보냅니다. 그래서 그 응답을 기다리는 글자가 LCP가 되면, LCP는 하이드레이션에 왕복 한 번을 더한 만큼 기다립니다. 한 쿼리가 여러 화면에서 이런 글자를 채운다면 앱 모듈을 읽을 때, 즉 하이드레이션 전에 시작합니다. 화면이나 컴포넌트 모듈은 늦습니다. 하이드레이션 도중에 실행됩니다. 상단 탭 화면 5개의 알림 띠(API 43)는 `prefetchNoticeSummaryOnFirstLoad`(`app/_lib/early-notice-summary.ts`, `app/_providers/app-providers.tsx` 모듈 최상단에서 부름)가 이렇게 합니다. 요청은 공통 API 클라이언트로 보내고, 결과는 메모리 QueryClient에만 둡니다(§3). 컴포넌트는 하이드레이션이 끝날 때까지 서버 HTML 모양(스켈레톤)을 유지합니다(서버 스냅샷이 `false`인 `useSyncExternalStore`). 그러지 않으면 하이드레이션 중에 도착한 값 때문에 첫 클라이언트 그림이 서버 HTML과 달라집니다.
 
 ### 구현 표준
 
@@ -77,7 +78,7 @@ if (query.isPending) {
 - [ ] `page.tsx`와 레이아웃에 `"use client"`가 없다.
 - [ ] 첫 화면에 보이지 않는 새 모달·시트·흐름은 `next/dynamic`이나 `import()`로 불러온다.
 - [ ] `next/dynamic`의 불러오기 함수는 모두 `reloadOnImportError`로 감쌌다.
-- [ ] 공용 레이아웃(`app/layout.tsx`, `app/user/layout.tsx`, `app/_providers/`)에 새 모듈 맨 위 작업이나 import가 없다. 모든 화면에서 불러온다.
+- [ ] 공용 레이아웃(`app/layout.tsx`, `app/user/layout.tsx`, `app/_providers/`)에 새 모듈 맨 위 작업이나 import가 없다. 모든 화면에서 불러온다. 예외는 하나다. `app/_providers/app-providers.tsx`의 `prefetchNoticeSummaryOnFirstLoad`(주소 비교 한 번, 새 의존성 없음). 화면 컴포넌트 모듈은 하이드레이션 도중에 실행되므로, 같은 호출을 탭 헤더 모듈에 두면 요청이 띠가 보이기 0.3~0.6초 전에야 출발했다(이 위치에서는 2.4~4.0초 전, 6쌍, 2026-12-17).
 - [ ] 공용 레이아웃이나 큰 의존성이 바뀌면 `pnpm next analyze`로 첫 로딩 JS를 확인했다.
 
 ## 2. 체감 속도 (낙관적 업데이트·미리 받기)
@@ -145,7 +146,7 @@ export function useToggleFavoriteMutation() {
 - `<Link>`의 미리 받기는 기본값으로 둡니다. `partialPrefetching: true`라서 Next는 링크가 화면에 들어오면 대상 라우트의 앱 셸을 미리 받습니다. 탭·헤더 링크는 이것으로 빠르게 이동합니다.
 - 잘 쓰지 않고 평소 흐름 밖에 있는 라우트로 가는 링크에는 `prefetch={false}`를 씁니다. App Router에서는 화면에 보일 때와 마우스를 올릴 때 모두 미리 받지 않고, 누른 뒤에 불러옵니다.
 - 미리 받기를 바꾸기 전에 잽니다. #537에서 빠른 사용 메뉴의 숨은 링크 미리 받기를 미뤘더니 어떤 화면은 빨라지고 어떤 화면은 느려져 되돌렸습니다.
-- `queryClient.prefetchQuery`는 다음 화면으로 갈 가능성이 아주 높을 때만 씁니다. #537에서 쿼리를 더 일찍 시작해도 simulate LCP는 좋아지지 않았습니다.
+- `queryClient.prefetchQuery`는 다음 화면으로 갈 가능성이 아주 높을 때만 씁니다. #537에서 쿼리를 더 일찍 시작해도 simulate LCP는 좋아지지 않았습니다. 실제 스로틀링에서는 알림 요약을 하이드레이션 전에 시작하자 좋아졌습니다(§1 "첫 큰 글자가 기다리는 데이터"). 이 규칙은 지금 화면이 아니라 다음 화면 이야기입니다.
 
 ### 안티 패턴
 
@@ -409,5 +410,5 @@ import Script from "next/script";
   - 바꾸기 전과 후 빌드를 같은 시간대에 번갈아 잽니다.
   - 결과와 함께 `benchmarkIndex`를 적습니다.
   - 다른 시간대에 잰 결과끼리 비교하지 않습니다.
-- 탭 화면의 LCP 요소는 API 응답 뒤에 나타나는 헤더 알림 문구입니다. 그래서 simulate LCP는 그 전에 메인 스레드에서 돈 작업 전체에 가깝습니다. 요청을 일찍 시작하는 것은 거의 효과가 없고, 첫 로딩 JS와 작업을 줄여야 줄어듭니다.
+- 탭 화면의 LCP 요소는 API 응답 뒤에 나타나는 헤더 알림 문구입니다. 그래서 simulate LCP는 그 전에 메인 스레드에서 돈 작업 전체에 가깝고, 요청을 일찍 시작한 효과는 거의 드러나지 않습니다. 실제 스로틀링에서는 요청 시작 시점도 중요합니다. 요약 요청이 하이드레이션을 기다리고 있었고, 하이드레이션 전에 시작하자 장바구니 LCP가 168ms 줄었습니다(6쌍). LCP 변화는 시뮬레이션만이 아니라 실제 스로틀링으로도 잽니다.
 - 측정이 좋아진 변경만 남기고 숫자를 커밋 본문에 적습니다. 그렇지 않으면 되돌립니다.
