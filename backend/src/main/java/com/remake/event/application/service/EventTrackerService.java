@@ -62,7 +62,8 @@ public class EventTrackerService implements EventTracker {
 					EventCommonFields.platform(command.platform() != null ? command.platform() : request.platform()),
 					EventCommonFields.appVersion(command.appVersion() != null ? command.appVersion() : request.appVersion()),
 					command.seed(),
-					LocalDateTime.now(clock));
+					LocalDateTime.now(clock),
+					null);
 			scheduleSave(record);
 		}
 		catch (Exception e) {

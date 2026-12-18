@@ -13,6 +13,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
 
 import com.remake.event.adapter.in.web.EventController;
 import com.remake.event.application.port.in.EventTrackCommand;
@@ -93,6 +94,61 @@ class EventApiTest extends IntegrationTestSupport {
 		assertThat(jdbcTemplate.queryForObject(
 				"SELECT session_id FROM events WHERE occurred_at = '2026-03-04 10:00:49'", String.class))
 				.isEqualTo("batch-49");
+	}
+
+	@Test
+	void 같은_회원이_같은_clientEventId를_다시_보내면_한_번만_저장한다() throws Exception {
+		Long userId = createUser();
+		// 떠날 때 보낸 묶음(응답 못 받음)을 다음 페이지가 다시 보내고, 새 이벤트 하나가 붙은 상황
+		String first = ingestBody(viewed("c-1"), viewed("c-2"));
+		String resent = ingestBody(viewed("c-1"), viewed("c-2"), viewed("c-3"));
+
+		postEvents(userId, first).andExpect(jsonPath("$.accepted").value(2));
+		// 이미 저장한 것도 accepted로 센다: 프론트는 받은 것으로 보고 큐에서 뺀다
+		postEvents(userId, resent)
+				.andExpect(jsonPath("$.accepted").value(3))
+				.andExpect(jsonPath("$.rejected").value(0));
+
+		assertThat(jdbcTemplate.queryForList(
+				"SELECT client_event_id FROM events WHERE user_id = ? ORDER BY client_event_id", String.class, userId))
+				.containsExactly("c-1", "c-2", "c-3");
+	}
+
+	@Test
+	void 같은_묶음_안의_같은_clientEventId도_한_번만_저장한다() throws Exception {
+		Long userId = createUser();
+
+		postEvents(userId, ingestBody(viewed("dup"), viewed("dup"), viewed("other")))
+				.andExpect(jsonPath("$.accepted").value(3));
+
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE user_id = ?", Integer.class, userId)).isEqualTo(2);
+	}
+
+	@Test
+	void clientEventId가_같아도_회원이_다르면_각각_저장한다() throws Exception {
+		Long userA = createUser();
+		Long userB = createUser();
+
+		postEvents(userA, ingestBody(viewed("same-id")));
+		postEvents(userB, ingestBody(viewed("same-id")));
+
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE client_event_id = 'same-id'", Integer.class)).isEqualTo(2);
+	}
+
+	@Test
+	void clientEventId가_없거나_형식이_틀리면_거르지_않고_매번_저장한다() throws Exception {
+		Long userId = createUser();
+		// 이전 앱(id 없음), 허용 문자 밖, 64자 초과
+		String body = ingestBody(viewed(null), viewed("has space"), viewed("x".repeat(65)));
+
+		postEvents(userId, body).andExpect(jsonPath("$.accepted").value(3));
+		postEvents(userId, body).andExpect(jsonPath("$.accepted").value(3));
+
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM events WHERE user_id = ? AND client_event_id IS NULL", Integer.class, userId))
+				.isEqualTo(6);
 	}
 
 	@Test
@@ -262,8 +318,30 @@ class EventApiTest extends IntegrationTestSupport {
 
 		awaitEventWrites();
 		var row = jdbcTemplate.queryForMap(
-				"SELECT platform, app_version FROM events WHERE event_name = 'login_succeeded' AND user_id = ?", userId);
+				"SELECT platform, app_version, client_event_id FROM events WHERE event_name = 'login_succeeded' AND user_id = ?",
+				userId);
 		assertThat(row.get("platform")).isNull();
 		assertThat(row.get("app_version")).isNull();
+		assertThat(row.get("client_event_id")).isNull();
+	}
+
+	private ResultActions postEvents(Long userId, String body) throws Exception {
+		return mockMvc.perform(post("/api/v1/user/events")
+						.requestAttr(LoginUserIdArgumentResolver.ATTRIBUTE, userId)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(body))
+				.andExpect(status().isAccepted());
+	}
+
+	private static String ingestBody(String... events) {
+		return String.join(",", events).transform(joined -> "{\"events\":[" + joined + "]}");
+	}
+
+	private static String viewed(String clientEventId) {
+		String id = clientEventId == null ? "" : ", \"clientEventId\": \"%s\"".formatted(clientEventId);
+		return """
+				{ "name": "screen_viewed", "screen": "fridge_list",
+				  "properties": { "screen_name": "fridge_list", "previous_screen": "home" }%s }
+				""".formatted(id);
 	}
 }

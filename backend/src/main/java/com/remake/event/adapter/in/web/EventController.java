@@ -31,7 +31,7 @@ public class EventController {
 
 	private final IngestClientEventsUseCase ingestClientEventsUseCase;
 
-	@Operation(summary = "클라이언트 이벤트 배치 수집", description = "최대 50개. 모르는 이름은 rejected. 202 { accepted, rejected }")
+	@Operation(summary = "클라이언트 이벤트 배치 수집", description = "최대 50개. 모르는 이름은 rejected. 같은 회원이 같은 clientEventId를 다시 보내면 accepted로 세되 한 번만 저장한다. 202 { accepted, rejected }")
 	@PostMapping
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	public EventIngestResponse ingest(
@@ -45,7 +45,8 @@ public class EventController {
 						item.screen(),
 						item.properties(),
 						item.occurredAt(),
-						item.sessionId()))
+						item.sessionId(),
+						item.clientEventId()))
 				.toList();
 		return EventIngestResponse.from(ingestClientEventsUseCase.ingest(userId, platform, appVersion, commands));
 	}
