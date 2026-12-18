@@ -8,7 +8,7 @@ import {
 } from "@/api/meal-plans";
 
 // 식단표 화면(MealPlanContainer)만 보내는 요청. 쿼리 키는 다른 화면도 무효화해서 app/_api/meal-plans.ts에 있다.
-// 달력·하루 식단 조회(키·요청·신선 시간)는 앱 첫 로딩의 미리 요청(app/_lib/early-meal-plan.ts)도 쓰므로 무거운 hook.ts가 아니라 여기에 둔다.
+// 달력·하루 식단 조회(키·요청·신선 시간)는 앱 첫 로딩의 미리 요청(../../_lib/early-meal-plan.ts)도 쓰므로 무거운 hook.ts가 아니라 여기에 둔다.
 
 /** 월별 달력(API 39). month는 "2026-11". 완성(COMPLETED)된 식단표만 들어온다(생성 중·실패는 빠짐, #144) */
 export async function fetchMealPlanCalendar(month: string): Promise<MealPlanCalendarData> {

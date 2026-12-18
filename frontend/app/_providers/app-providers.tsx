@@ -9,19 +9,19 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 
 import { setAuthFailureHandler } from "@/api/fetch";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
-import { prefetchMealPlanOnFirstLoad } from "@/lib/early-meal-plan";
 import { prefetchNoticeSummaryOnFirstLoad } from "@/lib/early-notice-summary";
 import { env } from "@/lib/env";
 import { initPageScrollbar } from "@/lib/page-scrollbar";
 import { getQueryClient } from "@/lib/query-client";
 import { initSmoothScroll } from "@/lib/smooth-scroll";
 
+import { prefetchMealPlanOnFirstLoad } from "../user/meal-plan/calendar/_lib/early-meal-plan";
 import { EventTracking } from "./event-tracking";
 import { MswProvider } from "./msw-provider";
 
 // 상단 탭 화면을 새로 열면 알림 띠 요약을 하이드레이션 전에 부른다(lib/early-notice-summary). 브라우저에서 이 모듈을 처음 읽을 때 한 번
 prefetchNoticeSummaryOnFirstLoad(getQueryClient);
-// 식단표를 새로 열면 달력과 오늘 식단을 하이드레이션 전에 함께 부른다(lib/early-meal-plan)
+// 식단표를 새로 열면 달력과 오늘 식단을 하이드레이션 전에 함께 부른다(user/meal-plan/calendar/_lib/early-meal-plan)
 prefetchMealPlanOnFirstLoad(getQueryClient);
 
 export function AppProviders({ children }: { children: ReactNode }) {

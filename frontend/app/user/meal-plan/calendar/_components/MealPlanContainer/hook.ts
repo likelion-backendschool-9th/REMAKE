@@ -72,7 +72,7 @@ const SHEET_FALLBACK = { collapsed: "15.6875rem", expanded: "calc(100dvh - 9.5re
 
 /**
  * 월별 달력(API 39) 조회 옵션. useQuery·useQueries가 같은 키·함수를 쓰게 한곳에서 둔다.
- * 키·요청·신선 시간은 첫 로딩 미리 요청(app/_lib/early-meal-plan.ts)과 같은 캐시를 쓰도록 api.ts에 있다
+ * 키·요청·신선 시간은 첫 로딩 미리 요청(../../_lib/early-meal-plan.ts)과 같은 캐시를 쓰도록 api.ts에 있다
  */
 function mealPlanCalendarQueryOptions(month: string) {
   return queryOptions(mealPlanCalendarQuery(month));
