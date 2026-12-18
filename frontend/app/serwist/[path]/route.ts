@@ -13,6 +13,16 @@ const serwist = createSerwistRoute({
   additionalPrecacheEntries: [{ url: "/~offline", revision }],
   swSrc: "app/sw.ts",
   useNativeEsbuild: true,
+  // 기본값은 public 전체를 설치 때 미리 저장한다. 화면은 public 래스터 이미지(png·webp·jpg)를 next/image
+  // (/_next/image?url=...)로 줄여 받으므로 원본 주소는 화면에서도 오프라인에서도 쓰이지 않는다.
+  // 빼지 않으면 첫 방문 때 원본 약 8MB(재료 분류 이미지 6.3MB 포함)를 받는다. 원본 주소로 받는 SVG와 앱 아이콘(icons)은 남긴다
+  manifestTransforms: [
+    (entries) => ({
+      manifest: entries.filter(
+        (entry) => !/^public\/(images|logo)\/.+\.(png|webp|jpe?g)$/.test(entry.url),
+      ),
+    }),
+  ],
 });
 
 // 빌드할 때 sw.js 등을 미리 생성한다.
